@@ -1,0 +1,81 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Navigate, NavLink } from 'react-router-dom';
+import { IconClue, IconMeter, IconRanks, IconScan } from '../components/Icons';
+import { teamState, useDB, useMe, useNow } from '../shared/store';
+import type { HuntEvent } from '../shared/types';
+
+const SEEN = 'cluehunt.seen.v1';
+
+export function Phone({ children, banner }: { children: ReactNode; banner?: ReactNode }) {
+  return (
+    <div className="phone">
+      <div className="phone-inner">
+        {banner}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Player layout: needs a joined player; shows the tab bar and GM messages. */
+export function PlayShell({ children, dark = false, tabs = true }: { children: ReactNode; dark?: boolean; tabs?: boolean }) {
+  const me = useMe();
+  const db = useDB();
+  useNow(5000);
+  const [seen, setSeen] = useState<string[]>(() => JSON.parse(localStorage.getItem(SEEN) ?? '[]'));
+  const [toast, setToast] = useState<HuntEvent | null>(null);
+
+  const ctx = me ? teamState(db, me.team) : null;
+  const incoming = ctx ? [...ctx.session.announcements.filter((a) => a.t >= (ctx.st.startedAt ?? 0) - 3600_000), ...ctx.st.messages].sort((a, b) => a.t - b.t) : [];
+  const unseen = incoming.filter((e) => !seen.includes(e.id));
+  const next = unseen[0] ?? null;
+
+  useEffect(() => {
+    if (next && next.id !== toast?.id) setToast(next);
+  }, [next, toast?.id]);
+
+  if (!me || !ctx) return <Navigate to="/play/join" replace />;
+
+  const dismiss = () => {
+    if (!toast) return;
+    const s = [...seen, toast.id];
+    setSeen(s);
+    localStorage.setItem(SEEN, JSON.stringify(s));
+    setToast(null);
+  };
+
+  const { session } = ctx;
+  const banner = session.ended ? (
+    <div className="mode-banner" style={{ background: 'var(--ink)', color: 'var(--brass)' }}>THE HUNT HAS ENDED · JOIN THE TOAST</div>
+  ) : session.paused ? (
+    <div className="mode-banner" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>PAUSED BY THE GAMES MASTER</div>
+  ) : me.team.session === 'test' ? (
+    <div className="mode-banner" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>TEST MODE</div>
+  ) : null;
+
+  return (
+    <div className="phone">
+      <div className="phone-inner" style={dark ? { background: 'var(--ink)' } : undefined}>
+        {banner}
+        {toast && (
+          <div className="toast" role="status">
+            <div className="grow">
+              <div className="small" style={{ color: 'var(--brass)', fontWeight: 600, marginBottom: 2 }}>{toast.kind === 'gm_message' ? 'Message from the Games Master' : 'Announcement'}</div>
+              {String(toast.data?.text ?? '')}
+            </div>
+            <button onClick={dismiss}>OK</button>
+          </div>
+        )}
+        {children}
+        {tabs && (
+          <nav aria-label="Hunt" className="tabbar">
+            <NavLink to="/play/clue"><IconClue />Clue</NavLink>
+            <NavLink to="/play/scan"><IconScan />Scan / Tap</NavLink>
+            <NavLink to="/play/hot-cold"><IconMeter />Hot / Cold</NavLink>
+            <NavLink to="/play/ranks"><IconRanks />Ranks</NavLink>
+          </nav>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,135 @@
+// Hot or cold meter maths: distance only, never direction.
+
+export type Band = 'Cold' | 'Warm' | 'Hot' | 'In the area';
+export const BANDS: Band[] = ['Cold', 'Warm', 'Hot', 'In the area'];
+
+export interface BandInfo {
+  band: Band;
+  angle: number; // needle angle in degrees
+  clicksPerMin: number;
+  jitterSec: number;
+  blinkSec: number;
+  color: string;
+  chip: [string, string]; // bg, fg for history chips
+}
+
+export const BAND_INFO: Record<Band, BandInfo> = {
+  Cold: { band: 'Cold', angle: -62, clicksPerMin: 24, jitterSec: 2.4, blinkSec: 2.5, color: '#3D6275', chip: ['#DCE6EC', '#2C4452'] },
+  Warm: { band: 'Warm', angle: -22, clicksPerMin: 55, jitterSec: 1.4, blinkSec: 1.1, color: '#7A5A10', chip: ['#F6E7B8', '#6B4E0C'] },
+  Hot: { band: 'Hot', angle: 22, clicksPerMin: 130, jitterSec: 0.7, blinkSec: 0.45, color: '#A3402D', chip: ['#F7D9C4', '#8A3F12'] },
+  'In the area': { band: 'In the area', angle: 62, clicksPerMin: 300, jitterSec: 0.35, blinkSec: 0.2, color: '#A3402D', chip: ['#F4C7B8', '#8E2716'] },
+};
+
+/** Zones scale with the stop's target circle r: Cold > 2r, Warm ≤ 2r, Hot ≤ r, In the area ≤ r/2. */
+export function bandFor(distanceM: number, radiusM: number): Band {
+  if (distanceM <= radiusM / 2) return 'In the area';
+  if (distanceM <= radiusM) return 'Hot';
+  if (distanceM <= radiusM * 2) return 'Warm';
+  return 'Cold';
+}
+
+export function bandSub(band: Band, radiusM: number, stopName: string): string {
+  switch (band) {
+    case 'Cold':
+      return `More than ${radiusM * 2} m from ${stopName}`;
+    case 'Warm':
+      return `About ${radiusM} m from ${stopName}`;
+    case 'Hot':
+      return `About ${Math.round(radiusM / 2)} m from ${stopName}`;
+    default:
+      return 'You’re in the area. Use the clue.';
+  }
+}
+
+export function compare(prev: Band | undefined, cur: Band): string | null {
+  if (!prev) return null;
+  const d = BANDS.indexOf(cur) - BANDS.indexOf(prev);
+  if (d > 0) return 'Warmer than your last ping';
+  if (d < 0) return 'Colder than your last ping';
+  return 'Same as your last ping';
+}
+
+export function haversineM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6_371_000;
+  const toRad = (x: number) => (x * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+export interface Fix {
+  lat: number;
+  lng: number;
+  acc: number;
+}
+
+/** Accuracy-weighted mean of a few seconds of readings. */
+export function smooth(fixes: Fix[]): Fix | null {
+  if (!fixes.length) return null;
+  let wSum = 0, lat = 0, lng = 0, acc = 0;
+  for (const f of fixes) {
+    const w = 1 / Math.max(1, f.acc) ** 2;
+    wSum += w;
+    lat += f.lat * w;
+    lng += f.lng * w;
+    acc += f.acc;
+  }
+  return { lat: lat / wSum, lng: lng / wSum, acc: acc / fixes.length / Math.sqrt(fixes.length) };
+}
+
+/** Sample GPS for `ms` and return a smoothed fix. */
+export function sampleGps(ms = 3000): Promise<Fix> {
+  return new Promise((resolve, reject) => {
+    if (!('geolocation' in navigator)) return reject(new Error('This phone can’t share its location.'));
+    const fixes: Fix[] = [];
+    const id = navigator.geolocation.watchPosition(
+      (p) => fixes.push({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+      (err) => {
+        navigator.geolocation.clearWatch(id);
+        reject(new Error(err.code === err.PERMISSION_DENIED ? 'Location permission was declined.' : 'Couldn’t get a GPS reading.'));
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: ms + 7000 },
+    );
+    setTimeout(() => {
+      navigator.geolocation.clearWatch(id);
+      const s = smooth(fixes);
+      if (s) resolve(s);
+      else reject(new Error('Couldn’t get a GPS reading. Try again in the open.'));
+    }, ms);
+  });
+}
+
+/* ---- Web Audio clicks (Geiger style), started on a user tap ---- */
+
+export class Clicker {
+  private ctx: AudioContext | null = null;
+  private timer: number | null = null;
+
+  start(clicksPerMin: number) {
+    this.stop();
+    this.ctx ??= new AudioContext();
+    const ctx = this.ctx;
+    const tick = () => {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = 1800 + Math.random() * 600;
+      gain.gain.setValueAtTime(0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.015);
+      // Poisson-ish spacing so it sounds like a counter, not a metronome
+      const mean = 60_000 / clicksPerMin;
+      this.timer = window.setTimeout(tick, -Math.log(1 - Math.random()) * mean);
+    };
+    tick();
+  }
+
+  stop() {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+  }
+}

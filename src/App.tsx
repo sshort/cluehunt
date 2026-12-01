@@ -1,0 +1,107 @@
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Builder } from './build/Builder';
+import { Playtest } from './build/Playtest';
+import { SetupPlan } from './build/SetupPlan';
+import { DryRun } from './gm/DryRun';
+import { GamesMaster } from './gm/GamesMaster';
+import { Clue } from './play/Clue';
+import { Finale } from './play/Finale';
+import { HotCold } from './play/HotCold';
+import { Join } from './play/Join';
+import { Ranks } from './play/Ranks';
+import { Scan, TagLanding } from './play/Scan';
+import { liveHunt, resetDemo, useDB } from './shared/store';
+import { Rehearsal } from './tools/Rehearsal';
+import { SetupWalk } from './tools/SetupWalk';
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/play" element={<Navigate to="/play/clue" replace />} />
+        <Route path="/play/join" element={<Join />} />
+        <Route path="/play/clue" element={<Clue />} />
+        <Route path="/play/scan" element={<Scan />} />
+        <Route path="/play/hot-cold" element={<HotCold />} />
+        <Route path="/play/ranks" element={<Ranks />} />
+        <Route path="/play/finale" element={<Finale />} />
+        <Route path="/t/:code" element={<TagLanding />} />
+        <Route path="/build" element={<Builder />} />
+        <Route path="/build/playtest" element={<Playtest />} />
+        <Route path="/build/setup" element={<SetupPlan />} />
+        <Route path="/build/:section" element={<Builder />} />
+        <Route path="/gm" element={<GamesMaster />} />
+        <Route path="/gm/dry-run" element={<DryRun />} />
+        <Route path="/test/rehearsal" element={<Rehearsal />} />
+        <Route path="/setup/walk" element={<SetupWalk />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+const SCREENS: [string, [string, string, string][]][] = [
+  ['Player (phone)', [
+    ['/play/join', 'Join', 'Starter key LOVE · team code ROSE-42'],
+    ['/play/clue', 'Clue', 'Current stop, answer, tiered hints'],
+    ['/play/scan', 'Scan / tap', 'Camera QR + manual code, e.g. KIT-01'],
+    ['/play/hot-cold', 'Hot or cold', 'Outdoor stops 8–11'],
+    ['/play/ranks', 'Leaderboard', 'Teams / players'],
+    ['/play/finale', 'Cryptex finale', 'Combination from the digit stops'],
+    ['/t/KIT-01', 'NFC tag link', 'What a tag or printed QR opens'],
+  ]],
+  ['Builder (desktop)', [
+    ['/build', 'Stops editor', 'Clue & answer, QR & NFC, hints, placement'],
+    ['/build/scoring', 'Hints & scoring', 'Points, hint costs, ping timing'],
+    ['/build/teams', 'Teams', 'Team codes and waves'],
+    ['/build/map', 'Venue map', 'Click to place pins'],
+    ['/build/playtest', 'Tabletop playtest', 'Run the draft in memory'],
+    ['/build/setup', 'Setup plan', 'Items, kit list, crew routes'],
+    ['/build/settings', 'Settings', 'Starter key, window, versions, reset'],
+  ]],
+  ['Games Master & testing', [
+    ['/gm', 'Live console', 'Teams, overrides, map, announcements, audit'],
+    ['/gm/dry-run', 'Test mode + dry-run report', 'Test teams never touch live data'],
+    ['/test/rehearsal', 'Tech rehearsal (phone)', 'Scan items, tick checks, GPS check'],
+    ['/setup/walk', 'Setup walkthrough (phone)', 'Place → scan to register → photo'],
+  ]],
+];
+
+function Home() {
+  const db = useDB();
+  const hunt = liveHunt(db);
+  return (
+    <div className="desk-main" style={{ maxWidth: 1100, paddingTop: 40 }}>
+      <div className="col" style={{ gap: 6 }}>
+        <div className="eyebrow">CLUEHUNT · WORKING MODEL</div>
+        <h1 className="display" style={{ fontSize: 36 }}>{hunt.title}</h1>
+        <p className="muted" style={{ fontSize: 15, lineHeight: 1.5, maxWidth: 720 }}>
+          {hunt.stops.length} stops at {hunt.venue}, from the Sedgeford clue sheet. Data is kept in this browser and syncs live between tabs:
+          open the Games Master in one tab and the player app in another (or on a phone on your network) to watch overrides and progress flow both ways.
+        </p>
+      </div>
+      <div className="home-grid">
+        {SCREENS.map(([group, items]) => (
+          <section key={group} className="card r16" style={{ gap: 4 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>{group}</h2>
+            {items.map(([to, name, note]) => (
+              <Link key={to} to={to} className="screen"><b style={{ fontWeight: 600 }}>{name}</b><span className="muted small" style={{ textAlign: 'right' }}>{note}</span></Link>
+            ))}
+          </section>
+        ))}
+      </div>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Try it</h2>
+        <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, fontSize: 14 }}>
+          <li>Join as a player with key <b>LOVE</b> and team code <b>ROSE-42</b> (wave 2, already started).</li>
+          <li>Read clue 1, then type <b>KIT-01</b> on Scan (or scan the QR from Builder → Main Hall Kitchen → QR &amp; NFC).</li>
+          <li>Digit stops (3, 6, 9, 11) ask for the number on the card: 7, 3, 1, 9. The cryptex opens with <b>7319</b>.</li>
+          <li>In the Games Master, grant a hint, unlock a stop or send a message and watch the player tab.</li>
+          <li>Hot or cold needs GPS at the venue; use “Demo controls” on that screen to simulate distance.</li>
+        </ol>
+        <div className="spread wrap"><span className="small muted">Codes: {hunt.stops.map((s) => s.code).join(' · ')}</span><button className="ghost" onClick={() => confirm('Reset all demo data?') && resetDemo()}>Reset demo data</button></div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,161 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { IconBulb, IconScan } from '../components/Icons';
+import * as E from '../shared/engine';
+import { answer, askForHelp, hint, teamState, useDB, useMe, useNow } from '../shared/store';
+import { PlayShell } from './PlayShell';
+
+export function DigitsRow({ have, total }: { have: number[]; total: number }) {
+  return (
+    <div className="row" aria-label={`Lockbox digits: ${have.length} of ${total}`}>
+      <span className="small muted" style={{ marginRight: 4 }}>Lockbox digits</span>
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={`digit ${have[i] !== undefined ? 'got' : 'empty'}`}>{have[i] ?? '?'}</span>
+      ))}
+    </div>
+  );
+}
+
+export function Clue() {
+  return (
+    <PlayShell>
+      <ClueBody />
+    </PlayShell>
+  );
+}
+
+function ClueBody() {
+  const db = useDB();
+  const me = useMe()!;
+  const now = useNow(1000);
+  const { hunt, session, st } = teamState(db, me.team);
+  const [input, setInput] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpText, setHelpText] = useState('');
+
+  const total = hunt.stops.length;
+  const digitTotal = hunt.stops.filter((s) => s.digit !== undefined).length;
+  const stop = st.stop;
+  const isFinale = st.index === E.finaleIndex(hunt);
+  const blocked = E.blockReason(st, session);
+
+  const check = () => {
+    const r = answer(me, input);
+    if (r.kind === 'solved') {
+      setMsg({ ok: true, text: `Correct! +${hunt.scoring.solvePts} pts. Here’s your next clue.` });
+      setInput('');
+    } else if (r.kind === 'wrong') setMsg({ ok: false, text: hunt.scoring.wrongPenalty ? `Not quite (−${hunt.scoring.wrongPenalty} pts). Try again.` : 'Not quite. Try again.' });
+    else setMsg({ ok: false, text: r.reason ?? 'Find the spot first: scan its code or tap its tag.' });
+  };
+
+  const costLabel = (i: number) => (hunt.scoring.hintCosts[i] ? `−${hunt.scoring.hintCosts[i]} pts` : 'Free');
+
+  return (
+    <div className="phone-body" style={{ gap: 12 }}>
+      <div className="spread">
+        <div className="col" style={{ gap: 6 }}>
+          <div style={{ fontSize: 13, fontWeight: 600 }}>
+            {st.finished ? 'Finished' : `Stop ${E.stopLabel(hunt, st.index)} of ${total}`} · {me.team.name}
+          </div>
+          <div className="bar" style={{ width: 150, height: 6 }}><div style={{ width: `${(st.index / total) * 100}%` }} /></div>
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 600, background: '#fff', border: '1px solid var(--border)', borderRadius: 999, padding: '6px 12px', whiteSpace: 'nowrap' }}>
+          {E.fmtDuration(E.elapsedMs(st, now))} · {st.score} pts
+        </div>
+      </div>
+
+      <DigitsRow have={st.digits.map((d) => d.digit)} total={digitTotal} />
+
+      {!st.started ? (
+        <section className="card r16">
+          <h1 className="display" style={{ fontSize: 24 }}>Almost time</h1>
+          <p style={{ lineHeight: 1.5 }}>You’re in wave {me.team.wave}. The Games Master will start it soon; your first clue appears here automatically.</p>
+        </section>
+      ) : st.finished ? (
+        <section className="card r16" style={{ background: 'var(--ink)', color: 'var(--bg)', border: 0 }}>
+          <div className="eyebrow" style={{ color: 'var(--brass)' }}>CRYPTEX OPEN</div>
+          <h1 className="display" style={{ fontSize: 26 }}>You did it!</h1>
+          <p style={{ lineHeight: 1.5 }}>{hunt.prize}</p>
+          <p className="small" style={{ color: '#C9D0CB' }}>Finished in {E.fmtDuration(E.elapsedMs(st, now))} with {st.score} pts and {st.hintsUsed} hints.</p>
+          <Link to="/play/ranks" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>See the leaderboard</Link>
+        </section>
+      ) : stop ? (
+        <section className="card r16" style={{ gap: 10 }}>
+          <div className="row wrap" style={{ gap: 6 }}>
+            <span className="tag green">{stop.type}</span>
+            {st.found && <span className="tag">{stop.location}</span>}
+            {stop.hotCold.enabled && <span className="tag">Outdoors</span>}
+          </div>
+          <h1 className="display" style={{ fontSize: 24 }}>{st.found ? stop.name : isFinale ? 'The final clue' : `Clue ${st.index + 1}`}</h1>
+          <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: 'pre-line', fontStyle: 'italic' }}>{stop.clue}</p>
+
+          {isFinale ? (
+            <>
+              <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>
+              <Link to="/play/finale" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Open the cryptex</Link>
+            </>
+          ) : st.found && stop.answer ? (
+            <>
+              {stop.instruction && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
+              <label className="lbl" style={{ color: 'var(--ink)' }}>{stop.answer.prompt}
+                <div className="row">
+                  <input className="fld grow" placeholder="Digit or word" value={input} inputMode={stop.answer.match === 'number' ? 'numeric' : 'text'} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && check()} style={{ fontWeight: 400 }} />
+                  <button className="btn" onClick={check} disabled={!input.trim() || !!blocked}>Check</button>
+                </div>
+              </label>
+            </>
+          ) : (
+            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> Found it? Scan the code or tap the tag</Link>
+          )}
+          {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
+          {blocked && <div className="err">{blocked}</div>}
+        </section>
+      ) : null}
+
+      {stop && st.started && !st.finished && (
+        <section className="col">
+          <div className="spread" style={{ alignItems: 'baseline' }}>
+            <h2 style={{ fontSize: 15, fontWeight: 600 }}>Hints</h2>
+            <span className="small muted">{3 - st.hintsShown} left · team shared</span>
+          </div>
+          {stop.hints.map((h, i) => {
+            const revealed = i < st.hintsShown;
+            const nextUp = i === st.hintsShown;
+            return (
+              <div key={i} style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 12, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, minHeight: 50 }}>
+                <span className="small muted" style={{ fontWeight: 600, width: 46, flex: 'none' }}>Hint {i + 1}</span>
+                {revealed ? (
+                  <span style={{ fontSize: 14, flex: 1, lineHeight: 1.4 }}>{h}</span>
+                ) : (
+                  <>
+                    <span style={{ fontSize: 13, flex: 1 }} className="muted">{costLabel(i)}</span>
+                    <button className="mini" disabled={!nextUp || !!blocked} onClick={() => hint(me)} style={{ height: 34, border: '1px solid var(--ink)', background: 'transparent' }}>Reveal</button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {stop && st.started && !st.finished && (
+        helpOpen ? (
+          <div className="card" style={{ gap: 8 }}>
+            <label className="lbl">Message the Games Master
+              <textarea className="fld" rows={2} value={helpText} placeholder="e.g. The card isn’t on the mantelpiece" onChange={(e) => setHelpText(e.target.value)} />
+            </label>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button className="mini" onClick={() => setHelpOpen(false)}>Cancel</button>
+              <button className="primary-sm" onClick={() => { askForHelp(me, stop.id, helpText.trim()); setHelpOpen(false); setHelpText(''); setMsg({ ok: true, text: 'Sent. The Games Master will reply here.' }); }}>Send</button>
+            </div>
+          </div>
+        ) : (
+          <button onClick={() => setHelpOpen(true)} style={{ border: 0, background: 'none', color: 'var(--green)', textDecoration: 'underline', fontSize: 13, fontWeight: 500 }}>
+            {st.helpAt ? 'Help requested · send another message' : stop.type === 'Live staff' ? 'Bartender not there? Message the Games Master' : 'Stuck or something missing? Message the Games Master'}
+          </button>
+        )
+      )}
+    </div>
+  );
+}
