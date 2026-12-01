@@ -1,0 +1,134 @@
+# Treasure Hunt Master (Plan + Stop Types + App Sketch)
+
+Consolidated reference for the wedding venue treasure hunt plan, stop typing/naming, and app feature sketch (builder + play/runtime).
+
+---
+
+## Part 1 — Wedding Venue Treasure Hunt Plan (from source PDF)
+
+### Title
+**Multi-Tech Wedding Venue Treasure Hunt Plan** — A two-phase blueprint combining online clues, NFC, QR codes, tactile props, and augmented reality.
+
+### Concept Overview
+This experience unfolds in two distinct phases. Phase 1 builds anticipation prior to arrival using digital puzzles to unlock a starter key. Phase 2 takes place live on-site at the wedding destination, blending discreet physical triggers (NFC tags, custom QR codes, hidden caches) with interactive Augmented Reality (AR) overlays to guide players through the venue grounds.
+
+### Phase 1: The Online Prelude (Pre-Arrival)
+Deploy these digital puzzles in the days leading up to the event (or during travel to the destination) so participants arrive with their **“Starter Key”** ready.
+
+#### 1) Interactive Google My Maps Tour
+Create a private custom map featuring meaningful locations from your relationship. Each pin holds a trivia question; the first letters of the answers spell out a 4-letter starter password.
+
+#### 2) Digital Escape Room (Google Forms)
+Build a multi-section Google Form using Response Validation so players cannot advance until they enter the exact answer to a personal riddle or photo puzzle. The final screen displays a **Starter QR Code** to screenshot for Phase 2.
+
+#### 3) Cropped Venue Detail & Audio Cipher
+- **Visual Recon:** Send a tightly cropped photo of an architectural feature at the venue (a statue, garden arch, or stained-glass window) to spot upon arrival.
+- **Audio Clue:** Send a short WhatsApp voice note with subtle background audio (church bells, a specific song, or Morse code) hinting at the first physical starting point.
+
+### Phase 2: The On-Site Venue Hunt
+Once at the destination, use non-invasive, venue-friendly triggers that blend seamlessly into the wedding decor while encouraging exploration.
+
+#### A. Seamless Digital Triggers (NFC & QR)
+**Discreet NFC “Tap” Props** — Program **NTAG213** stickers and hide them inside wedding decor (under a centerpiece, inside the guestbook cover, on coasters, tucked into florals). Tapping a phone launches a private video clue or riddle.
+
+**Camouflaged Branded QR Codes** — Custom-coloured QR codes (e.g., QRCode Monkey/Hovercode) matching the palette, printed on faux “Reserved” plaques, bespoke bottle labels, or vintage bookmarks.
+
+#### B. Augmented Reality (AR) Experiences
+Browser-based WebAR (e.g., **MyWebAR**, **8th Wall**, **Adobe Aero**) so no app install is required (QR/NFC can launch the AR camera).
+
+- **AR Image-Tracked Artwork & Signage:** trigger tied to welcome sign/menu/painting; animation/video/symbols/3D arrows guide next steps.
+- **Floating 3D Virtual Props & Clues:** QR/NFC in open areas spawns a 3D object; players walk around it on-screen to read a passcode on the back.
+- **Custom AR Celebration Filter & Toast Finale:** face/world/WebAR filter for a commemorative photo/toast moment.
+
+#### C. Tactile, Sensory & Live Interactions
+- **The Bartender “Password”:** brief staff; correct phrase earns a UV-ink stamped napkin (revealed with mini UV torch) or physical key.
+- **Nano-Geocaches:** tiny waterproof magnetic containers in outdoor metal spots with micro-scroll/cipher digits.
+- **The Venue Cryptex / Lockbox:** central locked container opened by digits from NFC/QR/AR stations; reveals final prize (e.g., champagne, letters, favours).
+
+### Master Tech & Clue Sequence Matrix
+| Stage | Location | Tech / Mechanic | Player Action & Output |
+|---|---|---|---|
+| **Phase 1 Prelude** | Online (Pre-Arrival) | Google My Maps + Locked Google Form | Solve relationship trivia to unlock a screenshot of the Starter QR Code and first venue landmark hint. |
+| **Stop 1: Arrival** | Venue Entrance / Garden Arch | Cropped Photo + NFC Tag | Locate the architectural detail from Phase 1; tap hidden NFC sticker to launch a video riddle leading to the bar. |
+| **Stop 2: Refreshment** | Main Bar / Lounge | Live Staff Password + UV Ink Napkin | Give secret phrase to bartender; use mini UV torch on napkin to reveal **Digit #1** and a garden bench clue. |
+| **Stop 3: Grounds** | Garden Bench / Courtyard | Camouflaged QR + 3D AR Object | Scan plaque QR code; walk around the floating 3D AR object on screen to spot **Digit #2** on its reverse side. |
+
+### Notes (from plan)
+- Source PDF: `Wedding_Venue_Treasure_Hunt_Plan.pdf` (decomposed into prior Markdown; now consolidated here).
+
+---
+
+## Part 2 — Stop Types & Naming (tracking)
+
+### Naming decision
+Use **“Stops”** for clue nodes/checkpoints in this experience.
+
+### Stop types (by category/mechanic)
+- **NFC “Tap” stops (digital trigger):** NTAG213 tags hidden in decor; tapping launches video clue/riddle.
+- **QR code stops (digital trigger):** camouflaged/branded QR codes in-theme leading to clues/content.
+- **AR stops (WebAR via QR/NFC, no app):** image-tracked AR; floating 3D AR prop stops (inspect object on-screen for codes/info); AR celebration/filter finale stop.
+- **Live/staff-assisted stops:** secret password to briefed staff → UV-ink item (mini UV torch) or physical key.
+- **Hidden physical cache stops:** nano-geocaches in outdoor metal spots with micro-scroll/cipher digits.
+- **Final lockbox/solution stop (grand finale):** locked container opened by collected digits; reveals final prize.
+
+### Example stop contexts (from matrix)
+- **Phase 1 Prelude (online):** Maps + locked Form → Starter QR + first landmark hint.
+- **Stop 1: Arrival** (Venue Entrance / Garden Arch): cropped photo + NFC tag.
+- **Stop 2: Refreshment** (Main Bar / Lounge): staff password + UV ink napkin.
+- **Stop 3: Grounds** (Garden Bench / Courtyard): QR + 3D AR object.
+
+### Open questions / TODO
+- Confirm final count/order of stops and which types per stop.
+- Assign exact physical/digital placements per venue.
+- Define required outputs per stop (codes, digits, media links, AR assets).
+- Confirm staff briefing details for live-assisted stops.
+- Confirm finale prize/container and digit assembly rules.
+
+---
+
+## Part 3 — App Features Sketch (Builder + Play/Runtime)
+
+### Overview
+This product is a **treasure hunt builder** (authoring/configuration) **and** a **play/runtime** app (participant experience + operator controls). Features extend core **Stops** with authoring, collaboration/competition, navigation aids, progression aids (hints/scoring), and operator tooling.
+
+### Teams (optional)
+- Join/assign teams; shared progress/state options; team identity; join via code/link/QR.
+- Notes: solo vs team toggle, conflict handling on shared state, scoring impact.
+
+### Leaderboards (optional)
+- Rankings by time/points/completion (team and/or individual). Metrics can include hints/penalties. Live vs finale display; fairness and privacy considerations.
+
+### Radar / Range Finder Display (optional)
+- Proximity UI (bands/blips) to hint nearby Stops/objects; can pair with AR or be hint-only.
+- **Sensing:** Bluetooth beacons (BLE, RSSI bands; better indoors), GPS/geofences (coarse outdoor), or hybrid.
+- Notes: beacon placement/batteries, permissions, signal variability (use bands), avoid unsafe searching, gate vs hint-only.
+
+### Hint Levels (optional)
+- Progressive hints per Stop (tiered), limits, in-app delivery by mechanic. Costs/penalties paired with scoring. Games Master can grant overrides.
+- Notes: free vs paid, cooldowns, sharing in team mode.
+
+### Scoring Systems (optional)
+- Models: points-based, time-based, or hybrid. Elements: base points, bonuses, hint/wrong-attempt penalties. Define team vs individual scoring and primary ranking metric; consider showing score live vs end; log overrides/anti-gaming measures.
+
+### GPS Coordinates (optional)
+- Geofences/target points, area confirmation, optional puzzle use of coords. Notes: indoor accuracy, permissions/battery, fallbacks (manual codes/staff).
+
+### Treasure Hunt Builder (authoring)
+- Configure hunt metadata/phases; build ordered **Stops** (type, context, actions); attach assets (media, QR/NFC targets, AR config, prompts/cache notes).
+- Configure hints, scoring, teams/leaderboard/waves, GPS geofences/coords and BLE beacon notes/bands behavior.
+- Preview/test mode (simulate scans/AR/hints). **Tabletop playtesting:** step through script digitally/on-paper to validate flow, timing, hint/scoring balance, finale before on-site tests.
+- Notes: multi-hunt/versioning/drafts, roles (owner/editor/games master), templates/export/import.
+
+### Games Master Overview (operator view / play-time controls)
+- Live monitoring (team/player state, progress, timestamps, hints). Manual overrides (unlock/grant/complete/message). Event controls (waves, pause, announcements, end). Audit log.
+- Notes: access control, offline/connectivity needs, tie-in to leaderboards/finale.
+
+### Cross-cutting considerations
+- Mobile web first (QR/NFC/AR-friendly). Offline/resilience planning. Privacy (location, photos, team data). Accessibility/fallbacks when GPS/radar/AR hard to use.
+
+### Suggested next steps
+- Decide MVP split: builder-first vs play/runtime-first (or both).
+- Pick minimal viable set (e.g., Builder for Stops + basic play flow + Games Master overrides).
+- Data model basics: Hunt, Stop, Asset/Content, Player, Team, Progress, HintsUsed, Score/Time, Event/Session, Beacon/Geo config.
+- Define hint policy and primary scoring model.
+- Wire features to the **Stops** list and sequence matrix.
