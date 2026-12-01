@@ -1,0 +1,479 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link, NavLink, useParams } from 'react-router-dom';
+import { downloadText, Qr, qrSvg, tagUrl } from '../components/Qr';
+import { SiteMap } from '../components/SiteMap';
+import * as E from '../shared/engine';
+import { liveHunt, publish, resetDemo, saveDraft, uid, update, useDB } from '../shared/store';
+import type { Hunt, MatchRule, Stop, StopType } from '../shared/types';
+
+const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox'];
+const ZONES: Stop['zone'][] = ['Main Hall', 'West Wing', 'Grounds'];
+const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']] as const;
+
+function useDraft() {
+  const db = useDB();
+  const hunt = db.draft;
+  const set = (fn: (h: Hunt) => void) => {
+    const next = structuredClone(hunt);
+    fn(next);
+    saveDraft(next);
+  };
+  return { db, hunt, set };
+}
+
+export function BuildHeader() {
+  const db = useDB();
+  const live = db.versions[db.versions.length - 1];
+  const dirty = useMemo(() => !live || JSON.stringify(live.hunt) !== JSON.stringify(db.draft), [db.draft, live]);
+  const [flash, setFlash] = useState('');
+  const doPublish = () => {
+    publish();
+    setFlash(`Published v${(live?.version ?? 0) + 1}`);
+    setTimeout(() => setFlash(''), 2500);
+  };
+  return (
+    <header style={{ background: '#fff', borderBottom: '1px solid var(--border)' }}>
+      <div className="row wrap" style={{ gap: '12px 20px', padding: '14px 28px 6px' }}>
+        <Link to="/" className="desk-title">{db.draft.title}</Link>
+        <span className="muted" style={{ fontSize: 13 }}>
+          Draft · saved {E.fmtClock(db.draftSavedAt)} · {live ? `live v${live.version}` : 'not published'}
+          {dirty && <b style={{ color: 'var(--brass-text)', fontWeight: 600 }}> · unpublished changes</b>}
+          {flash && <b className="ok"> · {flash}</b>}
+        </span>
+        <div className="row" style={{ marginLeft: 'auto' }}>
+          <Link to="/build/playtest" className="ghost">Playtest</Link>
+          <button className="primary-sm" onClick={doPublish} disabled={!dirty} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>
+        </div>
+      </div>
+      <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
+        <NavLink end to="/build" className={({ isActive }) => (isActive ? 'active' : '')}>Stops</NavLink>
+        <NavLink to="/build/scoring">Hints &amp; scoring</NavLink>
+        <NavLink to="/build/teams">Teams</NavLink>
+        <NavLink to="/build/map">Venue map</NavLink>
+        <NavLink to="/build/setup">Setup</NavLink>
+        <NavLink to="/build/settings">Settings</NavLink>
+      </nav>
+    </header>
+  );
+}
+
+export function Builder() {
+  const { section = 'stops' } = useParams();
+  return (
+    <div className="desk">
+      <BuildHeader />
+      {section === 'stops' && <StopsSection />}
+      {section === 'scoring' && <ScoringSection />}
+      {section === 'teams' && <TeamsSection />}
+      {section === 'map' && <MapSection />}
+      {section === 'settings' && <SettingsSection />}
+    </div>
+  );
+}
+
+/* ---------------- Stops ---------------- */
+
+function StopsSection() {
+  const { hunt, set } = useDraft();
+  const [selId, setSelId] = useState(() => sessionStorage.getItem('cluehunt.build.sel') ?? hunt.stops[2]?.id ?? hunt.stops[0].id);
+  const [tab, setTab] = useState<'clue' | 'trigger' | 'hints' | 'place'>('clue');
+  const idx = Math.max(0, hunt.stops.findIndex((s) => s.id === selId));
+  const stop = hunt.stops[idx];
+  const pick = (id: string) => {
+    setSelId(id);
+    sessionStorage.setItem('cluehunt.build.sel', id);
+  };
+  const labels = hunt.stops.map((_, i) => E.stopLabel(hunt, i));
+  const edit = (fn: (s: Stop) => void) => set((h) => fn(h.stops[idx]));
+  const digitNo = hunt.stops.slice(0, idx + 1).filter((s) => s.digit !== undefined).length;
+  const out = stop.type === 'Lockbox' ? 'the prize' : stop.digit !== undefined ? `Digit #${digitNo}` : 'the next clue';
+
+  const addStop = () => {
+    const id = uid('stop');
+    set((h) => {
+      const n = h.stops.length;
+      h.stops.splice(n - 1, 0, {
+        id, name: '[New stop]', location: '[Location]', zone: 'Main Hall', type: 'QR', clue: '[CLUE TEXT for this stop]', code: `NEW-${String(n).padStart(2, '0')}`,
+        hints: ['[HINT 1]', '[HINT 2]', '[HINT 3]'], findMe: '[Short description of the exact spot]', backupSpot: '', estMin: 6,
+        hotCold: { enabled: false, unlockMin: 4, radiusM: 30 }, map: { x: 50, y: 35 }, notes: [],
+      });
+    });
+    pick(id);
+  };
+  const move = (d: number) => set((h) => {
+    const j = idx + d;
+    if (j < 0 || j >= h.stops.length - 1 || idx === h.stops.length - 1) return;
+    [h.stops[idx], h.stops[j]] = [h.stops[j], h.stops[idx]];
+  });
+  const remove = () => {
+    if (!confirm(`Delete “${stop.name}”?`)) return;
+    set((h) => h.stops.splice(idx, 1));
+    pick(hunt.stops[Math.max(0, idx - 1)].id);
+  };
+
+  return (
+    <div className="row wrap" style={{ gap: 28, padding: '24px 28px', maxWidth: 1280, margin: '0 auto', alignItems: 'flex-start' }}>
+      <section aria-label="Stops" className="col" style={{ flex: '1 1 260px', maxWidth: 300, gap: 4 }}>
+        {hunt.stops.map((s, i) => (
+          <div key={s.id}>
+            {(i === 0 || hunt.stops[i - 1].zone !== s.zone) && <div className="small muted" style={{ fontWeight: 600, margin: '10px 0 4px' }}>{s.zone}</div>}
+            <button className={`listbtn ${s.id === stop.id ? 'sel' : ''}`} onClick={() => pick(s.id)}>
+              <span className="dot">{labels[i]}</span>
+              <span className="grow col" style={{ gap: 2 }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>{s.name}</span>
+                <span className="small muted">{s.type}{s.digit !== undefined ? ` · digit ${s.digit}` : ''}{s.notes.length ? ` · ${s.notes.length} note${s.notes.length > 1 ? 's' : ''}` : ''}</span>
+              </span>
+            </button>
+          </div>
+        ))}
+        <button onClick={addStop} style={{ marginTop: 8, height: 40, borderRadius: 10, border: '1px dashed #BDB6A6', background: 'transparent', color: 'var(--body)', fontWeight: 600 }}>+ Add stop</button>
+      </section>
+
+      <main className="card r16" style={{ flex: '999 1 560px', minWidth: 0, padding: 0, gap: 0 }}>
+        <div className="col" style={{ padding: '22px 24px 0', gap: 6 }}>
+          <div className="row wrap" style={{ gap: 10 }}>
+            <h1 className="display" style={{ fontSize: 26 }}>{stop.name}</h1>
+            <span className="tag green" style={{ textTransform: 'none', letterSpacing: 0, fontSize: 12 }}>{stop.type}</span>
+            <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: 'var(--brass-text)' }}>Unlocks {out}</span>
+          </div>
+          <div className="spread wrap">
+            <span className="muted" style={{ fontSize: 14 }}>{stop.location}</span>
+            <span className="row">
+              <button className="mini" onClick={() => move(-1)} disabled={idx === 0 || stop.type === 'Lockbox'} aria-label="Move up">↑</button>
+              <button className="mini" onClick={() => move(1)} disabled={idx >= hunt.stops.length - 2} aria-label="Move down">↓</button>
+              <button className="mini" onClick={remove} disabled={stop.type === 'Lockbox'} style={{ color: 'var(--error)' }}>Delete</button>
+            </span>
+          </div>
+        </div>
+        <div role="tablist" aria-label="Stop settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
+          {([['clue', 'Clue & answer'], ['trigger', 'QR & NFC'], ['hints', 'Hints'], ['place', 'Placement']] as const).map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
+          ))}
+        </div>
+        <div className="col" style={{ padding: '22px 24px 26px', gap: 18 }}>
+          {tab === 'clue' && <ClueTab stop={stop} edit={edit} />}
+          {tab === 'trigger' && <TriggerTab stop={stop} />}
+          {tab === 'hints' && <HintsTab stop={stop} edit={edit} hunt={hunt} />}
+          {tab === 'place' && <PlaceTab stop={stop} edit={edit} hunt={hunt} />}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+type Edit = (fn: (s: Stop) => void) => void;
+
+function Field({ label, children, flex }: { label: string; children: ReactNode; flex?: string }) {
+  return <label className="lbl" style={flex ? { flex } : undefined}>{label}{children}</label>;
+}
+
+function ClueTab({ stop, edit }: { stop: Stop; edit: Edit }) {
+  return (
+    <>
+      <div className="row wrap" style={{ gap: 16 }}>
+        <Field label="Stop name"><input className="fld sm" value={stop.name} onChange={(e) => edit((s) => { s.name = e.target.value; })} /></Field>
+        <Field label="Location"><input className="fld sm" value={stop.location} onChange={(e) => edit((s) => { s.location = e.target.value; })} /></Field>
+      </div>
+      <div className="row wrap" style={{ gap: 16 }}>
+        <Field label="Type"><select className="fld sm" value={stop.type} onChange={(e) => edit((s) => { s.type = e.target.value as StopType; })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Zone"><select className="fld sm" value={stop.zone} onChange={(e) => edit((s) => { s.zone = e.target.value as Stop['zone']; })}>{ZONES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Estimated minutes" flex="0 1 160px"><input className="fld sm" type="number" min={1} value={stop.estMin} onChange={(e) => edit((s) => { s.estMin = +e.target.value; })} /></Field>
+      </div>
+      <Field label="Clue shown to players"><textarea className="fld" rows={5} value={stop.clue} onChange={(e) => edit((s) => { s.clue = e.target.value; })} /></Field>
+      <Field label="Instruction after finding (optional)"><input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the napkin" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} /></Field>
+      <div className="row wrap" style={{ gap: 8, fontSize: 13 }}>
+        <span style={{ padding: '7px 12px', borderRadius: 999, background: 'var(--sand)' }}>{stop.type === 'Lockbox' ? 'Cryptex combination: digits in stop order' : 'Clue card'}</span>
+        <button onClick={() => alert('Media upload goes to the file store (compressed to ~100–200 KB). Not wired in this model.')} style={{ padding: '7px 12px', borderRadius: 999, border: '1px dashed #BDB6A6', background: 'transparent', fontSize: 13, color: 'var(--body)' }}>+ Add photo, video or audio</button>
+      </div>
+      {stop.type !== 'Lockbox' && (
+        <div className="col" style={{ gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+          <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>
+            <input type="checkbox" checked={!!stop.answer} onChange={(e) => edit((s) => { s.answer = e.target.checked ? { value: '', match: 'exact', prompt: 'What did you find?' } : undefined; })} style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
+            Players must answer after finding it
+          </label>
+          {stop.answer && (
+            <>
+              <Field label="Question"><input className="fld sm" value={stop.answer.prompt} onChange={(e) => edit((s) => { s.answer!.prompt = e.target.value; })} /></Field>
+              <div className="row wrap" style={{ gap: 16 }}>
+                <Field label="Correct answer"><input className="fld sm" value={stop.answer.value} onChange={(e) => edit((s) => { s.answer!.value = e.target.value; })} /></Field>
+                <Field label="How to match it">
+                  <select className="fld sm" value={stop.answer.match} onChange={(e) => edit((s) => { s.answer!.match = e.target.value as MatchRule; })}>
+                    <option value="exact">Exact, ignore capitals</option>
+                    <option value="list">Any from a list (comma-separated)</option>
+                    <option value="number">Number only</option>
+                  </select>
+                </Field>
+              </div>
+            </>
+          )}
+          <div className="row wrap" style={{ gap: 16 }}>
+            <Field label="Lockbox digit this stop gives (blank for none)" flex="0 1 320px">
+              <input className="fld sm" inputMode="numeric" maxLength={1} value={stop.digit ?? ''} onChange={(e) => edit((s) => { const v = e.target.value.replace(/\D/g, ''); s.digit = v === '' ? undefined : +v; })} />
+            </Field>
+          </div>
+        </div>
+      )}
+      {stop.notes.length > 0 && (
+        <div className="col" style={{ gap: 6 }}>
+          <div className="spread"><b style={{ fontSize: 13 }}>Playtest notes</b><button className="mini" onClick={() => edit((s) => { s.notes = []; })}>Clear</button></div>
+          {stop.notes.map((n, i) => <div key={i} className="note" style={{ background: 'var(--error-bg)', color: 'var(--error)' }}>{n}</div>)}
+        </div>
+      )}
+    </>
+  );
+}
+
+function TriggerTab({ stop }: { stop: Stop }) {
+  const [color, setColor] = useState<string>(QR_COLORS[0][1]);
+  const [mono, setMono] = useState(true);
+  const [writeQr, setWriteQr] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [nfcMsg, setNfcMsg] = useState('');
+  const url = tagUrl(stop.code);
+  const canWebNfc = 'NDEFReader' in window;
+
+  const writeNfc = async () => {
+    try {
+      // @ts-expect-error Web NFC is Android Chrome only
+      await new window.NDEFReader().write({ records: [{ recordType: 'url', data: url }] });
+      setNfcMsg('Written. Tap the tag to test it.');
+    } catch (e) {
+      setNfcMsg(e instanceof Error ? e.message : 'Write failed.');
+    }
+  };
+
+  return (
+    <div className="row wrap" style={{ gap: 24, alignItems: 'flex-start' }}>
+      <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
+        <h2 style={{ fontSize: 15, fontWeight: 600 }}>QR code</h2>
+        <div className="row" style={{ gap: 16 }}>
+          <Qr text={url} color={color} monogram={mono ? 'S' : ''} label={`QR for ${stop.code}`} />
+          <div className="col" style={{ gap: 10 }}>
+            <div className="row" style={{ gap: 6 }}>
+              {QR_COLORS.map(([name, c]) => (
+                <button key={c} aria-label={name} aria-pressed={color === c} onClick={() => setColor(c)} style={{ width: 28, height: 28, borderRadius: 14, background: c, border: color === c ? '2px solid var(--ink)' : '1px solid var(--border)', outline: color === c ? '2px solid #fff' : 'none', outlineOffset: -4 }} />
+              ))}
+            </div>
+            <label className="row small muted"><input type="checkbox" checked={mono} onChange={(e) => setMono(e.target.checked)} />Monogram in centre · 4 cm</label>
+            <span className="small muted">Prints with the code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> beside it</span>
+          </div>
+        </div>
+        <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => downloadText(`${stop.code}.svg`, printSheet(stop, url, color, mono))}>Download print file</button>
+      </div>
+      <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
+        <h2 style={{ fontSize: 15, fontWeight: 600 }}>NFC tag {stop.type.includes('NFC') ? '' : <span className="muted" style={{ fontWeight: 400 }}>(backup)</span>}</h2>
+        <label className="lbl">Tag link<input className="fld sm" readOnly value={url} onFocus={(e) => e.target.select()} /></label>
+        <div className="row wrap">
+          <button className="ghost" onClick={async () => { await navigator.clipboard?.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied' : 'Copy link'}</button>
+          <button className="ghost" onClick={() => setWriteQr(!writeQr)}>{writeQr ? 'Hide write QR' : 'Show write QR'}</button>
+          {canWebNfc && <button className="ghost" onClick={writeNfc}>Write tag now</button>}
+          <a className="ghost" href={url} target="_blank" rel="noreferrer">Test link</a>
+        </div>
+        {writeQr && <div className="row"><Qr text={url} color="#1F2A24" size={140} label="Scan with your phone to open the link in NFC Tools" /><span className="small muted" style={{ lineHeight: 1.45 }}>Scan this on the phone that has NFC Tools, then “Write → Add a record → URL”.</span></div>}
+        {nfcMsg && <span className="small">{nfcMsg}</span>}
+        <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Write it with a free app such as NFC Tools. Use NTAG213; on-metal tags for metal surfaces.</span>
+      </div>
+    </div>
+  );
+}
+
+function printSheet(stop: Stop, url: string, color: string, mono: boolean) {
+  const qr = qrSvg(url, color, mono ? 'S' : '', 151); // ~4 cm at 96 dpi
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="220" viewBox="0 0 200 220"><rect width="200" height="220" fill="#fff"/><g transform="translate(24 16)">${qr.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g><text x="100" y="196" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="600" letter-spacing="1.5" fill="#1F2A24">${stop.code}</text></svg>`;
+}
+
+function HintsTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      {stop.hints.map((h, i) => (
+        <div key={i} className="row" style={{ gap: 10 }}>
+          <span style={{ width: 56, fontSize: 13, fontWeight: 600, flex: 'none' }}>Hint {i + 1}</span>
+          <input className="fld sm grow" value={h} onChange={(e) => edit((s) => { s.hints[i] = e.target.value; })} />
+          <span className="muted" style={{ width: 56, fontSize: 13, flex: 'none' }}>{hunt.scoring.hintCosts[i] ? `−${hunt.scoring.hintCosts[i]} pts` : 'Free'}</span>
+        </div>
+      ))}
+      <span className="muted" style={{ fontSize: 13 }}>Point costs and cooldowns are set once for the whole hunt in <Link to="/build/scoring">Hints &amp; scoring</Link>.</span>
+    </div>
+  );
+}
+
+function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
+  const hc = stop.hotCold;
+  return (
+    <>
+      <Field label="“Find me” description"><input className="fld sm" value={stop.findMe} onChange={(e) => edit((s) => { s.findMe = e.target.value; })} /></Field>
+      <Field label="Backup spot"><input className="fld sm" value={stop.backupSpot} placeholder="If this spot is unavailable" onChange={(e) => edit((s) => { s.backupSpot = e.target.value; })} /></Field>
+      <div className="row wrap"><Field label="Manual code" flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
+      <div className="col" style={{ gap: 8 }}>
+        <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>Click to move it</span></span>
+        <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} />
+      </div>
+      <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+        <h2 style={{ fontSize: 15, fontWeight: 600 }}>Hot or cold</h2>
+        <div className="row wrap" style={{ gap: 16 }}>
+          <Field label="Hot or cold for this stop" flex="1 1 160px">
+            <select className="fld sm" value={hc.enabled ? 'on' : 'off'} onChange={(e) => edit((s) => { s.hotCold.enabled = e.target.value === 'on'; })}>
+              <option value="on">On (outdoor, GPS)</option>
+              <option value="off">Off</option>
+            </select>
+          </Field>
+          <Field label="Unlocks after (min at this stop)" flex="1 1 160px"><input className="fld sm" type="number" min={0} value={hc.unlockMin} onChange={(e) => edit((s) => { s.hotCold.unlockMin = +e.target.value; })} /></Field>
+          <Field label="Target circle (m)" flex="1 1 160px"><input className="fld sm" type="number" min={5} value={hc.radiusM} onChange={(e) => edit((s) => { s.hotCold.radiusM = +e.target.value; })} /></Field>
+        </div>
+        {hc.enabled && (
+          <div className="row wrap" style={{ gap: 16 }}>
+            <Field label="Target latitude" flex="1 1 160px"><input className="fld sm" value={hc.lat ?? ''} onChange={(e) => edit((s) => { s.hotCold.lat = e.target.value === '' ? undefined : +e.target.value; })} /></Field>
+            <Field label="Target longitude" flex="1 1 160px"><input className="fld sm" value={hc.lng ?? ''} onChange={(e) => edit((s) => { s.hotCold.lng = e.target.value === '' ? undefined : +e.target.value; })} /></Field>
+            <span className="small muted" style={{ flex: '1 1 160px', alignSelf: 'flex-end', lineHeight: 1.4 }}>Placeholder until captured on site by the setup walkthrough’s “scan to register”.</span>
+          </div>
+        )}
+        <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Pings are free and don’t cost points. Each shows for {hunt.scoring.pingShowSec} s, then cools down for {hunt.scoring.pingCooldownSec} s. Zones: Cold &gt; {hc.radiusM * 2} m, Warm ≤ {hc.radiusM * 2} m, Hot ≤ {hc.radiusM} m, In the area ≤ {Math.round(hc.radiusM / 2)} m. Pings are counted for the Games Master and can break ties.</span>
+      </div>
+    </>
+  );
+}
+
+/* ---------------- Other sections ---------------- */
+
+function Section({ children }: { children: ReactNode }) {
+  return <div className="col" style={{ padding: '24px 28px', maxWidth: 960, margin: '0 auto', gap: 16 }}>{children}</div>;
+}
+
+function ScoringSection() {
+  const { hunt, set } = useDraft();
+  const sc = hunt.scoring;
+  const num = (label: string, v: number, fn: (h: Hunt, n: number) => void) => (
+    <Field key={label} label={label} flex="1 1 200px"><input className="fld sm" type="number" value={v} onChange={(e) => set((h) => fn(h, +e.target.value))} /></Field>
+  );
+  return (
+    <Section>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Scoring</h2>
+        <div className="row wrap" style={{ gap: 16 }}>
+          {num('Points per stop solved', sc.solvePts, (h, n) => { h.scoring.solvePts = n; })}
+          {num('Wrong answer penalty', sc.wrongPenalty, (h, n) => { h.scoring.wrongPenalty = n; })}
+          {num('Flag a team after (min at one stop)', sc.flagAfterMin, (h, n) => { h.scoring.flagAfterMin = n; })}
+        </div>
+        <span className="small muted">Ranking: points, then fastest time, then fewest hot-or-cold pings.</span>
+      </section>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Hint costs</h2>
+        <div className="row wrap" style={{ gap: 16 }}>
+          {[0, 1, 2].map((i) => num(`Hint ${i + 1}`, sc.hintCosts[i], (h, n) => { h.scoring.hintCosts[i] = n; }))}
+        </div>
+        <span className="small muted">Hints are shared by the team and revealed in order. A Games Master grant is free.</span>
+      </section>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Hot or cold timing</h2>
+        <div className="row wrap" style={{ gap: 16 }}>
+          {num('Reading shows for (s)', sc.pingShowSec, (h, n) => { h.scoring.pingShowSec = n; })}
+          {num('Cooldown between pings (s)', sc.pingCooldownSec, (h, n) => { h.scoring.pingCooldownSec = n; })}
+        </div>
+      </section>
+    </Section>
+  );
+}
+
+function TeamsSection() {
+  const db = useDB();
+  const [name, setName] = useState('');
+  const [wave, setWave] = useState(3);
+  const live = db.teams.filter((t) => t.session === 'live');
+  const add = () => {
+    if (!name.trim()) return;
+    const prefix = name.replace(/^team\s+/i, '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase().padEnd(4, 'X');
+    update((d) => d.teams.push({ id: uid('t'), name: name.trim(), code: `${prefix}-${Math.floor(10 + Math.random() * 89)}`, wave, session: 'live' }));
+    setName('');
+  };
+  return (
+    <Section>
+      <section className="card flush r16">
+        <div className="spread" style={{ padding: '16px 16px 8px' }}><h2 style={{ fontSize: 16, fontWeight: 600 }}>Teams</h2><span className="small muted">Codes go on the table cards</span></div>
+        <div className="scroll-x">
+          <table>
+            <thead><tr><th>Team</th><th>Code</th><th>Wave</th><th>Players</th></tr></thead>
+            <tbody>
+              {live.map((t) => (
+                <tr key={t.id}>
+                  <td><b style={{ fontWeight: 600 }}>{t.name}</b></td>
+                  <td style={{ letterSpacing: '.06em' }}>{t.code}</td>
+                  <td>
+                    <select className="fld sm" style={{ width: 80, height: 34 }} value={t.wave} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.wave = +e.target.value; })}>
+                      {[1, 2, 3, 4].map((w) => <option key={w}>{w}</option>)}
+                    </select>
+                  </td>
+                  <td className="muted">{db.players.filter((p) => p.teamId === t.id).map((p) => p.name).join(', ') || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="row wrap" style={{ padding: 16, gap: 10 }}>
+          <input className="fld sm" style={{ flex: '1 1 220px' }} placeholder="Team name, e.g. Team Hawthorn" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+          <select className="fld sm" style={{ width: 110 }} value={wave} onChange={(e) => setWave(+e.target.value)}>{[1, 2, 3, 4].map((w) => <option key={w} value={w}>Wave {w}</option>)}</select>
+          <button className="primary-sm" onClick={add}>Add team</button>
+        </div>
+      </section>
+    </Section>
+  );
+}
+
+function MapSection() {
+  const { hunt, set } = useDraft();
+  const [sel, setSel] = useState(hunt.stops[0].id);
+  const idx = hunt.stops.findIndex((s) => s.id === sel);
+  return (
+    <Section>
+      <section className="card r16">
+        <div className="spread wrap">
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2>
+          <select className="fld sm" style={{ width: 280 }} value={sel} onChange={(e) => setSel(e.target.value)}>
+            {hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, i)} · {s.name}</option>)}
+          </select>
+        </div>
+        <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })} />
+        <span className="small muted">Click the plan to move the selected stop’s pin. Players only ever see found stops and their current zone; the Games Master sees everything. Swap in the venue’s own site-plan image when you have it.</span>
+      </section>
+    </Section>
+  );
+}
+
+function SettingsSection() {
+  const { db, hunt, set } = useDraft();
+  const txt = (label: string, v: string, fn: (h: Hunt, s: string) => void, flex?: string) => (
+    <Field label={label} flex={flex}><input className="fld sm" value={v} onChange={(e) => set((h) => fn(h, e.target.value))} /></Field>
+  );
+  return (
+    <Section>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Hunt</h2>
+        <div className="row wrap" style={{ gap: 16 }}>
+          {txt('Title', hunt.title, (h, s) => { h.title = s; })}
+          {txt('Couple', hunt.couple, (h, s) => { h.couple = s; })}
+          {txt('Date', hunt.date, (h, s) => { h.date = s; })}
+          {txt('Venue', hunt.venue, (h, s) => { h.venue = s; })}
+        </div>
+        <div className="row wrap" style={{ gap: 16 }}>
+          {txt('Starter key (from the Map Tour)', hunt.starterKey, (h, s) => { h.starterKey = s.toUpperCase().slice(0, 4); }, '0 1 220px')}
+          {txt('Hunt window starts', hunt.windowStart, (h, s) => { h.windowStart = s; }, '0 1 160px')}
+          {txt('Hunt window ends', hunt.windowEnd, (h, s) => { h.windowEnd = s; }, '0 1 160px')}
+          {txt('Hide top three after', hunt.hideTopAfter, (h, s) => { h.hideTopAfter = s; }, '0 1 160px')}
+        </div>
+        {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; })}
+        <span className="small muted">Starter QR content: <code>STARTER-{hunt.starterKey}</code></span>
+      </section>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Published versions</h2>
+        {db.versions.slice().reverse().map((v) => (
+          <div key={v.version} className="spread" style={{ fontSize: 14 }}><span>v{v.version} · {v.hunt.stops.length} stops</span><span className="muted">{new Date(v.publishedAt).toLocaleString()}</span></div>
+        ))}
+        <span className="small muted">Live play always runs against the latest published version. Versions never change once published.</span>
+      </section>
+      <section className="card r16" style={{ borderColor: '#E3B3A6' }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Demo data</h2>
+        <div className="spread wrap"><span className="small muted">Reset everything (hunt, teams, events, setup) back to the Sedgeford sample.</span><button className="ghost" style={{ color: 'var(--error)' }} onClick={() => confirm('Reset all demo data?') && resetDemo()}>Reset demo data</button></div>
+      </section>
+      <p className="small muted">Live hunt: {liveHunt(db).title}</p>
+    </Section>
+  );
+}

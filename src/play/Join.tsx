@@ -1,0 +1,126 @@
+import { useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { IconQr } from '../components/Icons';
+import { Scanner } from '../components/Scanner';
+import { joinHunt, leave, liveHunt, useDB, useMe } from '../shared/store';
+import { Phone } from './PlayShell';
+
+export function Join() {
+  const db = useDB();
+  const hunt = liveHunt(db);
+  const me = useMe();
+  const nav = useNavigate();
+  const [key, setKey] = useState(['', '', '', '']);
+  const [name, setName] = useState('');
+  const [mode, setMode] = useState<'solo' | 'team'>('team');
+  const [teamCode, setTeamCode] = useState('');
+  const [error, setError] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+
+  const target = hunt.starterKey.toUpperCase();
+  const keyOk = key.join('') === target;
+  const keyFull = key.every(Boolean);
+
+  const setLetter = (i: number, v: string) => {
+    const ch = v.slice(-1).toUpperCase().replace(/[^A-Z0-9]/, '');
+    const k = [...key];
+    k[i] = ch;
+    setKey(k);
+    if (ch && i < 3) boxes.current[i + 1]?.focus();
+  };
+
+  const onStarterScan = (text: string) => {
+    const m = text.toUpperCase().match(/STARTER[-:/ ]?([A-Z0-9]{4})/) ?? text.toUpperCase().match(/^([A-Z0-9]{4})$/);
+    if (m) {
+      setKey(m[1].split(''));
+      setScanning(false);
+    }
+  };
+
+  const begin = () => {
+    setError('');
+    if (!keyOk) return setError(keyFull ? 'That starter key isn’t right. Check your Map Tour answers.' : 'Enter the 4-letter starter key from the Map Tour, or scan your Starter QR.');
+    const r = joinHunt({ name, mode, teamCode });
+    if (!r.ok) return setError(r.error);
+    const pending = sessionStorage.getItem('cluehunt.pendingTag');
+    sessionStorage.removeItem('cluehunt.pendingTag');
+    nav(pending ? `/t/${pending}` : '/play/clue');
+  };
+
+  return (
+    <Phone>
+      <div className="phone-body" style={{ padding: '28px 24px 20px' }}>
+        <div className="col" style={{ gap: 6 }}>
+          <div className="eyebrow">WELCOME, GUESTS</div>
+          <h1 className="display" style={{ fontSize: 32, lineHeight: 1.05 }}>{hunt.title}</h1>
+          <div className="muted" style={{ fontSize: 14 }}>{hunt.couple} · {hunt.date} · {hunt.venue}</div>
+        </div>
+
+        {me && (
+          <div className="note" style={{ alignItems: 'center' }}>
+            <span className="grow">Playing as <b>{me.player.name}</b> · {me.team.name}</span>
+            <Link to="/play/clue" style={{ fontWeight: 600 }}>Continue</Link>
+            <button className="mini" onClick={leave}>Leave</button>
+          </div>
+        )}
+
+        <section className="card r16">
+          <div className="spread" style={{ alignItems: 'baseline' }}>
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Your starter key</h2>
+            <span className="small muted">from the Map Tour</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 10 }}>
+            {key.map((ch, i) => (
+              <input
+                key={i}
+                ref={(el) => { boxes.current[i] = el; }}
+                aria-label={`Letter ${i + 1}`}
+                value={ch}
+                inputMode="text"
+                autoCapitalize="characters"
+                onChange={(e) => setLetter(i, e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Backspace' && !ch && i > 0) boxes.current[i - 1]?.focus(); }}
+                style={{ height: 56, minWidth: 0, borderRadius: 12, textAlign: 'center', fontSize: 24, fontWeight: 600, textTransform: 'uppercase', border: `1.5px solid ${ch ? (keyFull && !keyOk ? 'var(--error)' : 'var(--green)') : 'var(--field)'}`, background: ch ? '#F7FAF8' : '#fff' }}
+              />
+            ))}
+          </div>
+          {keyOk && <div className="ok">Starter key accepted</div>}
+          <div className="row muted small"><span style={{ flex: 1, height: 1, background: 'var(--border)' }} />or<span style={{ flex: 1, height: 1, background: 'var(--border)' }} /></div>
+          {scanning ? (
+            <>
+              <Scanner height={240} hint="Point at your Starter QR screenshot" onResult={onStarterScan} />
+              <button className="mini" style={{ alignSelf: 'center' }} onClick={() => setScanning(false)}>Cancel</button>
+            </>
+          ) : (
+            <button className="btn outline" style={{ height: 48, borderRadius: 12 }} onClick={() => setScanning(true)}>
+              <IconQr size={20} /> Scan your Starter QR screenshot
+            </button>
+          )}
+        </section>
+
+        <section className="card r16">
+          <label className="lbl" style={{ color: 'var(--ink)' }}>Your name
+            <input className="fld" placeholder="e.g. Auntie Pat" value={name} onChange={(e) => setName(e.target.value)} style={{ fontWeight: 400 }} />
+          </label>
+          <div role="group" aria-label="Play mode" className="segmented">
+            <button aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>Play solo</button>
+            <button aria-pressed={mode === 'team'} onClick={() => setMode('team')}>Join a team</button>
+          </div>
+          {mode === 'team' && (
+            <>
+              <label className="lbl" style={{ color: 'var(--ink)' }}>Team code
+                <input className="fld" placeholder="ROSE-42" value={teamCode} onChange={(e) => setTeamCode(e.target.value.toUpperCase())} style={{ letterSpacing: '.08em', fontWeight: 400 }} />
+              </label>
+              <div className="small muted" style={{ marginTop: -4 }}>Teammates share progress and digits. Your code is on your table card.</div>
+            </>
+          )}
+        </section>
+
+        {error && <div className="err" role="alert">{error}</div>}
+        <button className="btn big" style={{ marginTop: 'auto' }} onClick={begin}>Begin the hunt</button>
+        <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>Nothing to install. Tap tags and scan codes with this page open.</div>
+      </div>
+    </Phone>
+  );
+}

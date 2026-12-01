@@ -1,1 +1,81 @@
 # cluehunt
+
+Working model of the wedding-venue treasure hunt from `treasure-hunt-design/` (designs + `HANDOFF.md`), seeded with the **Sedgeford Hall Estate** clues from `sedgeford_hunt.md`.
+
+One TypeScript web app (React + Vite), with the routes from the handoff's tech stack:
+
+| Route | Screen (design file) |
+|---|---|
+| `/play/join` | Join: starter key or Starter QR, name, solo/team (`Main`) |
+| `/play/clue` | Current stop, answer, tiered hints, digits (`Clue`) |
+| `/play/scan` | QR camera, NFC prompt, manual code (`Scan`) |
+| `/play/hot-cold` | Hot or cold meter (`Radar`) |
+| `/play/ranks` | Leaderboard (`Ranks`) |
+| `/play/finale` | Cryptex (`Finale`) |
+| `/t/:code` | What an NFC tag / printed QR opens |
+| `/build`, `/build/:section` | Builder: stops editor + Hints & scoring, Teams, Venue map, Settings (`Builder`) |
+| `/build/playtest` | Tabletop playtest (`Playtest`) |
+| `/build/setup` | Setup plan (`SetupPlan`) |
+| `/gm` | Games Master live console (`GamesMaster`) |
+| `/gm/dry-run` | Test mode + dry-run report (`DryRun`) |
+| `/test/rehearsal` | Tech rehearsal checklist, phone (`Rehearsal`) |
+| `/setup/walk` | Setup walkthrough, phone (`SetupWalk`) |
+
+## Run it
+
+```sh
+npm install
+npm run dev        # http://localhost:5173 (also on your LAN, so you can open it on a phone)
+npm test           # engine tests
+npm run build      # typecheck + production build
+```
+
+The home page (`/`) links every screen and has a short "try it" script. Quick version: join with key **LOVE** and team code **ROSE-42**, type **KIT-01** on Scan, and the cryptex opens with **7319**.
+
+Camera QR scanning and GPS need a secure context: `localhost` works, but a phone on your LAN needs HTTPS (for example `vite --host` behind a tunnel, or `@vitejs/plugin-basic-ssl`). The manual-code box and the Hot or cold "Demo controls" work everywhere.
+
+## How it's built
+
+```
+src/shared/types.ts    Data model from the handoff (Hunt, Stop, Team, Event, SetupItem…)
+src/shared/engine.ts   Pure game logic: derive team state from events; validate codes,
+                       answers, hints, finale; scoring; leaderboard; dry-run report
+src/shared/hotcold.ts  Distance bands, haversine, GPS smoothing, Web Audio clicks
+src/shared/seed.ts     Sedgeford hunt (12 stops) + sample live teams and a finished dry run
+src/shared/store.ts    Local stand-in for the API: localStorage + cross-tab sync
+src/play|build|gm|tools  Screens
+src/components         Scanner (BarcodeDetector → jsQR fallback), styled QR, site-plan map
+```
+
+- **Progress is events.** Found, solved, hint, wrong, ping, help, GM overrides, waves, pause and announcements are timestamped events. Score, digits, current stop, flags and ranks are all derived by `engine.ts`.
+- **The engine is the server boundary.** Every player and GM action goes through an engine command that validates it (unlock order, answers, pause/wave/end). When the Fastify/Hono API exists, these functions move there unchanged and the client stops receiving answers.
+- **Builder drafts vs published versions.** The Builder edits a draft; **Publish** snapshots an immutable version, and live play always uses the latest one.
+- **Realtime.** `store.ts` writes to `localStorage` and listens for `storage` events, so a Games Master tab and player tabs update each other live. This plays the part of SSE + Postgres `LISTEN/NOTIFY`.
+- **Test mode.** Test teams and events carry `session: 'test'`, so they never appear on the live board. **Clear test data** removes them.
+
+## How the Sedgeford clues map to stops
+
+Each clue in the sheet becomes a stop. Stop *n* shows clue *n*, and players solve it by scanning or tapping the code hidden at clue *n*'s target. Some stops need an extra step, so all four mechanics from the plan get used:
+
+| Stop | Target | Type | Code | Extra |
+|---|---|---|---|---|
+| 1 | Main Hall Kitchen | QR | KIT-01 | |
+| 2 | Snooker Room | NFC | SNK-02 | |
+| 3 | Theatre / Drawing Room | QR | DRW-03 | Digit #1 = 7 |
+| 4 | Conservatory | QR | CON-04 | |
+| 5 | Galley / West Snug door | NFC | LNK-05 | |
+| 6 | West Wing Sitting Room | QR | WWS-06 | Digit #2 = 3 |
+| 7 | West Wing Entrance Hall | NFC | WWH-07 | |
+| 8 | Indoor Pool entrance | QR | POL-08 | Hot or cold |
+| 9 | Courtyard Bar & BBQ | Live staff | BAR-09 | UV napkin, Digit #3 = 1, hot or cold |
+| 10 | Corten firepit | QR + NFC | FIR-10 | Hot or cold |
+| 11 | Lake viewpoint | Hidden cache | LAK-11 | Digit #4 = 9, hot or cold |
+| ★ | Dining Room | Lockbox | CRY-12 | Cryptex 7319 |
+
+The hints, which digits go where, the bartender password and the GPS targets are invented sample data. The GPS points sit on a placeholder grid near the estate; the setup walkthrough's "scan to register" overwrites them with real readings taken on site.
+
+## Not in this model yet
+
+- The real API, Postgres, auth and the service worker/offline queue. Answers currently live in the client bundle.
+- Media upload, the WebAR platform, the Phase 1 prelude (Map Tour / Google Form), and the wet-weather route from the clue sheet.
+- An uploaded venue site-plan image (the map is a drawn SVG stand-in).
