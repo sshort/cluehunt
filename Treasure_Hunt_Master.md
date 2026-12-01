@@ -114,7 +114,7 @@ This product is a **treasure hunt builder** (authoring/configuration) **and** a 
 - Geofences/target points, area confirmation, optional puzzle use of coords. Notes: indoor accuracy, permissions/battery, fallbacks (manual codes/staff).
 
 ### Treasure Hunt Builder (authoring)
-- Configure hunt metadata/phases; build ordered **Stops** (type, context, actions); attach assets (media, QR/NFC targets, AR config, prompts/cache notes).
+- Configure hunt metadata/phases; build ordered **Stops** (type, context, actions); attach assets (media, QR/NFC targets — including workflows to **code/program NFC tags** — and **printable QR codes with custom styles, formats, colours, logos, and sizing**, AR config, prompts/cache notes).
 - Configure hints, scoring, teams/leaderboard/waves, GPS geofences/coords and BLE beacon notes/bands behavior.
 - Preview/test mode (simulate scans/AR/hints). **Tabletop playtesting:** step through script digitally/on-paper to validate flow, timing, hint/scoring balance, finale before on-site tests.
 - Notes: multi-hunt/versioning/drafts, roles (owner/editor/games master), templates/export/import.
