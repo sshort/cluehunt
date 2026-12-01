@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Games Master console</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1F2A24;background:#F5F3EE}
+a{color:#2F6B4F}a:hover{color:#1F4A36}
+input,textarea,button{font-family:inherit;font-size:14px}
+.card{background:#fff;border:1px solid #DDD8CC;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.mini{height:32px;padding:0 10px;border-radius:7px;border:1px solid #CFC9BB;background:#fff;font-size:12px;font-weight:600;color:#1F2A24;cursor:pointer;white-space:nowrap}
+th{font-size:12px;font-weight:600;color:#5B6660;text-align:left;padding:10px 12px;border-bottom:1px solid #DDD8CC;white-space:nowrap}
+td{padding:12px;border-bottom:1px solid #ECE8DF;font-size:14px;white-space:nowrap}
+</style>
+</helmet>
+<div style="min-height:100vh;background:#F5F3EE">
+  <header style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:14px 24px;background:#1F2A24;color:#F5F3EE">
+    <div style="font-family:Fraunces,Georgia,serif;font-weight:600;font-size:20px">Games Master</div>
+    <span style="font-size:12px;font-weight:600;letter-spacing:.08em;background:#2F6B4F;padding:5px 10px;border-radius:999px">LIVE</span>
+    <span style="font-size:14px;color:#C9D0CB">The Garden Hunt · Wave 2 started 18:42 · 47 min elapsed</span>
+    <div style="margin-left:auto;display:flex;flex-wrap:wrap;gap:8px">
+      <button style="height:38px;padding:0 14px;border-radius:9px;border:0;background:#E3B861;color:#2A1E06;font-weight:600;cursor:pointer">Start wave 3</button>
+      <button style="height:38px;padding:0 14px;border-radius:9px;border:1px solid #56645B;background:transparent;color:#F5F3EE;font-weight:600;cursor:pointer">Pause all</button>
+      <button style="height:38px;padding:0 14px;border-radius:9px;border:1px solid #56645B;background:transparent;color:#F5F3EE;font-weight:600;cursor:pointer">End hunt</button>
+    </div>
+  </header>
+
+  <div style="max-width:1440px;margin:0 auto;padding:20px 24px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+      <div class="card" style="gap:4px"><span style="font-size:12px;color:#5B6660;font-weight:600">Teams playing</span><span style="font:600 30px Fraunces,serif">6 <span style="font-size:16px;color:#5B6660">of 8</span></span></div>
+      <div class="card" style="gap:4px"><span style="font-size:12px;color:#5B6660;font-weight:600">Reached the cryptex</span><span style="font:600 30px Fraunces,serif">0</span></div>
+      <div class="card" style="gap:4px"><span style="font-size:12px;color:#5B6660;font-weight:600">Hints used</span><span style="font:600 30px Fraunces,serif">14</span></div>
+      <div class="card" style="gap:4px;border-color:#C9A867;background:#FBF5E8"><span style="font-size:12px;color:#5E4210;font-weight:600">Need attention</span><span style="font:600 30px Fraunces,serif;color:#5E4210">2</span></div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+      <section class="card" style="flex:999 1 620px;min-width:0;padding:0;gap:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 16px 8px;flex-wrap:wrap;gap:8px">
+          <h2 style="margin:0;font-size:16px;font-weight:600">Teams</h2>
+          <span style="font-size:12px;color:#5B6660">Sample data · sorted by time at current stop</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse">
+            <thead><tr><th>Team</th><th>Stop</th><th>Digits</th><th>At stop</th><th>Hints</th><th>Score</th><th>Actions</th></tr></thead>
+            <tbody>
+              <sc-for list="{{teams}}" as="t" hint-placeholder-count="6">
+                <tr style="background:{{t.bg}}">
+                  <td><div style="display:flex;flex-direction:column;gap:2px"><b style="font-weight:600">{{t.name}}</b><span style="font-size:12px;color:#5B6660">{{t.players}}</span></div></td>
+                  <td>{{t.stop}}</td>
+                  <td style="font-family:Fraunces,serif;font-weight:600;letter-spacing:.15em;color:#5E4210">{{t.digits}}</td>
+                  <td><span style="font-weight:600;color:{{t.timeColor}}">{{t.time}}</span></td>
+                  <td>{{t.hints}}</td>
+                  <td style="font-weight:600">{{t.score}}</td>
+                  <td><div style="display:flex;gap:6px"><button class="mini">Unlock stop</button><button class="mini">Grant hint</button><button class="mini">Message</button></div></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <div style="padding:12px 16px;font-size:12px;color:#5B6660">Flagged after 12 minutes at one stop. Every override is logged.</div>
+      </section>
+
+      <aside style="flex:1 1 340px;display:flex;flex-direction:column;gap:16px">
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:16px;font-weight:600">Venue map</h2><a href="#" style="font-size:12px;font-weight:600">Upload site plan</a></div>
+          <div role="img" aria-label="Venue map with stop pins and team positions" style="position:relative;height:220px;border-radius:10px;background:#EEF1EC;border:1px dashed #BDB6A6;overflow:hidden">
+            <div style="position:absolute;left:16px;top:16px;width:120px;height:80px;border-radius:8px;background:#DDE5DF;font-size:11px;color:#3E4842;padding:6px;box-sizing:border-box">Main house</div>
+            <div style="position:absolute;right:16px;top:30px;width:140px;height:150px;border-radius:50% 40% 50% 40%;background:#D3E2D7;font-size:11px;color:#3E4842;padding:10px;box-sizing:border-box">Gardens</div>
+            <span style="position:absolute;left:30px;top:150px;width:24px;height:24px;border-radius:12px;background:#1F2A24;color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">1</span>
+            <span style="position:absolute;left:96px;top:58px;width:24px;height:24px;border-radius:12px;background:#1F2A24;color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">2</span>
+            <span style="position:absolute;right:90px;top:90px;width:24px;height:24px;border-radius:12px;background:#1F2A24;color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">3</span>
+            <span style="position:absolute;right:40px;top:150px;width:24px;height:24px;border-radius:12px;background:#B5832A;color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">★</span>
+            <span style="position:absolute;left:112px;top:80px;width:12px;height:12px;border-radius:6px;background:#C2553F;border:2px solid #fff"></span>
+            <span style="position:absolute;right:104px;top:110px;width:12px;height:12px;border-radius:6px;background:#2F6B4F;border:2px solid #fff"></span>
+          </div>
+          <div style="display:flex;gap:14px;font-size:12px;color:#3E4842"><span>● Stop</span><span style="color:#2F6B4F">● Team on track</span><span style="color:#A3402D">● Team flagged</span></div>
+        </section>
+
+        <section class="card">
+          <h2 style="margin:0;font-size:16px;font-weight:600">Announcement</h2>
+          <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600;color:#3E4842">Send to every phone
+            <textarea rows="2" style="border:1px solid #CFC9BB;border-radius:8px;padding:10px;resize:vertical;font-weight:400">The bar closes for speeches at 19:45. Stop 2 reopens at 20:00.</textarea>
+          </label>
+          <div style="display:flex;gap:8px;justify-content:flex-end"><button class="mini" style="height:38px">Schedule</button><button style="height:38px;padding:0 14px;border-radius:9px;border:0;background:#2F6B4F;color:#fff;font-weight:600;cursor:pointer">Send now</button></div>
+        </section>
+
+        <section class="card">
+          <h2 style="margin:0;font-size:16px;font-weight:600">Audit log</h2>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+            <div style="display:flex;gap:10px"><span style="color:#5B6660;width:40px;flex:none">19:27</span><span>Hint 2 granted free to Team Fern</span></div>
+            <div style="display:flex;gap:10px"><span style="color:#5B6660;width:40px;flex:none">19:21</span><span>Stop 2 unlocked for Team Willow (bartender on break)</span></div>
+            <div style="display:flex;gap:10px"><span style="color:#5B6660;width:40px;flex:none">18:42</span><span>Wave 2 started · 4 teams</span></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = [
+      ['Team Willow', '4 players', '1 · Arrival', '—', '18 min', 0, 40, true],
+      ['Team Fern', '5 players', '2 · Refreshment', '7', '14 min', 3, 70, true],
+      ['Team Magnolia', '4 players', '2 · Refreshment', '7', '6 min', 2, 95, false],
+      ['Team Rosewood', '6 players', '2 · Refreshment', '7', '3 min', 1, 120, false],
+      ['Team Ivy', '3 players', '3 · Grounds', '7 3', '5 min', 0, 170, false],
+      ['Team Peony', '4 players', '4 · [Stop 4]', '7 3', '2 min', 1, 185, false]
+    ];
+    return {
+      teams: T.map((t) => ({ name: t[0], players: t[1], stop: t[2], digits: t[3], time: t[4], hints: t[5], score: t[6], bg: t[7] ? '#FBF1EE' : '#fff', timeColor: t[7] ? '#A3402D' : '#1F2A24' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stop clue and hints</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1F2A24}
+a{color:#2F6B4F}a:hover{color:#1F4A36}
+input,button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F5F3EE;display:flex;flex-direction:column">
+  <div style="padding:20px 20px 0;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:13px;font-weight:600">Stop 2 of 6 · Team Rosewood</div>
+        <div style="width:150px;height:6px;border-radius:3px;background:#E2DDD1"><div style="width:33%;height:6px;border-radius:3px;background:#2F6B4F"></div></div>
+      </div>
+      <div style="font-size:13px;font-weight:600;background:#fff;border:1px solid #DDD8CC;border-radius:999px;padding:6px 12px">14:32 · 120 pts</div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-size:12px;color:#5B6660;margin-right:4px">Lockbox digits</span>
+      <span style="width:34px;height:40px;border-radius:8px;background:#E9D9B4;color:#5E4210;font:600 20px Fraunces,serif;display:flex;align-items:center;justify-content:center">7</span>
+      <span style="width:34px;height:40px;border-radius:8px;border:1.5px dashed #BDB6A6;color:#8A8F88;display:flex;align-items:center;justify-content:center">?</span>
+      <span style="width:34px;height:40px;border-radius:8px;border:1.5px dashed #BDB6A6;color:#8A8F88;display:flex;align-items:center;justify-content:center">?</span>
+      <span style="width:34px;height:40px;border-radius:8px;border:1.5px dashed #BDB6A6;color:#8A8F88;display:flex;align-items:center;justify-content:center">?</span>
+    </div>
+
+    <section style="background:#fff;border:1px solid #DDD8CC;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <span style="font-size:11px;font-weight:600;letter-spacing:.06em;background:#E4EFE8;color:#1F4A36;border-radius:6px;padding:4px 8px">LIVE · STAFF</span>
+        <span style="font-size:11px;font-weight:600;letter-spacing:.06em;background:#EFEBE2;color:#4A524D;border-radius:6px;padding:4px 8px">MAIN BAR / LOUNGE</span>
+      </div>
+      <h1 style="margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:24px">The Bartender’s Password</h1>
+      <p style="margin:0;font-size:15px;line-height:1.5">[RIDDLE TEXT — its answer is the secret phrase to give the bartender.]</p>
+      <div style="display:flex;gap:10px;align-items:flex-start;background:#F7F4EC;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;color:#3E4842">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E4210" stroke-width="1.8" stroke-linecap="round" style="flex:none;margin-top:1px"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/></svg>
+        Shine your mini UV torch on the napkin you’re given to reveal Digit #2.
+      </div>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600">What did the napkin reveal?
+        <div style="display:flex;gap:8px">
+          <input placeholder="Digit or word" style="flex:1;min-width:0;height:46px;border:1px solid #CFC9BB;border-radius:10px;padding:0 12px;font-size:15px;font-weight:400">
+          <button style="height:46px;padding:0 18px;border:0;border-radius:10px;background:#2F6B4F;color:#fff;font-weight:600;font-size:15px;cursor:pointer">Check</button>
+        </div>
+      </label>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <h2 style="margin:0;font-size:15px;font-weight:600">Hints</h2>
+        <span style="font-size:12px;color:#5B6660">{{hintsLeft}} left · team shared</span>
+      </div>
+      <sc-for list="{{hints}}" as="h" hint-placeholder-count="3">
+        <div style="background:#fff;border:1px solid #DDD8CC;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;min-height:28px">
+          <span style="font-size:12px;font-weight:600;color:#5B6660;width:46px;flex:none">{{h.label}}</span>
+          <sc-if value="{{h.revealed}}" hint-placeholder-val="{{false}}">
+            <span style="font-size:14px;flex:1">{{h.text}}</span>
+          </sc-if>
+          <sc-if value="{{h.locked}}" hint-placeholder-val="{{true}}">
+            <span style="font-size:13px;color:#5B6660;flex:1">{{h.cost}}</span>
+            <button onClick="{{h.reveal}}" disabled="{{h.disabled}}" style="height:34px;padding:0 12px;border-radius:8px;border:1px solid #1F2A24;background:transparent;font-weight:600;font-size:13px;color:#1F2A24;cursor:pointer;opacity:{{h.op}}">Reveal</button>
+          </sc-if>
+        </div>
+      </sc-for>
+    </section>
+    <a href="#" style="font-size:13px;text-align:center;font-weight:500">Bartender not there? Message the Games Master</a>
+  </div>
+
+  <nav aria-label="Hunt" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #DDD8CC;background:#fff;height:66px;margin-top:12px">
+    <a href="Clue.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;font-size:11px;font-weight:600;color:#2F6B4F"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6"/></svg>Clue</a>
+    <a href="Scan.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;font-size:11px;font-weight:500;color:#5B6660"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg>Scan / Tap</a>
+    <a href="Radar.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;font-size:11px;font-weight:500;color:#5B6660"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Radar</a>
+    <a href="Ranks.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;font-size:11px;font-weight:500;color:#5B6660"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 20V11M12 20V5M18 20v-6"/></svg>Ranks</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { shown: 1 }; }
+  renderVals() {
+    const n = this.state.shown;
+    const raw = [
+      { label: 'Hint 1', cost: 'Free', text: '[HINT 1 — a nudge]' },
+      { label: 'Hint 2', cost: '−10 pts', text: '[HINT 2 — narrows it down]' },
+      { label: 'Hint 3', cost: '−25 pts', text: '[HINT 3 — gives the phrase]' }
+    ];
+    return {
+      hintsLeft: 3 - n,
+      hints: raw.map((h, i) => ({
+        ...h,
+        revealed: i < n,
+        locked: i >= n,
+        disabled: i !== n,
+        op: i === n ? 1 : 0.4,
+        reveal: () => this.setState({ shown: Math.min(3, n + 1) })
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Leaderboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1F2A24}
+a{color:#2F6B4F}a:hover{color:#1F4A36}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F5F3EE;display:flex;flex-direction:column">
+  <div style="padding:20px 20px 0;display:flex;flex-direction:column;gap:14px;flex:1;min-height:0">
+    <h1 style="margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:26px">Leaderboard</h1>
+    <div role="group" aria-label="Ranking view" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#EFEBE2;border-radius:12px;padding:4px;gap:4px">
+      <button style="height:38px;border:0;border-radius:9px;font-weight:600;font-size:14px;background:#fff;color:#1F2A24">Teams</button>
+      <button style="height:38px;border:0;border-radius:9px;font-weight:600;font-size:14px;background:transparent;color:#1F2A24">Players</button>
+    </div>
+    <div style="font-size:12px;color:#5B6660">Ranked by points. Fastest time breaks a tie. Hints cost points.</div>
+
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+        <div style="display:flex;align-items:center;gap:12px;border-radius:12px;padding:10px 12px;background:{{r.bg}};border:1px solid {{r.border}}">
+          <span style="width:28px;font:600 18px Fraunces,serif;color:#1F2A24;text-align:center">{{r.rank}}</span>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+            <span style="font-size:15px;font-weight:600">{{r.name}}</span>
+            <span style="font-size:12px;color:#5B6660">{{r.meta}}</span>
+          </div>
+          <span style="font-size:15px;font-weight:600">{{r.pts}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;background:#F7F4EC;border-radius:12px;padding:10px 12px;font-size:13px;color:#3E4842">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E4210" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      Top three are hidden after 21:00 and revealed at the toast.
+    </div>
+  </div>
+
+  <nav aria-label="Hunt" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #DDD8CC;background:#fff;height:66px;margin-top:12px">
+    <a href="Clue.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;font-size:11px;font-weight:500;color:#5B6660"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6"/></svg>Clue</a>
+    <a href="Scan.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;font-size:11px;font-weight:500;color:#5B6660"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg>Scan / Tap</a>
+    <a href="Radar.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;font-size:11px;font-weight:500;color:#5B6660"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Radar</a>
+    <a href="Ranks.dc.html" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;font-size:11px;font-weight:600;color:#2F6B4F"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 20V11M12 20V5M18 20v-6"/></svg>Ranks</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const data = [
+      ['Team Peony', 'Stop 4 · 2 digits · 1 hint', '185'],
+      ['Team Ivy', 'Stop 3 · 2 digits · 0 hints', '170'],
+      ['Team Rosewood (you)', 'Stop 2 · 1 digit · 1 hint', '120'],
+      ['Team Magnolia', 'Stop 2 · 1 digit · 2 hints', '95'],
+      ['Team Fern', 'Stop 2 · 1 digit · 3 hints', '70'],
+      ['Team Willow', 'Stop 1 · 0 digits · 0 hints', '40']
+    ];
+    return {
+      rows: data.map((d, i) => {
+        const me = i === 2;
+        return { rank: i + 1, name: d[0], meta: d[1], pts: d[2], bg: me ? '#E4EFE8' : '#fff', border: me ? '#2F6B4F' : '#DDD8CC' };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
