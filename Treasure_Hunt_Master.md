@@ -126,6 +126,15 @@ This product is a **treasure hunt builder** (authoring/configuration) **and** a 
 ### Cross-cutting considerations
 - Mobile web first (QR/NFC/AR-friendly). Offline/resilience planning. Privacy (location, photos, team data). Accessibility/fallbacks when GPS/radar/AR hard to use.
 
+### Platform & delivery (advice)
+- **Hosted web app (recommended):** Builder (authoring) and Games Master/ops dashboards as responsive web apps (desktop/tablet friendly). Easier deployment and iteration than app stores.
+- **Participant app: PWA-first (recommended starting point):** mobile web/PWA for join/play flow, hints, progress, maps, and launching AR/links. Use camera-based QR scanning in-browser with manual-entry fallback.
+- **NFC strategy (important):** prefer programming tags with a **URL/record that opens the PWA/page** so taps work on most phones without requiring in-app Web NFC. Reserve **Web NFC** only for advanced in-app read/write needs (mainly Android; iOS Safari does not support Web NFC). Plan fallbacks (QR or manual code) if NFC tap is unreliable.
+- **AR:** many WebAR experiences run in mobile browsers; launch from PWA links and test target devices/lighting.
+- **GPS:** Geolocation works in PWAs with permission (coarse outdoors); expect poor indoor accuracy—use fallbacks.
+- **Bluetooth beacons / radar ranging:** **not well supported** for multi-beacon RSSI scanning/radar UX in standard browser PWAs (Web Bluetooth is not a substitute for beacon advertisement scanning). Treat BLE “radar/range finder” as **optional/native-likely** or limit to foreground hints with careful UX; consider a native/wrapper app later if BLE ranging is a must-have. GPS zones or manual check-ins can substitute.
+- **PWA capability summary:** PWAs can cover QR, camera, GPS (permissioned), and launching WebAR/links well; they do **not** reliably provide full NFC write/read parity on iOS and do **not** provide robust BLE beacon scanning for range-finder style features.
+
 ### Suggested next steps
 - Decide MVP split: builder-first vs play/runtime-first (or both).
 - Pick minimal viable set (e.g., Builder for Stops + basic play flow + Games Master overrides).
