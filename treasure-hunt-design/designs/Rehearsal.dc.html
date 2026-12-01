@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>On-site tech rehearsal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1F2A24}
+a{color:#2F6B4F}a:hover{color:#1F4A36}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F5F3EE;display:flex;flex-direction:column">
+  <div style="background:#F3E6C6;color:#5E4210;font-size:12px;font-weight:600;letter-spacing:.06em;text-align:center;padding:8px">TEST MODE · TECH REHEARSAL</div>
+  <div style="padding:16px 20px 0;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0">
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <h1 style="margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:24px">Walk-through checklist</h1>
+      <span style="font-size:13px;color:#5B6660">Testing on iPhone 13 · Safari · 17:40</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600"><span>{{passed}} of {{count}} checks passed</span><span style="color:#A3402D">{{failed}} failed</span></div>
+      <div style="height:8px;border-radius:4px;background:#E2DDD1"><div style="height:8px;border-radius:4px;background:#2F6B4F;width:{{pct}}"></div></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <section style="background:#fff;border:1px solid #DDD8CC;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px">
+          <h2 style="margin:0 0 4px;font-size:14px;font-weight:600">{{g.title}}</h2>
+          <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+            <button onClick="{{it.toggle}}" style="display:flex;align-items:center;gap:10px;min-height:36px;border:0;background:transparent;padding:2px 0;text-align:left;cursor:pointer">
+              <span style="flex:none;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:{{it.bg}};color:{{it.fg}};border:1.5px solid {{it.bd}}">{{it.mark}}</span>
+              <span style="flex:1;display:flex;flex-direction:column;gap:1px">
+                <span style="font-size:13px;color:#1F2A24">{{it.label}}</span>
+                <sc-if value="{{it.note}}" hint-placeholder-val="{{false}}"><span style="font-size:12px;color:{{it.noteColor}}">{{it.note}}</span></sc-if>
+              </span>
+              <span style="font-size:11px;color:#5B6660">{{it.how}}</span>
+            </button>
+          </sc-for>
+        </section>
+      </sc-for>
+    </div>
+  </div>
+  <div style="padding:12px 20px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+    <button style="height:50px;border-radius:12px;border:1px solid #1F2A24;background:#fff;font-weight:600;font-size:15px;color:#1F2A24;cursor:pointer">Add a note</button>
+    <button style="height:50px;border-radius:12px;border:0;background:#2F6B4F;color:#fff;font-weight:600;font-size:15px;cursor:pointer">Scan next item</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { manual: { staff: false, uv: true } }; }
+  renderVals() {
+    const m = this.state.manual;
+    const flip = (k) => () => this.setState({ manual: { ...m, [k]: !m[k] } });
+    const G = [
+      { title: 'Stop 1 · Garden Arch', items: [
+        { label: 'NFC tag A opens the clue', how: 'auto', s: 'pass', note: 'Tapped 17:22' },
+        { label: 'Backup code ARCH-7Q works', how: 'auto', s: 'pass' },
+        { label: 'Video riddle plays on 4G', how: 'auto', s: 'pass' }
+      ]},
+      { title: 'Stop 2 · Main Bar', items: [
+        { label: 'Bartender knows the password', how: 'tick', s: m.staff ? 'pass' : 'todo', toggle: flip('staff') },
+        { label: 'UV napkin readable with torch', how: 'tick', s: m.uv ? 'pass' : 'todo', toggle: flip('uv') }
+      ]},
+      { title: 'Stop 3 · Courtyard', items: [
+        { label: 'Plaque QR scans', how: 'auto', s: 'pass' },
+        { label: 'AR object holds still at dusk', how: 'auto', s: 'fail', note: 'Tracking lost under the trees' },
+        { label: 'GPS reading usable', how: 'auto', s: 'warn', note: '±14 m, so use the wider ring' }
+      ]}
+    ];
+    const look = {
+      pass: { mark: '✓', bg: '#2F6B4F', fg: '#fff', bd: '#2F6B4F', nc: '#5B6660' },
+      fail: { mark: '✕', bg: '#FBF1EE', fg: '#A3402D', bd: '#A3402D', nc: '#A3402D' },
+      warn: { mark: '!', bg: '#F3E6C6', fg: '#5E4210', bd: '#B5832A', nc: '#5E4210' },
+      todo: { mark: '', bg: '#fff', fg: '#1F2A24', bd: '#BDB6A6', nc: '#5B6660' }
+    };
+    let passed = 0, failed = 0, count = 0;
+    const groups = G.map((g) => ({ title: g.title, items: g.items.map((it) => {
+      count++; if (it.s === 'pass') passed++; if (it.s === 'fail') failed++;
+      const l = look[it.s];
+      return { label: it.label, how: it.how === 'auto' ? 'Auto' : 'Tap to tick', note: it.note || '', noteColor: l.nc, mark: l.mark, bg: l.bg, fg: l.fg, bd: l.bd, toggle: it.toggle || (() => {}) };
+    }) }));
+    return { groups, passed, failed, count, pct: Math.round(passed / count * 100) + '%' };
+  }
+}
+</script>
+</body>
+</html>

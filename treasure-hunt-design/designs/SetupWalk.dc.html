@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Setup walkthrough</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1F2A24}
+a{color:#2F6B4F}a:hover{color:#1F4A36}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F5F3EE;display:flex;flex-direction:column">
+  <div style="background:#DCE8E0;color:#1F4A36;font-size:12px;font-weight:600;letter-spacing:.06em;text-align:center;padding:8px">SETUP MODE · GARDEN ROUTE</div>
+  <div style="padding:14px 20px 0;display:flex;flex-direction:column;gap:12px;flex:1;min-height:0">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600"><span>Item 4 of 6 on your route</span><span style="color:#5B6660">Stop 3 · Grounds</span></div>
+      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px">
+        <span style="height:6px;border-radius:3px;background:#2F6B4F"></span><span style="height:6px;border-radius:3px;background:#2F6B4F"></span><span style="height:6px;border-radius:3px;background:#2F6B4F"></span><span style="height:6px;border-radius:3px;background:#B5832A"></span><span style="height:6px;border-radius:3px;background:#E2DDD1"></span><span style="height:6px;border-radius:3px;background:#E2DDD1"></span>
+      </div>
+    </div>
+
+    <section style="background:#fff;border:1px solid #DDD8CC;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:6px"><span style="font-size:11px;font-weight:600;letter-spacing:.06em;background:#E4EFE8;color:#1F4A36;border-radius:6px;padding:4px 8px">QR PLAQUE</span><span style="font-size:11px;font-weight:600;letter-spacing:.06em;background:#EFEBE2;color:#4A524D;border-radius:6px;padding:4px 8px">GRD-03</span></div>
+      <h1 style="margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:22px">“Reserved” plaque</h1>
+      <div role="img" aria-label="Reference photo of the spot" style="height:130px;border-radius:12px;background:#E6ECE7;border:1px dashed #BDB6A6;display:flex;align-items:center;justify-content:center;font-size:13px;color:#4A524D">[Reference photo of the bench]</div>
+      <p style="margin:0;font-size:14px;line-height:1.45">Left end of the courtyard bench, facing the path. Use the weighted stand so it doesn’t blow over.</p>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:8px">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <div style="display:flex;align-items:center;gap:12px;background:#fff;border:1px solid {{s.border}};border-radius:12px;padding:10px 12px">
+          <span style="flex:none;width:26px;height:26px;border-radius:13px;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;background:{{s.dotBg}};color:{{s.dotFg}}">{{s.mark}}</span>
+          <span style="flex:1;display:flex;flex-direction:column;gap:1px">
+            <span style="font-size:14px;font-weight:600">{{s.label}}</span>
+            <span style="font-size:12px;color:#5B6660">{{s.detail}}</span>
+          </span>
+          <sc-if value="{{s.current}}" hint-placeholder-val="{{false}}">
+            <button onClick="{{advance}}" style="height:36px;padding:0 12px;border-radius:8px;border:0;background:#2F6B4F;color:#fff;font-weight:600;font-size:13px;cursor:pointer">{{s.action}}</button>
+          </sc-if>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+  <div style="padding:12px 20px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+    <button style="height:50px;border-radius:12px;border:1px solid #1F2A24;background:#fff;font-weight:600;font-size:14px;color:#1F2A24;cursor:pointer">Can’t place here</button>
+    <button onClick="{{reset}}" style="height:50px;border-radius:12px;border:0;background:{{nextBg}};color:{{nextFg}};font-weight:600;font-size:15px;cursor:pointer">Next item</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { step: 1 }; }
+  renderVals() {
+    const st = this.state.step;
+    const S = [
+      { label: 'Place it', todo: 'Put it in the spot shown above', done: 'Placed 11:12', action: 'Done' },
+      { label: 'Scan to register', todo: 'Links this plaque to Stop 3 and saves GPS', done: 'GRD-03 linked · GPS ±9 m saved', action: 'Scan' },
+      { label: 'Photo in place', todo: 'Used for the “find me” hint and pack-down', done: 'Photo saved', action: 'Take photo' }
+    ];
+    return {
+      advance: () => this.setState({ step: Math.min(3, st + 1) }),
+      reset: () => this.setState({ step: 0 }),
+      nextBg: st >= 3 ? '#2F6B4F' : '#E2DDD1',
+      nextFg: st >= 3 ? '#fff' : '#4A524D',
+      steps: S.map((s, i) => ({
+        label: s.label, action: s.action,
+        detail: i < st ? s.done : s.todo,
+        current: i === st,
+        mark: i < st ? '✓' : String(i + 1),
+        dotBg: i < st ? '#2F6B4F' : '#EFEBE2', dotFg: i < st ? '#fff' : '#1F2A24',
+        border: i === st ? '#2F6B4F' : '#DDD8CC'
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

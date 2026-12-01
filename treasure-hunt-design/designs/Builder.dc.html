@@ -24,7 +24,7 @@ input,textarea,select,button{font-family:inherit;font-size:14px;color:#1F2A24}
     <div style="font-family:Fraunces,Georgia,serif;font-weight:600;font-size:20px">Hunt Builder</div>
     <div style="font-size:14px;color:#5B6660">The Garden Hunt · <span style="color:#1F2A24;font-weight:500">Draft v3</span> · saved 17:36</div>
     <div style="margin-left:auto;display:flex;flex-wrap:wrap;gap:8px">
-      <button style="height:38px;padding:0 14px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;font-weight:600;cursor:pointer">Tabletop playtest</button>
+      <a href="Playtest.dc.html" style="height:38px;padding:0 14px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;font-weight:600;font-size:14px;color:#1F2A24;text-decoration:none;display:flex;align-items:center">Playtest</a>
       <button style="height:38px;padding:0 14px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;font-weight:600;cursor:pointer">Preview on phone</button>
       <button style="height:38px;padding:0 16px;border-radius:9px;border:0;background:#2F6B4F;color:#fff;font-weight:600;cursor:pointer">Publish</button>
     </div>
@@ -126,8 +126,8 @@ input,textarea,select,button{font-family:inherit;font-size:14px;color:#1F2A24}
         <div class="card" style="flex:1 1 320px">
           <div style="display:flex;justify-content:space-between;align-items:center"><h3 class="h3">NFC tap tag</h3><span style="font-size:12px;color:#5B6660">NTAG213 · fallback</span></div>
           <label class="lbl">Tag opens this link<input class="fld" readonly value="hunt.example/t/GRD-03"></label>
-          <button style="height:40px;border-radius:9px;border:0;background:#2F6B4F;color:#fff;font-weight:600;cursor:pointer">Write tag now (Android Chrome)</button>
-          <div style="font-size:12px;color:#5B6660;line-height:1.45">On iPhone, copy the link into an NFC writer app. Tags open the page directly, so guests need nothing installed.</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px"><button style="flex:1 1 140px;height:40px;border-radius:9px;border:0;background:#2F6B4F;color:#fff;font-weight:600;cursor:pointer">Copy link</button><button style="flex:1 1 140px;height:40px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;font-weight:600;cursor:pointer">Show write QR</button></div>
+          <div style="font-size:12px;color:#5B6660;line-height:1.45">Paste into a free tag-writing app such as NFC Tools, or scan the write QR with the phone doing the writing. Guests’ phones open the link on tap, with nothing to install.</div>
           <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
             <div style="display:flex;justify-content:space-between;padding:8px 10px;background:#F7F4EC;border-radius:8px"><span>Tag A · bench underside</span><span style="color:#1F4A36;font-weight:600">Written · tested</span></div>
             <div style="display:flex;justify-content:space-between;padding:8px 10px;background:#F7F4EC;border-radius:8px"><span>Tag B · spare</span><span style="color:#5E4210;font-weight:600">Not written</span></div>
@@ -146,8 +146,8 @@ input,textarea,select,button{font-family:inherit;font-size:14px;color:#1F2A24}
         <div class="card" style="flex:1 1 320px">
           <h3 class="h3">Placement &amp; fallbacks</h3>
           <div style="display:flex;gap:8px">
-            <label class="lbl" style="flex:1">Proximity<select class="fld"><option>GPS geofence</option><option>BLE beacon</option><option>None</option></select></label>
-            <label class="lbl" style="flex:1">Radius<input class="fld" value="15 m"></label>
+            <label class="lbl" style="flex:1">Radar hint<select class="fld"><option>GPS (outdoor stops)</option><option>Off</option></select></label>
+            <label class="lbl" style="flex:1">Radius<input class="fld" value="30 m"></label>
           </div>
           <label class="lbl">“Find me” text<input class="fld" value="[Short description of the exact spot]"></label>
           <label class="lbl">Backup location<input class="fld" value="[If the courtyard is closed]"></label>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Setup plan and kit list</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1F2A24;background:#F5F3EE}
+a{color:#2F6B4F}a:hover{color:#1F4A36}
+button{font-family:inherit;font-size:14px}
+.card{background:#fff;border:1px solid #DDD8CC;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+th{font-size:12px;font-weight:600;color:#5B6660;text-align:left;padding:10px 12px;border-bottom:1px solid #DDD8CC;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid #ECE8DF;font-size:14px}
+</style>
+</helmet>
+<div style="min-height:100vh;background:#F5F3EE">
+  <header style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 24px;background:#fff;border-bottom:1px solid #DDD8CC">
+    <div style="font-family:Fraunces,Georgia,serif;font-weight:600;font-size:20px">Hunt Builder</div>
+    <div style="font-size:14px;color:#5B6660">Setup plan · install window <span style="color:#1F2A24;font-weight:500">[DATE] 10:00–13:00</span></div>
+    <div style="margin-left:auto;display:flex;flex-wrap:wrap;gap:8px">
+      <button style="height:38px;padding:0 14px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;font-weight:600;cursor:pointer">Print placement sheets</button>
+      <button style="height:38px;padding:0 14px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;font-weight:600;cursor:pointer">Pack-down list</button>
+      <button style="height:38px;padding:0 16px;border-radius:9px;border:0;background:#2F6B4F;color:#fff;font-weight:600;cursor:pointer">Send routes to crew</button>
+    </div>
+  </header>
+
+  <div style="max-width:1440px;margin:0 auto;padding:20px 24px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+      <div class="card" style="gap:4px"><span style="font-size:12px;color:#5B6660;font-weight:600">Verified in place</span><span style="font:600 30px Fraunces,serif;color:#1F4A36">5 <span style="font-size:15px;color:#5B6660">of 12</span></span></div>
+      <div class="card" style="gap:4px"><span style="font-size:12px;color:#5B6660;font-weight:600">Placed, not yet scanned</span><span style="font:600 30px Fraunces,serif">2</span></div>
+      <div class="card" style="gap:4px"><span style="font-size:12px;color:#5B6660;font-weight:600">Not placed yet</span><span style="font:600 30px Fraunces,serif">4</span></div>
+      <div class="card" style="gap:4px;border-color:#E3B3A6;background:#FBF1EE"><span style="font-size:12px;color:#A3402D;font-weight:600">Problems</span><span style="font:600 30px Fraunces,serif;color:#A3402D">1</span></div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+      <section class="card" style="flex:999 1 640px;min-width:0;padding:0;gap:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 16px 8px;flex-wrap:wrap;gap:8px">
+          <h2 style="margin:0;font-size:16px;font-weight:600">What goes where</h2>
+          <span style="font-size:12px;color:#5B6660">Sample data · every item has a spot, an owner and a backup</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse">
+            <thead><tr><th>Item</th><th>Stop</th><th>Exact spot</th><th>Who</th><th>Status</th></tr></thead>
+            <tbody>
+              <sc-for list="{{items}}" as="r" hint-placeholder-count="12">
+                <tr>
+                  <td><div style="display:flex;flex-direction:column;gap:2px"><b style="font-weight:600;white-space:nowrap">{{r.item}}</b><span style="font-size:12px;color:#5B6660">{{r.code}}</span></div></td>
+                  <td style="white-space:nowrap">{{r.stop}}</td>
+                  <td style="color:#3E4842">{{r.spot}}</td>
+                  <td style="white-space:nowrap">{{r.who}}</td>
+                  <td><span style="font-size:12px;font-weight:600;padding:4px 8px;border-radius:6px;white-space:nowrap;background:{{r.bg}};color:{{r.fg}}">{{r.status}}</span></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside style="flex:1 1 320px;display:flex;flex-direction:column;gap:16px">
+        <section class="card">
+          <h2 style="margin:0;font-size:16px;font-weight:600">Kit list</h2>
+          <div style="display:flex;flex-direction:column;gap:2px;font-size:14px">
+            <sc-for list="{{kit}}" as="k" hint-placeholder-count="9">
+              <label style="display:flex;align-items:center;gap:10px;min-height:32px"><input type="checkbox" checked="{{k.packed}}" style="width:18px;height:18px;accent-color:#2F6B4F"><span style="flex:1">{{k.name}}</span><b style="font-weight:600">×{{k.qty}}</b></label>
+            </sc-for>
+          </div>
+        </section>
+        <section class="card">
+          <h2 style="margin:0;font-size:16px;font-weight:600">Crew routes</h2>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
+            <div style="display:flex;justify-content:space-between;background:#F7F4EC;border-radius:10px;padding:10px 12px"><span><b style="font-weight:600">Garden route</b> · [NAME]</span><span>5 / 6</span></div>
+            <div style="display:flex;justify-content:space-between;background:#F7F4EC;border-radius:10px;padding:10px 12px"><span><b style="font-weight:600">House &amp; bar</b> · [NAME]</span><span>3 / 4</span></div>
+            <div style="display:flex;justify-content:space-between;background:#F7F4EC;border-radius:10px;padding:10px 12px"><span><b style="font-weight:600">Tables &amp; finale</b> · [NAME]</span><span>0 / 2</span></div>
+          </div>
+          <div style="font-size:12px;color:#5B6660;line-height:1.45">Each route opens the setup walkthrough on the crew member’s phone. Keep the same routes for pack-down.</div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1020}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const look = {
+      Verified: ['#E4EFE8', '#1F4A36'], Placed: ['#F3E6C6', '#5E4210'],
+      'Not placed': ['#EFEBE2', '#4A524D'], Problem: ['#FBF1EE', '#A3402D']
+    };
+    const I = [
+      ['AR welcome sign', 'Image target', 'Arrival', 'Easel by the main door, in shade', 'Tables & finale', 'Not placed'],
+      ['NFC tag A', 'ARCH-1A', 'Arrival', 'Inside the arch planter rim, left side', 'Garden', 'Verified'],
+      ['NFC tag B (spare)', 'ARCH-1B', 'Arrival', 'Right side of the same planter', 'Garden', 'Verified'],
+      ['Backup code card', 'ARCH-7Q', 'Arrival', 'Tucked in the florals at the arch base', 'Garden', 'Verified'],
+      ['Staff cheat sheet', 'Password + backup', 'Refreshment', 'Behind the bar, by the till', 'House & bar', 'Verified'],
+      ['UV napkins + torches', '8 sets', 'Refreshment', 'Under the bar in the labelled box', 'House & bar', 'Placed'],
+      ['QR plaque', 'GRD-03', 'Grounds', 'Left end of the courtyard bench', 'Garden', 'Verified'],
+      ['NFC tag (fallback)', 'GRD-03', 'Grounds', 'Underside of the bench, centre', 'Garden', 'Problem — reads only on iPhone'],
+      ['Nano-cache', 'CACHE-4', '[Stop 4]', '[Metal railing, spot TBC]', 'Garden', 'Not placed'],
+      ['[Stop 5 item]', '[Code]', '[Stop 5]', '[Spot]', 'House & bar', 'Placed'],
+      ['Venue cryptex', 'Combination 7319', 'Finale', '[Finale spot]', 'Tables & finale', 'Not placed'],
+      ['Team cards', '8 cards', 'Join', 'One per reception table', 'House & bar', 'Not placed']
+    ];
+    const kit = [
+      ['NFC stickers (NTAG213, on-metal for railings)', 6, true],
+      ['QR plaques and bottle labels', 6, true],
+      ['Weighted plaque stands', 3, true],
+      ['Nano-cache containers (magnetic)', 2, false],
+      ['Mini UV torches', 8, true],
+      ['Cryptex with spare code card', 1, true],
+      ['Team cards', 8, false],
+      ['Staff cheat sheets', 3, true],
+      ['Test phones (iPhone + Android)', 2, true]
+    ];
+    return {
+      items: I.map((r) => {
+        const key = r[5].startsWith('Problem') ? 'Problem' : r[5];
+        return { item: r[0], code: r[1], stop: r[2], spot: r[3], who: r[4], status: r[5], bg: look[key][0], fg: look[key][1] };
+      }),
+      kit: kit.map((k) => ({ name: k[0], qty: k[1], packed: k[2] }))
+    };
+  }
+}
+</script>
+</body>
+</html>
