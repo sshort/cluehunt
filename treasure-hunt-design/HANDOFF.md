@@ -15,10 +15,10 @@ Use alongside `Treasure_Hunt_Master.md` (the original plan).
 | Main.dc.html | Player (phone) | Join: starter key / Starter QR, name, solo or team code |
 | Clue.dc.html | Player | Current stop: clue, answer, tiered hints, digits collected |
 | Scan.dc.html | Player | QR camera, NFC tap prompt, manual code fallback |
-| Radar.dc.html | Player | GPS distance bands, outdoor stops only |
+| Radar.dc.html | Player | **Hot or cold meter** (Geiger-style dial): ping for distance band, outdoor stops only. File name kept from the old "Radar" |
 | Ranks.dc.html | Player | Leaderboard (teams/players) |
 | Finale.dc.html | Player | Cryptex: 4 digit wheels, combination check |
-| Builder.dc.html | Builder (desktop) | Stop list + stop editor, QR designer, NFC panel, hints, placement |
+| Builder.dc.html | Builder (desktop) | Section tabs; stop list + stop editor with tabs: Clue & answer, QR & NFC, Hints, Placement (incl. Hot or cold settings) |
 | Playtest.dc.html | Builder | Tabletop playtest: simulate triggers, timing, score, notes |
 | SetupPlan.dc.html | Builder | Setup plan: items/spots/owners/status, kit list, crew routes |
 | GamesMaster.dc.html | Games Master (desktop) | Live console: teams, overrides, map, announcements, audit log |
@@ -38,9 +38,15 @@ Use alongside `Treasure_Hunt_Master.md` (the original plan).
 - **Platform:** the player app is a mobile-first PWA, so guests install nothing. Builder and Games Master are responsive web apps.
 - **No Bluetooth beacons.** Ruled out: a PWA can't scan beacons, and a native app is too much friction for wedding guests.
 - **NFC:** tags (NTAG213; on-metal tags on metal surfaces) hold a plain URL, e.g. `https://<domain>/t/GRD-03`. The phone's OS opens it, so no Web NFC is needed to play. Tags are written with a free app (e.g. NFC Tools), and the Builder offers "Copy link" and a write QR. Every NFC stop also has a QR code and a printed short code as fallbacks.
-- **Radar:** GPS only, outdoor stops only, bands of about 15/30/60 m. The inner ring means "you're in the area, use the clue." Hide it, or point guests to the clue, when the reported accuracy is worse than the band size. Smooth readings over a few seconds.
+- **Hot or cold meter (formerly "Radar"):** GPS only, outdoor stops only. It shows **distance, never direction**: a Geiger-counter dial with zones Cold (>60 m), Warm (~30 m), Hot (~15 m) and In the area. "In the area" means "use the clue now."
+  - **Free:** it doesn't count as a hint and costs no points. Pings are counted for the Games Master and as a leaderboard tiebreaker ("fewest pings").
+  - **Unlocks after a delay:** available only after a team has spent N minutes at a stop (default 4, set per stop). The Games Master can unlock it early for a team.
+  - **Pings, not live tracking:** each ping shows for 20 s, then a 60 s cooldown. States: locked, ready, showing, cooldown. Ping history and "warmer/colder than last ping" are shown.
+  - **Readings:** smooth GPS over a few seconds. If the reported accuracy is worse than the zone size, say so and point to the clue.
+  - **Motion and sound:** the needle jitter and LED blink rate rise with closeness (about 24, 55, 130 and 300 clicks/min). Optional click sounds via Web Audio, started on a user tap. Vibration via `navigator.vibrate` works on Android only (iOS Safari doesn't support it). Honour `prefers-reduced-motion`.
+  - **Builder settings per stop:** on/off, unlock delay, target circle radius.
 - **Maps:** use the venue site plan as an image with pins and zones, not street map tiles. Players see only found stops and the current zone (no spoilers); the Games Master sees everything.
-- **Images:** the couple's or venue's own photos only, compressed to about 100–200 KB. Use them on Join, clue cards (cropped-detail clues, "find me" photos) and the finale. No images on Scan, Radar or Ranks.
+- **Images:** the couple's or venue's own photos only, compressed to about 100–200 KB. Use them on Join, clue cards (cropped-detail clues, "find me" photos) and the finale. No images on Scan, Hot or cold, or Ranks.
 
 ## Architecture
 - **One shared backend:** the organiser's existing cloud server running Postgres, plus a TypeScript API service (see Tech stack). The apps never talk to each other directly.
@@ -68,7 +74,7 @@ Use alongside `Treasure_Hunt_Master.md` (the original plan).
 | QR scanning | Native `BarcodeDetector` where available, with a JS decoder library as fallback | Must work in iOS Safari; always keep the manual-code input |
 | QR generation | A styled-QR library (colours, logo, SVG/PNG/PDF export) | For the Builder's QR designer and print sheets |
 | NFC | No in-app NFC needed. Tags hold `https://<domain>/t/<CODE>` | Optional Web NFC write button on Android Chrome only |
-| Location | Browser Geolocation API (`watchPosition`, use `accuracy`) | Radar on outdoor stops only |
+| Location | Browser Geolocation API (`watchPosition`, use `accuracy`) | Hot or cold meter on outdoor stops only |
 | Maps | Site-plan image plus an SVG overlay for pins and zones | Upgrade to a pan/zoom library only if needed |
 | AR | An external hosted no-code WebAR platform (e.g. MyWebAR), launched by link from the clue | **8th Wall is no longer available as a hosted service** (shut down Feb 2026; engine open-sourced). Pick the platform after an on-site device test. |
 | Domain | A short custom domain for tag and QR links | Printed links can't change, so redirect through `/t/<CODE>` |
@@ -83,7 +89,7 @@ Open stack decisions: how the server is currently set up (Node? Docker? Nginx/Ca
 - Fallback if the server is down: Games Master manual unlocks plus a paper copy of the digits at the bar.
 
 ## Data model (starting point)
-Hunt, HuntVersion, Phase, Stop (type, location/zone, clue, answer rules, output digit, hints[], fallback code, backup spot, radar on/off and radius), Trigger (QR | NFC | AR | staff | cache; code, URL, style), Asset, Zone/Map, Player, Team, Session (live | test), Event (progress/override/announcement), SetupItem (stop, spot, owner, status, photo, GPS), CrewRoute, KitItem.
+Hunt, HuntVersion, Phase, Stop (type, location/zone, clue, answer rules, output digit, hints[], fallback code, backup spot, hot-or-cold on/off, unlock delay and radius), Ping (team, stop, band, accuracy, time), Trigger (QR | NFC | AR | staff | cache; code, URL, style), Asset, Zone/Map, Player, Team, Session (live | test), Event (progress/override/announcement), SetupItem (stop, spot, owner, status, photo, GPS), CrewRoute, KitItem.
 
 ## Open items (from the plan)
 Final stop count and order, exact placements, Stop 4–5 mechanics, staff script, prize, digit-order rule, WebAR platform choice, hunt time window.

@@ -13,172 +13,158 @@
 body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1F2A24;background:#F5F3EE}
 a{color:#2F6B4F}a:hover{color:#1F4A36}
 input,textarea,select,button{font-family:inherit;font-size:14px;color:#1F2A24}
-.fld{height:40px;border:1px solid #CFC9BB;border-radius:8px;padding:0 10px;background:#fff;box-sizing:border-box;width:100%}
-.lbl{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600;color:#3E4842}
-.card{background:#fff;border:1px solid #DDD8CC;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px}
-.h3{margin:0;font-size:15px;font-weight:600}
+.fld{height:42px;border:1px solid #CFC9BB;border-radius:8px;padding:0 12px;background:#fff;box-sizing:border-box;width:100%}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#3E4842}
+.ghost{height:38px;padding:0 14px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;font-weight:600;cursor:pointer}
 </style>
 </helmet>
 <div style="min-height:100vh;background:#F5F3EE">
-  <header style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 24px;background:#fff;border-bottom:1px solid #DDD8CC">
-    <div style="font-family:Fraunces,Georgia,serif;font-weight:600;font-size:20px">Hunt Builder</div>
-    <div style="font-size:14px;color:#5B6660">The Garden Hunt · <span style="color:#1F2A24;font-weight:500">Draft v3</span> · saved 17:36</div>
-    <div style="margin-left:auto;display:flex;flex-wrap:wrap;gap:8px">
-      <a href="Playtest.dc.html" style="height:38px;padding:0 14px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;font-weight:600;font-size:14px;color:#1F2A24;text-decoration:none;display:flex;align-items:center">Playtest</a>
-      <button style="height:38px;padding:0 14px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;font-weight:600;cursor:pointer">Preview on phone</button>
-      <button style="height:38px;padding:0 16px;border-radius:9px;border:0;background:#2F6B4F;color:#fff;font-weight:600;cursor:pointer">Publish</button>
+  <header style="background:#fff;border-bottom:1px solid #DDD8CC">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 28px 6px">
+      <div style="font-family:Fraunces,Georgia,serif;font-weight:600;font-size:20px">The Garden Hunt</div>
+      <span style="font-size:13px;color:#5B6660">Draft · saved 17:36</span>
+      <div style="margin-left:auto;display:flex;gap:8px">
+        <a href="Playtest.dc.html" class="ghost" style="display:flex;align-items:center;text-decoration:none;color:#1F2A24">Playtest</a>
+        <button style="height:38px;padding:0 18px;border-radius:9px;border:0;background:#2F6B4F;color:#fff;font-weight:600;cursor:pointer">Publish</button>
+      </div>
     </div>
+    <nav aria-label="Hunt sections" style="display:flex;flex-wrap:wrap;gap:4px 22px;padding:0 28px;font-size:14px">
+      <a href="#" style="padding:10px 0;border-bottom:2px solid #2F6B4F;color:#1F2A24;font-weight:600;text-decoration:none">Stops</a>
+      <a href="#" style="padding:10px 0;border-bottom:2px solid transparent;color:#5B6660;text-decoration:none">Hints &amp; scoring</a>
+      <a href="#" style="padding:10px 0;border-bottom:2px solid transparent;color:#5B6660;text-decoration:none">Teams</a>
+      <a href="#" style="padding:10px 0;border-bottom:2px solid transparent;color:#5B6660;text-decoration:none">Venue map</a>
+      <a href="SetupPlan.dc.html" style="padding:10px 0;border-bottom:2px solid transparent;color:#5B6660;text-decoration:none">Setup</a>
+      <a href="#" style="padding:10px 0;border-bottom:2px solid transparent;color:#5B6660;text-decoration:none">Settings</a>
+    </nav>
   </header>
 
-  <div style="display:flex;flex-wrap:wrap;gap:20px;padding:20px 24px;max-width:1440px;box-sizing:border-box;margin:0 auto">
-    <nav aria-label="Hunt settings" style="flex:1 1 180px;max-width:210px;display:flex;flex-direction:column;gap:2px;font-size:14px">
-      <a href="#" style="padding:9px 12px;border-radius:8px;text-decoration:none;color:#3E4842">Overview &amp; phases</a>
-      <a href="#" style="padding:9px 12px;border-radius:8px;text-decoration:none;background:#E4EFE8;color:#1F4A36;font-weight:600">Stops</a>
-      <a href="#" style="padding:9px 12px;border-radius:8px;text-decoration:none;color:#3E4842">Hints &amp; scoring</a>
-      <a href="#" style="padding:9px 12px;border-radius:8px;text-decoration:none;color:#3E4842">Teams &amp; waves</a>
-      <a href="#" style="padding:9px 12px;border-radius:8px;text-decoration:none;color:#3E4842">Venue map &amp; zones</a>
-      <a href="#" style="padding:9px 12px;border-radius:8px;text-decoration:none;color:#3E4842">Print &amp; tags</a>
-      <a href="#" style="padding:9px 12px;border-radius:8px;text-decoration:none;color:#3E4842">Staff cheat sheet</a>
-      <a href="#" style="padding:9px 12px;border-radius:8px;text-decoration:none;color:#3E4842">Collaborators</a>
-    </nav>
-
-    <section aria-label="Stops" style="flex:1 1 300px;max-width:360px;display:flex;flex-direction:column;gap:10px">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <h2 style="margin:0;font-family:Fraunces,Georgia,serif;font-size:22px;font-weight:600">Stops</h2>
-        <button style="height:34px;padding:0 12px;border-radius:8px;border:1px solid #1F2A24;background:transparent;font-weight:600;font-size:13px;cursor:pointer">+ Add stop</button>
-      </div>
+  <div style="display:flex;flex-wrap:wrap;gap:28px;padding:24px 28px;max-width:1280px;margin:0 auto;box-sizing:border-box">
+    <section aria-label="Stops" style="flex:1 1 260px;max-width:300px;display:flex;flex-direction:column;gap:4px">
       <sc-for list="{{stops}}" as="s" hint-placeholder-count="9">
         <sc-if value="{{s.head}}" hint-placeholder-val="{{false}}">
-          <div style="font-size:11px;letter-spacing:.1em;font-weight:600;color:#5B6660;margin-top:6px">{{s.head}}</div>
+          <div style="font-size:12px;font-weight:600;color:#5B6660;margin:10px 0 4px">{{s.head}}</div>
         </sc-if>
-        <button onClick="{{s.pick}}" style="text-align:left;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;cursor:pointer;background:{{s.bg}};border:1.5px solid {{s.border}}">
-          <span style="flex:none;width:26px;height:26px;border-radius:13px;background:#EFEBE2;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">{{s.n}}</span>
-          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+        <button onClick="{{s.pick}}" style="text-align:left;display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;cursor:pointer;border:0;background:{{s.bg}}">
+          <span style="flex:none;width:26px;height:26px;border-radius:13px;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;background:{{s.dotBg}};color:{{s.dotFg}}">{{s.n}}</span>
+          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
             <span style="font-size:14px;font-weight:600">{{s.name}}</span>
-            <span style="font-size:12px;color:#5B6660">{{s.loc}}</span>
-            <span style="font-size:11px;font-weight:600;color:#1F4A36">{{s.types}}</span>
+            <span style="font-size:12px;color:#5B6660">{{s.type}}</span>
           </span>
-          <span style="font-size:11px;font-weight:600;color:#5E4210;white-space:nowrap">{{s.out}}</span>
         </button>
       </sc-for>
+      <button style="margin-top:8px;height:40px;border-radius:10px;border:1px dashed #BDB6A6;background:transparent;color:#3E4842;font-weight:600;cursor:pointer">+ Add stop</button>
     </section>
 
-    <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
-      <div class="card">
-        <div style="display:flex;flex-wrap:wrap;gap:14px">
-          <label class="lbl" style="flex:2 1 240px">Stop name<input class="fld" value="{{sel.name}}"></label>
-          <label class="lbl" style="flex:1 1 200px">Location / zone<input class="fld" value="{{sel.loc}}"></label>
+    <main style="flex:999 1 560px;min-width:0;background:#fff;border:1px solid #DDD8CC;border-radius:16px;display:flex;flex-direction:column">
+      <div style="padding:22px 24px 0;display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h1 style="margin:0;font-family:Fraunces,Georgia,serif;font-size:26px;font-weight:600">{{sel.name}}</h1>
+          <span style="font-size:12px;font-weight:600;background:#E4EFE8;color:#1F4A36;border-radius:6px;padding:4px 8px">{{sel.type}}</span>
+          <span style="margin-left:auto;font-size:13px;font-weight:600;color:#5E4210">Unlocks {{sel.out}}</span>
         </div>
-        <div class="lbl">Stop type
-          <div style="display:flex;flex-wrap:wrap;gap:6px">
-            <sc-for list="{{types}}" as="t" hint-placeholder-count="6">
-              <span style="font-size:13px;font-weight:600;padding:8px 12px;border-radius:8px;background:{{t.bg}};color:{{t.fg}};border:1px solid {{t.border}}">{{t.label}}</span>
-            </sc-for>
+        <div style="font-size:14px;color:#5B6660">{{sel.loc}}</div>
+      </div>
+      <div role="tablist" aria-label="Stop settings" style="display:flex;flex-wrap:wrap;gap:4px 24px;padding:16px 24px 0;border-bottom:1px solid #ECE8DF">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+          <button role="tab" onClick="{{t.go}}" style="padding:10px 0;border:0;background:transparent;cursor:pointer;font-size:14px;font-weight:{{t.weight}};color:{{t.color}};border-bottom:2px solid {{t.line}}">{{t.label}}</button>
+        </sc-for>
+      </div>
+
+      <div style="padding:22px 24px 26px;display:flex;flex-direction:column;gap:18px">
+        <sc-if value="{{showClue}}" hint-placeholder-val="{{true}}">
+          <label class="lbl">Clue shown to players<textarea rows="4" style="border:1px solid #CFC9BB;border-radius:8px;padding:12px;resize:vertical;line-height:1.5">[CLUE TEXT for this stop]</textarea></label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px">
+            <span style="padding:7px 12px;border-radius:999px;background:#EFEBE2">AR scene link</span>
+            <button style="padding:7px 12px;border-radius:999px;border:1px dashed #BDB6A6;background:transparent;font-size:13px;color:#3E4842;cursor:pointer">+ Add photo, video or audio</button>
           </div>
-        </div>
-      </div>
+          <div style="display:flex;flex-wrap:wrap;gap:16px">
+            <label class="lbl" style="flex:1 1 200px">Correct answer<input class="fld" value="3"></label>
+            <label class="lbl" style="flex:1 1 200px">How to match it<select class="fld"><option>Exact, ignore capitals</option><option>Any from a list</option><option>Number only</option></select></label>
+          </div>
+        </sc-if>
 
-      <div class="card">
-        <h3 class="h3">Clue &amp; answer</h3>
-        <label class="lbl">Clue shown to players<textarea rows="3" style="border:1px solid #CFC9BB;border-radius:8px;padding:10px;resize:vertical">[CLUE TEXT for this stop]</textarea></label>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px">
-          <span style="color:#5B6660">Media:</span>
-          <span style="padding:6px 10px;border-radius:999px;background:#EFEBE2">AR scene · MyWebAR link</span>
-          <span style="padding:6px 10px;border-radius:999px;border:1px dashed #BDB6A6;color:#5B6660">+ Video clue</span>
-          <span style="padding:6px 10px;border-radius:999px;border:1px dashed #BDB6A6;color:#5B6660">+ Image / audio</span>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:14px">
-          <label class="lbl" style="flex:1 1 160px">Accepted answer<input class="fld" value="3"></label>
-          <label class="lbl" style="flex:1 1 160px">Matching<select class="fld"><option>Exact, ignore case</option><option>Any from a list</option><option>Number only</option></select></label>
-          <label class="lbl" style="flex:1 1 120px">Wrong try<input class="fld" value="−5 pts"></label>
-          <label class="lbl" style="flex:1 1 120px">Unlocks<input class="fld" value="{{sel.out}}"></label>
-        </div>
-      </div>
-
-      <div style="display:flex;flex-wrap:wrap;gap:16px">
-        <div class="card" style="flex:1 1 320px">
-          <div style="display:flex;justify-content:space-between;align-items:center"><h3 class="h3">Printable QR code</h3><span style="font-size:12px;color:#5B6660">Faux “Reserved” plaque</span></div>
-          <div style="display:flex;gap:16px;flex-wrap:wrap">
-            <div style="width:128px;height:128px;border-radius:12px;background:#F7F4EC;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:12px;box-sizing:border-box" aria-label="QR preview" role="img">
-              <span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#2F6B4F;border-radius:3px"></span><span style="background:#2F6B4F;border-radius:3px"></span><span style="background:#2F6B4F;border-radius:3px"></span>
-              <span></span><span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#B5832A;border-radius:50%"></span><span></span>
-              <span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#2F6B4F;border-radius:3px"></span>
-              <span></span><span style="background:#2F6B4F;border-radius:3px"></span><span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#2F6B4F;border-radius:3px"></span>
-              <span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#2F6B4F;border-radius:3px"></span><span style="background:#2F6B4F;border-radius:3px"></span><span></span>
-            </div>
-            <div style="flex:1 1 150px;display:flex;flex-direction:column;gap:10px">
-              <div class="lbl">Colours<div style="display:flex;gap:6px">
-                <button aria-label="Sage" style="width:28px;height:28px;border-radius:14px;background:#2F6B4F;border:2px solid #1F2A24;cursor:pointer"></button>
-                <button aria-label="Brass" style="width:28px;height:28px;border-radius:14px;background:#B5832A;border:1px solid #DDD8CC;cursor:pointer"></button>
-                <button aria-label="Ink" style="width:28px;height:28px;border-radius:14px;background:#1F2A24;border:1px solid #DDD8CC;cursor:pointer"></button>
-                <button aria-label="Blush" style="width:28px;height:28px;border-radius:14px;background:#C98B86;border:1px solid #DDD8CC;cursor:pointer"></button>
-              </div></div>
-              <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" checked> Monogram logo in centre</label>
-              <div style="display:flex;gap:8px">
-                <label class="lbl" style="flex:1">Size<select class="fld"><option>4 cm</option><option>6 cm</option></select></label>
-                <label class="lbl" style="flex:1">Format<select class="fld"><option>SVG</option><option>PNG</option><option>PDF</option></select></label>
+        <sc-if value="{{showTrigger}}" hint-placeholder-val="{{false}}">
+          <div style="display:flex;flex-wrap:wrap;gap:24px">
+            <div style="flex:1 1 280px;display:flex;flex-direction:column;gap:14px">
+              <h2 style="margin:0;font-size:15px;font-weight:600">QR code</h2>
+              <div style="display:flex;gap:16px;align-items:center">
+                <div role="img" aria-label="QR preview" style="width:112px;height:112px;border-radius:12px;background:#F7F4EC;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:12px;box-sizing:border-box">
+                  <span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#2F6B4F;border-radius:3px"></span><span style="background:#2F6B4F;border-radius:3px"></span><span style="background:#2F6B4F;border-radius:3px"></span>
+                  <span></span><span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#B5832A;border-radius:50%"></span><span></span>
+                  <span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#2F6B4F;border-radius:3px"></span>
+                  <span></span><span style="background:#2F6B4F;border-radius:3px"></span><span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#2F6B4F;border-radius:3px"></span>
+                  <span style="background:#2F6B4F;border-radius:3px"></span><span></span><span style="background:#2F6B4F;border-radius:3px"></span><span style="background:#2F6B4F;border-radius:3px"></span><span></span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:10px">
+                  <div style="display:flex;gap:6px">
+                    <button aria-label="Sage" style="width:28px;height:28px;border-radius:14px;background:#2F6B4F;border:2px solid #1F2A24;cursor:pointer"></button>
+                    <button aria-label="Brass" style="width:28px;height:28px;border-radius:14px;background:#B5832A;border:1px solid #DDD8CC;cursor:pointer"></button>
+                    <button aria-label="Ink" style="width:28px;height:28px;border-radius:14px;background:#1F2A24;border:1px solid #DDD8CC;cursor:pointer"></button>
+                  </div>
+                  <span style="font-size:13px;color:#5B6660">Monogram in centre · 4 cm</span>
+                </div>
               </div>
+              <button class="ghost" style="align-self:flex-start">Download print file</button>
+            </div>
+            <div style="flex:1 1 280px;display:flex;flex-direction:column;gap:14px">
+              <h2 style="margin:0;font-size:15px;font-weight:600">NFC tag <span style="font-weight:400;color:#5B6660">(backup)</span></h2>
+              <label class="lbl">Tag link<input class="fld" readonly value="hunt.example/t/GRD-03"></label>
+              <div style="display:flex;gap:8px"><button class="ghost">Copy link</button><button class="ghost">Show write QR</button></div>
+              <span style="font-size:13px;color:#5B6660;line-height:1.45">Write it with a free app such as NFC Tools.</span>
             </div>
           </div>
-          <button style="height:40px;border-radius:9px;border:1px solid #1F2A24;background:transparent;font-weight:600;cursor:pointer">Download print file</button>
-        </div>
+        </sc-if>
 
-        <div class="card" style="flex:1 1 320px">
-          <div style="display:flex;justify-content:space-between;align-items:center"><h3 class="h3">NFC tap tag</h3><span style="font-size:12px;color:#5B6660">NTAG213 · fallback</span></div>
-          <label class="lbl">Tag opens this link<input class="fld" readonly value="hunt.example/t/GRD-03"></label>
-          <div style="display:flex;flex-wrap:wrap;gap:8px"><button style="flex:1 1 140px;height:40px;border-radius:9px;border:0;background:#2F6B4F;color:#fff;font-weight:600;cursor:pointer">Copy link</button><button style="flex:1 1 140px;height:40px;border-radius:9px;border:1px solid #CFC9BB;background:#fff;font-weight:600;cursor:pointer">Show write QR</button></div>
-          <div style="font-size:12px;color:#5B6660;line-height:1.45">Paste into a free tag-writing app such as NFC Tools, or scan the write QR with the phone doing the writing. Guests’ phones open the link on tap, with nothing to install.</div>
-          <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
-            <div style="display:flex;justify-content:space-between;padding:8px 10px;background:#F7F4EC;border-radius:8px"><span>Tag A · bench underside</span><span style="color:#1F4A36;font-weight:600">Written · tested</span></div>
-            <div style="display:flex;justify-content:space-between;padding:8px 10px;background:#F7F4EC;border-radius:8px"><span>Tag B · spare</span><span style="color:#5E4210;font-weight:600">Not written</span></div>
+        <sc-if value="{{showHints}}" hint-placeholder-val="{{false}}">
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;gap:10px;align-items:center"><span style="width:56px;font-size:13px;font-weight:600">Hint 1</span><input class="fld" style="flex:1" value="[HINT 1]"><span style="width:56px;font-size:13px;color:#5B6660">Free</span></div>
+            <div style="display:flex;gap:10px;align-items:center"><span style="width:56px;font-size:13px;font-weight:600">Hint 2</span><input class="fld" style="flex:1" value="[HINT 2]"><span style="width:56px;font-size:13px;color:#5B6660">−10 pts</span></div>
+            <div style="display:flex;gap:10px;align-items:center"><span style="width:56px;font-size:13px;font-weight:600">Hint 3</span><input class="fld" style="flex:1" value="[HINT 3]"><span style="width:56px;font-size:13px;color:#5B6660">−25 pts</span></div>
+            <span style="font-size:13px;color:#5B6660">Point costs and cooldowns are set once for the whole hunt in Hints &amp; scoring.</span>
           </div>
-        </div>
-      </div>
+        </sc-if>
 
-      <div style="display:flex;flex-wrap:wrap;gap:16px">
-        <div class="card" style="flex:1 1 320px">
-          <h3 class="h3">Hints</h3>
-          <div style="display:flex;gap:8px;align-items:center"><span style="width:52px;font-size:12px;font-weight:600">Tier 1</span><input class="fld" style="flex:1" value="[HINT 1]"><input class="fld" style="width:80px" value="Free"></div>
-          <div style="display:flex;gap:8px;align-items:center"><span style="width:52px;font-size:12px;font-weight:600">Tier 2</span><input class="fld" style="flex:1" value="[HINT 2]"><input class="fld" style="width:80px" value="−10"></div>
-          <div style="display:flex;gap:8px;align-items:center"><span style="width:52px;font-size:12px;font-weight:600">Tier 3</span><input class="fld" style="flex:1" value="[HINT 3]"><input class="fld" style="width:80px" value="−25"></div>
-          <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" checked> 2-minute cooldown between tiers</label>
-        </div>
-        <div class="card" style="flex:1 1 320px">
-          <h3 class="h3">Placement &amp; fallbacks</h3>
-          <div style="display:flex;gap:8px">
-            <label class="lbl" style="flex:1">Radar hint<select class="fld"><option>GPS (outdoor stops)</option><option>Off</option></select></label>
-            <label class="lbl" style="flex:1">Radius<input class="fld" value="30 m"></label>
+        <sc-if value="{{showPlace}}" hint-placeholder-val="{{false}}">
+          <label class="lbl">“Find me” description<input class="fld" value="[Short description of the exact spot]"></label>
+          <label class="lbl">Backup spot<input class="fld" value="[If the courtyard is closed]"></label>
+          <label class="lbl" style="max-width:280px">Manual code<input class="fld" value="GRD-03"></label>
+          <div style="display:flex;flex-direction:column;gap:12px;border-top:1px solid #ECE8DF;padding-top:18px">
+            <h2 style="margin:0;font-size:15px;font-weight:600">Hot or cold</h2>
+            <div style="display:flex;flex-wrap:wrap;gap:16px">
+              <label class="lbl" style="flex:1 1 160px">Hot or cold for this stop<select class="fld"><option>On (outdoor, GPS)</option><option>Off</option></select></label>
+              <label class="lbl" style="flex:1 1 160px">Unlocks after<input class="fld" value="4 min at this stop"></label>
+              <label class="lbl" style="flex:1 1 160px">Target circle<input class="fld" value="30 m"></label>
+            </div>
+            <span style="font-size:13px;color:#5B6660;line-height:1.45">Pings are free and don’t cost points. Each shows for 20 s, then cools down for 60 s. Pings are counted for the Games Master and can break ties.</span>
           </div>
-          <label class="lbl">“Find me” text<input class="fld" value="[Short description of the exact spot]"></label>
-          <label class="lbl">Backup location<input class="fld" value="[If the courtyard is closed]"></label>
-          <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" checked> Accept manual code GRD-03</label>
-        </div>
+        </sc-if>
       </div>
     </main>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
-  constructor(p){ super(p); this.state = { sel: 5 }; }
+  constructor(p){ super(p); this.state = { sel: 5, tab: 'clue' }; }
   renderVals() {
     const S = [
-      { head: 'PHASE 1 · PRELUDE (ONLINE)', n: 'P1', name: 'Map Tour trivia', loc: 'Google My Maps', types: 'Online', type: 'Online', out: 'Key letters' },
-      { n: 'P2', name: 'Locked escape form', loc: 'Google Forms', types: 'Online', type: 'Online', out: 'Starter QR' },
-      { n: 'P3', name: 'Cropped photo + audio', loc: 'WhatsApp', types: 'Online', type: 'Online', out: 'First hint' },
-      { head: 'PHASE 2 · ON SITE', n: '1', name: 'Arrival', loc: 'Entrance / Garden Arch', types: 'NFC · Photo', type: 'NFC tap', out: 'Video riddle' },
-      { n: '2', name: 'Refreshment', loc: 'Main Bar / Lounge', types: 'Live staff · UV', type: 'Live staff', out: 'Digit #1' },
-      { n: '3', name: 'Grounds', loc: 'Garden Bench / Courtyard', types: 'QR · 3D AR', type: 'AR', out: 'Digit #2' },
-      { n: '4', name: '[Stop 4]', loc: '[Location]', types: 'Hidden cache', type: 'Hidden cache', out: 'Digit #3' },
-      { n: '5', name: '[Stop 5]', loc: '[Location]', types: '[Type]', type: 'QR code', out: 'Digit #4' },
-      { n: '★', name: 'Venue Cryptex', loc: '[Finale spot]', types: 'Lockbox · AR filter', type: 'Lockbox', out: 'Prize' }
+      { head: 'Before the day', n: 'P1', name: 'Map Tour trivia', loc: 'Google My Maps', type: 'Online', out: 'key letters' },
+      { n: 'P2', name: 'Locked escape form', loc: 'Google Forms', type: 'Online', out: 'Starter QR' },
+      { n: 'P3', name: 'Cropped photo + audio', loc: 'WhatsApp', type: 'Online', out: 'first hint' },
+      { head: 'At the venue', n: '1', name: 'Arrival', loc: 'Entrance / Garden Arch', type: 'NFC tap', out: 'video riddle' },
+      { n: '2', name: 'Refreshment', loc: 'Main Bar / Lounge', type: 'Live staff', out: 'Digit #1' },
+      { n: '3', name: 'Grounds', loc: 'Garden Bench / Courtyard', type: 'QR + AR', out: 'Digit #2' },
+      { n: '4', name: '[Stop 4]', loc: '[Location]', type: 'Hidden cache', out: 'Digit #3' },
+      { n: '5', name: '[Stop 5]', loc: '[Location]', type: '[Type]', out: 'Digit #4' },
+      { n: '★', name: 'Venue Cryptex', loc: '[Finale spot]', type: 'Lockbox', out: 'the prize' }
     ];
-    const cur = S[this.state.sel];
-    const T = ['NFC tap', 'QR code', 'AR', 'Live staff', 'Hidden cache', 'Lockbox', 'Online'];
+    const i = this.state.sel, tab = this.state.tab;
+    const T = [['clue', 'Clue & answer'], ['trigger', 'QR & NFC'], ['hints', 'Hints'], ['place', 'Placement']];
     return {
-      sel: cur,
-      stops: S.map((s, i) => ({ ...s, head: s.head || '', bg: i === this.state.sel ? '#E4EFE8' : '#fff', border: i === this.state.sel ? '#2F6B4F' : '#DDD8CC', pick: () => this.setState({ sel: i }) })),
-      types: T.map((t) => { const on = t === cur.type || (cur.type === 'AR' && t === 'QR code'); return { label: t, bg: on ? '#1F2A24' : '#fff', fg: on ? '#fff' : '#3E4842', border: on ? '#1F2A24' : '#CFC9BB' }; })
+      sel: S[i],
+      showClue: tab === 'clue', showTrigger: tab === 'trigger', showHints: tab === 'hints', showPlace: tab === 'place',
+      tabs: T.map(([k, label]) => ({ label, go: () => this.setState({ tab: k }), weight: k === tab ? 600 : 500, color: k === tab ? '#1F2A24' : '#5B6660', line: k === tab ? '#2F6B4F' : 'transparent' })),
+      stops: S.map((s, k) => ({ ...s, head: s.head || '', bg: k === i ? '#E4EFE8' : 'transparent', dotBg: k === i ? '#2F6B4F' : '#EFEBE2', dotFg: k === i ? '#fff' : '#1F2A24', pick: () => this.setState({ sel: k }) }))
     };
   }
 }
