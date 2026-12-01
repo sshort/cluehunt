@@ -34,7 +34,7 @@ Once at the destination, use non-invasive, venue-friendly triggers that blend se
 **Camouflaged Branded QR Codes** — Custom-coloured QR codes (e.g., QRCode Monkey/Hovercode) matching the palette, printed on faux “Reserved” plaques, bespoke bottle labels, or vintage bookmarks.
 
 #### B. Augmented Reality (AR) Experiences
-Browser-based WebAR (e.g., **MyWebAR**, **8th Wall**, **Adobe Aero**) so no app install is required (QR/NFC can launch the AR camera).
+Browser-based WebAR (e.g., **MyWebAR**, **Adobe Aero**; note: 8th Wall's hosted platform shut down in Feb 2026) so no app install is required (QR/NFC can launch the AR camera).
 
 - **AR Image-Tracked Artwork & Signage:** trigger tied to welcome sign/menu/painting; animation/video/symbols/3D arrows guide next steps.
 - **Floating 3D Virtual Props & Clues:** QR/NFC in open areas spawns a 3D object; players walk around it on-screen to read a passcode on the back.
