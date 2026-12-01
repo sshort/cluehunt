@@ -132,3 +132,30 @@ This product is a **treasure hunt builder** (authoring/configuration) **and** a 
 - Data model basics: Hunt, Stop, Asset/Content, Player, Team, Progress, HintsUsed, Score/Time, Event/Session, Beacon/Geo config.
 - Define hint policy and primary scoring model.
 - Wire features to the **Stops** list and sequence matrix.
+
+---
+
+## Part 4 — Planning To-Dos (flesh out later / track now)
+
+### General fleshing-out checklist
+- **Per-Stop clue content (end-to-end):** riddles/questions, answers/validation, media/actions, and handoffs to next Stop (beyond current matrix).
+- **Finale mechanics:** total digits/codes, which Stops produce what, lockbox/cryptex rules, prize contents, and Games Master fallback if stuck.
+- **Physical placements & assets:** exact spots, print specs/materials/weatherproofing, install/test timeline and owners.
+- **NFC/QR execution:** tag types/counts, payloads/URLs, QR destinations/design files, device/browser test checklist.
+- **AR specifics:** chosen WebAR platform, targets/3D assets, hosting, load/fallback behavior, lighting/location constraints.
+- **Live/staff-assisted script:** exact wording, password flow, UV item details, staff cheat sheet/training, backups if staff unavailable.
+- **Run of show & logistics:** Prelude send schedule, on-site windows, roles (including Games Master), wave/start rules, comms plan.
+- **Product/MVP decisions:** builder vs play-first priority, auth/join (codes/links), offline behavior, primary scoring metric if used.
+- **Navigation/proximity:** GPS vs BLE vs neither per Stop, beacon list/placement if used, geofence radii, fallbacks on signal failure.
+- **Accessibility & safety:** alternatives for AR/NFC/GPS/barriers, language needs, venue safety (“no unsafe searching”).
+- **Testing:** tabletop playtest → on-site tech rehearsal → small-group dry run with pass/fail checks per Stop.
+
+### Locations, Rooms & Maps (to flesh out later)
+- **Venue map base:** obtain floor/site plan(s); mark entrances, zones, staff-only areas; separate maps/labels for levels if needed.
+- **Room/zone inventory:** named spaces with indoor/outdoor, lighting, connectivity/reliability notes (GPS/BLE/cell), crowding risk.
+- **Stop-to-location mapping:** for each Stop record zone/room/landmark, precise placement notes, and backup location if unavailable.
+- **Map annotations for play:** numbered pins, allowed paths, no-go areas, phase/time constraints (e.g., bar hours).
+- **In-app map usage:** upload static maps per area/overview; optional “near Zone B” hints; optional geofence/BLE zone overlays (hint-only or gated, decide later).
+- **Indoor/outdoor notes:** indoors favor BLE/NFC/QR/check-in over GPS; outdoors plan weatherproofing and AR/image target constraints.
+- **Games Master map (private):** all Stop locations, optional team tracking view, staff/lock notes.
+- **Assets checklist:** versioned map files, labeled photos per Stop spot, short “find me” fallback text per Stop.
