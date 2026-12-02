@@ -1,0 +1,330 @@
+# Cluehunt build plan
+
+Status: **plan** (written 2026-12-02). Replaces `docs/DEPLOYMENT_PLAN.md`; its content is in
+Phase 1 (static deploy), Phase 2 (backend services) and Phase 7 (wedding-week rules).
+
+Sources: `treasure-hunt-design/HANDOFF.md` (design, architecture, tech stack), `README.md`
+(what the working model does), `sedgeford_hunt.md` (clues).
+
+## Overview
+
+| Phase | What | Depends on | Outcome |
+|---|---|---|---|
+| 0 | Working model | — | Done: every screen, engine, localStorage stand-in |
+| 1 | Static deploy (Hetzner / Coolify) | domain decision | Real-phone testing at the venue |
+| 2 | Backend foundation | 1 | Postgres + API + auth, engine on the server |
+| 3 | Builder on the backend | 2 | Organisers author and publish a shared hunt |
+| 4 | Play on the backend | 2 | Server-validated play, offline outbox |
+| 5 | Live Games Master | 4 | Realtime console, overrides, dry runs |
+| 6 | Venue content and on-site work | 1 (start early) | Final clues, GPS, printed tags |
+| 7 | Hardening, rehearsal, event | 3–6 | Load-tested, backed-up, frozen |
+
+Order: Phase 1 can ship now. Phase 2 comes before 3–5; 3 and 4 can run in parallel; 5 needs 4.
+Start Phase 6 early: GPS capture and tag printing depend on venue visits, and printing
+depends on the domain.
+
+## Decisions to make first
+
+1. **Domain.** Proposal: `hunt.shortcentral.com` (Selecta is `selecta.shortcentral.com`).
+   Use its own subdomain, not a path under Selecta, so the service worker and storage stay
+   separate. **This address is printed on every QR code and written to every NFC tag
+   (`https://<domain>/t/<CODE>`), so settle it before printing anything.**
+2. **Branch.** Default branch is `main`; current work is on `feat/working-model`. Publish
+   `:production` from `main` only. Optionally publish `:staging` from `feat/*` with
+   `workflow_dispatch`.
+3. **GHCR package visibility.** Private, like Selecta (reuse the GHCR credentials Coolify
+   already has), or public (no credentials needed). Once Phase 4 removes answers from the
+   bundle, either is safe; until then the image contains the sample answers.
+4. **Offline answer checking** (needed by Phase 4): salted hash on the phone, or "will check
+   when back in signal". See HANDOFF "Answers offline".
+5. **Realtime transport** (needed by Phase 5): SSE (simpler, works through Caddy and
+   Cloudflare as-is) or WebSocket.
+
+---
+
+## Phase 0: Working model (done)
+
+- One React + Vite TypeScript app with every screen from the handoff: play (`/play/*`, `/t/:code`),
+  Builder (`/build/*`), Games Master (`/gm`, `/gm/dry-run`), tools (`/test/rehearsal`, `/setup/walk`).
+- `src/shared/engine.ts`: pure game logic deriving team state from events. Already the
+  intended server boundary.
+- `src/shared/challenges.ts`: link challenges generated from the stop code and verified by
+  replaying moves.
+- Phases (time-based activation), GPS route walk, import/export, offline service worker.
+- `src/shared/store.ts`: localStorage + `storage` events standing in for the API and realtime.
+
+Limitation: every browser has its own copy of the data, and answers live in the client bundle.
+
+---
+
+## Phase 1: Static deploy (Hetzner / Coolify, alongside Selecta)
+
+Goal: the current app on the same Hetzner server and Coolify instance as Selecta, using
+Selecta's deployment pattern, for **testing on real phones at the venue** (camera scanning,
+NFC links, GPS, offline). Not for the live event: phones don't share state yet.
+
+### The pattern we're copying (from `~/dev/selecta`)
+
+| Selecta file | What it does | Cluehunt equivalent |
+|---|---|---|
+| `Dockerfile` (multi-stage, `node:24-bookworm-slim`) | Builds the app image | `Dockerfile`: Node build stage, then Caddy serving `dist/` |
+| `.github/workflows/publish-image.yml` | On push to `master`: build, push to `ghcr.io/sshort/selecta-*:production` and `:sha-<sha>`, then deploy if `vars.GHCR_DEPLOY_READY == 'true'` | `.github/workflows/publish-image.yml`, triggered by `main` |
+| `.github/scripts/deploy-coolify-service.sh` | Calls the Coolify API: optional image-tag override, then **stop and start** (works around a Coolify 4.0.0 bug where restart cleans up layers during the pull), then polls a health URL. Supports Cloudflare Access headers. | Copy it, renaming `SELECTA_IMAGE_TAG` to `CLUEHUNT_IMAGE_TAG` and `SELECTA_HEALTH_URL` to `CLUEHUNT_HEALTH_URL` |
+| `compose.production.yaml` | Coolify Docker Compose resource: image from GHCR, `pull_policy: always`, `mem_limit`, external `coolify` network, `expose` (no published ports) | `compose.production.yaml` with one `web` service |
+| Coolify secrets | `COOLIFY_API_BASE_URL`, `COOLIFY_API_TOKEN`, `COOLIFY_SERVICE_UUID` (and optionally `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`) | Same names; the base URL and token can be reused, but the service UUID is new |
+
+### 1.1 Files to add to the repo
+
+**`Dockerfile`**
+```dockerfile
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build            # tsc -p . && vite build → dist/ (includes public/sw.js)
+
+FROM caddy:2-alpine AS runtime
+COPY docker/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1/healthz || exit 1
+```
+
+**`docker/Caddyfile`**: plain HTTP on :80. Coolify's Traefik terminates TLS.
+```caddyfile
+:80 {
+	root * /srv
+	encode zstd gzip
+
+	respond /healthz 200
+	# Rehearsal signal check (src/shared/offline.ts): tiny and never cached
+	@ping path /__ping
+	header @ping Cache-Control "no-store"
+	respond @ping 204
+
+	# Service worker and app shell must revalidate, or phones keep old versions
+	@fresh path /sw.js / /index.html
+	header @fresh Cache-Control "no-cache"
+	# Hashed build assets never change
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+
+	# Single-page app: /t/<CODE>, /play/*, /build/* … all serve index.html
+	try_files {path} /index.html
+	header /index.html Cache-Control "no-cache"
+	file_server
+}
+```
+(Check that SPA-fallback responses get `no-cache`. If not, add a `handle` block for
+non-asset paths.)
+
+**`.dockerignore`**: `node_modules`, `dist`, `.git`, `*.zip`, `treasure-hunt-design/`.
+
+**`compose.production.yaml`**
+```yaml
+# Coolify Docker Compose resource. GitHub Actions builds and publishes the image.
+services:
+  web:
+    image: ghcr.io/sshort/cluehunt-web:${CLUEHUNT_IMAGE_TAG:-production}
+    pull_policy: always
+    mem_limit: 64m
+    networks: [coolify]
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+    restart: unless-stopped
+networks:
+  coolify:
+    external: true
+```
+
+**`.github/workflows/publish-image.yml`**: copy Selecta's, then:
+- trigger on `push: branches: [main]` and `workflow_dispatch`
+- one build step with no `target`/build-args (or `target: runtime`), tags
+  `ghcr.io/sshort/cluehunt-web:production` and `:sha-${{ github.sha }}`
+- cache scope `cluehunt-web`, concurrency group `cluehunt-production-image`
+- a `npm ci && npm test` job before publishing (the engine tests take under a second)
+- deploy step unchanged: `if: vars.GHCR_DEPLOY_READY == 'true'`, runs
+  `bash .github/scripts/deploy-coolify-service.sh`
+
+**`.github/scripts/deploy-coolify-service.sh`**: copy from Selecta, with the renames above.
+Default the health URL to `https://hunt.shortcentral.com/healthz`.
+
+**README**: add a short "Deploy" section pointing to this file.
+
+### 1.2 One-off setup in Coolify (UI)
+1. Same project/server as Selecta → **New resource → Docker Compose** → paste
+   `compose.production.yaml` (or point it at the repo file).
+2. Set the domain on the `web` service: `https://hunt.shortcentral.com` (container port 80).
+3. Add GHCR registry credentials if the package is private (reuse Selecta's).
+4. Optional env var: `CLUEHUNT_IMAGE_TAG` (defaults to `production`).
+5. Copy the **service UUID** for the GitHub secret.
+
+### 1.3 DNS / Cloudflare
+- Add an `A`/`CNAME` record for `hunt` pointing to the Hetzner server, set up the same way
+  as `selecta`.
+- If Cloudflare proxies it, don't let Cloudflare cache `/`, `/index.html` or `/sw.js`
+  (Caddy's `no-cache` should be respected; add a cache rule if not).
+- **Don't** put Cloudflare Access in front of the public site: guests open tag links without
+  logging in. (Access in front of the Coolify API is fine; the script handles it.)
+
+### 1.4 GitHub repo settings (sshort/cluehunt)
+- Secrets: `COOLIFY_API_BASE_URL`, `COOLIFY_API_TOKEN`, `COOLIFY_SERVICE_UUID`
+  (+ `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` if Selecta uses them).
+- Variable: `GHCR_DEPLOY_READY=true`, set only after the first manual deploy works.
+- Allow Actions to write packages (`permissions: packages: write` in the workflow).
+
+### 1.5 First deploy
+1. Merge `feat/working-model` into `main` (or run the workflow manually from the branch).
+2. Wait for the image at `ghcr.io/sshort/cluehunt-web:production`.
+3. Deploy once by hand in Coolify, then set `GHCR_DEPLOY_READY=true`.
+
+### 1.6 Verify
+- `curl -I https://hunt.shortcentral.com/` → 200 and `cache-control: no-cache`
+- `curl -I https://hunt.shortcentral.com/t/KIT-01` → 200 (SPA fallback, not 404)
+- `curl -I https://hunt.shortcentral.com/sw.js` → 200, `no-cache`, JavaScript
+- `curl -I https://hunt.shortcentral.com/__ping` → 204, `no-store`
+- `curl -I https://hunt.shortcentral.com/assets/<file>.js` → `immutable`
+- On a real phone: camera QR scan works (needs HTTPS); GPS prompt on the route walk or hot
+  or cold; the home page loads.
+- Offline: open the site, enable airplane mode, then open `/t/LNK-05` from history or a tag.
+  It should load from the cache and the hold-button puzzle should work.
+- Selecta still healthy; check memory on the server (`docker stats`).
+
+### 1.7 Rollback
+Set `CLUEHUNT_IMAGE_TAG=sha-<previous sha>` in Coolify (or run the deploy script with
+`COOLIFY_IMAGE_TAG`), then stop and start the service. Applies to every later phase too.
+
+**Done when:** the site serves on the final domain, deploys on push to `main`, and passes 1.6
+on an iPhone and an Android phone at the venue.
+
+---
+
+## Phase 2: Backend foundation
+
+Goal: one shared backend (HANDOFF "Architecture"): Postgres + a TypeScript API, with the
+engine running on the server.
+
+### 2.1 Infrastructure (same server, same compose file)
+- **Postgres:** a new database and user `cluehunt` on the Postgres instance Selecta already
+  uses (not a second Postgres). `DATABASE_URL` set in Coolify only.
+- **Services in `compose.production.yaml`**, following Selecta:
+  - `migrate`: one-off, `restart: "no"`; `api` depends on it completing
+  - `api`: Node + TypeScript (Hono or Fastify), HTTP + realtime, ~256m, health endpoint
+  - `web`: unchanged, except Caddy proxies `/api/*` and `/ws` (or `/api/stream`) to `api`,
+    so everything stays same-origin (simpler service worker and cookies)
+- CI: build and publish a `cluehunt-api` image alongside `cluehunt-web`; run migrations
+  through the `migrate` service on deploy.
+- **Backups:** include the `cluehunt` database in the server's Postgres backups.
+
+### 2.2 Code
+- Repo layout: keep one package, or split into `web/`, `api/`, `shared/` workspaces. The
+  shared types and engine must be importable by both.
+- Schema and migrations (Drizzle, or Kysely + a migration tool) for the HANDOFF data model:
+  Hunt, HuntVersion, Phase, Stop, Trigger, Challenge, Asset, Zone/Map, Player, Team, Session
+  (live | test), Event, Ping, SetupItem, CrewRoute, KitItem.
+- Move `engine.ts` and `challenges.ts` to the server unchanged; API commands call them and
+  persist events.
+- **Organiser auth:** email/password or magic link via a standard library; roles owner,
+  editor, games master, crew.
+- Replace `store.ts` with an API client exposing the same interface, so screens change little.
+- Seed command that loads the Sedgeford hunt (`seed.ts`) into a dev database.
+
+**Done when:** the API runs next to `web` in Coolify, migrations apply on deploy, an organiser
+can log in, and engine tests pass against the server.
+
+---
+
+## Phase 3: Builder on the backend
+
+- Drafts stored on the server; **Publish** creates an immutable HuntVersion; live play uses
+  the latest published version.
+- Import/export (`io.ts`) against the API: hunt JSON (validated) and stops CSV.
+- **Media upload** to a server disk volume (or S3-compatible bucket): venue site-plan image
+  (replacing the drawn SVG stand-in), jigsaw pictures, print files. Compress to ~100–200 KB.
+- QR designer and QR & NFC tag sheet use the final domain.
+- Setup plan, setup walk and GPS route walk write readings, photos and status to the server,
+  so they're visible on every device. Crew role sees setup mode only.
+- Edits by two organisers: last-write-wins per stop, or a simple "draft changed" warning.
+
+**Done when:** a hunt built on one laptop can be published, opened on another device, and its
+setup items completed from a phone at the venue.
+
+---
+
+## Phase 4: Play on the backend
+
+- **Join:** starter key / team code → signed session token (JWT or signed cookie) bound to
+  player + team. Re-join flow for a lost or changed phone.
+- **Server-validated play:** scans, answers, hints and challenge proofs go to the API. The
+  server checks unlock order and phase windows and replays challenge proofs. **Answers leave
+  the client bundle**; the player only receives a stop's clue once it unlocks.
+- **Phases enforced on the server:** closed-phase messages for `/t/<CODE>` even for guests who
+  haven't joined.
+- **Offline outbox** (HANDOFF "Poor signal"): events carry a client id (idempotent) and phone
+  time, and are sent when signal returns. The server re-checks phase windows using event
+  time, with a clock-drift allowance. "Saved on this phone, syncing" state until confirmed.
+  When teammates disagree, the earliest event wins.
+- **Offline answers:** implement decision 4 (salted hash, or deferred check).
+- Hot or cold: pings stored server-side (team, stop, band, accuracy, time).
+
+**Done when:** two phones in one team see the same progress, a wrong code or out-of-order
+scan is rejected by the server, and a stop solved in airplane mode syncs correctly.
+
+---
+
+## Phase 5: Live Games Master
+
+- **Realtime:** SSE (or WebSocket, decision 5) from the API with Postgres `LISTEN/NOTIFY`
+  fan-out. Channels per team (players) and per hunt session (Games Master).
+- Live board and leaderboard, team detail, help requests.
+- Overrides (unlock, skip, award, reset), announcements, waves, pause, end.
+- Phase status with how many teams are waiting.
+- Test sessions: test teams and events (`session: 'test'`) kept off the live board, dry run
+  and dry-run report, **Clear test data**.
+- Tabletop playtest against the server (ignoring phase times).
+
+**Done when:** a GM laptop and several phones stay in sync live, and a full dry run produces
+the dry-run report from server data.
+
+---
+
+## Phase 6: Venue content and on-site work
+
+Start in parallel with Phases 2–5.
+
+- Settle the open items from the plan: final stop count and order, exact placements, Stop
+  4–5 mechanics, staff script, prize, digit-order rule, hunt time window.
+- Replace the invented sample data: hints, digits, bartender password.
+- Capture real GPS for hot-or-cold stops with the setup walk (placeholders are flagged on the
+  setup plan until done).
+- Write NFC tags and print QR cards (**only after the domain is final**).
+- Still to build: wet-weather route, the Phase 1 prelude (Map Tour / Google Form), WebAR
+  (pick a platform after an on-site device test; 8th Wall hosting is gone).
+- Optional: take players and teams from Selecta's guest list instead of starter keys and
+  team codes.
+
+---
+
+## Phase 7: Hardening, rehearsal and the event
+
+### Reliability (HANDOFF "Event-day reliability")
+- HTTPS certificate valid on the hunt domain; auto-renewal checked the week before.
+- API auto-restarts on crash; health endpoint monitored.
+- Database backup taken before the event; restore tested once.
+- Load test with ~150 simulated phones during the dry run.
+- Tech rehearsal (`/test/rehearsal`) on the deployed site, including the per-stop signal check.
+
+### Wedding-week rules
+- Freeze deploys and server maintenance in the final week. Pin `CLUEHUNT_IMAGE_TAG` (and the
+  API image tag) to a known-good `sha-…`.
+- One server is a single point of failure. Keep the printed codes and the Games Master
+  fallback; offline mode covers dead spots, not a server outage.
+- Fallback if the server is down: Games Master manual unlocks plus a paper copy of the
+  digits at the bar.
+
+**Done when:** the rehearsal passes at the venue, the backup is restored once, and the
+images are pinned.
