@@ -59,16 +59,24 @@ Limitation: every browser has its own copy of the data, and answers live in the 
 
 ## Phase 1: Static deploy (Hetzner / Coolify, alongside Selecta)
 
-Status (2026-12-02): **in progress.**
-- Done: the deploy files are in the repo (`Dockerfile`, `docker/Caddyfile`, `.dockerignore`,
-  `compose.production.yaml`, `.github/workflows/publish-image.yml`,
-  `.github/scripts/deploy-coolify-service.sh`). The image was built and checked locally
-  (routes, cache headers, 404s, health).
-- Decided: the domain is **`hunt.shortcentral.com`**. Coolify is at
+Status (2026-12-02): **deployed** at https://hunt.shortcentral.com.
+- Coolify project "Cluehunt", service `cluehunt` (uuid `at1peruhweir70lpdfxj0guy`), with
+  `CLUEHUNT_IMAGE_TAG=production` and `DATABASE_URL` set. Coolify is at
   `https://deploy.shortcentral.com` (its API is reachable from GitHub Actions without
   Cloudflare Access).
-- Still to do: the Coolify resource, the Cloudflare DNS record, the GitHub secrets and the
-  first deploy (steps 1.2–1.6).
+- Cloudflare DNS: `hunt` proxied to the server. Let's Encrypt via Coolify's Traefik.
+- GitHub: secrets `COOLIFY_API_BASE_URL`, `COOLIFY_API_TOKEN` and `COOLIFY_SERVICE_UUID`,
+  plus the variable `GHCR_DEPLOY_READY=true`. **Every merge to `main` tests, publishes
+  and deploys.**
+- The checks in 1.6 passed through Cloudflare. Known quirk: Cloudflare's zone Browser Cache
+  TTL rewrites `/sw.js` to `max-age=14400`. It's harmless, because Cloudflare revalidates
+  with the server on every request and browsers bypass the HTTP cache when checking for a
+  service-worker update. To make it exact, add a cache rule for `hunt.shortcentral.com`
+  with "Browser TTL: respect origin".
+- Still to do: 1.6 on real phones at the venue (camera, GPS, NFC, offline, install).
+- First-deploy gotcha: a resolver that looked the name up before the DNS record existed
+  (e.g. the home router) keeps answering "doesn't exist" for up to 30 minutes, the
+  negative-cache time in Cloudflare's SOA record.
 
 Goal: the current app on the same Hetzner server and Coolify instance as Selecta, using
 Selecta's deployment pattern, for **testing on real phones at the venue** (camera scanning,

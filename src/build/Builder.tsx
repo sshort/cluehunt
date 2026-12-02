@@ -8,7 +8,8 @@ import { useHuntFiles } from './ImportExport';
 import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { liveHunt, publish, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow } from '../shared/store';
-import type { ChallengeKind, Hunt, MatchRule, Phase, Stop, StopType } from '../shared/types';
+import { seedQuickMessages } from '../shared/seed';
+import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 
 const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox'];
 const ZONES: Stop['zone'][] = ['Main Hall', 'West Wing', 'Grounds'];
@@ -58,6 +59,7 @@ export function BuildHeader() {
         <NavLink to="/build/phases">Phases</NavLink>
         <NavLink to="/build/scoring">Hints &amp; scoring</NavLink>
         <NavLink to="/build/teams">Teams</NavLink>
+        <NavLink to="/build/messages">Messages</NavLink>
         <NavLink to="/build/map">Venue map</NavLink>
         <NavLink to="/build/setup">Setup</NavLink>
         <NavLink to="/build/settings">Settings</NavLink>
@@ -76,6 +78,7 @@ export function Builder() {
       {section === 'phases' && <PhasesSection />}
       {section === 'scoring' && <ScoringSection />}
       {section === 'teams' && <TeamsSection />}
+      {section === 'messages' && <MessagesSection />}
       {section === 'map' && <MapSection />}
       {section === 'settings' && <SettingsSection />}
     </div>
@@ -627,6 +630,60 @@ function TeamsSection() {
           <button className="primary-sm" onClick={add}>Add team</button>
         </div>
       </section>
+    </Section>
+  );
+}
+
+/** Ready-made messages the Games Master can send with one tap (and still edit first). */
+function MessagesSection() {
+  const { hunt, set } = useDraft();
+  const list = hunt.quickMessages ?? [];
+  const change = (id: string, fn: (m: QuickMessage) => void) => set((h) => { const m = h.quickMessages?.find((x) => x.id === id); if (m) fn(m); });
+  const add = (f: QuickMessageFor) => set((h) => { h.quickMessages = [...(h.quickMessages ?? []), { id: uid('qm'), for: f, label: '', text: '' }]; });
+  const remove = (id: string) => set((h) => { h.quickMessages = (h.quickMessages ?? []).filter((m) => m.id !== id); });
+  const move = (id: string, d: -1 | 1) => set((h) => {
+    const l = h.quickMessages ?? [];
+    const i = l.findIndex((m) => m.id === id);
+    const j = i + d;
+    if (i < 0 || j < 0 || j >= l.length) return;
+    [l[i], l[j]] = [l[j], l[i]];
+  });
+  const group = (f: QuickMessageFor, title: string, blurb: string) => {
+    const items = list.filter((m) => m.for === f);
+    return (
+      <section className="card r16">
+        <div className="spread wrap"><h2 style={{ fontSize: 16, fontWeight: 600 }}>{title}</h2><button className="ghost" onClick={() => add(f)}>+ Add message</button></div>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>{blurb}</span>
+        {items.length === 0 && <span className="small muted">None yet.</span>}
+        {items.map((m) => (
+          <div key={m.id} className="row wrap" style={{ gap: 10, alignItems: 'flex-start', borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+            <Field label="Button label" flex="0 1 200px"><input className="fld sm" value={m.label} placeholder="e.g. You’re close" onChange={(e) => change(m.id, (x) => { x.label = e.target.value; })} /></Field>
+            <Field label="Message" flex="1 1 320px"><textarea className="fld" rows={2} value={m.text} onChange={(e) => change(m.id, (x) => { x.text = e.target.value; })} style={{ height: 'auto', padding: '8px 12px', fontWeight: 400 }} /></Field>
+            <div className="col" style={{ gap: 6, paddingTop: 22 }}>
+              <select className="fld sm" style={{ width: 150, height: 34 }} aria-label="Used for" value={m.for} onChange={(e) => change(m.id, (x) => { x.for = e.target.value as QuickMessageFor; })}>
+                <option value="team">To one team</option>
+                <option value="all">To everyone</option>
+              </select>
+              <div className="row" style={{ gap: 4 }}>
+                <button className="mini" aria-label="Move up" onClick={() => move(m.id, -1)}>↑</button>
+                <button className="mini" aria-label="Move down" onClick={() => move(m.id, 1)}>↓</button>
+                <button className="mini" style={{ color: 'var(--error)' }} onClick={() => remove(m.id)}>Delete</button>
+              </div>
+            </div>
+            {f === 'all' && E.unfilledPlaceholders(m.text, {}).length > 0 && <span className="small" style={{ color: 'var(--brass-text)', flexBasis: '100%' }}>{'{team}'} and {'{stop}'} only work in messages to one team.</span>}
+          </div>
+        ))}
+      </section>
+    );
+  };
+  return (
+    <Section>
+      {group('team', 'Messages to one team', 'Shown in the Games Master’s Message dialog for a team. {team} becomes the team’s name and {stop} its current stop. Picking one fills the message box, so it can still be edited before sending.')}
+      {group('all', 'Announcements to everyone', 'Shown above the Games Master’s Announcement box, to send now or schedule.')}
+      <div className="spread wrap">
+        <span className="small muted">Changes reach the Games Master after you publish.</span>
+        {list.length === 0 && <button className="ghost" onClick={() => set((h) => { h.quickMessages = seedQuickMessages(); })}>Load suggested messages</button>}
+      </div>
     </Section>
   );
 }

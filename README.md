@@ -14,10 +14,10 @@ One TypeScript web app (React + Vite), with the routes from the handoff's tech s
 | `/play/finale` | Cryptex (`Finale`) |
 | `/t/:code` | What an NFC tag / printed QR opens: the stop's challenge, if it has one |
 | `/play/challenge` | Current stop's challenge after scanning in the app (`Challenge`) |
-| `/build`, `/build/:section` | Builder: stops editor + Phases (time-based activation), Hints & scoring, Teams, Venue map, Settings (`Builder`) |
+| `/build`, `/build/:section` | Builder: stops editor + Phases (time-based activation), Hints & scoring, Teams, Messages (the Games Master's ready-made messages), Venue map, Settings (`Builder`) |
 | `/build/playtest` | Tabletop playtest (`Playtest`) |
 | `/build/setup` | Setup plan (`SetupPlan`) |
-| `/gm` | Games Master live console (`GamesMaster`) |
+| `/gm` | Games Master live console: per-team messages and announcements, either ready-made (with `{team}` / `{stop}` filled in) or typed (`GamesMaster`) |
 | `/gm/dry-run` | Test mode + dry-run report (`DryRun`) |
 | `/test/rehearsal` | Tech rehearsal checklist, phone (`Rehearsal`) |
 | `/setup/walk` | Setup walkthrough, phone (`SetupWalk`) |

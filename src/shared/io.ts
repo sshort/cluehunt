@@ -3,7 +3,7 @@
 // are checked and filled with defaults so a hand-edited file can't break play.
 import { CHALLENGE_KINDS } from './challenges';
 import { GPS_SOURCE, stopGps } from './engine';
-import type { Challenge, Hunt, KitItem, Phase, SetupItem, Stop, StopType } from './types';
+import type { Challenge, Hunt, KitItem, Phase, QuickMessage, SetupItem, Stop, StopType } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
 export const FORMAT_VERSION = 1;
@@ -54,6 +54,17 @@ const ZONES: Stop['zone'][] = ['Main Hall', 'West Wing', 'Grounds'];
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
+
+function cleanQuickMessages(list: unknown[], warn: (w: string) => void): QuickMessage[] {
+  const out: QuickMessage[] = [];
+  list.forEach((v, i) => {
+    const m = obj(v);
+    const text = str(m.text).trim();
+    if (!text) return warn(`Quick message ${i + 1}: no text, dropped`);
+    out.push({ id: str(m.id) || `qm-${i + 1}`, label: str(m.label).trim() || text.slice(0, 24), text, for: m.for === 'all' ? 'all' : 'team' });
+  });
+  return out;
+}
 
 function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): Challenge | undefined {
   if (v === undefined || v === null) return undefined;
@@ -195,6 +206,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       pingCooldownSec: num(sc.pingCooldownSec, base.scoring.pingCooldownSec),
     },
     ...(phases.length ? { phases } : {}),
+    ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
     stops,
   };
 

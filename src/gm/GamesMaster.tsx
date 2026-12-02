@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SiteMap, type MapDot } from '../components/SiteMap';
 import { PhaseStatus } from '../build/Builder';
+import { MessageDialog, QuickPicks } from './MessageDialog';
 import * as E from '../shared/engine';
 import { allTeamStates, AUDIT_KINDS, eventText, gm, simulateBotStep, useDB, useNow } from '../shared/store';
 
@@ -10,7 +11,8 @@ export function GamesMaster() {
   const db = useDB();
   const now = useNow(1000);
   const { hunt, session, states } = allTeamStates(db, 'live');
-  const [text, setText] = useState('The courtyard bar closes for speeches at 19:45. Stop 9 reopens at 20:00.');
+  const [text, setText] = useState('');
+  const [msgTo, setMsgTo] = useState<E.TeamState | null>(null);
   const [schedMin, setSchedMin] = useState(10);
   const [sent, setSent] = useState('');
   const [sim, setSim] = useState(false);
@@ -40,10 +42,23 @@ export function GamesMaster() {
   const dots: MapDot[] = playing.map((s) => ({ key: s.team.id, x: s.stop!.map.x, y: s.stop!.map.y, color: E.isFlagged(hunt, s, now) ? '#C2553F' : '#2F6B4F', label: `${s.team.name} at ${s.stop!.name}` }));
   const audit = db.events.filter((e) => e.session === 'live' && AUDIT_KINDS.has(e.kind)).slice(-30).reverse();
 
+  const quick = hunt.quickMessages ?? [];
+  const lastHelp = (teamId: string) => [...db.events].reverse().find((e) => e.kind === 'help' && e.teamId === teamId && e.session === 'live');
   const status = session.ended ? ['ENDED', '#56645B'] : session.paused ? ['PAUSED', '#B5832A'] : ['LIVE', '#2F6B4F'];
 
   return (
     <div className="desk">
+      {msgTo && (
+        <MessageDialog
+          key={msgTo.team.id}
+          team={msgTo.team.name}
+          stop={msgTo.started && !msgTo.finished ? msgTo.stop?.name : undefined}
+          helpText={msgTo.helpAt ? String(lastHelp(msgTo.team.id)?.data?.text ?? '') || undefined : undefined}
+          messages={quick.filter((m) => m.for === 'team')}
+          onSend={(t) => gm.message(msgTo.team, t)}
+          onClose={() => setMsgTo(null)}
+        />
+      )}
       <header className="desk-header dark">
         <Link to="/" className="desk-title">Games Master</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: status[1], padding: '5px 10px', borderRadius: 999 }}>{status[0]}</span>
@@ -106,7 +121,7 @@ export function GamesMaster() {
                           <div className="row" style={{ gap: 6 }}>
                             <button className="mini" disabled={!s.started || s.finished} onClick={() => { const r = prompt(`Unlock ${s.stop?.name} for ${s.team.name}? Reason for the log:`, ''); if (r !== null) gm.unlock(s.team, r); }}>Unlock stop</button>
                             <button className="mini" disabled={!s.started || s.finished || s.hintsShown >= 3} onClick={() => gm.grantHint(s.team)}>Grant hint</button>
-                            <button className="mini" onClick={() => { const m = prompt(`Message to ${s.team.name}:`); if (m) gm.message(s.team, m); }}>Message</button>
+                            <button className="mini" onClick={() => setMsgTo(s)}>Message</button>
                             {!hc.available && hc.reason === 'locked' && <button className="mini" onClick={() => gm.unlockHotCold(s.team)} title={`Unlocks by itself in ${E.fmtDuration(hc.unlocksInMs ?? 0)}`}>Hot/cold now</button>}
                           </div>
                         </td>
@@ -143,9 +158,11 @@ export function GamesMaster() {
 
             <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Announcement</h2>
+              <QuickPicks messages={quick.filter((m) => m.for === 'all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
               <label className="lbl small">Send to every phone
-                <textarea className="fld" rows={2} value={text} onChange={(e) => setText(e.target.value)} style={{ fontWeight: 400, fontSize: 14 }} />
+                <textarea className="fld" rows={2} value={text} placeholder="Pick a message above or write your own" onChange={(e) => { setText(e.target.value); setSent(''); }} style={{ fontWeight: 400, fontSize: 14 }} />
               </label>
+              {E.unfilledPlaceholders(text, {}).length > 0 && <span className="small" style={{ color: 'var(--brass-text)' }}>{E.unfilledPlaceholders(text, {}).map((k) => `{${k}}`).join(' and ')} only works in a message to one team; edit it before sending.</span>}
               <div className="row wrap" style={{ justifyContent: 'flex-end' }}>
                 <label className="row small muted">in <input className="fld sm" type="number" min={1} value={schedMin} onChange={(e) => setSchedMin(+e.target.value)} style={{ width: 64, height: 38 }} /> min</label>
                 <button className="mini" style={{ height: 38 }} disabled={!text.trim()} onClick={() => { gm.schedule(text.trim(), now + schedMin * 60000); setSent(`Scheduled for ${E.fmtClock(now + schedMin * 60000)}`); }}>Schedule</button>
