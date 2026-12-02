@@ -1,0 +1,195 @@
+// The Cluehunt API (Hono). Caddy in the web container proxies /api/* here, so
+// the app, its cookies and its service worker stay on one origin.
+//
+//   GET  /api/health                         liveness + database check
+//   GET  /api/games/:slug                    a published game's public details
+//   POST /api/lookup        {code}           team code / starter key → game slug
+//   GET  /api/tags/:code                     old /t/<CODE> link → game slug
+//   POST /api/auth/login    {email,password} organiser sign-in (session cookie)
+//   POST /api/auth/logout
+//   GET  /api/auth/me
+//   GET  /api/organiser/games                my games, with my role
+//   POST /api/organiser/games {title,slug?,hunt?}
+//   GET  /api/organiser/slugs/:slug          is this slug free?
+//   GET  /api/organiser/games/:slug          draft and versions
+//   PUT  /api/organiser/games/:slug/draft {hunt, baseSavedAt?}
+//   POST /api/organiser/games/:slug/publish
+//   PATCH /api/organiser/games/:slug {slug}  change the link (unpublished only)
+//   PUT  /api/organiser/games/:slug/members {email, role}
+import { Hono, type Context } from 'hono';
+import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { bodyLimit } from 'hono/body-limit';
+import { HTTPException } from 'hono/http-exception';
+import * as A from './auth';
+import type { Db } from './db';
+import * as G from './games';
+
+export interface AppOptions {
+  /** Public origin (https://hunt.shortcentral.com): cookies are Secure when it's HTTPS. */
+  publicUrl?: string;
+  limiter?: A.LoginLimiter;
+}
+
+type Env = { Variables: { organiser: A.Organiser } };
+
+export function createApp(db: Db, opts: AppOptions = {}) {
+  const app = new Hono<Env>().basePath('/api');
+  const limiter = opts.limiter ?? new A.LoginLimiter();
+  const secure = (opts.publicUrl ?? '').startsWith('https://');
+
+  app.onError((err, c) => {
+    if (err instanceof G.ApiError) return c.json({ error: err.message }, err.status);
+    if (err instanceof HTTPException) return c.json({ error: err.message || 'Request refused.' }, err.status);
+    console.error(err);
+    return c.json({ error: 'Something went wrong on the server.' }, 500);
+  });
+  app.notFound((c) => c.json({ error: 'Not found.' }, 404));
+
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'no-store');
+  });
+  // Cross-site requests can't act with an organiser's cookie: refuse a foreign
+  // Origin, and (in body()) accept only JSON, which a cross-site form can't send.
+  const allowedOrigin = opts.publicUrl ? new URL(opts.publicUrl).origin : null;
+  app.use('*', async (c, next) => {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
+      const origin = c.req.header('origin');
+      const site = c.req.header('sec-fetch-site');
+      if (site === 'cross-site' || (origin && origin !== (allowedOrigin ?? new URL(c.req.url).origin))) {
+        return c.json({ error: 'Cross-site request refused.' }, 403);
+      }
+    }
+    await next();
+  });
+  // Hunts carry pictures as data URLs (jigsaws, photo stops), so drafts can be a few MB.
+  app.use('*', bodyLimit({ maxSize: 8 * 1024 * 1024, onError: (c) => c.json({ error: 'That’s too big to save.' }, 413) }));
+
+  const body = async (c: Context): Promise<Record<string, unknown>> => {
+    if (!(c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json')) throw new G.ApiError(400, 'Send JSON (Content-Type: application/json).');
+    try {
+      const b = await c.req.json();
+      if (b && typeof b === 'object' && !Array.isArray(b)) return b as Record<string, unknown>;
+    } catch {
+      /* fall through */
+    }
+    throw new G.ApiError(400, 'Send a JSON object.');
+  };
+  const text = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+  /* ---------------- public ---------------- */
+
+  app.get('/health', async (c) => {
+    try {
+      await db.query('select 1');
+      return c.json({ status: 'ok', db: 'ok' });
+    } catch {
+      return c.json({ status: 'degraded', db: 'unreachable' }, 503);
+    }
+  });
+
+  app.get('/games/:slug', async (c) => {
+    const g = await G.publicGame(db, c.req.param('slug'));
+    return g ? c.json(g) : c.json({ error: 'No published hunt with that link.' }, 404);
+  });
+
+  app.post('/lookup', async (c) => {
+    const found = await G.gameForJoinCode(db, text((await body(c)).code, 64));
+    return found ? c.json(found) : c.json({ error: 'We don’t recognise that code.' }, 404);
+  });
+
+  app.get('/tags/:code', async (c) => {
+    const slug = await G.gameForTag(db, c.req.param('code'));
+    return slug ? c.json({ slug }) : c.json({ error: 'We can’t tell which hunt that tag belongs to.' }, 404);
+  });
+
+  /* ---------------- organiser sign-in ---------------- */
+
+  app.post('/auth/login', async (c) => {
+    const b = await body(c);
+    const email = text(b.email).trim().toLowerCase();
+    // Cloudflare sets CF-Connecting-IP; the first X-Forwarded-For entry is whatever the client sent.
+    const ip = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',').pop()?.trim() || 'local';
+    const keys = [`e:${email}`, `ip:${ip}`];
+    if (limiter.blocked(keys)) return c.json({ error: 'Too many attempts. Wait 15 minutes and try again.' }, 429);
+    const o = await A.checkLogin(db, email, text(b.password));
+    if (!o) {
+      limiter.fail(keys);
+      return c.json({ error: 'That email and password don’t match.' }, 401);
+    }
+    const token = await A.startSession(db, o.id);
+    setCookie(c, A.SESSION_COOKIE, token, { httpOnly: true, secure, sameSite: 'Lax', path: '/api', maxAge: A.SESSION_DAYS * 86_400 });
+    return c.json({ organiser: o });
+  });
+
+  app.post('/auth/logout', async (c) => {
+    await A.endSession(db, getCookie(c, A.SESSION_COOKIE));
+    deleteCookie(c, A.SESSION_COOKIE, { path: '/api', secure });
+    return c.json({ ok: true });
+  });
+
+  app.get('/auth/me', async (c) => {
+    const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
+    return o ? c.json({ organiser: o }) : c.json({ error: 'Not signed in.' }, 401);
+  });
+
+  /* ---------------- organiser: games ---------------- */
+
+  app.use('/organiser/*', async (c, next) => {
+    const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
+    if (!o) return c.json({ error: 'Sign in first.' }, 401);
+    c.set('organiser', o);
+    await next();
+  });
+  const me = (c: Context<Env>) => c.get('organiser');
+  const EDIT: A.Role[] = ['owner', 'editor'];
+
+  app.get('/organiser/games', async (c) => c.json({ games: await G.myGames(db, me(c).id) }));
+
+  app.post('/organiser/games', async (c) => {
+    const b = await body(c);
+    const created = await db.tx((q) => G.createGame(q, me(c).id, { title: text(b.title), slug: text(b.slug, 64) || undefined, hunt: b.hunt }));
+    return c.json(created, 201);
+  });
+
+  app.get('/organiser/slugs/:slug', async (c) => {
+    const problem = await G.slugProblem(db, c.req.param('slug'));
+    return c.json({ ok: !problem, problem });
+  });
+
+  app.get('/organiser/games/:slug', async (c) => {
+    const game = await G.gameFor(db, c.req.param('slug'), me(c).id, A.ROLES);
+    return c.json(await G.gameDetail(db, game));
+  });
+
+  app.put('/organiser/games/:slug/draft', async (c) => {
+    const b = await body(c);
+    const out = await db.tx(async (q) => {
+      const game = await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT);
+      return G.saveDraft(q, game, me(c).id, b.hunt, typeof b.baseSavedAt === 'string' ? b.baseSavedAt : undefined);
+    });
+    return c.json(out);
+  });
+
+  app.post('/organiser/games/:slug/publish', async (c) => {
+    const out = await db.tx(async (q) => G.publish(q, await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT), me(c).id));
+    return c.json(out, 201);
+  });
+
+  app.patch('/organiser/games/:slug', async (c) => {
+    const b = await body(c);
+    const slug = text(b.slug, 64);
+    await db.tx(async (q) => G.changeSlug(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), slug));
+    return c.json({ slug });
+  });
+
+  app.put('/organiser/games/:slug/members', async (c) => {
+    const b = await body(c);
+    const role = text(b.role) as A.Role;
+    if (!A.ROLES.includes(role)) throw new G.ApiError(400, `Role must be one of ${A.ROLES.join(', ')}.`);
+    await db.tx(async (q) => G.setMember(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), text(b.email), role));
+    return c.json({ ok: true });
+  });
+
+  return app;
+}

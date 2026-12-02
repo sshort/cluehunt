@@ -1,0 +1,139 @@
+// Schema migrations, applied in order and recorded in schema_migrations.
+// Never edit a migration that has shipped; add a new one.
+//
+// The hunt itself (stops, phases, scoring, messages) is one JSON document per
+// draft and per published version, the shape the engine already uses (types.ts
+// Hunt). Published versions never change. Teams, players and events are rows,
+// because play writes them concurrently from many phones.
+import type { Db } from './db';
+
+export interface Migration {
+  id: string;
+  sql: string;
+}
+
+const norm = (col: string) => `upper(regexp_replace(${col}, '[^A-Za-z0-9]', '', 'g'))`;
+
+export const MIGRATIONS: Migration[] = [
+  {
+    id: '001_init',
+    sql: `
+create table organisers (
+  id text primary key,
+  email text not null,
+  name text not null default '',
+  password_hash text not null,
+  created_at timestamptz not null default now()
+);
+create unique index organisers_email on organisers (lower(email));
+
+create table sessions (
+  token_hash text primary key,
+  organiser_id text not null references organisers(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create index sessions_organiser on sessions (organiser_id);
+
+create table games (
+  id text primary key,
+  slug text not null unique,
+  title text not null,
+  created_at timestamptz not null default now(),
+  created_by text references organisers(id) on delete set null
+);
+
+create table game_members (
+  game_id text not null references games(id) on delete cascade,
+  organiser_id text not null references organisers(id) on delete cascade,
+  role text not null check (role in ('owner', 'editor', 'gm', 'crew')),
+  primary key (game_id, organiser_id)
+);
+create index game_members_organiser on game_members (organiser_id);
+
+create table hunt_drafts (
+  game_id text primary key references games(id) on delete cascade,
+  hunt jsonb not null,
+  saved_at timestamptz not null default now(),
+  saved_by text references organisers(id) on delete set null
+);
+
+create table hunt_versions (
+  game_id text not null references games(id) on delete cascade,
+  version integer not null,
+  hunt jsonb not null,
+  published_at timestamptz not null default now(),
+  published_by text references organisers(id) on delete set null,
+  primary key (game_id, version)
+);
+
+create table teams (
+  game_id text not null references games(id) on delete cascade,
+  id text not null,
+  name text not null,
+  code text not null,
+  wave integer not null default 1,
+  session text not null check (session in ('live', 'test')),
+  bot boolean not null default false,
+  primary key (game_id, id)
+);
+create unique index teams_code on teams (game_id, ${norm('code')});
+create index teams_code_lookup on teams (${norm('code')});
+
+create table players (
+  game_id text not null,
+  id text not null,
+  team_id text not null,
+  name text not null,
+  created_at timestamptz not null default now(),
+  primary key (game_id, id),
+  foreign key (game_id, team_id) references teams (game_id, id) on delete cascade
+);
+
+create table events (
+  game_id text not null references games(id) on delete cascade,
+  id text not null,
+  t bigint not null,
+  kind text not null,
+  session text not null check (session in ('live', 'test')),
+  team_id text,
+  player_id text,
+  stop_id text,
+  data jsonb,
+  received_at timestamptz not null default now(),
+  primary key (game_id, id)
+);
+create index events_game_t on events (game_id, t);
+
+-- Setup plan, kit list, rehearsal and scheduled announcements: one document
+-- each per game for now (Phase 3 moves setup items to rows for the crew).
+create table game_state (
+  game_id text primary key references games(id) on delete cascade,
+  setup jsonb not null default '[]',
+  kit jsonb not null default '[]',
+  rehearsal jsonb not null default '[]',
+  rehearsal_notes jsonb not null default '[]',
+  scheduled jsonb not null default '[]'
+);
+`,
+  },
+];
+
+/** Apply pending migrations. Safe to run from several processes at once (advisory lock). */
+export async function migrate(db: Db, log: (m: string) => void = () => {}): Promise<string[]> {
+  return db.tx(async (q) => {
+    await q.query('select pg_advisory_xact_lock(727100)');
+    await q.query('create table if not exists schema_migrations (id text primary key, applied_at timestamptz not null default now())');
+    const done = new Set((await q.query<{ id: string }>('select id from schema_migrations')).rows.map((r) => r.id));
+    const applied: string[] = [];
+    for (const m of MIGRATIONS) {
+      if (done.has(m.id)) continue;
+      log(`applying ${m.id}`);
+      await q.exec(m.sql);
+      await q.query('insert into schema_migrations (id) values ($1)', [m.id]);
+      applied.push(m.id);
+    }
+    log(applied.length ? `applied ${applied.length} migration(s)` : 'schema up to date');
+    return applied;
+  });
+}

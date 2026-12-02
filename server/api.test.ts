@@ -1,0 +1,190 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedDB, seedHunt } from '../src/shared/seed';
+import { createApp } from './app';
+import { LoginLimiter } from './auth';
+import { run } from './cli';
+import type { Db } from './db';
+import { cleanHunt } from './games';
+import { migrate } from './migrations';
+import { testDb } from './testdb';
+
+let db: Db;
+let app: ReturnType<typeof createApp>;
+const PW = 'correct horse battery';
+
+async function call(method: string, path: string, opts: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) {
+  const res = await app.request(`/api${path}`, {
+    method,
+    headers: { ...(opts.body !== undefined ? { 'content-type': 'application/json' } : {}), ...(opts.cookie ? { cookie: opts.cookie } : {}), ...opts.headers },
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+  });
+  const text = await res.text();
+  return { status: res.status, json: text ? JSON.parse(text) : null, setCookie: res.headers.get('set-cookie') ?? '' };
+}
+
+async function login(email: string, password = PW): Promise<string> {
+  const r = await call('POST', '/auth/login', { body: { email, password } });
+  expect(r.status).toBe(200);
+  return r.setCookie.split(';')[0];
+}
+
+beforeAll(async () => {
+  db = await testDb();
+  app = createApp(db, { publicUrl: 'https://hunt.example', limiter: new LoginLimiter(3, 60_000) });
+  process.env.CLUEHUNT_PASSWORD = PW;
+  const quiet = () => {};
+  await run(db, ['organiser', 'add', 'owner@example.com', 'Olive', 'Owner'], quiet);
+  await run(db, ['organiser', 'add', 'gm@example.com', 'Gemma'], quiet);
+  await run(db, ['organiser', 'add', 'other@example.com'], quiet);
+  await run(db, ['seed-sample', 'owner@example.com'], quiet);
+});
+afterAll(() => db.close());
+
+describe('migrations and CLI', () => {
+  it('is idempotent', async () => {
+    expect(await migrate(db)).toEqual([]);
+  });
+  it('seeds the sample once, with its teams and events', async () => {
+    const logs: string[] = [];
+    await run(db, ['seed-sample'], (m) => logs.push(m));
+    expect(logs[0]).toMatch(/already exists/);
+    const d = seedDB();
+    const teams = await db.query<{ n: number }>('select count(*)::int as n from teams');
+    const events = await db.query<{ n: number }>('select count(*)::int as n from events');
+    expect(teams.rows[0].n).toBe(d.teams.length);
+    expect(events.rows[0].n).toBe(d.events.length);
+  });
+  it('rejects a short password and an unknown command', async () => {
+    process.env.CLUEHUNT_PASSWORD = 'short';
+    await expect(run(db, ['organiser', 'add', 'x@example.com'], () => {})).rejects.toThrow(/at least 10/);
+    process.env.CLUEHUNT_PASSWORD = PW;
+    await expect(run(db, ['nonsense'], () => {})).rejects.toThrow(/usage/);
+  });
+});
+
+describe('public lookups', () => {
+  it('health', async () => {
+    expect((await call('GET', '/health')).json).toEqual({ status: 'ok', db: 'ok' });
+  });
+  it('a published game by slug, without its stops or answers', async () => {
+    const r = await call('GET', '/games/sedgeford');
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ slug: 'sedgeford', title: 'The Sedgeford Hunt', venue: 'Sedgeford Hall Estate' });
+    expect(JSON.stringify(r.json)).not.toMatch(/stops|answer|clue/);
+    expect((await call('GET', '/games/nope')).status).toBe(404);
+  });
+  it('team code or starter key → game', async () => {
+    expect((await call('POST', '/lookup', { body: { code: 'rose 42' } })).json).toEqual({ slug: 'sedgeford', teamCode: 'ROSE-42' });
+    expect((await call('POST', '/lookup', { body: { code: 'love' } })).json).toEqual({ slug: 'sedgeford', starterKey: 'LOVE' });
+    expect((await call('POST', '/lookup', { body: { code: 'NOPE-1' } })).status).toBe(404);
+  });
+  it('bot (sample) team codes are not join codes', async () => {
+    const bot = seedDB().teams.find((t) => t.bot)!;
+    expect((await call('POST', '/lookup', { body: { code: bot.code } })).status).toBe(404);
+  });
+  it('old tag link → game', async () => {
+    expect((await call('GET', '/tags/kit-01')).json).toEqual({ slug: 'sedgeford' });
+    expect((await call('GET', '/tags/ZZZ-99')).status).toBe(404);
+  });
+});
+
+describe('organiser sign-in', () => {
+  it('sets an HttpOnly, Secure session cookie scoped to /api', async () => {
+    const r = await call('POST', '/auth/login', { body: { email: 'OWNER@example.com', password: PW } });
+    expect(r.status).toBe(200);
+    expect(r.json.organiser).toMatchObject({ email: 'owner@example.com', name: 'Olive Owner' });
+    expect(r.setCookie).toMatch(/cluehunt_session=.+; Max-Age=2592000; Path=\/api; HttpOnly; Secure; SameSite=Lax/);
+    const cookie = r.setCookie.split(';')[0];
+    expect((await call('GET', '/auth/me', { cookie })).json.organiser.email).toBe('owner@example.com');
+    await call('POST', '/auth/logout', { cookie });
+    expect((await call('GET', '/auth/me', { cookie })).status).toBe(401);
+  });
+  it('refuses wrong passwords, then throttles', async () => {
+    const as = (password: string) => call('POST', '/auth/login', { body: { email: 'nobody@example.com', password }, headers: { 'x-forwarded-for': '10.0.0.9' } });
+    for (let i = 0; i < 3; i++) expect((await as('wrong password!')).status).toBe(401);
+    expect((await as(PW)).status).toBe(429);
+    // Another address and account aren't affected
+    expect((await call('POST', '/auth/login', { body: { email: 'gm@example.com', password: PW }, headers: { 'x-forwarded-for': '10.0.0.10' } })).status).toBe(200);
+  });
+  it('organiser routes need a session', async () => {
+    expect((await call('GET', '/organiser/games')).status).toBe(401);
+  });
+  it('blocks cross-site requests and non-JSON bodies', async () => {
+    const login = JSON.stringify({ email: 'owner@example.com', password: PW });
+    const post = (headers: Record<string, string>) => Promise.resolve(app.request('/api/auth/login', { method: 'POST', headers, body: login })).then((r) => r.status);
+    expect(await post({ 'content-type': 'application/json', origin: 'https://evil.example' })).toBe(403);
+    expect(await post({ 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' })).toBe(403);
+    expect(await post({ 'content-type': 'text/plain' })).toBe(400);
+    expect(await post({ 'content-type': 'application/json', origin: 'https://hunt.example', 'sec-fetch-site': 'same-origin' })).toBe(200);
+  });
+});
+
+describe('organiser games', () => {
+  let owner: string;
+  let other: string;
+  beforeAll(async () => {
+    owner = await login('owner@example.com');
+    other = await login('other@example.com');
+  });
+
+  it('lists my games with my role', async () => {
+    const r = await call('GET', '/organiser/games', { cookie: owner });
+    expect(r.json.games).toHaveLength(1);
+    expect(r.json.games[0]).toMatchObject({ slug: 'sedgeford', role: 'owner', version: expect.any(Number) });
+    expect((await call('GET', '/organiser/games', { cookie: other })).json.games).toEqual([]);
+  });
+
+  it('hides other people’s games', async () => {
+    expect((await call('GET', '/organiser/games/sedgeford', { cookie: other })).status).toBe(404);
+  });
+
+  it('creates a game, suggesting a free slug, and refuses a taken one', async () => {
+    const a = await call('POST', '/organiser/games', { cookie: other, body: { title: 'The Garden Party Hunt' } });
+    expect(a.status).toBe(201);
+    expect(a.json.slug).toBe('garden-party');
+    const b = await call('POST', '/organiser/games', { cookie: other, body: { title: 'The Garden Party Hunt' } });
+    expect(b.json.slug).toBe('garden-party-2');
+    expect((await call('POST', '/organiser/games', { cookie: other, body: { title: 'X', slug: 'sedgeford' } })).status).toBe(409);
+    expect((await call('GET', '/organiser/slugs/sedgeford', { cookie: other })).json).toMatchObject({ ok: false });
+    expect((await call('GET', '/organiser/slugs/brand-new', { cookie: other })).json).toEqual({ ok: true, problem: null });
+  });
+
+  it('saves the draft, detects a conflicting save, publishes, then locks the slug', async () => {
+    const d = (await call('GET', '/organiser/games/garden-party', { cookie: other })).json;
+    expect(d.versions).toEqual([]);
+    const hunt = { ...d.draft, title: 'Garden Party', venue: 'The Lawn' };
+    const saved = await call('PUT', '/organiser/games/garden-party/draft', { cookie: other, body: { hunt, baseSavedAt: d.savedAt } });
+    expect(saved.status).toBe(200);
+    const stale = await call('PUT', '/organiser/games/garden-party/draft', { cookie: other, body: { hunt, baseSavedAt: d.savedAt } });
+    expect(stale.status).toBe(409);
+    expect((await call('PUT', '/organiser/games/garden-party/draft', { cookie: other, body: { hunt: { stops: [] } } })).status).toBe(400);
+
+    expect((await call('GET', '/games/garden-party')).status).toBe(404); // not published yet
+    expect((await call('PATCH', '/organiser/games/garden-party', { cookie: other, body: { slug: 'lawn-party' } })).status).toBe(200);
+    expect((await call('POST', '/organiser/games/lawn-party/publish', { cookie: other })).json.version).toBe(1);
+    expect((await call('GET', '/games/lawn-party')).json).toMatchObject({ title: 'Garden Party', venue: 'The Lawn', version: 1 });
+    expect((await call('PATCH', '/organiser/games/lawn-party', { cookie: other, body: { slug: 'again' } })).status).toBe(409);
+    const list = (await call('GET', '/organiser/games', { cookie: other })).json.games;
+    expect(list.find((g: { slug: string }) => g.slug === 'lawn-party').title).toBe('Garden Party');
+  });
+
+  it('roles: a games master can read but not edit; the last owner stays', async () => {
+    expect((await call('PUT', '/organiser/games/sedgeford/members', { cookie: owner, body: { email: 'gm@example.com', role: 'gm' } })).status).toBe(200);
+    const gm = await login('gm@example.com');
+    const d = await call('GET', '/organiser/games/sedgeford', { cookie: gm });
+    expect(d.json.game.role).toBe('gm');
+    expect((await call('PUT', '/organiser/games/sedgeford/draft', { cookie: gm, body: { hunt: d.json.draft } })).status).toBe(403);
+    expect((await call('POST', '/organiser/games/sedgeford/publish', { cookie: gm })).status).toBe(403);
+    expect((await call('PUT', '/organiser/games/sedgeford/members', { cookie: owner, body: { email: 'owner@example.com', role: 'editor' } })).status).toBe(409);
+    expect((await call('GET', '/organiser/games/sedgeford', { cookie: owner })).json.game.role).toBe('owner');
+  });
+});
+
+describe('hunt validation', () => {
+  it('the sample hunt passes through unchanged', () => {
+    const h = seedHunt(0);
+    const { hunt, warnings } = cleanHunt(h);
+    expect(warnings).toEqual([]);
+    expect(hunt).toEqual(h);
+  });
+});

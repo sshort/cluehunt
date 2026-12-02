@@ -273,6 +273,57 @@ NFC tags carry these URLs.
 - **Existing links:** keep `/t/<CODE>` working as a redirect while there's only one
   published game, for anything printed during the prototype.
 
+### Status (2026-12-02): API foundation built
+
+Done in code (`server/`, see README "API"):
+- **Hono API** on Node 24, bundled by esbuild into the `cluehunt-api` image (Dockerfile target
+  `api`), with an admin CLI in the same image (`node dist-server/cli.js …`).
+- **Schema and migrations**: plain SQL in `server/migrations.ts`, applied in order by the
+  `migrate` service under an advisory lock and recorded in `schema_migrations`. Decision:
+  plain SQL rather than Drizzle/Kysely. The engine already defines the data shapes (`types.ts`),
+  so the hunt is stored as JSON (one draft per game, immutable published versions). Teams,
+  players and events are rows, because many phones write them at once. Setup, kit and rehearsal
+  are JSON per game until Phase 3.
+- **Organiser auth**: email + password (scrypt), server-side sessions (only the token's
+  SHA-256 is stored), HttpOnly `Secure` `SameSite=Lax` cookie on `/api`, sign-in throttling.
+  Roles per game: owner, editor, games master, crew. Organisers are added with the CLI; there
+  is no public sign-up.
+- **Endpoints**: health; public game by slug, team code / starter key lookup, old-tag lookup
+  (all published games only); organiser games, create, draft save (validated like a hunt
+  import, with a "changed since you opened it" check), publish, slug change (refused once
+  published), members.
+- **Infrastructure**: `compose.production.yaml` has `migrate` and `api` (network alias
+  `cluehunt-api`, because the `coolify` network is shared). Caddy proxies `/api/*` to it.
+  CI publishes `cluehunt-api` alongside `cluehunt-web`; retention covers both.
+- Tests: `server/api.test.ts` runs against PGlite. The images and CLI were also checked
+  against a local Postgres 18.
+
+Still to do in Phase 2:
+- **The client uses the API.** Replace `store.ts` with an API client: the Builder signs in and
+  loads and saves games on the server, and phones look up slugs, team codes and tags through
+  `/api` when the game isn't on the device. The "done when" below needs this.
+- Player commands through the engine on the server (overlaps Phase 4).
+
+**Turning it on in Coolify (once, after this merges and the images are published):**
+1. Service `cluehunt` → edit the compose file: paste the new `compose.production.yaml`. Keep
+   the domain on `web` only; `api` and `migrate` get none. `DATABASE_URL` is already set.
+   `CLUEHUNT_PUBLIC_URL` defaults to `https://hunt.shortcentral.com`.
+2. Deploy. `migrate` runs and exits 0, then `api` starts. Check
+   `curl https://hunt.shortcentral.com/api/health` → `{"status":"ok","db":"ok"}`. Before
+   this step, `/api/*` returns 502 and the rest of the site is unaffected.
+3. In the `api` container's terminal (Coolify → service → Terminal), add yourself and load
+   the sample:
+   ```sh
+   node dist-server/cli.js organiser add you@example.com "Your Name"   # prints a generated password
+   node dist-server/cli.js seed-sample you@example.com
+   ```
+   Then `curl https://hunt.shortcentral.com/api/games/sedgeford` returns the sample.
+4. If `/api/*` stays 502 while `api` is healthy, Coolify dropped the network alias: set
+   `CLUEHUNT_API_UPSTREAM=<api container name>:3000` on `web`, or restore the alias.
+
+Rollback: as 1.7. `CLUEHUNT_IMAGE_TAG` pins both images to the same `sha-…`. Migrations only
+add, so an older API runs on a newer schema.
+
 ### 2.1 Infrastructure (same server, same compose file)
 - **Postgres:** database `cluehunt`, login `cluehunt` and schema `cluehunt` on the shared
   PostgreSQL 18 server Selecta uses (container `shared-postgres-o11i79grjalfk9232ae56ng1` on

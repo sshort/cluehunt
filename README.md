@@ -64,7 +64,34 @@ The player app isn't offered on iPhone/iPad: a home-screen app keeps its own sto
 
 ## Deploy
 
-Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify stop and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. The database (`cluehunt` on the shared PostgreSQL) is ready for the Phase 2 API; the current app doesn't use it yet. Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1.
+Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify stop and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. A second image, `ghcr.io/sshort/cluehunt-api`, runs the API (`migrate` then `api` in `compose.production.yaml`) on the `cluehunt` database; Caddy proxies `/api/*` to it. The player and Builder screens don't call it yet (Phase 2, next step). Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1, and Phase 2 for turning the API on in Coolify.
+
+## API
+
+`server/` is a Hono API on Node, bundled by esbuild (`npm run build:server` → `dist-server/`). It uses the shared engine, slug and validation code from `src/shared/`.
+
+```sh
+docker run -d --name cluehunt-pg -e POSTGRES_USER=cluehunt -e POSTGRES_PASSWORD=dev -p 5432:5432 postgres:18-alpine
+export DATABASE_URL=postgres://cluehunt:dev@localhost:5432/cluehunt
+npm run cli -- migrate
+npm run cli -- organiser add you@example.com "Your Name"   # prints a password (or set CLUEHUNT_PASSWORD)
+npm run cli -- seed-sample you@example.com                 # the Sedgeford sample as /g/sedgeford
+npm run dev:api                                            # :3000; `npm run dev` proxies /api to it
+```
+
+| Endpoint | |
+|---|---|
+| `GET /api/health` | Liveness and database check |
+| `GET /api/games/:slug` | A published game's title, venue and version (no stops or answers) |
+| `POST /api/lookup {code}` | Team code or starter key → `{slug, teamCode \| starterKey}` |
+| `GET /api/tags/:code` | Old `/t/<CODE>` link → `{slug}` when exactly one published game has that code |
+| `POST /api/auth/login`, `/logout`, `GET /api/auth/me` | Organiser sign-in (HttpOnly session cookie) |
+| `GET/POST /api/organiser/games` | My games with my role; create a game (title, optional slug and hunt) |
+| `GET /api/organiser/games/:slug` | Draft and published versions |
+| `PUT …/:slug/draft`, `POST …/:slug/publish` | Save the draft (`baseSavedAt` guards against overwriting someone's changes); publish a version |
+| `PATCH …/:slug {slug}`, `PUT …/:slug/members {email, role}` | Change the link before publishing; set a member's role (owner, editor, gm, crew) |
+
+CLI (`node dist-server/cli.js` in the image): `migrate`, `organiser add|password <email>`, `seed-sample [owner-email]`, `grant <slug> <email> <role>`. Tests (`server/api.test.ts`) run against PGlite, in-process Postgres, as part of `npm test`.
 
 ## How it's built
 

@@ -1,8 +1,13 @@
-# Coolify Docker Compose resource. GitHub Actions builds and publishes the image;
-# see docs/BUILD_PLAN.md → Phase 1. Set values and secrets in Coolify, not in Git.
+# Coolify Docker Compose resource. GitHub Actions builds and publishes the images;
+# see docs/BUILD_PLAN.md → Phase 1 and Phase 2. Set values and secrets in Coolify, not in Git.
 #
-# Phase 2 adds `migrate` and `api` services here, using DATABASE_URL (already set in
-# Coolify) for the `cluehunt` database on the shared PostgreSQL server.
+#   web      Caddy: the app, and /api/* proxied to `api`
+#   migrate  one-off: applies database migrations, then exits
+#   api      Node API on the `cluehunt` database (DATABASE_URL)
+x-api-image: &api-image
+  image: ghcr.io/sshort/cluehunt-api:${CLUEHUNT_IMAGE_TAG:-production}
+  pull_policy: always
+
 services:
   web:
     image: ghcr.io/sshort/cluehunt-web:${CLUEHUNT_IMAGE_TAG:-production}
@@ -16,6 +21,31 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 5s
+    restart: unless-stopped
+  migrate:
+    <<: *api-image
+    mem_limit: 128m
+    networks: [coolify]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set the cluehunt PostgreSQL URL}
+    command: ["node", "dist-server/cli.js", "migrate"]
+    healthcheck:
+      disable: true
+    restart: "no"
+  api:
+    <<: *api-image
+    mem_limit: 256m
+    networks:
+      coolify:
+        aliases: [cluehunt-api]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set the cluehunt PostgreSQL URL}
+      CLUEHUNT_PUBLIC_URL: ${CLUEHUNT_PUBLIC_URL:-https://hunt.shortcentral.com}
+    expose:
+      - "3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
 networks:
   coolify:
