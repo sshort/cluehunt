@@ -428,6 +428,51 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
   non-reflective glass, and the manual code fallback.
 
 
+### Smart sensor treasure hunt (future hardware option)
+
+Status: **idea only**. Explore after the shared backend and a venue pilot. The current
+player PWA has no automatic BLE or UWB scanning. Keep QR/NFC links and manual codes as
+fallbacks; the existing phone-tapped NFC tags need no hub.
+
+**Progress and pacing**
+- BLE beacons or UWB anchors at checkpoints could record arrivals and trigger stall hints.
+  This needs a compatible native phone app or venue receivers; a browser PWA cannot silently
+  range beacons in the background. Test accuracy on site before treating proximity as proof
+  of arrival or using it for rankings.
+- Zigbee contact, tilt or vibration sensors on boxes, books and drawers could confirm that
+  a prop was opened, prompt a reset between teams or cue audio.
+- Pressure mats and infrared break beams could confirm a route or count traffic. They
+  detect an interaction, not which team caused it, unless paired with a team check-in.
+
+**Traps and zones**
+- PIR motion or beam sensors could trigger a virtual penalty, timer, audio cue or lighting
+  effect. Sound-level and light sensors could support a quiet or dark-room puzzle.
+- Outdoor GPS zones could provide a timed challenge or alter the digital map and clues.
+  Indoor Wi-Fi signal strength is too variable to make a precise boundary without a venue
+  pilot. Offer a manual fallback when location permission or signal is unavailable.
+- Keep all effects optional and safe: no lasers aimed at people, darkness in occupied
+  routes, blocked exits or automatic locks on anything needed for escape. Any reward-box
+  lock needs a manual release and Games Master override.
+
+**Activation points**
+- Passive NFC/RFID tokens in keys, coins or lanterns could be tapped on a phone or a fixed
+  reader to prove possession and reveal the next clue.
+- Reed switches could detect a magnetic prop at a marked spot; temperature, humidity or
+  capacitive-touch sensors could make simple physical puzzles. A hub could then cue a
+  projector, sound or non-essential prop mechanism.
+
+**Architecture to investigate**
+- Run a local hub such as Home Assistant or Node-RED on a mini PC or Raspberry Pi. Connect
+  Zigbee/Z-Wave devices through a coordinator and ESP32 devices over local Wi-Fi/MQTT;
+  use local rules for immediate light, sound and prop feedback.
+- Send validated sensor events from the hub to the game API. Associate each event with a
+  stop and, where needed, a team check-in; record it once with a cooldown, then let the
+  existing game engine apply points, hints or unlocks. Provide hub-offline behaviour and
+  a Games Master manual override.
+- Pilot one sensor-backed stop at the venue before choosing hardware, thresholds, power,
+  placement or whether a native companion app is justified. Document consent and data
+  retention if player location or movement is recorded.
+
 ### Builder: New Game and per-game features (IN PROGRESS)
 
 Status: **started 2026-12-02** on branch `feat/games-and-features`; nothing built yet.
