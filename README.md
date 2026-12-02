@@ -64,7 +64,7 @@ The player app isn't offered on iPhone/iPad: a home-screen app keeps its own sto
 
 ## Deploy
 
-Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify stop and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. A second image, `ghcr.io/sshort/cluehunt-api`, runs the API (`migrate` then `api` in `compose.production.yaml`) on the `cluehunt` database; Caddy proxies `/api/*` to it. Player links (`/g/<slug>/…`, "Which hunt?", old `/t/` links) use it; the Builder and Games Master don't yet (Phases 3 and 5). Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1, and Phase 2 for turning the API on in Coolify.
+Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify stop and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. A second image, `ghcr.io/sshort/cluehunt-api`, runs the API (`migrate` then `api` in `compose.production.yaml`) on the `cluehunt` database; Caddy proxies `/api/*` to it. Player links (`/g/<slug>/…`, "Which hunt?", old `/t/` links) use it, and so do the Builder, Games Master, setup and rehearsal screens once an organiser signs in (Builder → Games) and opens a server game. Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1, and Phase 2 for turning the API on in Coolify.
 
 ## API
 
@@ -94,6 +94,11 @@ npm run dev:api                                            # :3000; `npm run dev
 | `GET /api/organiser/games/:slug` | Draft and published versions |
 | `PUT …/:slug/draft`, `POST …/:slug/publish` | Save the draft (`baseSavedAt` guards against overwriting someone's changes); publish a version |
 | `PATCH …/:slug {slug}`, `PUT …/:slug/members {email, role}` | Change the link before publishing; set a member's role (owner, editor, gm, crew) |
+| `GET …/:slug/sync?after&version&savedAt&stateAt` | What changed for a device's copy: the draft, the published hunt and setup state only when they changed; teams, players, new events |
+| `PUT …/:slug/state` | Setup, kit and rehearsal items, merged by id (crew: setup only); rehearsal notes; scheduled announcements |
+| `PUT …/:slug/stops/:stopId/gps` | One stop's location (setup and route walks; owner, editor, crew) |
+| `PUT …/:slug/teams`, `POST …/:slug/events`, `POST …/:slug/clear-test` | Teams; Games Master and dry-run events; clear test data (owner, editor, gm) |
+| `POST /api/organiser/import {slug, game}` | Move a device's game (draft, versions, teams, events, setup) to the server |
 
 CLI (`node dist-server/cli.js` in the image): `migrate`, `organiser add|password <email>`, `seed-sample [owner-email]`, `grant <slug> <email> <role>`. Tests (`server/api.test.ts`) run against PGlite, in-process Postgres, as part of `npm test`.
 
@@ -109,8 +114,10 @@ src/shared/io.ts       Builder import/export: hunt file (JSON, validated on impo
 src/shared/hotcold.ts  Distance bands, haversine, GPS smoothing, Web Audio clicks
 src/shared/seed.ts     Sedgeford hunt (12 stops) + sample live teams and a finished dry run
 src/shared/slug.ts     Game slugs and URLs (/g/<slug>/join, /play/…, /t/<CODE>), link parsing
-src/shared/store.ts    Games on this device (localStorage + cross-tab sync), by slug; server games
-                       sync their events with the API (outbox + polling)
+src/shared/store.ts    Games on this device (localStorage + cross-tab sync), by slug. Server games
+                       sync with the API: phones send their events (outbox + polling); organiser
+                       devices send each change (draft, stop locations, setup items, teams,
+                       events) and fetch everyone else's
 src/shared/api.ts      The phone's calls to the play API
 src/play|build|gm|tools  Screens
 src/components         Scanner (BarcodeDetector → jsQR fallback), styled QR, site-plan map
@@ -145,7 +152,7 @@ The hints, which digits go where, the bartender password and the GPS targets are
 
 ## Not in this model yet
 
-- The Builder and Games Master on the server (they still work on this device's games), and the engine checking play on the server: phones still check their own scans and answers, and answers are in the hunt the phone loads (Phase 4).
+- The engine checking play on the server: phones still check their own scans and answers, and answers are in the hunt the phone loads (Phase 4). Live updates are polled every few seconds, not pushed (Phase 5).
 - Media upload, the WebAR platform (AR links are placeholders), the Phase 1 prelude (Map Tour / Google Form), and the wet-weather route from the clue sheet.
 - An uploaded venue site-plan image (the map is a drawn SVG stand-in).
 - **Photo stops** (find a stop by scanning the correct photo): designed, not built. See `docs/BUILD_PLAN.md` → Feature backlog.

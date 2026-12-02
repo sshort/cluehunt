@@ -1,6 +1,6 @@
 // The phone's side of the play API (server/play.ts). Same origin: Caddy proxies
 // /api/* to the API, and Vite does in development.
-import type { Hunt, HuntEvent, Player, Team } from './types';
+import type { DB, Hunt, HuntEvent, KitItem, Player, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from './types';
 
 export class ApiFailure extends Error {
   /** status 0: no answer (no signal, or no API running). */
@@ -9,7 +9,7 @@ export class ApiFailure extends Error {
   }
 }
 
-async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, token?: string, timeoutMs = 10_000): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown, token?: string, timeoutMs = 10_000): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   let res: Response;
@@ -55,7 +55,54 @@ export interface Joined {
   event: HuntEvent;
 }
 
+export type Role = 'owner' | 'editor' | 'gm' | 'crew';
+
+export interface Organiser {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface ServerGame {
+  id: string;
+  slug: string;
+  title: string;
+  role: Role;
+  version: number | null;
+  publishedAt: string | null;
+  savedAt: string | null;
+}
+
+export interface GameState {
+  setup: SetupItem[];
+  kit: KitItem[];
+  rehearsal: RehearsalCheck[];
+  rehearsalNotes: string[];
+  scheduled: ScheduledAnnouncement[];
+}
+
+export interface OrgSync {
+  game: { slug: string; title: string; role: Role };
+  savedAt: string;
+  draft?: Hunt;
+  versions: { version: number; publishedAt: string }[];
+  latest?: { version: number; publishedAt: string; hunt: Hunt };
+  stateAt: string;
+  state?: GameState;
+  teams: Team[];
+  players: Player[];
+  events: HuntEvent[];
+  testEventIds: string[];
+  cursor: number;
+  more: boolean;
+}
+
+export interface StatePatch extends Partial<Pick<GameState, 'setup' | 'kit' | 'rehearsal' | 'rehearsalNotes' | 'scheduled'>> {
+  removed?: { setup?: string[]; kit?: string[]; rehearsal?: string[] };
+}
+
 const s = encodeURIComponent;
+const org = (slug: string) => `/organiser/games/${s(slug)}`;
 
 export const api = {
   snapshot: (slug: string) => call<PlaySnapshot>('GET', `/play/${s(slug)}`),
@@ -64,4 +111,22 @@ export const api = {
   send: (slug: string, token: string, events: HuntEvent[]) => call<{ stored: number }>('POST', `/play/${s(slug)}/events`, { events }, token),
   lookup: (code: string) => call<{ slug: string; teamCode?: string; starterKey?: string }>('POST', '/lookup', { code }),
   tag: (code: string) => call<{ slug: string }>('GET', `/tags/${s(code)}`),
+
+  /* organisers (session cookie) */
+  me: () => call<{ organiser: Organiser }>('GET', '/auth/me'),
+  login: (email: string, password: string) => call<{ organiser: Organiser }>('POST', '/auth/login', { email, password }),
+  logout: () => call<{ ok: true }>('POST', '/auth/logout', {}),
+  myGames: () => call<{ games: ServerGame[] }>('GET', '/organiser/games'),
+  slugFree: (slug: string) => call<{ ok: boolean; problem: string | null }>('GET', `/organiser/slugs/${s(slug)}`),
+  sync: (slug: string, since: { after: number; version: number; savedAt?: string; stateAt?: string }) =>
+    call<OrgSync>('GET', `${org(slug)}/sync?after=${since.after}&version=${since.version}&savedAt=${s(since.savedAt ?? '')}&stateAt=${s(since.stateAt ?? '')}`, undefined, undefined, 30_000),
+  saveDraft: (slug: string, hunt: Hunt, baseSavedAt?: string) => call<{ savedAt: string; warnings: string[] }>('PUT', `${org(slug)}/draft`, { hunt, baseSavedAt }, undefined, 30_000),
+  changeSlug: (slug: string, to: string) => call<{ slug: string }>('PATCH', `${org(slug)}`, { slug: to }),
+  publish: (slug: string) => call<{ version: number; publishedAt: string }>('POST', `${org(slug)}/publish`, {}),
+  putState: (slug: string, patch: StatePatch) => call<{ stateAt: string; before: string }>('PUT', `${org(slug)}/state`, patch, undefined, 30_000),
+  setStopGps: (slug: string, stopId: string, gps: StopGps | null) => call<{ savedAt: string; before: string }>('PUT', `${org(slug)}/stops/${s(stopId)}/gps`, { gps }),
+  putTeams: (slug: string, teams: Team[]) => call<{ ok: true }>('PUT', `${org(slug)}/teams`, { teams }),
+  orgEvents: (slug: string, events: HuntEvent[]) => call<{ stored: number }>('POST', `${org(slug)}/events`, { events }),
+  clearTest: (slug: string) => call<{ ok: true }>('POST', `${org(slug)}/clear-test`, {}),
+  importGame: (slug: string, game: DB) => call<{ id: string; slug: string; title: string }>('POST', '/organiser/import', { slug, game }, undefined, 60_000),
 };

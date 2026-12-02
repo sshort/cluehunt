@@ -4,7 +4,7 @@
 // hunt server to play (meta.server) also sends this phone's events to the API
 // and fetches everyone else's (see "syncing a server game").
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { api, ApiFailure, type PlaySnapshot, type PlaySync } from './api';
+import { api, ApiFailure, type OrgSync, type PlaySnapshot, type PlaySync, type StatePatch } from './api';
 import type { Proof } from './challenges';
 import * as E from './engine';
 import { seedDB } from './seed';
@@ -26,6 +26,7 @@ const SCHEMA = 2; // bump when the seed changes shape: stored data is replaced w
 const gameKey = (id: string) => `cluehunt.game.${id}`;
 const meKey = (id: string) => `cluehunt.me.${id}`;
 const syncKey = (id: string) => `cluehunt.sync.${id}`;
+const cloudKey = (id: string) => `cluehunt.cloud.${id}`;
 
 export interface GameIndex {
   active: string;
@@ -132,7 +133,9 @@ function saveIndex(next: GameIndex) {
 }
 
 function commit(next: DB) {
+  const prev = db;
   db = next;
+  if (!applyingRemote && index.games.find((g) => g.id === tab.openId)?.cloud) noteCloudChanges(tab.openId, prev, next);
   writeJson(gameKey(tab.openId), db);
   const meta = index.games.find((g) => g.id === tab.openId);
   if (meta && meta.title !== db.draft.title) saveIndex({ ...index, games: index.games.map((g) => (g.id === meta.id ? { ...g, title: db.draft.title } : g)) });
@@ -418,7 +421,7 @@ export function setGameSlug(id: string, slug: string): string | null {
   return null;
 }
 
-function addGame(g: DB, slug: string, makeActive: boolean, flags: Pick<GameMeta, 'server' | 'sample'> = {}): GameMeta {
+function addGame(g: DB, slug: string, makeActive: boolean, flags: Pick<GameMeta, 'server' | 'sample' | 'cloud'> = {}): GameMeta {
   const meta: GameMeta = { id: newGameId(), title: g.draft.title, slug: slugProblem(slug) ? suggestSlug(slug) : slug, createdAt: Date.now(), ...flags };
   writeJson(gameKey(meta.id), g);
   saveIndex({ active: makeActive ? meta.id : index.active, games: [...index.games, meta] });
@@ -451,6 +454,7 @@ export function deleteGame(id: string): boolean {
   localStorage.removeItem(gameKey(id));
   localStorage.removeItem(meKey(id));
   localStorage.removeItem(syncKey(id));
+  localStorage.removeItem(cloudKey(id));
   if (localStorage.getItem(LAST_PLAYED) === id) localStorage.removeItem(LAST_PLAYED);
   const active = index.active === id ? games[0].id : index.active;
   saveIndex({ active, games });
@@ -545,6 +549,7 @@ export function useNow(ms = 1000): number {
 
 /** Reset the open game to the Sedgeford sample. */
 export function resetDemo() {
+  if (openGame().cloud) return; // a server game is shared: replacing it here would replace it for everyone
   localStorage.removeItem(ME());
   commit(seedDB());
 }
@@ -609,11 +614,14 @@ export function setStopGps(stopId: string, gps: StopGps | undefined) {
   });
 }
 
-export function publish() {
+/** Publish the draft as a new version. On a server game, through the server (null, or why it failed). */
+export async function publish(): Promise<string | null> {
+  if (openGame().cloud) return publishCloud(tab.openId);
   update((d) => {
     const version = (d.versions[d.versions.length - 1]?.version ?? 0) + 1;
     d.versions.push({ version, publishedAt: Date.now(), hunt: structuredClone(d.draft) });
   });
+  return null;
 }
 
 /* ---------------- player identity ---------------- */
@@ -825,6 +833,13 @@ export const gm = {
     append(session, [{ kind: 'reveal' }]);
   },
   clearTestData() {
+    if (openGame().cloud) {
+      const st = cloudState(tab.openId);
+      // Test events not yet sent would only be cleared again: forget them.
+      const testIds = new Set(db.events.filter((e) => e.session === 'test').map((e) => e.id));
+      const testTeams = new Set(db.teams.filter((t) => t.session === 'test').map((t) => t.id));
+      saveCloud(tab.openId, { ...st, pending: { ...st.pending, clearTest: true, events: st.pending.events?.filter((x) => !testIds.has(x)), teams: st.pending.teams?.filter((x) => !testTeams.has(x)) } });
+    }
     update((d) => {
       const testTeams = new Set(d.teams.filter((t) => t.session === 'test').map((t) => t.id));
       d.teams = d.teams.filter((t) => !testTeams.has(t.id));
@@ -891,3 +906,488 @@ export function eventText(d: DB, e: HuntEvent): string {
 }
 
 export const AUDIT_KINDS = new Set(['help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal']);
+
+/* ---------------- server games on organiser devices (Phase 3) ---------------- */
+//
+// An organiser device keeps a copy of a server game, like any other game here,
+// and the screens change it as before. commit() compares each change with the
+// previous state and notes what to send (a "pending" list kept in
+// localStorage); syncCloud sends it, then fetches what others changed.
+
+type ItemList = 'setup' | 'kit' | 'rehearsal';
+const ITEM_LISTS: ItemList[] = ['setup', 'kit', 'rehearsal'];
+
+interface CloudPending {
+  draft?: boolean;
+  gps?: string[]; // stop ids
+  setup?: string[];
+  kit?: string[];
+  rehearsal?: string[];
+  removed?: Partial<Record<ItemList, string[]>>;
+  rehearsalNotes?: boolean;
+  scheduled?: boolean;
+  teams?: string[];
+  events?: string[];
+  clearTest?: boolean;
+}
+
+interface CloudState {
+  cursor: number;
+  version: number;
+  savedAt: string;
+  stateAt: string;
+  pending: CloudPending;
+  /** Someone else saved the draft while this device had unsaved changes. */
+  conflict?: boolean;
+  /** Why the last sync failed, if it did (cleared by the next good one). */
+  error?: string;
+  signedOut?: boolean;
+  lastSync?: number;
+}
+
+let applyingRemote = false;
+const blankCloud = (): CloudState => ({ cursor: 0, version: 0, savedAt: '', stateAt: '', pending: {} });
+const cloudState = (id: string): CloudState => ({ ...blankCloud(), ...readJson<CloudState>(cloudKey(id)) });
+const cloudListeners = new Set<() => void>();
+function saveCloud(id: string, st: CloudState) {
+  writeJson(cloudKey(id), st);
+  cloudSnap = null;
+  cloudListeners.forEach((l) => l());
+}
+
+const uniq = (xs: string[]) => [...new Set(xs)];
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** The draft without stop locations: a change only there is a setup or route walk reading. */
+function withoutGps(h: Hunt): string {
+  return JSON.stringify(h.stops.map((s) => ({ ...s, gps: undefined, hotCold: { ...s.hotCold, lat: undefined, lng: undefined } })).concat({ ...h, stops: [] } as never));
+}
+
+function noteCloudChanges(id: string, prev: DB, next: DB) {
+  const st = cloudState(id);
+  const p: CloudPending = { ...st.pending, removed: { ...st.pending.removed } };
+  let changed = false;
+  const add = (k: 'gps' | 'teams' | 'events' | ItemList, ids: string[]) => {
+    if (!ids.length) return;
+    p[k] = uniq([...(p[k] ?? []), ...ids]);
+    changed = true;
+  };
+  if (prev.draft !== next.draft && !same(prev.draft, next.draft)) {
+    if (withoutGps(prev.draft) === withoutGps(next.draft)) {
+      add('gps', next.draft.stops.filter((s) => !same(s.gps, prev.draft.stops.find((x) => x.id === s.id)?.gps)).map((s) => s.id));
+    } else {
+      p.draft = true;
+      changed = true;
+    }
+  }
+  for (const k of ITEM_LISTS) {
+    if (prev[k] === next[k]) continue;
+    const before = new Map<string, unknown>(prev[k].map((x) => [x.id, x]));
+    add(k, next[k].filter((x) => !same(x, before.get(x.id))).map((x) => x.id));
+    const gone = prev[k].filter((x) => !next[k].some((y) => y.id === x.id)).map((x) => x.id);
+    if (gone.length) {
+      p.removed![k] = uniq([...(p.removed![k] ?? []), ...gone]);
+      changed = true;
+    }
+  }
+  if (prev.rehearsalNotes !== next.rehearsalNotes && !same(prev.rehearsalNotes, next.rehearsalNotes)) (p.rehearsalNotes = true), (changed = true);
+  if (prev.scheduled !== next.scheduled && !same(prev.scheduled, next.scheduled)) (p.scheduled = true), (changed = true);
+  if (prev.teams !== next.teams) add('teams', next.teams.filter((t) => !same(t, prev.teams.find((x) => x.id === t.id))).map((t) => t.id));
+  if (prev.events !== next.events) {
+    const had = new Set(prev.events.map((e) => e.id));
+    add('events', next.events.filter((e) => !had.has(e.id)).map((e) => e.id));
+  }
+  if (changed) {
+    saveCloud(id, { ...st, pending: p });
+    cloudKick();
+  }
+}
+
+function dbFromOrgSync(r: OrgSync): DB {
+  const latest = r.latest;
+  return {
+    schema: SCHEMA,
+    draft: r.draft!,
+    draftSavedAt: Date.parse(r.savedAt) || Date.now(),
+    versions: latest ? [{ version: latest.version, publishedAt: Date.parse(latest.publishedAt) || Date.now(), hunt: latest.hunt }] : [],
+    teams: r.teams,
+    players: r.players,
+    events: [...r.events].sort((a, b) => a.t - b.t),
+    scheduled: r.state?.scheduled ?? [],
+    setup: r.state?.setup ?? [],
+    kit: r.state?.kit ?? [],
+    rehearsal: r.state?.rehearsal ?? [],
+    rehearsalNotes: r.state?.rehearsalNotes ?? [],
+  };
+}
+
+/** Fetch everything after a cursor (events come in pages). */
+async function fullSync(slug: string, since: { after: number; version: number; savedAt?: string; stateAt?: string }): Promise<OrgSync> {
+  const r = await api.sync(slug, since);
+  let more = r.more;
+  while (more) {
+    const next = await api.sync(slug, { ...since, after: r.cursor, savedAt: r.savedAt, stateAt: r.stateAt, version: Math.max(since.version, r.latest?.version ?? 0) });
+    r.events.push(...next.events);
+    r.cursor = next.cursor;
+    more = next.more;
+  }
+  return r;
+}
+
+/**
+ * Open a server game in the Builder and Games Master on this device: load it
+ * (or refresh this device's copy) and make it the open game.
+ */
+export async function openServerGame(slug: string): Promise<string | null> {
+  const have = index.games.find((g) => g.cloud && g.slug === slug);
+  if (have) {
+    switchGame(have.id);
+    void syncCloud(have.id);
+    return null;
+  }
+  let r: OrgSync;
+  try {
+    r = await fullSync(slug, { after: 0, version: 0 });
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Couldn’t load that game.';
+  }
+  // A game of this device's with the same link moves aside (links are only unique on the server).
+  const clash = gameBySlug(slug);
+  if (clash) saveIndex({ ...index, games: index.games.map((g) => (g.id === clash.id ? { ...g, slug: uniqueSlug(slug, index.games.map((x) => x.slug)) } : g)) });
+  const meta = addGame(dbFromOrgSync(r), slug, true, { cloud: { role: r.game.role } });
+  saveCloud(meta.id, { ...blankCloud(), cursor: r.cursor, version: r.latest?.version ?? 0, savedAt: r.savedAt, stateAt: r.stateAt, lastSync: Date.now() });
+  switchGame(meta.id);
+  return null;
+}
+
+/**
+ * Move one of this device's games to the server under `slug`, and keep
+ * working on it there: this device's copy becomes the server game's copy.
+ */
+export async function moveGameToServer(id: string, slug: string): Promise<string | null> {
+  const meta = index.games.find((g) => g.id === id);
+  const game = id === tab.openId ? db : readJson<DB>(gameKey(id));
+  if (!meta || !game || meta.cloud || meta.server) return 'That game can’t be moved.';
+  try {
+    await api.importGame(slug, game);
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Couldn’t move the game.';
+  }
+  const clash = index.games.find((g) => g.slug === slug && g.id !== id);
+  const taken = index.games.map((g) => g.slug);
+  saveIndex({
+    ...index,
+    games: index.games.map((g) => (g.id === id ? { ...g, slug, cloud: { role: 'owner' }, sample: undefined } : clash && g.id === clash.id ? { ...g, slug: uniqueSlug(slug, taken) } : g)),
+  });
+  saveCloud(id, blankCloud()); // the first sync replaces this copy with the server's
+  notify();
+  void syncCloud(id);
+  return null;
+}
+
+/** Change a server game's link (only before it's published; the server checks). */
+export async function changeServerSlug(id: string, slug: string): Promise<string | null> {
+  const meta = index.games.find((g) => g.id === id);
+  if (!meta?.cloud) return 'Not a server game.';
+  const clash = slugProblem(slug, id);
+  if (clash) return clash;
+  try {
+    await api.changeSlug(meta.slug, slug);
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Couldn’t change the link.';
+  }
+  saveIndex({ ...index, games: index.games.map((g) => (g.id === id ? { ...g, slug } : g)) });
+  notify();
+  return null;
+}
+
+/** Stop syncing a server game here and remove this device's copy (the server keeps it). */
+export function forgetServerGame(id: string): boolean {
+  return deleteGame(id);
+}
+
+const cloudBusy = new Set<string>();
+
+/** Send this device's changes, then fetch everyone else's. */
+export async function syncCloud(id: string): Promise<void> {
+  const meta = index.games.find((g) => g.id === id);
+  if (!meta?.cloud || cloudBusy.has(id)) return;
+  cloudBusy.add(id);
+  try {
+    if (id === tab.openId) await sendCloud(id, meta.slug);
+    await pullCloud(id, meta.slug);
+    const st = cloudState(id);
+    saveCloud(id, { ...st, error: undefined, signedOut: false, lastSync: Date.now() });
+  } catch (err) {
+    const st = cloudState(id);
+    if (err instanceof ApiFailure && err.status === 401) saveCloud(id, { ...st, signedOut: true, error: 'Signed out: sign in again (Builder → Games) to keep syncing.' });
+    else if (err instanceof ApiFailure && err.status === 0) saveCloud(id, { ...st, error: 'No connection to the hunt server. Changes are saved here and sent when it’s back.' });
+    else saveCloud(id, { ...st, error: err instanceof Error ? err.message : 'Sync failed.' });
+  } finally {
+    cloudBusy.delete(id);
+  }
+}
+
+/** A refusal that sending again won't fix (403, 400, 409 except a draft conflict): drop that change and say why. */
+const refused = (err: unknown) => err instanceof ApiFailure && err.status >= 400 && err.status < 500 && err.status !== 401;
+
+async function sendCloud(id: string, slug: string) {
+  const take = (fn: (p: CloudPending) => CloudPending) => {
+    const st = cloudState(id);
+    saveCloud(id, { ...st, pending: fn(st.pending) });
+  };
+  const failures: string[] = [];
+  const attempt = async (what: string, fn: () => Promise<void>, drop: () => void) => {
+    try {
+      await fn();
+    } catch (err) {
+      if (!refused(err)) throw err;
+      failures.push(`${what}: ${(err as Error).message}`);
+      drop();
+    }
+  };
+  let p = cloudState(id).pending;
+
+  if (p.clearTest) await attempt('Clear test data', async () => { await api.clearTest(slug); take((x) => ({ ...x, clearTest: false })); }, () => take((x) => ({ ...x, clearTest: false })));
+
+  p = cloudState(id).pending;
+  if (p.teams?.length) {
+    const ids = p.teams;
+    const teams = db.teams.filter((t) => ids.includes(t.id));
+    const drop = () => take((x) => ({ ...x, teams: x.teams?.filter((t) => !ids.includes(t)) }));
+    await attempt('Teams', async () => { if (teams.length) await api.putTeams(slug, teams); drop(); }, drop);
+  }
+
+  p = cloudState(id).pending;
+  if (p.events?.length) {
+    const ids = new Set(p.events);
+    const events = db.events.filter((e) => ids.has(e.id));
+    const drop = () => take((x) => ({ ...x, events: x.events?.filter((e) => !ids.has(e)) }));
+    await attempt('Events', async () => {
+      for (let i = 0; i < events.length; i += 500) await api.orgEvents(slug, events.slice(i, i + 500));
+      drop();
+    }, drop);
+  }
+
+  p = cloudState(id).pending;
+  if (p.draft && !cloudState(id).conflict) {
+    const hunt = db.draft;
+    try {
+      const r = await api.saveDraft(slug, hunt, cloudState(id).savedAt || undefined);
+      const st = cloudState(id);
+      // Changed again while saving: keep it pending.
+      saveCloud(id, { ...st, savedAt: r.savedAt, pending: { ...st.pending, draft: db.draft !== hunt, gps: [] } });
+    } catch (err) {
+      if (err instanceof ApiFailure && err.status === 409) saveCloud(id, { ...cloudState(id), conflict: true });
+      else if (refused(err)) {
+        failures.push(`Draft: ${(err as Error).message}`);
+        take((x) => ({ ...x, draft: false }));
+        saveCloud(id, { ...cloudState(id), savedAt: '' }); // fetch the server's draft back
+
+      } else throw err;
+    }
+  }
+
+  p = cloudState(id).pending;
+  if (p.gps?.length && !p.draft) {
+    for (const stopId of p.gps) {
+      const gps = db.draft.stops.find((s) => s.id === stopId)?.gps ?? null;
+      const drop = () => take((x) => ({ ...x, gps: x.gps?.filter((s) => s !== stopId) }));
+      await attempt('Stop location', async () => {
+        const r = await api.setStopGps(slug, stopId, gps);
+        const st = cloudState(id);
+        // Only skip downloading the draft if nobody else changed it in between.
+        saveCloud(id, { ...st, savedAt: st.savedAt === r.before ? r.savedAt : st.savedAt });
+        drop();
+      }, drop);
+    }
+  }
+
+  p = cloudState(id).pending;
+  const lists = ITEM_LISTS.filter((k) => p[k]?.length || p.removed?.[k]?.length);
+  if (lists.length || p.rehearsalNotes || p.scheduled) {
+    const patch: StatePatch = { removed: {} };
+    for (const k of lists) {
+      const ids = new Set(p[k] ?? []);
+      (patch as Record<string, unknown>)[k] = (db[k] as { id: string }[]).filter((x) => ids.has(x.id));
+      if (p.removed?.[k]?.length) patch.removed![k] = p.removed[k];
+    }
+    if (p.rehearsalNotes) patch.rehearsalNotes = db.rehearsalNotes;
+    if (p.scheduled) patch.scheduled = db.scheduled;
+    const sent = p;
+    const drop = () =>
+      take((x) => {
+        const out: CloudPending = { ...x, removed: { ...x.removed } };
+        for (const k of lists) {
+          out[k] = x[k]?.filter((i) => !sent[k]?.includes(i));
+          out.removed![k] = x.removed?.[k]?.filter((i) => !sent.removed?.[k]?.includes(i));
+        }
+        if (sent.rehearsalNotes) out.rehearsalNotes = false;
+        if (sent.scheduled) out.scheduled = false;
+        return out;
+      });
+    await attempt('Setup', async () => {
+      const r = await api.putState(slug, patch);
+      const st = cloudState(id);
+      saveCloud(id, { ...st, stateAt: st.stateAt === r.before ? r.stateAt : st.stateAt });
+      drop();
+    }, drop);
+  }
+  if (failures.length) throw new Error(`The hunt server refused: ${failures.join('; ')}`);
+}
+
+async function pullCloud(id: string, slug: string) {
+  const st = cloudState(id);
+  const r = await fullSync(slug, { after: st.cursor, version: st.version, savedAt: st.savedAt, stateAt: st.stateAt });
+  if (id !== tab.openId) {
+    // Not open in this tab: just remember its role (the copy refreshes when it's opened).
+    return;
+  }
+  const now = cloudState(id);
+  const p = now.pending;
+  const next: CloudState = { ...now, cursor: r.cursor };
+  applyingRemote = true;
+  try {
+    update((d) => {
+      if (r.draft && !p.draft && !p.gps?.length) {
+        d.draft = r.draft;
+        d.draftSavedAt = Date.parse(r.savedAt) || Date.now();
+        next.savedAt = r.savedAt;
+      } else if (r.draft && p.draft && r.savedAt !== now.savedAt) {
+        next.conflict = true;
+      }
+      if (r.latest) {
+        d.versions = [{ version: r.latest.version, publishedAt: Date.parse(r.latest.publishedAt) || Date.now(), hunt: r.latest.hunt }];
+        next.version = r.latest.version;
+      }
+      if (r.state) {
+        for (const k of ITEM_LISTS) {
+          const mine = new Set([...(p[k] ?? []), ...(p.removed?.[k] ?? [])]);
+          const local = d[k] as { id: string }[];
+          const theirs = (r.state[k] as { id: string }[]).filter((x) => !mine.has(x.id));
+          (d as unknown as Record<string, unknown>)[k] = [...theirs, ...local.filter((x) => mine.has(x.id) && !p.removed?.[k]?.includes(x.id))];
+        }
+        if (!p.rehearsalNotes) d.rehearsalNotes = r.state.rehearsalNotes;
+        if (!p.scheduled) d.scheduled = r.state.scheduled;
+        next.stateAt = r.stateAt;
+      }
+      const pendingTeams = new Set(p.teams ?? []);
+      d.teams = [...r.teams.filter((t) => !pendingTeams.has(t.id)), ...d.teams.filter((t) => pendingTeams.has(t.id))];
+      d.players = [...r.players, ...d.players.filter((x) => !r.players.some((y) => y.id === x.id) && d.teams.some((t) => t.id === x.teamId) && pendingTeams.has(x.teamId))];
+      const have = new Set(d.events.map((e) => e.id));
+      const pendingEvents = new Set(p.events ?? []);
+      const testIds = new Set(r.testEventIds);
+      const fresh = r.events.filter((e) => !have.has(e.id));
+      d.events = [...d.events.filter((e) => e.session !== 'test' || testIds.has(e.id) || pendingEvents.has(e.id)), ...fresh];
+      if (fresh.length) d.events.sort((a, b) => a.t - b.t);
+    });
+  } finally {
+    applyingRemote = false;
+  }
+  if (r.game.role !== index.games.find((g) => g.id === id)?.cloud?.role) {
+    saveIndex({ ...index, games: index.games.map((g) => (g.id === id ? { ...g, cloud: { role: r.game.role }, title: r.game.title } : g)) });
+    notify();
+  }
+  saveCloud(id, { ...cloudState(id), cursor: next.cursor, savedAt: next.savedAt, version: next.version, stateAt: next.stateAt, conflict: next.conflict || cloudState(id).conflict });
+}
+
+async function publishCloud(id: string): Promise<string | null> {
+  const slug = openGame().slug;
+  await syncCloud(id);
+  const st = cloudState(id);
+  if (st.conflict) return 'Someone else changed the draft. Choose which version to keep first.';
+  if (st.pending.draft) return st.error ?? 'The draft hasn’t reached the server yet. Try again when you have a connection.';
+  try {
+    await api.publish(slug);
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Couldn’t publish.';
+  }
+  await syncCloud(id);
+  return null;
+}
+
+/** Someone else saved the draft meanwhile: keep theirs (losing this device's edits) or overwrite it with this one. */
+export async function resolveDraftConflict(keep: 'theirs' | 'mine'): Promise<string | null> {
+  const id = tab.openId;
+  const st = cloudState(id);
+  if (keep === 'theirs') {
+    saveCloud(id, { ...st, conflict: false, savedAt: '', pending: { ...st.pending, draft: false, gps: [] } });
+  } else {
+    try {
+      const r = await api.saveDraft(openGame().slug, db.draft);
+      saveCloud(id, { ...cloudState(id), conflict: false, savedAt: r.savedAt, pending: { ...cloudState(id).pending, draft: false, gps: [] } });
+    } catch (err) {
+      return err instanceof Error ? err.message : 'Couldn’t save.';
+    }
+  }
+  await syncCloud(id);
+  return null;
+}
+
+export interface CloudStatus {
+  cloud: boolean;
+  role?: string;
+  waiting: number;
+  conflict: boolean;
+  error?: string;
+  signedOut: boolean;
+  lastSync?: number;
+}
+
+let cloudSnap: CloudStatus | null = null;
+let cloudSnapId = '';
+function cloudStatus(): CloudStatus {
+  const meta = openGame();
+  if (cloudSnap && cloudSnapId === meta.id) return cloudSnap;
+  cloudSnapId = meta.id;
+  if (!meta.cloud) return (cloudSnap = { cloud: false, waiting: 0, conflict: false, signedOut: false });
+  const st = cloudState(meta.id);
+  const p = st.pending;
+  const waiting = (p.draft ? 1 : 0) + (p.gps?.length ?? 0) + ITEM_LISTS.reduce((n, k) => n + (p[k]?.length ?? 0) + (p.removed?.[k]?.length ?? 0), 0) + (p.rehearsalNotes ? 1 : 0) + (p.scheduled ? 1 : 0) + (p.teams?.length ?? 0) + (p.events?.length ?? 0) + (p.clearTest ? 1 : 0);
+  return (cloudSnap = { cloud: true, role: meta.cloud.role, waiting, conflict: !!st.conflict, error: st.error, signedOut: !!st.signedOut, lastSync: st.lastSync });
+}
+
+/** The open game's sync with the hunt server (organiser devices). */
+export function useCloudStatus(): CloudStatus {
+  useOpenGame();
+  return useSyncExternalStore((cb) => {
+    cloudListeners.add(cb);
+    const un = subscribe(() => {
+      cloudSnap = null;
+      cb();
+    });
+    return () => {
+      cloudListeners.delete(cb);
+      un();
+    };
+  }, cloudStatus);
+}
+
+let cloudKick: () => void = () => {};
+const CLOUD_MS = 5000;
+
+/** Keep the device's open server game in step while an organiser page is open. Returns a stop function. */
+export function startCloudSync(id: string): () => void {
+  if (!index.games.find((g) => g.id === id)?.cloud) return () => {};
+  let soon: ReturnType<typeof setTimeout> | undefined;
+  const tick = () => {
+    if (document.visibilityState === 'visible') void syncCloud(id);
+  };
+  // Typing in the Builder changes the draft on every key: wait for a pause before sending.
+  const kick = () => {
+    clearTimeout(soon);
+    soon = setTimeout(tick, 800);
+  };
+  tick();
+  const timer = setInterval(tick, CLOUD_MS);
+  window.addEventListener('online', tick);
+  document.addEventListener('visibilitychange', tick);
+  cloudKick = kick;
+  return () => {
+    clearInterval(timer);
+    clearTimeout(soon);
+    window.removeEventListener('online', tick);
+    document.removeEventListener('visibilitychange', tick);
+    if (cloudKick === kick) cloudKick = () => {};
+  };
+}

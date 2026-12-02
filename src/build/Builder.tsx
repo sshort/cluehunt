@@ -10,7 +10,7 @@ import { PhotoTab } from './PhotoTab';
 import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
-import { liveHunt, publish, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
+import { getDB, liveHunt, publish, useCloudStatus, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { seedQuickMessages } from '../shared/seed';
 import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 
@@ -35,9 +35,14 @@ export function BuildHeader() {
   const [flash, setFlash] = useState('');
   const files = useHuntFiles();
   const f = featuresOf(db.draft);
-  const doPublish = () => {
-    publish();
-    setFlash(`Published v${(live?.version ?? 0) + 1}`);
+  const [publishing, setPublishing] = useState(false);
+  const cloud = useCloudStatus();
+  const doPublish = async () => {
+    setPublishing(true);
+    const err = await publish();
+    setPublishing(false);
+    if (err) return alert(`Not published: ${err}`);
+    setFlash(`Published v${(getDB().versions.at(-1)?.version ?? 0)}`);
     setTimeout(() => setFlash(''), 2500);
   };
   return (
@@ -48,15 +53,22 @@ export function BuildHeader() {
           Draft · saved {E.fmtClock(db.draftSavedAt)} · {live ? `live v${live.version}` : 'not published'}
           {dirty && <b style={{ color: 'var(--brass-text)', fontWeight: 600 }}> · unpublished changes</b>}
           {flash && <b className="ok"> · {flash}</b>}
+          {cloud.cloud && <span title={cloud.lastSync ? `Last synced ${new Date(cloud.lastSync).toLocaleTimeString()}` : undefined}> · {cloud.waiting ? 'saving to the server…' : 'on the server'}</span>}
         </span>
         <div className="row" style={{ marginLeft: 'auto' }}>
           <button className="ghost" onClick={files.pick} title="Load a hunt file into the draft">Import</button>
           <button className="ghost" onClick={() => files.exportJson()} title="Download the draft, setup plan and kit list as a hunt file">Export</button>
           <Link to="/build/playtest" className="ghost">Playtest</Link>
           <InstallButton />
-          <button className="primary-sm" onClick={doPublish} disabled={!dirty} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>
+          <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>
         </div>
       </div>
+      {cloud.cloud && (cloud.role === 'crew' || cloud.role === 'gm') && (
+        <div className="note" role="note" style={{ margin: '4px 28px 8px' }}>
+          You’re {cloud.role === 'crew' ? 'crew' : 'a Games Master'} on this game, so changes to the hunt here aren’t saved to the server.{' '}
+          {cloud.role === 'crew' ? <>Setup items and stop locations are: use <Link to="/build/setup">Setup plan</Link> or the <Link to="/setup/walk">setup walk</Link>.</> : <>Run it from the <Link to="/gm">Games Master console</Link>.</>}
+        </div>
+      )}
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
         <NavLink end to="/build" className={({ isActive }) => (isActive ? 'active' : '')}>Stops</NavLink>
         <NavLink to="/build/features">Features</NavLink>
@@ -760,6 +772,7 @@ function MapSection() {
 function SettingsSection() {
   const { db, hunt, set } = useDraft();
   const files = useHuntFiles();
+  const openGameMeta = useOpenGame();
   const txt = (label: string, v: string, fn: (h: Hunt, s: string) => void, flex?: string) => (
     <Field label={label} flex={flex}><input className="fld sm" value={v} onChange={(e) => set((h) => fn(h, e.target.value))} /></Field>
   );
@@ -802,10 +815,10 @@ function SettingsSection() {
         ))}
         <span className="small muted">Live play always runs against the latest published version. Versions never change once published.</span>
       </section>
-      <section className="card r16" style={{ borderColor: '#E3B3A6' }}>
+      {!openGameMeta.cloud && <section className="card r16" style={{ borderColor: '#E3B3A6' }}>
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Reset this game</h2>
         <div className="spread wrap"><span className="small muted">Replace this game (hunt, teams, events, setup) with the Sedgeford sample. Other games aren’t touched.</span><button className="ghost" style={{ color: 'var(--error)' }} onClick={() => confirm(`Replace “${hunt.title}” with the Sedgeford sample?`) && resetDemo()}>Reset to sample</button></div>
-      </section>
+      </section>}
       <p className="small muted">Live hunt: {liveHunt(db).title}</p>
     </Section>
   );

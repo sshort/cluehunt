@@ -129,6 +129,11 @@ alter table players add column token_hash text;
 create unique index players_token on players (token_hash);
 `,
   },
+  {
+    // Organiser devices fetch setup, kit and rehearsal only when they changed.
+    id: '003_state_updated',
+    sql: `alter table game_state add column updated_at timestamptz not null default now();`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

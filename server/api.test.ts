@@ -237,6 +237,83 @@ describe('play', () => {
   });
 });
 
+describe('organiser devices sync', () => {
+  let owner: string;
+  let crew: string;
+  const sample = seedDB();
+  beforeAll(async () => {
+    owner = await login('owner@example.com');
+    await call('PUT', '/organiser/games/sedgeford/members', { cookie: owner, body: { email: 'other@example.com', role: 'crew' } });
+    crew = await login('other@example.com');
+  });
+
+  it('first sync sends everything; later ones only what changed', async () => {
+    const full = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json;
+    expect(full.game.role).toBe('owner');
+    expect(full.draft.title).toBe('The Sedgeford Hunt');
+    expect(full.latest.version).toBe(1);
+    expect(full.state.setup.length).toBe(sample.setup.length);
+    expect(full.teams.length).toBeGreaterThanOrEqual(sample.teams.length);
+    const q = `after=${full.cursor}&savedAt=${encodeURIComponent(full.savedAt)}&version=1&stateAt=${encodeURIComponent(full.stateAt)}`;
+    const again = (await call('GET', `/organiser/games/sedgeford/sync?${q}`, { cookie: owner })).json;
+    expect(again.draft).toBeUndefined();
+    expect(again.latest).toBeUndefined();
+    expect(again.state).toBeUndefined();
+    expect(again.events).toEqual([]);
+  });
+
+  it('crew update setup items and stop locations, but nothing else', async () => {
+    const before = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: crew })).json;
+    const item = { ...before.state.setup[0], status: 'Placed', placedAt: 1 };
+    const other = before.state.setup[1];
+    expect((await call('PUT', '/organiser/games/sedgeford/state', { cookie: crew, body: { setup: [item] } })).status).toBe(200);
+    expect((await call('PUT', '/organiser/games/sedgeford/state', { cookie: crew, body: { kit: [] } })).status).toBe(403);
+    const after = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json;
+    expect(after.stateAt).not.toBe(before.stateAt);
+    expect(after.state.setup[0]).toMatchObject({ id: item.id, status: 'Placed' });
+    expect(after.state.setup[1]).toEqual(other); // merged by item, not replaced
+
+    const stop = before.draft.stops[0].id;
+    const r = await call('PUT', `/organiser/games/sedgeford/stops/${stop}/gps`, { cookie: crew, body: { gps: { lat: 52.9, lng: 0.6, acc: 4, by: 'setup' } } });
+    expect(r.status).toBe(200);
+    expect(r.json.savedAt).not.toBe(before.savedAt);
+    const d = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json.draft;
+    expect(d.stops[0].gps).toMatchObject({ lat: 52.9, by: 'setup' });
+    expect((await call('PUT', '/organiser/games/sedgeford/draft', { cookie: crew, body: { hunt: d } })).status).toBe(403);
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: crew, body: { teams: [] } })).status).toBe(403);
+  });
+
+  it('teams, Games Master events and clearing test data', async () => {
+    const t = { id: 't_test_a', name: 'Test team A', code: 'TEST-A1', wave: 1, session: 'test' };
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [t] } })).status).toBe(200);
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [{ ...t, id: 't_dup', code: 'test a1' }] } })).status).toBe(409);
+    const evs = [
+      { id: 'e_wave_test', t: Date.now(), kind: 'wave', session: 'test', data: { n: 1, teams: 1 } },
+      { id: 'e_gm_msg', t: Date.now(), kind: 'gm_message', session: 'test', teamId: t.id, data: { text: 'hi' } },
+    ];
+    expect((await call('POST', '/organiser/games/sedgeford/events', { cookie: owner, body: { events: evs } })).json).toEqual({ stored: 2 });
+    expect((await call('POST', '/organiser/games/sedgeford/events', { cookie: owner, body: { events: [{ ...evs[0], id: 'e_bad', kind: 'nonsense' }] } })).status).toBe(400);
+    expect((await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json.testEventIds).toEqual(expect.arrayContaining(['e_wave_test', 'e_gm_msg']));
+    expect((await call('POST', '/organiser/games/sedgeford/clear-test', { cookie: owner })).status).toBe(200);
+    const after = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json;
+    expect(after.testEventIds).toEqual([]);
+    expect(after.teams.some((x: { id: string }) => x.id === t.id)).toBe(false);
+  });
+
+  it('moves a device game to the server', async () => {
+    const d = seedDB();
+    d.draft.title = 'Moved Hunt';
+    const r = await call('POST', '/organiser/import', { cookie: owner, body: { slug: 'moved', game: d } });
+    expect(r.status).toBe(201);
+    const synced = (await call('GET', '/organiser/games/moved/sync', { cookie: owner })).json;
+    expect(synced.draft.title).toBe('Moved Hunt');
+    expect(synced.versions.length).toBe(d.versions.length);
+    expect(synced.state.setup.length).toBe(d.setup.length);
+    expect((await call('POST', '/organiser/import', { cookie: owner, body: { slug: 'moved', game: d } })).status).toBe(409);
+    expect((await call('POST', '/organiser/import', { cookie: owner, body: { slug: 'broken', game: { draft: { stops: 'no' } } } })).status).toBe(400);
+  });
+});
+
 describe('hunt validation', () => {
   it('the sample hunt passes through unchanged', () => {
     const h = seedHunt(0);
