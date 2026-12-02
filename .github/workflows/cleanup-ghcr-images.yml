@@ -38,7 +38,7 @@ jobs:
             echo "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          for package in cluehunt-web; do
+          for package in cluehunt-web cluehunt-api; do
             echo "Inspecting ${package}"
 
             # gh api emits one JSON array per page. Slurp and combine them before

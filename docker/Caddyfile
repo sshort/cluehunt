@@ -1,6 +1,10 @@
 {
 	admin off
 	auto_https off
+	servers {
+		# Coolify's Traefik is in front: keep its X-Forwarded-For / -Proto for the API
+		trusted_proxies static private_ranges
+	}
 }
 
 :80 {
@@ -22,6 +26,14 @@
 	handle /__ping {
 		header Cache-Control no-store
 		respond 204
+	}
+
+	# The API (compose service `api`, network alias cluehunt-api). A unique alias,
+	# because the coolify network is shared with other apps' containers.
+	handle /api/* {
+		reverse_proxy {$CLUEHUNT_API_UPSTREAM:cluehunt-api:3000} {
+			lb_try_duration 3s
+		}
 	}
 
 	# Hashed build assets never change

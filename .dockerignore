@@ -6,3 +6,4 @@ dist
 *.tsbuildinfo
 treasure-hunt-design
 docs
+dist-server

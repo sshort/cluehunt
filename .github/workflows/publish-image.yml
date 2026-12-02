@@ -25,6 +25,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run build:server
 
   publish:
     needs: test
@@ -51,6 +52,23 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=cluehunt-web
           cache-to: type=gha,scope=cluehunt-web,mode=max
+      # Same build stage as the web image (shared cache), different final stage.
+      - name: Build and publish API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: api
+          push: true
+          tags: |
+            ghcr.io/sshort/cluehunt-api:production
+            ghcr.io/sshort/cluehunt-api:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: |
+            type=gha,scope=cluehunt-web
+            type=gha,scope=cluehunt-api
+          cache-to: type=gha,scope=cluehunt-api,mode=max
       - name: Deploy with Coolify after publish
         if: ${{ vars.GHCR_DEPLOY_READY == 'true' }}
         env:

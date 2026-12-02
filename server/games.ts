@@ -1,0 +1,225 @@
+// Games on the server: slugs, drafts, published versions, members, and the
+// public lookups a guest's phone uses to find its game (BUILD_PLAN 2.0).
+import { randomUUID } from 'node:crypto';
+import { normalizeCode } from '../src/shared/engine';
+import { featuresOf } from '../src/shared/features';
+import { blankHunt, rehearsalFor, setupFor } from '../src/shared/games';
+import { parseHuntFile } from '../src/shared/io';
+import { slugError, slugify, uniqueSlug } from '../src/shared/slug';
+import type { DB, Hunt } from '../src/shared/types';
+import type { Role } from './auth';
+import type { Queryable } from './db';
+
+export class ApiError extends Error {
+  constructor(public status: 400 | 403 | 404 | 409, message: string) {
+    super(message);
+  }
+}
+
+export interface GameRow {
+  id: string;
+  slug: string;
+  title: string;
+}
+
+/** Postgres form of engine.normalizeCode (upper case, letters and digits only). */
+const NORM = (col: string) => `upper(regexp_replace(${col}, '[^A-Za-z0-9]', '', 'g'))`;
+
+/** The latest published version of each game. */
+const LATEST = `
+  select distinct on (v.game_id) v.game_id, v.version, v.hunt, v.published_at
+  from hunt_versions v order by v.game_id, v.version desc`;
+
+const isoOrNull = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
+
+/* ---------------- slugs ---------------- */
+
+async function takenSlugs(q: Queryable, exceptId?: string): Promise<string[]> {
+  return (await q.query<{ slug: string }>('select slug from games where id <> $1', [exceptId ?? ''])).rows.map((r) => r.slug);
+}
+
+export async function slugProblem(q: Queryable, slug: string, exceptId?: string): Promise<string | null> {
+  return slugError(slug, await takenSlugs(q, exceptId));
+}
+
+export async function suggestSlug(q: Queryable, title: string): Promise<string> {
+  return uniqueSlug(slugify(title), await takenSlugs(q));
+}
+
+/* ---------------- hunts ---------------- */
+
+/** Check a hunt sent by the Builder with the same rules as importing a hunt file. */
+export function cleanHunt(input: unknown, title = 'New hunt'): { hunt: Hunt; warnings: string[] } {
+  const r = parseHuntFile(JSON.stringify({ hunt: input }), blankHunt(title));
+  if (!r.ok) throw new ApiError(400, r.error);
+  return { hunt: r.hunt, warnings: r.warnings };
+}
+
+/* ---------------- organiser side ---------------- */
+
+export async function createGame(q: Queryable, ownerId: string, opts: { title: string; slug?: string; hunt?: unknown }) {
+  const title = opts.title.trim() || 'New hunt';
+  const { hunt, warnings } = opts.hunt === undefined ? { hunt: blankHunt(title), warnings: [] } : cleanHunt(opts.hunt, title);
+  hunt.title = title;
+  const slug = opts.slug || (await suggestSlug(q, title));
+  const problem = await slugProblem(q, slug);
+  if (problem) throw new ApiError(409, problem);
+  const id = `g_${randomUUID()}`;
+  await q.query('insert into games (id, slug, title, created_by) values ($1, $2, $3, $4)', [id, slug, title, ownerId]);
+  await q.query('insert into game_members (game_id, organiser_id, role) values ($1, $2, $3)', [id, ownerId, 'owner']);
+  await q.query('insert into hunt_drafts (game_id, hunt, saved_by) values ($1, $2, $3)', [id, JSON.stringify(hunt), ownerId]);
+  await q.query('insert into game_state (game_id, setup, rehearsal) values ($1, $2, $3)', [id, JSON.stringify(setupFor(hunt)), JSON.stringify(rehearsalFor(hunt))]);
+  return { id, slug, title, warnings };
+}
+
+/**
+ * Store a whole device game (as the localStorage store holds it) under `slug`:
+ * draft, published versions, teams, players, events and setup. Used to seed
+ * the Sedgeford sample; Phase 3 uses it to move a device's games to the server.
+ */
+export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerId: string | null): Promise<GameRow> {
+  const problem = await slugProblem(q, slug);
+  if (problem) throw new ApiError(409, problem);
+  const id = `g_${randomUUID()}`;
+  const title = d.draft.title;
+  await q.query('insert into games (id, slug, title, created_by) values ($1, $2, $3, $4)', [id, slug, title, ownerId]);
+  if (ownerId) await q.query('insert into game_members (game_id, organiser_id, role) values ($1, $2, $3)', [id, ownerId, 'owner']);
+  await q.query('insert into hunt_drafts (game_id, hunt, saved_at, saved_by) values ($1, $2, $3, $4)', [id, JSON.stringify(d.draft), new Date(d.draftSavedAt), ownerId]);
+  for (const v of d.versions) {
+    await q.query('insert into hunt_versions (game_id, version, hunt, published_at, published_by) values ($1, $2, $3, $4, $5)', [id, v.version, JSON.stringify(v.hunt), new Date(v.publishedAt), ownerId]);
+  }
+  for (const t of d.teams) {
+    await q.query('insert into teams (game_id, id, name, code, wave, session, bot) values ($1, $2, $3, $4, $5, $6, $7)', [id, t.id, t.name, t.code, t.wave, t.session, !!t.bot]);
+  }
+  for (const p of d.players) {
+    await q.query('insert into players (game_id, id, team_id, name) values ($1, $2, $3, $4)', [id, p.id, p.teamId, p.name]);
+  }
+  for (const e of d.events) {
+    await q.query('insert into events (game_id, id, t, kind, session, team_id, player_id, stop_id, data) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
+      id, e.id, e.t, e.kind, e.session, e.teamId ?? null, e.playerId ?? null, e.stopId ?? null, e.data === undefined ? null : JSON.stringify(e.data),
+    ]);
+  }
+  await q.query('insert into game_state (game_id, setup, kit, rehearsal, rehearsal_notes, scheduled) values ($1, $2, $3, $4, $5, $6)', [
+    id, JSON.stringify(d.setup), JSON.stringify(d.kit), JSON.stringify(d.rehearsal), JSON.stringify(d.rehearsalNotes), JSON.stringify(d.scheduled),
+  ]);
+  return { id, slug, title };
+}
+
+export async function myGames(q: Queryable, organiserId: string) {
+  const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string }>(
+    `select g.id, g.slug, g.title, m.role, l.version, l.published_at, d.saved_at
+     from game_members m join games g on g.id = m.game_id
+     join hunt_drafts d on d.game_id = g.id
+     left join (${LATEST}) l on l.game_id = g.id
+     where m.organiser_id = $1 order by g.created_at`,
+    [organiserId],
+  )).rows;
+  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at) }));
+}
+
+/** The game and this organiser's role in it, or a 404 (not 403, so slugs of others' games stay private). */
+export async function gameFor(q: Queryable, slug: string, organiserId: string, allowed: Role[]): Promise<GameRow & { role: Role }> {
+  const row = (await q.query<GameRow & { role: Role }>('select g.id, g.slug, g.title, m.role from games g join game_members m on m.game_id = g.id where g.slug = $1 and m.organiser_id = $2', [slug, organiserId])).rows[0];
+  if (!row) throw new ApiError(404, 'No such game.');
+  if (!allowed.includes(row.role)) throw new ApiError(403, `Your role (${row.role}) can’t do that in this game.`);
+  return row;
+}
+
+export async function gameDetail(q: Queryable, game: GameRow & { role: Role }) {
+  const draft = (await q.query<{ hunt: Hunt; saved_at: string }>('select hunt, saved_at from hunt_drafts where game_id = $1', [game.id])).rows[0];
+  const versions = (await q.query<{ version: number; published_at: string }>('select version, published_at from hunt_versions where game_id = $1 order by version', [game.id])).rows;
+  return {
+    game: { slug: game.slug, title: game.title, role: game.role },
+    draft: draft.hunt,
+    savedAt: isoOrNull(draft.saved_at),
+    versions: versions.map((v) => ({ version: v.version, publishedAt: isoOrNull(v.published_at) })),
+  };
+}
+
+/**
+ * Save the draft. With `baseSavedAt` (the savedAt the Builder last loaded), a
+ * draft changed since by someone else is refused rather than overwritten.
+ */
+export async function saveDraft(q: Queryable, game: GameRow, organiserId: string, input: unknown, baseSavedAt?: string) {
+  const { hunt, warnings } = cleanHunt(input, game.title);
+  const cur = (await q.query<{ saved_at: string }>('select saved_at from hunt_drafts where game_id = $1 for update', [game.id])).rows[0];
+  if (baseSavedAt && isoOrNull(cur.saved_at) !== new Date(baseSavedAt).toISOString()) {
+    throw new ApiError(409, 'Someone else changed this draft since you opened it. Reload to see their changes.');
+  }
+  const saved = (await q.query<{ saved_at: string }>('update hunt_drafts set hunt = $2, saved_at = now(), saved_by = $3 where game_id = $1 returning saved_at', [game.id, JSON.stringify(hunt), organiserId])).rows[0];
+  if (hunt.title !== game.title) await q.query('update games set title = $2 where id = $1', [game.id, hunt.title]);
+  return { savedAt: isoOrNull(saved.saved_at), warnings };
+}
+
+export async function publish(q: Queryable, game: GameRow, organiserId: string) {
+  const r = (await q.query<{ version: number; published_at: string }>(
+    `insert into hunt_versions (game_id, version, hunt, published_by)
+     select d.game_id, coalesce((select max(version) from hunt_versions where game_id = d.game_id), 0) + 1, d.hunt, $2
+     from hunt_drafts d where d.game_id = $1
+     returning version, published_at`,
+    [game.id, organiserId],
+  )).rows[0];
+  return { version: r.version, publishedAt: isoOrNull(r.published_at) };
+}
+
+export async function changeSlug(q: Queryable, game: GameRow, slug: string) {
+  const published = (await q.query('select 1 from hunt_versions where game_id = $1 limit 1', [game.id])).rows.length > 0;
+  if (published) throw new ApiError(409, 'This game is published, so its link stays as it is.');
+  const problem = await slugProblem(q, slug, game.id);
+  if (problem) throw new ApiError(409, problem);
+  await q.query('update games set slug = $2 where id = $1', [game.id, slug]);
+}
+
+export async function setMember(q: Queryable, game: GameRow, email: string, role: Role) {
+  const o = (await q.query<{ id: string }>('select id from organisers where lower(email) = lower($1)', [email.trim()])).rows[0];
+  if (!o) throw new ApiError(404, 'No organiser with that email. Add their account first.');
+  await q.query('insert into game_members (game_id, organiser_id, role) values ($1, $2, $3) on conflict (game_id, organiser_id) do update set role = excluded.role', [game.id, o.id, role]);
+  const owners = (await q.query('select 1 from game_members where game_id = $1 and role = $2', [game.id, 'owner'])).rows.length;
+  if (!owners) throw new ApiError(409, 'A game needs at least one owner.');
+}
+
+/* ---------------- public: finding a game ---------------- */
+
+/** What a guest's phone may know about a game before joining: published games only. */
+export async function publicGame(q: Queryable, slug: string) {
+  const r = (await q.query<{ slug: string; hunt: Hunt; version: number; published_at: string }>(
+    `select g.slug, l.hunt, l.version, l.published_at from games g join (${LATEST}) l on l.game_id = g.id where g.slug = $1`,
+    [slug],
+  )).rows[0];
+  if (!r) return null;
+  const h = r.hunt;
+  return { slug: r.slug, title: h.title, couple: h.couple, date: h.date, venue: h.venue, version: r.version, publishedAt: isoOrNull(r.published_at) };
+}
+
+/**
+ * Which published game a typed team code or starter key belongs to (the
+ * "Which hunt?" screen). Null if none, or if it's ambiguous between games.
+ */
+export async function gameForJoinCode(q: Queryable, text: string): Promise<{ slug: string; teamCode?: string; starterKey?: string } | null> {
+  const code = normalizeCode(text);
+  if (!code) return null;
+  const teams = (await q.query<{ slug: string; code: string }>(
+    `select g.slug, t.code from teams t join games g on g.id = t.game_id
+     where ${NORM('t.code')} = $1 and not t.bot and exists (select 1 from hunt_versions v where v.game_id = g.id)`,
+    [code],
+  )).rows;
+  if (teams.length === 1) return { slug: teams[0].slug, teamCode: teams[0].code };
+  if (teams.length > 1) return null;
+  const keyed = (await q.query<{ slug: string; hunt: Hunt }>(
+    `select g.slug, l.hunt from games g join (${LATEST}) l on l.game_id = g.id where ${NORM("l.hunt->>'starterKey'")} = $1`,
+    [code],
+  )).rows.filter((r) => featuresOf(r.hunt).starterKey);
+  return keyed.length === 1 ? { slug: keyed[0].slug, starterKey: keyed[0].hunt.starterKey.toUpperCase() } : null;
+}
+
+/** Which published game an old-style tag link (/t/<CODE>) belongs to, if only one has that code. */
+export async function gameForTag(q: Queryable, text: string): Promise<string | null> {
+  const code = normalizeCode(text);
+  if (!code) return null;
+  const rows = (await q.query<{ slug: string }>(
+    `select g.slug from games g join (${LATEST}) l on l.game_id = g.id
+     where exists (select 1 from jsonb_array_elements(l.hunt->'stops') s where ${NORM("s->>'code'")} = $1)`,
+    [code],
+  )).rows;
+  return rows.length === 1 ? rows[0].slug : null;
+}
