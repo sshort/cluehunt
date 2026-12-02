@@ -1,12 +1,13 @@
 // Which game a page belongs to (BUILD_PLAN 2.0). Player URLs name their game
 // (/g/<slug>/…); older links without one (/play/…, /t/<CODE>) are sent to the
 // right game, or to a screen that asks for the game link or a team code.
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, useNavigate, useParams } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
 import { Scanner } from '../components/Scanner';
 import { joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
-import { followDeviceGame, gameBySlug, gameForCode, gameForJoinCode, openGame, openGameBySlug, useGames, useLastPlayed, useTab } from '../shared/store';
+import { api } from '../shared/api';
+import { followDeviceGame, gameBySlug, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
 import { Phone } from './PlayShell';
 
 /** Links within the game this page belongs to. */
@@ -21,16 +22,49 @@ export function useGameLinks() {
   };
 }
 
-/** Layout for /g/:slug/…: opens that game in this tab before showing the page. */
+/**
+ * Layout for /g/:slug/…: opens that game in this tab before showing the page,
+ * loading it from the hunt server first if this phone doesn't have it, and
+ * keeps a server game in step with the other phones while the page is open.
+ */
 export function GameScope() {
   const { slug = '' } = useParams();
   const tab = useTab();
   const games = useGames();
-  const [missing, setMissing] = useState(false);
-  useLayoutEffect(() => setMissing(!openGameBySlug(slug)), [slug, games]);
-  if (missing) return <GameNotFound slug={slug} />;
+  const [load, setLoad] = useState<{ slug: string; result: LoadResult | 'loading' } | null>(null);
+  const state = load?.slug === slug ? load.result : null;
+
+  useEffect(() => {
+    if (!wantsServerCopy(slug)) return;
+    let live = true;
+    setLoad({ slug, result: 'loading' });
+    loadServerGame(slug).then((result) => live && setLoad({ slug, result }));
+    return () => {
+      live = false;
+    };
+  }, [slug]);
+
+  const ready = state !== 'loading' && !(state === null && wantsServerCopy(slug));
+  useLayoutEffect(() => {
+    if (ready) openGameBySlug(slug);
+  }, [slug, games, ready]);
+
   const meta = gameBySlug(slug);
-  return tab.pinned && meta?.id === tab.openId ? <Outlet /> : null;
+  useEffect(() => (meta?.server && tab.openId === meta.id ? startSync(meta.id) : undefined), [meta?.id, meta?.server, tab.openId]);
+
+  if (!ready) return <Loading />;
+  if (!meta) return <GameNotFound slug={slug} offline={state === 'offline'} />;
+  return tab.pinned && meta.id === tab.openId ? <Outlet /> : null;
+}
+
+function Loading() {
+  return (
+    <Phone>
+      <div className="phone-body" style={{ padding: '28px 24px 20px', justifyContent: 'center', alignItems: 'center' }}>
+        <span className="muted" role="status">Loading the hunt…</span>
+      </div>
+    </Phone>
+  );
 }
 
 /** Layout for pages whose URL names no game (home, Builder, Games Master): the device's open game. */
@@ -54,18 +88,31 @@ export function LegacyPlay() {
 /** /t/<CODE>, printed before links named their game: find the game with that code. */
 export function LegacyTag() {
   const { code = '' } = useParams();
-  const game = gameForCode(code);
-  if (!game) return <PickGame note={`We can’t tell which hunt tag ${code.toUpperCase()} belongs to. Open the link on your invitation or type your team code, then scan it again.`} />;
-  return <Navigate to={tagPath(game.slug, code)} replace />;
+  const local = gameForCode(code);
+  const [remote, setRemote] = useState<{ code: string; slug: string | null } | null>(null);
+  useEffect(() => {
+    if (local) return;
+    let live = true;
+    api.tag(code).then((r) => live && setRemote({ code, slug: r.slug }), () => live && setRemote({ code, slug: null }));
+    return () => {
+      live = false;
+    };
+  }, [code, local]);
+  const slug = local?.slug ?? (remote?.code === code ? remote.slug : undefined);
+  if (slug) return <Navigate to={tagPath(slug, code)} replace />;
+  if (slug === undefined) return <Loading />;
+  return <PickGame note={`We can’t tell which hunt tag ${code.toUpperCase()} belongs to. Open the link on your invitation or type your team code, then scan it again.`} />;
 }
 
-function GameNotFound({ slug }: { slug: string }) {
+function GameNotFound({ slug, offline }: { slug: string; offline: boolean }) {
   return (
     <PickGame
       note={
-        <>
-          The hunt <b>{slug}</b> isn’t on this phone. Until the shared server is running, a hunt can only be played on the device that made it (or that imported it in the Builder). Check the link, or try your team code.
-        </>
+        offline ? (
+          <>No signal, so we can’t load the hunt <b>{slug}</b> yet. Find signal or the venue Wi-Fi and open the link again. Once it’s loaded, it works in dead spots too.</>
+        ) : (
+          <>We can’t find a hunt called <b>{slug}</b>. It may not be published yet. Check the link, or try your team code.</>
+        )
       }
     />
   );
@@ -80,16 +127,28 @@ export function PickGame({ note }: { note?: ReactNode }) {
   const [error, setError] = useState('');
   const [scanning, setScanning] = useState(false);
 
-  const go = (input: string) => {
+  const [busy, setBusy] = useState(false);
+  const go = async (input: string) => {
     setError('');
     const link = parseGameLink(input);
     if (link) return nav(link.code ? tagPath(link.slug, link.code) : joinPath(link.slug));
+    const toJoin = (slug: string, f: { teamCode?: string; starterKey?: string }) =>
+      nav(joinPath(slug) + (f.teamCode ? `?team=${encodeURIComponent(f.teamCode)}` : `?key=${encodeURIComponent(f.starterKey ?? '')}`));
     const found = gameForJoinCode(input);
-    if (found) {
-      const q = found.teamCode ? `?team=${encodeURIComponent(found.teamCode)}` : `?key=${encodeURIComponent(found.starterKey ?? '')}`;
-      return nav(joinPath(found.game.slug) + q);
+    if (found) return toJoin(found.game.slug, found);
+    setBusy(true);
+    try {
+      const r = await api.lookup(input);
+      return toJoin(r.slug, r);
+    } catch (err) {
+      setError(
+        err instanceof Error && 'status' in err && err.status === 0
+          ? 'No signal right now, so we can’t look that code up. Find signal or the venue Wi-Fi, or use the link on your invitation.'
+          : 'We don’t recognise that. Use the link or QR code on your invitation, or the team code on your table card.',
+      );
+    } finally {
+      setBusy(false);
     }
-    setError('We don’t recognise that. Use the link or QR code on your invitation, or the team code on your table card.');
   };
 
   return (
@@ -107,7 +166,7 @@ export function PickGame({ note }: { note?: ReactNode }) {
           <label className="lbl" style={{ color: 'var(--ink)' }}>Game link or team code
             <input className="fld" placeholder="e.g. ROSE-42" value={text} autoCapitalize="none" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && text.trim() && go(text)} style={{ fontWeight: 400 }} />
           </label>
-          <button className="btn" disabled={!text.trim()} onClick={() => go(text)}>Find the hunt</button>
+          <button className="btn" disabled={!text.trim() || busy} onClick={() => go(text)}>{busy ? 'Looking…' : 'Find the hunt'}</button>
           {scanning ? (
             <>
               <Scanner height={240} hint="Point at the QR code on your invitation or table card" onResult={(t) => { setScanning(false); go(t); }} />

@@ -266,6 +266,10 @@ export interface GameMeta {
   /** Short, unique name in the game's URLs (/g/<slug>/…). Fixed once the game is published. */
   slug: string;
   createdAt: number;
+  /** Loaded from the hunt server to play: its events sync with every other phone. */
+  server?: boolean;
+  /** The Sedgeford sample this device made on its own (first run, or a player link with no server). */
+  sample?: boolean;
 }
 
 export interface DB {

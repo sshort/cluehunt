@@ -59,7 +59,7 @@ export function GameSwitcher() {
   return (
     <span className="row" style={{ gap: 8 }}>
       <select className="fld sm game-select" aria-label="Game" value={active} onChange={(e) => { switchGame(e.target.value); nav('/build'); }}>
-        {games.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+        {games.filter((g) => !g.server || g.id === active).map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
       </select>
       <button className="ghost" onClick={() => setCreating(true)}>+ New game</button>
       {creating && <NewGameDialog onClose={() => setCreating(false)} />}
@@ -184,11 +184,11 @@ export function GamesSection() {
               {games.map((g) => (
                 <tr key={g.id}>
                   <td><b style={{ fontWeight: 600 }}>{g.title}</b>{g.id === active && <span className="tag green" style={{ marginLeft: 8 }}>Open</span>}</td>
-                  <td className="muted nowrap">{joinPath(g.slug)}</td>
+                  <td className="muted nowrap">{joinPath(g.slug)}{g.server && <span className="tag" style={{ marginLeft: 8 }} title="Loaded from the hunt server to play on this device">Playing</span>}</td>
                   <td className="muted">{new Date(g.createdAt).toLocaleDateString()}</td>
                   <td>
                     <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
-                      {g.id !== active && <button className="mini" onClick={() => { switchGame(g.id); nav('/build'); }}>Open</button>}
+                      {g.id !== active && !g.server && <button className="mini" onClick={() => { switchGame(g.id); nav('/build'); }}>Open</button>}
                       <button className="mini" style={{ color: 'var(--error)' }} disabled={games.length <= 1} title={games.length <= 1 ? 'The last game can’t be deleted' : undefined} onClick={() => confirm(`Delete “${g.title}” and all its teams, progress and setup from this device? Export it first if you might need it.`) && deleteGame(g.id)}>Delete</button>
                     </div>
                   </td>
@@ -197,7 +197,7 @@ export function GamesSection() {
             </tbody>
           </table>
         </div>
-        <div className="small muted" style={{ padding: '10px 16px 16px', lineHeight: 1.45 }}>The open game is the one the Builder and Games Master use on this device. Players open a game through its link, so a phone can play one game while you edit another. Rename a game in Settings → Title, and change its link in Settings → Game link until it’s published. Games are stored in this browser until the shared server arrives, so use Export to back one up or move it to another computer.</div>
+        <div className="small muted" style={{ padding: '10px 16px 16px', lineHeight: 1.45 }}>The open game is the one the Builder and Games Master use on this device. Players open a game through its link, so a phone can play one game while you edit another. Rename a game in Settings → Title, and change its link in Settings → Game link until it’s published. Games you build are stored in this browser for now, so use Export to back one up or move it to another computer. A game marked Playing was loaded from the hunt server through a player link; its progress syncs with every other phone, and deleting it here only removes this device’s copy.</div>
       </section>
       {creating && <NewGameDialog onClose={() => setCreating(false)} />}
     </div>

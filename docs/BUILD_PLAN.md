@@ -298,13 +298,47 @@ Done in code (`server/`, see README "API"):
 - Tests: `server/api.test.ts` runs against PGlite. The images and CLI were also checked
   against a local Postgres 18.
 
-Still to do in Phase 2:
-- **The client uses the API.** Replace `store.ts` with an API client: the Builder signs in and
-  loads and saves games on the server, and phones look up slugs, team codes and tags through
-  `/api` when the game isn't on the device. The "done when" below needs this.
-- Player commands through the engine on the server (overlaps Phase 4).
+**Live (2026-12-02):** compose updated through the Coolify API, `migrate` and `api` healthy,
+organiser added and the sample seeded. Note: GitHub didn't start the publish run for the
+PR #9 merge commit; it was started by hand (`gh workflow run publish-image.yml --ref main`).
+If a merge shows no run within a few minutes, do the same.
 
-**Turning it on in Coolify (once, after this merges and the images are published):**
+### Status (2026-12-02): phones play from the server
+
+Done in code (`server/play.ts`, `src/shared/api.ts`, `store.ts`, `GameRoutes.tsx`):
+- **Play endpoints** (README "API"): load a published game, poll for what's new since a
+  `seq` cursor, join (team code or solo; starter key checked), and send the phone's own player
+  events with a player token (SHA-256 stored). Events keep the phone's id, so a retry stores
+  them once. Phones may only send player kinds for their own team. Joins are limited per
+  address (300 per 15 minutes, since a wedding shares the venue Wi-Fi). Migration
+  `002_play_sync`.
+- **Phones:** a player link for a game that isn't on the phone loads it from the server
+  ("Loading the hunt…") and marks it as a server game. Joining goes through the server. The
+  phone's own events go to an outbox in `localStorage` and are sent at once, or when signal
+  returns; every 4 seconds (while the page is visible) the phone fetches what's new from
+  everyone else. The no-signal banner counts updates waiting to send. A newer published
+  version replaces the phone's copy of the hunt.
+- **Fresh phones:** a phone's first visit still makes a local Sedgeford sample for the Builder.
+  It's now marked as one, and a player link prefers the server's copy (the local one moves
+  aside to `sedgeford-2`). Phones that played a local sample before this keep it: clear the
+  site's data, or delete it in Builder → Games, to switch to the server's.
+- **"Which hunt?"** and old `/t/<CODE>` links fall back to `/api/lookup` and `/api/tags`.
+- **Without the API** (offline on first visit, or `npm run dev` with no `dev:api`), the
+  sample is made locally as before. Any other unknown link says it can't find the hunt, or
+  that there's no signal.
+- Checked with a local Postgres and four fresh browser profiles. Two phones joined one team
+  (by link, and by typing the team code at `/play/join`) and each saw the other's progress. A
+  tag tapped on a fresh phone opened that game's Join screen and then the stop. An old
+  `/t/DRW-03` link found its game. Events recorded offline were sent when the phone came back
+  online.
+
+Still to do in Phase 2:
+- **Engine on the server:** player commands checked by the server rather than trusted from
+  the phone (overlaps Phase 4, which also takes answers out of what the phone loads).
+- The Builder and Games Master on the server are Phases 3 and 5. Until then, the Games
+  Master's console shows only its own device's games, so server players don't appear there.
+
+**Turning it on in Coolify (done 2026-12-02; for reference):**
 1. Service `cluehunt` → edit the compose file: paste the new `compose.production.yaml`. Keep
    the domain on `web` only; `api` and `migrate` get none. `DATABASE_URL` is already set.
    `CLUEHUNT_PUBLIC_URL` defaults to `https://hunt.shortcentral.com`.

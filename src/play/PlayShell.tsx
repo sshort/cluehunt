@@ -5,7 +5,7 @@ import { InstallButton } from '../components/InstallButton';
 import { featuresOf } from '../shared/features';
 import { useInstall } from '../shared/install';
 import { useOnline } from '../shared/offline';
-import { teamState, useDB, useMe, useNow } from '../shared/store';
+import { teamState, useDB, useMe, useNow, usePendingSync } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import type { HuntEvent } from '../shared/types';
 
@@ -28,6 +28,7 @@ function InstallBanner() {
 
 export function Phone({ children, banner }: { children: ReactNode; banner?: ReactNode }) {
   const online = useOnline();
+  const pending = usePendingSync();
   return (
     <div className="phone">
       <div className="phone-inner">
@@ -35,6 +36,7 @@ export function Phone({ children, banner }: { children: ReactNode; banner?: Reac
         {!online && (
           <div className="mode-banner" role="status" style={{ background: '#E8E3D6', color: 'var(--body)', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>
             No signal. Scans, puzzles and hints keep working on this phone and catch up when you’re back in signal.
+            {pending > 0 && ` ${pending} ${pending === 1 ? 'update' : 'updates'} saved here, waiting to send.`}
           </div>
         )}
         {children}

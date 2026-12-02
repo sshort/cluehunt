@@ -20,7 +20,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 
 | Route | Screen (design file) |
 |---|---|
-| `/g/:slug/join` | Join: starter key or Starter QR, name, solo/team (`Main`). The link behind the QR on invitations and team cards |
+| `/g/:slug/join` | Join: starter key or Starter QR, name, solo/team (`Main`). The link behind the QR on invitations and team cards. A phone without the game loads it from the hunt server (published games), joins there, and syncs its team's progress with every other phone |
 | `/g/:slug/play/clue` | Current stop, answer, tiered hints, digits (`Clue`) |
 | `/g/:slug/play/scan` | QR camera, NFC prompt, manual code (`Scan`) |
 | `/g/:slug/play/hot-cold` | Hot or cold meter (`Radar`) |
@@ -30,7 +30,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/g/:slug/play/challenge` | Current stop's challenge after scanning in the app (`Challenge`) |
 | `/play/join` | "Which hunt?": a game link (typed or scanned) or a team code / starter key sends the guest to that game's join page |
 | `/play`, `/play/:screen` | The game this phone last joined, else "Which hunt?" |
-| `/t/:code` | Links printed before game URLs: redirects to the game with that code (the last joined, the only one, or the sample) |
+| `/t/:code` | Links printed before game URLs: redirects to the game with that code (the last joined, the only one on this phone, else the server's lookup) |
 | `/build`, `/build/:section` | Builder: game switcher and **New game** (blank, copy or sample); stops editor + Features (which triggers, including Photo stops, mini-games and mechanics this game uses), Phases (time-based activation), Hints & scoring, Teams, Messages (the Games Master's ready-made messages), Venue map, Settings, Games (`Builder`) |
 | `/build/playtest` | Tabletop playtest (`Playtest`) |
 | `/build/setup` | Setup plan (`SetupPlan`) |
@@ -64,7 +64,7 @@ The player app isn't offered on iPhone/iPad: a home-screen app keeps its own sto
 
 ## Deploy
 
-Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify stop and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. A second image, `ghcr.io/sshort/cluehunt-api`, runs the API (`migrate` then `api` in `compose.production.yaml`) on the `cluehunt` database; Caddy proxies `/api/*` to it. The player and Builder screens don't call it yet (Phase 2, next step). Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1, and Phase 2 for turning the API on in Coolify.
+Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify stop and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. A second image, `ghcr.io/sshort/cluehunt-api`, runs the API (`migrate` then `api` in `compose.production.yaml`) on the `cluehunt` database; Caddy proxies `/api/*` to it. Player links (`/g/<slug>/…`, "Which hunt?", old `/t/` links) use it; the Builder and Games Master don't yet (Phases 3 and 5). Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1, and Phase 2 for turning the API on in Coolify.
 
 ## API
 
@@ -85,6 +85,10 @@ npm run dev:api                                            # :3000; `npm run dev
 | `GET /api/games/:slug` | A published game's title, venue and version (no stops or answers) |
 | `POST /api/lookup {code}` | Team code or starter key → `{slug, teamCode \| starterKey}` |
 | `GET /api/tags/:code` | Old `/t/<CODE>` link → `{slug}` when exactly one published game has that code |
+| `GET /api/play/:slug` | What a phone needs to play: the latest published hunt, live teams, players and events, and a `cursor` |
+| `GET /api/play/:slug/events?after=<cursor>` | What's new since the cursor (events, plus teams, players and the published version) |
+| `POST /api/play/:slug/join {name, mode, teamCode?, starterKey?}` | Join a team by its code, or solo on a new team → player, team and a player token |
+| `POST /api/play/:slug/events {events}` | The phone's own player events (`Authorization: Bearer <token>`), stored once per event id |
 | `POST /api/auth/login`, `/logout`, `GET /api/auth/me` | Organiser sign-in (HttpOnly session cookie) |
 | `GET/POST /api/organiser/games` | My games with my role; create a game (title, optional slug and hunt) |
 | `GET /api/organiser/games/:slug` | Draft and published versions |
@@ -105,7 +109,9 @@ src/shared/io.ts       Builder import/export: hunt file (JSON, validated on impo
 src/shared/hotcold.ts  Distance bands, haversine, GPS smoothing, Web Audio clicks
 src/shared/seed.ts     Sedgeford hunt (12 stops) + sample live teams and a finished dry run
 src/shared/slug.ts     Game slugs and URLs (/g/<slug>/join, /play/…, /t/<CODE>), link parsing
-src/shared/store.ts    Local stand-in for the API: localStorage + cross-tab sync; games by slug
+src/shared/store.ts    Games on this device (localStorage + cross-tab sync), by slug; server games
+                       sync their events with the API (outbox + polling)
+src/shared/api.ts      The phone's calls to the play API
 src/play|build|gm|tools  Screens
 src/components         Scanner (BarcodeDetector → jsQR fallback), styled QR, site-plan map
 ```
@@ -139,7 +145,7 @@ The hints, which digits go where, the bartender password and the GPS targets are
 
 ## Not in this model yet
 
-- The real API, Postgres, auth and the offline outbox (the service worker is here; events don't sync between phones yet). Answers currently live in the client bundle.
+- The Builder and Games Master on the server (they still work on this device's games), and the engine checking play on the server: phones still check their own scans and answers, and answers are in the hunt the phone loads (Phase 4).
 - Media upload, the WebAR platform (AR links are placeholders), the Phase 1 prelude (Map Tour / Google Form), and the wet-weather route from the clue sheet.
 - An uploaded venue site-plan image (the map is a drawn SVG stand-in).
 - **Photo stops** (find a stop by scanning the correct photo): designed, not built. See `docs/BUILD_PLAN.md` → Feature backlog.
