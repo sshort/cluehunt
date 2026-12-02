@@ -3,9 +3,12 @@
 import * as C from './challenges';
 import { featuresOf } from './features';
 import { haversineM } from './hotcold';
-import type { Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team } from './types';
+import type { EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team } from './types';
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
+
+/** What a player's phone records (and may send to the server). The rest come from the Games Master. */
+export const PLAYER_EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help']);
 
 const MIN = 60_000;
 

@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   // `npm run dev:api` serves the API on :3000; in production Caddy proxies /api the same way.
-  server: { host: true, proxy: { '/api': 'http://localhost:3000' } },
-  preview: { proxy: { '/api': 'http://localhost:3000' } },
+  // Keep the browser's Host (as Caddy does), so the API's same-origin check passes.
+  server: { host: true, proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: false } } },
+  preview: { proxy: { '/api': { target: 'http://localhost:3000', changeOrigin: false } } },
 });

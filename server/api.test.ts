@@ -180,6 +180,63 @@ describe('organiser games', () => {
   });
 });
 
+describe('play', () => {
+  const sample = seedDB();
+  it('a phone loads the published hunt and the live session', async () => {
+    const r = await call('GET', '/play/sedgeford');
+    expect(r.status).toBe(200);
+    expect(r.json.hunt.stops.length).toBe(sample.versions.at(-1)!.hunt.stops.length);
+    expect(r.json.teams.length).toBe(sample.teams.filter((t) => t.session === 'live').length);
+    expect(r.json.events.length).toBe(sample.events.filter((e) => e.session === 'live').length);
+    expect(r.json.cursor).toBeGreaterThan(0);
+    expect(typeof r.json.events[0].t).toBe('number');
+    expect((await call('GET', '/play/garden-party')).status).toBe(404); // never published
+  });
+
+  it('two phones join the same team and see each other’s events', async () => {
+    const team = sample.teams.find((t) => !t.bot && t.session === 'live')!;
+    const before = (await call('GET', '/play/sedgeford')).json.cursor;
+    const a = await call('POST', '/play/sedgeford/join', { body: { name: 'Pat', mode: 'team', teamCode: team.code.toLowerCase(), starterKey: 'love' } });
+    expect(a.status).toBe(201);
+    expect(a.json.team.id).toBe(team.id);
+    const b = await call('POST', '/play/sedgeford/join', { body: { name: 'Sam', mode: 'team', teamCode: team.code, starterKey: 'LOVE' } });
+    expect(b.json.player.teamId).toBe(team.id);
+
+    const ev = { id: 'e_phone_a_1', t: Date.now(), kind: 'found', session: 'live', teamId: team.id, playerId: a.json.player.id, stopId: 's1' };
+    const send = (events: unknown[], token = a.json.token) => call('POST', '/play/sedgeford/events', { body: { events }, headers: { authorization: `Bearer ${token}` } });
+    expect((await send([ev])).json).toEqual({ stored: 1 });
+    expect((await send([ev])).json).toEqual({ stored: 0 }); // a retry stores it once
+
+    const seen = (await call('GET', `/play/sedgeford/events?after=${before}`)).json;
+    expect(seen.events.map((e: { kind: string }) => e.kind)).toEqual(['join', 'join', 'found']);
+    expect(seen.players.map((p: { name: string }) => p.name)).toEqual(expect.arrayContaining(['Pat', 'Sam']));
+    expect((await call('GET', `/play/sedgeford/events?after=${seen.cursor}`)).json.events).toEqual([]);
+  });
+
+  it('solo players get their own team; bad joins are refused', async () => {
+    const solo = await call('POST', '/play/sedgeford/join', { body: { name: 'Lone', mode: 'solo', starterKey: 'LOVE' } });
+    expect(solo.json.team).toMatchObject({ name: 'Lone', code: expect.stringMatching(/^SOLO-/), session: 'live' });
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'X', mode: 'solo', starterKey: 'NOPE' } })).status).toBe(400);
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: '', mode: 'solo', starterKey: 'LOVE' } })).status).toBe(400);
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'X', mode: 'team', teamCode: 'ZZZ-0', starterKey: 'LOVE' } })).status).toBe(400);
+    const bot = sample.teams.find((t) => t.bot)!;
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'X', mode: 'team', teamCode: bot.code, starterKey: 'LOVE' } })).status).toBe(400);
+  });
+
+  it('a phone may only record its own team’s player events', async () => {
+    const me = (await call('POST', '/play/sedgeford/join', { body: { name: 'Eve', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const base = { t: Date.now(), session: 'live', teamId: me.team.id, playerId: me.player.id };
+    const send = (events: unknown[], token: string | null = me.token) =>
+      call('POST', '/play/sedgeford/events', { body: { events }, headers: token ? { authorization: `Bearer ${token}` } : {} });
+    expect((await send([{ ...base, id: 'e_eve_1', kind: 'hint' }], null)).status).toBe(403);
+    expect((await send([{ ...base, id: 'e_eve_1', kind: 'hint' }], 'forged')).status).toBe(403);
+    expect((await send([{ ...base, id: 'e_eve_1', kind: 'gm_unlock' }])).status).toBe(400);
+    expect((await send([{ ...base, id: 'e_eve_1', kind: 'hint', teamId: sample.teams[0].id }])).status).toBe(400);
+    expect((await send([{ ...base, id: 'e_eve_1', kind: 'hint', data: { x: 'y'.repeat(5000) } }])).status).toBe(400);
+    expect((await send([{ ...base, id: 'e_eve_1', kind: 'hint' }])).json).toEqual({ stored: 1 });
+  });
+});
+
 describe('hunt validation', () => {
   it('the sample hunt passes through unchanged', () => {
     const h = seedHunt(0);

@@ -28,6 +28,7 @@ export function Join() {
   const [teamCode, setTeamCode] = useState(() => (params.get('team') ?? '').toUpperCase());
   const [error, setError] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [busy, setBusy] = useState(false);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
 
   const target = hunt.starterKey.toUpperCase();
@@ -50,10 +51,12 @@ export function Join() {
     }
   };
 
-  const begin = () => {
+  const begin = async () => {
     setError('');
     if (!keyOk) return setError(keyFull ? 'That starter key isn’t right. Check your Map Tour answers.' : 'Enter the 4-letter starter key from the Map Tour, or scan your Starter QR.');
-    const r = joinHunt({ name, mode, teamCode });
+    setBusy(true);
+    const r = await joinHunt({ name, mode, teamCode, starterKey: key.join('') });
+    setBusy(false);
     if (!r.ok) return setError(r.error);
     const pending = sessionStorage.getItem(pendingTagKey(L.slug));
     sessionStorage.removeItem(pendingTagKey(L.slug));
@@ -133,7 +136,7 @@ export function Join() {
 
         {error && <div className="err" role="alert">{error}</div>}
         <span className="small muted" style={{ marginTop: 'auto', lineHeight: 1.45, textAlign: 'center' }}>Join while you have signal or the venue Wi-Fi. The hunt is then saved on this phone, so tags and puzzles still open in spots with no signal. Use this same browser for the whole hunt.</span>
-        <button className="btn big" onClick={begin}>Begin the hunt</button>
+        <button className="btn big" disabled={busy} onClick={begin}>{busy ? 'Joining…' : 'Begin the hunt'}</button>
         {offerInstall ? (
           <div className="col" style={{ alignItems: 'center', gap: 6 }}>
             <InstallButton className="ghost" label="Install the hunt app" />

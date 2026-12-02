@@ -117,6 +117,18 @@ create table game_state (
 );
 `,
   },
+  {
+    // Phones sync play: `seq` orders events as the server received them (the
+    // phones' "since" cursor); a player's token (SHA-256 only) lets that phone
+    // send events for its team.
+    id: '002_play_sync',
+    sql: `
+alter table events add column seq bigserial;
+create index events_game_seq on events (game_id, seq);
+alter table players add column token_hash text;
+create unique index players_token on players (token_hash);
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

@@ -5,6 +5,10 @@
 //   GET  /api/games/:slug                    a published game's public details
 //   POST /api/lookup        {code}           team code / starter key → game slug
 //   GET  /api/tags/:code                     old /t/<CODE> link → game slug
+//   GET  /api/play/:slug                     published hunt + live teams, players, events
+//   GET  /api/play/:slug/events?after=<seq>  what's new since a cursor
+//   POST /api/play/:slug/join {name,mode,teamCode?,starterKey?} → player + token
+//   POST /api/play/:slug/events {events}     a player's events (Authorization: Bearer <token>)
 //   POST /api/auth/login    {email,password} organiser sign-in (session cookie)
 //   POST /api/auth/logout
 //   GET  /api/auth/me
@@ -23,11 +27,14 @@ import { HTTPException } from 'hono/http-exception';
 import * as A from './auth';
 import type { Db } from './db';
 import * as G from './games';
+import * as P from './play';
 
 export interface AppOptions {
   /** Public origin (https://hunt.shortcentral.com): cookies are Secure when it's HTTPS. */
   publicUrl?: string;
   limiter?: A.LoginLimiter;
+  /** Joins per address. Generous: a whole wedding may share the venue Wi-Fi. */
+  joinLimiter?: A.LoginLimiter;
 }
 
 type Env = { Variables: { organiser: A.Organiser } };
@@ -35,6 +42,9 @@ type Env = { Variables: { organiser: A.Organiser } };
 export function createApp(db: Db, opts: AppOptions = {}) {
   const app = new Hono<Env>().basePath('/api');
   const limiter = opts.limiter ?? new A.LoginLimiter();
+  const joinLimiter = opts.joinLimiter ?? new A.LoginLimiter(300);
+  // Cloudflare sets CF-Connecting-IP; the first X-Forwarded-For entry is whatever the client sent.
+  const clientIp = (c: Context) => c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',').pop()?.trim() || 'local';
   const secure = (opts.publicUrl ?? '').startsWith('https://');
 
   app.onError((err, c) => {
@@ -103,14 +113,36 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return slug ? c.json({ slug }) : c.json({ error: 'We can’t tell which hunt that tag belongs to.' }, 404);
   });
 
+  /* ---------------- play ---------------- */
+
+  app.get('/play/:slug', async (c) => c.json(await P.playSnapshot(db, c.req.param('slug'))));
+
+  app.get('/play/:slug/events', async (c) => {
+    const after = Number(c.req.query('after') ?? 0);
+    return c.json(await P.playSync(db, c.req.param('slug'), Number.isSafeInteger(after) && after > 0 ? after : 0));
+  });
+
+  app.post('/play/:slug/join', async (c) => {
+    const keys = [`join:${clientIp(c)}`];
+    if (joinLimiter.blocked(keys)) return c.json({ error: 'Too many people have joined from this connection. Wait a few minutes and try again.' }, 429);
+    const b = await body(c);
+    const out = await db.tx((q) => P.join(q, c.req.param('slug'), b));
+    joinLimiter.fail(keys); // counts joins, not failures
+    return c.json(out, 201);
+  });
+
+  app.post('/play/:slug/events', async (c) => {
+    const b = await body(c);
+    const token = c.req.header('authorization')?.match(/^Bearer (\S+)$/)?.[1];
+    return c.json(await db.tx((q) => P.recordEvents(q, c.req.param('slug'), token, b.events)));
+  });
+
   /* ---------------- organiser sign-in ---------------- */
 
   app.post('/auth/login', async (c) => {
     const b = await body(c);
     const email = text(b.email).trim().toLowerCase();
-    // Cloudflare sets CF-Connecting-IP; the first X-Forwarded-For entry is whatever the client sent.
-    const ip = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',').pop()?.trim() || 'local';
-    const keys = [`e:${email}`, `ip:${ip}`];
+    const keys = [`e:${email}`, `ip:${clientIp(c)}`];
     if (limiter.blocked(keys)) return c.json({ error: 'Too many attempts. Wait 15 minutes and try again.' }, 429);
     const o = await A.checkLogin(db, email, text(b.password));
     if (!o) {

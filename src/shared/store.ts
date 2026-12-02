@@ -1,7 +1,10 @@
-// Local stand-in for the API + Postgres. State lives in localStorage and syncs
-// between tabs (the "realtime" channel), so a Games Master tab sees player
-// tabs update live. Every mutation goes through the engine's commands.
+// Games on this device. State lives in localStorage and syncs between tabs
+// (the "realtime" channel), so a Games Master tab sees player tabs update live.
+// Every mutation goes through the engine's commands. A game loaded from the
+// hunt server to play (meta.server) also sends this phone's events to the API
+// and fetches everyone else's (see "syncing a server game").
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { api, ApiFailure, type PlaySnapshot, type PlaySync } from './api';
 import type { Proof } from './challenges';
 import * as E from './engine';
 import { seedDB } from './seed';
@@ -22,6 +25,7 @@ const LAST_PLAYED = 'cluehunt.lastGame.v1'; // id of the game this phone last jo
 const SCHEMA = 2; // bump when the seed changes shape: stored data is replaced with a fresh seed
 const gameKey = (id: string) => `cluehunt.game.${id}`;
 const meKey = (id: string) => `cluehunt.me.${id}`;
+const syncKey = (id: string) => `cluehunt.sync.${id}`;
 
 export interface GameIndex {
   active: string;
@@ -76,7 +80,7 @@ function loadIndex(): GameIndex {
   if (legacyMe) localStorage.setItem(meKey(id), legacyMe);
   localStorage.removeItem(LEGACY_KEY);
   localStorage.removeItem(LEGACY_ME);
-  const fresh: GameIndex = { active: id, games: [{ id, title: first.draft.title, slug: slugify(first.draft.title), createdAt: Date.now() }] };
+  const fresh: GameIndex = { active: id, games: [{ id, title: first.draft.title, slug: slugify(first.draft.title), createdAt: Date.now(), ...(legacy?.schema === SCHEMA ? {} : { sample: true }) }] };
   writeJson(INDEX, fresh);
   return fresh;
 }
@@ -180,20 +184,218 @@ export function followDeviceGame() {
 
 export const gameBySlug = (slug: string) => index.games.find((g) => g.slug === slug);
 
-/**
- * Open the game a player URL names, in this tab only. False if this device
- * doesn't have it. Until the server exists, only the Sedgeford sample can be
- * fetched by a phone that has never seen it (it's created on the spot).
- */
+/** Open the game a player URL names, in this tab only. False if this device doesn't have it. */
 export function openGameBySlug(slug: string): boolean {
-  let meta = gameBySlug(slug);
-  if (!meta && slug === SAMPLE_SLUG) meta = addGame(seedDB(), SAMPLE_SLUG, false);
+  const meta = gameBySlug(slug);
   if (!meta) return false;
   if (meta.id === tab.openId && tab.pinned) return true;
   open(meta.id, true);
   notify();
   return true;
 }
+
+/**
+ * Whether a player link should ask the server for this game first: it isn't
+ * on this device, or all this device has is a Sedgeford sample it made by
+ * itself and hasn't played (the server's copy is the one other phones share).
+ */
+export function wantsServerCopy(slug: string): boolean {
+  const meta = gameBySlug(slug);
+  return !meta || (!!meta.sample && !meta.server && !localStorage.getItem(meKey(meta.id)));
+}
+
+export type LoadResult = 'ok' | 'missing' | 'offline';
+
+/**
+ * Load a published game from the hunt server onto this phone, to play it. A
+ * Sedgeford sample this phone made by itself moves aside to a new link. With
+ * no server (offline, or a dev server without the API), the sample is made
+ * locally as before.
+ */
+export async function loadServerGame(slug: string): Promise<LoadResult> {
+  let snap: PlaySnapshot;
+  try {
+    snap = await api.snapshot(slug);
+  } catch (err) {
+    const result: LoadResult = err instanceof ApiFailure && err.status === 404 ? 'missing' : 'offline';
+    if (slug === SAMPLE_SLUG && !gameBySlug(slug)) {
+      addGame(seedDB(), SAMPLE_SLUG, false, { sample: true });
+      return 'ok';
+    }
+    return result;
+  }
+  const local = gameBySlug(slug);
+  if (local && !wantsServerCopy(slug)) return 'ok'; // another tab got here first
+  if (local) {
+    const taken = index.games.map((g) => g.slug);
+    saveIndex({ ...index, games: index.games.map((g) => (g.id === local.id ? { ...g, slug: uniqueSlug(slug, taken) } : g)) });
+  }
+  const meta = addGame(dbFromSnapshot(snap), snap.slug, false, { server: true });
+  writeJson(syncKey(meta.id), { cursor: snap.cursor, outbox: [] } satisfies SyncState);
+  notify();
+  return 'ok';
+}
+
+function dbFromSnapshot(snap: PlaySnapshot): DB {
+  const publishedAt = Date.parse(snap.publishedAt) || Date.now();
+  return {
+    schema: SCHEMA,
+    draft: snap.hunt,
+    draftSavedAt: publishedAt,
+    versions: [{ version: snap.version, publishedAt, hunt: snap.hunt }],
+    teams: snap.teams,
+    players: snap.players,
+    events: [...snap.events].sort((a, b) => a.t - b.t),
+    scheduled: [],
+    setup: [],
+    kit: [],
+    rehearsal: [],
+    rehearsalNotes: [],
+  };
+}
+
+/* ---------------- syncing a server game ---------------- */
+
+/** Where this phone is up to with the server, and its events the server hasn't confirmed. */
+interface SyncState {
+  cursor: number;
+  outbox: string[];
+}
+
+const SYNC_MS = 4000;
+const syncState = (id: string): SyncState => readJson<SyncState>(syncKey(id)) ?? { cursor: 0, outbox: [] };
+const pendingSync = new Map<string, number>();
+
+/** Events from this phone still waiting to reach the server ("saved on this phone"). */
+export function usePendingSync(): number {
+  useDB();
+  const meta = openGame();
+  return meta.server ? syncState(meta.id).outbox.length : 0;
+}
+
+function queue(id: string, eventIds: string[]) {
+  const st = syncState(id);
+  writeJson(syncKey(id), { ...st, outbox: [...st.outbox, ...eventIds] });
+}
+
+/** Send this phone's waiting events, then fetch what's new. */
+async function syncOnce(id: string): Promise<void> {
+  if (pendingSync.has(id)) return;
+  pendingSync.set(id, Date.now());
+  try {
+    await sendOutbox(id);
+    await pull(id);
+  } catch (err) {
+    if (!(err instanceof ApiFailure && err.status === 0)) console.warn('Sync failed', err);
+  } finally {
+    pendingSync.delete(id);
+  }
+}
+
+async function sendOutbox(id: string) {
+  const meta = index.games.find((g) => g.id === id);
+  const st = syncState(id);
+  if (!meta || !st.outbox.length || id !== tab.openId) return;
+  const me = getMe();
+  const waiting = new Set(st.outbox);
+  const events = db.events.filter((e) => waiting.has(e.id));
+  let refused: string[] = [];
+  for (let i = 0; i < events.length; i += 200) {
+    const batch = events.slice(i, i + 200);
+    try {
+      if (!me?.token) throw new ApiFailure(403, 'not joined on the server');
+      await api.send(meta.slug, me.token, batch);
+    } catch (err) {
+      // Refused (not ours, or from before this phone joined again): drop them, or they'd block the rest.
+      if (err instanceof ApiFailure && err.status >= 400 && err.status < 500) {
+        console.warn('The hunt server refused these events', err.message, batch);
+        refused = [...refused, ...batch.map((e) => e.id)];
+        continue;
+      }
+      throw err;
+    }
+    const sent = new Set(batch.map((e) => e.id));
+    const now = syncState(id);
+    writeJson(syncKey(id), { ...now, outbox: now.outbox.filter((x) => !sent.has(x)) });
+  }
+  if (refused.length) {
+    const now = syncState(id);
+    writeJson(syncKey(id), { ...now, outbox: now.outbox.filter((x) => !refused.includes(x)) });
+  }
+  // Events that are no longer in the game (a reset) can't be sent.
+  const have = new Set(db.events.map((e) => e.id));
+  const now = syncState(id);
+  if (now.outbox.some((x) => !have.has(x))) writeJson(syncKey(id), { ...now, outbox: now.outbox.filter((x) => have.has(x)) });
+  notify();
+}
+
+async function pull(id: string) {
+  const meta = index.games.find((g) => g.id === id);
+  if (!meta) return;
+  let after = syncState(id).cursor;
+  for (let page = 0; page < 20; page++) {
+    const r = await api.events(meta.slug, after);
+    if (id !== tab.openId) return;
+    if (r.version > (db.versions[db.versions.length - 1]?.version ?? 0)) await refreshHunt(id, meta.slug);
+    merge(r);
+    after = r.cursor;
+    writeJson(syncKey(id), { ...syncState(id), cursor: after });
+    if (!r.more) break;
+  }
+}
+
+/** A newer published version: play moves on to it. */
+async function refreshHunt(id: string, slug: string) {
+  const snap = await api.snapshot(slug);
+  if (id !== tab.openId) return;
+  const publishedAt = Date.parse(snap.publishedAt) || Date.now();
+  update((d) => {
+    d.draft = snap.hunt;
+    d.draftSavedAt = publishedAt;
+    d.versions = [{ version: snap.version, publishedAt, hunt: snap.hunt }];
+  });
+}
+
+function merge(r: PlaySync) {
+  const haveEvents = new Set(db.events.map((e) => e.id));
+  const newEvents = r.events.filter((e) => !haveEvents.has(e.id));
+  const teamsChanged = r.teams.some((t) => JSON.stringify(t) !== JSON.stringify(db.teams.find((x) => x.id === t.id)));
+  const playersChanged = r.players.some((p) => JSON.stringify(p) !== JSON.stringify(db.players.find((x) => x.id === p.id)));
+  if (!newEvents.length && !teamsChanged && !playersChanged) return;
+  update((d) => {
+    const upsert = <T extends { id: string }>(mine: T[], theirs: T[]) => [...mine.filter((x) => !theirs.some((y) => y.id === x.id)), ...theirs];
+    d.teams = upsert(d.teams, r.teams);
+    d.players = upsert(d.players, r.players);
+    if (newEvents.length) d.events = [...d.events, ...newEvents].sort((a, b) => a.t - b.t);
+  });
+}
+
+/**
+ * Keep this tab's server game in step with the server while the page is open:
+ * send this phone's events at once, and fetch everyone else's every few
+ * seconds. Returns a stop function.
+ */
+export function startSync(id: string): () => void {
+  const meta = index.games.find((g) => g.id === id);
+  if (!meta?.server) return () => {};
+  const tick = () => {
+    if (document.visibilityState === 'visible') void syncOnce(id);
+  };
+  tick();
+  const timer = setInterval(tick, SYNC_MS);
+  window.addEventListener('online', tick);
+  document.addEventListener('visibilitychange', tick);
+  kick = tick;
+  return () => {
+    clearInterval(timer);
+    window.removeEventListener('online', tick);
+    document.removeEventListener('visibilitychange', tick);
+    if (kick === tick) kick = () => {};
+  };
+}
+
+/** Sync now (after this phone records something). */
+let kick: () => void = () => {};
 
 /** Whether a slug is free for game `id` (null), or why not. */
 export function slugProblem(slug: string, id?: string): string | null {
@@ -216,8 +418,8 @@ export function setGameSlug(id: string, slug: string): string | null {
   return null;
 }
 
-function addGame(g: DB, slug: string, makeActive: boolean): GameMeta {
-  const meta: GameMeta = { id: newGameId(), title: g.draft.title, slug: slugProblem(slug) ? suggestSlug(slug) : slug, createdAt: Date.now() };
+function addGame(g: DB, slug: string, makeActive: boolean, flags: Pick<GameMeta, 'server' | 'sample'> = {}): GameMeta {
+  const meta: GameMeta = { id: newGameId(), title: g.draft.title, slug: slugProblem(slug) ? suggestSlug(slug) : slug, createdAt: Date.now(), ...flags };
   writeJson(gameKey(meta.id), g);
   saveIndex({ active: makeActive ? meta.id : index.active, games: [...index.games, meta] });
   return meta;
@@ -248,6 +450,7 @@ export function deleteGame(id: string): boolean {
   const games = index.games.filter((g) => g.id !== id);
   localStorage.removeItem(gameKey(id));
   localStorage.removeItem(meKey(id));
+  localStorage.removeItem(syncKey(id));
   if (localStorage.getItem(LAST_PLAYED) === id) localStorage.removeItem(LAST_PLAYED);
   const active = index.active === id ? games[0].id : index.active;
   saveIndex({ active, games });
@@ -346,14 +549,28 @@ export function resetDemo() {
   commit(seedDB());
 }
 
-export const uid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+/** Unique enough across phones: ids from several phones meet on the server. */
+export const uid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 
 function append(session: SessionKind, evs: E.NewEvent[]) {
   if (!evs.length) return;
+  const added: HuntEvent[] = [];
   update((d) => {
     let t = Date.now();
-    for (const e of evs) d.events.push({ ...e, id: uid('e'), t: t++, session });
+    for (const e of evs) {
+      const ev: HuntEvent = { ...e, id: uid('e'), t: t++, session };
+      d.events.push(ev);
+      added.push(ev);
+    }
   });
+  // On a server game, this phone's own events go to the server (and wait here without signal).
+  if (openGame().server) {
+    const mine = added.filter((e) => E.PLAYER_EVENT_KINDS.has(e.kind) && e.playerId && e.playerId === getMe()?.playerId);
+    if (mine.length) {
+      queue(tab.openId, mine.map((e) => e.id));
+      kick();
+    }
+  }
 }
 
 function flushScheduled() {
@@ -404,6 +621,8 @@ export function publish() {
 export interface Me {
   playerId: string;
   teamId: string;
+  /** For a server game: sent with this phone's events. */
+  token?: string;
 }
 
 export function getMe(): Me | null {
@@ -433,7 +652,29 @@ export function useMe() {
   return player && team ? { player, team } : null;
 }
 
-export function joinHunt(opts: { name: string; mode: 'solo' | 'team'; teamCode?: string }): { ok: true } | { ok: false; error: string } {
+export type JoinResult = { ok: true } | { ok: false; error: string };
+
+/** Join the open game: through the server for a server game, else on this device. */
+export async function joinHunt(opts: { name: string; mode: 'solo' | 'team'; teamCode?: string; starterKey?: string }): Promise<JoinResult> {
+  if (!openGame().server) return joinLocal(opts);
+  if (!opts.name.trim()) return { ok: false, error: 'Add your name so the Games Master knows who you are.' };
+  const id = tab.openId;
+  const slug = openGame().slug;
+  try {
+    const r = await api.join(slug, { name: opts.name.trim(), mode: opts.mode, teamCode: opts.teamCode, starterKey: opts.starterKey });
+    if (tab.openId !== id) return { ok: false, error: 'You switched hunts while joining. Try again.' };
+    merge({ version: 0, cursor: 0, more: false, events: [r.event], teams: [r.team], players: [r.player] });
+    setMe({ playerId: r.player.id, teamId: r.team.id, token: r.token });
+    localStorage.setItem(LAST_PLAYED, id);
+    kick();
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof ApiFailure && err.status === 0) return { ok: false, error: 'No signal right now. Join where you have signal or the venue Wi-Fi; after that the hunt works in dead spots too.' };
+    return { ok: false, error: err instanceof Error ? err.message : 'Couldn’t join. Try again.' };
+  }
+}
+
+function joinLocal(opts: { name: string; mode: 'solo' | 'team'; teamCode?: string }): JoinResult {
   const name = opts.name.trim();
   if (!name) return { ok: false, error: 'Add your name so the Games Master knows who you are.' };
   let team: Team | undefined;
