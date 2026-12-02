@@ -1,0 +1,103 @@
+name: GHCR image retention
+
+on:
+  workflow_run:
+    workflows: ["Publish production image"]
+    types: [completed]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ghcr-image-retention
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Prune old GHCR image versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_OWNER: ${{ github.repository_owner }}
+          RETAIN_SHA_VERSIONS: "10"
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          {
+            echo "## GHCR image retention"
+            echo
+            echo "| Package | Total versions | SHA-tagged | Retained SHA | Production | Untagged | Other tagged | Deleted |"
+            echo "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for package in cluehunt-web; do
+            echo "Inspecting ${package}"
+
+            # gh api emits one JSON array per page. Slurp and combine them before
+            # applying retention so the newest N versions are retained globally,
+            # rather than once for every 100-version page.
+            versions_json="$(
+              gh api --paginate "/users/${PACKAGE_OWNER}/packages/container/${package}/versions?per_page=100" \
+                | jq -s 'add // []'
+            )"
+
+            # Keep moving environment tags and the newest N SHA-tagged versions.
+            # Delete only images whose tags are all SHA tags. Untagged versions
+            # may be manifests or provenance attestations for retained images.
+            retention="$(jq --argjson retain "$RETAIN_SHA_VERSIONS" '
+              def tags: (.metadata.container.tags // []);
+              def sha_only:
+                ((tags | length) > 0)
+                and all(tags[]; test("^sha-[0-9a-f]{40}$"));
+
+              ([.[] | select(sha_only)] | sort_by(.created_at) | reverse) as $sha_versions
+              | {
+                  total: length,
+                  sha_tagged: ($sha_versions | length),
+                  retained_sha: ([$sha_versions[:$retain][]] | length),
+                  production: ([.[] | select((tags | index("production")) != null)] | length),
+                  untagged: ([.[] | select((tags | length) == 0)] | length),
+                  other_tagged: ([
+                    .[]
+                    | select((tags | length) > 0)
+                    | select(sha_only | not)
+                    | select((tags | index("production")) == null)
+                  ] | length),
+                  delete_ids: [$sha_versions[$retain:][] | .id]
+                }
+            ' <<< "$versions_json")"
+
+            delete_ids="$(jq -c '.delete_ids' <<< "$retention")"
+            delete_count="$(jq '.delete_ids | length' <<< "$retention")"
+
+            jq -r --arg package "$package" '
+              "Found \(.total) \($package) versions: "
+              + "\(.sha_tagged) SHA-tagged (retaining \(.retained_sha)), "
+              + "\(.production) production, \(.untagged) untagged, "
+              + "\(.other_tagged) other tagged; "
+              + "deleting \(.delete_ids | length)."
+            ' <<< "$retention"
+
+            if [ "$delete_count" -eq 0 ]; then
+              echo "No old ${package} images to delete."
+            else
+              while IFS= read -r version_id; do
+                [ -n "$version_id" ] || continue
+                echo "Deleting ${package} version ${version_id}"
+                gh api --method DELETE "/user/packages/container/${package}/versions/${version_id}"
+              done < <(jq -r '.[]' <<< "$delete_ids")
+            fi
+
+            jq -r --arg package "$package" '
+              "| `\($package)` | \(.total) | \(.sha_tagged) | \(.retained_sha) | \(.production) | "
+              + "\(.untagged) | \(.other_tagged) | \(.delete_ids | length) |"
+            ' <<< "$retention" >> "$GITHUB_STEP_SUMMARY"
+          done
