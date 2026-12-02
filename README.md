@@ -2,7 +2,20 @@
 
 Working model of the wedding-venue treasure hunt from `treasure-hunt-design/` (designs + `HANDOFF.md`), seeded with the **Sedgeford Hall Estate** clues from `sedgeford_hunt.md`.
 
-One TypeScript web app (React + Vite), with the routes from the handoff's tech stack:
+One TypeScript web app (React + Vite) implements the routes from the handoff's tech stack.
+
+## Open the live apps
+
+| App | URL |
+|---|---|
+| Home and screen index | https://hunt.shortcentral.com/ |
+| Player (start here to join) | https://hunt.shortcentral.com/play/join |
+| Builder | https://hunt.shortcentral.com/build |
+| Games Master | https://hunt.shortcentral.com/gm |
+
+The apps share one website. Open the relevant URL in a browser; the Player, Builder and Games Master pages also offer installation where supported. See [Install as apps](#install-as-apps) for device details.
+
+## Routes
 
 | Route | Screen (design file) |
 |---|---|
