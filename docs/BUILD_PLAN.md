@@ -234,6 +234,38 @@ on an iPhone and an Android phone at the venue.
 Goal: one shared backend (HANDOFF "Architecture"): Postgres + a TypeScript API, with the
 engine running on the server.
 
+### 2.0 How a phone knows which game it's in (do first)
+
+Today every game lives in one browser (`localStorage`), and the player app plays whichever
+game is open there. A guest's own phone has no game saved, so on first visit it creates the
+Sedgeford sample and joins that. Nothing in the links names a game (`/play/join`,
+`/t/<CODE>`). Settle game addressing before anything is printed, because the QR codes and
+NFC tags carry these URLs.
+
+- **Every game gets an id and a short, unique slug** (e.g. `sedgeford`), chosen in the
+  Builder (Settings, or New game) and checked for uniqueness by the API. The slug stays put
+  once the game is published or anything is printed; renaming the title doesn't change it.
+- **The game is in every player URL:**
+  - `/g/<slug>/join` to join; this is the link behind the QR code on invitations and team
+    cards
+  - `/g/<slug>/play/…` for the player screens
+  - `/g/<slug>/t/<CODE>` behind each printed QR code and NFC tag
+- **The phone remembers the game it joined** (and its player id) per game. Plain `/play`
+  goes to the game this phone last joined. With no game remembered, it asks for the game
+  link or a team code.
+- **Stop codes only need to be unique within their game.** The slug in the tag URL picks the
+  game, so a guest who taps a tag before joining lands in the right game's Join screen and
+  then on that stop.
+- **A fallback for typing:** a team code or starter key also identifies its game on the
+  server, so a guest typing one at `/play/join` is sent to `/g/<slug>/join`.
+- **The Builder prints the game URLs:** the QR designer, tag sheet, NFC writer and setup plan
+  all use `/g/<slug>/…`.
+- **Organiser apps:** the Builder and Games Master choose a game from the organiser's games
+  on the server (`/build/<slug>/…`, `/gm/<slug>`). This replaces this device's game list
+  (Builder → Games).
+- **Existing links:** keep `/t/<CODE>` working as a redirect while there's only one
+  published game, for anything printed during the prototype.
+
 ### 2.1 Infrastructure (same server, same compose file)
 - **Postgres:** database `cluehunt`, login `cluehunt` and schema `cluehunt` on the shared
   PostgreSQL 18 server Selecta uses (container `shared-postgres-o11i79grjalfk9232ae56ng1` on
@@ -269,8 +301,12 @@ engine running on the server.
 - Replace `store.ts` with an API client exposing the same interface, so screens change little.
 - Seed command that loads the Sedgeford hunt (`seed.ts`) into a dev database.
 
-**Done when:** the API runs next to `web` in Coolify, migrations apply on deploy, an organiser
-can log in, and engine tests pass against the server.
+**Done when:**
+- the API runs next to `web` in Coolify, and migrations apply on deploy
+- an organiser can log in
+- engine tests pass against the server
+- two phones that have never seen the site join the same game from its `/g/<slug>/join`
+  link, and tapping a `/g/<slug>/t/<CODE>` tag on a fresh phone opens that game's stop
 
 ---
 
