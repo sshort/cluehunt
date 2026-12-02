@@ -1,3 +1,4 @@
+import { InstallButton } from '../components/InstallButton';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SiteMap, type MapDot } from '../components/SiteMap';
@@ -52,6 +53,7 @@ export function GamesMaster() {
         </span>
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
           <label className="row small" style={{ color: '#C9D0CB', marginRight: 6 }}><input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} />Simulate sample teams</label>
+          <InstallButton className="ghost dark" />
           <Link to="/gm/dry-run" className="ghost dark">Test mode</Link>
           {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)}>Start wave {nextWave}</button>}
           {!session.ended && <button className="ghost dark" onClick={() => (session.paused ? gm.resume() : gm.pause())}>{session.paused ? 'Resume all' : 'Pause all'}</button>}

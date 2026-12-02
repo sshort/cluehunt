@@ -1,3 +1,4 @@
+import { InstallButton } from '../components/InstallButton';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { downloadText, Qr, qrSvg, tagUrl } from '../components/Qr';
@@ -48,6 +49,7 @@ export function BuildHeader() {
           <button className="ghost" onClick={files.pick} title="Load a hunt file into the draft">Import</button>
           <button className="ghost" onClick={() => files.exportJson()} title="Download the draft, setup plan and kit list as a hunt file">Export</button>
           <Link to="/build/playtest" className="ghost">Playtest</Link>
+          <InstallButton />
           <button className="primary-sm" onClick={doPublish} disabled={!dirty} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>
         </div>
       </div>

@@ -187,9 +187,16 @@ Default the health URL to `https://hunt.shortcentral.com/healthz`.
 - `curl -I https://hunt.shortcentral.com/t/KIT-01` → 200 (SPA fallback, not 404)
 - `curl -I https://hunt.shortcentral.com/sw.js` → 200, `no-cache`, JavaScript
 - `curl -I https://hunt.shortcentral.com/__ping` → 204, `no-store`
+- `curl -I https://hunt.shortcentral.com/play.webmanifest` → 200, `application/manifest+json`
+  (also `/build.webmanifest`, `/gm.webmanifest`); Chrome DevTools → Application → Manifest
+  shows no installability errors on `/play/join`, `/build` and `/gm`
 - `curl -I https://hunt.shortcentral.com/assets/<file>.js` → `immutable`
 - On a real phone: camera QR scan works (needs HTTPS); GPS prompt on the route walk or hot
   or cold; the home page loads.
+- Install: on Android the Player app installs from the Join page's **Install the hunt app**
+  button (Chrome's install dialog), and tapping an NFC tag then opens the installed app. On
+  an iPhone the Join page shows no install button (players use Safari). Builder and Games
+  Master install from their header buttons (Share → Add to Home Screen on iPad).
 - Offline: open the site, enable airplane mode, then open `/t/LNK-05` from history or a tag.
   It should load from the cache and the hold-button puzzle should work.
 - Selecta still healthy; check memory on the server (`docker stats`).

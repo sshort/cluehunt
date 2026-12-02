@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
+import { InstallButton } from '../components/InstallButton';
 import { Scanner } from '../components/Scanner';
+import { useOffersInstall } from '../shared/install';
 import { joinHunt, leave, liveHunt, useDB, useMe } from '../shared/store';
 import { Phone } from './PlayShell';
 
 export function Join() {
+  const offerInstall = useOffersInstall('play');
   const db = useDB();
   const hunt = liveHunt(db);
   const me = useMe();
@@ -120,7 +123,14 @@ export function Join() {
         {error && <div className="err" role="alert">{error}</div>}
         <span className="small muted" style={{ marginTop: 'auto', lineHeight: 1.45, textAlign: 'center' }}>Join while you have signal or the venue Wi-Fi. The hunt is then saved on this phone, so tags and puzzles still open in spots with no signal. Use this same browser for the whole hunt.</span>
         <button className="btn big" onClick={begin}>Begin the hunt</button>
-        <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>Nothing to install. Tap tags and scan codes with this page open.</div>
+        {offerInstall ? (
+          <div className="col" style={{ alignItems: 'center', gap: 6 }}>
+            <InstallButton className="ghost" label="Install the hunt app" />
+            <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>Optional. Install first, then join in the app: it opens full screen from your home screen. Or just play in this browser.</div>
+          </div>
+        ) : (
+          <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>Nothing to install. Tap tags and scan codes with this page open.</div>
+        )}
       </div>
     </Phone>
   );

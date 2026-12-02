@@ -1,4 +1,5 @@
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Builder } from './build/Builder';
 import { Playtest } from './build/Playtest';
 import { RouteWalk } from './build/RouteWalk';
@@ -12,6 +13,8 @@ import { HotCold } from './play/HotCold';
 import { Join } from './play/Join';
 import { Ranks } from './play/Ranks';
 import { Scan, TagLanding } from './play/Scan';
+import { InstallButton } from './components/InstallButton';
+import { appFor, setApp } from './shared/install';
 import { liveHunt, resetDemo, useDB } from './shared/store';
 import { Rehearsal } from './tools/Rehearsal';
 import { SetupWalk } from './tools/SetupWalk';
@@ -19,6 +22,7 @@ import { SetupWalk } from './tools/SetupWalk';
 export function App() {
   return (
     <BrowserRouter>
+      <AppManifest />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/play" element={<Navigate to="/play/clue" replace />} />
@@ -43,6 +47,13 @@ export function App() {
       </Routes>
     </BrowserRouter>
   );
+}
+
+/** Keep the page's manifest in step with the app the route belongs to, so Install installs that app. */
+function AppManifest() {
+  const { pathname } = useLocation();
+  useEffect(() => setApp(appFor(pathname)), [pathname]);
+  return null;
 }
 
 const SCREENS: [string, [string, string, string][]][] = [
@@ -98,6 +109,16 @@ function Home() {
           </section>
         ))}
       </div>
+      <section className="card r16">
+        <div className="spread wrap">
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Install as apps</h2>
+          <InstallButton label="Install the player app" />
+        </div>
+        <p className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
+          Each part installs as its own app with its own icon. Open it and use its <b>Install app</b> button: <Link to="/play/join">Player</Link> (guests’ phones; tag and QR links open in it),{' '}
+          <Link to="/build">Builder</Link> (organiser’s computer) and <Link to="/gm">Games Master</Link> (laptop or tablet on the day). iPhone and iPad players aren’t offered the player app (tags open in Safari, which has separate storage), so they play in Safari; Builder and Games Master install there via Share → Add to Home Screen.
+        </p>
+      </section>
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Try it</h2>
         <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, fontSize: 14 }}>

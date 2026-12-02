@@ -1,7 +1,7 @@
 # Treasure Hunt App: Design Handoff
 
 UI designs for a wedding-venue treasure hunt: participant PWA, Builder (authoring), Games Master (live ops), plus testing and setup tools.
-Use alongside `Treasure_Hunt_Master.md` (the original plan).
+Use alongside `../Treasure_Hunt_Master.md` (the original plan).
 
 ## About the design files (`designs/*.dc.html`)
 - They're **visual references, not production code.** Each file is one screen: layout, copy, colours, spacing and sample data.
@@ -60,7 +60,7 @@ Use alongside `Treasure_Hunt_Master.md` (the original plan).
 - **Offline:** the PWA caches the current clue and queues submissions until it's back online. Manual codes go through the same validation as scans. See "Poor signal" below.
 - **Poor signal (links and mini-games):**
   - *Links:* every page, including `/t/<CODE>`, is the same app shell. A service worker caches it the first time a guest opens the hunt with signal, so a QR or NFC link later opens from the phone in a dead spot. Page loads try the network for 2.5 s at most and then use the cached copy (a weak connection is worse than none). The hard limit: a guest who has never opened the site and scans in a dead spot gets the browser's offline error, so **everyone joins at the reception on the venue Wi-Fi**, and every tag has a printed code to type later.
-  - *Browser:* iOS keeps Safari and home-screen apps in separate storage, and NFC links open in Safari. So players join and play in the browser, and the app doesn't ask them to "Add to Home Screen".
+  - *Browser:* iOS keeps Safari and home-screen apps in separate storage, and NFC links open in Safari. So iPhone/iPad players join and play in Safari, and the app doesn't offer them the player app. On Android (where tag links open the installed app) the player app can be installed from Join or a dismissible banner; Builder and Games Master can be installed on any device (see README "Install as apps").
   - *Mini-games:* generated from the stop code and run entirely on the phone. The result is a proof (the moves) that goes in the outbox. The phone checks it with the same code for instant feedback, and the server replays it on sync, so solving offline is safe.
   - *Outbox:* scans, challenge proofs, answers and hints are queued as events with a client id (idempotent) and the time on the phone, and sent when signal returns. Phase windows are checked on the phone's clock, and again on the server using the event time (with a small allowance for clock drift). The team sees "saved on this phone, syncing" until the server confirms. If teammates on two phones disagree (both solve offline), the earliest event wins.
   - *Answers offline:* answers aren't sent to the phone in plain text. To check them offline, the clue carries a salted hash of the normalised answer, which gives instant right/wrong feedback that the server confirms on sync. A single-digit answer can be guessed from its hash. For a wedding game that's acceptable; if not, queue the answer and show "will check when back in signal".

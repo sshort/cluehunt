@@ -149,3 +149,9 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .home-grid a.screen { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); text-decoration: none; color: var(--ink); font-size: 14px; }
 .home-grid a.screen:hover { color: var(--green); }
 .row.wrap > .lbl { flex: 1 1 200px; }
+
+/* Install app (PWA) */
+.install-dialog { border: 0; border-radius: 16px; padding: 20px; max-width: min(420px, calc(100vw - 32px)); background: var(--card); color: var(--ink); box-shadow: 0 16px 48px rgba(0,0,0,.25); }
+.install-dialog::backdrop { background: rgba(31,42,36,.45); }
+.install-banner { display: flex; align-items: center; gap: 10px; margin: 10px 12px 0; padding: 10px 12px; border-radius: 12px; background: var(--tint); font-size: 13px; line-height: 1.4; color: var(--body); }
+.install-banner .x { background: transparent; border: 0; color: var(--muted); font-size: 18px; line-height: 1; padding: 4px; }

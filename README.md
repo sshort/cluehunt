@@ -37,6 +37,12 @@ Camera QR scanning and GPS need a secure context: `localhost` works, but a phone
 
 Poor signal: production builds (`npm run build && npm run preview`) register `public/sw.js`, so once the hunt has been opened with signal, tag/QR links and puzzles open offline. The dev server skips it. To try it, open the preview, load a page, then turn on DevTools → Network → Offline and open `/t/LNK-05`.
 
+## Install as apps
+
+Each part installs as its own app (PWA) with its own icon: **Player** (`/play.webmanifest`, scope `/`, so tag and QR links open in it), **Builder** (`/build.webmanifest`, scope `/build`) and **Games Master** (`/gm.webmanifest`, scope `/gm`). `src/shared/install.ts` switches the page's manifest to match the route. The **Install app** button is on the Join page, the Builder and Games Master headers, and the home page. Player screens also show a dismissible banner. Chrome, Edge and Samsung Internet show their own install dialog. On iPhone/iPad, macOS Safari and Firefox, the button explains the menu steps instead (Share → Add to Home Screen, and so on). Installing needs HTTPS (or `localhost`). Icons are in `public/icons/` (SVG sources plus PNGs rendered with ImageMagick).
+
+The player app isn't offered on iPhone/iPad: a home-screen app keeps its own storage, separate from Safari, and tapping an NFC tag on an iPhone always opens Safari, so an installed player would land on tags un-joined. iPhone players play in Safari (as `HANDOFF.md` decided). On Android, tag links open in the installed app. Builder and Games Master are offered everywhere.
+
 ## How it's built
 
 ```

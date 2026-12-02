@@ -1,11 +1,28 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink } from 'react-router-dom';
 import { IconClue, IconMeter, IconRanks, IconScan } from '../components/Icons';
+import { InstallButton } from '../components/InstallButton';
+import { useInstall } from '../shared/install';
 import { useOnline } from '../shared/offline';
 import { teamState, useDB, useMe, useNow } from '../shared/store';
 import type { HuntEvent } from '../shared/types';
 
 const SEEN = 'cluehunt.seen.v1';
+const INSTALL_DISMISSED = 'cluehunt.installBanner.v1';
+
+/** Offer to install where the browser can do it in one tap (Chrome, Edge, Samsung). */
+function InstallBanner() {
+  const { state } = useInstall();
+  const [hidden, setHidden] = useState(() => localStorage.getItem(INSTALL_DISMISSED) === '1');
+  if (state !== 'prompt' || hidden) return null;
+  return (
+    <div className="install-banner">
+      <span className="grow">Install the hunt app for one-tap access and play in poor signal.</span>
+      <InstallButton className="mini" label="Install" />
+      <button className="x" aria-label="Not now" onClick={() => { localStorage.setItem(INSTALL_DISMISSED, '1'); setHidden(true); }}>×</button>
+    </div>
+  );
+}
 
 export function Phone({ children, banner }: { children: ReactNode; banner?: ReactNode }) {
   const online = useOnline();
@@ -73,6 +90,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
             <button onClick={dismiss}>OK</button>
           </div>
         )}
+        <InstallBanner />
         {children}
         {tabs && (
           <nav aria-label="Hunt" className="tabbar">
