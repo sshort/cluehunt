@@ -1,0 +1,134 @@
+// Which game a page belongs to (BUILD_PLAN 2.0). Player URLs name their game
+// (/g/<slug>/…); older links without one (/play/…, /t/<CODE>) are sent to the
+// right game, or to a screen that asks for the game link or a team code.
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { Link, Navigate, Outlet, useNavigate, useParams } from 'react-router-dom';
+import { IconQr } from '../components/Icons';
+import { Scanner } from '../components/Scanner';
+import { joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
+import { followDeviceGame, gameBySlug, gameForCode, gameForJoinCode, openGame, openGameBySlug, useGames, useLastPlayed, useTab } from '../shared/store';
+import { Phone } from './PlayShell';
+
+/** Links within the game this page belongs to. */
+export function useGameLinks() {
+  const { slug: param } = useParams();
+  const slug = param ?? openGame().slug;
+  return {
+    slug,
+    join: joinPath(slug),
+    play: (screen: PlayScreen) => playPath(slug, screen),
+    tag: (code: string) => tagPath(slug, code),
+  };
+}
+
+/** Layout for /g/:slug/…: opens that game in this tab before showing the page. */
+export function GameScope() {
+  const { slug = '' } = useParams();
+  const tab = useTab();
+  const games = useGames();
+  const [missing, setMissing] = useState(false);
+  useLayoutEffect(() => setMissing(!openGameBySlug(slug)), [slug, games]);
+  if (missing) return <GameNotFound slug={slug} />;
+  const meta = gameBySlug(slug);
+  return tab.pinned && meta?.id === tab.openId ? <Outlet /> : null;
+}
+
+/** Layout for pages whose URL names no game (home, Builder, Games Master): the device's open game. */
+export function DeviceScope() {
+  const tab = useTab();
+  const { active } = useGames();
+  useLayoutEffect(() => followDeviceGame(), [tab.pinned, active]);
+  return !tab.pinned && tab.openId === active ? <Outlet /> : null;
+}
+
+const SCREENS = new Set<string>(['clue', 'scan', 'challenge', 'hot-cold', 'ranks', 'finale']);
+
+/** /play and /play/<screen>: the game this phone last joined, or ask which game. */
+export function LegacyPlay() {
+  const { screen = 'clue' } = useParams();
+  const last = useLastPlayed();
+  if (!last) return <PickGame />;
+  return <Navigate to={playPath(last.slug, (SCREENS.has(screen) ? screen : 'clue') as PlayScreen)} replace />;
+}
+
+/** /t/<CODE>, printed before links named their game: find the game with that code. */
+export function LegacyTag() {
+  const { code = '' } = useParams();
+  const game = gameForCode(code);
+  if (!game) return <PickGame note={`We can’t tell which hunt tag ${code.toUpperCase()} belongs to. Open the link on your invitation or type your team code, then scan it again.`} />;
+  return <Navigate to={tagPath(game.slug, code)} replace />;
+}
+
+function GameNotFound({ slug }: { slug: string }) {
+  return (
+    <PickGame
+      note={
+        <>
+          The hunt <b>{slug}</b> isn’t on this phone. Until the shared server is running, a hunt can only be played on the device that made it (or that imported it in the Builder). Check the link, or try your team code.
+        </>
+      }
+    />
+  );
+}
+
+/** "Which hunt?": a game link (typed or scanned) or a team code / starter key. */
+export function PickGame({ note }: { note?: ReactNode }) {
+  const nav = useNavigate();
+  const last = useLastPlayed();
+  const { games } = useGames();
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [scanning, setScanning] = useState(false);
+
+  const go = (input: string) => {
+    setError('');
+    const link = parseGameLink(input);
+    if (link) return nav(link.code ? tagPath(link.slug, link.code) : joinPath(link.slug));
+    const found = gameForJoinCode(input);
+    if (found) {
+      const q = found.teamCode ? `?team=${encodeURIComponent(found.teamCode)}` : `?key=${encodeURIComponent(found.starterKey ?? '')}`;
+      return nav(joinPath(found.game.slug) + q);
+    }
+    setError('We don’t recognise that. Use the link or QR code on your invitation, or the team code on your table card.');
+  };
+
+  return (
+    <Phone>
+      <div className="phone-body" style={{ padding: '28px 24px 20px' }}>
+        <div className="col" style={{ gap: 6 }}>
+          <div className="eyebrow">WELCOME, GUESTS</div>
+          <h1 className="display" style={{ fontSize: 32, lineHeight: 1.05 }}>Which hunt?</h1>
+        </div>
+        {note && <div className="note" role="status" style={{ lineHeight: 1.45 }}>{note}</div>}
+        {last && (
+          <Link to={playPath(last.slug, 'clue')} className="btn big">Continue {last.title}</Link>
+        )}
+        <section className="card r16">
+          <label className="lbl" style={{ color: 'var(--ink)' }}>Game link or team code
+            <input className="fld" placeholder="e.g. ROSE-42" value={text} autoCapitalize="none" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && text.trim() && go(text)} style={{ fontWeight: 400 }} />
+          </label>
+          <button className="btn" disabled={!text.trim()} onClick={() => go(text)}>Find the hunt</button>
+          {scanning ? (
+            <>
+              <Scanner height={240} hint="Point at the QR code on your invitation or table card" onResult={(t) => { setScanning(false); go(t); }} />
+              <button className="mini" style={{ alignSelf: 'center' }} onClick={() => setScanning(false)}>Cancel</button>
+            </>
+          ) : (
+            <button className="btn outline" style={{ height: 48, borderRadius: 12 }} onClick={() => setScanning(true)}>
+              <IconQr size={20} /> Scan the QR on your invitation
+            </button>
+          )}
+        </section>
+        {error && <div className="err" role="alert">{error}</div>}
+        {games.length > 0 && (
+          <section className="col" style={{ gap: 6 }}>
+            <span className="small muted">Hunts on this phone</span>
+            {games.map((g) => (
+              <Link key={g.id} to={joinPath(g.slug)} className="screen"><b style={{ fontWeight: 600 }}>{g.title}</b><span className="muted small">/g/{g.slug}</span></Link>
+            ))}
+          </section>
+        )}
+      </div>
+    </Phone>
+  );
+}

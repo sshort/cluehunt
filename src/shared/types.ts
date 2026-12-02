@@ -263,6 +263,8 @@ export interface ScheduledAnnouncement {
 export interface GameMeta {
   id: string;
   title: string;
+  /** Short, unique name in the game's URLs (/g/<slug>/…). Fixed once the game is published. */
+  slug: string;
   createdAt: number;
 }
 

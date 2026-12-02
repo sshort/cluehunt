@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom';
 import { downloadText } from '../components/Qr';
 import { TestStageTabs } from '../build/Playtest';
 import * as E from '../shared/engine';
-import { allTeamStates, gm, uid, update, useDB, useNow } from '../shared/store';
+import { joinPath } from '../shared/slug';
+import { allTeamStates, gm, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
 
 export function DryRun() {
   const db = useDB();
+  const game = useOpenGame();
   const now = useNow(5000);
   const { hunt, session, states } = allTeamStates(db, 'test');
   const [comment, setComment] = useState('');
@@ -79,7 +81,7 @@ export function DryRun() {
           <div className="card" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: 13 }}>
             <b>Test team codes</b>
             {states.map((s) => <span key={s.team.id} className="tag">{s.team.name}: {s.team.code}</span>)}
-            <span className="muted">Join on a phone at <Link to="/play/join">/play/join</Link> with a code to play in test mode.</span>
+            <span className="muted">Join on a phone at <Link to={joinPath(game.slug)}>{joinPath(game.slug)}</Link> with a code to play in test mode.</span>
           </div>
         )}
         <div className="stats">

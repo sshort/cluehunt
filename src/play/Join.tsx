@@ -1,12 +1,16 @@
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
 import { Scanner } from '../components/Scanner';
 import { featuresOf } from '../shared/features';
 import { useOffersInstall } from '../shared/install';
 import { joinHunt, leave, liveHunt, useDB, useMe } from '../shared/store';
+import { useGameLinks } from './GameRoutes';
 import { Phone } from './PlayShell';
+
+/** The tag a guest tapped before joining, opened once they have joined. */
+export const pendingTagKey = (slug: string) => `cluehunt.pendingTag.${slug}`;
 
 export function Join() {
   const offerInstall = useOffersInstall('play');
@@ -15,10 +19,13 @@ export function Join() {
   const f = featuresOf(hunt);
   const me = useMe();
   const nav = useNavigate();
-  const [key, setKey] = useState(['', '', '', '']);
+  const L = useGameLinks();
+  // "Which hunt?" sends a typed team code or starter key on to here.
+  const [params] = useSearchParams();
+  const [key, setKey] = useState(() => [0, 1, 2, 3].map((i) => (params.get('key') ?? '').toUpperCase()[i] ?? ''));
   const [name, setName] = useState('');
   const [mode, setMode] = useState<'solo' | 'team'>(f.teams ? 'team' : 'solo');
-  const [teamCode, setTeamCode] = useState('');
+  const [teamCode, setTeamCode] = useState(() => (params.get('team') ?? '').toUpperCase());
   const [error, setError] = useState('');
   const [scanning, setScanning] = useState(false);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
@@ -48,9 +55,9 @@ export function Join() {
     if (!keyOk) return setError(keyFull ? 'That starter key isn’t right. Check your Map Tour answers.' : 'Enter the 4-letter starter key from the Map Tour, or scan your Starter QR.');
     const r = joinHunt({ name, mode, teamCode });
     if (!r.ok) return setError(r.error);
-    const pending = sessionStorage.getItem('cluehunt.pendingTag');
-    sessionStorage.removeItem('cluehunt.pendingTag');
-    nav(pending ? `/t/${pending}` : '/play/clue');
+    const pending = sessionStorage.getItem(pendingTagKey(L.slug));
+    sessionStorage.removeItem(pendingTagKey(L.slug));
+    nav(pending ? L.tag(pending) : L.play('clue'));
   };
 
   return (
@@ -65,7 +72,7 @@ export function Join() {
         {me && (
           <div className="note" style={{ alignItems: 'center' }}>
             <span className="grow">Playing as <b>{me.player.name}</b> · {me.team.name}</span>
-            <Link to="/play/clue" style={{ fontWeight: 600 }}>Continue</Link>
+            <Link to={L.play('clue')} style={{ fontWeight: 600 }}>Continue</Link>
             <button className="mini" onClick={leave}>Leave</button>
           </div>
         )}

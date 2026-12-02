@@ -5,12 +5,12 @@ import { downloadText, Qr, qrSvg, tagUrl } from '../components/Qr';
 import { SiteMap } from '../components/SiteMap';
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
-import { FeaturesSection, GamesSection, GameSwitcher } from './Games';
+import { FeaturesSection, GameLinkCard, GamesSection, GameSwitcher } from './Games';
 import { PhotoTab } from './PhotoTab';
 import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
-import { liveHunt, publish, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow } from '../shared/store';
+import { liveHunt, publish, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { seedQuickMessages } from '../shared/seed';
 import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 
@@ -271,7 +271,8 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
   const [writeQr, setWriteQr] = useState(false);
   const [copied, setCopied] = useState(false);
   const [nfcMsg, setNfcMsg] = useState('');
-  const url = tagUrl(stop.code);
+  const game = useOpenGame();
+  const url = tagUrl(game.slug, stop.code);
   const canWebNfc = 'NDEFReader' in window;
   const f = featuresOf(useDB().draft);
 
@@ -330,13 +331,14 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
 function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
   const c = stop.challenge;
   const f = featuresOf(useDB().draft);
+  const url = tagUrl(useOpenGame().slug, stop.code);
   const [preview, setPreview] = useState(0);
   const [solved, setSolved] = useState(false);
   const num = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(+v || lo)));
   return (
     <div className="col" style={{ flex: '1 1 100%', gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
       <h2 style={{ fontSize: 15, fontWeight: 600 }}>What the link opens</h2>
-      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>The QR and NFC tag both open <b style={{ color: 'var(--ink)' }}>{tagUrl(stop.code)}</b>. Add a challenge and players must solve it on that page before the stop counts{stop.answer ? ' and they can answer' : ''}.</span>
+      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>The QR and NFC tag both open <b style={{ color: 'var(--ink)' }}>{url}</b>. Add a challenge and players must solve it on that page before the stop counts{stop.answer ? ' and they can answer' : ''}.</span>
       <div className="row wrap" style={{ gap: 8 }}>
         <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>Clue only</button>
         {CHALLENGE_KINDS.filter((k) => challengeKinds(f).includes(k.kind as ChallengeKind) || c?.kind === k.kind).map((k) => (
@@ -780,6 +782,7 @@ function SettingsSection() {
         {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; })}
         {featuresOf(hunt).starterKey && <span className="small muted">Starter QR content: <code>STARTER-{hunt.starterKey}</code></span>}
       </section>
+      <GameLinkCard />
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Import &amp; export</h2>
         <span className="small muted" style={{ lineHeight: 1.45 }}>A hunt file (JSON) holds every stop with its clue, answer, hints, QR / NFC code, challenge, placement and hot-or-cold settings, plus scoring. Use it to back up, share a hunt with a co-organiser, or start a new venue from this one. Importing replaces the draft only; publish to make it live.</span>

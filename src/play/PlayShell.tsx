@@ -6,6 +6,7 @@ import { featuresOf } from '../shared/features';
 import { useInstall } from '../shared/install';
 import { useOnline } from '../shared/offline';
 import { teamState, useDB, useMe, useNow } from '../shared/store';
+import { useGameLinks } from './GameRoutes';
 import type { HuntEvent } from '../shared/types';
 
 const SEEN = 'cluehunt.seen.v1';
@@ -44,13 +45,15 @@ export function Phone({ children, banner }: { children: ReactNode; banner?: Reac
 
 /** Send players back to their clue from a screen whose feature this game doesn't use. */
 export function FeatureGate({ on, children }: { on: boolean; children: ReactNode }) {
-  return on ? <>{children}</> : <Navigate to="/play/clue" replace />;
+  const L = useGameLinks();
+  return on ? <>{children}</> : <Navigate to={L.play('clue')} replace />;
 }
 
 /** Player layout: needs a joined player; shows the tab bar and GM messages. */
 export function PlayShell({ children, dark = false, tabs = true }: { children: ReactNode; dark?: boolean; tabs?: boolean }) {
   const me = useMe();
   const db = useDB();
+  const L = useGameLinks();
   useNow(5000);
   const [seen, setSeen] = useState<string[]>(() => JSON.parse(localStorage.getItem(SEEN) ?? '[]'));
   const [toast, setToast] = useState<HuntEvent | null>(null);
@@ -64,7 +67,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
     if (next && next.id !== toast?.id) setToast(next);
   }, [next, toast?.id]);
 
-  if (!me || !ctx) return <Navigate to="/play/join" replace />;
+  if (!me || !ctx) return <Navigate to={L.join} replace />;
 
   const dismiss = () => {
     if (!toast) return;
@@ -100,10 +103,10 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
         {children}
         {tabs && (
           <nav aria-label="Hunt" className="tabbar">
-            <NavLink to="/play/clue"><IconClue />Clue</NavLink>
-            <NavLink to="/play/scan"><IconScan />{featuresOf(ctx.hunt).qr && featuresOf(ctx.hunt).nfc ? 'Scan / Tap' : featuresOf(ctx.hunt).nfc ? 'Tap' : featuresOf(ctx.hunt).qr ? 'Scan' : 'Code'}</NavLink>
-            {featuresOf(ctx.hunt).hotCold && <NavLink to="/play/hot-cold"><IconMeter />Hot / Cold</NavLink>}
-            {featuresOf(ctx.hunt).leaderboard && <NavLink to="/play/ranks"><IconRanks />Ranks</NavLink>}
+            <NavLink to={L.play('clue')}><IconClue />Clue</NavLink>
+            <NavLink to={L.play('scan')}><IconScan />{featuresOf(ctx.hunt).qr && featuresOf(ctx.hunt).nfc ? 'Scan / Tap' : featuresOf(ctx.hunt).nfc ? 'Tap' : featuresOf(ctx.hunt).qr ? 'Scan' : 'Code'}</NavLink>
+            {featuresOf(ctx.hunt).hotCold && <NavLink to={L.play('hot-cold')}><IconMeter />Hot / Cold</NavLink>}
+            {featuresOf(ctx.hunt).leaderboard && <NavLink to={L.play('ranks')}><IconRanks />Ranks</NavLink>}
           </nav>
         )}
       </div>

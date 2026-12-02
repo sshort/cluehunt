@@ -6,7 +6,7 @@ import { Scanner } from '../components/Scanner';
 import { challengeName } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { sampleGps } from '../shared/hotcold';
-import { liveHunt, setStopGps, update, useDB } from '../shared/store';
+import { liveHunt, setStopGps, update, useDB, useOpenGame } from '../shared/store';
 import type { SetupItem } from '../shared/types';
 import { Phone } from '../play/PlayShell';
 
@@ -22,6 +22,7 @@ async function compress(file: File, maxPx = 640): Promise<string> {
 
 export function SetupWalk() {
   const db = useDB();
+  const game = useOpenGame();
   const hunt = liveHunt(db);
   const [params, setParams] = useSearchParams();
   const routes = [...new Set(db.setup.map((i) => i.route))];
@@ -167,7 +168,7 @@ export function SetupWalk() {
           )}
           {scannable && stop && (
             <div className="note" style={{ flexDirection: 'column', gap: 2 }}>
-              <span>{stop.type.includes('NFC') ? 'Tag and QR open' : 'QR opens'} <b>{tagUrl(stop.code)}</b></span>
+              <span>{stop.type.includes('NFC') ? 'Tag and QR open' : 'QR opens'} <b>{tagUrl(game.slug, stop.code)}</b></span>
               {stop.challenge && <span style={{ color: 'var(--brass-text)', fontWeight: 600 }}>Players must solve: {challengeName(stop.challenge.kind)} · {stop.challenge.title}</span>}
             </div>
           )}

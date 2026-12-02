@@ -5,7 +5,9 @@ import { useNavigate } from 'react-router-dom';
 import { CHALLENGE_KINDS } from '../shared/challenges';
 import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS } from '../shared/features';
 import type { NewGameFrom } from '../shared/games';
-import { deleteGame, newGame, saveDraft, switchGame, useDB, useGames } from '../shared/store';
+import { downloadText, joinUrl, Qr, qrSvg } from '../components/Qr';
+import { cleanSlugInput, joinPath } from '../shared/slug';
+import { deleteGame, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, switchGame, useDB, useGames, useOpenGame } from '../shared/store';
 import type { ChallengeKind, Features } from '../shared/types';
 
 const TRIGGERS = ['qr', 'nfc', 'staff', 'cache', 'photo'] as const;
@@ -50,7 +52,8 @@ export function FeatureChecklist({ value, onChange, compact = false }: { value: 
 
 /** Pick a game to edit (and play on this device), or start a new one. */
 export function GameSwitcher() {
-  const { active, games } = useGames();
+  const { games } = useGames();
+  const active = useOpenGame().id;
   const nav = useNavigate();
   const [creating, setCreating] = useState(false);
   return (
@@ -69,6 +72,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const nav = useNavigate();
   const ref = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState('');
+  const [slug, setSlug] = useState('');
   const [from, setFrom] = useState<NewGameFrom>('blank');
   const [features, setFeatures] = useState<Features>(BLANK_FEATURES);
   useEffect(() => {
@@ -78,9 +82,12 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
     setFrom(f);
     setFeatures(f === 'blank' ? BLANK_FEATURES : f === 'copy' ? featuresOf(db.draft) : ALL_ON);
   };
+  const finalTitle = title || (from === 'copy' ? `${db.draft.title} (copy)` : from === 'sample' ? 'The Sedgeford Hunt' : 'New hunt');
+  const finalSlug = slug || suggestSlug(finalTitle);
+  const slugErr = slugProblem(finalSlug);
   const create = () => {
-    if (noTrigger(features)) return;
-    newGame({ title: title || (from === 'copy' ? `${db.draft.title} (copy)` : from === 'sample' ? 'The Sedgeford Hunt' : 'New hunt'), from, features });
+    if (noTrigger(features) || slugErr) return;
+    newGame({ title: finalTitle, from, features, slug: finalSlug });
     ref.current?.close();
     nav('/build');
   };
@@ -95,6 +102,13 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
         <h2 style={{ fontSize: 19, fontWeight: 600 }}>New game</h2>
         <label className="lbl">Name
           <input className="fld sm" autoFocus value={title} placeholder={from === 'copy' ? `${db.draft.title} (copy)` : from === 'sample' ? 'The Sedgeford Hunt' : 'e.g. The Garden Party Hunt'} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label className="lbl">Link
+          <span className="row" style={{ gap: 0 }}>
+            <span className="small muted nowrap" style={{ paddingRight: 4 }}>{location.host}/g/</span>
+            <input className="fld sm grow" value={slug} placeholder={suggestSlug(finalTitle)} aria-invalid={!!slug && !!slugErr} onChange={(e) => setSlug(cleanSlugInput(e.target.value))} />
+          </span>
+          <span className={slug && slugErr ? 'err small' : 'small muted'} style={{ fontWeight: 400 }}>{slug && slugErr ? slugErr : 'In every link, QR code and NFC tag for this game. It can’t change once the game is published.'}</span>
         </label>
         <div className="col" style={{ gap: 6 }} role="radiogroup" aria-label="Start from">
           <span className="lbl">Start from</span>
@@ -111,7 +125,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button className="ghost" onClick={() => ref.current?.close()}>Cancel</button>
-          <button className="primary-sm" disabled={noTrigger(features)} onClick={create}>Create game</button>
+          <button className="primary-sm" disabled={noTrigger(features) || !!slugErr} onClick={create}>Create game</button>
         </div>
       </div>
     </dialog>
@@ -152,7 +166,8 @@ export function FeaturesSection() {
 
 /** Builder → Games: every game on this device. */
 export function GamesSection() {
-  const { active, games } = useGames();
+  const { games } = useGames();
+  const active = useOpenGame().id;
   const nav = useNavigate();
   const [creating, setCreating] = useState(false);
   return (
@@ -164,11 +179,12 @@ export function GamesSection() {
         </div>
         <div className="scroll-x">
           <table>
-            <thead><tr><th>Game</th><th>Created</th><th></th></tr></thead>
+            <thead><tr><th>Game</th><th>Link</th><th>Created</th><th></th></tr></thead>
             <tbody>
               {games.map((g) => (
                 <tr key={g.id}>
                   <td><b style={{ fontWeight: 600 }}>{g.title}</b>{g.id === active && <span className="tag green" style={{ marginLeft: 8 }}>Open</span>}</td>
+                  <td className="muted nowrap">{joinPath(g.slug)}</td>
                   <td className="muted">{new Date(g.createdAt).toLocaleDateString()}</td>
                   <td>
                     <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
@@ -181,9 +197,47 @@ export function GamesSection() {
             </tbody>
           </table>
         </div>
-        <div className="small muted" style={{ padding: '10px 16px 16px', lineHeight: 1.45 }}>The open game is the one players and the Games Master use on this device. Rename a game in Settings → Title. Games are stored in this browser until the shared server arrives, so use Export to back one up or move it to another computer.</div>
+        <div className="small muted" style={{ padding: '10px 16px 16px', lineHeight: 1.45 }}>The open game is the one the Builder and Games Master use on this device. Players open a game through its link, so a phone can play one game while you edit another. Rename a game in Settings → Title, and change its link in Settings → Game link until it’s published. Games are stored in this browser until the shared server arrives, so use Export to back one up or move it to another computer.</div>
       </section>
       {creating && <NewGameDialog onClose={() => setCreating(false)} />}
     </div>
+  );
+}
+
+/** Builder → Settings: the game's link (slug), its join URL and QR. */
+export function GameLinkCard() {
+  const db = useDB();
+  const game = useOpenGame();
+  const [slug, setSlug] = useState(game.slug);
+  const [msg, setMsg] = useState('');
+  useEffect(() => setSlug(game.slug), [game.slug]);
+  const locked = db.versions.length > 0;
+  const url = joinUrl(game.slug);
+  const err = slug !== game.slug ? slugProblem(slug, game.id) : null;
+  const save = () => setMsg(setGameSlug(game.id, slug) ?? 'Saved.');
+  return (
+    <section className="card r16">
+      <h2 style={{ fontSize: 16, fontWeight: 600 }}>Game link</h2>
+      <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
+        <Qr text={url} size={112} label="QR code for the join link" />
+        <div className="col grow" style={{ gap: 8, minWidth: 260 }}>
+          <span className="small muted" style={{ lineHeight: 1.45 }}>Guests join at <a href={url} target="_blank" rel="noreferrer"><b>{url}</b></a>. Put this QR on invitations and team cards. Every stop’s QR code and NFC tag opens <code>/g/{game.slug}/t/&lt;CODE&gt;</code>, so a phone that has never seen the hunt lands in the right game.</span>
+          {locked ? (
+            <span className="small muted">The link is fixed because this game is published (its codes may already be printed). Make a copy in Games to use a different link.</span>
+          ) : (
+            <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+              <span className="small muted nowrap">{location.host}/g/</span>
+              <input className="fld sm" aria-label="Game link" value={slug} aria-invalid={!!err} onChange={(e) => { setSlug(cleanSlugInput(e.target.value)); setMsg(''); }} style={{ width: 220 }} />
+              <button className="primary-sm" disabled={slug === game.slug || !!err} onClick={save}>Change link</button>
+              {(err || msg) && <span className={err ? 'err small' : 'small muted'}>{err || msg}</span>}
+            </div>
+          )}
+          <div className="row wrap" style={{ gap: 8 }}>
+            <button className="ghost" onClick={() => navigator.clipboard?.writeText(url)}>Copy link</button>
+            <button className="ghost" onClick={() => downloadText(`${game.slug}-join-qr.svg`, qrSvg(url, '#2F6B4F', '', 480))}>Download QR (SVG)</button>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

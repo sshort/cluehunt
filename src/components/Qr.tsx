@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { useMemo } from 'react';
+import { joinPath, tagPath } from '../shared/slug';
 
 /** Styled QR as an SVG string: rounded modules in a palette colour, optional monogram. */
 export function qrSvg(text: string, color = '#2F6B4F', monogram = '', size = 240): string {
@@ -38,6 +39,12 @@ export function downloadText(filename: string, text: string, type = 'image/svg+x
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function tagUrl(code: string) {
-  return `${location.origin}/t/${code}`;
+/** What a stop's QR code and NFC tag open: https://<domain>/g/<slug>/t/<CODE>. */
+export function tagUrl(slug: string, code: string) {
+  return `${location.origin}${tagPath(slug, code)}`;
+}
+
+/** The game's join link, behind the QR on invitations and team cards. */
+export function joinUrl(slug: string) {
+  return `${location.origin}${joinPath(slug)}`;
 }
