@@ -1,6 +1,7 @@
 // Example data: the Sedgeford Hall Estate hunt (from sedgeford_hunt.md),
 // plus sample teams and events so every screen has something to show.
-import type { DB, Hunt, HuntEvent, KitItem, Player, RehearsalCheck, SetupItem, Stop, Team } from './types';
+import { toLocalInput } from './engine';
+import type { DB, Hunt, Phase, HuntEvent, KitItem, Player, RehearsalCheck, SetupItem, Stop, Team } from './types';
 
 // Site-plan coordinates are 0-100 (x) by 0-70 (y); 1 unit ≈ 3 m. GPS is a
 // placeholder grid anchored near the estate — re-capture on site with the
@@ -25,6 +26,7 @@ const S: StopSeed[] = [
     id: 'snooker', name: 'The Snooker Room', location: 'Main Hall · Snooker Room', zone: 'Main Hall', type: 'NFC',
     clue: 'Step away from the ovens and follow the cue,\nTo a room made for potting the red, pink, and blue.\nFind the baize-covered table where champions play,\nCheck under the pockets to find your next way.',
     code: 'SNK-02',
+    challenge: { kind: 'switches', title: 'Light the pockets', prompt: 'Each switch lights its pocket and flips the ones beside it. Light all six pockets to rack up your clue.', size: 6 },
     hints: ['Red, pink and blue are ball colours.', 'Head to the Snooker Room.', 'Feel inside or under the table pockets.'],
     findMe: 'Tucked just inside or underneath one of the snooker table pockets', backupSpot: 'Cue rack on the wall', estMin: 5, map: { x: 48, y: 15 },
   },
@@ -42,6 +44,7 @@ const S: StopSeed[] = [
     id: 'conservatory', name: 'The Conservatory', location: 'Main Hall · Conservatory', zone: 'Main Hall', type: 'QR',
     clue: 'From panelled old walls to a room full of light,\nSurrounded by glass, looking out left and right.\nStep into the space where the indoors meets green,\nLook under a seat where the garden is seen.',
     code: 'CON-04',
+    challenge: { kind: 'jigsaw', title: 'Glasshouse jigsaw', prompt: 'Tap two tiles to swap them. Rebuild the picture to open the clue.', size: 3 },
     hints: ['A room made almost entirely of glass.', 'The Conservatory.', 'Look under the chairs and plant pots.'],
     findMe: 'Taped underneath one of the conservatory chairs or plant pots', backupSpot: 'Windowsill by the garden door', estMin: 5, map: { x: 58, y: 40 },
   },
@@ -49,6 +52,7 @@ const S: StopSeed[] = [
     id: 'link', name: 'Galley / West Snug Door', location: 'Ground floor link door', zone: 'Main Hall', type: 'NFC',
     clue: 'Two halves of a mansion made into one whole,\nFind the ground-floor connection to reach your next goal.\nSlip between Kitchen and Snug through the secret-style link,\nAnd check by the doorway before you can blink.',
     code: 'LNK-05',
+    challenge: { kind: 'button', title: 'The secret door', prompt: 'Press and hold to ease the hidden link door open.', holdSec: 3 },
     hints: ['The house is two halves joined together.', 'Find the ground-floor door between the Galley kitchen and the West Snug.', 'Behind the doorstop or along the door frame.'],
     findMe: 'Tucked behind the doorstop or frame of the ground-floor link door', backupSpot: 'Light switch plate beside the door', estMin: 6, map: { x: 27, y: 22 },
   },
@@ -66,6 +70,7 @@ const S: StopSeed[] = [
     id: 'ww-hall', name: 'West Wing Entrance Hall', location: 'West Wing · Entrance Hall', zone: 'West Wing', type: 'NFC',
     clue: 'Look up to the ceiling where daylight pours through,\nA bright, airy hall with a vertical view.\nNear a basket of wicker or table and lamp,\nYour next cryptic message is waiting on camp.',
     code: 'WWH-07',
+    challenge: { kind: 'sequence', title: 'Skylight sequence', prompt: 'Watch the skylight panes glow, then tap them back in the same order.', rounds: 4 },
     hints: ['Look up for a skylight.', 'The West Wing Entrance Hall.', 'Inside a wicker basket or under a lamp base.'],
     findMe: 'Inside a wicker basket or under a lamp base beneath the skylight', backupSpot: 'Coat stand by the door', estMin: 5, map: { x: 10, y: 30 },
   },
@@ -113,7 +118,37 @@ const S: StopSeed[] = [
   },
 ];
 
-export function seedHunt(): Hunt {
+const PHASE_OF: Record<string, string> = {
+  kitchen: 'house', snooker: 'house', drawing: 'house', conservatory: 'house', link: 'house', 'ww-sitting': 'house', 'ww-hall': 'house',
+  pool: 'grounds', bar: 'grounds', firepit: 'grounds', lake: 'grounds', cryptex: 'finale',
+};
+
+/** Sample phases, placed around `now` so the demo always shows each state. */
+function seedPhases(now: number): Phase[] {
+  const r5 = (t: number) => Math.round(t / 300_000) * 300_000;
+  const hhmm = (t: number) => { const d = new Date(r5(t)); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const H = 3_600_000;
+  return [
+    { id: 'house', name: 'The House', beforeMsg: '', betweenMsg: '', afterMsg: '' },
+    {
+      id: 'grounds', name: 'The Grounds',
+      start: toLocalInput(r5(now - 3 * H)), end: toLocalInput(r5(now + 10 * H)),
+      // Two windows a day: the bar shuts for speeches in between.
+      daily: [{ from: hhmm(now - 3 * H), to: hhmm(now + 0.75 * H) }, { from: hhmm(now + H), to: hhmm(now + 6 * H) }],
+      beforeMsg: 'The garden opens when the drinks reception moves outside.',
+      betweenMsg: 'The courtyard bar is closed for the speeches. Enjoy them!',
+      afterMsg: 'The grounds are closed after dark. Head back inside.',
+    },
+    {
+      id: 'finale', name: 'The Finale',
+      start: toLocalInput(r5(now + 0.75 * H)),
+      beforeMsg: 'Keep your digits safe and gather in the Dining Room for the toast.',
+      betweenMsg: '', afterMsg: '',
+    },
+  ];
+}
+
+export function seedHunt(now = Date.now()): Hunt {
   return {
     title: 'The Sedgeford Hunt',
     couple: '[COUPLE NAMES]',
@@ -125,10 +160,14 @@ export function seedHunt(): Hunt {
     hideTopAfter: '21:00',
     prize: 'Collect your prize under the dining table and join the toast.',
     scoring: { solvePts: 50, hintCosts: [0, 10, 25], wrongPenalty: 5, flagAfterMin: 12, pingShowSec: 20, pingCooldownSec: 60 },
+    phases: seedPhases(now),
     stops: S.map(({ outdoor, ...s }) => ({
       ...s,
+      phaseId: PHASE_OF[s.id],
       notes: [],
-      hotCold: outdoor ? { enabled: true, unlockMin: 4, radiusM: 30, ...gps(s.map.x, s.map.y) } : { enabled: false, unlockMin: 4, radiusM: 30 },
+      // Outdoor stops get a placeholder estimate from the site plan until the route walk sets a real one.
+      ...(outdoor ? { gps: { ...gps(s.map.x, s.map.y), by: 'estimate' as const } } : {}),
+      hotCold: outdoor ? { enabled: true, unlockMin: 4, radiusM: 30 } : { enabled: false, unlockMin: 4, radiusM: 30 },
     })),
   };
 }
@@ -175,7 +214,7 @@ function simulate(hunt: Hunt, plan: Plan, start: number, events: HuntEvent[], pl
 
 export function seedDB(now = Date.now()): DB {
   n = 0;
-  const hunt = seedHunt();
+  const hunt = seedHunt(now);
   const events: HuntEvent[] = [];
   const players: Player[] = [];
   const team = (name: string, code: string, wave: number, session: Team['session'] = 'live', bot = true): Team => ({ id: id('t'), name, code, wave, session, bot });
@@ -218,7 +257,7 @@ export function seedDB(now = Date.now()): DB {
   events.sort((a, b) => a.t - b.t);
 
   return {
-    schema: 1,
+    schema: 2,
     draft: hunt,
     draftSavedAt: now - 40 * MIN,
     versions: [{ version: 1, publishedAt: now - 3 * 60 * MIN, hunt: structuredClone(hunt) }],
@@ -281,9 +320,11 @@ function seedRehearsal(hunt: Hunt): RehearsalCheck[] {
   hunt.stops.forEach((s, i) => {
     const pre = i < 4 ? 'pass' : 'todo';
     out.push({ id: `r_${s.id}_code`, stopId: s.id, label: `${s.code} opens the clue`, how: 'auto', code: s.code, status: pre });
+    out.push({ id: `r_${s.id}_signal`, stopId: s.id, label: 'Mobile signal at the spot', how: 'auto', status: s.id === 'lake' ? 'warn' : pre, note: s.id === 'lake' ? 'No signal here: works from the offline copy. Players must have joined first; keep the printed code as backup' : undefined });
     if (s.type === 'NFC' || s.type === 'QR + NFC') out.push({ id: `r_${s.id}_nfc`, stopId: s.id, label: 'NFC tag reads on iPhone and Android', how: 'tick', status: s.id === 'firepit' ? 'fail' : pre, note: s.id === 'firepit' ? 'Android won’t read: use an on-metal tag' : undefined });
     if (s.digit !== undefined) out.push({ id: `r_${s.id}_digit`, stopId: s.id, label: `Digit card readable (${s.digit})`, how: 'tick', status: pre });
     if (s.type === 'Live staff') out.push({ id: `r_${s.id}_staff`, stopId: s.id, label: 'Bartender knows the password', how: 'tick', status: 'todo' }, { id: `r_${s.id}_uv`, stopId: s.id, label: 'UV napkin readable with torch', how: 'tick', status: 'todo' });
+    if (s.challenge) out.push({ id: `r_${s.id}_challenge`, stopId: s.id, label: `Link opens the ${s.challenge.title} challenge and it can be solved`, how: 'tick', status: 'todo' });
     if (s.hotCold.enabled) out.push({ id: `r_${s.id}_gps`, stopId: s.id, label: 'GPS reading usable', how: 'auto', status: 'todo' });
   });
   return out;

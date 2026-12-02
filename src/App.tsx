@@ -1,9 +1,11 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { Builder } from './build/Builder';
 import { Playtest } from './build/Playtest';
+import { RouteWalk } from './build/RouteWalk';
 import { SetupPlan } from './build/SetupPlan';
 import { DryRun } from './gm/DryRun';
 import { GamesMaster } from './gm/GamesMaster';
+import { ChallengePage } from './play/Challenge';
 import { Clue } from './play/Clue';
 import { Finale } from './play/Finale';
 import { HotCold } from './play/HotCold';
@@ -23,6 +25,7 @@ export function App() {
         <Route path="/play/join" element={<Join />} />
         <Route path="/play/clue" element={<Clue />} />
         <Route path="/play/scan" element={<Scan />} />
+        <Route path="/play/challenge" element={<ChallengePage />} />
         <Route path="/play/hot-cold" element={<HotCold />} />
         <Route path="/play/ranks" element={<Ranks />} />
         <Route path="/play/finale" element={<Finale />} />
@@ -30,6 +33,7 @@ export function App() {
         <Route path="/build" element={<Builder />} />
         <Route path="/build/playtest" element={<Playtest />} />
         <Route path="/build/setup" element={<SetupPlan />} />
+        <Route path="/build/walk" element={<RouteWalk />} />
         <Route path="/build/:section" element={<Builder />} />
         <Route path="/gm" element={<GamesMaster />} />
         <Route path="/gm/dry-run" element={<DryRun />} />
@@ -50,12 +54,15 @@ const SCREENS: [string, [string, string, string][]][] = [
     ['/play/ranks', 'Leaderboard', 'Teams / players'],
     ['/play/finale', 'Cryptex finale', 'Combination from the digit stops'],
     ['/t/KIT-01', 'NFC tag link', 'What a tag or printed QR opens'],
+    ['/t/LNK-05', 'Link with a challenge', 'Hold button, switches (SNK-02), jigsaw (CON-04), sequence (WWH-07)'],
   ]],
   ['Builder (desktop)', [
     ['/build', 'Stops editor', 'Clue & answer, QR & NFC, hints, placement'],
+    ['/build/phases', 'Phases', 'Open and close stops by date and daily windows'],
     ['/build/scoring', 'Hints & scoring', 'Points, hint costs, ping timing'],
     ['/build/teams', 'Teams', 'Team codes and waves'],
     ['/build/map', 'Venue map', 'Click to place pins'],
+    ['/build/walk', 'Route walk (phone)', 'Walk the stops and set each GPS location'],
     ['/build/playtest', 'Tabletop playtest', 'Run the draft in memory'],
     ['/build/setup', 'Setup plan', 'Items, kit list, crew routes'],
     ['/build/settings', 'Settings', 'Starter key, window, versions, reset'],
@@ -64,7 +71,7 @@ const SCREENS: [string, [string, string, string][]][] = [
     ['/gm', 'Live console', 'Teams, overrides, map, announcements, audit'],
     ['/gm/dry-run', 'Test mode + dry-run report', 'Test teams never touch live data'],
     ['/test/rehearsal', 'Tech rehearsal (phone)', 'Scan items, tick checks, GPS check'],
-    ['/setup/walk', 'Setup walkthrough (phone)', 'Place → scan to register → photo'],
+    ['/setup/walk', 'Setup walkthrough (phone)', 'Place → register → GPS → photo'],
   ]],
 ];
 
@@ -96,6 +103,8 @@ function Home() {
         <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, fontSize: 14 }}>
           <li>Join as a player with key <b>LOVE</b> and team code <b>ROSE-42</b> (wave 2, already started).</li>
           <li>Read clue 1, then type <b>KIT-01</b> on Scan (or scan the QR from Builder → Main Hall Kitchen → QR &amp; NFC).</li>
+          <li>Some links open a challenge that must be solved before the stop counts: stop 2’s switch puzzle, 4’s jigsaw, 5’s hold button and 7’s sequence game. Set them in Builder → QR &amp; NFC.</li>
+          <li>Phases switch stops on and off by time (Builder → Phases). In the sample, the Grounds close for the speeches between two daily windows and the Finale opens later: open <Link to="/t/CRY-12">/t/CRY-12</Link> to see the message a closed link shows.</li>
           <li>Digit stops (3, 6, 9, 11) ask for the number on the card: 7, 3, 1, 9. The cryptex opens with <b>7319</b>.</li>
           <li>In the Games Master, grant a hint, unlock a stop or send a message and watch the player tab.</li>
           <li>Hot or cold needs GPS at the venue; use “Demo controls” on that screen to simulate distance.</li>

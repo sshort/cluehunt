@@ -2,11 +2,13 @@
 // between tabs (the "realtime" channel), so a Games Master tab sees player
 // tabs update live. Every mutation goes through the engine's commands.
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { Proof } from './challenges';
 import * as E from './engine';
 import { seedDB } from './seed';
-import type { DB, Hunt, HuntEvent, Player, SessionKind, Team } from './types';
+import type { DB, Hunt, HuntEvent, Player, SessionKind, StopGps, Team } from './types';
 
 const KEY = 'cluehunt.db.v1';
+const SCHEMA = 2; // bump when the seed changes shape: stored data is replaced with a fresh seed
 const ME = 'cluehunt.me.v1';
 
 let db: DB = load();
@@ -17,7 +19,7 @@ function load(): DB {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as DB;
-      if (parsed.schema === 1) return parsed;
+      if (parsed.schema === SCHEMA) return parsed;
     }
   } catch {
     /* fall through to seed */
@@ -118,6 +120,18 @@ export function saveDraft(h: Hunt) {
   });
 }
 
+/** Set (or clear) a stop's location in the draft. Live play picks it up on the next publish. */
+export function setStopGps(stopId: string, gps: StopGps | undefined) {
+  update((d) => {
+    const s = d.draft.stops.find((x) => x.id === stopId);
+    if (!s) return;
+    s.gps = gps;
+    delete s.hotCold.lat; // legacy target, superseded
+    delete s.hotCold.lng;
+    d.draftSavedAt = Date.now();
+  });
+}
+
 export function publish() {
   update((d) => {
     const version = (d.versions[d.versions.length - 1]?.version ?? 0) + 1;
@@ -200,6 +214,11 @@ export function allTeamStates(d: DB, session: SessionKind) {
 
 /* ---------------- player commands ---------------- */
 
+/** Test-session teams (dry runs, usually on another day) ignore phase times. */
+export function clock(team: Team): number | null {
+  return team.session === 'test' ? null : Date.now();
+}
+
 function ctx(teamId: string) {
   const team = db.teams.find((t) => t.id === teamId)!;
   return { team, ...teamState(db, team) };
@@ -207,28 +226,35 @@ function ctx(teamId: string) {
 
 export function scanCode(me: { player: Player; team: Team }, code: string) {
   const { hunt, session, st, team } = ctx(me.team.id);
-  const r = E.submitCode(hunt, st, session, code, me.player.id);
+  const r = E.submitCode(hunt, st, session, code, me.player.id, clock(team));
+  append(team.session, r.events);
+  return r;
+}
+
+export function solveChallenge(me: { player: Player; team: Team }, proof: Proof) {
+  const { hunt, session, st, team } = ctx(me.team.id);
+  const r = E.submitChallenge(hunt, st, session, proof, me.player.id, clock(team));
   append(team.session, r.events);
   return r;
 }
 
 export function answer(me: { player: Player; team: Team }, input: string) {
   const { hunt, session, st, team } = ctx(me.team.id);
-  const r = E.submitAnswer(hunt, st, session, input, me.player.id);
+  const r = E.submitAnswer(hunt, st, session, input, me.player.id, clock(team));
   append(team.session, r.events);
   return r;
 }
 
 export function hint(me: { player: Player; team: Team }) {
   const { hunt, session, st, team } = ctx(me.team.id);
-  const r = E.revealHint(hunt, st, session, me.player.id);
+  const r = E.revealHint(hunt, st, session, me.player.id, clock(team));
   append(team.session, r.events);
   return r;
 }
 
 export function finale(me: { player: Player; team: Team }, combo: string) {
   const { hunt, session, st, team } = ctx(me.team.id);
-  const r = E.tryFinale(hunt, st, session, combo, me.player.id);
+  const r = E.tryFinale(hunt, st, session, combo, me.player.id, clock(team));
   append(team.session, r.events);
   return r;
 }

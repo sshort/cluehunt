@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconBulb, IconScan } from '../components/Icons';
 import * as E from '../shared/engine';
-import { answer, askForHelp, hint, teamState, useDB, useMe, useNow } from '../shared/store';
+import { PhaseClosed } from './Scan';
+import { answer, askForHelp, clock, hint, teamState, useDB, useMe, useNow } from '../shared/store';
 import { PlayShell } from './PlayShell';
 
 export function DigitsRow({ have, total }: { have: number[]; total: number }) {
@@ -38,7 +39,8 @@ function ClueBody() {
   const digitTotal = hunt.stops.filter((s) => s.digit !== undefined).length;
   const stop = st.stop;
   const isFinale = st.index === E.finaleIndex(hunt);
-  const blocked = E.blockReason(st, session);
+  const phase = st.started && !st.finished ? E.phaseBlock(hunt, stop, clock(me.team) === null ? null : now) : null;
+  const blocked = E.blockReason(st, session) ?? phase?.message ?? null;
 
   const check = () => {
     const r = answer(me, input);
@@ -90,7 +92,14 @@ function ClueBody() {
           <h1 className="display" style={{ fontSize: 24 }}>{st.found ? stop.name : isFinale ? 'The final clue' : `Clue ${st.index + 1}`}</h1>
           <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: 'pre-line', fontStyle: 'italic' }}>{stop.clue}</p>
 
-          {isFinale ? (
+          {st.found && !st.challengeDone && stop.challenge ? (
+            <>
+              <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Found it! This stop’s link has a challenge to solve before you can carry on.</div>
+              <Link to="/play/challenge" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Solve: {stop.challenge.title}</Link>
+            </>
+          ) : isFinale && stop.challenge && !st.found ? (
+            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> Found it? Scan the code or tap the tag</Link>
+          ) : isFinale ? (
             <>
               <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>
               <Link to="/play/finale" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Open the cryptex</Link>
@@ -109,7 +118,7 @@ function ClueBody() {
             <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> Found it? Scan the code or tap the tag</Link>
           )}
           {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
-          {blocked && <div className="err">{blocked}</div>}
+          {phase ? <PhaseClosed block={phase} now={now} compact /> : blocked && <div className="err">{blocked}</div>}
         </section>
       ) : null}
 

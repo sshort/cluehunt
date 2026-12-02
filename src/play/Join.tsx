@@ -118,7 +118,8 @@ export function Join() {
         </section>
 
         {error && <div className="err" role="alert">{error}</div>}
-        <button className="btn big" style={{ marginTop: 'auto' }} onClick={begin}>Begin the hunt</button>
+        <span className="small muted" style={{ marginTop: 'auto', lineHeight: 1.45, textAlign: 'center' }}>Join while you have signal or the venue Wi-Fi. The hunt is then saved on this phone, so tags and puzzles still open in spots with no signal. Use this same browser for the whole hunt.</span>
+        <button className="btn big" onClick={begin}>Begin the hunt</button>
         <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>Nothing to install. Tap tags and scan codes with this page open.</div>
       </div>
     </Phone>

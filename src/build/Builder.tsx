@@ -2,9 +2,12 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { downloadText, Qr, qrSvg, tagUrl } from '../components/Qr';
 import { SiteMap } from '../components/SiteMap';
+import { ChallengeWidget } from '../play/Challenge';
+import { useHuntFiles } from './ImportExport';
+import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
 import * as E from '../shared/engine';
-import { liveHunt, publish, resetDemo, saveDraft, uid, update, useDB } from '../shared/store';
-import type { Hunt, MatchRule, Stop, StopType } from '../shared/types';
+import { liveHunt, publish, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow } from '../shared/store';
+import type { ChallengeKind, Hunt, MatchRule, Phase, Stop, StopType } from '../shared/types';
 
 const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox'];
 const ZONES: Stop['zone'][] = ['Main Hall', 'West Wing', 'Grounds'];
@@ -26,6 +29,7 @@ export function BuildHeader() {
   const live = db.versions[db.versions.length - 1];
   const dirty = useMemo(() => !live || JSON.stringify(live.hunt) !== JSON.stringify(db.draft), [db.draft, live]);
   const [flash, setFlash] = useState('');
+  const files = useHuntFiles();
   const doPublish = () => {
     publish();
     setFlash(`Published v${(live?.version ?? 0) + 1}`);
@@ -41,18 +45,22 @@ export function BuildHeader() {
           {flash && <b className="ok"> · {flash}</b>}
         </span>
         <div className="row" style={{ marginLeft: 'auto' }}>
+          <button className="ghost" onClick={files.pick} title="Load a hunt file into the draft">Import</button>
+          <button className="ghost" onClick={() => files.exportJson()} title="Download the draft, setup plan and kit list as a hunt file">Export</button>
           <Link to="/build/playtest" className="ghost">Playtest</Link>
           <button className="primary-sm" onClick={doPublish} disabled={!dirty} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>
         </div>
       </div>
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
         <NavLink end to="/build" className={({ isActive }) => (isActive ? 'active' : '')}>Stops</NavLink>
+        <NavLink to="/build/phases">Phases</NavLink>
         <NavLink to="/build/scoring">Hints &amp; scoring</NavLink>
         <NavLink to="/build/teams">Teams</NavLink>
         <NavLink to="/build/map">Venue map</NavLink>
         <NavLink to="/build/setup">Setup</NavLink>
         <NavLink to="/build/settings">Settings</NavLink>
       </nav>
+      {files.ui}
     </header>
   );
 }
@@ -63,6 +71,7 @@ export function Builder() {
     <div className="desk">
       <BuildHeader />
       {section === 'stops' && <StopsSection />}
+      {section === 'phases' && <PhasesSection />}
       {section === 'scoring' && <ScoringSection />}
       {section === 'teams' && <TeamsSection />}
       {section === 'map' && <MapSection />}
@@ -151,8 +160,8 @@ function StopsSection() {
           ))}
         </div>
         <div className="col" style={{ padding: '22px 24px 26px', gap: 18 }}>
-          {tab === 'clue' && <ClueTab stop={stop} edit={edit} />}
-          {tab === 'trigger' && <TriggerTab stop={stop} />}
+          {tab === 'clue' && <ClueTab stop={stop} edit={edit} hunt={hunt} />}
+          {tab === 'trigger' && <TriggerTab stop={stop} edit={edit} />}
           {tab === 'hints' && <HintsTab stop={stop} edit={edit} hunt={hunt} />}
           {tab === 'place' && <PlaceTab stop={stop} edit={edit} hunt={hunt} />}
         </div>
@@ -167,7 +176,7 @@ function Field({ label, children, flex }: { label: string; children: ReactNode; 
   return <label className="lbl" style={flex ? { flex } : undefined}>{label}{children}</label>;
 }
 
-function ClueTab({ stop, edit }: { stop: Stop; edit: Edit }) {
+function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
   return (
     <>
       <div className="row wrap" style={{ gap: 16 }}>
@@ -179,6 +188,12 @@ function ClueTab({ stop, edit }: { stop: Stop; edit: Edit }) {
         <Field label="Zone"><select className="fld sm" value={stop.zone} onChange={(e) => edit((s) => { s.zone = e.target.value as Stop['zone']; })}>{ZONES.map((t) => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Estimated minutes" flex="0 1 160px"><input className="fld sm" type="number" min={1} value={stop.estMin} onChange={(e) => edit((s) => { s.estMin = +e.target.value; })} /></Field>
       </div>
+      <Field label="Phase (when this stop’s link and clue are active)">
+        <select className="fld sm" value={stop.phaseId ?? ''} onChange={(e) => edit((s) => { s.phaseId = e.target.value || undefined; })}>
+          <option value="">No phase: always active</option>
+          {(hunt.phases ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} · {E.describeSchedule(p)}</option>)}
+        </select>
+      </Field>
       <Field label="Clue shown to players"><textarea className="fld" rows={5} value={stop.clue} onChange={(e) => edit((s) => { s.clue = e.target.value; })} /></Field>
       <Field label="Instruction after finding (optional)"><input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the napkin" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} /></Field>
       <div className="row wrap" style={{ gap: 8, fontSize: 13 }}>
@@ -223,7 +238,7 @@ function ClueTab({ stop, edit }: { stop: Stop; edit: Edit }) {
   );
 }
 
-function TriggerTab({ stop }: { stop: Stop }) {
+function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
   const [color, setColor] = useState<string>(QR_COLORS[0][1]);
   const [mono, setMono] = useState(true);
   const [writeQr, setWriteQr] = useState(false);
@@ -273,6 +288,51 @@ function TriggerTab({ stop }: { stop: Stop }) {
         {nfcMsg && <span className="small">{nfcMsg}</span>}
         <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Write it with a free app such as NFC Tools. Use NTAG213; on-metal tags for metal surfaces.</span>
       </div>
+      <ChallengeEditor stop={stop} edit={edit} />
+    </div>
+  );
+}
+
+/** What the QR / NFC link opens: straight to the clue, or a challenge to solve first. */
+function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
+  const c = stop.challenge;
+  const [preview, setPreview] = useState(0);
+  const [solved, setSolved] = useState(false);
+  const num = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(+v || lo)));
+  return (
+    <div className="col" style={{ flex: '1 1 100%', gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+      <h2 style={{ fontSize: 15, fontWeight: 600 }}>What the link opens</h2>
+      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>The QR and NFC tag both open <b style={{ color: 'var(--ink)' }}>{tagUrl(stop.code)}</b>. Add a challenge and players must solve it on that page before the stop counts{stop.answer ? ' and they can answer' : ''}.</span>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>Clue only</button>
+        {CHALLENGE_KINDS.map((k) => (
+          <button key={k.kind} className={`chip ${c?.kind === k.kind ? 'on' : ''}`} aria-pressed={c?.kind === k.kind} title={k.blurb} onClick={() => { setSolved(false); edit((s) => { s.challenge = defaultChallenge(k.kind as ChallengeKind); }); }}>{k.name}</button>
+        ))}
+      </div>
+      {c && (
+        <div className="row wrap" style={{ gap: 24, alignItems: 'flex-start' }}>
+          <div className="col" style={{ flex: '1 1 280px', gap: 12 }}>
+            <span className="small muted">{CHALLENGE_KINDS.find((k) => k.kind === c.kind)?.blurb}</span>
+            <Field label="Title"><input className="fld sm" value={c.title} onChange={(e) => edit((s) => { s.challenge!.title = e.target.value; })} /></Field>
+            <Field label="Instructions shown to players"><textarea className="fld" rows={2} value={c.prompt} onChange={(e) => edit((s) => { s.challenge!.prompt = e.target.value; })} /></Field>
+            {c.kind === 'button' && <Field label="Hold for (seconds)"><input className="fld sm" type="number" min={1} max={15} value={c.holdSec ?? 3} onChange={(e) => edit((s) => { s.challenge!.holdSec = num(e.target.value, 1, 15); })} /></Field>}
+            {c.kind === 'switches' && <Field label="Number of switches (3–8)"><input className="fld sm" type="number" min={3} max={8} value={c.size ?? 5} onChange={(e) => edit((s) => { s.challenge!.size = num(e.target.value, 3, 8); })} /></Field>}
+            {c.kind === 'jigsaw' && (
+              <>
+                <Field label="Grid (2–5 tiles a side)"><input className="fld sm" type="number" min={2} max={5} value={c.size ?? 3} onChange={(e) => edit((s) => { s.challenge!.size = num(e.target.value, 2, 5); })} /></Field>
+                <Field label="Picture URL (blank for a generated one)"><input className="fld sm" value={c.image ?? ''} placeholder="https://…/photo.jpg" onChange={(e) => edit((s) => { s.challenge!.image = e.target.value || undefined; })} /></Field>
+              </>
+            )}
+            {c.kind === 'sequence' && <Field label="Rounds (2–8)"><input className="fld sm" type="number" min={2} max={8} value={c.rounds ?? 4} onChange={(e) => edit((s) => { s.challenge!.rounds = num(e.target.value, 2, 8); })} /></Field>}
+            <span className="small muted" style={{ lineHeight: 1.45 }}>The puzzle is generated from the code {stop.code}, so every team gets the same one. The server checks the player’s moves, so it can’t be skipped.</span>
+          </div>
+          <div className="col" style={{ flex: '0 1 320px', gap: 8, background: 'var(--paper)', borderRadius: 14, padding: 14 }}>
+            <div className="spread"><b style={{ fontSize: 13 }}>Try it</b><button className="mini" onClick={() => { setPreview((p) => p + 1); setSolved(false); }}>Reset</button></div>
+            <ChallengeWidget key={`${preview}:${JSON.stringify(c)}`} challenge={c} seedKey={stop.code} title={stop.name} onDone={() => setSolved(true)} />
+            {solved && <span className="ok">Solved: this is where the stop would proceed.</span>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -297,6 +357,39 @@ function HintsTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
   );
 }
 
+/** The stop's GPS location: set by walking the route, or typed in. Setup confirms it on the day. */
+function GpsFields({ stop }: { stop: Stop }) {
+  const g = E.stopGps(stop);
+  const [lat, setLat] = useState(g ? String(g.lat) : '');
+  const [lng, setLng] = useState(g ? String(g.lng) : '');
+  const [key, setKey] = useState(`${stop.id}:${g?.lat}:${g?.lng}`);
+  const nowKey = `${stop.id}:${g?.lat}:${g?.lng}`;
+  if (key !== nowKey) { setKey(nowKey); setLat(g ? String(g.lat) : ''); setLng(g ? String(g.lng) : ''); }
+  const valid = (v: string, max: number) => v.trim() !== '' && Number.isFinite(+v) && Math.abs(+v) <= max;
+  const commit = () => {
+    if (!lat.trim() && !lng.trim()) return g && setStopGps(stop.id, undefined);
+    if (valid(lat, 90) && valid(lng, 180) && (+lat !== g?.lat || +lng !== g?.lng)) setStopGps(stop.id, { lat: +lat, lng: +lng, by: 'manual', at: Date.now() });
+  };
+  const bad = (lat || lng) && !(valid(lat, 90) && valid(lng, 180));
+  return (
+    <div className="col" style={{ gap: 10, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+      <div className="spread wrap">
+        <h2 style={{ fontSize: 15, fontWeight: 600 }}>GPS location</h2>
+        <Link to={`/build/walk?stop=${stop.id}`} className="ghost">Set it on the route walk</Link>
+      </div>
+      <div className="row wrap" style={{ gap: 16 }}>
+        <Field label="Latitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lat} placeholder="e.g. 52.91120" onChange={(e) => setLat(e.target.value)} onBlur={commit} /></Field>
+        <Field label="Longitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lng} placeholder="e.g. 0.55310" onChange={(e) => setLng(e.target.value)} onBlur={commit} /></Field>
+      </div>
+      {bad && <div className="err">Enter a latitude (−90 to 90) and longitude (−180 to 180) in decimal degrees.</div>}
+      <span className="small muted" style={{ lineHeight: 1.45 }}>
+        {g ? <>{E.GPS_SOURCE[g.by]}{g.acc !== undefined ? ` · ±${Math.round(g.acc)} m` : ''}{g.at ? ` · ${new Date(g.at).toLocaleString()}` : ''}. </> : 'Not set. '}
+        Walk the route with a phone to set locations at each hiding spot. On the day, the setup walkthrough confirms them, or asks crew to set any that are missing.
+      </span>
+    </div>
+  );
+}
+
 function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
   const hc = stop.hotCold;
   return (
@@ -308,6 +401,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
         <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>Click to move it</span></span>
         <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} />
       </div>
+      <GpsFields stop={stop} />
       <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>Hot or cold</h2>
         <div className="row wrap" style={{ gap: 16 }}>
@@ -321,11 +415,9 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
           <Field label="Target circle (m)" flex="1 1 160px"><input className="fld sm" type="number" min={5} value={hc.radiusM} onChange={(e) => edit((s) => { s.hotCold.radiusM = +e.target.value; })} /></Field>
         </div>
         {hc.enabled && (
-          <div className="row wrap" style={{ gap: 16 }}>
-            <Field label="Target latitude" flex="1 1 160px"><input className="fld sm" value={hc.lat ?? ''} onChange={(e) => edit((s) => { s.hotCold.lat = e.target.value === '' ? undefined : +e.target.value; })} /></Field>
-            <Field label="Target longitude" flex="1 1 160px"><input className="fld sm" value={hc.lng ?? ''} onChange={(e) => edit((s) => { s.hotCold.lng = e.target.value === '' ? undefined : +e.target.value; })} /></Field>
-            <span className="small muted" style={{ flex: '1 1 160px', alignSelf: 'flex-end', lineHeight: 1.4 }}>Placeholder until captured on site by the setup walkthrough’s “scan to register”.</span>
-          </div>
+          E.plannedGps(stop)
+            ? <span className="ok" style={{ fontWeight: 500 }}>Target: this stop’s GPS location above ({E.GPS_SOURCE[E.plannedGps(stop)!.by].toLowerCase()}).</span>
+            : <div className="err">Hot or cold needs a real GPS location. Set it above or on the route walk{E.stopGps(stop) ? ' (the current one is only an estimate from the site plan)' : ''}.</div>
         )}
         <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Pings are free and don’t cost points. Each shows for {hunt.scoring.pingShowSec} s, then cools down for {hunt.scoring.pingCooldownSec} s. Zones: Cold &gt; {hc.radiusM * 2} m, Warm ≤ {hc.radiusM * 2} m, Hot ≤ {hc.radiusM} m, In the area ≤ {Math.round(hc.radiusM / 2)} m. Pings are counted for the Games Master and can break ties.</span>
       </div>
@@ -337,6 +429,125 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
 
 function Section({ children }: { children: ReactNode }) {
   return <div className="col" style={{ padding: '24px 28px', maxWidth: 960, margin: '0 auto', gap: 16 }}>{children}</div>;
+}
+
+/* ---------------- Phases: time-based activation ---------------- */
+
+export function PhaseStatus({ phase, now }: { phase: Phase; now: number }) {
+  const state = E.phaseState(phase, now);
+  const next = state === 'open' ? null : E.nextOpening(phase, now);
+  const [bg, fg, text] =
+    state === 'open' ? ['var(--tint)', 'var(--green-hover)', 'Open now']
+    : state === 'after' ? ['var(--error-bg)', 'var(--error)', 'Closed for good']
+    : ['var(--warn-bg)', 'var(--brass-text)', next !== null ? `Opens ${state === 'between' ? 'again ' : ''}${E.fmtWhen(next, now)}` : 'Closed'];
+  return <span className="pill nowrap" style={{ background: bg, color: fg }}>{text}</span>;
+}
+
+function PhasesSection() {
+  const { hunt, set } = useDraft();
+  const now = useNow(15_000);
+  const phases = hunt.phases ?? [];
+  const setPhase = (id: string, fn: (p: Phase) => void) => set((h) => { const p = h.phases?.find((x) => x.id === id); if (p) fn(p); });
+  const add = () => set((h) => {
+    h.phases = [...(h.phases ?? []), { id: uid('ph'), name: `Phase ${(h.phases?.length ?? 0) + 1}`, beforeMsg: '', betweenMsg: '', afterMsg: '' }];
+  });
+  const remove = (p: Phase) => {
+    if (!confirm(`Delete “${p.name}”? Its stops become always active.`)) return;
+    set((h) => {
+      h.phases = h.phases?.filter((x) => x.id !== p.id);
+      h.stops.forEach((s) => { if (s.phaseId === p.id) s.phaseId = undefined; });
+    });
+  };
+  const time = (v: string | undefined, fn: (p: Phase, v: string | undefined) => void, id: string, label: string) => (
+    <Field label={label} flex="1 1 220px">
+      <div className="row">
+        <input className="fld sm grow" type="datetime-local" value={v ?? ''} onChange={(e) => setPhase(id, (p) => fn(p, e.target.value || undefined))} />
+        {v && <button className="mini" onClick={() => setPhase(id, (p) => fn(p, undefined))} aria-label={`Clear ${label}`}>Clear</button>}
+      </div>
+    </Field>
+  );
+
+  return (
+    <Section>
+      <div className="col" style={{ gap: 4 }}>
+        <h1 className="display" style={{ fontSize: 24 }}>Phases</h1>
+        <span className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
+          A phase switches a group of stops on and off by time: a start and end date, and optionally one or more windows each day (for example 18:00–19:45 and 20:00–23:00 around the speeches).
+          While a phase is closed, its QR and NFC links, clues, answers and hints show the message you set here instead of going ahead. Stops with no phase are always active. Dry runs and playtests ignore phase times.
+        </span>
+      </div>
+      {phases.map((p) => {
+        const stops = hunt.stops.filter((s) => s.phaseId === p.id);
+        const bad = E.phaseTime(p.start) !== null && E.phaseTime(p.end) !== null && E.phaseTime(p.end)! <= E.phaseTime(p.start)!;
+        return (
+          <section key={p.id} className="card r16" style={{ gap: 14 }}>
+            <div className="row wrap" style={{ gap: 12 }}>
+              <input className="fld sm" aria-label="Phase name" value={p.name} onChange={(e) => setPhase(p.id, (x) => { x.name = e.target.value; })} style={{ flex: '1 1 220px', fontWeight: 600 }} />
+              <PhaseStatus phase={p} now={now} />
+              <button className="mini" style={{ color: 'var(--error)' }} onClick={() => remove(p)}>Delete</button>
+            </div>
+            <div className="row wrap" style={{ gap: 16 }}>
+              {time(p.start, (x, v) => { x.start = v; }, p.id, 'Starts (blank: no start limit)')}
+              {time(p.end, (x, v) => { x.end = v; }, p.id, 'Ends (blank: no end limit)')}
+            </div>
+            {bad && <div className="err">The end is before the start, so this phase never opens.</div>}
+            <div className="col" style={{ gap: 8 }}>
+              <span className="lbl">Daily windows <span className="small muted" style={{ fontWeight: 400 }}>{p.daily?.length ? 'Open only during these times each day' : 'None: open all day between the start and end'}</span></span>
+              {(p.daily ?? []).map((w, k) => (
+                <div key={k} className="row wrap" style={{ gap: 8 }}>
+                  <input className="fld sm" type="time" aria-label={`Window ${k + 1} opens`} value={w.from} onChange={(e) => setPhase(p.id, (x) => { x.daily![k].from = e.target.value; })} style={{ width: 130 }} />
+                  <span className="muted">to</span>
+                  <input className="fld sm" type="time" aria-label={`Window ${k + 1} closes`} value={w.to} onChange={(e) => setPhase(p.id, (x) => { x.daily![k].to = e.target.value; })} style={{ width: 130 }} />
+                  {w.to && w.from && w.to < w.from && <span className="small muted">runs past midnight</span>}
+                  <button className="mini" onClick={() => setPhase(p.id, (x) => { x.daily!.splice(k, 1); if (!x.daily!.length) x.daily = undefined; })}>Remove</button>
+                </div>
+              ))}
+              <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setPhase(p.id, (x) => { x.daily = [...(x.daily ?? []), { from: '18:00', to: '22:00' }]; })}>+ Add a daily window</button>
+            </div>
+            <div className="row wrap" style={{ gap: 16 }}>
+              <Field label="Message before it opens" flex="1 1 240px"><textarea className="fld" rows={2} value={p.beforeMsg} placeholder="e.g. The garden opens when the reception moves outside." onChange={(e) => setPhase(p.id, (x) => { x.beforeMsg = e.target.value; })} /></Field>
+              <Field label="Message between daily windows" flex="1 1 240px"><textarea className="fld" rows={2} value={p.betweenMsg} placeholder="e.g. Closed for the speeches. Back soon!" disabled={!p.daily?.length} onChange={(e) => setPhase(p.id, (x) => { x.betweenMsg = e.target.value; })} /></Field>
+              <Field label="Message after it closes" flex="1 1 240px"><textarea className="fld" rows={2} value={p.afterMsg} placeholder="e.g. The grounds are closed after dark." onChange={(e) => setPhase(p.id, (x) => { x.afterMsg = e.target.value; })} /></Field>
+            </div>
+            <span className="small muted" style={{ lineHeight: 1.45 }}>
+              {E.describeSchedule(p)} · {stops.length ? `Stops: ${stops.map((s) => s.name).join(', ')}` : 'No stops yet: assign them below or in each stop’s Clue tab.'}
+              {' '}The time when it opens is added to each message automatically.
+            </span>
+          </section>
+        );
+      })}
+      <button onClick={add} style={{ height: 44, borderRadius: 10, border: '1px dashed #BDB6A6', background: 'transparent', color: 'var(--body)', fontWeight: 600 }}>+ Add phase</button>
+      {phases.length > 0 && (
+        <section className="card flush r16">
+          <h2 style={{ fontSize: 16, fontWeight: 600, padding: '16px 16px 8px' }}>Stops by phase</h2>
+          <div className="scroll-x">
+            <table>
+              <thead><tr><th>#</th><th>Stop</th><th>Phase</th><th>Now</th></tr></thead>
+              <tbody>
+                {hunt.stops.map((s, i) => {
+                  const p = E.phaseOf(hunt, s);
+                  return (
+                    <tr key={s.id}>
+                      <td>{E.stopLabel(hunt, i)}</td>
+                      <td>{s.name}</td>
+                      <td>
+                        <select className="fld sm" aria-label={`Phase for ${s.name}`} value={s.phaseId ?? ''} onChange={(e) => set((h) => { h.stops[i].phaseId = e.target.value || undefined; })}>
+                          <option value="">Always active</option>
+                          {phases.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                        </select>
+                      </td>
+                      <td>{p ? <PhaseStatus phase={p} now={now} /> : <span className="small muted">Always</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <span className="small muted" style={{ padding: '10px 16px 14px' }}>Changes apply to live play when you publish.</span>
+        </section>
+      )}
+    </Section>
+  );
 }
 
 function ScoringSection() {
@@ -432,6 +643,10 @@ function MapSection() {
           </select>
         </div>
         <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })} />
+        <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
+          <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold stops still need one` : ''}</span>
+          <Link to="/build/walk" className="primary-sm">Walk the route</Link>
+        </div>
         <span className="small muted">Click the plan to move the selected stop’s pin. Players only ever see found stops and their current zone; the Games Master sees everything. Swap in the venue’s own site-plan image when you have it.</span>
       </section>
     </Section>
@@ -440,6 +655,7 @@ function MapSection() {
 
 function SettingsSection() {
   const { db, hunt, set } = useDraft();
+  const files = useHuntFiles();
   const txt = (label: string, v: string, fn: (h: Hunt, s: string) => void, flex?: string) => (
     <Field label={label} flex={flex}><input className="fld sm" value={v} onChange={(e) => set((h) => fn(h, e.target.value))} /></Field>
   );
@@ -461,6 +677,18 @@ function SettingsSection() {
         </div>
         {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; })}
         <span className="small muted">Starter QR content: <code>STARTER-{hunt.starterKey}</code></span>
+      </section>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Import &amp; export</h2>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>A hunt file (JSON) holds every stop with its clue, answer, hints, QR / NFC code, challenge, placement and hot-or-cold settings, plus scoring. Use it to back up, share a hunt with a co-organiser, or start a new venue from this one. Importing replaces the draft only; publish to make it live.</span>
+        <div className="row wrap">
+          <button className="ghost" onClick={() => files.exportJson(true)}>Export hunt + setup plan</button>
+          <button className="ghost" onClick={() => files.exportJson(false)}>Export hunt only</button>
+          <button className="ghost" onClick={files.exportCsv}>Export stops as CSV</button>
+          <button className="primary-sm" onClick={files.pick}>Import hunt file…</button>
+        </div>
+        <span className="small muted">Setup photos aren’t included in exports; GPS readings and placement status are.</span>
+        {files.ui}
       </section>
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Published versions</h2>

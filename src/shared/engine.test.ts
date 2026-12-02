@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import * as C from './challenges';
 import * as E from './engine';
+import { exportHunt, parseHuntFile } from './io';
 import { bandFor } from './hotcold';
 import { seedDB, seedHunt } from './seed';
 import type { HuntEvent, Team } from './types';
@@ -9,6 +11,7 @@ const T0 = 1_000_000;
 
 function harness() {
   const hunt = seedHunt();
+  hunt.phases = []; // phase times are tested separately
   const events: HuntEvent[] = [{ id: 'w', t: T0, kind: 'wave', session: 'live', data: { n: 1 } }];
   let t = T0;
   const state = () => {
@@ -37,13 +40,20 @@ describe('engine', () => {
       const stop = h.hunt.stops[i];
       const { ss, st } = h.state();
       expect(st.stop?.id).toBe(stop.id);
-      const r = E.submitCode(h.hunt, st, ss, `https://hunt.example/t/${stop.code}`, 'p1');
+      let r: { kind: string; events: E.NewEvent[] } = E.submitCode(h.hunt, st, ss, `https://hunt.example/t/${stop.code}`, 'p1');
       h.push(r.events);
+      if (stop.challenge) {
+        expect(r.kind).toBe('challenge');
+        const s1 = h.state();
+        r = E.submitChallenge(h.hunt, s1.st, s1.ss, C.solve(stop.challenge, stop.code), 'p1');
+        h.push(r.events);
+        expect(r.kind).toBe(stop.answer ? 'cleared' : 'solved');
+      }
       if (stop.answer) {
-        expect(r.kind).toBe('found');
+        if (!stop.challenge) expect(r.kind).toBe('found');
         const s2 = h.state();
         h.push(E.submitAnswer(h.hunt, s2.st, s2.ss, answers[stop.id], 'p1').events);
-      } else {
+      } else if (!stop.challenge) {
         expect(r.kind).toBe('solved');
       }
     }
@@ -149,5 +159,154 @@ describe('hot or cold bands', () => {
     expect(bandFor(45, 30)).toBe('Warm');
     expect(bandFor(20, 30)).toBe('Hot');
     expect(bandFor(10, 30)).toBe('In the area');
+  });
+
+  it('a challenge must be solved, with moves the server can replay, before the stop proceeds', () => {
+    const h = harness();
+    h.push([{ kind: 'solved', teamId: 't1', stopId: 'kitchen' }]); // now at the snooker room (switch puzzle)
+    let { ss, st } = h.state();
+    const stop = h.hunt.stops[1];
+    const r = E.submitCode(h.hunt, st, ss, 'SNK-02', 'p1');
+    expect(r.kind).toBe('challenge');
+    h.push(r.events);
+    ({ ss, st } = h.state());
+    expect(st.found).toBe(true);
+    expect(st.challengeDone).toBe(false);
+    // scanning again just reopens the challenge
+    expect(E.submitCode(h.hunt, st, ss, 'SNK-02', 'p1').kind).toBe('challenge');
+    expect(E.submitChallenge(h.hunt, st, ss, { kind: 'switches', presses: [] }, 'p1').kind).toBe('wrong');
+    expect(E.submitChallenge(h.hunt, st, ss, { kind: 'button', heldMs: 9999 }, 'p1').kind).toBe('wrong');
+    const ok = E.submitChallenge(h.hunt, st, ss, C.solve(stop.challenge!, stop.code), 'p1');
+    expect(ok.kind).toBe('solved');
+    h.push(ok.events);
+    expect(h.state().st.index).toBe(2);
+  });
+
+  it('generates solvable, non-trivial puzzles for every kind', () => {
+    for (const k of C.CHALLENGE_KINDS) {
+      for (const code of ['AAA-1', 'SNK-02', 'CON-04', 'X']) {
+        for (const size of [2, 3, 4, 5, 6, 7, 8]) {
+          const c = { ...C.defaultChallenge(k.kind), size };
+          expect(C.verify(c, code, C.solve(c, code))).toBe(true);
+          if (k.kind === 'switches') expect(C.switchStart(c, code).every(Boolean)).toBe(false);
+          if (k.kind === 'jigsaw') expect(C.jigsawStart(c, code).every((v, i) => v === i)).toBe(false);
+        }
+      }
+    }
+    const b = C.defaultChallenge('button');
+    expect(C.verify(b, 'X', { kind: 'button', heldMs: 1000 })).toBe(false);
+  });
+
+  it('exports and re-imports a hunt file without losing stops or challenges', () => {
+    const db = seedDB();
+    const text = exportHunt(db.draft, db.setup, db.kit);
+    const r = parseHuntFile(text, db.draft);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.hunt).toEqual(db.draft);
+    expect(r.setup).toHaveLength(db.setup.length);
+    expect(r.kit).toEqual(db.kit);
+  });
+
+  it('rejects broken hunt files and repairs small problems with warnings', () => {
+    const base = seedHunt();
+    expect(parseHuntFile('nope', base).ok).toBe(false);
+    expect(parseHuntFile('{"stops":[]}', base).ok).toBe(false);
+    expect(parseHuntFile(JSON.stringify({ stops: [{ name: 'A', code: 'X1' }, { name: 'B', code: 'x1' }] }), base).ok).toBe(false);
+    const r = parseHuntFile(JSON.stringify({ stops: [{ name: 'A', code: 'a-1', type: 'Laser', challenge: { kind: 'maze' } }] }), base);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.hunt.stops[0]).toMatchObject({ code: 'A-1', type: 'QR', hints: ['', '', ''] });
+    expect(r.hunt.stops[0].challenge).toBeUndefined();
+    expect(r.warnings.length).toBeGreaterThan(0);
+  });
+
+  describe('phases', () => {
+    const at = (d: number, h: number, m = 0) => new Date(2027, 5, d, h, m).getTime(); // June 2027, local time
+    const base = { id: 'g', name: 'The Grounds', beforeMsg: 'Soon!', betweenMsg: 'Speeches.', afterMsg: 'Dark now.' };
+
+    it('opens and closes on a start and end date', () => {
+      const p = { ...base, start: '2027-06-12T18:00', end: '2027-06-12T23:00' };
+      expect(E.phaseState(p, at(12, 17, 59))).toBe('before');
+      expect(E.phaseState(p, at(12, 18))).toBe('open');
+      expect(E.phaseState(p, at(12, 23))).toBe('after');
+      expect(E.nextOpening(p, at(12, 9))).toBe(at(12, 18));
+      expect(E.phaseState({ ...base }, at(1, 1))).toBe('open'); // no limits
+    });
+
+    it('supports several daily windows, including one past midnight', () => {
+      const p = { ...base, start: '2027-06-11T00:00', end: '2027-06-14T12:00', daily: [{ from: '10:00', to: '12:00' }, { from: '22:00', to: '01:00' }] };
+      expect(E.phaseState(p, at(12, 11))).toBe('open');
+      expect(E.phaseState(p, at(12, 13))).toBe('between');
+      expect(E.nextOpening(p, at(12, 13))).toBe(at(12, 22));
+      expect(E.phaseState(p, at(13, 0, 30))).toBe('open'); // still in the 22:00–01:00 window
+      expect(E.nextOpening(p, at(13, 2))).toBe(at(13, 10));
+      expect(E.phaseState(p, at(14, 13))).toBe('after');
+      // after the last window before the end date: closed for good
+      expect(E.phaseState(p, at(14, 12, 30))).toBe('after');
+    });
+
+    it('opens at the start time when it lands inside a daily window', () => {
+      const p = { ...base, start: '2027-06-12T11:00', daily: [{ from: '10:00', to: '12:00' }] };
+      expect(E.nextOpening(p, at(12, 9))).toBe(at(12, 11));
+      expect(E.phaseState(p, at(12, 9))).toBe('before');
+    });
+
+    it('a closed phase blocks its links, clues and answers with its message; null time ignores it', () => {
+      const h = harness();
+      h.hunt.phases = [{ ...base, id: 'house', start: '2027-06-12T18:00', daily: [{ from: '18:00', to: '19:45' }, { from: '20:00', to: '23:00' }] }];
+      const { ss, st } = h.state();
+      const before = E.submitCode(h.hunt, st, ss, 'KIT-01', 'p1', at(12, 17));
+      expect(before.kind).toBe('closed');
+      if (before.kind === 'closed') expect(before.block.message).toBe('The Grounds opens at 18:00. Soon!');
+      const between = E.submitCode(h.hunt, st, ss, 'KIT-01', 'p1', at(12, 19, 50));
+      expect(between.kind === 'closed' && between.block.message).toBe('The Grounds opens again at 20:00. Speeches.');
+      expect(E.revealHint(h.hunt, st, ss, 'p1', at(12, 19, 50)).ok).toBe(false);
+      expect(E.submitCode(h.hunt, st, ss, 'KIT-01', 'p1', at(12, 18, 30)).kind).toBe('solved');
+      expect(E.submitCode(h.hunt, st, ss, 'KIT-01', 'p1', null).kind).toBe('solved');
+    });
+  });
+
+  describe('stop GPS: planned while building, confirmed on site', () => {
+    it('reads the stop location, falling back to the legacy hot-or-cold target as an estimate', () => {
+      const hunt = seedHunt();
+      const pool = hunt.stops.find((s) => s.id === 'pool')!;
+      expect(E.stopGps(pool)?.by).toBe('estimate');
+      expect(E.plannedGps(pool)).toBeUndefined();
+      const legacy = { ...pool, gps: undefined, hotCold: { ...pool.hotCold, lat: 52.9, lng: 0.55 } };
+      expect(E.stopGps(legacy)).toEqual({ lat: 52.9, lng: 0.55, by: 'estimate' });
+      expect(E.plannedGps({ ...pool, gps: { lat: 52.9, lng: 0.55, by: 'walk' } })?.by).toBe('walk');
+    });
+
+    it('confirms a setup reading near the plan and flags one that is far off', () => {
+      const plan = { lat: 52.9112, lng: 0.5531, acc: 6, by: 'walk' as const };
+      const near = E.compareToPlan(plan, { lat: 52.91128, lng: 0.5531, acc: 8 }); // ~9 m
+      expect(near.within).toBe(true);
+      const far = E.compareToPlan(plan, { lat: 52.9118, lng: 0.5531, acc: 8 }); // ~67 m
+      expect(far.within).toBe(false);
+      expect(far.distM).toBeGreaterThan(60);
+      expect(E.confirmToleranceM(plan, 100)).toBe(40); // capped
+    });
+
+    it('an unresolved mismatch keeps the setup GPS step open', () => {
+      const item = { id: 'i', item: 'QR', code: 'POL-08', stopId: 'pool', spot: '', route: 'Grounds', status: 'Verified' as const, gps: { lat: 1, lng: 1, acc: 5 } };
+      expect(E.gpsDone({ ...item, gpsCheck: { outcome: 'mismatch', distM: 50 } })).toBe(false);
+      expect(E.gpsDone({ ...item, gpsCheck: { outcome: 'updated', distM: 50 } })).toBe(true);
+      expect(E.gpsDone({ ...item, gps: undefined, gpsSkipped: true })).toBe(true);
+    });
+
+    it('imports stop locations, including old files that kept them on hot or cold', () => {
+      const base = seedHunt();
+      const r = parseHuntFile(JSON.stringify({ stops: [
+        { name: 'A', code: 'A1', gps: { lat: 52.9, lng: 0.55, acc: 4, by: 'walk' } },
+        { name: 'B', code: 'B1', hotCold: { enabled: true, lat: 52.8, lng: 0.5 } },
+        { name: 'C', code: 'C1', gps: { lat: 999, lng: 0 } },
+      ] }), base);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.hunt.stops[0].gps).toEqual({ lat: 52.9, lng: 0.55, acc: 4, by: 'walk' });
+      expect(r.hunt.stops[1].gps).toEqual({ lat: 52.8, lng: 0.5, by: 'manual' });
+      expect(r.hunt.stops[2].gps).toBeUndefined();
+    });
   });
 });

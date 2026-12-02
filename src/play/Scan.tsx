@@ -3,7 +3,8 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { IconCheck, IconNfc } from '../components/Icons';
 import { Scanner } from '../components/Scanner';
 import * as E from '../shared/engine';
-import { scanCode, teamState, useDB, useMe } from '../shared/store';
+import { liveHunt, scanCode, teamState, useDB, useMe, useNow } from '../shared/store';
+import { StopChallenge } from './Challenge';
 import { Phone, PlayShell } from './PlayShell';
 
 type Me = NonNullable<ReturnType<typeof useMe>>;
@@ -14,6 +15,10 @@ function describe(r: E.CodeResult): { ok: boolean; title: string; text: string }
       return { ok: true, title: `Found: ${r.stop.name}`, text: 'Stop solved. Your next clue is ready.' };
     case 'found':
       return { ok: true, title: `Found: ${r.stop.name}`, text: r.stop.type === 'Lockbox' ? 'Now open the cryptex.' : 'One more step: answer on the clue screen.' };
+    case 'challenge':
+      return { ok: true, title: `Found: ${r.stop.name}`, text: `This link has a challenge: ${r.stop.challenge!.title}. Solve it to carry on.` };
+    case 'closed':
+      return { ok: false, title: r.block.title, text: r.block.message };
     case 'already':
       return { ok: false, title: 'Already found', text: `You’ve already solved ${r.stop.name}. Follow your current clue.` };
     case 'later':
@@ -47,7 +52,7 @@ function ScanBody() {
     const r = scanCode(me, raw);
     const d = describe(r);
     setResult(d);
-    if (d.ok) timer.current = window.setTimeout(() => nav(r.kind === 'found' && r.stop.type === 'Lockbox' ? '/play/finale' : '/play/clue'), 1400);
+    if (d.ok) timer.current = window.setTimeout(() => nav(r.kind === 'challenge' ? '/play/challenge' : r.kind === 'found' && r.stop.type === 'Lockbox' ? '/play/finale' : '/play/clue'), r.kind === 'challenge' ? 900 : 1400);
   };
 
   return (
@@ -91,17 +96,49 @@ function ScanBody() {
 export function TagLanding() {
   const { code = '' } = useParams();
   const me = useMe();
+  const db = useDB();
+  const now = useNow(5000);
   const [res, setRes] = useState<ReturnType<typeof describe> | null>(null);
+  const [challenge, setChallenge] = useState<E.CodeResult | null>(null);
   const done = useRef(false);
+  // Phase check first, so a closed link explains itself even to guests who haven't joined.
+  const hunt = liveHunt(db);
+  const stop = hunt.stops.find((s) => E.normalizeCode(s.code) === E.normalizeCode(code));
+  const block = me?.team.session === 'test' ? null : E.phaseBlock(hunt, stop, now);
   useEffect(() => {
-    if (!me || done.current) return;
+    if (!me || block || done.current) return; // once the phase opens, this runs and the scan goes through
     done.current = true;
-    setRes(describe(scanCode(me as Me, code)));
-  }, [me, code]);
+    const r = scanCode(me as Me, code);
+    if (r.kind === 'challenge') setChallenge(r);
+    else setRes(describe(r));
+  }, [me, code, block]);
 
+  if (block) {
+    return (
+      <Phone>
+        <div className="phone-body" style={{ justifyContent: 'center' }}>
+          <div className="eyebrow">TAG {code.toUpperCase()}</div>
+          <PhaseClosed block={block} now={now} />
+          <span className="small muted" style={{ textAlign: 'center' }}>Leave this page open and it carries on by itself when it opens, or scan the tag again then.</span>
+          {me && <Link to="/play/clue" className="btn outline big">Go to my clue</Link>}
+        </div>
+      </Phone>
+    );
+  }
   if (!me) {
     sessionStorage.setItem('cluehunt.pendingTag', code);
     return <Navigate to="/play/join" replace />;
+  }
+  // The link opens the stop's challenge right here.
+  if (challenge?.kind === 'challenge') {
+    return (
+      <Phone>
+        <div className="phone-body">
+          <div className="eyebrow">TAG {code.toUpperCase()} · {challenge.stop.name.toUpperCase()}</div>
+          <StopChallenge stop={challenge.stop} />
+        </div>
+      </Phone>
+    );
   }
   return (
     <Phone>
@@ -116,5 +153,21 @@ export function TagLanding() {
         <Link to="/play/clue" className="btn big">Go to my clue</Link>
       </div>
     </Phone>
+  );
+}
+
+/** Calm "not open" card for a phase outside its schedule, with a countdown. */
+export function PhaseClosed({ block, now, compact }: { block: E.PhaseBlock; now: number; compact?: boolean }) {
+  const left = block.opensAt !== null ? block.opensAt - now : null;
+  const countdown = left === null ? null : left < 60_000 ? 'Opening any moment' : left < 3_600_000 ? `Opens in ${Math.ceil(left / 60_000)} min` : `Opens in ${Math.floor(left / 3_600_000)} h ${Math.round((left % 3_600_000) / 60_000)} min`;
+  return (
+    <section className="card r16" role="status" style={{ gap: 8, background: 'var(--warn-bg)', borderColor: '#C9A867', color: 'var(--brass-text)' }}>
+      <div className="row" style={{ gap: 8 }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+        <b className={compact ? undefined : 'display'} style={{ fontSize: compact ? 15 : 22 }}>{block.title}</b>
+      </div>
+      <p style={{ fontSize: 15, lineHeight: 1.5, color: 'var(--ink)' }}>{block.message}</p>
+      {countdown && <span style={{ fontSize: 13, fontWeight: 600 }}>{countdown}</span>}
+    </section>
   );
 }

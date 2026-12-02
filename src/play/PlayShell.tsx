@@ -1,16 +1,23 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink } from 'react-router-dom';
 import { IconClue, IconMeter, IconRanks, IconScan } from '../components/Icons';
+import { useOnline } from '../shared/offline';
 import { teamState, useDB, useMe, useNow } from '../shared/store';
 import type { HuntEvent } from '../shared/types';
 
 const SEEN = 'cluehunt.seen.v1';
 
 export function Phone({ children, banner }: { children: ReactNode; banner?: ReactNode }) {
+  const online = useOnline();
   return (
     <div className="phone">
       <div className="phone-inner">
         {banner}
+        {!online && (
+          <div className="mode-banner" role="status" style={{ background: '#E8E3D6', color: 'var(--body)', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>
+            No signal. Scans, puzzles and hints keep working on this phone and catch up when you’re back in signal.
+          </div>
+        )}
         {children}
       </div>
     </div>

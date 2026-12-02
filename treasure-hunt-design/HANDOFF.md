@@ -24,7 +24,7 @@ Use alongside `Treasure_Hunt_Master.md` (the original plan).
 | GamesMaster.dc.html | Games Master (desktop) | Live console: teams, overrides, map, announcements, audit log |
 | DryRun.dc.html | Games Master | Test mode + dry-run report |
 | Rehearsal.dc.html | Phone | On-site tech rehearsal checklist |
-| SetupWalk.dc.html | Phone | Setup walkthrough: place → scan to register → photo |
+| SetupWalk.dc.html | Phone | Setup walkthrough: place → scan to register → **set GPS coordinates** → photo |
 
 ## Design tokens
 - Fonts: Fraunces (display), Inter (UI), both from Google Fonts
@@ -37,6 +37,9 @@ Use alongside `Treasure_Hunt_Master.md` (the original plan).
 ## Decisions made
 - **Platform:** the player app is a mobile-first PWA, so guests install nothing. Builder and Games Master are responsive web apps.
 - **No Bluetooth beacons.** Ruled out: a PWA can't scan beacons, and a native app is too much friction for wedding guests.
+- **Links and challenges:** every trigger item (QR card, NFC tag, plaque) carries one link, `https://<domain>/t/<CODE>`. In the Builder (QR & NFC tab → "What the link opens") a stop can open straight to the clue, or to a **challenge that must be solved before the stop proceeds**: a press-and-hold button, a switch puzzle, a jigsaw (tap to swap; picture URL or a generated one) or a sequence game. Puzzles are generated from the stop code; the player's moves are sent as a proof and the server replays them, so a challenge can't be skipped. The setup plan shows each item's link, QR, NFC and challenge, and prints a QR & NFC tag sheet.
+- **Phases (time-based activation):** a phase groups stops and has an optional start and end (date and time) plus optional daily windows: one or more a day, which may run past midnight (e.g. 18:00–19:45 and 20:00–23:00 around the speeches). While a phase is closed, its QR / NFC links (even for guests who haven't joined), clues, answers, challenges, hints and the cryptex show the phase's message: before it opens, between windows, or after it has closed, with the next opening time and a countdown. A link left open carries on by itself when the phase opens. Stops with no phase are always active. The Games Master sees each phase's status and how many teams are waiting. Dry runs and tabletop playtests ignore phase times.
+- **Import / export:** the Builder exports the draft as a hunt file (JSON: stops, clues, answers, hints, codes, challenges, placement, hot-or-cold, scoring; optionally the setup plan and kit list without photos) and a stops CSV. Imports are validated, filled with defaults, and replace the draft only; publishing makes them live.
 - **NFC:** tags (NTAG213; on-metal tags on metal surfaces) hold a plain URL, e.g. `https://<domain>/t/GRD-03`. The phone's OS opens it, so no Web NFC is needed to play. Tags are written with a free app (e.g. NFC Tools), and the Builder offers "Copy link" and a write QR. Every NFC stop also has a QR code and a printed short code as fallbacks.
 - **Hot or cold meter (formerly "Radar"):** GPS only, outdoor stops only. It shows **distance, never direction**: a Geiger-counter dial with zones Cold (>60 m), Warm (~30 m), Hot (~15 m) and In the area. "In the area" means "use the clue now."
   - **Free:** it doesn't count as a hint and costs no points. Pings are counted for the Games Master and as a leaderboard tiebreaker ("fewest pings").
@@ -54,9 +57,19 @@ Use alongside `Treasure_Hunt_Master.md` (the original plan).
 - **Player app** sends trigger scans and answers. The **server** validates answers and unlock order, so answers are never sent to the client ahead of time.
 - **Progress as events:** solved, hint used, wrong attempt and override are stored as timestamped events. Score, digits and the leaderboard are derived from them. Team members share one team state.
 - **Games Master** subscribes to realtime changes. Overrides (unlock, grant hint, message, pause, waves, announcements) are events too, pushed to players and written to the audit log.
-- **Offline:** the PWA caches the current clue and queues submissions until it's back online. Manual codes go through the same validation as scans.
+- **Offline:** the PWA caches the current clue and queues submissions until it's back online. Manual codes go through the same validation as scans. See "Poor signal" below.
+- **Poor signal (links and mini-games):**
+  - *Links:* every page, including `/t/<CODE>`, is the same app shell. A service worker caches it the first time a guest opens the hunt with signal, so a QR or NFC link later opens from the phone in a dead spot. Page loads try the network for 2.5 s at most and then use the cached copy (a weak connection is worse than none). The hard limit: a guest who has never opened the site and scans in a dead spot gets the browser's offline error, so **everyone joins at the reception on the venue Wi-Fi**, and every tag has a printed code to type later.
+  - *Browser:* iOS keeps Safari and home-screen apps in separate storage, and NFC links open in Safari. So players join and play in the browser, and the app doesn't ask them to "Add to Home Screen".
+  - *Mini-games:* generated from the stop code and run entirely on the phone. The result is a proof (the moves) that goes in the outbox. The phone checks it with the same code for instant feedback, and the server replays it on sync, so solving offline is safe.
+  - *Outbox:* scans, challenge proofs, answers and hints are queued as events with a client id (idempotent) and the time on the phone, and sent when signal returns. Phase windows are checked on the phone's clock, and again on the server using the event time (with a small allowance for clock drift). The team sees "saved on this phone, syncing" until the server confirms. If teammates on two phones disagree (both solve offline), the earliest event wins.
+  - *Answers offline:* answers aren't sent to the phone in plain text. To check them offline, the clue carries a salted hash of the normalised answer, which gives instant right/wrong feedback that the server confirms on sync. A single-digit answer can be guessed from its hash. For a wedding game that's acceptable; if not, queue the answer and show "will check when back in signal".
+  - *Hot or cold:* GPS needs no mobile data (it's satellite). Only the first fix is slower without signal.
+  - *Pictures:* jigsaw images and fonts are cached on first load. Pictures hosted elsewhere must allow caching, or be uploaded to the hunt's file store.
+  - *Planning:* the tech rehearsal measures signal at every stop. Dead spots are fine for the hunt itself, but the Games Master can't see progress there until teams move on, and "Message the Games Master" queues too. Avoid a dead spot for a Live-staff stop or the finale.
 - **Test mode:** test sessions and teams are flagged and excluded from live data, with a "Clear test data" action before the event.
-- **Setup:** "scan to register" links a physical item to its stop and stores GPS, timestamp and a photo. The photo is reused as the "find me" hint and for pack-down.
+- **GPS while building:** the Builder's **route walk** (phone) goes through the stops in order and sets each stop's GPS location at its hiding spot (it can also be typed in on the Placement tab). Each location records how it was set: route walk, set on site, typed in, or an estimate from the site plan, which doesn't count as set. That location is the hot-or-cold target.
+- **Setup:** "scan to register" links a physical item to its stop. **Setting GPS coordinates is its own, important setup step:** if the stop was located while building, crew **confirm** it: a reading within tolerance (15–40 m depending on accuracy) is confirmed; a reading further away asks crew to choose "it's here, use this position" or "I moved it, retake". If it was never located, crew are asked to set it. Changed locations need a publish; the setup plan says so. crew stand at the hiding spot and save a smoothed reading (lat/lng, accuracy, timestamp). For hot-or-cold stops it is required, since that reading becomes the meter's target; the setup plan flags any hot-or-cold stop still missing GPS, or with accuracy worse than its radius. Indoor items may skip it. A photo is then taken and reused as the "find me" hint and for pack-down.
 
 ## Tech stack (v1, to be refined later)
 | Area | Choice | Notes |
@@ -89,7 +102,7 @@ Open stack decisions: how the server is currently set up (Node? Docker? Nginx/Ca
 - Fallback if the server is down: Games Master manual unlocks plus a paper copy of the digits at the bar.
 
 ## Data model (starting point)
-Hunt, HuntVersion, Phase, Stop (type, location/zone, clue, answer rules, output digit, hints[], fallback code, backup spot, hot-or-cold on/off, unlock delay and radius), Ping (team, stop, band, accuracy, time), Trigger (QR | NFC | AR | staff | cache; code, URL, style), Asset, Zone/Map, Player, Team, Session (live | test), Event (progress/override/announcement), SetupItem (stop, spot, owner, status, photo, GPS), CrewRoute, KitItem.
+Hunt, HuntVersion, Phase (name, start/end, daily windows[], before/between/after messages), Stop (phase, type, location/zone, clue, answer rules, output digit, hints[], fallback code, backup spot, hot-or-cold on/off, unlock delay and radius), Ping (team, stop, band, accuracy, time), Trigger (QR | NFC | AR | staff | cache; code, URL, style), Challenge (button | switches | jigsaw | sequence; settings), Asset, Zone/Map, Player, Team, Session (live | test), Event (progress/override/announcement), SetupItem (stop, spot, owner, status, photo, GPS), CrewRoute, KitItem.
 
 ## Open items (from the plan)
 Final stop count and order, exact placements, Stop 4–5 mechanics, staff script, prize, digit-order rule, WebAR platform choice, hunt time window.

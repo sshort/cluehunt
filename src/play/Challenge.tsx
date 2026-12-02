@@ -1,0 +1,322 @@
+// The challenge a stop's QR / NFC link opens: hold button, switch puzzle, jigsaw
+// or sequence game. Widgets only collect the player's moves (the proof); the
+// engine replays them to decide whether the stop proceeds.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import * as C from '../shared/challenges';
+import { solveChallenge, teamState, useDB, useMe } from '../shared/store';
+import type { Challenge, Stop } from '../shared/types';
+import { PlayShell } from './PlayShell';
+
+/** /play/challenge: the current stop's challenge (after scanning in the Scan tab). */
+export function ChallengePage() {
+  return (
+    <PlayShell>
+      <ChallengeForCurrentStop />
+    </PlayShell>
+  );
+}
+
+function ChallengeForCurrentStop() {
+  const db = useDB();
+  const me = useMe()!;
+  const { st } = teamState(db, me.team);
+  if (!st.stop?.challenge || !st.found || st.challengeDone) return <Navigate to="/play/clue" replace />;
+  return <div className="phone-body"><StopChallenge stop={st.stop} /></div>;
+}
+
+/** Runs the challenge for `stop` and submits the result. Used by /play/challenge and the tag link. */
+export function StopChallenge({ stop }: { stop: Stop }) {
+  const me = useMe()!;
+  const nav = useNavigate();
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const c = stop.challenge!;
+
+  const submit = (proof: C.Proof) => {
+    const r = solveChallenge(me, proof);
+    if (r.kind === 'solved') {
+      setMsg({ ok: true, text: `Solved! ${stop.name} done. Your next clue is ready.` });
+      setTimeout(() => nav('/play/clue'), 1400);
+    } else if (r.kind === 'cleared') {
+      setMsg({ ok: true, text: stop.type === 'Lockbox' ? 'Unlocked! Now open the cryptex.' : 'Unlocked! One more step on the clue screen.' });
+      setTimeout(() => nav(stop.type === 'Lockbox' ? '/play/finale' : '/play/clue'), 1400);
+    } else {
+      setMsg({ ok: false, text: ('reason' in r && r.reason) || 'Scan this stop’s code first.' });
+      setAttempt((a) => a + 1);
+    }
+  };
+
+  return (
+    <section className="card r16" style={{ gap: 12 }}>
+      <div className="row" style={{ gap: 6 }}><span className="tag green">{C.challengeName(c.kind)}</span><span className="tag">{stop.code}</span></div>
+      <h1 className="display" style={{ fontSize: 24 }}>{c.title}</h1>
+      <p style={{ fontSize: 15, lineHeight: 1.5 }}>{c.prompt}</p>
+      <ChallengeWidget key={attempt} challenge={c} seedKey={stop.code} title={stop.name} onDone={submit} disabled={!!msg?.ok} />
+      {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
+      <Link to="/play/clue" className="small" style={{ alignSelf: 'center' }}>Back to my clue</Link>
+    </section>
+  );
+}
+
+/** The bare puzzle. Also used by the Builder preview (onDone just reports). */
+export function ChallengeWidget({ challenge, seedKey, title, onDone, disabled }: { challenge: Challenge; seedKey: string; title: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
+  switch (challenge.kind) {
+    case 'button':
+      return <HoldButton sec={challenge.holdSec ?? 3} onDone={onDone} disabled={disabled} />;
+    case 'switches':
+      return <Switches c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
+    case 'jigsaw':
+      return <Jigsaw c={challenge} seedKey={seedKey} title={title} onDone={onDone} disabled={disabled} />;
+    case 'sequence':
+      return <Sequence c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
+  }
+}
+
+/* ---------------- hold button ---------------- */
+
+function HoldButton({ sec, onDone, disabled }: { sec: number; onDone: (p: C.Proof) => void; disabled?: boolean }) {
+  const [p, setP] = useState(0);
+  const start = useRef<number | null>(null);
+  const raf = useRef(0);
+  const done = useRef(false);
+
+  const tick = () => {
+    if (start.current === null) return;
+    const held = performance.now() - start.current;
+    const frac = Math.min(1, held / (sec * 1000));
+    setP(frac);
+    if (frac >= 1 && !done.current) {
+      done.current = true;
+      start.current = null;
+      onDone({ kind: 'button', heldMs: Math.round(held) });
+      return;
+    }
+    raf.current = requestAnimationFrame(tick);
+  };
+  const down = () => {
+    if (disabled || done.current || start.current !== null) return;
+    start.current = performance.now();
+    raf.current = requestAnimationFrame(tick);
+  };
+  const up = () => {
+    if (done.current) return;
+    start.current = null;
+    cancelAnimationFrame(raf.current);
+    setP(0);
+  };
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
+  const R = 70;
+  const L = 2 * Math.PI * R;
+  return (
+    <div className="col" style={{ alignItems: 'center', gap: 10, padding: '6px 0' }}>
+      <button
+        aria-label={`Press and hold for ${sec} seconds`}
+        disabled={disabled}
+        onPointerDown={down}
+        onPointerUp={up}
+        onPointerLeave={up}
+        onPointerCancel={up}
+        onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && down()}
+        onKeyUp={up}
+        onContextMenu={(e) => e.preventDefault()}
+        style={{ position: 'relative', width: 170, height: 170, borderRadius: 85, border: 0, padding: 0, background: 'none', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}
+      >
+        <svg viewBox="0 0 170 170" width="170" height="170" style={{ position: 'absolute', inset: 0 }} aria-hidden>
+          <circle cx="85" cy="85" r={R} fill="none" stroke="#E2DDD1" strokeWidth="10" />
+          <circle cx="85" cy="85" r={R} fill="none" stroke="var(--brass-dark)" strokeWidth="10" strokeLinecap="round" strokeDasharray={L} strokeDashoffset={L * (1 - p)} transform="rotate(-90 85 85)" />
+        </svg>
+        <span style={{ position: 'absolute', inset: 22, borderRadius: '50%', background: p >= 1 ? 'var(--green)' : 'var(--ink)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '600 18px var(--display)', transform: `scale(${1 - p * 0.06})` }}>
+          {p >= 1 ? 'Open!' : p > 0 ? 'Keep holding…' : 'Hold'}
+        </span>
+      </button>
+      <span className="small muted">Hold for {sec} seconds. Let go and it resets.</span>
+    </div>
+  );
+}
+
+/* ---------------- switch puzzle ---------------- */
+
+function Switches({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
+  const start = useMemo(() => C.switchStart(c, seedKey), [c, seedKey]);
+  const [presses, setPresses] = useState<number[]>([]);
+  const state = presses.reduce(C.pressSwitch, start);
+  const solved = state.every(Boolean);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (solved && !sent.current) {
+      sent.current = true;
+      onDone({ kind: 'switches', presses });
+    }
+  }, [solved, presses, onDone]);
+
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${state.length}, minmax(0,1fr))`, gap: 8, background: 'var(--ink)', borderRadius: 14, padding: '14px 10px' }}>
+        {state.map((on, i) => (
+          <button
+            key={i}
+            role="switch"
+            aria-checked={on}
+            aria-label={`Switch ${i + 1}`}
+            disabled={disabled || solved}
+            onClick={() => setPresses((p) => [...p, i])}
+            style={{ border: 0, background: 'none', padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}
+          >
+            <span aria-hidden style={{ width: 22, height: 22, borderRadius: 11, background: on ? 'var(--brass)' : '#3A463F', boxShadow: on ? '0 0 14px 4px rgba(227,184,97,.55)' : 'none', transition: 'all .2s' }} />
+            <span aria-hidden style={{ width: 26, height: 46, borderRadius: 8, background: '#2C3832', border: '1px solid #56645B', position: 'relative' }}>
+              <span style={{ position: 'absolute', left: 3, right: 3, height: 20, borderRadius: 5, background: on ? '#E8E3D6' : '#8A938D', top: on ? 3 : 21, transition: 'top .15s' }} />
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="spread">
+        <span className="small muted">{state.filter(Boolean).length} of {state.length} lit · {presses.length} moves</span>
+        <button className="mini" disabled={disabled || solved || !presses.length} onClick={() => setPresses([])}>Reset</button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- jigsaw ---------------- */
+
+/** A simple picture for the jigsaw when the builder hasn't uploaded one. */
+export function puzzleArt(title: string): string {
+  const esc = title.replace(/[<>&"]/g, '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3D48B"/><stop offset=".55" stop-color="#E9A86A"/><stop offset="1" stop-color="#2F6B4F"/></linearGradient></defs><rect width="300" height="300" fill="url(#s)"/><circle cx="210" cy="95" r="38" fill="#FFF3D6"/><path d="M0 210 Q75 170 150 205 T300 195 V300 H0Z" fill="#1F4A36"/><path d="M40 300 V150 a60 60 0 0 1 120 0 V300" fill="none" stroke="#fff" stroke-width="6" opacity=".85"/><path d="M100 300 V150 M40 190 H160 M40 235 H160" stroke="#fff" stroke-width="4" opacity=".7"/><text x="150" y="40" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-weight="600" font-size="22" fill="#1F2A24">${esc}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function Jigsaw({ c, seedKey, title, onDone, disabled }: { c: Challenge; seedKey: string; title: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
+  const g = C.jigsawSize(c);
+  const start = useMemo(() => C.jigsawStart(c, seedKey), [c, seedKey]);
+  const [swaps, setSwaps] = useState<[number, number][]>([]);
+  const [sel, setSel] = useState<number | null>(null);
+  const [peek, setPeek] = useState(false);
+  const order = swaps.reduce((o, [a, b]) => C.swapTiles(o, a, b), start);
+  const solved = order.every((v, i) => v === i);
+  const img = c.image || puzzleArt(title);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (solved && !sent.current) {
+      sent.current = true;
+      onDone({ kind: 'jigsaw', swaps });
+    }
+  }, [solved, swaps, onDone]);
+
+  const tap = (slot: number) => {
+    if (sel === null) return setSel(slot);
+    if (sel !== slot) setSwaps((s) => [...s, [sel, slot]]);
+    setSel(null);
+  };
+  const pos = (piece: number) => `${g > 1 ? ((piece % g) / (g - 1)) * 100 : 0}% ${g > 1 ? (Math.floor(piece / g) / (g - 1)) * 100 : 0}%`;
+
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${g}, minmax(0,1fr))`, gap: solved ? 0 : 3, borderRadius: 12, overflow: 'hidden', aspectRatio: '1', background: 'var(--ink)', transition: 'gap .3s' }}>
+        {order.map((piece, slot) => (
+          <button
+            key={slot}
+            aria-label={`Tile ${slot + 1}${sel === slot ? ', selected' : ''}`}
+            aria-pressed={sel === slot}
+            disabled={disabled || solved}
+            onClick={() => tap(slot)}
+            style={{ border: 0, padding: 0, aspectRatio: '1', backgroundImage: `url("${img}")`, backgroundSize: `${g * 100}% ${g * 100}%`, backgroundPosition: pos(piece), outline: sel === slot ? '3px solid var(--brass)' : 'none', outlineOffset: -3, opacity: disabled || solved ? 1 : undefined }}
+          />
+        ))}
+        {peek && <img src={img} alt="The finished picture" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+      </div>
+      <div className="spread">
+        <span className="small muted">{solved ? 'Picture complete!' : sel !== null ? 'Now tap the tile to swap with' : `Tap two tiles to swap · ${swaps.length} swaps`}</span>
+        <span className="row">
+          <button className="mini" onPointerDown={() => setPeek(true)} onPointerUp={() => setPeek(false)} onPointerLeave={() => setPeek(false)} onBlur={() => setPeek(false)} disabled={solved}>Peek</button>
+          <button className="mini" disabled={disabled || solved || !swaps.length} onClick={() => { setSwaps([]); setSel(null); }}>Reset</button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- sequence game ---------------- */
+
+const PAD_LOOK = [
+  ['#2F6B4F', '#7FD1A6'],
+  ['#B5832A', '#FFD98A'],
+  ['#3D6275', '#9CD3F0'],
+  ['#A3402D', '#FF9F86'],
+];
+
+function Sequence({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
+  const seq = useMemo(() => C.sequenceFor(c, seedKey), [c, seedKey]);
+  const rounds = C.sequenceRounds(c);
+  const [round, setRound] = useState(0); // shows the first round + 2 steps
+  const [phase, setPhase] = useState<'ready' | 'showing' | 'input' | 'done'>('ready');
+  const [lit, setLit] = useState<number | null>(null);
+  const [input, setInput] = useState<number[]>([]);
+  const [note, setNote] = useState('');
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const len = round + 2;
+
+  const show = (r: number) => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setPhase('showing');
+    setInput([]);
+    const n = r + 2;
+    for (let i = 0; i < n; i++) {
+      timers.current.push(window.setTimeout(() => setLit(seq[i]), 500 + i * 650));
+      timers.current.push(window.setTimeout(() => setLit(null), 500 + i * 650 + 420));
+    }
+    timers.current.push(window.setTimeout(() => setPhase('input'), 500 + n * 650));
+  };
+
+  const tap = (pad: number) => {
+    if (phase !== 'input') return;
+    setLit(pad);
+    timers.current.push(window.setTimeout(() => setLit(null), 180));
+    const next = [...input, pad];
+    if (seq[next.length - 1] !== pad) {
+      setNote('Not quite. Watch again.');
+      timers.current.push(window.setTimeout(() => show(round), 600));
+      return;
+    }
+    setInput(next);
+    if (next.length < len) return;
+    if (round + 1 >= rounds) {
+      setPhase('done');
+      setNote('');
+      onDone({ kind: 'sequence', input: next });
+    } else {
+      setNote(`Round ${round + 1} done!`);
+      setRound(round + 1);
+      timers.current.push(window.setTimeout(() => show(round + 1), 900));
+    }
+  };
+
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10, background: 'var(--ink)', borderRadius: 14, padding: 12 }}>
+        {PAD_LOOK.map(([base, glow], i) => (
+          <button
+            key={i}
+            aria-label={`Pane ${i + 1}`}
+            disabled={disabled || phase !== 'input'}
+            onClick={() => tap(i)}
+            style={{ aspectRatio: '1.4', border: 0, borderRadius: 10, background: lit === i ? glow : base, boxShadow: lit === i ? `0 0 22px 6px ${glow}` : 'none', opacity: 1, transition: 'background .12s, box-shadow .12s' }}
+          />
+        ))}
+      </div>
+      <div className="spread">
+        <span className="small muted" role="status">
+          {phase === 'ready' ? `${rounds} rounds` : phase === 'showing' ? 'Watch…' : phase === 'input' ? `Your turn: ${input.length} of ${len}` : 'All rounds done!'}
+          {note && ` · ${note}`}
+        </span>
+        {phase === 'ready' && <button className="primary-sm" disabled={disabled} onClick={() => show(0)}>Start</button>}
+        {phase === 'input' && <button className="mini" onClick={() => show(round)}>Show again</button>}
+      </div>
+      <div className="bar" aria-label={`Round ${Math.min(round + 1, rounds)} of ${rounds}`}><div style={{ width: `${((phase === 'done' ? rounds : round) / rounds) * 100}%` }} /></div>
+    </div>
+  );
+}

@@ -12,8 +12,9 @@ One TypeScript web app (React + Vite), with the routes from the handoff's tech s
 | `/play/hot-cold` | Hot or cold meter (`Radar`) |
 | `/play/ranks` | Leaderboard (`Ranks`) |
 | `/play/finale` | Cryptex (`Finale`) |
-| `/t/:code` | What an NFC tag / printed QR opens |
-| `/build`, `/build/:section` | Builder: stops editor + Hints & scoring, Teams, Venue map, Settings (`Builder`) |
+| `/t/:code` | What an NFC tag / printed QR opens: the stop's challenge, if it has one |
+| `/play/challenge` | Current stop's challenge after scanning in the app (`Challenge`) |
+| `/build`, `/build/:section` | Builder: stops editor + Phases (time-based activation), Hints & scoring, Teams, Venue map, Settings (`Builder`) |
 | `/build/playtest` | Tabletop playtest (`Playtest`) |
 | `/build/setup` | Setup plan (`SetupPlan`) |
 | `/gm` | Games Master live console (`GamesMaster`) |
@@ -34,12 +35,17 @@ The home page (`/`) links every screen and has a short "try it" script. Quick ve
 
 Camera QR scanning and GPS need a secure context: `localhost` works, but a phone on your LAN needs HTTPS (for example `vite --host` behind a tunnel, or `@vitejs/plugin-basic-ssl`). The manual-code box and the Hot or cold "Demo controls" work everywhere.
 
+Poor signal: production builds (`npm run build && npm run preview`) register `public/sw.js`, so once the hunt has been opened with signal, tag/QR links and puzzles open offline. The dev server skips it. To try it, open the preview, load a page, then turn on DevTools → Network → Offline and open `/t/LNK-05`.
+
 ## How it's built
 
 ```
 src/shared/types.ts    Data model from the handoff (Hunt, Stop, Team, Event, SetupItem…)
 src/shared/engine.ts   Pure game logic: derive team state from events; validate codes,
                        answers, hints, finale; scoring; leaderboard; dry-run report
+src/shared/challenges.ts  Link challenges: hold button, switch puzzle, jigsaw, sequence game;
+                       generated from the stop code, verified by replaying the player's moves
+src/shared/io.ts       Builder import/export: hunt file (JSON, validated on import), stops CSV
 src/shared/hotcold.ts  Distance bands, haversine, GPS smoothing, Web Audio clicks
 src/shared/seed.ts     Sedgeford hunt (12 stops) + sample live teams and a finished dry run
 src/shared/store.ts    Local stand-in for the API: localStorage + cross-tab sync
@@ -72,7 +78,7 @@ Each clue in the sheet becomes a stop. Stop *n* shows clue *n*, and players solv
 | 11 | Lake viewpoint | Hidden cache | LAK-11 | Digit #4 = 9, hot or cold |
 | ★ | Dining Room | Lockbox | CRY-12 | Cryptex 7319 |
 
-The hints, which digits go where, the bartender password and the GPS targets are invented sample data. The GPS points sit on a placeholder grid near the estate; the setup walkthrough's "scan to register" overwrites them with real readings taken on site.
+The hints, which digits go where, the bartender password and the GPS targets are invented sample data. The GPS points sit on a placeholder grid near the estate; the setup walkthrough's **Set GPS coordinates** step (required for every hot-or-cold stop, and flagged on the setup plan until done) overwrites them with real readings taken on site.
 
 ## Not in this model yet
 

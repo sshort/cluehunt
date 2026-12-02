@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SiteMap, type MapDot } from '../components/SiteMap';
+import { PhaseStatus } from '../build/Builder';
 import * as E from '../shared/engine';
 import { allTeamStates, AUDIT_KINDS, eventText, gm, simulateBotStep, useDB, useNow } from '../shared/store';
 
@@ -117,6 +118,21 @@ export function GamesMaster() {
           </section>
 
           <aside className="side">
+            {(hunt.phases?.length ?? 0) > 0 && (
+              <section className="card">
+                <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Phases</h2><Link to="/build/phases" className="small" style={{ fontWeight: 600 }}>Edit times</Link></div>
+                {hunt.phases!.map((p) => {
+                  const waiting = states.filter((st) => st.started && !st.finished && st.stop?.phaseId === p.id && E.phaseState(p, now) !== 'open').length;
+                  return (
+                    <div key={p.id} className="col" style={{ gap: 2, fontSize: 14 }}>
+                      <div className="spread"><b style={{ fontWeight: 600 }}>{p.name}</b><PhaseStatus phase={p} now={now} /></div>
+                      <span className="small muted">{E.describeSchedule(p)}{waiting ? ` · ${waiting} team${waiting > 1 ? 's' : ''} waiting` : ''}</span>
+                    </div>
+                  );
+                })}
+                <span className="small muted">Closed phases show their message on links and clues. Changing times needs a publish.</span>
+              </section>
+            )}
             <section className="card">
               <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2><Link to="/build/map" className="small" style={{ fontWeight: 600 }}>Edit pins</Link></div>
               <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={230} />

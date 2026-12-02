@@ -70,13 +70,14 @@ function HotColdBody() {
     setMeasuring(true);
     try {
       let dist: number, acc: number | null = null;
-      if (demo || stop.hotCold.lat === undefined || stop.hotCold.lng === undefined) {
+      const target = E.stopGps(stop);
+      if (demo || !target) {
         await new Promise((r) => setTimeout(r, 900));
         dist = demoDist;
       } else {
         const fix = await sampleGps(3000);
         acc = Math.round(fix.acc);
-        dist = haversineM(fix, { lat: stop.hotCold.lat, lng: stop.hotCold.lng });
+        dist = haversineM(fix, target);
         if (fix.acc > stop.hotCold.radiusM) setAccNote(`GPS is fuzzy here (±${acc} m), so this reading may be off. Lean on the clue.`);
       }
       const band = bandFor(dist, stop.hotCold.radiusM);
