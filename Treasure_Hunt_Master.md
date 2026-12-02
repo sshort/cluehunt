@@ -79,6 +79,7 @@ Use **“Stops”** for clue nodes/checkpoints in this experience.
 - **Live/staff-assisted stops:** secret password to briefed staff → UV-ink item (mini UV torch) or physical key.
 - **Hidden physical cache stops:** nano-geocaches in outdoor metal spots with micro-scroll/cipher digits.
 - **Final lockbox/solution stop (grand finale):** locked container opened by collected digits; reveals final prize.
+- **Photo stops (to do):** the player finds the stop by pointing the camera at the correct photo (e.g. one framed photo among decoys); recognised on the phone. Design: `docs/BUILD_PLAN.md` → Feature backlog.
 
 ### Example stop contexts (from matrix)
 - **Phase 1 Prelude (online):** Maps + locked Form → Starter QR + first landmark hint.

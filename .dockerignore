@@ -1,0 +1,8 @@
+node_modules
+dist
+.git
+.github
+*.zip
+*.tsbuildinfo
+treasure-hunt-design
+docs

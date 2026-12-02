@@ -1,0 +1,22 @@
+# Coolify Docker Compose resource. GitHub Actions builds and publishes the image;
+# see docs/BUILD_PLAN.md → Phase 1. Set values and secrets in Coolify, not in Git.
+#
+# Phase 2 adds `migrate` and `api` services here, using DATABASE_URL (already set in
+# Coolify) for the `cluehunt` database on the shared PostgreSQL server.
+services:
+  web:
+    image: ghcr.io/sshort/cluehunt-web:${CLUEHUNT_IMAGE_TAG:-production}
+    pull_policy: always
+    mem_limit: 64m
+    networks: [coolify]
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+    restart: unless-stopped
+networks:
+  coolify:
+    external: true

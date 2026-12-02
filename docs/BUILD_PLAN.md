@@ -59,6 +59,17 @@ Limitation: every browser has its own copy of the data, and answers live in the 
 
 ## Phase 1: Static deploy (Hetzner / Coolify, alongside Selecta)
 
+Status (2026-12-02): **in progress.**
+- Done: the deploy files are in the repo (`Dockerfile`, `docker/Caddyfile`, `.dockerignore`,
+  `compose.production.yaml`, `.github/workflows/publish-image.yml`,
+  `.github/scripts/deploy-coolify-service.sh`). The image was built and checked locally
+  (routes, cache headers, 404s, health).
+- Decided: the domain is **`hunt.shortcentral.com`**. Coolify is at
+  `https://deploy.shortcentral.com` (its API is reachable from GitHub Actions without
+  Cloudflare Access).
+- Still to do: the Coolify resource, the Cloudflare DNS record, the GitHub secrets and the
+  first deploy (steps 1.2–1.6).
+
 Goal: the current app on the same Hetzner server and Coolify instance as Selecta, using
 Selecta's deployment pattern, for **testing on real phones at the venue** (camera scanning,
 NFC links, GPS, offline). Not for the live event: phones don't share state yet.
@@ -216,8 +227,18 @@ Goal: one shared backend (HANDOFF "Architecture"): Postgres + a TypeScript API, 
 engine running on the server.
 
 ### 2.1 Infrastructure (same server, same compose file)
-- **Postgres:** a new database and user `cluehunt` on the Postgres instance Selecta already
-  uses (not a second Postgres). `DATABASE_URL` set in Coolify only.
+- **Postgres:** database `cluehunt`, login `cluehunt` and schema `cluehunt` on the shared
+  PostgreSQL 18 server Selecta uses (container `shared-postgres-o11i79grjalfk9232ae56ng1` on
+  the `coolify` network). **Created 2026-12-02**:
+  - The login owns the database and the schema; `search_path` is `cluehunt`. Nobody else may
+    connect, and the `public` schema is closed to `PUBLIC`.
+  - The URL is in `/root/cluehunt/database.env` on the server (mode 600). It goes into
+    Coolify as `DATABASE_URL`, never into Git.
+  - The `cluehunt` login can't read any table in another database. As with every login on
+    this server, it can still *connect* to the other databases and see table names, because
+    they allow `PUBLIC` to connect (the Postgres default). Optional hardening: `REVOKE
+    CONNECT ON DATABASE <db> FROM PUBLIC` on each database, once each app's own login is
+    confirmed to own its database.
 - **Services in `compose.production.yaml`**, following Selecta:
   - `migrate`: one-off, `restart: "no"`; `api` depends on it completing
   - `api`: Node + TypeScript (Hono or Fastify), HTTP + realtime, ~256m, health endpoint
@@ -310,7 +331,8 @@ Start in parallel with Phases 2–5.
   setup plan until done).
 - Write NFC tags and print QR cards (**only after the domain is final**).
 - Still to build: wet-weather route, the Phase 1 prelude (Map Tour / Google Form), WebAR
-  (pick a platform after an on-site device test; 8th Wall hosting is gone).
+  (pick a platform after an on-site device test; 8th Wall hosting is gone), and the
+  **Photo stop** (see the feature backlog below).
 - Optional: take players and teams from Selecta's guest list instead of starter keys and
   team codes.
 
@@ -335,3 +357,65 @@ Start in parallel with Phases 2–5.
 
 **Done when:** the rehearsal passes at the venue, the backup is restored once, and the
 images are pinned.
+
+---
+
+## Feature backlog
+
+### Photo stop: find the stop by scanning the correct photo (TODO)
+
+Status: **to do**, design sketched 2026-12-02, nothing built.
+
+A new way for a stop to be found: instead of scanning a QR code or tapping an NFC tag, the
+player points the camera at the **correct photo**, for example one framed photo among several
+on a wall or table ("find the photo of where we first met"). Recognising it counts as
+finding the stop, and then the stop carries on as usual (challenge, answer, digit).
+
+**Model**
+- New stop type `Photo` (`StopType` in `src/shared/types.ts`, and the lists in
+  `Builder.tsx` and `io.ts`).
+- `Stop.photo`: `{ target, decoys[] }`. Each entry holds a small numeric fingerprint (`sig`),
+  the photo's aspect ratio, and a thumbnail for the Builder only. Players never get the
+  image itself; Phase 4's API strips the thumbnails from what players receive.
+- Decoys (optional) are the other photos nearby. Scanning one shows "Not that one" and
+  records a `wrong` event (the usual wrong-answer penalty). Each decoy is reported once per
+  scanning session, so a camera resting on it doesn't pile up penalties.
+- A match submits the stop's own code through `submitCode`, so the engine, phases,
+  challenges and scoring don't change. The printed code stays as the manual fallback (on the
+  back of the frame, or the Games Master unlocks the stop).
+
+**Matching (on the phone, no library, works offline)**
+- Considered and rejected: MindAR (unmaintained since January 2024, pulls in TensorFlow.js,
+  MediaPipe and a native `canvas` build) and OpenCV.js (about 8 MB).
+- Instead, a pure function in `src/shared/photomatch.ts`, unit-testable:
+  - The viewfinder shows a frame in the target's aspect ratio ("fit the photo inside
+    the frame").
+  - Each camera frame is cropped around the guide and tried at a few scales and offsets.
+  - Each crop is compared with the fingerprints. A fingerprint combines a 16×16 normalised
+    grey image, a 4×4-cell gradient-orientation histogram (HOG-style) and a coarse colour
+    layout with the colour cast removed.
+  - A match needs a score above a threshold, a clear margin over the runner-up (other
+    decoys), and the same result in about 3 frames in a row.
+- Tune the thresholds with synthetic tests (photos warped into a camera frame with
+  scale, offset, rotation, lighting, colour cast, noise, blur and glare), then confirm on real
+  phones.
+
+**Screens**
+- **Scan:** when the current stop is a Photo stop, a Photo / QR toggle, defaulting to Photo,
+  with the aspect-ratio viewfinder. Keep the manual code box.
+- **Clue:** the call to action reads "Found it? Scan the photo".
+- **Builder → stop:** a Photo section where you upload the original image file (or a
+  straight-on picture cropped to the photo), add decoys, and pick a strictness (relaxed /
+  normal / strict). A live **"Try it with the camera"** meter shows scores for the target and
+  each decoy, for checking on site, and "Open full screen" lets you test against a laptop
+  screen.
+- **Setup plan / tag sheet:** Photo stops list "framed photo" as the item instead of a
+  QR/NFC tag. The rehearsal includes a photo-match check at each Photo stop.
+- **Playtest:** a "Scanned the photo" action.
+- **Import/export:** validate `photo` in `io.ts`; the CSV shows the type.
+
+**Risks**
+- Glare on glazed frames, low light, and decoys that look alike (similar wedding photos).
+  Mitigations: the strictness setting, the on-site camera meter, matte prints or
+  non-reflective glass, and the manual code fallback.
+

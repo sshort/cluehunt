@@ -106,3 +106,5 @@ Hunt, HuntVersion, Phase (name, start/end, daily windows[], before/between/after
 
 ## Open items (from the plan)
 Final stop count and order, exact placements, Stop 4–5 mechanics, staff script, prize, digit-order rule, WebAR platform choice, hunt time window.
+
+To do: a **Photo stop**, found by scanning the correct photo instead of a QR code or NFC tag (design in `docs/BUILD_PLAN.md` → Feature backlog).

@@ -43,6 +43,10 @@ Each part installs as its own app (PWA) with its own icon: **Player** (`/play.we
 
 The player app isn't offered on iPhone/iPad: a home-screen app keeps its own storage, separate from Safari, and tapping an NFC tag on an iPhone always opens Safari, so an installed player would land on tags un-joined. iPhone players play in Safari (as `HANDOFF.md` decided). On Android, tag links open in the installed app. Builder and Games Master are offered everywhere.
 
+## Deploy
+
+Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify stop and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. The database (`cluehunt` on the shared PostgreSQL) is ready for the Phase 2 API; the current app doesn't use it yet. Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1.
+
 ## How it's built
 
 ```
@@ -88,6 +92,8 @@ The hints, which digits go where, the bartender password and the GPS targets are
 
 ## Not in this model yet
 
-- The real API, Postgres, auth and the service worker/offline queue. Answers currently live in the client bundle.
-- Media upload, the WebAR platform, the Phase 1 prelude (Map Tour / Google Form), and the wet-weather route from the clue sheet.
+- The real API, Postgres, auth and the offline outbox (the service worker is here; events don't sync between phones yet). Answers currently live in the client bundle.
+- Media upload, the WebAR platform (AR links are placeholders), the Phase 1 prelude (Map Tour / Google Form), and the wet-weather route from the clue sheet.
 - An uploaded venue site-plan image (the map is a drawn SVG stand-in).
+- **Photo stops** (find a stop by scanning the correct photo): designed, not built. See `docs/BUILD_PLAN.md` → Feature backlog.
+- From the venue checklist in `Treasure_Hunt_Master.md`: a printable placement map for the venue coordinator, and an out-of-app lifeline (WhatsApp / SMS "HINT"). In the app, "Message the Games Master" covers help.
