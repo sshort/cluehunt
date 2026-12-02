@@ -1,0 +1,226 @@
+// The organiser side of a game on the server (BUILD_PLAN Phase 3): a Builder,
+// Games Master or crew device keeps a copy of the game and syncs it here.
+// - the draft: whole document, guarded by savedAt (games.ts saveDraft)
+// - stop locations from setup and route walks: one stop at a time
+// - setup, kit and rehearsal: merged item by item (last write wins per item)
+// - teams, and events from the Games Master: by id
+import { EVENT_KINDS, normalizeCode } from '../src/shared/engine';
+import type { DB, HuntEvent, KitItem, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from '../src/shared/types';
+import { ROLES, type Role } from './auth';
+import type { Queryable } from './db';
+import { ApiError, cleanHunt, importDeviceGame, slugProblem, type GameRow } from './games';
+
+export const EDIT: Role[] = ['owner', 'editor'];
+export const RUN: Role[] = ['owner', 'editor', 'gm'];
+export const ANY: Role[] = ROLES;
+/** Who may record stop locations (setup walk, route walk, Builder). */
+export const LOCATE: Role[] = ['owner', 'editor', 'crew'];
+
+type Game = GameRow & { role: Role };
+const iso = (d: unknown) => new Date(d as string).toISOString();
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const str = (v: unknown, max = 200) => typeof v === 'string' && v.length <= max;
+
+/**
+ * What changed since the device's last sync. Large parts (the draft, the
+ * published hunt, setup with its photos) come only when they changed.
+ */
+export async function orgSync(q: Queryable, game: Game, since: { after: number; savedAt?: string; version: number; stateAt?: string }) {
+  const d = (await q.query<{ hunt: unknown; saved_at: string }>('select hunt, saved_at from hunt_drafts where game_id = $1', [game.id])).rows[0];
+  const savedAt = iso(d.saved_at);
+  const versions = (await q.query<{ version: number; published_at: string }>('select version, published_at from hunt_versions where game_id = $1 order by version', [game.id])).rows;
+  const top = versions[versions.length - 1];
+  const latest = top && top.version > since.version
+    ? { version: top.version, publishedAt: iso(top.published_at), hunt: (await q.query<{ hunt: unknown }>('select hunt from hunt_versions where game_id = $1 and version = $2', [game.id, top.version])).rows[0].hunt }
+    : undefined;
+  const st = (await q.query<{ setup: SetupItem[]; kit: KitItem[]; rehearsal: RehearsalCheck[]; rehearsal_notes: string[]; scheduled: ScheduledAnnouncement[]; updated_at: string }>(
+    'select setup, kit, rehearsal, rehearsal_notes, scheduled, updated_at from game_state where game_id = $1',
+    [game.id],
+  )).rows[0];
+  const stateAt = st ? iso(st.updated_at) : '';
+  const teams = (await q.query<{ id: string; name: string; code: string; wave: number; session: Team['session']; bot: boolean }>(
+    'select id, name, code, wave, session, bot from teams where game_id = $1 order by id',
+    [game.id],
+  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.code, wave: t.wave, session: t.session, ...(t.bot ? { bot: true } : {}) }));
+  const players = (await q.query<{ id: string; name: string; team_id: string }>('select id, name, team_id from players where game_id = $1 order by created_at, id', [game.id])).rows.map((p) => ({ id: p.id, name: p.name, teamId: p.team_id }));
+  const rows = (await q.query<{ id: string; t: string; kind: HuntEvent['kind']; session: HuntEvent['session']; team_id: string | null; player_id: string | null; stop_id: string | null; data: Record<string, unknown> | null; seq: string }>(
+    'select id, t, kind, session, team_id, player_id, stop_id, data, seq from events where game_id = $1 and seq > $2 order by seq limit 5000',
+    [game.id, since.after],
+  )).rows;
+  const events = rows.map((r) => {
+    const e: HuntEvent = { id: r.id, t: Number(r.t), kind: r.kind, session: r.session };
+    if (r.team_id) e.teamId = r.team_id;
+    if (r.player_id) e.playerId = r.player_id;
+    if (r.stop_id) e.stopId = r.stop_id;
+    if (r.data) e.data = r.data;
+    return e;
+  });
+  // "Clear test data" on another device: this one keeps only the test events listed here.
+  const testEventIds = (await q.query<{ id: string }>(`select id from events where game_id = $1 and session = 'test'`, [game.id])).rows.map((r) => r.id);
+  return {
+    game: { slug: game.slug, title: game.title, role: game.role },
+    savedAt,
+    draft: since.savedAt === savedAt ? undefined : d.hunt,
+    versions: versions.map((v) => ({ version: v.version, publishedAt: iso(v.published_at) })),
+    latest,
+    stateAt,
+    state: !st || since.stateAt === stateAt ? undefined : { setup: st.setup, kit: st.kit, rehearsal: st.rehearsal, rehearsalNotes: st.rehearsal_notes, scheduled: st.scheduled },
+    teams,
+    players,
+    events,
+    testEventIds,
+    cursor: rows.length ? Number(rows[rows.length - 1].seq) : since.after,
+    more: rows.length === 5000,
+  };
+}
+
+/** Upsert items by id into a list; `removed` ids are dropped. */
+function mergeById<T extends { id: string }>(cur: T[], items: T[], removed: string[] = []): T[] {
+  const byId = new Map(items.map((x) => [x.id, x]));
+  const out = cur.filter((x) => !removed.includes(x.id)).map((x) => byId.get(x.id) ?? x);
+  for (const x of items) if (!cur.some((c) => c.id === x.id) && !removed.includes(x.id)) out.push(x);
+  return out;
+}
+
+function items<T extends { id: string }>(v: unknown, what: string): T[] | undefined {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v) || v.length > 2000 || !v.every((x) => isObj(x) && str(x.id, 64))) throw new ApiError(400, `${what}: send a list of items with ids.`);
+  return v as T[];
+}
+
+/**
+ * Change setup, kit and rehearsal items (by id), and replace the rehearsal notes
+ * or scheduled announcements. Crew may change setup items only.
+ */
+export async function putState(q: Queryable, game: Game, b: Record<string, unknown>) {
+  const setup = items<SetupItem>(b.setup, 'setup');
+  const kit = items<KitItem>(b.kit, 'kit');
+  const rehearsal = items<RehearsalCheck>(b.rehearsal, 'rehearsal');
+  const removed = isObj(b.removed) ? b.removed : {};
+  const gone = (k: string) => (Array.isArray(removed[k]) ? (removed[k] as unknown[]).filter((x): x is string => typeof x === 'string') : []);
+  const notes = b.rehearsalNotes;
+  const scheduled = items<ScheduledAnnouncement>(b.scheduled, 'scheduled');
+  if (notes !== undefined && (!Array.isArray(notes) || !notes.every((n) => str(n, 2000)))) throw new ApiError(400, 'rehearsalNotes: send a list of notes.');
+  if (game.role === 'crew' && (kit || rehearsal || notes !== undefined || scheduled || gone('kit').length || gone('rehearsal').length)) {
+    throw new ApiError(403, 'Crew can update setup items only.');
+  }
+  const cur = (await q.query<{ setup: SetupItem[]; kit: KitItem[]; rehearsal: RehearsalCheck[]; updated_at: string }>('select setup, kit, rehearsal, updated_at from game_state where game_id = $1 for update', [game.id])).rows[0];
+  if (!cur) throw new ApiError(404, 'No such game.');
+  const r = (await q.query<{ updated_at: string }>(
+    `update game_state set setup = $2, kit = $3, rehearsal = $4,
+       rehearsal_notes = coalesce($5, rehearsal_notes), scheduled = coalesce($6, scheduled), updated_at = clock_timestamp()
+     where game_id = $1 returning updated_at`,
+    [
+      game.id,
+      JSON.stringify(setup || gone('setup').length ? mergeById(cur.setup, setup ?? [], gone('setup')) : cur.setup),
+      JSON.stringify(kit || gone('kit').length ? mergeById(cur.kit, kit ?? [], gone('kit')) : cur.kit),
+      JSON.stringify(rehearsal || gone('rehearsal').length ? mergeById(cur.rehearsal, rehearsal ?? [], gone('rehearsal')) : cur.rehearsal),
+      notes === undefined ? null : JSON.stringify(notes),
+      scheduled === undefined ? null : JSON.stringify(scheduled),
+    ],
+  )).rows[0];
+  // `before` lets the device tell whether anyone else changed the state since its last sync.
+  return { stateAt: iso(r.updated_at), before: iso(cur.updated_at) };
+}
+
+/** Set (or clear) one stop's location in the draft: what setup and route walks record. */
+export async function setStopGps(q: Queryable, game: Game, stopId: string, gps: unknown) {
+  if (gps !== null && !(isObj(gps) && typeof gps.lat === 'number' && typeof gps.lng === 'number' && Math.abs(gps.lat) <= 90 && Math.abs(gps.lng) <= 180 && str(gps.by, 20))) {
+    throw new ApiError(400, 'Send a location ({lat, lng, by}) or null.');
+  }
+  const d = (await q.query<{ hunt: DB['draft']; saved_at: string }>('select hunt, saved_at from hunt_drafts where game_id = $1 for update', [game.id])).rows[0];
+  const stop = d.hunt.stops.find((s) => s.id === stopId);
+  if (!stop) throw new ApiError(404, 'No such stop in the draft.');
+  if (gps) stop.gps = gps as unknown as StopGps;
+  else delete stop.gps;
+  delete stop.hotCold.lat;
+  delete stop.hotCold.lng;
+  const r = (await q.query<{ saved_at: string }>('update hunt_drafts set hunt = $2, saved_at = clock_timestamp() where game_id = $1 returning saved_at', [game.id, JSON.stringify(d.hunt)])).rows[0];
+  return { savedAt: iso(r.saved_at), before: iso(d.saved_at) };
+}
+
+function cleanTeam(v: unknown): Team {
+  if (!isObj(v) || !str(v.id, 64) || !str(v.name, 80) || !str(v.code, 32) || !normalizeCode(String(v.code)) || typeof v.wave !== 'number' || !['live', 'test'].includes(v.session as string)) {
+    throw new ApiError(400, 'Each team needs an id, name, code, wave and session.');
+  }
+  return { id: v.id as string, name: v.name as string, code: v.code as string, wave: Math.max(1, Math.round(v.wave)), session: v.session as Team['session'], ...(v.bot ? { bot: true } : {}) };
+}
+
+/** Add or change teams (Builder → Teams, dry-run test teams). Team codes stay unique within the game. */
+export async function putTeams(q: Queryable, game: Game, input: unknown) {
+  if (!Array.isArray(input) || input.length > 500) throw new ApiError(400, 'Send a list of teams.');
+  for (const t of input.map(cleanTeam)) {
+    try {
+      await q.query(
+        `insert into teams (game_id, id, name, code, wave, session, bot) values ($1, $2, $3, $4, $5, $6, $7)
+         on conflict (game_id, id) do update set name = excluded.name, code = excluded.code, wave = excluded.wave`,
+        [game.id, t.id, t.name, t.code, t.wave, t.session, !!t.bot],
+      );
+    } catch (err) {
+      if ((err as { code?: string }).code === '23505') throw new ApiError(409, `Team code ${t.code} is already used in this game.`);
+      throw err;
+    }
+  }
+  return { ok: true };
+}
+
+/** Events from an organiser device (Games Master commands, dry runs, sample teams), stored once per id. */
+export async function orgEvents(q: Queryable, game: Game, input: unknown) {
+  if (!Array.isArray(input) || input.length > 500) throw new ApiError(400, 'Send up to 500 events.');
+  const teams = new Set((await q.query<{ id: string }>('select id from teams where game_id = $1', [game.id])).rows.map((r) => r.id));
+  let stored = 0;
+  for (const raw of input) {
+    const e = (isObj(raw) ? raw : {}) as Partial<HuntEvent>;
+    if (!str(e.id, 64) || typeof e.t !== 'number' || !e.kind || !EVENT_KINDS.has(e.kind) || !['live', 'test'].includes(e.session as string)) {
+      throw new ApiError(400, `Event ${String(e.id ?? '?')} is not valid.`);
+    }
+    if (e.teamId !== undefined && !teams.has(e.teamId)) continue; // its team was cleared away meanwhile
+    if (e.data !== undefined && (!isObj(e.data) || JSON.stringify(e.data).length > 4096)) throw new ApiError(400, `Event ${e.id}: bad data.`);
+    stored += (await q.query(
+      `insert into events (game_id, id, t, kind, session, team_id, player_id, stop_id, data)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (game_id, id) do nothing returning id`,
+      [game.id, e.id, Math.round(e.t), e.kind, e.session, e.teamId ?? null, e.playerId ?? null, str(e.stopId, 64) ? e.stopId : null, e.data === undefined ? null : JSON.stringify(e.data)],
+    )).rows.length;
+  }
+  return { stored };
+}
+
+/** Dry-run "Clear test data": test teams, their players and every test event. */
+export async function clearTest(q: Queryable, game: Game) {
+  await q.query(`delete from events where game_id = $1 and session = 'test'`, [game.id]);
+  await q.query(`delete from teams where game_id = $1 and session = 'test'`, [game.id]);
+  return { ok: true };
+}
+
+/** Move a game from a device (the localStorage store) to the server, under a free slug. */
+export async function importGame(q: Queryable, ownerId: string, slug: string, input: unknown) {
+  if (!isObj(input)) throw new ApiError(400, 'Send the game.');
+  const problem = await slugProblem(q, slug);
+  if (problem) throw new ApiError(409, problem);
+  const list = (v: unknown) => (Array.isArray(v) ? v : []);
+  const draft = cleanHunt(input.draft).hunt;
+  const versions = list(input.versions).map((v, i) => {
+    if (!isObj(v)) throw new ApiError(400, 'Bad published version.');
+    return { version: i + 1, publishedAt: typeof v.publishedAt === 'number' ? v.publishedAt : Date.now(), hunt: cleanHunt(v.hunt).hunt };
+  });
+  const teams = list(input.teams).map(cleanTeam);
+  const teamIds = new Set(teams.map((t) => t.id));
+  const players = list(input.players).filter((p): p is { id: string; name: string; teamId: string } => isObj(p) && str(p.id, 64) && str(p.name, 80) && teamIds.has(p.teamId as string));
+  const events = list(input.events).filter((e): e is HuntEvent => isObj(e) && str(e.id, 64) && typeof e.t === 'number' && EVENT_KINDS.has(e.kind as HuntEvent['kind']) && ['live', 'test'].includes(e.session as string));
+  const arr = <T,>(v: unknown) => list(v).filter(isObj) as unknown as T[];
+  const db: DB = {
+    schema: 0,
+    draft,
+    draftSavedAt: typeof input.draftSavedAt === 'number' ? input.draftSavedAt : Date.now(),
+    versions,
+    teams,
+    players,
+    events,
+    scheduled: arr<ScheduledAnnouncement>(input.scheduled),
+    setup: arr<SetupItem>(input.setup),
+    kit: arr<KitItem>(input.kit),
+    rehearsal: arr<RehearsalCheck>(input.rehearsal),
+    rehearsalNotes: list(input.rehearsalNotes).filter((n): n is string => str(n, 2000)),
+  };
+  return importDeviceGame(q, db, slug, ownerId);
+}

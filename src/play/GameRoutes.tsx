@@ -7,8 +7,9 @@ import { IconQr } from '../components/Icons';
 import { Scanner } from '../components/Scanner';
 import { joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
 import { api } from '../shared/api';
-import { followDeviceGame, gameBySlug, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
+import { followDeviceGame, gameBySlug, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
 import { Phone } from './PlayShell';
+import { CloudStatusPill } from '../components/CloudStatus';
 
 /** Links within the game this page belongs to. */
 export function useGameLinks() {
@@ -67,12 +68,18 @@ function Loading() {
   );
 }
 
-/** Layout for pages whose URL names no game (home, Builder, Games Master): the device's open game. */
+/**
+ * Layout for pages whose URL names no game (home, Builder, Games Master): the
+ * device's open game, kept in step with the hunt server if it's a server game.
+ */
 export function DeviceScope() {
   const tab = useTab();
-  const { active } = useGames();
+  const { active, games } = useGames();
   useLayoutEffect(() => followDeviceGame(), [tab.pinned, active]);
-  return !tab.pinned && tab.openId === active ? <Outlet /> : null;
+  const ready = !tab.pinned && tab.openId === active;
+  const cloud = !!games.find((g) => g.id === active)?.cloud;
+  useEffect(() => (ready && cloud ? startCloudSync(active) : undefined), [ready, cloud, active]);
+  return ready ? <><Outlet /><CloudStatusPill /></> : null;
 }
 
 const SCREENS = new Set<string>(['clue', 'scan', 'challenge', 'hot-cold', 'ranks', 'finale']);

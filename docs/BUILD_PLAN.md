@@ -417,6 +417,47 @@ add, so an older API runs on a newer schema.
 **Done when:** a hunt built on one laptop can be published, opened on another device, and its
 setup items completed from a phone at the venue.
 
+### Status (2026-12-02): Builder, Games Master and crew on the server
+
+Done in code (`server/organiser.ts`, `store.ts` "server games on organiser devices",
+`components/CloudStatus.tsx`, Builder → Games):
+- **Sign in** in Builder → Games ("On the hunt server"): lists your server games with your
+  role. **Open on this device** loads one and makes it the device's open game. Builder, Games
+  Master, setup plan, setup walk, route walk and rehearsal then work on it unchanged.
+  **Move to server** sends one of the device's games (draft, versions, teams, events, setup)
+  to the server and keeps working on it there.
+- **Sync:** the device keeps a copy. The store compares each change with the previous state and
+  notes what changed: the draft, stop locations only (setup and route walks), setup, kit and
+  rehearsal items by id, notes, scheduled announcements, teams and events. It sends them 0.8 s
+  after the last change, and every 5 s fetches what others changed. Large parts (draft,
+  published hunt, setup with photos) download only when they changed. Changes wait on the
+  device without signal.
+- **Two editors:** a draft saved by someone else while this device has unsaved edits shows
+  "Someone else saved this hunt's draft" with **Load theirs** / **Keep mine**. Setup items merge
+  per item, so crew phones don't overwrite each other.
+- **Publish** saves the draft, then publishes on the server. Players pick up the new version
+  on their next sync.
+- **Roles:** owner and editor change the hunt; Games Master runs it (teams, events, clear test
+  data); crew change setup items and stop locations only. The Builder header says so for crew
+  and Games Masters, and the server refuses the rest.
+- **Games Master console** on a server game sees players who joined through the server, and
+  its announcements, messages, waves and overrides reach their phones (polled, not pushed:
+  Phase 5 adds realtime).
+- Checked in Chromium against a local Postgres:
+  - Laptop A's edit reached laptop B, and Publish made v2 live for players.
+  - A crew phone's "Placed" reached both laptops; its attempt to edit the hunt was refused and
+    reverted.
+  - B's announcement reached players and A.
+  - A conflicting draft offered the choice and resolved.
+
+Still to do in Phase 3:
+- **Media upload** (site plan, jigsaw pictures, print files): pictures still travel inside the
+  hunt as data URLs.
+- Crew-only screens (the crew role still sees the whole Builder, read-only for the hunt).
+- `/build/<slug>` and `/gm/<slug>` URLs (today the device's open game, as before).
+- New games are created on the device and then moved; creating straight on the server would
+  save a step.
+
 ---
 
 ## Phase 4: Play on the backend

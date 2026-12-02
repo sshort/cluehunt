@@ -7,6 +7,9 @@ import type { EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem,
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
+/** Every event kind (the server checks what organisers send against this). */
+export const EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['join', 'found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal']);
+
 /** What a player's phone records (and may send to the server). The rest come from the Games Master. */
 export const PLAYER_EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help']);
 

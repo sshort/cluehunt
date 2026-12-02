@@ -268,6 +268,8 @@ export interface GameMeta {
   createdAt: number;
   /** Loaded from the hunt server to play: its events sync with every other phone. */
   server?: boolean;
+  /** A game on the hunt server that this organiser device edits or runs: changes sync both ways. */
+  cloud?: { role: 'owner' | 'editor' | 'gm' | 'crew' };
   /** The Sedgeford sample this device made on its own (first run, or a player link with no server). */
   sample?: boolean;
 }

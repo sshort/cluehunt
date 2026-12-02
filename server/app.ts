@@ -20,6 +20,13 @@
 //   POST /api/organiser/games/:slug/publish
 //   PATCH /api/organiser/games/:slug {slug}  change the link (unpublished only)
 //   PUT  /api/organiser/games/:slug/members {email, role}
+//   GET  /api/organiser/games/:slug/sync?after&savedAt&version&stateAt   what changed (device copies)
+//   PUT  /api/organiser/games/:slug/state {setup?,kit?,rehearsal?,removed?,rehearsalNotes?,scheduled?}
+//   PUT  /api/organiser/games/:slug/stops/:stopId/gps {gps}
+//   PUT  /api/organiser/games/:slug/teams {teams}
+//   POST /api/organiser/games/:slug/events {events}
+//   POST /api/organiser/games/:slug/clear-test
+//   POST /api/organiser/import {slug, game}   move a device's game to the server
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
@@ -27,6 +34,7 @@ import { HTTPException } from 'hono/http-exception';
 import * as A from './auth';
 import type { Db } from './db';
 import * as G from './games';
+import * as O from './organiser';
 import * as P from './play';
 
 export interface AppOptions {
@@ -221,6 +229,45 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     if (!A.ROLES.includes(role)) throw new G.ApiError(400, `Role must be one of ${A.ROLES.join(', ')}.`);
     await db.tx(async (q) => G.setMember(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), text(b.email), role));
     return c.json({ ok: true });
+  });
+
+  app.get('/organiser/games/:slug/sync', async (c) => {
+    const game = await G.gameFor(db, c.req.param('slug'), me(c).id, O.ANY);
+    const n = (k: string) => {
+      const v = Number(c.req.query(k) ?? 0);
+      return Number.isSafeInteger(v) && v > 0 ? v : 0;
+    };
+    return c.json(await O.orgSync(db, game, { after: n('after'), version: n('version'), savedAt: c.req.query('savedAt'), stateAt: c.req.query('stateAt') }));
+  });
+
+  app.put('/organiser/games/:slug/state', async (c) => {
+    const b = await body(c);
+    return c.json(await db.tx(async (q) => O.putState(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.ANY), b)));
+  });
+
+  app.put('/organiser/games/:slug/stops/:stopId/gps', async (c) => {
+    const b = await body(c);
+    return c.json(await db.tx(async (q) => O.setStopGps(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.LOCATE), c.req.param('stopId'), b.gps ?? null)));
+  });
+
+  app.put('/organiser/games/:slug/teams', async (c) => {
+    const b = await body(c);
+    return c.json(await db.tx(async (q) => O.putTeams(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), b.teams)));
+  });
+
+  app.post('/organiser/games/:slug/events', async (c) => {
+    const b = await body(c);
+    return c.json(await db.tx(async (q) => O.orgEvents(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), b.events)));
+  });
+
+  app.post('/organiser/games/:slug/clear-test', async (c) => {
+    return c.json(await db.tx(async (q) => O.clearTest(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN))));
+  });
+
+  app.post('/organiser/import', async (c) => {
+    const b = await body(c);
+    const created = await db.tx((q) => O.importGame(q, me(c).id, text(b.slug, 64), b.game));
+    return c.json(created, 201);
   });
 
   return app;
