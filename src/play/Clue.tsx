@@ -100,7 +100,7 @@ function ClueBody() {
               <Link to="/play/challenge" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Solve: {stop.challenge.title}</Link>
             </>
           ) : isFinale && stop.challenge && !st.found ? (
-            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f)}</Link>
+            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f, st.stop)}</Link>
           ) : isFinale ? (
             <>
               <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>
@@ -117,7 +117,7 @@ function ClueBody() {
               </label>
             </>
           ) : (
-            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f)}</Link>
+            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f, st.stop)}</Link>
           )}
           {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
           {phase ? <PhaseClosed block={phase} now={now} compact /> : blocked && <div className="err">{blocked}</div>}

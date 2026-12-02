@@ -346,6 +346,13 @@ export function scanCode(me: { player: Player; team: Team }, code: string) {
   return r;
 }
 
+export function photoDecoy(me: { player: Player; team: Team }, decoy: number) {
+  const { hunt, session, st, team } = ctx(me.team.id);
+  const r = E.submitPhotoDecoy(hunt, st, session, decoy, me.player.id, clock(team));
+  append(team.session, r.events);
+  return r;
+}
+
 export function solveChallenge(me: { player: Player; team: Team }, proof: Proof) {
   const { hunt, session, st, team } = ctx(me.team.id);
   const r = E.submitChallenge(hunt, st, session, proof, me.player.id, clock(team));

@@ -1,7 +1,24 @@
 // Shared domain types. Mirrors the handoff's "Data model (starting point)".
 // Everything a team has done is an Event; score, digits and ranks are derived.
 
-export type StopType = 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidden cache' | 'Lockbox';
+import type { PhotoSig, Strictness } from './photomatch';
+
+export type StopType = 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidden cache' | 'Lockbox' | 'Photo';
+
+/** One photo a Photo stop knows: its fingerprint, shape, and a small thumbnail (Builder only). */
+export interface PhotoRef {
+  sig: PhotoSig;
+  aspect: number; // width / height
+  thumb?: string; // small JPEG data URL, for the Builder
+  label?: string; // e.g. the file name
+}
+
+/** A Photo stop is found by pointing the camera at the target photo. Decoys are the photos near it. */
+export interface PhotoStop {
+  target?: PhotoRef;
+  decoys: PhotoRef[];
+  strictness: Strictness;
+}
 export type MatchRule = 'exact' | 'list' | 'number';
 
 export interface HotColdConfig {
@@ -74,6 +91,7 @@ export interface Stop {
   phaseId?: string; // no phase: always open
   gps?: StopGps;
   challenge?: Challenge; // must be solved on the link before the stop proceeds
+  photo?: PhotoStop; // Photo stops: the photo to find (and decoys)
   findMe: string; // exact hiding spot
   backupSpot: string;
   estMin: number;
@@ -109,6 +127,7 @@ export interface Features {
   nfc: boolean;
   staff: boolean; // Live staff stops
   cache: boolean; // Hidden cache stops
+  photo: boolean; // Photo stops: scan the correct photo
   challenges: Record<ChallengeKind, boolean>; // link mini-games
   answers: boolean; // a question after finding a stop
   hints: boolean;

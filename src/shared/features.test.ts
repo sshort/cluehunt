@@ -3,8 +3,9 @@ import * as E from './engine';
 import { ALL_ON, effectiveHunt, featuresOf, featureWarnings, findItText, stopTypes } from './features';
 import { blankDB, blankHunt, copyDB } from './games';
 import { exportHunt, parseHuntFile } from './io';
+import { describe as fingerprint } from './photomatch';
 import { seedDB, seedHunt } from './seed';
-import type { Features, HuntEvent, Team } from './types';
+import type { Features, HuntEvent, PhotoRef, Team } from './types';
 
 const team: Team = { id: 't1', name: 'Team Test', code: 'TT-1', wave: 1, session: 'live' };
 const off = (over: Partial<Features>): Features => ({ ...ALL_ON, challenges: { ...ALL_ON.challenges }, ...over });
@@ -31,8 +32,8 @@ describe('features', () => {
   });
 
   it('offers only the stop types whose triggers are on', () => {
-    expect(stopTypes(ALL_ON)).toEqual(['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox']);
-    expect(stopTypes(off({ nfc: false, staff: false, cryptex: false }))).toEqual(['QR', 'Hidden cache']);
+    expect(stopTypes(ALL_ON)).toEqual(['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Photo', 'Lockbox']);
+    expect(stopTypes(off({ nfc: false, staff: false, photo: false, cryptex: false }))).toEqual(['QR', 'Hidden cache']);
     expect(findItText(off({ nfc: false }))).toBe('Found it? Scan the code');
     expect(findItText(off({ qr: false, nfc: false }))).toBe('Found it? Enter the code');
   });
@@ -117,5 +118,61 @@ describe('new games', () => {
     expect(db.versions).toEqual([]);
     expect(db.kit.every((k) => !k.packed)).toBe(true);
     expect(src.draft.title).toBe('The Sedgeford Hunt'); // the original is untouched
+  });
+});
+
+describe('photo stops', () => {
+  const pic = (shade: number): PhotoRef => {
+    const data = new Uint8ClampedArray(40 * 30 * 4).map((_, i) => (i % 4 === 3 ? 255 : ((i >> 2) % 40) * shade));
+    return { sig: fingerprint({ data, width: 40, height: 30 }), aspect: 4 / 3, thumb: 'data:image/jpeg;base64,AAAA', label: 'p.jpg' };
+  };
+  const photoHunt = () => {
+    const hunt = { ...seedHunt(0), phases: [] };
+    hunt.stops[0] = { ...hunt.stops[0], type: 'Photo' as const, challenge: undefined, answer: undefined, photo: { target: pic(5), decoys: [pic(3), pic(2)], strictness: 'normal' as const } };
+    return hunt;
+  };
+
+  it('a decoy is a wrong guess with the usual penalty; the target is found by its code', () => {
+    const hunt = photoHunt();
+    const g = play(hunt);
+    let { ss, st } = g.state();
+    const r = E.submitPhotoDecoy(hunt, st, ss, 1, 'p1', null);
+    expect(r.kind).toBe('wrong');
+    g.push(r.events);
+    ({ ss, st } = g.state());
+    expect(st.wrongTotal).toBe(1);
+    expect(st.breakdown.at(-1)).toEqual({ label: `Wrong photo at ${hunt.stops[0].name}`, pts: -hunt.scoring.wrongPenalty });
+    expect(E.submitPhotoDecoy(hunt, st, ss, 9, 'p1', null).kind).toBe('ignored'); // no such decoy
+    const found = E.submitCode(hunt, st, ss, hunt.stops[0].code, 'p1', null);
+    expect(found.kind).toBe('solved');
+    g.push(found.events);
+    ({ ss, st } = g.state());
+    expect(E.submitPhotoDecoy(hunt, st, ss, 0, 'p1', null).kind).toBe('ignored'); // not a Photo stop any more
+  });
+
+  it('switched off, photo stops lose their photos for players and are flagged in the Builder', () => {
+    const hunt = photoHunt();
+    expect(findItText(ALL_ON, hunt.stops[0])).toBe('Found it? Scan the photo');
+    hunt.features = { photo: false };
+    expect(effectiveHunt(hunt).stops[0].photo).toBeUndefined();
+    expect(featureWarnings(hunt)[0]).toMatch(/type that’s switched off/);
+    const noPhoto = photoHunt();
+    delete noPhoto.stops[0].photo!.target;
+    expect(featureWarnings(noPhoto)[0]).toMatch(/no photo yet/);
+  });
+
+  it('keeps photos through export and import, dropping broken fingerprints', () => {
+    const hunt = photoHunt();
+    const file = JSON.parse(exportHunt(hunt));
+    file.hunt.stops[0].photo.decoys[1].sig.g = [1, 2, 3];
+    file.hunt.stops[0].photo.strictness = 'extreme';
+    const r = parseHuntFile(JSON.stringify(file), hunt);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const p = r.hunt.stops[0].photo!;
+    expect(p.target).toEqual(hunt.stops[0].photo!.target);
+    expect(p.decoys).toHaveLength(1);
+    expect(p.strictness).toBe('normal');
+    expect(r.warnings.some((w) => /decoy/.test(w))).toBe(true);
   });
 });

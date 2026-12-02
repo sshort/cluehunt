@@ -340,7 +340,7 @@ Start in parallel with Phases 2–5.
 - Write NFC tags and print QR cards (**only after the domain is final**).
 - Still to build: wet-weather route, the Phase 1 prelude (Map Tour / Google Form), WebAR
   (pick a platform after an on-site device test; 8th Wall hosting is gone), and the
-  **Photo stop** (see the feature backlog below).
+  **Photo stop** (built; see the feature backlog below).
 - Optional: take players and teams from Selecta's guest list instead of starter keys and
   team codes.
 
@@ -370,9 +370,26 @@ images are pinned.
 
 ## Feature backlog
 
-### Photo stop: find the stop by scanning the correct photo (TODO)
+### Photo stop: find the stop by scanning the correct photo (BUILT, needs a venue test)
 
-Status: **to do**, design sketched 2026-12-02, nothing built.
+Status: **built 2026-12-02** in PR #4 (branch `feat/games-and-features`), following the design
+below:
+- **Matcher:** `src/shared/photomatch.ts`, tested with synthetic camera frames in
+  `photomatch.test.ts`. Under the default (normal) strictness, every target frame scored at
+  least 0.76 against a threshold of 0.70; decoys and empty walls scored at most 0.59.
+- **Camera:** `src/components/PhotoScanner.tsx`.
+- **Builder:** the stop's Photo tab, `src/build/PhotoTab.tsx`.
+- **Player:** photo mode on the Scan screen.
+- **Engine:** `submitPhotoDecoy`.
+- **Features:** a "Photo stops" switch.
+
+Checked in Chromium with a fake camera (a framed photo on a wall, rotated and darker): the
+decoy cost the wrong-answer penalty, and the target solved the stop.
+
+Still to do:
+- **Real phones:** try them at the venue with the real prints. Use the Builder's camera meter
+  to tune the strictness.
+- **Thumbnails:** Phase 4's API must strip the thumbnails from what players receive.
 
 A new way for a stop to be found: instead of scanning a QR code or tapping an NFC tag, the
 player points the camera at the **correct photo**, for example one framed photo among several

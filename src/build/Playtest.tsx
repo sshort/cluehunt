@@ -143,6 +143,7 @@ export function Playtest() {
                   <div className="row wrap">
                     {(cur.type.includes('QR') || cur.type === 'Hidden cache' || cur.type === 'Lockbox') && <button className="ghost" onClick={() => trigger('Scanned the QR')}><IconScan size={18} />Scanned the QR</button>}
                     {cur.type.includes('NFC') && <button className="ghost" onClick={() => trigger('Tapped the NFC tag')}><IconNfc size={18} />Tapped the NFC tag</button>}
+                    {cur.type === 'Photo' && <button className="ghost" onClick={() => trigger('Scanned the photo')}><IconScan size={18} />Scanned the photo</button>}
                     <button className="ghost" onClick={() => trigger('Typed the code')}>Typed {cur.code}</button>
                     {cur.challenge && <button className="ghost" disabled={!st.found || st.challengeDone} onClick={challenge}>Solved the {challengeName(cur.challenge.kind).toLowerCase()}</button>}
                     {cur.type === 'Live staff' && <button className="ghost" onClick={() => trigger('Been given the napkin')}><IconPerson size={18} />Been given the napkin</button>}

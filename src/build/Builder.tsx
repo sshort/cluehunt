@@ -6,6 +6,7 @@ import { SiteMap } from '../components/SiteMap';
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
 import { FeaturesSection, GamesSection, GameSwitcher } from './Games';
+import { PhotoTab } from './PhotoTab';
 import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
@@ -96,7 +97,7 @@ export function Builder() {
 function StopsSection() {
   const { hunt, set } = useDraft();
   const [selId, setSelId] = useState(() => sessionStorage.getItem('cluehunt.build.sel') ?? hunt.stops[2]?.id ?? hunt.stops[0].id);
-  const [tab, setTab] = useState<'clue' | 'trigger' | 'hints' | 'place'>('clue');
+  const [tabPicked, setTab] = useState<'clue' | 'trigger' | 'photo' | 'hints' | 'place'>('clue');
   const idx = Math.max(0, hunt.stops.findIndex((s) => s.id === selId));
   const stop = hunt.stops[idx];
   const pick = (id: string) => {
@@ -106,6 +107,8 @@ function StopsSection() {
   const labels = hunt.stops.map((_, i) => E.stopLabel(hunt, i));
   const f = featuresOf(hunt);
   const triggerTab = f.qr && f.nfc ? 'QR & NFC' : f.qr ? 'QR code' : f.nfc ? 'NFC tag' : 'Link & code';
+  const photoOn = f.photo && stop.type === 'Photo';
+  const tab = (tabPicked === 'photo' && !photoOn) || (tabPicked === 'hints' && !f.hints) ? 'clue' : tabPicked;
   const edit = (fn: (s: Stop) => void) => set((h) => fn(h.stops[idx]));
   const digitNo = hunt.stops.slice(0, idx + 1).filter((s) => s.digit !== undefined).length;
   const out = stop.type === 'Lockbox' ? 'the prize' : stop.digit !== undefined ? `Digit #${digitNo}` : 'the next clue';
@@ -176,13 +179,14 @@ function StopsSection() {
           </div>
         </div>
         <div role="tablist" aria-label="Stop settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
-          {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
+          {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(photoOn ? [['photo', stop.photo?.target ? 'Photo' : 'Photo ⚠'] as const] : []), ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
           ))}
         </div>
         <div className="col" style={{ padding: '22px 24px 26px', gap: 18 }}>
           {tab === 'clue' && <ClueTab stop={stop} edit={edit} hunt={hunt} />}
           {tab === 'trigger' && <TriggerTab stop={stop} edit={edit} />}
+          {tab === 'photo' && <PhotoTab stop={stop} edit={edit} />}
           {tab === 'hints' && f.hints && <HintsTab stop={stop} edit={edit} hunt={hunt} />}
           {tab === 'place' && <PlaceTab stop={stop} edit={edit} hunt={hunt} />}
         </div>

@@ -205,7 +205,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
         if (e.stopId && st.perStop[e.stopId]) st.perStop[e.stopId].wrong += 1;
         if (scoring.wrongPenalty) {
           st.score -= scoring.wrongPenalty;
-          st.breakdown.push({ label: `Wrong answer at ${stopById.get(e.stopId ?? '')?.s.name ?? '?'}`, pts: -scoring.wrongPenalty });
+          st.breakdown.push({ label: `${e.data?.photo !== undefined ? 'Wrong photo' : 'Wrong answer'} at ${stopById.get(e.stopId ?? '')?.s.name ?? '?'}`, pts: -scoring.wrongPenalty });
         }
         break;
       case 'finale_wrong':
@@ -489,6 +489,21 @@ export function submitChallenge(hunt: Hunt, st: TeamState, session: SessionState
   const events: NewEvent[] = [{ ...base, kind: 'challenge', data: { kind: proof.kind } }];
   if (stop.answer || st.index === finaleIndex(hunt)) return { kind: 'cleared', stop, events };
   return { kind: 'solved', stop, events: [...events, { ...base, kind: 'solved' }] };
+}
+
+export type PhotoResult = { kind: 'wrong' | 'ignored'; reason?: string; events: NewEvent[] };
+
+/**
+ * The camera recognised one of a Photo stop's decoys: a wrong guess, with the
+ * usual wrong-answer penalty. (The target photo submits the stop's code.)
+ */
+export function submitPhotoDecoy(hunt: Hunt, st: TeamState, session: SessionState, decoy: number, playerId: string, now: number | null = Date.now()): PhotoResult {
+  const stop = st.stop;
+  if (!stop || stop.type !== 'Photo' || !stop.photo || st.found) return { kind: 'ignored', events: [] };
+  if (!Number.isInteger(decoy) || decoy < 0 || decoy >= stop.photo.decoys.length) return { kind: 'ignored', events: [] };
+  const blocked = blockReason(st, session) ?? phaseBlock(hunt, stop, now)?.message;
+  if (blocked) return { kind: 'ignored', reason: blocked, events: [] };
+  return { kind: 'wrong', events: [{ teamId: st.team.id, playerId, stopId: stop.id, kind: 'wrong', data: { photo: decoy } }] };
 }
 
 export type AnswerResult = { kind: 'solved' | 'wrong' | 'not-found' | 'blocked'; reason?: string; events: NewEvent[] };

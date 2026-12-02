@@ -8,7 +8,7 @@ import type { NewGameFrom } from '../shared/games';
 import { deleteGame, newGame, saveDraft, switchGame, useDB, useGames } from '../shared/store';
 import type { ChallengeKind, Features } from '../shared/types';
 
-const TRIGGERS = ['qr', 'nfc', 'staff', 'cache'] as const;
+const TRIGGERS = ['qr', 'nfc', 'staff', 'cache', 'photo'] as const;
 
 /** Defaults for a blank game: the core mechanics on; the extras that need more setup off. */
 export const BLANK_FEATURES: Features = { ...ALL_ON, phases: false, starterKey: false, ar: false, challenges: { ...ALL_ON.challenges } };
