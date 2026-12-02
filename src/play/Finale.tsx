@@ -2,15 +2,18 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconDown, IconUp } from '../components/Icons';
 import * as E from '../shared/engine';
-import { clock, finale, teamState, useDB, useMe, useNow } from '../shared/store';
+import { featuresOf } from '../shared/features';
+import { clock, finale, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
 import { PhaseClosed } from './Scan';
-import { PlayShell } from './PlayShell';
+import { FeatureGate, PlayShell } from './PlayShell';
 
 export function Finale() {
   return (
-    <PlayShell dark tabs={false}>
-      <FinaleBody />
-    </PlayShell>
+    <FeatureGate on={useFeatures().cryptex}>
+      <PlayShell dark tabs={false}>
+        <FinaleBody />
+      </PlayShell>
+    </FeatureGate>
   );
 }
 
@@ -18,6 +21,7 @@ function FinaleBody() {
   const db = useDB();
   const me = useMe()!;
   const { hunt, st } = teamState(db, me.team);
+  const f = featuresOf(hunt);
   const digitStops = hunt.stops.map((s, i) => ({ s, i })).filter(({ s }) => s.digit !== undefined);
   const [wheels, setWheels] = useState<number[]>(() => digitStops.map(() => 0));
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -79,8 +83,8 @@ function FinaleBody() {
 
       <div className="col" style={{ marginTop: 'auto', gap: 10 }}>
         {!open && <button onClick={tryIt} disabled={!atFinale || !!phase} style={{ height: 54, borderRadius: 14, border: 0, background: 'var(--brass)', color: '#2A1E06', fontWeight: 600, fontSize: 16 }}>Try combination</button>}
-        {open && <a href="#" onClick={(e) => { e.preventDefault(); alert('The AR toast filter opens on the chosen WebAR platform (still to be picked).'); }} style={{ height: 48, borderRadius: 14, border: '1px solid #56645B', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', fontWeight: 600, fontSize: 15, color: '#F1E2BE' }}>Open the toast photo filter</a>}
-        <Link to={open ? '/play/ranks' : '/play/clue'} style={{ textAlign: 'center', color: '#F1E2BE', fontSize: 14 }}>{open ? 'See the leaderboard' : 'Back to the clue'}</Link>
+        {open && f.ar && <a href="#" onClick={(e) => { e.preventDefault(); alert('The AR toast filter opens on the chosen WebAR platform (still to be picked).'); }} style={{ height: 48, borderRadius: 14, border: '1px solid #56645B', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', fontWeight: 600, fontSize: 15, color: '#F1E2BE' }}>Open the toast photo filter</a>}
+        <Link to={open && f.leaderboard ? '/play/ranks' : '/play/clue'} style={{ textAlign: 'center', color: '#F1E2BE', fontSize: 14 }}>{open && f.leaderboard ? 'See the leaderboard' : open ? 'Back to the hunt' : 'Back to the clue'}</Link>
       </div>
     </div>
   );

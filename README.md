@@ -27,7 +27,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/play/finale` | Cryptex (`Finale`) |
 | `/t/:code` | What an NFC tag / printed QR opens: the stop's challenge, if it has one |
 | `/play/challenge` | Current stop's challenge after scanning in the app (`Challenge`) |
-| `/build`, `/build/:section` | Builder: stops editor + Phases (time-based activation), Hints & scoring, Teams, Messages (the Games Master's ready-made messages), Venue map, Settings (`Builder`) |
+| `/build`, `/build/:section` | Builder: game switcher and **New game** (blank, copy or sample); stops editor + Features (which triggers, mini-games and mechanics this game uses), Phases (time-based activation), Hints & scoring, Teams, Messages (the Games Master's ready-made messages), Venue map, Settings, Games (`Builder`) |
 | `/build/playtest` | Tabletop playtest (`Playtest`) |
 | `/build/setup` | Setup plan (`SetupPlan`) |
 | `/gm` | Games Master live console: per-team messages and announcements, either ready-made (with `{team}` / `{stop}` filled in) or typed (`GamesMaster`) |

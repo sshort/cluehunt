@@ -1,6 +1,7 @@
 // Game engine: pure functions. All scoring, unlock order and answer checks live
 // here so they can move to the API server unchanged ("never trust the client").
 import * as C from './challenges';
+import { featuresOf } from './features';
 import { haversineM } from './hotcold';
 import type { Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team } from './types';
 
@@ -41,8 +42,9 @@ export function combination(hunt: Hunt): string {
   return hunt.stops.filter((s) => s.digit !== undefined).map((s) => String(s.digit)).join('');
 }
 
+/** The cryptex stop (the last one), or -1 when the game has no cryptex finale. */
 export function finaleIndex(hunt: Hunt): number {
-  return hunt.stops.length - 1;
+  return featuresOf(hunt).cryptex ? hunt.stops.length - 1 : -1;
 }
 
 /* ---------------- session-wide state ---------------- */
@@ -506,6 +508,7 @@ export function submitAnswer(hunt: Hunt, st: TeamState, session: SessionState, i
 export function revealHint(hunt: Hunt, st: TeamState, session: SessionState, playerId: string, now: number | null = Date.now()): { ok: boolean; reason?: string; events: NewEvent[] } {
   const blocked = blockReason(st, session) ?? phaseBlock(hunt, st.stop, now)?.message;
   if (blocked) return { ok: false, reason: blocked, events: [] };
+  if (!featuresOf(hunt).hints) return { ok: false, reason: 'This hunt has no hints.', events: [] };
   if (st.hintsShown >= 3) return { ok: false, reason: 'No hints left for this stop.', events: [] };
   return { ok: true, events: [{ kind: 'hint', teamId: st.team.id, playerId, stopId: st.stop!.id, data: { tier: st.hintsShown + 1 } }] };
 }

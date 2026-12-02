@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { IconCheck, IconNfc } from '../components/Icons';
 import { Scanner } from '../components/Scanner';
 import * as E from '../shared/engine';
-import { liveHunt, scanCode, teamState, useDB, useMe, useNow } from '../shared/store';
+import { liveHunt, scanCode, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
 import { StopChallenge } from './Challenge';
 import { Phone, PlayShell } from './PlayShell';
 
@@ -43,6 +43,7 @@ function ScanBody() {
   const me = useMe()!;
   const nav = useNavigate();
   const { st } = teamState(db, me.team);
+  const f = useFeatures();
   const [code, setCode] = useState('');
   const [result, setResult] = useState<ReturnType<typeof describe> | null>(null);
   const timer = useRef<number>(undefined);
@@ -57,8 +58,8 @@ function ScanBody() {
 
   return (
     <div className="phone-body">
-      <h1 className="display" style={{ fontSize: 26 }}>Scan or tap</h1>
-      <Scanner hint="Point at a QR card, plaque or label" onResult={submit} paused={!!result?.ok} />
+      <h1 className="display" style={{ fontSize: 26 }}>{f.qr && f.nfc ? 'Scan or tap' : f.qr ? 'Scan' : f.nfc ? 'Tap a tag' : 'Enter a code'}</h1>
+      {f.qr && <Scanner hint="Point at a QR card, plaque or label" onResult={submit} paused={!!result?.ok} />}
 
       {result && (
         <div className="card" role="status" style={{ gap: 4, borderColor: result.ok ? 'var(--green)' : '#E3B3A6', background: result.ok ? 'var(--tint)' : 'var(--error-bg)' }}>
@@ -67,6 +68,7 @@ function ScanBody() {
         </div>
       )}
 
+      {f.nfc && (
       <section className="card r16" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: '14px 16px' }}>
         <div style={{ width: 48, height: 48, borderRadius: 24, background: 'var(--tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', color: 'var(--green)' }}><IconNfc size={24} /></div>
         <div className="col" style={{ gap: 3 }}>
@@ -74,6 +76,7 @@ function ScanBody() {
           <div className="muted" style={{ fontSize: 13, lineHeight: 1.4 }}>Hold it to the top of an iPhone, or the middle of the back on most Androids. Your next clue opens here.</div>
         </div>
       </section>
+      )}
 
       {st.lastFound && (
         <div className="note" style={{ alignItems: 'center' }}>
@@ -82,7 +85,7 @@ function ScanBody() {
         </div>
       )}
 
-      <label className="lbl" style={{ color: 'var(--ink)' }}>Code won’t scan? Type the one printed beside it
+      <label className="lbl" style={{ color: 'var(--ink)' }}>{f.qr ? 'Code won’t scan? Type the one printed beside it' : 'Type the code printed at the spot'}
         <div className="row">
           <input className="fld grow" placeholder="e.g. KIT-01" value={code} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && code && submit(code)} style={{ letterSpacing: '.06em', fontWeight: 400 }} />
           <button className="btn" disabled={!code.trim()} onClick={() => submit(code)}>Go</button>

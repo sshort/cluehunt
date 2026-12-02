@@ -5,13 +5,14 @@ import { downloadText, Qr, qrSvg, tagUrl } from '../components/Qr';
 import { SiteMap } from '../components/SiteMap';
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
+import { FeaturesSection, GamesSection, GameSwitcher } from './Games';
 import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
 import * as E from '../shared/engine';
+import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
 import { liveHunt, publish, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow } from '../shared/store';
 import { seedQuickMessages } from '../shared/seed';
 import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 
-const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox'];
 const ZONES: Stop['zone'][] = ['Main Hall', 'West Wing', 'Grounds'];
 const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']] as const;
 
@@ -32,6 +33,7 @@ export function BuildHeader() {
   const dirty = useMemo(() => !live || JSON.stringify(live.hunt) !== JSON.stringify(db.draft), [db.draft, live]);
   const [flash, setFlash] = useState('');
   const files = useHuntFiles();
+  const f = featuresOf(db.draft);
   const doPublish = () => {
     publish();
     setFlash(`Published v${(live?.version ?? 0) + 1}`);
@@ -40,7 +42,7 @@ export function BuildHeader() {
   return (
     <header style={{ background: '#fff', borderBottom: '1px solid var(--border)' }}>
       <div className="row wrap" style={{ gap: '12px 20px', padding: '14px 28px 6px' }}>
-        <Link to="/" className="desk-title">{db.draft.title}</Link>
+        <GameSwitcher />
         <span className="muted" style={{ fontSize: 13 }}>
           Draft · saved {E.fmtClock(db.draftSavedAt)} · {live ? `live v${live.version}` : 'not published'}
           {dirty && <b style={{ color: 'var(--brass-text)', fontWeight: 600 }}> · unpublished changes</b>}
@@ -56,13 +58,15 @@ export function BuildHeader() {
       </div>
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
         <NavLink end to="/build" className={({ isActive }) => (isActive ? 'active' : '')}>Stops</NavLink>
-        <NavLink to="/build/phases">Phases</NavLink>
-        <NavLink to="/build/scoring">Hints &amp; scoring</NavLink>
+        <NavLink to="/build/features">Features</NavLink>
+        {f.phases && <NavLink to="/build/phases">Phases</NavLink>}
+        <NavLink to="/build/scoring">{f.hints ? <>Hints &amp; scoring</> : 'Scoring'}</NavLink>
         <NavLink to="/build/teams">Teams</NavLink>
         <NavLink to="/build/messages">Messages</NavLink>
         <NavLink to="/build/map">Venue map</NavLink>
         <NavLink to="/build/setup">Setup</NavLink>
         <NavLink to="/build/settings">Settings</NavLink>
+        <NavLink to="/build/games">Games</NavLink>
       </nav>
       {files.ui}
     </header>
@@ -81,6 +85,8 @@ export function Builder() {
       {section === 'messages' && <MessagesSection />}
       {section === 'map' && <MapSection />}
       {section === 'settings' && <SettingsSection />}
+      {section === 'features' && <FeaturesSection />}
+      {section === 'games' && <GamesSection />}
     </div>
   );
 }
@@ -98,6 +104,8 @@ function StopsSection() {
     sessionStorage.setItem('cluehunt.build.sel', id);
   };
   const labels = hunt.stops.map((_, i) => E.stopLabel(hunt, i));
+  const f = featuresOf(hunt);
+  const triggerTab = f.qr && f.nfc ? 'QR & NFC' : f.qr ? 'QR code' : f.nfc ? 'NFC tag' : 'Link & code';
   const edit = (fn: (s: Stop) => void) => set((h) => fn(h.stops[idx]));
   const digitNo = hunt.stops.slice(0, idx + 1).filter((s) => s.digit !== undefined).length;
   const out = stop.type === 'Lockbox' ? 'the prize' : stop.digit !== undefined ? `Digit #${digitNo}` : 'the next clue';
@@ -125,7 +133,15 @@ function StopsSection() {
     pick(hunt.stops[Math.max(0, idx - 1)].id);
   };
 
+  const warnings = featureWarnings(hunt);
   return (
+    <>
+    {warnings.length > 0 && (
+      <div className="note" style={{ maxWidth: 1224, margin: '16px auto 0', background: '#FBF5E8', color: 'var(--brass-text)' }}>
+        <span className="grow">{warnings[0]}{warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ''}</span>
+        <Link to="/build/features" style={{ fontWeight: 600 }}>Review features</Link>
+      </div>
+    )}
     <div className="row wrap" style={{ gap: 28, padding: '24px 28px', maxWidth: 1280, margin: '0 auto', alignItems: 'flex-start' }}>
       <section aria-label="Stops" className="col" style={{ flex: '1 1 260px', maxWidth: 300, gap: 4 }}>
         {hunt.stops.map((s, i) => (
@@ -160,18 +176,19 @@ function StopsSection() {
           </div>
         </div>
         <div role="tablist" aria-label="Stop settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
-          {([['clue', 'Clue & answer'], ['trigger', 'QR & NFC'], ['hints', 'Hints'], ['place', 'Placement']] as const).map(([k, label]) => (
+          {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
           ))}
         </div>
         <div className="col" style={{ padding: '22px 24px 26px', gap: 18 }}>
           {tab === 'clue' && <ClueTab stop={stop} edit={edit} hunt={hunt} />}
           {tab === 'trigger' && <TriggerTab stop={stop} edit={edit} />}
-          {tab === 'hints' && <HintsTab stop={stop} edit={edit} hunt={hunt} />}
+          {tab === 'hints' && f.hints && <HintsTab stop={stop} edit={edit} hunt={hunt} />}
           {tab === 'place' && <PlaceTab stop={stop} edit={edit} hunt={hunt} />}
         </div>
       </main>
     </div>
+    </>
   );
 }
 
@@ -182,6 +199,7 @@ function Field({ label, children, flex }: { label: string; children: ReactNode; 
 }
 
 function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
+  const f = featuresOf(hunt);
   return (
     <>
       <div className="row wrap" style={{ gap: 16 }}>
@@ -189,16 +207,16 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
         <Field label="Location"><input className="fld sm" value={stop.location} onChange={(e) => edit((s) => { s.location = e.target.value; })} /></Field>
       </div>
       <div className="row wrap" style={{ gap: 16 }}>
-        <Field label="Type"><select className="fld sm" value={stop.type} onChange={(e) => edit((s) => { s.type = e.target.value as StopType; })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Type"><select className="fld sm" value={stop.type} onChange={(e) => edit((s) => { s.type = e.target.value as StopType; })}>{[...new Set([...stopTypes(f), stop.type])].map((t) => <option key={t} value={t}>{stopTypes(f).includes(t) ? t : `${t} (switched off)`}</option>)}</select></Field>
         <Field label="Zone"><select className="fld sm" value={stop.zone} onChange={(e) => edit((s) => { s.zone = e.target.value as Stop['zone']; })}>{ZONES.map((t) => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Estimated minutes" flex="0 1 160px"><input className="fld sm" type="number" min={1} value={stop.estMin} onChange={(e) => edit((s) => { s.estMin = +e.target.value; })} /></Field>
       </div>
-      <Field label="Phase (when this stop’s link and clue are active)">
+      {f.phases && <Field label="Phase (when this stop’s link and clue are active)">
         <select className="fld sm" value={stop.phaseId ?? ''} onChange={(e) => edit((s) => { s.phaseId = e.target.value || undefined; })}>
           <option value="">No phase: always active</option>
           {(hunt.phases ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} · {E.describeSchedule(p)}</option>)}
         </select>
-      </Field>
+      </Field>}
       <Field label="Clue shown to players"><textarea className="fld" rows={5} value={stop.clue} onChange={(e) => edit((s) => { s.clue = e.target.value; })} /></Field>
       <Field label="Instruction after finding (optional)"><input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the napkin" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} /></Field>
       <div className="row wrap" style={{ gap: 8, fontSize: 13 }}>
@@ -207,11 +225,11 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
       </div>
       {stop.type !== 'Lockbox' && (
         <div className="col" style={{ gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-          <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>
+          {f.answers && <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>
             <input type="checkbox" checked={!!stop.answer} onChange={(e) => edit((s) => { s.answer = e.target.checked ? { value: '', match: 'exact', prompt: 'What did you find?' } : undefined; })} style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
             Players must answer after finding it
-          </label>
-          {stop.answer && (
+          </label>}
+          {f.answers && stop.answer && (
             <>
               <Field label="Question"><input className="fld sm" value={stop.answer.prompt} onChange={(e) => edit((s) => { s.answer!.prompt = e.target.value; })} /></Field>
               <div className="row wrap" style={{ gap: 16 }}>
@@ -226,11 +244,11 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
               </div>
             </>
           )}
-          <div className="row wrap" style={{ gap: 16 }}>
+          {f.cryptex && <div className="row wrap" style={{ gap: 16 }}>
             <Field label="Lockbox digit this stop gives (blank for none)" flex="0 1 320px">
               <input className="fld sm" inputMode="numeric" maxLength={1} value={stop.digit ?? ''} onChange={(e) => edit((s) => { const v = e.target.value.replace(/\D/g, ''); s.digit = v === '' ? undefined : +v; })} />
             </Field>
-          </div>
+          </div>}
         </div>
       )}
       {stop.notes.length > 0 && (
@@ -251,6 +269,7 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
   const [nfcMsg, setNfcMsg] = useState('');
   const url = tagUrl(stop.code);
   const canWebNfc = 'NDEFReader' in window;
+  const f = featuresOf(useDB().draft);
 
   const writeNfc = async () => {
     try {
@@ -264,6 +283,7 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
 
   return (
     <div className="row wrap" style={{ gap: 24, alignItems: 'flex-start' }}>
+      {f.qr && (
       <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>QR code</h2>
         <div className="row" style={{ gap: 16 }}>
@@ -280,6 +300,8 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
         </div>
         <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => downloadText(`${stop.code}.svg`, printSheet(stop, url, color, mono))}>Download print file</button>
       </div>
+      )}
+      {f.nfc && (
       <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>NFC tag {stop.type.includes('NFC') ? '' : <span className="muted" style={{ fontWeight: 400 }}>(backup)</span>}</h2>
         <label className="lbl">Tag link<input className="fld sm" readOnly value={url} onFocus={(e) => e.target.select()} /></label>
@@ -293,7 +315,9 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
         {nfcMsg && <span className="small">{nfcMsg}</span>}
         <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Write it with a free app such as NFC Tools. Use NTAG213; on-metal tags for metal surfaces.</span>
       </div>
-      <ChallengeEditor stop={stop} edit={edit} />
+      )}
+      {!f.qr && !f.nfc && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Code</h2><span className="small muted">Players type <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> on the Scan screen, or open <b style={{ color: 'var(--ink)' }}>{url}</b>. Change the code in Placement.</span></div>}
+      {challengeKinds(f).length > 0 && <ChallengeEditor stop={stop} edit={edit} />}
     </div>
   );
 }
@@ -301,6 +325,7 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
 /** What the QR / NFC link opens: straight to the clue, or a challenge to solve first. */
 function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
   const c = stop.challenge;
+  const f = featuresOf(useDB().draft);
   const [preview, setPreview] = useState(0);
   const [solved, setSolved] = useState(false);
   const num = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(+v || lo)));
@@ -310,7 +335,7 @@ function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
       <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>The QR and NFC tag both open <b style={{ color: 'var(--ink)' }}>{tagUrl(stop.code)}</b>. Add a challenge and players must solve it on that page before the stop counts{stop.answer ? ' and they can answer' : ''}.</span>
       <div className="row wrap" style={{ gap: 8 }}>
         <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>Clue only</button>
-        {CHALLENGE_KINDS.map((k) => (
+        {CHALLENGE_KINDS.filter((k) => challengeKinds(f).includes(k.kind as ChallengeKind) || c?.kind === k.kind).map((k) => (
           <button key={k.kind} className={`chip ${c?.kind === k.kind ? 'on' : ''}`} aria-pressed={c?.kind === k.kind} title={k.blurb} onClick={() => { setSolved(false); edit((s) => { s.challenge = defaultChallenge(k.kind as ChallengeKind); }); }}>{k.name}</button>
         ))}
       </div>
@@ -407,7 +432,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
         <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} />
       </div>
       <GpsFields stop={stop} />
-      <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+      {featuresOf(hunt).hotCold && <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>Hot or cold</h2>
         <div className="row wrap" style={{ gap: 16 }}>
           <Field label="Hot or cold for this stop" flex="1 1 160px">
@@ -425,7 +450,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
             : <div className="err">Hot or cold needs a real GPS location. Set it above or on the route walk{E.stopGps(stop) ? ' (the current one is only an estimate from the site plan)' : ''}.</div>
         )}
         <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Pings are free and don’t cost points. Each shows for {hunt.scoring.pingShowSec} s, then cools down for {hunt.scoring.pingCooldownSec} s. Zones: Cold &gt; {hc.radiusM * 2} m, Warm ≤ {hc.radiusM * 2} m, Hot ≤ {hc.radiusM} m, In the area ≤ {Math.round(hc.radiusM / 2)} m. Pings are counted for the Games Master and can break ties.</span>
-      </div>
+      </div>}
     </>
   );
 }
@@ -451,6 +476,7 @@ export function PhaseStatus({ phase, now }: { phase: Phase; now: number }) {
 function PhasesSection() {
   const { hunt, set } = useDraft();
   const now = useNow(15_000);
+  if (!featuresOf(hunt).phases) return <Section><FeatureOff what="Phases" /></Section>;
   const phases = hunt.phases ?? [];
   const setPhase = (id: string, fn: (p: Phase) => void) => set((h) => { const p = h.phases?.find((x) => x.id === id); if (p) fn(p); });
   const add = () => set((h) => {
@@ -557,6 +583,7 @@ function PhasesSection() {
 
 function ScoringSection() {
   const { hunt, set } = useDraft();
+  const f = featuresOf(hunt);
   const sc = hunt.scoring;
   const num = (label: string, v: number, fn: (h: Hunt, n: number) => void) => (
     <Field key={label} label={label} flex="1 1 200px"><input className="fld sm" type="number" value={v} onChange={(e) => set((h) => fn(h, +e.target.value))} /></Field>
@@ -572,26 +599,37 @@ function ScoringSection() {
         </div>
         <span className="small muted">Ranking: points, then fastest time, then fewest hot-or-cold pings.</span>
       </section>
-      <section className="card r16">
+      {f.hints && <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Hint costs</h2>
         <div className="row wrap" style={{ gap: 16 }}>
           {[0, 1, 2].map((i) => num(`Hint ${i + 1}`, sc.hintCosts[i], (h, n) => { h.scoring.hintCosts[i] = n; }))}
         </div>
         <span className="small muted">Hints are shared by the team and revealed in order. A Games Master grant is free.</span>
-      </section>
-      <section className="card r16">
+      </section>}
+      {f.hotCold && <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Hot or cold timing</h2>
         <div className="row wrap" style={{ gap: 16 }}>
           {num('Reading shows for (s)', sc.pingShowSec, (h, n) => { h.scoring.pingShowSec = n; })}
           {num('Cooldown between pings (s)', sc.pingCooldownSec, (h, n) => { h.scoring.pingCooldownSec = n; })}
         </div>
-      </section>
+      </section>}
     </Section>
+  );
+}
+
+/** Shown on a Builder page whose feature the game has switched off. */
+function FeatureOff({ what, note }: { what: string; note?: string }) {
+  return (
+    <section className="card r16">
+      <h2 style={{ fontSize: 16, fontWeight: 600 }}>{what} {what.endsWith('s') ? 'are' : 'is'} switched off for this game</h2>
+      <span className="small muted">{note ?? 'Turn it on in Features to use it.'} <Link to="/build/features">Open Features</Link></span>
+    </section>
   );
 }
 
 function TeamsSection() {
   const db = useDB();
+  const teamsOn = featuresOf(db.draft).teams;
   const [name, setName] = useState('');
   const [wave, setWave] = useState(3);
   const live = db.teams.filter((t) => t.session === 'live');
@@ -603,6 +641,7 @@ function TeamsSection() {
   };
   return (
     <Section>
+      {!teamsOn && <FeatureOff what="Teams" note="Everyone joins solo; the teams below aren’t offered to players." />}
       <section className="card flush r16">
         <div className="spread" style={{ padding: '16px 16px 8px' }}><h2 style={{ fontSize: 16, fontWeight: 600 }}>Teams</h2><span className="small muted">Codes go on the table cards</span></div>
         <div className="scroll-x">
@@ -729,13 +768,13 @@ function SettingsSection() {
           {txt('Venue', hunt.venue, (h, s) => { h.venue = s; })}
         </div>
         <div className="row wrap" style={{ gap: 16 }}>
-          {txt('Starter key (from the Map Tour)', hunt.starterKey, (h, s) => { h.starterKey = s.toUpperCase().slice(0, 4); }, '0 1 220px')}
+          {featuresOf(hunt).starterKey && txt('Starter key (from the Map Tour)', hunt.starterKey, (h, s) => { h.starterKey = s.toUpperCase().slice(0, 4); }, '0 1 220px')}
           {txt('Hunt window starts', hunt.windowStart, (h, s) => { h.windowStart = s; }, '0 1 160px')}
           {txt('Hunt window ends', hunt.windowEnd, (h, s) => { h.windowEnd = s; }, '0 1 160px')}
           {txt('Hide top three after', hunt.hideTopAfter, (h, s) => { h.hideTopAfter = s; }, '0 1 160px')}
         </div>
         {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; })}
-        <span className="small muted">Starter QR content: <code>STARTER-{hunt.starterKey}</code></span>
+        {featuresOf(hunt).starterKey && <span className="small muted">Starter QR content: <code>STARTER-{hunt.starterKey}</code></span>}
       </section>
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Import &amp; export</h2>
@@ -757,8 +796,8 @@ function SettingsSection() {
         <span className="small muted">Live play always runs against the latest published version. Versions never change once published.</span>
       </section>
       <section className="card r16" style={{ borderColor: '#E3B3A6' }}>
-        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Demo data</h2>
-        <div className="spread wrap"><span className="small muted">Reset everything (hunt, teams, events, setup) back to the Sedgeford sample.</span><button className="ghost" style={{ color: 'var(--error)' }} onClick={() => confirm('Reset all demo data?') && resetDemo()}>Reset demo data</button></div>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Reset this game</h2>
+        <div className="spread wrap"><span className="small muted">Replace this game (hunt, teams, events, setup) with the Sedgeford sample. Other games aren’t touched.</span><button className="ghost" style={{ color: 'var(--error)' }} onClick={() => confirm(`Replace “${hunt.title}” with the Sedgeford sample?`) && resetDemo()}>Reset to sample</button></div>
       </section>
       <p className="small muted">Live hunt: {liveHunt(db).title}</p>
     </Section>

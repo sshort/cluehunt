@@ -5,6 +5,7 @@ import { SiteMap, type MapDot } from '../components/SiteMap';
 import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
 import * as E from '../shared/engine';
+import { featuresOf } from '../shared/features';
 import { allTeamStates, AUDIT_KINDS, eventText, gm, simulateBotStep, useDB, useNow } from '../shared/store';
 
 export function GamesMaster() {
@@ -43,6 +44,7 @@ export function GamesMaster() {
   const audit = db.events.filter((e) => e.session === 'live' && AUDIT_KINDS.has(e.kind)).slice(-30).reverse();
 
   const quick = hunt.quickMessages ?? [];
+  const f = featuresOf(hunt);
   const lastHelp = (teamId: string) => [...db.events].reverse().find((e) => e.kind === 'help' && e.teamId === teamId && e.session === 'live');
   const status = session.ended ? ['ENDED', '#56645B'] : session.paused ? ['PAUSED', '#B5832A'] : ['LIVE', '#2F6B4F'];
 
@@ -83,7 +85,7 @@ export function GamesMaster() {
       <div className="desk-main">
         <div className="stats">
           <div className="card stat"><span>Teams playing</span><span className="num">{playing.length} <small>of {states.length}</small></span></div>
-          <div className="card stat"><span>Reached the cryptex</span><span className="num">{atCryptex}</span></div>
+          <div className="card stat"><span>{f.cryptex ? "Reached the cryptex" : "Finished"}</span><span className="num">{atCryptex}</span></div>
           <div className="card stat"><span>Hints used</span><span className="num">{hintsUsed}</span></div>
           <div className={`card stat ${flagged.length ? 'attn' : ''}`}><span>Need attention</span><span className="num">{flagged.length}</span></div>
         </div>
@@ -120,9 +122,9 @@ export function GamesMaster() {
                         <td>
                           <div className="row" style={{ gap: 6 }}>
                             <button className="mini" disabled={!s.started || s.finished} onClick={() => { const r = prompt(`Unlock ${s.stop?.name} for ${s.team.name}? Reason for the log:`, ''); if (r !== null) gm.unlock(s.team, r); }}>Unlock stop</button>
-                            <button className="mini" disabled={!s.started || s.finished || s.hintsShown >= 3} onClick={() => gm.grantHint(s.team)}>Grant hint</button>
+                            {f.hints && <button className="mini" disabled={!s.started || s.finished || s.hintsShown >= 3} onClick={() => gm.grantHint(s.team)}>Grant hint</button>}
                             <button className="mini" onClick={() => setMsgTo(s)}>Message</button>
-                            {!hc.available && hc.reason === 'locked' && <button className="mini" onClick={() => gm.unlockHotCold(s.team)} title={`Unlocks by itself in ${E.fmtDuration(hc.unlocksInMs ?? 0)}`}>Hot/cold now</button>}
+                            {f.hotCold && !hc.available && hc.reason === 'locked' && <button className="mini" onClick={() => gm.unlockHotCold(s.team)} title={`Unlocks by itself in ${E.fmtDuration(hc.unlocksInMs ?? 0)}`}>Hot/cold now</button>}
                           </div>
                         </td>
                       </tr>

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
 import { Scanner } from '../components/Scanner';
+import { featuresOf } from '../shared/features';
 import { useOffersInstall } from '../shared/install';
 import { joinHunt, leave, liveHunt, useDB, useMe } from '../shared/store';
 import { Phone } from './PlayShell';
@@ -11,18 +12,19 @@ export function Join() {
   const offerInstall = useOffersInstall('play');
   const db = useDB();
   const hunt = liveHunt(db);
+  const f = featuresOf(hunt);
   const me = useMe();
   const nav = useNavigate();
   const [key, setKey] = useState(['', '', '', '']);
   const [name, setName] = useState('');
-  const [mode, setMode] = useState<'solo' | 'team'>('team');
+  const [mode, setMode] = useState<'solo' | 'team'>(f.teams ? 'team' : 'solo');
   const [teamCode, setTeamCode] = useState('');
   const [error, setError] = useState('');
   const [scanning, setScanning] = useState(false);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
 
   const target = hunt.starterKey.toUpperCase();
-  const keyOk = key.join('') === target;
+  const keyOk = !f.starterKey || key.join('') === target;
   const keyFull = key.every(Boolean);
 
   const setLetter = (i: number, v: string) => {
@@ -57,7 +59,7 @@ export function Join() {
         <div className="col" style={{ gap: 6 }}>
           <div className="eyebrow">WELCOME, GUESTS</div>
           <h1 className="display" style={{ fontSize: 32, lineHeight: 1.05 }}>{hunt.title}</h1>
-          <div className="muted" style={{ fontSize: 14 }}>{hunt.couple} · {hunt.date} · {hunt.venue}</div>
+          <div className="muted" style={{ fontSize: 14 }}>{[hunt.couple, hunt.date, hunt.venue].filter(Boolean).join(' · ')}</div>
         </div>
 
         {me && (
@@ -68,49 +70,51 @@ export function Join() {
           </div>
         )}
 
-        <section className="card r16">
-          <div className="spread" style={{ alignItems: 'baseline' }}>
-            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Your starter key</h2>
-            <span className="small muted">from the Map Tour</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 10 }}>
-            {key.map((ch, i) => (
-              <input
-                key={i}
-                ref={(el) => { boxes.current[i] = el; }}
-                aria-label={`Letter ${i + 1}`}
-                value={ch}
-                inputMode="text"
-                autoCapitalize="characters"
-                onChange={(e) => setLetter(i, e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Backspace' && !ch && i > 0) boxes.current[i - 1]?.focus(); }}
-                style={{ height: 56, minWidth: 0, borderRadius: 12, textAlign: 'center', fontSize: 24, fontWeight: 600, textTransform: 'uppercase', border: `1.5px solid ${ch ? (keyFull && !keyOk ? 'var(--error)' : 'var(--green)') : 'var(--field)'}`, background: ch ? '#F7FAF8' : '#fff' }}
-              />
-            ))}
-          </div>
-          {keyOk && <div className="ok">Starter key accepted</div>}
-          <div className="row muted small"><span style={{ flex: 1, height: 1, background: 'var(--border)' }} />or<span style={{ flex: 1, height: 1, background: 'var(--border)' }} /></div>
-          {scanning ? (
-            <>
-              <Scanner height={240} hint="Point at your Starter QR screenshot" onResult={onStarterScan} />
-              <button className="mini" style={{ alignSelf: 'center' }} onClick={() => setScanning(false)}>Cancel</button>
-            </>
-          ) : (
-            <button className="btn outline" style={{ height: 48, borderRadius: 12 }} onClick={() => setScanning(true)}>
-              <IconQr size={20} /> Scan your Starter QR screenshot
-            </button>
-          )}
-        </section>
+        {f.starterKey && (
+          <section className="card r16">
+            <div className="spread" style={{ alignItems: 'baseline' }}>
+              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Your starter key</h2>
+              <span className="small muted">from the Map Tour</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 10 }}>
+              {key.map((ch, i) => (
+                <input
+                  key={i}
+                  ref={(el) => { boxes.current[i] = el; }}
+                  aria-label={`Letter ${i + 1}`}
+                  value={ch}
+                  inputMode="text"
+                  autoCapitalize="characters"
+                  onChange={(e) => setLetter(i, e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Backspace' && !ch && i > 0) boxes.current[i - 1]?.focus(); }}
+                  style={{ height: 56, minWidth: 0, borderRadius: 12, textAlign: 'center', fontSize: 24, fontWeight: 600, textTransform: 'uppercase', border: `1.5px solid ${ch ? (keyFull && !keyOk ? 'var(--error)' : 'var(--green)') : 'var(--field)'}`, background: ch ? '#F7FAF8' : '#fff' }}
+                />
+              ))}
+            </div>
+            {keyOk && <div className="ok">Starter key accepted</div>}
+            <div className="row muted small"><span style={{ flex: 1, height: 1, background: 'var(--border)' }} />or<span style={{ flex: 1, height: 1, background: 'var(--border)' }} /></div>
+            {scanning ? (
+              <>
+                <Scanner height={240} hint="Point at your Starter QR screenshot" onResult={onStarterScan} />
+                <button className="mini" style={{ alignSelf: 'center' }} onClick={() => setScanning(false)}>Cancel</button>
+              </>
+            ) : (
+              <button className="btn outline" style={{ height: 48, borderRadius: 12 }} onClick={() => setScanning(true)}>
+                <IconQr size={20} /> Scan your Starter QR screenshot
+              </button>
+            )}
+          </section>
+        )}
 
         <section className="card r16">
           <label className="lbl" style={{ color: 'var(--ink)' }}>Your name
             <input className="fld" placeholder="e.g. Auntie Pat" value={name} onChange={(e) => setName(e.target.value)} style={{ fontWeight: 400 }} />
           </label>
-          <div role="group" aria-label="Play mode" className="segmented">
+          {f.teams && <div role="group" aria-label="Play mode" className="segmented">
             <button aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>Play solo</button>
             <button aria-pressed={mode === 'team'} onClick={() => setMode('team')}>Join a team</button>
-          </div>
-          {mode === 'team' && (
+          </div>}
+          {f.teams && mode === 'team' && (
             <>
               <label className="lbl" style={{ color: 'var(--ink)' }}>Team code
                 <input className="fld" placeholder="ROSE-42" value={teamCode} onChange={(e) => setTeamCode(e.target.value.toUpperCase())} style={{ letterSpacing: '.08em', fontWeight: 400 }} />

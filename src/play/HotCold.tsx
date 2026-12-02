@@ -3,16 +3,18 @@ import { Link } from 'react-router-dom';
 import { IconMute, IconSound } from '../components/Icons';
 import * as E from '../shared/engine';
 import { BAND_INFO, bandFor, bandSub, Clicker, compare, haversineM, sampleGps, type Band } from '../shared/hotcold';
-import { recordPing, teamState, useDB, useMe, useNow } from '../shared/store';
-import { PlayShell } from './PlayShell';
+import { recordPing, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
+import { FeatureGate, PlayShell } from './PlayShell';
 
 const DEMO_KEY = 'cluehunt.hotcold.demo';
 
 export function HotCold() {
   return (
-    <PlayShell>
-      <HotColdBody />
-    </PlayShell>
+    <FeatureGate on={useFeatures().hotCold}>
+      <PlayShell>
+        <HotColdBody />
+      </PlayShell>
+    </FeatureGate>
   );
 }
 

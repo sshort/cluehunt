@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { IconLock } from '../components/Icons';
 import * as E from '../shared/engine';
-import { allTeamStates, useDB, useMe, useNow } from '../shared/store';
-import { PlayShell } from './PlayShell';
+import { allTeamStates, useDB, useFeatures, useMe, useNow } from '../shared/store';
+import { FeatureGate, PlayShell } from './PlayShell';
 
 export function Ranks() {
   return (
-    <PlayShell>
-      <RanksBody />
-    </PlayShell>
+    <FeatureGate on={useFeatures().leaderboard}>
+      <PlayShell>
+        <RanksBody />
+      </PlayShell>
+    </FeatureGate>
   );
 }
 

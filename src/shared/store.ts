@@ -5,49 +5,161 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Proof } from './challenges';
 import * as E from './engine';
 import { seedDB } from './seed';
-import type { DB, Hunt, HuntEvent, Player, SessionKind, StopGps, Team } from './types';
+import { effectiveHunt, featuresOf } from './features';
+import { blankDB, copyDB, type NewGameFrom } from './games';
+import type { DB, Features, GameMeta, Hunt, HuntEvent, Player, SessionKind, StopGps, Team } from './types';
 
-const KEY = 'cluehunt.db.v1';
+// Several games per device. An index lists them and says which one is open; each
+// game's DB is stored under its own key. Players and the Games Master use the
+// open game. (The old single-game key is migrated into the first game.)
+const LEGACY_KEY = 'cluehunt.db.v1';
+const LEGACY_ME = 'cluehunt.me.v1';
+const INDEX = 'cluehunt.games.v1';
 const SCHEMA = 2; // bump when the seed changes shape: stored data is replaced with a fresh seed
-const ME = 'cluehunt.me.v1';
+const gameKey = (id: string) => `cluehunt.game.${id}`;
+const meKey = (id: string) => `cluehunt.me.${id}`;
 
-let db: DB = load();
-const listeners = new Set<() => void>();
-
-function load(): DB {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as DB;
-      if (parsed.schema === SCHEMA) return parsed;
-    }
-  } catch {
-    /* fall through to seed */
-  }
-  const fresh = seedDB();
-  localStorage.setItem(KEY, JSON.stringify(fresh));
-  return fresh;
+interface GameIndex {
+  active: string;
+  games: GameMeta[];
 }
 
-window.addEventListener('storage', (e) => {
-  if (e.key === KEY && e.newValue) {
-    db = JSON.parse(e.newValue);
-    listeners.forEach((l) => l());
-  }
-  if (e.key === ME) {
-    db = { ...db };
-    listeners.forEach((l) => l());
-  }
-});
+const newGameId = () => `g_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-function commit(next: DB) {
-  db = next;
+function readJson<T>(key: string): T | null {
   try {
-    localStorage.setItem(KEY, JSON.stringify(db));
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJson(key: string, v: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
   } catch (err) {
     console.error('Could not save', err);
   }
-  listeners.forEach((l) => l());
+}
+
+function loadIndex(): GameIndex {
+  const idx = readJson<GameIndex>(INDEX);
+  if (idx?.games?.length && idx.games.some((g) => g.id === idx.active)) return idx;
+  // First run, or upgrading from the single-game store
+  const legacy = readJson<DB>(LEGACY_KEY);
+  const first = legacy?.schema === SCHEMA ? legacy : seedDB();
+  const id = newGameId();
+  writeJson(gameKey(id), first);
+  const legacyMe = localStorage.getItem(LEGACY_ME);
+  if (legacyMe) localStorage.setItem(meKey(id), legacyMe);
+  localStorage.removeItem(LEGACY_KEY);
+  localStorage.removeItem(LEGACY_ME);
+  const fresh: GameIndex = { active: id, games: [{ id, title: first.draft.title, createdAt: Date.now() }] };
+  writeJson(INDEX, fresh);
+  return fresh;
+}
+
+function loadGame(id: string): DB {
+  const g = readJson<DB>(gameKey(id));
+  if (g?.schema === SCHEMA) return g;
+  const fresh = seedDB();
+  writeJson(gameKey(id), fresh);
+  return fresh;
+}
+
+let index: GameIndex = loadIndex();
+let db: DB = loadGame(index.active);
+const listeners = new Set<() => void>();
+const ME = () => meKey(index.active);
+const notify = () => listeners.forEach((l) => l());
+
+window.addEventListener('storage', (e) => {
+  if (e.key === INDEX && e.newValue) {
+    const next = JSON.parse(e.newValue) as GameIndex;
+    const switched = next.active !== index.active;
+    index = next;
+    if (switched) db = loadGame(index.active);
+    else db = { ...db };
+    notify();
+  } else if (e.key === gameKey(index.active) && e.newValue) {
+    db = JSON.parse(e.newValue);
+    notify();
+  } else if (e.key === ME()) {
+    db = { ...db };
+    notify();
+  }
+});
+
+function saveIndex(next: GameIndex) {
+  index = next;
+  writeJson(INDEX, index);
+}
+
+function commit(next: DB) {
+  db = next;
+  writeJson(gameKey(index.active), db);
+  const meta = index.games.find((g) => g.id === index.active);
+  if (meta && meta.title !== db.draft.title) saveIndex({ ...index, games: index.games.map((g) => (g.id === meta.id ? { ...g, title: db.draft.title } : g)) });
+  notify();
+}
+
+/** The open game's features, as players see them (published version). */
+export function useFeatures(): Features {
+  return featuresOf(liveHunt(useDB()));
+}
+
+/* ---------------- games on this device ---------------- */
+
+export function useGames(): GameIndex {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => index,
+  );
+}
+
+export function switchGame(id: string) {
+  if (id === index.active || !index.games.some((g) => g.id === id)) return;
+  saveIndex({ ...index, active: id });
+  db = loadGame(id);
+  notify();
+}
+
+/** Create a game (blank, a copy of the open one, or the Sedgeford sample) and open it. */
+export function newGame(opts: { title: string; from: NewGameFrom; features?: Features }): string {
+  const now = Date.now();
+  const g = opts.from === 'sample' ? seedDB(now) : opts.from === 'copy' ? copyDB(db, opts.title, opts.features, now) : blankDB(opts.title, opts.features, now);
+  if (opts.from === 'sample' && opts.title.trim()) {
+    g.draft.title = opts.title.trim();
+    g.versions.forEach((v) => { v.hunt.title = g.draft.title; });
+  }
+  if (opts.from === 'sample' && opts.features) {
+    g.draft.features = structuredClone(opts.features);
+    g.versions.forEach((v) => { v.hunt.features = structuredClone(opts.features); });
+  }
+  const id = newGameId();
+  writeJson(gameKey(id), g);
+  saveIndex({ active: id, games: [...index.games, { id, title: g.draft.title, createdAt: now }] });
+  db = g;
+  notify();
+  return id;
+}
+
+/** Delete a game and its data from this device. The last game can't be deleted. */
+export function deleteGame(id: string): boolean {
+  if (index.games.length <= 1 || !index.games.some((g) => g.id === id)) return false;
+  const games = index.games.filter((g) => g.id !== id);
+  localStorage.removeItem(gameKey(id));
+  localStorage.removeItem(meKey(id));
+  const wasOpen = index.active === id;
+  const active = wasOpen ? games[0].id : index.active;
+  saveIndex({ active, games });
+  if (wasOpen) db = loadGame(active);
+  notify();
+  return true;
 }
 
 export function update(fn: (d: DB) => void) {
@@ -82,8 +194,9 @@ export function useNow(ms = 1000): number {
   return now;
 }
 
+/** Reset the open game to the Sedgeford sample. */
 export function resetDemo() {
-  localStorage.removeItem(ME);
+  localStorage.removeItem(ME());
   commit(seedDB());
 }
 
@@ -109,8 +222,9 @@ function flushScheduled() {
 
 /* ---------------- hunt versions ---------------- */
 
+/** The published hunt (or the draft before the first publish), with switched-off features removed. */
 export function liveHunt(d: DB = db): Hunt {
-  return d.versions[d.versions.length - 1]?.hunt ?? d.draft;
+  return effectiveHunt(d.versions[d.versions.length - 1]?.hunt ?? d.draft);
 }
 
 export function saveDraft(h: Hunt) {
@@ -148,15 +262,15 @@ export interface Me {
 
 export function getMe(): Me | null {
   try {
-    return JSON.parse(localStorage.getItem(ME) ?? 'null');
+    return JSON.parse(localStorage.getItem(ME()) ?? 'null');
   } catch {
     return null;
   }
 }
 
 function setMe(me: Me | null) {
-  if (me) localStorage.setItem(ME, JSON.stringify(me));
-  else localStorage.removeItem(ME);
+  if (me) localStorage.setItem(ME(), JSON.stringify(me));
+  else localStorage.removeItem(ME());
   db = { ...db }; // new snapshot so subscribers re-read identity
   listeners.forEach((l) => l());
 }
@@ -179,6 +293,7 @@ export function joinHunt(opts: { name: string; mode: 'solo' | 'team'; teamCode?:
   let team: Team | undefined;
   const live = E.sessionState(db.events, 'live');
   const latestWave = Math.max(1, ...live.wavesStarted.keys());
+  if (opts.mode === 'team' && !featuresOf(liveHunt()).teams) return { ok: false, error: 'Everyone plays solo in this hunt.' };
   if (opts.mode === 'team') {
     const code = E.normalizeCode(opts.teamCode ?? '');
     team = db.teams.find((t) => E.normalizeCode(t.code) === code);

@@ -428,9 +428,9 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
   non-reflective glass, and the manual code fallback.
 
 
-### Builder: New Game and per-game features (IN PROGRESS)
+### Builder: New Game and per-game features (DONE)
 
-Status: **started 2026-12-02** on branch `feat/games-and-features`; nothing built yet.
+Status: **built 2026-12-02** on branch `feat/games-and-features` (`src/shared/features.ts`, `src/shared/games.ts`, `src/build/Games.tsx`, the multi-game store in `src/shared/store.ts`; tests in `src/shared/features.test.ts`). The design below is what was built. The Playtest and Setup plan screens still show every trigger type; they read the draft as is.
 Decided: several games side by side, switchable (not "replace the current game").
 
 **Games**

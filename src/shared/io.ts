@@ -2,6 +2,7 @@
 // challenges, scoring) plus, optionally, the setup plan and kit list. Imports
 // are checked and filled with defaults so a hand-edited file can't break play.
 import { CHALLENGE_KINDS } from './challenges';
+import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
 import type { Challenge, Hunt, KitItem, Phase, QuickMessage, SetupItem, Stop, StopType } from './types';
 
@@ -54,6 +55,21 @@ const ZONES: Stop['zone'][] = ['Main Hall', 'West Wing', 'Grounds'];
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
+
+/** Keep only known on/off switches; anything missing stays "on". */
+function cleanFeatures(v: unknown): NonNullable<Hunt['features']> {
+  const f = obj(v);
+  const out: NonNullable<Hunt['features']> = {};
+  for (const k of Object.keys(ALL_ON) as (keyof typeof ALL_ON)[]) {
+    if (k === 'challenges') continue;
+    if (typeof f[k] === 'boolean') out[k] = f[k];
+  }
+  const c = obj(f.challenges);
+  const ch: Record<string, boolean> = {};
+  for (const k of Object.keys(ALL_ON.challenges)) if (typeof c[k] === 'boolean') ch[k] = c[k];
+  if (Object.keys(ch).length) out.challenges = ch;
+  return out;
+}
 
 function cleanQuickMessages(list: unknown[], warn: (w: string) => void): QuickMessage[] {
   const out: QuickMessage[] = [];
@@ -207,6 +223,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     },
     ...(phases.length ? { phases } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
+    ...(h.features && typeof h.features === 'object' ? { features: cleanFeatures(h.features) } : {}),
     stops,
   };
 

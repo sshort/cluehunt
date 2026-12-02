@@ -102,6 +102,25 @@ export interface QuickMessage {
   for: QuickMessageFor; // 'team': the per-team Message dialog · 'all': announcements
 }
 
+// What a game uses. Switched off, a feature disappears from the Builder's options
+// and from the player app, and the engine ignores it (see shared/features.ts).
+export interface Features {
+  qr: boolean;
+  nfc: boolean;
+  staff: boolean; // Live staff stops
+  cache: boolean; // Hidden cache stops
+  challenges: Record<ChallengeKind, boolean>; // link mini-games
+  answers: boolean; // a question after finding a stop
+  hints: boolean;
+  hotCold: boolean;
+  leaderboard: boolean;
+  teams: boolean; // off: everyone plays solo
+  phases: boolean;
+  starterKey: boolean;
+  cryptex: boolean; // off: no digits; the last stop is an ordinary stop
+  ar: boolean; // AR toast link at the finale
+}
+
 export interface Hunt {
   title: string;
   couple: string;
@@ -115,6 +134,7 @@ export interface Hunt {
   scoring: Scoring;
   phases?: Phase[];
   quickMessages?: QuickMessage[];
+  features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   stops: Stop[]; // last stop is the finale lockbox
 }
 
@@ -218,6 +238,13 @@ export interface ScheduledAnnouncement {
   id: string;
   text: string;
   sendAt: number;
+}
+
+/** One entry in this device's list of games. Each game's DB is stored separately. */
+export interface GameMeta {
+  id: string;
+  title: string;
+  createdAt: number;
 }
 
 export interface DB {
