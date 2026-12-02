@@ -1,7 +1,24 @@
 // Shared domain types. Mirrors the handoff's "Data model (starting point)".
 // Everything a team has done is an Event; score, digits and ranks are derived.
 
-export type StopType = 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidden cache' | 'Lockbox';
+import type { PhotoSig, Strictness } from './photomatch';
+
+export type StopType = 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidden cache' | 'Lockbox' | 'Photo';
+
+/** One photo a Photo stop knows: its fingerprint, shape, and a small thumbnail (Builder only). */
+export interface PhotoRef {
+  sig: PhotoSig;
+  aspect: number; // width / height
+  thumb?: string; // small JPEG data URL, for the Builder
+  label?: string; // e.g. the file name
+}
+
+/** A Photo stop is found by pointing the camera at the target photo. Decoys are the photos near it. */
+export interface PhotoStop {
+  target?: PhotoRef;
+  decoys: PhotoRef[];
+  strictness: Strictness;
+}
 export type MatchRule = 'exact' | 'list' | 'number';
 
 export interface HotColdConfig {
@@ -74,6 +91,7 @@ export interface Stop {
   phaseId?: string; // no phase: always open
   gps?: StopGps;
   challenge?: Challenge; // must be solved on the link before the stop proceeds
+  photo?: PhotoStop; // Photo stops: the photo to find (and decoys)
   findMe: string; // exact hiding spot
   backupSpot: string;
   estMin: number;
@@ -102,6 +120,26 @@ export interface QuickMessage {
   for: QuickMessageFor; // 'team': the per-team Message dialog · 'all': announcements
 }
 
+// What a game uses. Switched off, a feature disappears from the Builder's options
+// and from the player app, and the engine ignores it (see shared/features.ts).
+export interface Features {
+  qr: boolean;
+  nfc: boolean;
+  staff: boolean; // Live staff stops
+  cache: boolean; // Hidden cache stops
+  photo: boolean; // Photo stops: scan the correct photo
+  challenges: Record<ChallengeKind, boolean>; // link mini-games
+  answers: boolean; // a question after finding a stop
+  hints: boolean;
+  hotCold: boolean;
+  leaderboard: boolean;
+  teams: boolean; // off: everyone plays solo
+  phases: boolean;
+  starterKey: boolean;
+  cryptex: boolean; // off: no digits; the last stop is an ordinary stop
+  ar: boolean; // AR toast link at the finale
+}
+
 export interface Hunt {
   title: string;
   couple: string;
@@ -115,6 +153,7 @@ export interface Hunt {
   scoring: Scoring;
   phases?: Phase[];
   quickMessages?: QuickMessage[];
+  features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   stops: Stop[]; // last stop is the finale lockbox
 }
 
@@ -218,6 +257,13 @@ export interface ScheduledAnnouncement {
   id: string;
   text: string;
   sendAt: number;
+}
+
+/** One entry in this device's list of games. Each game's DB is stored separately. */
+export interface GameMeta {
+  id: string;
+  title: string;
+  createdAt: number;
 }
 
 export interface DB {

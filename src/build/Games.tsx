@@ -1,0 +1,189 @@
+// Builder: several games per device (switch, create, delete) and each game's
+// features (which triggers, mini-games and mechanics it uses).
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CHALLENGE_KINDS } from '../shared/challenges';
+import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS } from '../shared/features';
+import type { NewGameFrom } from '../shared/games';
+import { deleteGame, newGame, saveDraft, switchGame, useDB, useGames } from '../shared/store';
+import type { ChallengeKind, Features } from '../shared/types';
+
+const TRIGGERS = ['qr', 'nfc', 'staff', 'cache', 'photo'] as const;
+
+/** Defaults for a blank game: the core mechanics on; the extras that need more setup off. */
+export const BLANK_FEATURES: Features = { ...ALL_ON, phases: false, starterKey: false, ar: false, challenges: { ...ALL_ON.challenges } };
+
+export function noTrigger(f: Features): boolean {
+  return !TRIGGERS.some((k) => f[k]);
+}
+
+/** On/off switches for every feature, grouped. */
+export function FeatureChecklist({ value, onChange, compact = false }: { value: Features; onChange: (f: Features) => void; compact?: boolean }) {
+  const box = (checked: boolean, toggle: () => void, label: string, blurb: string, key: string) => (
+    <label key={key} className="row" style={{ gap: 10, alignItems: 'flex-start', padding: compact ? '4px 0' : '6px 0', cursor: 'pointer' }}>
+      <input type="checkbox" checked={checked} onChange={toggle} style={{ width: 18, height: 18, marginTop: 1, accentColor: 'var(--green)', flex: 'none' }} />
+      <span className="col" style={{ gap: 1 }}>
+        <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
+        {!compact && <span className="small muted">{blurb}</span>}
+      </span>
+    </label>
+  );
+  const groups = [...FEATURE_GROUPS];
+  return (
+    <div className="feature-grid">
+      {groups.map((g, gi) => (
+        <div key={g.title} className="col" style={{ gap: 0 }}>
+          <div className="eyebrow" style={{ marginBottom: 4 }}>{g.title.toUpperCase()}</div>
+          {g.items.map((it) => box(value[it.key], () => onChange({ ...value, [it.key]: !value[it.key] }), it.label, it.blurb, it.key))}
+          {gi === 0 && noTrigger(value) && <span className="err small">Pick at least one way to find stops.</span>}
+          {g.title === 'Puzzles' && (
+            <>
+              <div className="small" style={{ fontWeight: 600, margin: '8px 0 2px' }}>Link mini-games</div>
+              {CHALLENGE_KINDS.map((c) => box(value.challenges[c.kind as ChallengeKind], () => onChange({ ...value, challenges: { ...value.challenges, [c.kind]: !value.challenges[c.kind as ChallengeKind] } }), c.name, c.blurb, c.kind))}
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Pick a game to edit (and play on this device), or start a new one. */
+export function GameSwitcher() {
+  const { active, games } = useGames();
+  const nav = useNavigate();
+  const [creating, setCreating] = useState(false);
+  return (
+    <span className="row" style={{ gap: 8 }}>
+      <select className="fld sm game-select" aria-label="Game" value={active} onChange={(e) => { switchGame(e.target.value); nav('/build'); }}>
+        {games.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+      </select>
+      <button className="ghost" onClick={() => setCreating(true)}>+ New game</button>
+      {creating && <NewGameDialog onClose={() => setCreating(false)} />}
+    </span>
+  );
+}
+
+export function NewGameDialog({ onClose }: { onClose: () => void }) {
+  const db = useDB();
+  const nav = useNavigate();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [title, setTitle] = useState('');
+  const [from, setFrom] = useState<NewGameFrom>('blank');
+  const [features, setFeatures] = useState<Features>(BLANK_FEATURES);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const pickFrom = (f: NewGameFrom) => {
+    setFrom(f);
+    setFeatures(f === 'blank' ? BLANK_FEATURES : f === 'copy' ? featuresOf(db.draft) : ALL_ON);
+  };
+  const create = () => {
+    if (noTrigger(features)) return;
+    newGame({ title: title || (from === 'copy' ? `${db.draft.title} (copy)` : from === 'sample' ? 'The Sedgeford Hunt' : 'New hunt'), from, features });
+    ref.current?.close();
+    nav('/build');
+  };
+  const options: [NewGameFrom, string, string][] = [
+    ['blank', 'Blank', 'One stop and the finale, ready to fill in'],
+    ['copy', `Copy of “${db.draft.title}”`, 'Its stops, settings, messages, team codes and kit list. No players, progress or published versions'],
+    ['sample', 'Sedgeford sample', 'The 12-stop demo hunt with sample teams and progress'],
+  ];
+  return (
+    <dialog ref={ref} className="install-dialog" style={{ width: 'min(760px, calc(100vw - 32px))', maxWidth: 'none' }} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
+      <div className="col" style={{ gap: 16 }}>
+        <h2 style={{ fontSize: 19, fontWeight: 600 }}>New game</h2>
+        <label className="lbl">Name
+          <input className="fld sm" autoFocus value={title} placeholder={from === 'copy' ? `${db.draft.title} (copy)` : from === 'sample' ? 'The Sedgeford Hunt' : 'e.g. The Garden Party Hunt'} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <div className="col" style={{ gap: 6 }} role="radiogroup" aria-label="Start from">
+          <span className="lbl">Start from</span>
+          {options.map(([k, label, blurb]) => (
+            <label key={k} className="row" style={{ gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+              <input type="radio" name="from" checked={from === k} onChange={() => pickFrom(k)} style={{ marginTop: 3, accentColor: 'var(--green)' }} />
+              <span className="col" style={{ gap: 1 }}><b style={{ fontSize: 14, fontWeight: 600 }}>{label}</b><span className="small muted">{blurb}</span></span>
+            </label>
+          ))}
+        </div>
+        <div className="col" style={{ gap: 6 }}>
+          <span className="lbl">Features <span className="small muted" style={{ fontWeight: 400 }}>You can change these later in Builder → Features</span></span>
+          <FeatureChecklist value={features} onChange={setFeatures} compact />
+        </div>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button className="ghost" onClick={() => ref.current?.close()}>Cancel</button>
+          <button className="primary-sm" disabled={noTrigger(features)} onClick={create}>Create game</button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+/** Builder → Features: what this game uses. */
+export function FeaturesSection() {
+  const db = useDB();
+  const hunt = db.draft;
+  const f = featuresOf(hunt);
+  const warnings = featureWarnings(hunt);
+  const set = (next: Features) => {
+    if (noTrigger(next)) return;
+    saveDraft({ ...structuredClone(hunt), features: next });
+  };
+  return (
+    <div className="col" style={{ padding: '24px 28px', maxWidth: 960, margin: '0 auto', gap: 16 }}>
+      <section className="card r16">
+        <div className="spread wrap">
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Features in this game</h2>
+          <span className="row" style={{ gap: 8 }}>
+            <button className="mini" onClick={() => set(ALL_ON)}>Turn everything on</button>
+          </span>
+        </div>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>Anything switched off disappears from the Builder’s options and from the player app, and the game ignores it. Stops keep their settings, so switching a feature back on restores them. Changes reach players after you publish.</span>
+        <FeatureChecklist value={f} onChange={set} />
+      </section>
+      {warnings.length > 0 && (
+        <section className="card r16" style={{ borderColor: '#C9A867', background: '#FBF5E8' }}>
+          <h2 style={{ fontSize: 15, fontWeight: 600, color: 'var(--brass-text)' }}>Stops using something that’s switched off</h2>
+          <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6, fontSize: 14 }}>{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Builder → Games: every game on this device. */
+export function GamesSection() {
+  const { active, games } = useGames();
+  const nav = useNavigate();
+  const [creating, setCreating] = useState(false);
+  return (
+    <div className="col" style={{ padding: '24px 28px', maxWidth: 960, margin: '0 auto', gap: 16 }}>
+      <section className="card flush r16">
+        <div className="spread" style={{ padding: '16px 16px 8px' }}>
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Games on this device</h2>
+          <button className="primary-sm" onClick={() => setCreating(true)}>+ New game</button>
+        </div>
+        <div className="scroll-x">
+          <table>
+            <thead><tr><th>Game</th><th>Created</th><th></th></tr></thead>
+            <tbody>
+              {games.map((g) => (
+                <tr key={g.id}>
+                  <td><b style={{ fontWeight: 600 }}>{g.title}</b>{g.id === active && <span className="tag green" style={{ marginLeft: 8 }}>Open</span>}</td>
+                  <td className="muted">{new Date(g.createdAt).toLocaleDateString()}</td>
+                  <td>
+                    <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                      {g.id !== active && <button className="mini" onClick={() => { switchGame(g.id); nav('/build'); }}>Open</button>}
+                      <button className="mini" style={{ color: 'var(--error)' }} disabled={games.length <= 1} title={games.length <= 1 ? 'The last game can’t be deleted' : undefined} onClick={() => confirm(`Delete “${g.title}” and all its teams, progress and setup from this device? Export it first if you might need it.`) && deleteGame(g.id)}>Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="small muted" style={{ padding: '10px 16px 16px', lineHeight: 1.45 }}>The open game is the one players and the Games Master use on this device. Rename a game in Settings → Title. Games are stored in this browser until the shared server arrives, so use Export to back one up or move it to another computer.</div>
+      </section>
+      {creating && <NewGameDialog onClose={() => setCreating(false)} />}
+    </div>
+  );
+}

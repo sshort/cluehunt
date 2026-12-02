@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink } from 'react-router-dom';
 import { IconClue, IconMeter, IconRanks, IconScan } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
+import { featuresOf } from '../shared/features';
 import { useInstall } from '../shared/install';
 import { useOnline } from '../shared/offline';
 import { teamState, useDB, useMe, useNow } from '../shared/store';
@@ -39,6 +40,11 @@ export function Phone({ children, banner }: { children: ReactNode; banner?: Reac
       </div>
     </div>
   );
+}
+
+/** Send players back to their clue from a screen whose feature this game doesn't use. */
+export function FeatureGate({ on, children }: { on: boolean; children: ReactNode }) {
+  return on ? <>{children}</> : <Navigate to="/play/clue" replace />;
 }
 
 /** Player layout: needs a joined player; shows the tab bar and GM messages. */
@@ -95,9 +101,9 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
         {tabs && (
           <nav aria-label="Hunt" className="tabbar">
             <NavLink to="/play/clue"><IconClue />Clue</NavLink>
-            <NavLink to="/play/scan"><IconScan />Scan / Tap</NavLink>
-            <NavLink to="/play/hot-cold"><IconMeter />Hot / Cold</NavLink>
-            <NavLink to="/play/ranks"><IconRanks />Ranks</NavLink>
+            <NavLink to="/play/scan"><IconScan />{featuresOf(ctx.hunt).qr && featuresOf(ctx.hunt).nfc ? 'Scan / Tap' : featuresOf(ctx.hunt).nfc ? 'Tap' : featuresOf(ctx.hunt).qr ? 'Scan' : 'Code'}</NavLink>
+            {featuresOf(ctx.hunt).hotCold && <NavLink to="/play/hot-cold"><IconMeter />Hot / Cold</NavLink>}
+            {featuresOf(ctx.hunt).leaderboard && <NavLink to="/play/ranks"><IconRanks />Ranks</NavLink>}
           </nav>
         )}
       </div>

@@ -2,8 +2,9 @@
 // challenges, scoring) plus, optionally, the setup plan and kit list. Imports
 // are checked and filled with defaults so a hand-edited file can't break play.
 import { CHALLENGE_KINDS } from './challenges';
+import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
-import type { Challenge, Hunt, KitItem, Phase, QuickMessage, SetupItem, Stop, StopType } from './types';
+import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, Stop, StopType } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
 export const FORMAT_VERSION = 1;
@@ -49,11 +50,58 @@ export type ImportResult =
   | { ok: true; hunt: Hunt; setup?: SetupItem[]; kit?: KitItem[]; warnings: string[] }
   | { ok: false; error: string };
 
-const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox'];
+const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox', 'Photo'];
 const ZONES: Stop['zone'][] = ['Main Hall', 'West Wing', 'Grounds'];
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
+
+/** Keep only known on/off switches; anything missing stays "on". */
+function cleanFeatures(v: unknown): NonNullable<Hunt['features']> {
+  const f = obj(v);
+  const out: NonNullable<Hunt['features']> = {};
+  for (const k of Object.keys(ALL_ON) as (keyof typeof ALL_ON)[]) {
+    if (k === 'challenges') continue;
+    if (typeof f[k] === 'boolean') out[k] = f[k];
+  }
+  const c = obj(f.challenges);
+  const ch: Record<string, boolean> = {};
+  for (const k of Object.keys(ALL_ON.challenges)) if (typeof c[k] === 'boolean') ch[k] = c[k];
+  if (Object.keys(ch).length) out.challenges = ch;
+  return out;
+}
+
+const nums = (v: unknown, n: number): number[] | null =>
+  Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= 1.0001) ? (v as number[]) : null;
+
+/** A photo fingerprint from a file: right lengths, finite numbers, or dropped. */
+function cleanPhotoRef(v: unknown): PhotoRef | null {
+  const r = obj(v);
+  const sig = obj(r.sig);
+  const g = nums(sig.g, 256), h = nums(sig.h, 128), c = nums(sig.c, 32);
+  const aspect = num(r.aspect, 0);
+  if (sig.v !== 1 || !g || !h || !c || !(aspect > 0.1 && aspect < 10)) return null;
+  const thumb = str(r.thumb);
+  return {
+    sig: { v: 1, g, h, c, cn: Math.max(0, num(sig.cn, 0)) },
+    aspect,
+    ...(thumb.startsWith('data:image/') && thumb.length < 200_000 ? { thumb } : {}),
+    ...(str(r.label) ? { label: str(r.label).slice(0, 120) } : {}),
+  };
+}
+
+function cleanPhoto(v: unknown, warn: (m: string) => void, where: string): PhotoStop {
+  const p = obj(v);
+  const target = p.target ? cleanPhotoRef(p.target) : null;
+  if (p.target && !target) warn(`${where}: the photo’s fingerprint isn’t valid; add the photo again in the Builder`);
+  const decoys = (Array.isArray(p.decoys) ? p.decoys : []).map(cleanPhotoRef);
+  if (decoys.some((d) => !d)) warn(`${where}: ${decoys.filter((d) => !d).length} decoy photo(s) dropped (invalid fingerprint)`);
+  return {
+    ...(target ? { target } : {}),
+    decoys: decoys.filter((d): d is PhotoRef => !!d).slice(0, 12),
+    strictness: ['relaxed', 'normal', 'strict'].includes(p.strictness) ? p.strictness : 'normal',
+  };
+}
 
 function cleanQuickMessages(list: unknown[], warn: (w: string) => void): QuickMessage[] {
   const out: QuickMessage[] = [];
@@ -159,6 +207,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       hints: [hints[0] ?? '', hints[1] ?? '', hints[2] ?? ''],
       ...(typeof s.phaseId === 'string' && phaseIds.has(s.phaseId) ? { phaseId: s.phaseId } : {}),
       ...(s.challenge ? { challenge: cleanChallenge(s.challenge, warn, where) } : {}),
+      ...(type === 'Photo' && s.photo ? { photo: cleanPhoto(s.photo, warn, where) } : {}),
       findMe: str(s.findMe),
       backupSpot: str(s.backupSpot),
       estMin: num(s.estMin, 5),
@@ -207,6 +256,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     },
     ...(phases.length ? { phases } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
+    ...(h.features && typeof h.features === 'object' ? { features: cleanFeatures(h.features) } : {}),
     stops,
   };
 

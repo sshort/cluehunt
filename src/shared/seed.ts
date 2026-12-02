@@ -279,7 +279,7 @@ export function seedDB(now = Date.now()): DB {
 function seedSetup(hunt: Hunt): SetupItem[] {
   const route = (s: Stop) => (s.zone === 'Grounds' ? 'Grounds' : s.zone === 'West Wing' ? 'West Wing' : 'Main Hall');
   const what: Record<Stop['type'], string> = {
-    QR: 'QR card', NFC: 'NFC tag', 'QR + NFC': 'QR plaque + NFC tag', 'Live staff': 'Staff cheat sheet', 'Hidden cache': 'Nano-cache', Lockbox: 'Venue cryptex',
+    QR: 'QR card', NFC: 'NFC tag', 'QR + NFC': 'QR plaque + NFC tag', 'Live staff': 'Staff cheat sheet', 'Hidden cache': 'Nano-cache', Lockbox: 'Venue cryptex', Photo: 'Framed photo',
   };
   const statuses: SetupItem['status'][] = ['Verified', 'Verified', 'Verified', 'Placed', 'Verified', 'Placed', 'Not placed', 'Verified', 'Not placed', 'Problem', 'Not placed', 'Not placed'];
   const items: SetupItem[] = hunt.stops.map((s, i) => ({

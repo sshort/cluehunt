@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconBulb, IconScan } from '../components/Icons';
 import * as E from '../shared/engine';
+import { featuresOf, findItText } from '../shared/features';
 import { PhaseClosed } from './Scan';
 import { answer, askForHelp, clock, hint, teamState, useDB, useMe, useNow } from '../shared/store';
 import { PlayShell } from './PlayShell';
@@ -35,6 +36,7 @@ function ClueBody() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpText, setHelpText] = useState('');
 
+  const f = featuresOf(hunt);
   const total = hunt.stops.length;
   const digitTotal = hunt.stops.filter((s) => s.digit !== undefined).length;
   const stop = st.stop;
@@ -67,7 +69,7 @@ function ClueBody() {
         </div>
       </div>
 
-      <DigitsRow have={st.digits.map((d) => d.digit)} total={digitTotal} />
+      {f.cryptex && digitTotal > 0 && <DigitsRow have={st.digits.map((d) => d.digit)} total={digitTotal} />}
 
       {!st.started ? (
         <section className="card r16">
@@ -76,11 +78,11 @@ function ClueBody() {
         </section>
       ) : st.finished ? (
         <section className="card r16" style={{ background: 'var(--ink)', color: 'var(--bg)', border: 0 }}>
-          <div className="eyebrow" style={{ color: 'var(--brass)' }}>CRYPTEX OPEN</div>
+          <div className="eyebrow" style={{ color: 'var(--brass)' }}>{f.cryptex ? 'CRYPTEX OPEN' : 'HUNT COMPLETE'}</div>
           <h1 className="display" style={{ fontSize: 26 }}>You did it!</h1>
           <p style={{ lineHeight: 1.5 }}>{hunt.prize}</p>
           <p className="small" style={{ color: '#C9D0CB' }}>Finished in {E.fmtDuration(E.elapsedMs(st, now))} with {st.score} pts and {st.hintsUsed} hints.</p>
-          <Link to="/play/ranks" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>See the leaderboard</Link>
+          {f.leaderboard && <Link to="/play/ranks" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>See the leaderboard</Link>}
         </section>
       ) : stop ? (
         <section className="card r16" style={{ gap: 10 }}>
@@ -98,7 +100,7 @@ function ClueBody() {
               <Link to="/play/challenge" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Solve: {stop.challenge.title}</Link>
             </>
           ) : isFinale && stop.challenge && !st.found ? (
-            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> Found it? Scan the code or tap the tag</Link>
+            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f, st.stop)}</Link>
           ) : isFinale ? (
             <>
               <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>
@@ -115,14 +117,14 @@ function ClueBody() {
               </label>
             </>
           ) : (
-            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> Found it? Scan the code or tap the tag</Link>
+            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f, st.stop)}</Link>
           )}
           {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
           {phase ? <PhaseClosed block={phase} now={now} compact /> : blocked && <div className="err">{blocked}</div>}
         </section>
       ) : null}
 
-      {stop && st.started && !st.finished && (
+      {f.hints && stop && st.started && !st.finished && (
         <section className="col">
           <div className="spread" style={{ alignItems: 'baseline' }}>
             <h2 style={{ fontSize: 15, fontWeight: 600 }}>Hints</h2>

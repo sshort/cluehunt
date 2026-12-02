@@ -1,0 +1,109 @@
+// Per-game features: which triggers, mini-games and mechanics a game uses.
+// effectiveHunt() strips whatever is switched off, so the engine and the player
+// app see one consistent hunt; the Builder keeps the raw draft (switching a
+// feature back on restores what was there).
+import { CHALLENGE_KINDS } from './challenges';
+import type { ChallengeKind, Features, Hunt, Stop, StopType } from './types';
+
+const ALL_CHALLENGES = Object.fromEntries(CHALLENGE_KINDS.map((c) => [c.kind, true])) as Record<ChallengeKind, boolean>;
+
+export const ALL_ON: Features = {
+  qr: true, nfc: true, staff: true, cache: true, photo: true, challenges: ALL_CHALLENGES, answers: true, hints: true,
+  hotCold: true, leaderboard: true, teams: true, phases: true, starterKey: true, cryptex: true, ar: true,
+};
+
+/** The hunt's features with anything unset treated as on. */
+export function featuresOf(h: Pick<Hunt, 'features'>): Features {
+  const f = h.features ?? {};
+  return { ...ALL_ON, ...f, challenges: { ...ALL_CHALLENGES, ...(f.challenges ?? {}) } };
+}
+
+type Flag = Exclude<keyof Features, 'challenges'>;
+
+export const FEATURE_GROUPS: { title: string; items: { key: Flag; label: string; blurb: string }[] }[] = [
+  { title: 'How players find stops', items: [
+    { key: 'qr', label: 'QR codes', blurb: 'Printed codes scanned with the camera' },
+    { key: 'nfc', label: 'NFC tags', blurb: 'Tap a phone on a tag hidden in the decor' },
+    { key: 'staff', label: 'Live staff', blurb: 'A password to briefed staff, e.g. the bartender' },
+    { key: 'cache', label: 'Hidden caches', blurb: 'Containers with a code inside' },
+    { key: 'photo', label: 'Photo stops', blurb: 'Point the camera at the correct photo, e.g. one framed photo among several' },
+  ] },
+  { title: 'Puzzles', items: [
+    { key: 'answers', label: 'Answers', blurb: 'A question to answer after finding a stop' },
+    { key: 'cryptex', label: 'Cryptex finale', blurb: 'Stops give digits; the last stop is a combination lock' },
+  ] },
+  { title: 'Help and competition', items: [
+    { key: 'hints', label: 'Hints', blurb: 'Three tiered hints per stop, with point costs' },
+    { key: 'hotCold', label: 'Hot or cold', blurb: 'GPS meter on outdoor stops' },
+    { key: 'leaderboard', label: 'Leaderboard', blurb: 'Team and player rankings' },
+  ] },
+  { title: 'Joining and timing', items: [
+    { key: 'teams', label: 'Teams', blurb: 'Join a team with a code (off: everyone plays solo)' },
+    { key: 'starterKey', label: 'Starter key', blurb: '4-letter key from the online prelude, needed to join' },
+    { key: 'phases', label: 'Phases', blurb: 'Open and close stops by date and time' },
+    { key: 'ar', label: 'AR toast', blurb: 'Link to the AR photo filter when the hunt is finished' },
+  ] },
+];
+
+/** Stop types a game can use, given its features. */
+export function stopTypes(f: Features): StopType[] {
+  const t: StopType[] = [];
+  if (f.qr) t.push('QR');
+  if (f.nfc) t.push('NFC');
+  if (f.qr && f.nfc) t.push('QR + NFC');
+  if (f.staff) t.push('Live staff');
+  if (f.cache) t.push('Hidden cache');
+  if (f.photo) t.push('Photo');
+  if (f.cryptex) t.push('Lockbox');
+  return t;
+}
+
+export function typeAllowed(type: StopType, f: Features): boolean {
+  return stopTypes(f).includes(type);
+}
+
+export function challengeKinds(f: Features): ChallengeKind[] {
+  return CHALLENGE_KINDS.map((c) => c.kind).filter((k) => f.challenges[k]);
+}
+
+/** The player's "I found it" button text, by the triggers in use (and the current stop). */
+export function findItText(f: Features, stop?: Stop | null): string {
+  if (stop?.type === 'Photo' && f.photo && stop.photo?.target) return 'Found it? Scan the photo';
+  if (f.qr && f.nfc) return 'Found it? Scan the code or tap the tag';
+  if (f.qr) return 'Found it? Scan the code';
+  if (f.nfc) return 'Found it? Tap the tag';
+  return 'Found it? Enter the code';
+}
+
+/** The hunt as players and the engine see it: switched-off features removed. */
+export function effectiveHunt(h: Hunt): Hunt {
+  const f = featuresOf(h);
+  const strip = (s: Stop): Stop => {
+    const out: Stop = { ...s };
+    if (out.challenge && !f.challenges[out.challenge.kind]) delete out.challenge;
+    if (!f.answers) delete out.answer;
+    if (!f.cryptex) delete out.digit;
+    if (!f.phases) delete out.phaseId;
+    if (!f.hotCold && out.hotCold.enabled) out.hotCold = { ...out.hotCold, enabled: false };
+    if (!f.photo || out.type !== 'Photo') delete out.photo;
+    return out;
+  };
+  return { ...h, stops: h.stops.map(strip), ...(f.phases ? {} : { phases: undefined }) };
+}
+
+/** Things in the draft that use a switched-off feature, for the Builder to point out. */
+export function featureWarnings(h: Hunt): string[] {
+  const f = featuresOf(h);
+  const w: string[] = [];
+  // `what` picks {one|many} by the count: "1 stop has…", "3 stops have…".
+  const count = (n: number, what: string, then: string) => n && w.push(`${n} stop${n > 1 ? 's' : ''} ${what.replace(/\{([^|}]*)\|([^}]*)\}/g, n > 1 ? '$2' : '$1')}: ${then}`);
+  count(h.stops.filter((s) => !typeAllowed(s.type, f)).length, '{has|have} a type that’s switched off', 'they still work by typing their code, but change their type');
+  count(h.stops.filter((s) => s.challenge && !f.challenges[s.challenge.kind]).length, '{uses|use} a switched-off mini-game', 'their links open straight to the clue');
+  if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the stop solves it');
+  if (!f.cryptex) count(h.stops.filter((s) => s.digit !== undefined).length, '{gives|give} a digit', 'digits are hidden and there’s no cryptex');
+  if (!f.hotCold) count(h.stops.filter((s) => s.hotCold.enabled).length, '{uses|use} hot or cold', 'the meter is hidden');
+  if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time');
+  if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !s.photo?.target).length, '{is a Photo stop|are Photo stops} with no photo yet', 'add the photo in the stop’s Photo tab; until then players type the code');
+  if (f.cryptex && h.stops[h.stops.length - 1]?.type !== 'Lockbox') w.push('The last stop isn’t a Lockbox, but the cryptex finale is on: it will ask for the combination there.');
+  return w;
+}
