@@ -1,6 +1,6 @@
 // Installing the apps (PWA). One origin, three installable apps, each with its
 // own manifest (public/*.webmanifest) and icons (public/icons/):
-//   Player        /play.webmanifest   scope /        (so /t/<CODE> tag links open in it)
+//   Player        /play.webmanifest   scope /        (so /g/<slug>/t/<CODE> tag links open in it)
 //   Builder       /build.webmanifest  scope /build
 //   Games Master  /gm.webmanifest     scope /gm
 // The <link rel="manifest"> is switched to match the current route, so each

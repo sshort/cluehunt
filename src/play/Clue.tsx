@@ -5,6 +5,7 @@ import * as E from '../shared/engine';
 import { featuresOf, findItText } from '../shared/features';
 import { PhaseClosed } from './Scan';
 import { answer, askForHelp, clock, hint, teamState, useDB, useMe, useNow } from '../shared/store';
+import { useGameLinks } from './GameRoutes';
 import { PlayShell } from './PlayShell';
 
 export function DigitsRow({ have, total }: { have: number[]; total: number }) {
@@ -27,6 +28,7 @@ export function Clue() {
 }
 
 function ClueBody() {
+  const L = useGameLinks();
   const db = useDB();
   const me = useMe()!;
   const now = useNow(1000);
@@ -82,7 +84,7 @@ function ClueBody() {
           <h1 className="display" style={{ fontSize: 26 }}>You did it!</h1>
           <p style={{ lineHeight: 1.5 }}>{hunt.prize}</p>
           <p className="small" style={{ color: '#C9D0CB' }}>Finished in {E.fmtDuration(E.elapsedMs(st, now))} with {st.score} pts and {st.hintsUsed} hints.</p>
-          {f.leaderboard && <Link to="/play/ranks" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>See the leaderboard</Link>}
+          {f.leaderboard && <Link to={L.play('ranks')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>See the leaderboard</Link>}
         </section>
       ) : stop ? (
         <section className="card r16" style={{ gap: 10 }}>
@@ -97,14 +99,14 @@ function ClueBody() {
           {st.found && !st.challengeDone && stop.challenge ? (
             <>
               <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Found it! This stop’s link has a challenge to solve before you can carry on.</div>
-              <Link to="/play/challenge" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Solve: {stop.challenge.title}</Link>
+              <Link to={L.play('challenge')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Solve: {stop.challenge.title}</Link>
             </>
           ) : isFinale && stop.challenge && !st.found ? (
-            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f, st.stop)}</Link>
+            <Link to={L.play('scan')} className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f, st.stop)}</Link>
           ) : isFinale ? (
             <>
               <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>
-              <Link to="/play/finale" className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Open the cryptex</Link>
+              <Link to={L.play('finale')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Open the cryptex</Link>
             </>
           ) : st.found && stop.answer ? (
             <>
@@ -117,7 +119,7 @@ function ClueBody() {
               </label>
             </>
           ) : (
-            <Link to="/play/scan" className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f, st.stop)}</Link>
+            <Link to={L.play('scan')} className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f, st.stop)}</Link>
           )}
           {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
           {phase ? <PhaseClosed block={phase} now={now} compact /> : blocked && <div className="err">{blocked}</div>}

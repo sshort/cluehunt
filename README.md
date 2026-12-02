@@ -9,7 +9,8 @@ One TypeScript web app (React + Vite) implements the routes from the handoff's t
 | App | URL |
 |---|---|
 | Home and screen index | https://hunt.shortcentral.com/ |
-| Player (start here to join) | https://hunt.shortcentral.com/play/join |
+| Player: join the Sedgeford sample | https://hunt.shortcentral.com/g/sedgeford/join |
+| Player: any game (asks for the game link or a team code) | https://hunt.shortcentral.com/play/join |
 | Builder | https://hunt.shortcentral.com/build |
 | Games Master | https://hunt.shortcentral.com/gm |
 
@@ -19,14 +20,17 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 
 | Route | Screen (design file) |
 |---|---|
-| `/play/join` | Join: starter key or Starter QR, name, solo/team (`Main`) |
-| `/play/clue` | Current stop, answer, tiered hints, digits (`Clue`) |
-| `/play/scan` | QR camera, NFC prompt, manual code (`Scan`) |
-| `/play/hot-cold` | Hot or cold meter (`Radar`) |
-| `/play/ranks` | Leaderboard (`Ranks`) |
-| `/play/finale` | Cryptex (`Finale`) |
-| `/t/:code` | What an NFC tag / printed QR opens: the stop's challenge, if it has one |
-| `/play/challenge` | Current stop's challenge after scanning in the app (`Challenge`) |
+| `/g/:slug/join` | Join: starter key or Starter QR, name, solo/team (`Main`). The link behind the QR on invitations and team cards |
+| `/g/:slug/play/clue` | Current stop, answer, tiered hints, digits (`Clue`) |
+| `/g/:slug/play/scan` | QR camera, NFC prompt, manual code (`Scan`) |
+| `/g/:slug/play/hot-cold` | Hot or cold meter (`Radar`) |
+| `/g/:slug/play/ranks` | Leaderboard (`Ranks`) |
+| `/g/:slug/play/finale` | Cryptex (`Finale`) |
+| `/g/:slug/t/:code` | What an NFC tag / printed QR opens: the stop's challenge, if it has one |
+| `/g/:slug/play/challenge` | Current stop's challenge after scanning in the app (`Challenge`) |
+| `/play/join` | "Which hunt?": a game link (typed or scanned) or a team code / starter key sends the guest to that game's join page |
+| `/play`, `/play/:screen` | The game this phone last joined, else "Which hunt?" |
+| `/t/:code` | Links printed before game URLs: redirects to the game with that code (the last joined, the only one, or the sample) |
 | `/build`, `/build/:section` | Builder: game switcher and **New game** (blank, copy or sample); stops editor + Features (which triggers, including Photo stops, mini-games and mechanics this game uses), Phases (time-based activation), Hints & scoring, Teams, Messages (the Games Master's ready-made messages), Venue map, Settings, Games (`Builder`) |
 | `/build/playtest` | Tabletop playtest (`Playtest`) |
 | `/build/setup` | Setup plan (`SetupPlan`) |
@@ -44,11 +48,13 @@ npm test           # engine tests
 npm run build      # typecheck + production build
 ```
 
-The home page (`/`) links every screen and has a short "try it" script. Quick version: join with key **LOVE** and team code **ROSE-42**, type **KIT-01** on Scan, and the cryptex opens with **7319**.
+The home page (`/`) links every screen and has a short "try it" script. Quick version: open `/g/sedgeford/join`, join with key **LOVE** and team code **ROSE-42**, type **KIT-01** on Scan, and the cryptex opens with **7319**.
+
+**Which game a link opens.** Every game has a short slug (the sample's is `sedgeford`), set in Builder → New game or Settings → Game link and fixed once the game is published. Player URLs, printed QR codes and NFC tags all carry it (`/g/<slug>/…`), and a player tab plays the game its URL names, even while the Builder in another tab has a different game open. Until the API exists, games live in the browser that made them: another phone can open `/g/sedgeford/…` (the sample is created on the spot) but not a game made on someone else's laptop.
 
 Camera QR scanning and GPS need a secure context: `localhost` works, but a phone on your LAN needs HTTPS (for example `vite --host` behind a tunnel, or `@vitejs/plugin-basic-ssl`). The manual-code box and the Hot or cold "Demo controls" work everywhere.
 
-Poor signal: production builds (`npm run build && npm run preview`) register `public/sw.js`, so once the hunt has been opened with signal, tag/QR links and puzzles open offline. The dev server skips it. To try it, open the preview, load a page, then turn on DevTools → Network → Offline and open `/t/LNK-05`.
+Poor signal: production builds (`npm run build && npm run preview`) register `public/sw.js`, so once the hunt has been opened with signal, tag/QR links and puzzles open offline. The dev server skips it. To try it, open the preview, load a page, then turn on DevTools → Network → Offline and open `/g/sedgeford/t/LNK-05`.
 
 ## Install as apps
 
@@ -71,7 +77,8 @@ src/shared/challenges.ts  Link challenges: hold button, switch puzzle, jigsaw, s
 src/shared/io.ts       Builder import/export: hunt file (JSON, validated on import), stops CSV
 src/shared/hotcold.ts  Distance bands, haversine, GPS smoothing, Web Audio clicks
 src/shared/seed.ts     Sedgeford hunt (12 stops) + sample live teams and a finished dry run
-src/shared/store.ts    Local stand-in for the API: localStorage + cross-tab sync
+src/shared/slug.ts     Game slugs and URLs (/g/<slug>/join, /play/…, /t/<CODE>), link parsing
+src/shared/store.ts    Local stand-in for the API: localStorage + cross-tab sync; games by slug
 src/play|build|gm|tools  Screens
 src/components         Scanner (BarcodeDetector → jsQR fallback), styled QR, site-plan map
 ```

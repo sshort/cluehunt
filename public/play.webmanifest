@@ -3,7 +3,7 @@
   "name": "Cluehunt",
   "short_name": "Cluehunt",
   "description": "The wedding treasure hunt: clues, scanning, hints and the leaderboard.",
-  "start_url": "/play/clue",
+  "start_url": "/play",
   "scope": "/",
   "display": "standalone",
   "background_color": "#F5F3EE",

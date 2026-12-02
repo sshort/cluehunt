@@ -31,7 +31,7 @@
 		file_server
 	}
 
-	# Everything else: real files, else the single-page app shell (/t/<CODE>, /play/*, /build/*, /gm …)
+	# Everything else: real files, else the single-page app shell (/g/<slug>/t/<CODE>, /g/<slug>/play/*, /build/*, /gm …)
 	handle {
 		root * /srv
 		route {

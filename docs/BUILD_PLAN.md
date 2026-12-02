@@ -236,6 +236,13 @@ engine running on the server.
 
 ### 2.0 How a phone knows which game it's in (do first)
 
+Status (2026-12-02): **client side built** on the localStorage store (`src/shared/slug.ts`,
+`src/play/GameRoutes.tsx`). Slugs, `/g/<slug>/…` player URLs, per-tab game choice, the
+remembered game, "Which hunt?" (link or team code / starter key), the `/t/<CODE>` redirect and
+the Builder's printed URLs all work. Still needing the API: looking a slug, team code or
+starter key up across every game (today only this device's games, plus the sample, which any
+phone can create), the server's uniqueness check, and `/build/<slug>`, `/gm/<slug>`.
+
 Today every game lives in one browser (`localStorage`), and the player app plays whichever
 game is open there. A guest's own phone has no game saved, so on first visit it creates the
 Sedgeford sample and joins that. Nothing in the links names a game (`/play/join`,

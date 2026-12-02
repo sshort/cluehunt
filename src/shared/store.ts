@@ -7,19 +7,23 @@ import * as E from './engine';
 import { seedDB } from './seed';
 import { effectiveHunt, featuresOf } from './features';
 import { blankDB, copyDB, type NewGameFrom } from './games';
+import { parseGameLink, SAMPLE_SLUG, slugError, slugify, uniqueSlug } from './slug';
 import type { DB, Features, GameMeta, Hunt, HuntEvent, Player, SessionKind, StopGps, Team } from './types';
 
-// Several games per device. An index lists them and says which one is open; each
-// game's DB is stored under its own key. Players and the Games Master use the
-// open game. (The old single-game key is migrated into the first game.)
+// Several games per device. An index lists them (each with its URL slug) and
+// says which one the Builder and Games Master have open; each game's DB is
+// stored under its own key. A player page (/g/<slug>/…) opens the game its URL
+// names in that tab only, so a phone can play one game while the Builder edits
+// another. (The old single-game key is migrated into the first game.)
 const LEGACY_KEY = 'cluehunt.db.v1';
 const LEGACY_ME = 'cluehunt.me.v1';
 const INDEX = 'cluehunt.games.v1';
+const LAST_PLAYED = 'cluehunt.lastGame.v1'; // id of the game this phone last joined
 const SCHEMA = 2; // bump when the seed changes shape: stored data is replaced with a fresh seed
 const gameKey = (id: string) => `cluehunt.game.${id}`;
 const meKey = (id: string) => `cluehunt.me.${id}`;
 
-interface GameIndex {
+export interface GameIndex {
   active: string;
   games: GameMeta[];
 }
@@ -43,9 +47,26 @@ function writeJson(key: string, v: unknown) {
   }
 }
 
+/** Give every game a slug (indexes saved before slugs existed have none). */
+function withSlugs(idx: GameIndex): GameIndex {
+  if (idx.games.every((g) => g.slug)) return idx;
+  const taken: string[] = idx.games.filter((g) => g.slug).map((g) => g.slug);
+  const games = idx.games.map((g) => {
+    if (g.slug) return g;
+    const slug = uniqueSlug(slugify(g.title), taken);
+    taken.push(slug);
+    return { ...g, slug };
+  });
+  return { ...idx, games };
+}
+
 function loadIndex(): GameIndex {
   const idx = readJson<GameIndex>(INDEX);
-  if (idx?.games?.length && idx.games.some((g) => g.id === idx.active)) return idx;
+  if (idx?.games?.length && idx.games.some((g) => g.id === idx.active)) {
+    const slugged = withSlugs(idx);
+    if (slugged !== idx) writeJson(INDEX, slugged);
+    return slugged;
+  }
   // First run, or upgrading from the single-game store
   const legacy = readJson<DB>(LEGACY_KEY);
   const first = legacy?.schema === SCHEMA ? legacy : seedDB();
@@ -55,7 +76,7 @@ function loadIndex(): GameIndex {
   if (legacyMe) localStorage.setItem(meKey(id), legacyMe);
   localStorage.removeItem(LEGACY_KEY);
   localStorage.removeItem(LEGACY_ME);
-  const fresh: GameIndex = { active: id, games: [{ id, title: first.draft.title, createdAt: Date.now() }] };
+  const fresh: GameIndex = { active: id, games: [{ id, title: first.draft.title, slug: slugify(first.draft.title), createdAt: Date.now() }] };
   writeJson(INDEX, fresh);
   return fresh;
 }
@@ -69,27 +90,37 @@ function loadGame(id: string): DB {
 }
 
 let index: GameIndex = loadIndex();
-let db: DB = loadGame(index.active);
+/** This tab's game: the index's open game, or the one a player URL named (pinned). */
+let tab = { openId: index.active, pinned: false };
+let db: DB = loadGame(tab.openId);
 const listeners = new Set<() => void>();
-const ME = () => meKey(index.active);
+const ME = () => meKey(tab.openId);
 const notify = () => listeners.forEach((l) => l());
+const subscribe = (cb: () => void) => {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+};
 
 window.addEventListener('storage', (e) => {
   if (e.key === INDEX && e.newValue) {
-    const next = JSON.parse(e.newValue) as GameIndex;
-    const switched = next.active !== index.active;
-    index = next;
-    if (switched) db = loadGame(index.active);
+    index = withSlugs(JSON.parse(e.newValue) as GameIndex);
+    // Follow the Builder's choice of game, unless this tab's URL names one.
+    if (!tab.pinned && index.active !== tab.openId) open(index.active, false);
     else db = { ...db };
     notify();
-  } else if (e.key === gameKey(index.active) && e.newValue) {
+  } else if (e.key === gameKey(tab.openId) && e.newValue) {
     db = JSON.parse(e.newValue);
     notify();
-  } else if (e.key === ME()) {
+  } else if (e.key === ME() || e.key === LAST_PLAYED) {
     db = { ...db };
     notify();
   }
 });
+
+function open(id: string, pinned: boolean) {
+  if (id !== tab.openId) db = loadGame(id);
+  tab = { openId: id, pinned };
+}
 
 function saveIndex(next: GameIndex) {
   index = next;
@@ -98,8 +129,8 @@ function saveIndex(next: GameIndex) {
 
 function commit(next: DB) {
   db = next;
-  writeJson(gameKey(index.active), db);
-  const meta = index.games.find((g) => g.id === index.active);
+  writeJson(gameKey(tab.openId), db);
+  const meta = index.games.find((g) => g.id === tab.openId);
   if (meta && meta.title !== db.draft.title) saveIndex({ ...index, games: index.games.map((g) => (g.id === meta.id ? { ...g, title: db.draft.title } : g)) });
   notify();
 }
@@ -112,24 +143,88 @@ export function useFeatures(): Features {
 /* ---------------- games on this device ---------------- */
 
 export function useGames(): GameIndex {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
-    },
-    () => index,
-  );
+  return useSyncExternalStore(subscribe, () => index);
 }
 
+/** The game this tab has open (its slug is in the URLs the Builder prints). */
+export function openGame(): GameMeta {
+  return index.games.find((g) => g.id === tab.openId) ?? { id: tab.openId, title: db.draft.title, slug: SAMPLE_SLUG, createdAt: 0 };
+}
+
+export function useOpenGame(): GameMeta {
+  useSyncExternalStore(subscribe, () => tab);
+  useGames();
+  return openGame();
+}
+
+/** This tab's game id, and whether a player URL chose it. */
+export function useTab(): { openId: string; pinned: boolean } {
+  return useSyncExternalStore(subscribe, () => tab);
+}
+
+/** Open a game in this tab and for the Builder and Games Master on this device. */
 export function switchGame(id: string) {
-  if (id === index.active || !index.games.some((g) => g.id === id)) return;
-  saveIndex({ ...index, active: id });
-  db = loadGame(id);
+  if (!index.games.some((g) => g.id === id)) return;
+  if (index.active !== id) saveIndex({ ...index, active: id });
+  if (id === tab.openId && !tab.pinned) return;
+  open(id, false);
   notify();
 }
 
+/** Back to the device's open game, for pages whose URL doesn't name one (Builder, Games Master). */
+export function followDeviceGame() {
+  if (!tab.pinned && tab.openId === index.active) return;
+  open(index.active, false);
+  notify();
+}
+
+export const gameBySlug = (slug: string) => index.games.find((g) => g.slug === slug);
+
+/**
+ * Open the game a player URL names, in this tab only. False if this device
+ * doesn't have it. Until the server exists, only the Sedgeford sample can be
+ * fetched by a phone that has never seen it (it's created on the spot).
+ */
+export function openGameBySlug(slug: string): boolean {
+  let meta = gameBySlug(slug);
+  if (!meta && slug === SAMPLE_SLUG) meta = addGame(seedDB(), SAMPLE_SLUG, false);
+  if (!meta) return false;
+  if (meta.id === tab.openId && tab.pinned) return true;
+  open(meta.id, true);
+  notify();
+  return true;
+}
+
+/** Whether a slug is free for game `id` (null), or why not. */
+export function slugProblem(slug: string, id?: string): string | null {
+  return slugError(slug, index.games.filter((g) => g.id !== id).map((g) => g.slug));
+}
+
+/** A free slug suggested by a title. */
+export function suggestSlug(title: string, id?: string): string {
+  return uniqueSlug(slugify(title), index.games.filter((g) => g.id !== id).map((g) => g.slug));
+}
+
+/** Change a game's slug. Refused once it's published (links may be printed) or if taken. */
+export function setGameSlug(id: string, slug: string): string | null {
+  const problem = slugProblem(slug, id);
+  if (problem) return problem;
+  const game = id === tab.openId ? db : readJson<DB>(gameKey(id));
+  if (game?.versions.length) return 'This game is published, so its link stays as it is.';
+  saveIndex({ ...index, games: index.games.map((g) => (g.id === id ? { ...g, slug } : g)) });
+  notify();
+  return null;
+}
+
+function addGame(g: DB, slug: string, makeActive: boolean): GameMeta {
+  const meta: GameMeta = { id: newGameId(), title: g.draft.title, slug: slugProblem(slug) ? suggestSlug(slug) : slug, createdAt: Date.now() };
+  writeJson(gameKey(meta.id), g);
+  saveIndex({ active: makeActive ? meta.id : index.active, games: [...index.games, meta] });
+  return meta;
+}
+
 /** Create a game (blank, a copy of the open one, or the Sedgeford sample) and open it. */
-export function newGame(opts: { title: string; from: NewGameFrom; features?: Features }): string {
+export function newGame(opts: { title: string; from: NewGameFrom; features?: Features; slug?: string }): string {
   const now = Date.now();
   const g = opts.from === 'sample' ? seedDB(now) : opts.from === 'copy' ? copyDB(db, opts.title, opts.features, now) : blankDB(opts.title, opts.features, now);
   if (opts.from === 'sample' && opts.title.trim()) {
@@ -140,12 +235,11 @@ export function newGame(opts: { title: string; from: NewGameFrom; features?: Fea
     g.draft.features = structuredClone(opts.features);
     g.versions.forEach((v) => { v.hunt.features = structuredClone(opts.features); });
   }
-  const id = newGameId();
-  writeJson(gameKey(id), g);
-  saveIndex({ active: id, games: [...index.games, { id, title: g.draft.title, createdAt: now }] });
+  const meta = addGame(g, opts.slug || slugify(g.draft.title), true);
   db = g;
+  tab = { openId: meta.id, pinned: false };
   notify();
-  return id;
+  return meta.id;
 }
 
 /** Delete a game and its data from this device. The last game can't be deleted. */
@@ -154,12 +248,70 @@ export function deleteGame(id: string): boolean {
   const games = index.games.filter((g) => g.id !== id);
   localStorage.removeItem(gameKey(id));
   localStorage.removeItem(meKey(id));
-  const wasOpen = index.active === id;
-  const active = wasOpen ? games[0].id : index.active;
+  if (localStorage.getItem(LAST_PLAYED) === id) localStorage.removeItem(LAST_PLAYED);
+  const active = index.active === id ? games[0].id : index.active;
   saveIndex({ active, games });
-  if (wasOpen) db = loadGame(active);
+  if (tab.openId === id) open(active, false);
   notify();
   return true;
+}
+
+/** A game's data without opening it. */
+function peekGame(id: string): DB | null {
+  if (id === tab.openId) return db;
+  const g = readJson<DB>(gameKey(id));
+  return g?.schema === SCHEMA ? g : null;
+}
+
+/** The game this phone last joined, if it's still here. */
+export function lastPlayed(): GameMeta | undefined {
+  const id = localStorage.getItem(LAST_PLAYED);
+  return index.games.find((g) => g.id === id);
+}
+
+export function useLastPlayed(): GameMeta | undefined {
+  useDB();
+  useGames();
+  return lastPlayed();
+}
+
+/**
+ * Which game an old-style tag link (/t/<CODE>, printed during the prototype)
+ * belongs to: the game this phone last joined if it has the code, else the only
+ * game on this device with that code, else the Sedgeford sample if it has it.
+ */
+export function gameForCode(code: string): GameMeta | undefined {
+  const c = E.normalizeCode(code);
+  if (!c) return undefined;
+  const has = (g: GameMeta) => {
+    const d = peekGame(g.id);
+    return !!d && liveHunt(d).stops.some((s) => E.normalizeCode(s.code) === c);
+  };
+  const last = lastPlayed();
+  if (last && has(last)) return last;
+  const found = index.games.filter(has);
+  if (found.length === 1) return found[0];
+  return found.find((g) => g.slug === SAMPLE_SLUG);
+}
+
+/**
+ * Which game a typed team code or starter key belongs to (on the server this
+ * looks across every game; here, across the games on this device).
+ */
+export function gameForJoinCode(text: string): { game: GameMeta; teamCode?: string; starterKey?: string } | undefined {
+  const c = E.normalizeCode(text);
+  if (!c) return undefined;
+  const order = [lastPlayed(), ...index.games].filter((g): g is GameMeta => !!g);
+  for (const game of order) {
+    const team = peekGame(game.id)?.teams.find((t) => !t.bot && E.normalizeCode(t.code) === c);
+    if (team) return { game, teamCode: team.code };
+  }
+  for (const game of order) {
+    const d = peekGame(game.id);
+    const hunt = d && liveHunt(d);
+    if (hunt && featuresOf(hunt).starterKey && E.normalizeCode(hunt.starterKey) === c) return { game, starterKey: hunt.starterKey.toUpperCase() };
+  }
+  return undefined;
 }
 
 export function update(fn: (d: DB) => void) {
@@ -173,13 +325,7 @@ export function getDB() {
 }
 
 export function useDB(): DB {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
-    },
-    () => db,
-  );
+  return useSyncExternalStore(subscribe, () => db);
 }
 
 export function useNow(ms = 1000): number {
@@ -310,6 +456,7 @@ export function joinHunt(opts: { name: string; mode: 'solo' | 'team'; teamCode?:
     d.events.push({ id: uid('e'), t: Date.now(), kind: 'join', session: team.session, teamId: team.id, playerId: player.id });
   });
   setMe({ playerId: player.id, teamId: player.teamId });
+  localStorage.setItem(LAST_PLAYED, tab.openId);
   return { ok: true };
 }
 
@@ -339,7 +486,10 @@ function ctx(teamId: string) {
   return { team, ...teamState(db, team) };
 }
 
-export function scanCode(me: { player: Player; team: Team }, code: string) {
+export function scanCode(me: { player: Player; team: Team }, code: string): E.CodeResult {
+  // A tag link from another game: its stop codes mean nothing here.
+  const link = parseGameLink(code);
+  if (link && link.slug !== openGame().slug) return { kind: 'unknown', events: [] };
   const { hunt, session, st, team } = ctx(me.team.id);
   const r = E.submitCode(hunt, st, session, code, me.player.id, clock(team));
   append(team.session, r.events);

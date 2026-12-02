@@ -10,12 +10,14 @@ import { ChallengePage } from './play/Challenge';
 import { Clue } from './play/Clue';
 import { Finale } from './play/Finale';
 import { HotCold } from './play/HotCold';
+import { DeviceScope, GameScope, LegacyPlay, LegacyTag, PickGame } from './play/GameRoutes';
 import { Join } from './play/Join';
 import { Ranks } from './play/Ranks';
 import { Scan, TagLanding } from './play/Scan';
 import { InstallButton } from './components/InstallButton';
 import { appFor, setApp } from './shared/install';
-import { liveHunt, resetDemo, useDB } from './shared/store';
+import { joinPath, playPath, tagPath } from './shared/slug';
+import { liveHunt, resetDemo, useDB, useOpenGame } from './shared/store';
 import { Rehearsal } from './tools/Rehearsal';
 import { SetupWalk } from './tools/SetupWalk';
 
@@ -24,25 +26,38 @@ export function App() {
     <BrowserRouter>
       <AppManifest />
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/play" element={<Navigate to="/play/clue" replace />} />
-        <Route path="/play/join" element={<Join />} />
-        <Route path="/play/clue" element={<Clue />} />
-        <Route path="/play/scan" element={<Scan />} />
-        <Route path="/play/challenge" element={<ChallengePage />} />
-        <Route path="/play/hot-cold" element={<HotCold />} />
-        <Route path="/play/ranks" element={<Ranks />} />
-        <Route path="/play/finale" element={<Finale />} />
-        <Route path="/t/:code" element={<TagLanding />} />
-        <Route path="/build" element={<Builder />} />
-        <Route path="/build/playtest" element={<Playtest />} />
-        <Route path="/build/setup" element={<SetupPlan />} />
-        <Route path="/build/walk" element={<RouteWalk />} />
-        <Route path="/build/:section" element={<Builder />} />
-        <Route path="/gm" element={<GamesMaster />} />
-        <Route path="/gm/dry-run" element={<DryRun />} />
-        <Route path="/test/rehearsal" element={<Rehearsal />} />
-        <Route path="/setup/walk" element={<SetupWalk />} />
+        {/* Player pages name their game, so any phone knows which hunt a link belongs to. */}
+        <Route path="/g/:slug" element={<GameScope />}>
+          <Route index element={<Navigate to="join" replace />} />
+          <Route path="join" element={<Join />} />
+          <Route path="play" element={<Navigate to="clue" replace />} />
+          <Route path="play/clue" element={<Clue />} />
+          <Route path="play/scan" element={<Scan />} />
+          <Route path="play/challenge" element={<ChallengePage />} />
+          <Route path="play/hot-cold" element={<HotCold />} />
+          <Route path="play/ranks" element={<Ranks />} />
+          <Route path="play/finale" element={<Finale />} />
+          <Route path="t/:code" element={<TagLanding />} />
+          <Route path="*" element={<Navigate to="join" replace />} />
+        </Route>
+        {/* Links without a game: the game this phone joined, or ask which one. */}
+        <Route path="/play" element={<LegacyPlay />} />
+        <Route path="/play/join" element={<PickGame />} />
+        <Route path="/play/:screen" element={<LegacyPlay />} />
+        <Route path="/t/:code" element={<LegacyTag />} />
+        {/* Organiser pages: the game open on this device (Builder → Games). */}
+        <Route element={<DeviceScope />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/build" element={<Builder />} />
+          <Route path="/build/playtest" element={<Playtest />} />
+          <Route path="/build/setup" element={<SetupPlan />} />
+          <Route path="/build/walk" element={<RouteWalk />} />
+          <Route path="/build/:section" element={<Builder />} />
+          <Route path="/gm" element={<GamesMaster />} />
+          <Route path="/gm/dry-run" element={<DryRun />} />
+          <Route path="/test/rehearsal" element={<Rehearsal />} />
+          <Route path="/setup/walk" element={<SetupWalk />} />
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
@@ -56,16 +71,17 @@ function AppManifest() {
   return null;
 }
 
-const SCREENS: [string, [string, string, string][]][] = [
+const screens = (slug: string): [string, [string, string, string][]][] => [
   ['Player (phone)', [
-    ['/play/join', 'Join', 'Starter key LOVE · team code ROSE-42'],
-    ['/play/clue', 'Clue', 'Current stop, answer, tiered hints'],
-    ['/play/scan', 'Scan / tap', 'Camera QR + manual code, e.g. KIT-01'],
-    ['/play/hot-cold', 'Hot or cold', 'Outdoor stops 8–11'],
-    ['/play/ranks', 'Leaderboard', 'Teams / players'],
-    ['/play/finale', 'Cryptex finale', 'Combination from the digit stops'],
-    ['/t/KIT-01', 'NFC tag link', 'What a tag or printed QR opens'],
-    ['/t/LNK-05', 'Link with a challenge', 'Hold button, switches (SNK-02), jigsaw (CON-04), sequence (WWH-07)'],
+    [joinPath(slug), 'Join', 'Starter key LOVE · team code ROSE-42'],
+    [playPath(slug, 'clue'), 'Clue', 'Current stop, answer, tiered hints'],
+    [playPath(slug, 'scan'), 'Scan / tap', 'Camera QR + manual code, e.g. KIT-01'],
+    [playPath(slug, 'hot-cold'), 'Hot or cold', 'Outdoor stops 8–11'],
+    [playPath(slug, 'ranks'), 'Leaderboard', 'Teams / players'],
+    [playPath(slug, 'finale'), 'Cryptex finale', 'Combination from the digit stops'],
+    [tagPath(slug, 'KIT-01'), 'NFC tag link', 'What a tag or printed QR opens'],
+    [tagPath(slug, 'LNK-05'), 'Link with a challenge', 'Hold button, switches (SNK-02), jigsaw (CON-04), sequence (WWH-07)'],
+    ['/play/join', 'Which hunt?', 'A link with no game: asks for the game link or a team code'],
   ]],
   ['Builder (desktop)', [
     ['/build', 'Stops editor', 'Clue & answer, QR & NFC, hints, placement'],
@@ -89,18 +105,19 @@ const SCREENS: [string, [string, string, string][]][] = [
 function Home() {
   const db = useDB();
   const hunt = liveHunt(db);
+  const game = useOpenGame();
   return (
     <div className="desk-main" style={{ maxWidth: 1100, paddingTop: 40 }}>
       <div className="col" style={{ gap: 6 }}>
         <div className="eyebrow">CLUEHUNT · WORKING MODEL</div>
         <h1 className="display" style={{ fontSize: 36 }}>{hunt.title}</h1>
         <p className="muted" style={{ fontSize: 15, lineHeight: 1.5, maxWidth: 720 }}>
-          {hunt.stops.length} stops at {hunt.venue}, from the Sedgeford clue sheet. Data is kept in this browser and syncs live between tabs:
+          {hunt.stops.length} stops at {hunt.venue}, from the Sedgeford clue sheet. Its player links start with <b>/g/{game.slug}</b>, so a phone knows which game it’s joining. Data is kept in this browser and syncs live between tabs:
           open the Games Master in one tab and the player app in another (or on a phone on your network) to watch overrides and progress flow both ways.
         </p>
       </div>
       <div className="home-grid">
-        {SCREENS.map(([group, items]) => (
+        {screens(game.slug).map(([group, items]) => (
           <section key={group} className="card r16" style={{ gap: 4 }}>
             <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>{group}</h2>
             {items.map(([to, name, note]) => (
@@ -115,7 +132,7 @@ function Home() {
           <InstallButton label="Install the player app" />
         </div>
         <p className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-          Each part installs as its own app with its own icon. Open it and use its <b>Install app</b> button: <Link to="/play/join">Player</Link> (guests’ phones; tag and QR links open in it),{' '}
+          Each part installs as its own app with its own icon. Open it and use its <b>Install app</b> button: <Link to={joinPath(game.slug)}>Player</Link> (guests’ phones; tag and QR links open in it),{' '}
           <Link to="/build">Builder</Link> (organiser’s computer) and <Link to="/gm">Games Master</Link> (laptop or tablet on the day). iPhone and iPad players aren’t offered the player app (tags open in Safari, which has separate storage), so they play in Safari; Builder and Games Master install there via Share → Add to Home Screen.
         </p>
       </section>
@@ -125,7 +142,7 @@ function Home() {
           <li>Join as a player with key <b>LOVE</b> and team code <b>ROSE-42</b> (wave 2, already started).</li>
           <li>Read clue 1, then type <b>KIT-01</b> on Scan (or scan the QR from Builder → Main Hall Kitchen → QR &amp; NFC).</li>
           <li>Some links open a challenge that must be solved before the stop counts: stop 2’s switch puzzle, 4’s jigsaw, 5’s hold button and 7’s sequence game. Set them in Builder → QR &amp; NFC.</li>
-          <li>Phases switch stops on and off by time (Builder → Phases). In the sample, the Grounds close for the speeches between two daily windows and the Finale opens later: open <Link to="/t/CRY-12">/t/CRY-12</Link> to see the message a closed link shows.</li>
+          <li>Phases switch stops on and off by time (Builder → Phases). In the sample, the Grounds close for the speeches between two daily windows and the Finale opens later: open <Link to={tagPath(game.slug, 'CRY-12')}>{tagPath(game.slug, 'CRY-12')}</Link> to see the message a closed link shows.</li>
           <li>Digit stops (3, 6, 9, 11) ask for the number on the card: 7, 3, 1, 9. The cryptex opens with <b>7319</b>.</li>
           <li>In the Games Master, grant a hint, unlock a stop or send a message and watch the player tab.</li>
           <li>Hot or cold needs GPS at the venue; use “Demo controls” on that screen to simulate distance.</li>

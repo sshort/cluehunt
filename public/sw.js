@@ -1,4 +1,4 @@
-// Offline support for poor-signal spots. Every page (/play/*, /t/<CODE>) is the
+// Offline support for poor-signal spots. Every page (/g/<slug>/play/*, /g/<slug>/t/<CODE>) is the
 // same app shell, so once a guest has opened the hunt with signal, a QR or NFC
 // link opens from this cache even in a dead spot. Puzzles run on the phone.
 //

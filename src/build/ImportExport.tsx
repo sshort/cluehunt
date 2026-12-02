@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { downloadText, tagUrl } from '../components/Qr';
 import { challengeName } from '../shared/challenges';
 import { exportHunt, parseHuntFile, stopsCsv, type ImportResult } from '../shared/io';
-import { saveDraft, update, useDB } from '../shared/store';
+import { saveDraft, update, useDB, useOpenGame } from '../shared/store';
 
 function slug(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'hunt';
@@ -12,12 +12,13 @@ function slug(s: string) {
 
 export function useHuntFiles() {
   const db = useDB();
+  const game = useOpenGame();
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<ImportResult | null>(null);
 
   const exportJson = (withSetup = true) =>
     downloadText(`${slug(db.draft.title)}.hunt.json`, exportHunt(db.draft, withSetup ? db.setup : undefined, withSetup ? db.kit : undefined), 'application/json');
-  const exportCsv = () => downloadText(`${slug(db.draft.title)}-stops.csv`, stopsCsv(db.draft, tagUrl), 'text/csv');
+  const exportCsv = () => downloadText(`${slug(db.draft.title)}-stops.csv`, stopsCsv(db.draft, (code) => tagUrl(game.slug, code)), 'text/csv');
   const pick = () => input.current?.click();
   const read = async (f?: File) => {
     if (!f) return;

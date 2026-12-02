@@ -4,6 +4,7 @@ import { IconMute, IconSound } from '../components/Icons';
 import * as E from '../shared/engine';
 import { BAND_INFO, bandFor, bandSub, Clicker, compare, haversineM, sampleGps, type Band } from '../shared/hotcold';
 import { recordPing, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
+import { useGameLinks } from './GameRoutes';
 import { FeatureGate, PlayShell } from './PlayShell';
 
 const DEMO_KEY = 'cluehunt.hotcold.demo';
@@ -19,6 +20,7 @@ export function HotCold() {
 }
 
 function HotColdBody() {
+  const L = useGameLinks();
   const db = useDB();
   const me = useMe()!;
   const now = useNow(250);
@@ -161,7 +163,7 @@ function HotColdBody() {
       </div>
 
       <section className="card r16" style={{ padding: '14px 16px', gap: 10 }}>
-        {(phase === 'locked' || phase === 'unavailable') && <Link to="/play/clue" className="btn outline" style={{ height: 48, borderRadius: 12, border: '1px solid var(--ink)' }}>Back to the clue</Link>}
+        {(phase === 'locked' || phase === 'unavailable') && <Link to={L.play('clue')} className="btn outline" style={{ height: 48, borderRadius: 12, border: '1px solid var(--ink)' }}>Back to the clue</Link>}
         {(phase === 'ready' || phase === 'measuring') && <button className="btn" style={{ height: 52, borderRadius: 12, fontSize: 16 }} onClick={ping} disabled={measuring}>{measuring ? 'Measuring…' : 'Ping'}</button>}
         {phase === 'showing' && (
           <>

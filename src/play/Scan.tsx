@@ -6,6 +6,8 @@ import { Scanner } from '../components/Scanner';
 import * as E from '../shared/engine';
 import { liveHunt, photoDecoy, scanCode, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
 import { StopChallenge } from './Challenge';
+import { useGameLinks } from './GameRoutes';
+import { pendingTagKey } from './Join';
 import { Phone, PlayShell } from './PlayShell';
 
 type Me = NonNullable<ReturnType<typeof useMe>>;
@@ -43,6 +45,7 @@ function ScanBody() {
   const db = useDB();
   const me = useMe()!;
   const nav = useNavigate();
+  const L = useGameLinks();
   const { st } = teamState(db, me.team);
   const f = useFeatures();
   const [code, setCode] = useState('');
@@ -70,7 +73,7 @@ function ScanBody() {
     const r = scanCode(me, raw);
     const d = describe(r);
     setResult(d);
-    if (d.ok) timer.current = window.setTimeout(() => nav(r.kind === 'challenge' ? '/play/challenge' : r.kind === 'found' && r.stop.type === 'Lockbox' ? '/play/finale' : '/play/clue'), r.kind === 'challenge' ? 900 : 1400);
+    if (d.ok) timer.current = window.setTimeout(() => nav(L.play(r.kind === 'challenge' ? 'challenge' : r.kind === 'found' && r.stop.type === 'Lockbox' ? 'finale' : 'clue')), r.kind === 'challenge' ? 900 : 1400);
   };
 
   return (
@@ -120,9 +123,10 @@ function ScanBody() {
   );
 }
 
-/** NFC tags and printed QR codes open https://<domain>/t/<CODE>. */
+/** NFC tags and printed QR codes open https://<domain>/g/<slug>/t/<CODE>. */
 export function TagLanding() {
   const { code = '' } = useParams();
+  const L = useGameLinks();
   const me = useMe();
   const db = useDB();
   const now = useNow(5000);
@@ -148,14 +152,14 @@ export function TagLanding() {
           <div className="eyebrow">TAG {code.toUpperCase()}</div>
           <PhaseClosed block={block} now={now} />
           <span className="small muted" style={{ textAlign: 'center' }}>Leave this page open and it carries on by itself when it opens, or scan the tag again then.</span>
-          {me && <Link to="/play/clue" className="btn outline big">Go to my clue</Link>}
+          {me && <Link to={L.play('clue')} className="btn outline big">Go to my clue</Link>}
         </div>
       </Phone>
     );
   }
   if (!me) {
-    sessionStorage.setItem('cluehunt.pendingTag', code);
-    return <Navigate to="/play/join" replace />;
+    sessionStorage.setItem(pendingTagKey(L.slug), code);
+    return <Navigate to={L.join} replace />;
   }
   // The link opens the stop's challenge right here.
   if (challenge?.kind === 'challenge') {
@@ -178,7 +182,7 @@ export function TagLanding() {
             <p style={{ fontSize: 15, lineHeight: 1.5 }}>{res.text}</p>
           </>
         )}
-        <Link to="/play/clue" className="btn big">Go to my clue</Link>
+        <Link to={L.play('clue')} className="btn big">Go to my clue</Link>
       </div>
     </Phone>
   );

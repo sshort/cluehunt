@@ -6,6 +6,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import * as C from '../shared/challenges';
 import { solveChallenge, teamState, useDB, useMe } from '../shared/store';
 import type { Challenge, Stop } from '../shared/types';
+import { useGameLinks } from './GameRoutes';
 import { PlayShell } from './PlayShell';
 
 /** /play/challenge: the current stop's challenge (after scanning in the Scan tab). */
@@ -20,8 +21,9 @@ export function ChallengePage() {
 function ChallengeForCurrentStop() {
   const db = useDB();
   const me = useMe()!;
+  const L = useGameLinks();
   const { st } = teamState(db, me.team);
-  if (!st.stop?.challenge || !st.found || st.challengeDone) return <Navigate to="/play/clue" replace />;
+  if (!st.stop?.challenge || !st.found || st.challengeDone) return <Navigate to={L.play('clue')} replace />;
   return <div className="phone-body"><StopChallenge stop={st.stop} /></div>;
 }
 
@@ -29,6 +31,7 @@ function ChallengeForCurrentStop() {
 export function StopChallenge({ stop }: { stop: Stop }) {
   const me = useMe()!;
   const nav = useNavigate();
+  const L = useGameLinks();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const c = stop.challenge!;
@@ -37,10 +40,10 @@ export function StopChallenge({ stop }: { stop: Stop }) {
     const r = solveChallenge(me, proof);
     if (r.kind === 'solved') {
       setMsg({ ok: true, text: `Solved! ${stop.name} done. Your next clue is ready.` });
-      setTimeout(() => nav('/play/clue'), 1400);
+      setTimeout(() => nav(L.play('clue')), 1400);
     } else if (r.kind === 'cleared') {
       setMsg({ ok: true, text: stop.type === 'Lockbox' ? 'Unlocked! Now open the cryptex.' : 'Unlocked! One more step on the clue screen.' });
-      setTimeout(() => nav(stop.type === 'Lockbox' ? '/play/finale' : '/play/clue'), 1400);
+      setTimeout(() => nav(L.play(stop.type === 'Lockbox' ? 'finale' : 'clue')), 1400);
     } else {
       setMsg({ ok: false, text: ('reason' in r && r.reason) || 'Scan this stop’s code first.' });
       setAttempt((a) => a + 1);
@@ -54,7 +57,7 @@ export function StopChallenge({ stop }: { stop: Stop }) {
       <p style={{ fontSize: 15, lineHeight: 1.5 }}>{c.prompt}</p>
       <ChallengeWidget key={attempt} challenge={c} seedKey={stop.code} title={stop.name} onDone={submit} disabled={!!msg?.ok} />
       {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
-      <Link to="/play/clue" className="small" style={{ alignSelf: 'center' }}>Back to my clue</Link>
+      <Link to={L.play('clue')} className="small" style={{ alignSelf: 'center' }}>Back to my clue</Link>
     </section>
   );
 }
