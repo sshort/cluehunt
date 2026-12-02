@@ -435,10 +435,15 @@ player PWA has no automatic BLE or UWB scanning. Keep QR/NFC links and manual co
 fallbacks; the existing phone-tapped NFC tags need no hub.
 
 **Progress and pacing**
-- BLE beacons or UWB anchors at checkpoints could record arrivals and trigger stall hints.
-  This needs a compatible native phone app or venue receivers; a browser PWA cannot silently
-  range beacons in the background. Test accuracy on site before treating proximity as proof
-  of arrival or using it for rankings.
+- Give each contestant or team a numbered BLE badge or wristband in their kit. Fixed
+  receivers at checkpoints could associate arrivals with that issued device without
+  relying on the player's phone. UWB tags and anchors are another option if a venue pilot
+  shows that BLE proximity is too imprecise. Decide whether the game needs individual or
+  team attribution before buying devices.
+- Alternatively, fixed BLE beacons or UWB anchors at checkpoints could be detected by a
+  compatible native phone app. A browser PWA cannot silently range beacons in the
+  background. Either design could record arrivals and trigger stall hints; test accuracy
+  on site before treating proximity as proof of arrival or using it for rankings.
 - Zigbee contact, tilt or vibration sensors on boxes, books and drawers could confirm that
   a prop was opened, prompt a reset between teams or cue audio.
 - Pressure mats and infrared break beams could confirm a route or count traffic. They
@@ -472,6 +477,9 @@ fallbacks; the existing phone-tapped NFC tags need no hub.
 - Pilot one sensor-backed stop at the venue before choosing hardware, thresholds, power,
   placement or whether a native companion app is justified. Document consent and data
   retention if player location or movement is recorded.
+- If badges or wristbands are issued, track device-to-team assignment, battery checks,
+  spares, lost-device handling and collection at the end. Let the Games Master correct
+  missed or misattributed check-ins.
 
 ### Builder: New Game and per-game features (IN PROGRESS)
 
