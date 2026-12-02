@@ -427,3 +427,37 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
   Mitigations: the strictness setting, the on-site camera meter, matte prints or
   non-reflective glass, and the manual code fallback.
 
+
+### Builder: New Game and per-game features (IN PROGRESS)
+
+Status: **started 2026-12-02** on branch `feat/games-and-features`; nothing built yet.
+Decided: several games side by side, switchable (not "replace the current game").
+
+**Games**
+- Store each game separately: an index key (`cluehunt.games.v1`: active id plus a list of
+  `{id, title, createdAt}`) and one key per game holding today's `DB`. Migrate the existing
+  `cluehunt.db.v1` into the first game.
+- The open game is the one players and the Games Master use on this device. Listen for
+  `storage` events on the index too.
+- Builder: a game switcher in the header, **New game** (blank / copy of current / Sedgeford
+  sample), and a Games page (open, rename via Settings → Title, delete; you can't delete
+  the last game).
+- Blank game: one QR stop plus the finale, suggested quick messages, no teams. Generate the
+  setup items and rehearsal checks from the stops (export `seedSetup` and `seedRehearsal`
+  with every status set to "Not placed"). Copy: the draft, teams, kit (unpacked) and fresh
+  setup items; no events.
+
+**Features** (`Hunt.features`, published with the hunt, in import/export; default all on)
+- Triggers: QR, NFC, Live staff, Hidden cache.
+- Mini-games: hold button, switches, jigsaw, sequence.
+- Answers after finding, hints, hot or cold, leaderboard, teams (off = solo only), phases,
+  starter key, cryptex finale (off: `finaleIndex` returns -1, so the last stop is an ordinary
+  stop and there are no digits), AR toast.
+- Applied through an `effectiveHunt()` inside `liveHunt()`, so the engine and the player app
+  agree. It strips challenges of disabled kinds, hot or cold, answers, digits and phases.
+- Player app: hide the Hot/Cold and Ranks tabs, the QR camera and NFC card on Scan, the
+  starter key and team mode on Join, hints on Clue, and the AR link on Finale.
+  `revealHint` and `joinHunt` enforce the same rules.
+- Builder: a Features tab. Filter the stop types, challenge kinds and fields, and hide the
+  Phases tab and hint costs. Warn when stops use something that's switched off. The Games
+  Master hides "Grant hint" and "Hot/cold now" accordingly.
