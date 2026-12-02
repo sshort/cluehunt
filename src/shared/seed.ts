@@ -1,7 +1,7 @@
 // Example data: the Sedgeford Hall Estate hunt (from sedgeford_hunt.md),
 // plus sample teams and events so every screen has something to show.
 import { toLocalInput } from './engine';
-import type { DB, Hunt, Phase, HuntEvent, KitItem, Player, RehearsalCheck, SetupItem, Stop, Team } from './types';
+import type { DB, Hunt, Phase, HuntEvent, KitItem, Player, QuickMessage, RehearsalCheck, SetupItem, Stop, Team } from './types';
 
 // Site-plan coordinates are 0-100 (x) by 0-70 (y); 1 unit ≈ 3 m. GPS is a
 // placeholder grid anchored near the estate — re-capture on site with the
@@ -161,6 +161,7 @@ export function seedHunt(now = Date.now()): Hunt {
     prize: 'Collect your prize under the dining table and join the toast.',
     scoring: { solvePts: 50, hintCosts: [0, 10, 25], wrongPenalty: 5, flagAfterMin: 12, pingShowSec: 20, pingCooldownSec: 60 },
     phases: seedPhases(now),
+    quickMessages: seedQuickMessages(),
     stops: S.map(({ outdoor, ...s }) => ({
       ...s,
       phaseId: PHASE_OF[s.id],
@@ -328,4 +329,18 @@ function seedRehearsal(hunt: Hunt): RehearsalCheck[] {
     if (s.hotCold.enabled) out.push({ id: `r_${s.id}_gps`, stopId: s.id, label: 'GPS reading usable', how: 'auto', status: 'todo' });
   });
   return out;
+}
+
+export function seedQuickMessages(): QuickMessage[] {
+  return [
+    { id: 'qm-hint', for: 'team', label: 'Try a hint', text: '{team}, you’ve been at {stop} a while. Tap “Hint” on your clue screen for a nudge.' },
+    { id: 'qm-close', for: 'team', label: 'You’re close', text: 'You’re very close! Look carefully around {stop}: high, low and behind things.' },
+    { id: 'qm-coming', for: 'team', label: 'Help is coming', text: 'Help is on the way. Stay where you are and we’ll find you.' },
+    { id: 'qm-checking', for: 'team', label: 'Checking the tag', text: 'We’re checking the tag at {stop}. If it won’t scan, type the code printed beside it on the Scan screen.' },
+    { id: 'qm-unlocked', for: 'team', label: 'Unlocked for you', text: 'We’ve unlocked that stop for you. Your next clue is ready.' },
+    { id: 'qm-bar', for: 'all', label: 'Bar closing', text: 'The courtyard bar closes for speeches at 19:45. Stop 9 reopens at 20:00.' },
+    { id: 'qm-speeches', for: 'all', label: 'Speeches soon', text: 'Speeches start in 10 minutes. Please make your way to the Dining Room; the hunt pauses until they’re over.' },
+    { id: 'qm-last', for: 'all', label: '15 minutes left', text: 'Fifteen minutes left! Head for the cryptex in the Dining Room.' },
+    { id: 'qm-weather', for: 'all', label: 'Rain plan', text: 'Rain on the way: outdoor stops are paused. Stay inside and keep going with the house stops.' },
+  ];
 }

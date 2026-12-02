@@ -91,6 +91,17 @@ export interface Scoring {
   pingCooldownSec: number;
 }
 
+// Ready-made Games Master messages, set up in the Builder (Messages). `{team}` and
+// `{stop}` are filled in when sent to a team: its name and its current stop.
+export type QuickMessageFor = 'team' | 'all';
+
+export interface QuickMessage {
+  id: string;
+  label: string; // short button text
+  text: string;
+  for: QuickMessageFor; // 'team': the per-team Message dialog · 'all': announcements
+}
+
 export interface Hunt {
   title: string;
   couple: string;
@@ -103,6 +114,7 @@ export interface Hunt {
   prize: string;
   scoring: Scoring;
   phases?: Phase[];
+  quickMessages?: QuickMessage[];
   stops: Stop[]; // last stop is the finale lockbox
 }
 

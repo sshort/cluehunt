@@ -545,6 +545,19 @@ export function stopReport(hunt: Hunt, states: TeamState[]): StopReport[] {
   });
 }
 
+/** Fill a Games Master message's placeholders: {team} and {stop} (the team's current stop). */
+export function fillMessage(text: string, ctx: { team?: string; stop?: string }): string {
+  return text.replace(/\{(team|stop)\}/gi, (m, k: string) => {
+    const v = ctx[k.toLowerCase() as 'team' | 'stop'];
+    return v ?? m;
+  });
+}
+
+/** Placeholders a message uses that this context can't fill (e.g. {stop} in an announcement). */
+export function unfilledPlaceholders(text: string, ctx: { team?: string; stop?: string }): string[] {
+  return [...new Set([...text.matchAll(/\{(team|stop)\}/gi)].map((m) => m[1].toLowerCase()))].filter((k) => !ctx[k as 'team' | 'stop']);
+}
+
 export function fmtClock(t: number): string {
   const d = new Date(t);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;

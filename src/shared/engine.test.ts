@@ -310,3 +310,38 @@ describe('hot or cold bands', () => {
     });
   });
 });
+
+describe('Games Master quick messages', () => {
+  it('fills {team} and {stop}, case-insensitively, and leaves unknown ones', () => {
+    expect(E.fillMessage('{team}, look around {Stop}!', { team: 'Team Ivy', stop: 'Snooker Room' })).toBe('Team Ivy, look around Snooker Room!');
+    expect(E.fillMessage('Hi {team} at {stop}', { team: 'Team Ivy' })).toBe('Hi Team Ivy at {stop}');
+    expect(E.fillMessage('{nope} stays', { team: 'X' })).toBe('{nope} stays');
+  });
+
+  it('reports placeholders an announcement cannot fill', () => {
+    expect(E.unfilledPlaceholders('{team} at {stop} and {team}', {})).toEqual(['team', 'stop']);
+    expect(E.unfilledPlaceholders('{team} at {stop}', { team: 'A', stop: 'B' })).toEqual([]);
+    expect(E.unfilledPlaceholders('No placeholders', {})).toEqual([]);
+  });
+
+  it('seeds messages for teams and for everyone, and keeps them through export and import', () => {
+    const hunt = seedHunt(0);
+    const qm = hunt.quickMessages ?? [];
+    expect(qm.some((m) => m.for === 'team')).toBe(true);
+    expect(qm.some((m) => m.for === 'all')).toBe(true);
+    expect(qm.filter((m) => m.for === 'all').every((m) => E.unfilledPlaceholders(m.text, {}).length === 0)).toBe(true);
+    const r = parseHuntFile(exportHunt(hunt), hunt);
+    expect(r.ok && r.hunt.quickMessages).toEqual(qm);
+  });
+
+  it('drops empty imported messages and defaults unknown audiences to a team', () => {
+    const base = seedHunt(0);
+    const file = JSON.parse(exportHunt(base));
+    file.hunt.quickMessages = [{ label: 'A', text: 'Hello', for: 'everyone' }, { label: 'Empty', text: '  ' }];
+    const r = parseHuntFile(JSON.stringify(file), base);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.hunt.quickMessages).toEqual([{ id: 'qm-1', label: 'A', text: 'Hello', for: 'team' }]);
+    expect(r.warnings.some((w) => w.includes('no text'))).toBe(true);
+  });
+});
