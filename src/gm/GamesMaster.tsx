@@ -24,7 +24,9 @@ export function GamesMaster() {
     return () => clearInterval(t);
   }, [sim]);
 
-  const waves = [...new Set(db.teams.filter((t) => t.session === 'live').map((t) => t.wave))].sort((a, b) => a - b);
+  // Wave 1 can always start, even before anyone has joined: solo players who join later go into
+  // the latest started wave and begin at once; teams start when their own wave does.
+  const waves = [...new Set([...(session.wavesStarted.size ? [] : [1]), ...db.teams.filter((t) => t.session === 'live').map((t) => t.wave)])].sort((a, b) => a - b);
   const nextWave = waves.find((w) => !session.wavesStarted.has(w));
   const startedWaves = [...session.wavesStarted.entries()].sort((a, b) => b[0] - a[0]);
   const latest = startedWaves[0];
@@ -72,7 +74,7 @@ export function GamesMaster() {
           <label className="row small" style={{ color: '#C9D0CB', marginRight: 6 }}><input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} />Simulate sample teams</label>
           <InstallButton className="ghost dark" />
           <Link to="/gm/dry-run" className="ghost dark">Test mode</Link>
-          {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)}>Start wave {nextWave}</button>}
+          {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} title={states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
           {!session.ended && <button className="ghost dark" onClick={() => (session.paused ? gm.resume() : gm.pause())}>{session.paused ? 'Resume all' : 'Pause all'}</button>}
           {!session.ended ? (
             <button className="ghost dark" onClick={() => confirm('End the hunt for everyone?') && gm.end()}>End hunt</button>
