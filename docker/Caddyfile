@@ -1,0 +1,53 @@
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Health check for Docker, Coolify and the deploy script
+	handle /healthz {
+		header Content-Type application/json
+		header Cache-Control no-store
+		respond `{"status":"ok"}` 200
+	}
+
+	# Rehearsal signal check (src/shared/offline.ts): tiny and never cached
+	handle /__ping {
+		header Cache-Control no-store
+		respond 204
+	}
+
+	# Hashed build assets never change
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Everything else: real files, else the single-page app shell (/t/<CODE>, /play/*, /build/*, /gm …)
+	handle {
+		root * /srv
+		route {
+			# A missing file (a path with an extension) is a 404, not the app shell
+			@missing {
+				not file
+				path *.*
+			}
+			respond @missing 404
+			try_files {path} /index.html
+			# The shell, service worker and manifests must revalidate, or phones keep old versions
+			@fresh path / /index.html /sw.js *.webmanifest
+			header @fresh Cache-Control no-cache
+			@manifest path *.webmanifest
+			header @manifest Content-Type application/manifest+json
+			file_server
+		}
+	}
+}

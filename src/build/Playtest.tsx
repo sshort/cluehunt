@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconAR, IconNfc, IconPerson, IconScan } from '../components/Icons';
+import { challengeName, solve as solveProof } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { saveDraft, useDB } from '../shared/store';
 import type { HuntEvent, Team } from '../shared/types';
@@ -49,24 +50,29 @@ export function Playtest() {
   };
 
   const trigger = (how: string) => {
-    const r = E.submitCode(hunt, st, session, cur.code, 'pt');
+    const r = E.submitCode(hunt, st, session, cur.code, 'pt', null);
     push(r.events);
-    setLog({ ok: r.kind === 'found' || r.kind === 'solved', text: `${how}: ${r.kind === 'solved' ? 'stop solved, next clue unlocked.' : r.kind === 'found' ? `found. Player now sees “${cur.answer?.prompt ?? 'Open the cryptex'}”.` : r.kind}` });
+    setLog({ ok: r.kind === 'found' || r.kind === 'solved' || r.kind === 'challenge', text: `${how}: ${r.kind === 'solved' ? 'stop solved, next clue unlocked.' : r.kind === 'found' ? `found. Player now sees “${cur.answer?.prompt ?? 'Open the cryptex'}”.` : r.kind === 'challenge' ? `the link opens “${cur.challenge!.title}” (${challengeName(cur.challenge!.kind)}). Simulate solving it.` : r.kind}` });
+  };
+  const challenge = () => {
+    const r = E.submitChallenge(hunt, st, session, solveProof(cur.challenge!, cur.code), 'pt', null);
+    push(r.events);
+    setLog({ ok: r.kind === 'solved' || r.kind === 'cleared', text: `Challenge: ${r.kind === 'solved' ? 'solved, stop done, next clue unlocked.' : r.kind === 'cleared' ? `solved. Player now sees “${cur.answer?.prompt ?? 'Open the cryptex'}”.` : r.kind === 'not-found' ? 'simulate a trigger first.' : r.kind}` });
   };
   const check = () => {
     if (isFinale) {
-      const r = E.tryFinale(hunt, st, session, answer.replace(/\D/g, ''), 'pt');
+      const r = E.tryFinale(hunt, st, session, answer.replace(/\D/g, ''), 'pt', null);
       push(r.events);
       setLog({ ok: r.ok, text: r.ok ? 'Cryptex opens. Hunt complete.' : `“${answer}”: ${r.reason}` });
     } else {
-      const r = E.submitAnswer(hunt, st, session, answer, 'pt');
+      const r = E.submitAnswer(hunt, st, session, answer, 'pt', null);
       push(r.events);
       setLog({ ok: r.kind === 'solved', text: r.kind === 'not-found' ? (cur.answer ? 'Find it first (simulate a trigger).' : 'This stop has no answer; a scan solves it.') : `“${answer}” → ${r.kind}` });
     }
     setAnswer('');
   };
   const useHint = () => {
-    const r = E.revealHint(hunt, st, session, 'pt');
+    const r = E.revealHint(hunt, st, session, 'pt', null);
     push(r.events);
     setLog(r.ok ? { ok: true, text: `Hint ${st.hintsShown + 1}: “${cur.hints[st.hintsShown]}”` } : { ok: false, text: r.reason ?? '' });
   };
@@ -138,6 +144,7 @@ export function Playtest() {
                     {(cur.type.includes('QR') || cur.type === 'Hidden cache' || cur.type === 'Lockbox') && <button className="ghost" onClick={() => trigger('Scanned the QR')}><IconScan size={18} />Scanned the QR</button>}
                     {cur.type.includes('NFC') && <button className="ghost" onClick={() => trigger('Tapped the NFC tag')}><IconNfc size={18} />Tapped the NFC tag</button>}
                     <button className="ghost" onClick={() => trigger('Typed the code')}>Typed {cur.code}</button>
+                    {cur.challenge && <button className="ghost" disabled={!st.found || st.challengeDone} onClick={challenge}>Solved the {challengeName(cur.challenge.kind).toLowerCase()}</button>}
                     {cur.type === 'Live staff' && <button className="ghost" onClick={() => trigger('Been given the napkin')}><IconPerson size={18} />Been given the napkin</button>}
                     <button className="ghost" onClick={() => setLog({ ok: false, text: 'AR scenes open on the external WebAR platform (still to be chosen).' })}><IconAR size={18} />Opened the AR scene</button>
                   </div>

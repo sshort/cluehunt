@@ -1,0 +1,17 @@
+{
+  "id": "/gm",
+  "name": "Cluehunt Games Master",
+  "short_name": "Games Master",
+  "description": "Run the live hunt: teams, overrides, announcements.",
+  "start_url": "/gm",
+  "scope": "/gm",
+  "display": "standalone",
+  "background_color": "#1F2A24",
+  "theme_color": "#1F2A24",
+  "icons": [
+    { "src": "/icons/gm-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/gm-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/gm-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/gm.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

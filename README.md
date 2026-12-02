@@ -12,8 +12,9 @@ One TypeScript web app (React + Vite), with the routes from the handoff's tech s
 | `/play/hot-cold` | Hot or cold meter (`Radar`) |
 | `/play/ranks` | Leaderboard (`Ranks`) |
 | `/play/finale` | Cryptex (`Finale`) |
-| `/t/:code` | What an NFC tag / printed QR opens |
-| `/build`, `/build/:section` | Builder: stops editor + Hints & scoring, Teams, Venue map, Settings (`Builder`) |
+| `/t/:code` | What an NFC tag / printed QR opens: the stop's challenge, if it has one |
+| `/play/challenge` | Current stop's challenge after scanning in the app (`Challenge`) |
+| `/build`, `/build/:section` | Builder: stops editor + Phases (time-based activation), Hints & scoring, Teams, Venue map, Settings (`Builder`) |
 | `/build/playtest` | Tabletop playtest (`Playtest`) |
 | `/build/setup` | Setup plan (`SetupPlan`) |
 | `/gm` | Games Master live console (`GamesMaster`) |
@@ -34,12 +35,27 @@ The home page (`/`) links every screen and has a short "try it" script. Quick ve
 
 Camera QR scanning and GPS need a secure context: `localhost` works, but a phone on your LAN needs HTTPS (for example `vite --host` behind a tunnel, or `@vitejs/plugin-basic-ssl`). The manual-code box and the Hot or cold "Demo controls" work everywhere.
 
+Poor signal: production builds (`npm run build && npm run preview`) register `public/sw.js`, so once the hunt has been opened with signal, tag/QR links and puzzles open offline. The dev server skips it. To try it, open the preview, load a page, then turn on DevTools → Network → Offline and open `/t/LNK-05`.
+
+## Install as apps
+
+Each part installs as its own app (PWA) with its own icon: **Player** (`/play.webmanifest`, scope `/`, so tag and QR links open in it), **Builder** (`/build.webmanifest`, scope `/build`) and **Games Master** (`/gm.webmanifest`, scope `/gm`). `src/shared/install.ts` switches the page's manifest to match the route. The **Install app** button is on the Join page, the Builder and Games Master headers, and the home page. Player screens also show a dismissible banner. Chrome, Edge and Samsung Internet show their own install dialog. On iPhone/iPad, macOS Safari and Firefox, the button explains the menu steps instead (Share → Add to Home Screen, and so on). Installing needs HTTPS (or `localhost`). Icons are in `public/icons/` (SVG sources plus PNGs rendered with ImageMagick).
+
+The player app isn't offered on iPhone/iPad: a home-screen app keeps its own storage, separate from Safari, and tapping an NFC tag on an iPhone always opens Safari, so an installed player would land on tags un-joined. iPhone players play in Safari (as `HANDOFF.md` decided). On Android, tag links open in the installed app. Builder and Games Master are offered everywhere.
+
+## Deploy
+
+Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify stop and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. The database (`cluehunt` on the shared PostgreSQL) is ready for the Phase 2 API; the current app doesn't use it yet. Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1.
+
 ## How it's built
 
 ```
 src/shared/types.ts    Data model from the handoff (Hunt, Stop, Team, Event, SetupItem…)
 src/shared/engine.ts   Pure game logic: derive team state from events; validate codes,
                        answers, hints, finale; scoring; leaderboard; dry-run report
+src/shared/challenges.ts  Link challenges: hold button, switch puzzle, jigsaw, sequence game;
+                       generated from the stop code, verified by replaying the player's moves
+src/shared/io.ts       Builder import/export: hunt file (JSON, validated on import), stops CSV
 src/shared/hotcold.ts  Distance bands, haversine, GPS smoothing, Web Audio clicks
 src/shared/seed.ts     Sedgeford hunt (12 stops) + sample live teams and a finished dry run
 src/shared/store.ts    Local stand-in for the API: localStorage + cross-tab sync
@@ -72,10 +88,12 @@ Each clue in the sheet becomes a stop. Stop *n* shows clue *n*, and players solv
 | 11 | Lake viewpoint | Hidden cache | LAK-11 | Digit #4 = 9, hot or cold |
 | ★ | Dining Room | Lockbox | CRY-12 | Cryptex 7319 |
 
-The hints, which digits go where, the bartender password and the GPS targets are invented sample data. The GPS points sit on a placeholder grid near the estate; the setup walkthrough's "scan to register" overwrites them with real readings taken on site.
+The hints, which digits go where, the bartender password and the GPS targets are invented sample data. The GPS points sit on a placeholder grid near the estate; the setup walkthrough's **Set GPS coordinates** step (required for every hot-or-cold stop, and flagged on the setup plan until done) overwrites them with real readings taken on site.
 
 ## Not in this model yet
 
-- The real API, Postgres, auth and the service worker/offline queue. Answers currently live in the client bundle.
-- Media upload, the WebAR platform, the Phase 1 prelude (Map Tour / Google Form), and the wet-weather route from the clue sheet.
+- The real API, Postgres, auth and the offline outbox (the service worker is here; events don't sync between phones yet). Answers currently live in the client bundle.
+- Media upload, the WebAR platform (AR links are placeholders), the Phase 1 prelude (Map Tour / Google Form), and the wet-weather route from the clue sheet.
 - An uploaded venue site-plan image (the map is a drawn SVG stand-in).
+- **Photo stops** (find a stop by scanning the correct photo): designed, not built. See `docs/BUILD_PLAN.md` → Feature backlog.
+- From the venue checklist in `Treasure_Hunt_Master.md`: a printable placement map for the venue coordinator, and an out-of-app lifeline (WhatsApp / SMS "HINT"). In the app, "Message the Games Master" covers help.

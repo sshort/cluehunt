@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Scanner } from '../components/Scanner';
 import * as E from '../shared/engine';
+import { measureSignal } from '../shared/offline';
 import { haversineM, sampleGps } from '../shared/hotcold';
 import { liveHunt, update, useDB } from '../shared/store';
 import type { RehearsalCheck } from '../shared/types';
@@ -54,7 +55,8 @@ export function Rehearsal() {
     try {
       const fix = await sampleGps(4000);
       const r = stop.hotCold.radiusM;
-      const dist = stop.hotCold.lat !== undefined ? Math.round(haversineM(fix, { lat: stop.hotCold.lat, lng: stop.hotCold.lng! })) : null;
+      const target = E.stopGps(stop);
+      const dist = target ? Math.round(haversineM(fix, target)) : null;
       const acc = Math.round(fix.acc);
       if (acc <= r / 2) set(c.id, { status: 'pass', note: `±${acc} m${dist !== null ? ` · ${dist} m from target` : ''}` });
       else if (acc <= r) set(c.id, { status: 'warn', note: `±${acc} m, so use a wider ring` });
@@ -64,6 +66,17 @@ export function Rehearsal() {
     } finally {
       setBusy(null);
     }
+  };
+
+  // Stand at the stop: is there signal, and how slow? No signal is fine as long as
+  // players joined beforehand (links and puzzles open from the copy on the phone).
+  const signalCheck = async (c: RehearsalCheck) => {
+    setBusy(c.id);
+    const r = await measureSignal();
+    if (!r.ok) set(c.id, { status: 'warn', note: 'No signal here: works from the offline copy. Players must have joined first; keep the printed code as backup' });
+    else if (r.ms! > 1500) set(c.id, { status: 'warn', note: `Weak signal (${(r.ms! / 1000).toFixed(1)} s). Pages fall back to the offline copy` });
+    else set(c.id, { status: 'pass', note: `Good signal (${r.ms} ms)` });
+    setBusy(null);
   };
 
   const addNote = () => {
@@ -105,7 +118,8 @@ export function Rehearsal() {
                 {items.map((it) => {
                   const l = LOOK[it.status];
                   const isGps = it.id.endsWith('_gps');
-                  const onClick = isGps ? () => gpsCheck(it) : it.how === 'tick' ? () => set(it.id, { status: CYCLE[(CYCLE.indexOf(it.status) + 1) % CYCLE.length], note: undefined }) : () => setScanning(true);
+                  const isSignal = it.id.endsWith('_signal');
+                  const onClick = isSignal ? () => signalCheck(it) : isGps ? () => gpsCheck(it) : it.how === 'tick' ? () => set(it.id, { status: CYCLE[(CYCLE.indexOf(it.status) + 1) % CYCLE.length], note: undefined }) : () => setScanning(true);
                   return (
                     <button key={it.id} onClick={onClick} disabled={busy === it.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 40, border: 0, background: 'transparent', padding: '2px 0', textAlign: 'left' }}>
                       <span style={{ flex: 'none', width: 22, height: 22, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 600, background: l.bg, color: l.fg, border: `1.5px solid ${l.bd}` }}>{l.mark}</span>
@@ -113,7 +127,7 @@ export function Rehearsal() {
                         <span style={{ fontSize: 13 }}>{it.label}</span>
                         {it.note && <span className="small" style={{ color: l.nc }}>{it.note}</span>}
                       </span>
-                      <span style={{ fontSize: 11 }} className="muted">{busy === it.id ? 'Reading…' : isGps ? 'Tap to measure' : it.how === 'auto' ? 'Scan' : 'Tap to tick'}</span>
+                      <span style={{ fontSize: 11 }} className="muted">{busy === it.id ? 'Reading…' : isGps || isSignal ? 'Tap to measure' : it.how === 'auto' ? 'Scan' : 'Tap to tick'}</span>
                     </button>
                   );
                 })}

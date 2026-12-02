@@ -1,6 +1,8 @@
 // Game engine: pure functions. All scoring, unlock order and answer checks live
 // here so they can move to the API server unchanged ("never trust the client").
-import type { Hunt, HuntEvent, Player, SessionKind, Stop, Team } from './types';
+import * as C from './challenges';
+import { haversineM } from './hotcold';
+import type { Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team } from './types';
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
@@ -94,6 +96,7 @@ export interface TeamState {
   finishedAt: number | null;
   arrivedAt: number | null; // when the current stop became active
   found: boolean; // current stop's trigger found
+  challengeDone: boolean; // current stop's challenge solved (true when it has none)
   hintsShown: number; // for current stop
   solved: SolvedStop[];
   digits: { stop: Stop; index: number; digit: number }[];
@@ -123,6 +126,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     finishedAt: null,
     arrivedAt: waveStart,
     found: false,
+    challengeDone: !hunt.stops[0]?.challenge,
     hintsShown: 0,
     solved: [],
     digits: [],
@@ -150,6 +154,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     st.stop = hunt.stops[st.index] ?? null;
     st.arrivedAt = e.t;
     st.found = false;
+    st.challengeDone = !st.stop?.challenge;
     st.hintsShown = 0;
     st.hotColdUnlockedByGm = false;
     st.helpAt = null;
@@ -166,6 +171,9 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
       case 'found':
         if (onCurrent) st.found = true;
         if (e.stopId && stopById.has(e.stopId)) st.lastFound = { stop: stopById.get(e.stopId)!.s, t: e.t };
+        break;
+      case 'challenge':
+        if (onCurrent) st.challengeDone = true;
         break;
       case 'solved':
       case 'finale_open':
@@ -304,8 +312,132 @@ export function rankPlayers(hunt: Hunt, players: Player[], teams: Team[], events
 
 /* ---------------- commands (validate → events) ---------------- */
 
+/* ---------------- phases (time-based activation) ---------------- */
+
+/** 'YYYY-MM-DDTHH:MM' local time → ms; blank or invalid → null (no limit). */
+export function phaseTime(s?: string): number | null {
+  if (!s) return null;
+  const t = new Date(s).getTime();
+  return Number.isFinite(t) ? t : null;
+}
+
+export function toLocalInput(t: number): string {
+  const d = new Date(t);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+export type PhaseOpen = 'open' | 'before' | 'between' | 'after';
+
+function minutesOf(hhmm: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  return m ? Math.min(23, +m[1]) * 60 + Math.min(59, +m[2]) : null;
+}
+
+function validWindows(phase: Phase): { from: number; to: number }[] {
+  return (phase.daily ?? []).flatMap((w) => {
+    const from = minutesOf(w.from);
+    const to = minutesOf(w.to);
+    return from === null || to === null || from === to ? [] : [{ from, to }];
+  });
+}
+
+function inWindow(w: { from: number; to: number }, mins: number): boolean {
+  return w.from < w.to ? mins >= w.from && mins < w.to : mins >= w.from || mins < w.to; // past midnight
+}
+
+export function phaseState(phase: Phase, now: number): PhaseOpen {
+  const start = phaseTime(phase.start);
+  const end = phaseTime(phase.end);
+  if (start !== null && now < start) return 'before';
+  if (end !== null && now >= end) return 'after';
+  const wins = validWindows(phase);
+  if (!wins.length) return 'open';
+  const d = new Date(now);
+  const mins = d.getHours() * 60 + d.getMinutes();
+  if (wins.some((w) => inWindow(w, mins))) return 'open';
+  return nextOpening(phase, now) === null ? 'after' : 'between';
+}
+
+/** The next moment the phase opens after `now`, or null if it never does again. */
+export function nextOpening(phase: Phase, now: number): number | null {
+  const start = phaseTime(phase.start);
+  const end = phaseTime(phase.end);
+  const wins = validWindows(phase);
+  const from = start !== null && start > now ? start : now;
+  if (!wins.length) return start !== null && start > now && (end === null || start < end) ? start : null;
+  // Scan window starts over the next 8 days (and the start moment itself, if it lands inside a window).
+  const candidates: number[] = [];
+  const day0 = new Date(from);
+  day0.setHours(0, 0, 0, 0);
+  for (let k = 0; k <= 8; k++) {
+    for (const w of wins) {
+      const d = new Date(day0);
+      d.setDate(d.getDate() + k);
+      d.setHours(Math.floor(w.from / 60), w.from % 60, 0, 0);
+      candidates.push(d.getTime());
+    }
+  }
+  if (start !== null && start > now) {
+    const sd = new Date(start);
+    if (wins.some((w) => inWindow(w, sd.getHours() * 60 + sd.getMinutes()))) candidates.push(start);
+  }
+  const next = candidates.filter((t) => t > now && t >= from && (end === null || t < end)).sort((a, b) => a - b)[0];
+  return next ?? null;
+}
+
+/** Plain-English schedule, e.g. "12 Jun 18:00 – 13 Jun 01:00 · daily 18:00–19:45, 20:00–23:00". */
+export function describeSchedule(phase: Phase): string {
+  const fmt = (s?: string) => {
+    const t = phaseTime(s);
+    return t === null ? null : `${new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${fmtClock(t)}`;
+  };
+  const a = fmt(phase.start);
+  const b = fmt(phase.end);
+  const range = a && b ? `${a} – ${b}` : a ? `From ${a}` : b ? `Until ${b}` : 'Any day';
+  const wins = (phase.daily ?? []).filter((w) => minutesOf(w.from) !== null && minutesOf(w.to) !== null);
+  return wins.length ? `${range} · daily ${wins.map((w) => `${w.from}–${w.to}`).join(', ')}` : `${range} · all day`;
+}
+
+export function phaseOf(hunt: Hunt, stop: Stop | null | undefined): Phase | undefined {
+  return stop?.phaseId ? hunt.phases?.find((p) => p.id === stop.phaseId) : undefined;
+}
+
+/** "at 19:15" today, "tomorrow at 19:15", otherwise "on Sat 12 Jun at 19:15". */
+export function fmtWhen(t: number, now: number): string {
+  const d = new Date(t);
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (d.toDateString() === new Date(now).toDateString()) return `at ${fmtClock(t)}`;
+  if (d.toDateString() === tomorrow.toDateString()) return `tomorrow at ${fmtClock(t)}`;
+  return `on ${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} at ${fmtClock(t)}`;
+}
+
+export interface PhaseBlock {
+  phase: Phase;
+  state: Exclude<PhaseOpen, 'open'>;
+  opensAt: number | null; // next opening, if any
+  title: string;
+  message: string;
+}
+
+/** Why this stop can't be played right now because of its phase, or null. `now` null ignores phases (playtests, dry runs). */
+export function phaseBlock(hunt: Hunt, stop: Stop | null | undefined, now: number | null): PhaseBlock | null {
+  const phase = phaseOf(hunt, stop);
+  if (!phase || now === null) return null;
+  const state = phaseState(phase, now);
+  if (state === 'open') return null;
+  const opensAt = state === 'after' ? null : nextOpening(phase, now);
+  const when = opensAt !== null ? `${phase.name} opens ${state === 'between' ? 'again ' : ''}${fmtWhen(opensAt, now)}.` : '';
+  const title = state === 'before' ? `${phase.name} isn’t open yet` : state === 'between' ? `${phase.name} is closed right now` : `${phase.name} has closed`;
+  const extra = state === 'before' ? phase.beforeMsg : state === 'between' ? phase.betweenMsg : phase.afterMsg;
+  return { phase, state, opensAt, title, message: [when, extra].filter(Boolean).join(' ') };
+}
+
 export type CodeResult =
   | { kind: 'found'; stop: Stop; needsAnswer: boolean; events: NewEvent[] }
+  | { kind: 'challenge'; stop: Stop; events: NewEvent[] } // found; now solve the link's puzzle
+  | { kind: 'closed'; stop: Stop; block: PhaseBlock; events: NewEvent[] } // its phase isn't open
   | { kind: 'solved'; stop: Stop; events: NewEvent[] }
   | { kind: 'already'; stop: Stop; events: NewEvent[] }
   | { kind: 'later'; events: NewEvent[] }
@@ -320,48 +452,70 @@ export function blockReason(st: TeamState, session: SessionState): string | null
   return null;
 }
 
-export function submitCode(hunt: Hunt, st: TeamState, session: SessionState, rawCode: string, playerId: string): CodeResult {
+export function submitCode(hunt: Hunt, st: TeamState, session: SessionState, rawCode: string, playerId: string, now: number | null = Date.now()): CodeResult {
   const code = normalizeCode(rawCode);
   const idx = hunt.stops.findIndex((s) => normalizeCode(s.code) === code);
   if (idx < 0) return { kind: 'unknown', events: [] };
   const stop = hunt.stops[idx];
   if (idx < st.index) return { kind: 'already', stop, events: [] };
+  const pb = phaseBlock(hunt, stop, now);
+  if (pb) return { kind: 'closed', stop, block: pb, events: [] };
   const blocked = blockReason(st, session);
   if (blocked) return { kind: 'blocked', reason: blocked, events: [] };
   if (idx > st.index) return { kind: 'later', events: [] };
   const base = { teamId: st.team.id, playerId, stopId: stop.id };
   const isFinale = idx === finaleIndex(hunt);
-  if (stop.answer || isFinale) {
-    return { kind: 'found', stop, needsAnswer: true, events: st.found ? [] : [{ ...base, kind: 'found' }] };
-  }
-  return { kind: 'solved', stop, events: [{ ...base, kind: 'found' }, { ...base, kind: 'solved' }] };
+  const foundEv: NewEvent[] = st.found ? [] : [{ ...base, kind: 'found' }];
+  if (!st.challengeDone) return { kind: 'challenge', stop, events: foundEv };
+  if (stop.answer || isFinale) return { kind: 'found', stop, needsAnswer: true, events: foundEv };
+  return { kind: 'solved', stop, events: [...foundEv, { ...base, kind: 'solved' }] };
+}
+
+export type ChallengeResult =
+  | { kind: 'solved' | 'cleared'; stop: Stop; events: NewEvent[] } // cleared: answer or cryptex still to do
+  | { kind: 'wrong' | 'not-found' | 'blocked'; reason?: string; events: NewEvent[] };
+
+/** Check the moves a player made on the link's puzzle by replaying them. */
+export function submitChallenge(hunt: Hunt, st: TeamState, session: SessionState, proof: C.Proof, playerId: string, now: number | null = Date.now()): ChallengeResult {
+  const blocked = blockReason(st, session) ?? phaseBlock(hunt, st.stop, now)?.message;
+  if (blocked) return { kind: 'blocked', reason: blocked, events: [] };
+  const stop = st.stop!;
+  if (!stop.challenge || !st.found) return { kind: 'not-found', events: [] };
+  if (st.challengeDone) return { kind: 'cleared', stop, events: [] };
+  if (!C.verify(stop.challenge, stop.code, proof)) return { kind: 'wrong', reason: 'That didn’t check out. Try again.', events: [] };
+  const base = { teamId: st.team.id, playerId, stopId: stop.id };
+  const events: NewEvent[] = [{ ...base, kind: 'challenge', data: { kind: proof.kind } }];
+  if (stop.answer || st.index === finaleIndex(hunt)) return { kind: 'cleared', stop, events };
+  return { kind: 'solved', stop, events: [...events, { ...base, kind: 'solved' }] };
 }
 
 export type AnswerResult = { kind: 'solved' | 'wrong' | 'not-found' | 'blocked'; reason?: string; events: NewEvent[] };
 
-export function submitAnswer(_hunt: Hunt, st: TeamState, session: SessionState, input: string, playerId: string): AnswerResult {
-  const blocked = blockReason(st, session);
+export function submitAnswer(hunt: Hunt, st: TeamState, session: SessionState, input: string, playerId: string, now: number | null = Date.now()): AnswerResult {
+  const blocked = blockReason(st, session) ?? phaseBlock(hunt, st.stop, now)?.message;
   if (blocked) return { kind: 'blocked', reason: blocked, events: [] };
   const stop = st.stop!;
   if (!stop.answer) return { kind: 'not-found', events: [] };
   if (!st.found) return { kind: 'not-found', events: [] };
+  if (!st.challengeDone) return { kind: 'not-found', reason: `Solve the ${C.challengeName(stop.challenge!.kind).toLowerCase()} first.`, events: [] };
   const base = { teamId: st.team.id, playerId, stopId: stop.id };
   if (checkAnswer(stop.answer, input)) return { kind: 'solved', events: [{ ...base, kind: 'solved', data: { input } }] };
   return { kind: 'wrong', events: [{ ...base, kind: 'wrong', data: { input } }] };
 }
 
-export function revealHint(_hunt: Hunt, st: TeamState, session: SessionState, playerId: string): { ok: boolean; reason?: string; events: NewEvent[] } {
-  const blocked = blockReason(st, session);
+export function revealHint(hunt: Hunt, st: TeamState, session: SessionState, playerId: string, now: number | null = Date.now()): { ok: boolean; reason?: string; events: NewEvent[] } {
+  const blocked = blockReason(st, session) ?? phaseBlock(hunt, st.stop, now)?.message;
   if (blocked) return { ok: false, reason: blocked, events: [] };
   if (st.hintsShown >= 3) return { ok: false, reason: 'No hints left for this stop.', events: [] };
   return { ok: true, events: [{ kind: 'hint', teamId: st.team.id, playerId, stopId: st.stop!.id, data: { tier: st.hintsShown + 1 } }] };
 }
 
-export function tryFinale(hunt: Hunt, st: TeamState, session: SessionState, combo: string, playerId: string): { ok: boolean; reason?: string; events: NewEvent[] } {
-  const blocked = blockReason(st, session);
+export function tryFinale(hunt: Hunt, st: TeamState, session: SessionState, combo: string, playerId: string, now: number | null = Date.now()): { ok: boolean; reason?: string; events: NewEvent[] } {
+  const blocked = blockReason(st, session) ?? phaseBlock(hunt, st.stop, now)?.message;
   if (blocked) return { ok: false, reason: blocked, events: [] };
   const fin = hunt.stops[finaleIndex(hunt)];
   if (st.index !== finaleIndex(hunt)) return { ok: false, reason: 'Finish the other stops first.', events: [] };
+  if (!st.challengeDone) return { ok: false, reason: 'Scan the cryptex tag and solve its challenge first.', events: [] };
   const base = { teamId: st.team.id, playerId, stopId: fin.id };
   if (combo === combination(hunt)) return { ok: true, events: [{ ...base, kind: 'finale_open' }] };
   return { ok: false, reason: 'Not quite. Check the order of your digits.', events: [{ ...base, kind: 'finale_wrong', data: { combo } }] };
@@ -404,4 +558,42 @@ export function fmtDuration(ms: number): string {
 
 export function stopLabel(hunt: Hunt, index: number): string {
   return index === finaleIndex(hunt) ? '★' : String(index + 1);
+}
+
+// ---- Setup: GPS coordinates ----
+// A hot-or-cold stop has no usable target until crew stand at the hiding spot and
+// save a reading, so GPS is a required setup step for those items.
+export function gpsRequired(hunt: Hunt, item: SetupItem): boolean {
+  return !!hunt.stops.find((s) => s.id === item.stopId)?.hotCold.enabled;
+}
+
+export function gpsDone(item: SetupItem): boolean {
+  return !!item.gpsSkipped || (!!item.gps && item.gpsCheck?.outcome !== 'mismatch');
+}
+
+/** The stop's location (falls back to the legacy hot-or-cold target). */
+export function stopGps(stop: Stop | null | undefined): StopGps | undefined {
+  if (!stop) return undefined;
+  if (stop.gps) return stop.gps;
+  const { lat, lng } = stop.hotCold;
+  return lat !== undefined && lng !== undefined ? { lat, lng, by: 'estimate' } : undefined;
+}
+
+/** A real planned location (walked, typed in or set on site), not a site-plan estimate. */
+export function plannedGps(stop: Stop | null | undefined): StopGps | undefined {
+  const g = stopGps(stop);
+  return g && g.by !== 'estimate' ? g : undefined;
+}
+
+export const GPS_SOURCE: Record<StopGps['by'], string> = { walk: 'Route walk', setup: 'Set on site', manual: 'Typed in', estimate: 'Estimate from site plan' };
+
+/** How far a setup reading may be from the plan and still count as the same spot. */
+export function confirmToleranceM(planned: StopGps, readingAcc: number): number {
+  return Math.round(Math.max(15, Math.min(40, (planned.acc ?? 10) + readingAcc)));
+}
+
+export function compareToPlan(planned: StopGps, reading: { lat: number; lng: number; acc: number }): { distM: number; tolM: number; within: boolean } {
+  const distM = Math.round(haversineM(planned, reading));
+  const tolM = confirmToleranceM(planned, reading.acc);
+  return { distM, tolM, within: distM <= tolM };
 }

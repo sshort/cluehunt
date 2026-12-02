@@ -1,0 +1,22 @@
+{
+  "id": "/play",
+  "name": "Cluehunt",
+  "short_name": "Cluehunt",
+  "description": "The wedding treasure hunt: clues, scanning, hints and the leaderboard.",
+  "start_url": "/play/clue",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F5F3EE",
+  "theme_color": "#2F6B4F",
+  "icons": [
+    { "src": "/icons/play-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/play-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/play-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/play.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "orientation": "portrait",
+  "shortcuts": [
+    { "name": "Scan / Tap", "url": "/play/scan", "icons": [{ "src": "/icons/play-192.png", "sizes": "192x192" }] },
+    { "name": "Leaderboard", "url": "/play/ranks", "icons": [{ "src": "/icons/play-192.png", "sizes": "192x192" }] }
+  ]
+}

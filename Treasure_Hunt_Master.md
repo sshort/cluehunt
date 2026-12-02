@@ -36,12 +36,12 @@ Once at the destination, use non-invasive, venue-friendly triggers that blend se
 #### B. Augmented Reality (AR) Experiences
 Browser-based WebAR (e.g., **MyWebAR**, **8th Wall**, **Adobe Aero**) so no app install is required (QR/NFC can launch the AR camera).
 
-- **AR Image-Tracked Artwork & Signage:** trigger tied to welcome sign/menu/painting; animation/video/symbols/3D arrows guide next steps.
-- **Floating 3D Virtual Props & Clues:** QR/NFC in open areas spawns a 3D object; players walk around it on-screen to read a passcode on the back.
-- **Custom AR Celebration Filter & Toast Finale:** face/world/WebAR filter for a commemorative photo/toast moment.
+- **AR Image-Tracked Artwork & Signage:** trigger tied to welcome sign/menu/painting; the static image comes to life: a video message from the couple, hidden floating symbols, or an animated 3D arrow pointing to the next clue.
+- **Floating 3D Virtual Props & Clues:** QR/NFC in open areas (courtyard, garden lawn) spawns a 3D object (e.g. a floating treasure chest, virtual rings, glowing constellations); players walk around it on-screen to read a passcode on the back.
+- **Custom AR Celebration Filter & Toast Finale:** an Instagram/Snapchat or WebAR face-and-world filter (bespoke wedding graphics, virtual confetti, a floating digital guestbook banner) for a commemorative photo as proof of completion.
 
 #### C. Tactile, Sensory & Live Interactions
-- **The Bartender “Password”:** brief staff; correct phrase earns a UV-ink stamped napkin (revealed with mini UV torch) or physical key.
+- **The Bartender “Password”:** brief staff; correct phrase earns a UV-ink stamped napkin (revealed with mini UV keychain torch) or a physical brass key.
 - **Nano-Geocaches:** tiny waterproof magnetic containers in outdoor metal spots with micro-scroll/cipher digits.
 - **The Venue Cryptex / Lockbox:** central locked container opened by digits from NFC/QR/AR stations; reveals final prize (e.g., champagne, letters, favours).
 
@@ -52,9 +52,18 @@ Browser-based WebAR (e.g., **MyWebAR**, **8th Wall**, **Adobe Aero**) so no app 
 | **Stop 1: Arrival** | Venue Entrance / Garden Arch | Cropped Photo + NFC Tag | Locate the architectural detail from Phase 1; tap hidden NFC sticker to launch a video riddle leading to the bar. |
 | **Stop 2: Refreshment** | Main Bar / Lounge | Live Staff Password + UV Ink Napkin | Give secret phrase to bartender; use mini UV torch on napkin to reveal **Digit #1** and a garden bench clue. |
 | **Stop 3: Grounds** | Garden Bench / Courtyard | Camouflaged QR + 3D AR Object | Scan plaque QR code; walk around the floating 3D AR object on screen to spot **Digit #2** on its reverse side. |
+| **Stop 4: Hidden Nook** | Iron Gate / Outdoor Lantern | Magnetic Nano-Cache + Image-Tracked AR | Retrieve micro-scroll directing to a framed venue painting; scan painting with AR to animate **Digits #3 & #4**. |
+| **Finale: Reveal** | Reception / Cake Table Lounge | 4-Digit Lockbox + AR Celebration Filter | Enter the 4-digit code to open the keepsake chest; scan final lid QR to launch the AR confetti photo toast. |
+
+### Venue Logistics & Execution Checklist
+- **Verify Wi-Fi & mobile signal:** historic manors and rural venues often have thick stone walls and weak reception. Confirm guest Wi-Fi reaches garden stops, and keep WebAR files lightweight (**under 5–10 MB**) for fast loading.
+- **Coordinate with venue staff:** give the venue coordinator a **placement map** of all temporary stickers, plaques and magnetic caches so catering or housekeeping staff don't clear them away.
+- **Test device compatibility:** confirm WebAR links open smoothly in default mobile browsers (Safari on iOS, Chrome on Android) without app downloads.
+- **Set up a "lifeline":** a dedicated WhatsApp contact or automated SMS keyword (e.g. texting **HINT**) in case a player gets stuck or a garden area is temporarily busy with photos. (The app's "Message the Games Master" covers this in-app; keep the WhatsApp/SMS route as the out-of-app fallback.)
 
 ### Notes (from plan)
-- Source PDF: `Wedding_Venue_Treasure_Hunt_Plan.pdf` (decomposed into prior Markdown; now consolidated here).
+- Source: `Wedding_Venue_Treasure_Hunt_Plan.pdf`, fully transcribed here and then removed from the repo (still in git history: `git show 2bfd237:Wedding_Venue_Treasure_Hunt_Plan.pdf > plan.pdf`).
+- 8th Wall (named above) is no longer available as a hosted service; see `treasure-hunt-design/HANDOFF.md` → Tech stack → AR.
 
 ---
 
@@ -70,12 +79,15 @@ Use **“Stops”** for clue nodes/checkpoints in this experience.
 - **Live/staff-assisted stops:** secret password to briefed staff → UV-ink item (mini UV torch) or physical key.
 - **Hidden physical cache stops:** nano-geocaches in outdoor metal spots with micro-scroll/cipher digits.
 - **Final lockbox/solution stop (grand finale):** locked container opened by collected digits; reveals final prize.
+- **Photo stops (to do):** the player finds the stop by pointing the camera at the correct photo (e.g. one framed photo among decoys); recognised on the phone. Design: `docs/BUILD_PLAN.md` → Feature backlog.
 
 ### Example stop contexts (from matrix)
 - **Phase 1 Prelude (online):** Maps + locked Form → Starter QR + first landmark hint.
 - **Stop 1: Arrival** (Venue Entrance / Garden Arch): cropped photo + NFC tag.
 - **Stop 2: Refreshment** (Main Bar / Lounge): staff password + UV ink napkin.
 - **Stop 3: Grounds** (Garden Bench / Courtyard): QR + 3D AR object.
+- **Stop 4: Hidden Nook** (Iron Gate / Outdoor Lantern): nano-cache + image-tracked AR.
+- **Finale: Reveal** (Reception / Cake Table Lounge): 4-digit lockbox + AR celebration filter.
 
 ### Open questions / TODO
 - Confirm final count/order of stops and which types per stop.

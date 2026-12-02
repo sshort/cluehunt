@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconDown, IconUp } from '../components/Icons';
 import * as E from '../shared/engine';
-import { finale, teamState, useDB, useMe } from '../shared/store';
+import { clock, finale, teamState, useDB, useMe, useNow } from '../shared/store';
+import { PhaseClosed } from './Scan';
 import { PlayShell } from './PlayShell';
 
 export function Finale() {
@@ -22,6 +23,8 @@ function FinaleBody() {
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const atFinale = st.index === E.finaleIndex(hunt);
   const open = st.finished;
+  const now = useNow(5000);
+  const phase = E.phaseBlock(hunt, st.stop, clock(me.team) === null ? null : now);
 
   const spin = (i: number, d: number) => {
     setWheels((w) => w.map((v, k) => (k === i ? (v + d + 10) % 10 : v)));
@@ -70,11 +73,12 @@ function FinaleBody() {
           <span style={{ fontSize: 14, lineHeight: 1.4 }}>{hunt.prize}</span>
         </div>
       )}
+      {atFinale && !open && phase && <PhaseClosed block={phase} now={now} compact />}
       {!atFinale && !open && <div style={{ fontSize: 14, color: '#F4C7B8' }}>Finish the other stops first. You’re on stop {st.index + 1}.</div>}
       {result && !result.ok && <div style={{ fontSize: 14, color: '#F4C7B8' }} role="alert">{result.text}</div>}
 
       <div className="col" style={{ marginTop: 'auto', gap: 10 }}>
-        {!open && <button onClick={tryIt} disabled={!atFinale} style={{ height: 54, borderRadius: 14, border: 0, background: 'var(--brass)', color: '#2A1E06', fontWeight: 600, fontSize: 16 }}>Try combination</button>}
+        {!open && <button onClick={tryIt} disabled={!atFinale || !!phase} style={{ height: 54, borderRadius: 14, border: 0, background: 'var(--brass)', color: '#2A1E06', fontWeight: 600, fontSize: 16 }}>Try combination</button>}
         {open && <a href="#" onClick={(e) => { e.preventDefault(); alert('The AR toast filter opens on the chosen WebAR platform (still to be picked).'); }} style={{ height: 48, borderRadius: 14, border: '1px solid #56645B', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', fontWeight: 600, fontSize: 15, color: '#F1E2BE' }}>Open the toast photo filter</a>}
         <Link to={open ? '/play/ranks' : '/play/clue'} style={{ textAlign: 'center', color: '#F1E2BE', fontSize: 14 }}>{open ? 'See the leaderboard' : 'Back to the clue'}</Link>
       </div>

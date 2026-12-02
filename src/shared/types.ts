@@ -8,8 +8,55 @@ export interface HotColdConfig {
   enabled: boolean;
   unlockMin: number; // minutes at the stop before the meter unlocks
   radiusM: number; // target circle ("In the area")
+  /** @deprecated legacy target; the stop's `gps` is the target now (read via E.stopGps). */
   lat?: number;
   lng?: number;
+}
+
+// Where a stop is. Set while building (route walk, or typed in), confirmed or set
+// on site during setup. It is the hot-or-cold target and what setup checks against.
+export type GpsSource = 'walk' | 'setup' | 'manual' | 'estimate';
+
+export interface StopGps {
+  lat: number;
+  lng: number;
+  acc?: number; // metres, for readings
+  at?: number;
+  by: GpsSource; // estimate = placeholder from the site plan, not a real reading
+}
+
+// What the stop's QR / NFC link opens: a puzzle that must be solved before the
+// stop counts as found. Puzzles are generated from the stop code.
+export type ChallengeKind = 'button' | 'switches' | 'jigsaw' | 'sequence';
+
+export interface Challenge {
+  kind: ChallengeKind;
+  title: string;
+  prompt: string;
+  holdSec?: number; // button
+  size?: number; // switches: count · jigsaw: grid side
+  rounds?: number; // sequence
+  image?: string; // jigsaw picture URL (defaults to a generated one)
+}
+
+// A phase groups stops and opens / closes them on a schedule: an optional start
+// and end (local 'YYYY-MM-DDTHH:MM'; blank = no limit) and, optionally, one or
+// more daily windows ('HH:MM'–'HH:MM'; a window may run past midnight). Outside
+// the schedule its links and clues show a message instead of proceeding.
+export interface DailyWindow {
+  from: string;
+  to: string;
+}
+
+export interface Phase {
+  id: string;
+  name: string;
+  start?: string;
+  end?: string;
+  daily?: DailyWindow[]; // none: open all day between start and end
+  beforeMsg: string; // before it first opens
+  betweenMsg: string; // outside today's windows
+  afterMsg: string; // after it has closed for good
 }
 
 export interface Stop {
@@ -24,6 +71,9 @@ export interface Stop {
   instruction?: string; // e.g. "Shine your UV torch on the napkin"
   digit?: number; // lockbox digit this stop unlocks
   hints: [string, string, string];
+  phaseId?: string; // no phase: always open
+  gps?: StopGps;
+  challenge?: Challenge; // must be solved on the link before the stop proceeds
   findMe: string; // exact hiding spot
   backupSpot: string;
   estMin: number;
@@ -52,6 +102,7 @@ export interface Hunt {
   hideTopAfter: string; // HH:MM — top three hidden on the leaderboard after this
   prize: string;
   scoring: Scoring;
+  phases?: Phase[];
   stops: Stop[]; // last stop is the finale lockbox
 }
 
@@ -81,6 +132,7 @@ export interface Player {
 export type EventKind =
   | 'join'
   | 'found' // trigger scanned / tapped / code typed
+  | 'challenge' // the link's puzzle solved
   | 'solved'
   | 'wrong'
   | 'hint'
@@ -124,7 +176,11 @@ export interface SetupItem {
   status: SetupStatus;
   problem?: string;
   placedAt?: number;
-  gps?: { lat: number; lng: number; acc: number };
+  gps?: { lat: number; lng: number; acc: number; at?: number };
+  gpsSkipped?: boolean; // crew marked "no GPS needed" (indoor item, not a hot-or-cold target)
+  // Setup reading compared with the stop's planned location:
+  // confirmed (close enough) · set (no plan existed) · updated (moved; plan replaced) · mismatch (far off; crew to decide)
+  gpsCheck?: { outcome: 'confirmed' | 'set' | 'updated' | 'mismatch'; distM?: number };
   photo?: string; // compressed data URL
 }
 
