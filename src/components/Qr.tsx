@@ -39,6 +39,43 @@ export function downloadText(filename: string, text: string, type = 'image/svg+x
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export function downloadDataUrl(filename: string, href: string) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = filename;
+  a.click();
+}
+
+/** A square PNG of the join QR, for sharing in chat or dropping into a poster. */
+export function qrPngDataUrl(text: string, color = '#2F6B4F', size = 1024): Promise<string> {
+  return QRCode.toDataURL(text, {
+    errorCorrectionLevel: 'M',
+    margin: 2,
+    width: size,
+    color: { dark: color, light: '#FFFFFF' },
+  });
+}
+
+const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+/** A print-ready join card (QR, title and link). Returns false if the pop-up was blocked. */
+export function printQrCard({ title, url, color = '#2F6B4F' }: { title: string; url: string; color?: string }): boolean {
+  const tab = window.open('', '_blank');
+  if (!tab) return false;
+  tab.document.write(`<!doctype html><meta charset="utf-8"><title>Join ${escapeHtml(title)}</title><style>
+    @page { margin: 18mm; }
+    body { font: 16px/1.45 Inter, system-ui, sans-serif; color: #1F2A24; margin: 0; padding: 24px; text-align: center; }
+    .card { border: 2px solid ${color}; border-radius: 18px; padding: 32px; max-width: 620px; margin: 0 auto; }
+    h1 { font-family: Fraunces, Georgia, serif; font-size: 30px; margin: 0 0 4px; }
+    p { margin: 6px 0; }
+    svg { width: 320px; height: 320px; max-width: 70vw; }
+    code { font: 600 13px/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
+    .hint { color: #56645B; font-size: 14px; }
+  </style><div class="card"><h1>${escapeHtml(title)}</h1><p class="hint">Scan to join the hunt on your phone</p>${qrSvg(url, color, '', 640)}<p><code>${escapeHtml(url)}</code></p><p class="hint">Or open the link and enter your name and team code.</p></div><script>window.onload=()=>{window.focus();window.print();}</script>`);
+  tab.document.close();
+  return true;
+}
+
 /** What a stop's QR code and NFC tag open: https://<domain>/g/<slug>/t/<CODE>. */
 export function tagUrl(slug: string, code: string) {
   return `${location.origin}${tagPath(slug, code)}`;
