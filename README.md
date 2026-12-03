@@ -91,7 +91,7 @@ Organisers sign in under **Builder → Games**. That page links to **Forgot your
 
 Password email uses Resend. Set `RESEND_API_KEY` and a Resend-verified `MAIL_FROM` on the Cluehunt API service; these are delivery credentials, not password policy or reset controls. Set `CLUEHUNT_PUBLIC_URL` to the public HTTPS origin so emailed links open the right app. For initial local setup, the same Resend configuration is needed when running `organiser add`.
 
-Offline player actions appear on the phone immediately and remain provisional until they sync. The server checks the stop sequence, code, answer and challenge evidence, and uses its receipt time for official progress. A phone cannot prove when it acted offline; an organiser should allow for that when comparing finish times.
+Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): answers and the finale combination as salted hashes, digits sealed until the stop is solved; clues, hints and codes as usual. Organiser devices get the full hunt. Phase windows are checked on the server at the phone's time (up to 3 hours back, 2 minutes ahead) in the API's timezone (`TZ`, default `Europe/London`). Offline player actions appear on the phone immediately and remain provisional until they sync. The server checks the stop sequence, code, answer and challenge evidence, and uses its receipt time for official progress. A phone cannot prove when it acted offline; an organiser should allow for that when comparing finish times.
 
 | Endpoint | |
 |---|---|

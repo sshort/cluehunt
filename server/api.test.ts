@@ -336,6 +336,64 @@ describe('play', () => {
     expect((await call('POST', '/play/sedgeford/join', { body: { name: 'X', mode: 'rejoin', teamCode: bot.code } })).status).toBe(400);
   });
 
+  it('sends phones a sealed hunt: no answers, digits or combination; a GM unlock carries its digit', async () => {
+    const joined = (await call('POST', '/play/sedgeford/join', { body: { name: 'Snoop', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const headers = { authorization: `Bearer ${joined.token}` };
+    const snap = (await call('GET', '/play/sedgeford', { headers })).json;
+    const hunt = snap.hunt;
+    expect(hunt.seal).toMatchObject({ salt: expect.any(String), combo: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    for (const s of hunt.stops) {
+      expect(s.digit).toBeUndefined();
+      if (s.answer) expect(s.answer).toMatchObject({ value: '', hashes: [expect.stringMatching(/^[0-9a-f]{64}$/)] });
+    }
+    expect(JSON.stringify(hunt)).not.toContain('7319');
+    // The organiser still sees the real hunt.
+    const owner = await login('owner@example.com');
+    const full = (await call('GET', '/organiser/games/sedgeford', { cookie: owner })).json;
+    expect(full.draft.stops.some((s: { digit?: number }) => s.digit !== undefined)).toBe(true);
+    // A GM unlock of a digit stop tells this team's phone the digit (and no one else's).
+    const digitStop = sample.draft.stops.find((s) => s.digit !== undefined)!;
+    const unlock = { id: 'e_gm_unlock_digit', t: Date.now(), kind: 'gm_unlock', session: 'live', teamId: joined.team.id, stopId: digitStop.id, data: { reason: 'test' } };
+    expect((await call('POST', '/organiser/games/sedgeford/events', { cookie: owner, body: { events: [unlock] } })).status).toBe(200);
+    const mine = (await call('GET', `/play/sedgeford/events?after=${snap.cursor}`, { headers })).json.events;
+    expect(mine.find((e: { id: string }) => e.id === unlock.id).data.digit).toBe(digitStop.digit);
+    const other = (await call('POST', '/play/sedgeford/join', { body: { name: 'Other', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const theirs = (await call('GET', `/play/sedgeford/events?after=${snap.cursor}`, { headers: { authorization: `Bearer ${other.token}` } })).json.events;
+    expect(theirs.find((e: { id: string }) => e.id === unlock.id).data).toBeUndefined();
+  });
+
+  it('checks phase windows at the phone’s time, within a limited grace', async () => {
+    const owner = await login('owner@example.com');
+    const H = 3_600_000;
+    const local = (t: number) => {
+      const d = new Date(t);
+      const p = (n: number) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+    };
+    const now = Date.now();
+    const hunt = seedHunt(now);
+    // Stop 1 was open from 10 h ago until 4 h ago, and is closed now.
+    hunt.phases = [{ id: 'early', name: 'Early', start: local(now - 10 * H), end: local(now - 4 * H), beforeMsg: '', betweenMsg: '', afterMsg: '' }];
+    hunt.stops = hunt.stops.map((s, i) => ({ ...s, phaseId: i === 0 ? 'early' : undefined, challenge: i === 0 ? undefined : s.challenge }));
+    const made = await call('POST', '/organiser/games', { cookie: owner, body: { title: 'Phase Check', slug: 'phase-check', hunt } });
+    expect(made.status).toBe(201);
+    expect((await call('POST', '/organiser/games/phase-check/publish', { cookie: owner })).status).toBe(201);
+    expect((await call('POST', '/organiser/games/phase-check/events', { cookie: owner, body: { events: [{ id: 'e_pc_wave', t: now - 9 * H, kind: 'wave', session: 'live', data: { n: 1 } }] } })).status).toBe(200);
+    const joined = (await call('POST', '/play/phase-check/join', { body: { name: 'Late', mode: 'solo', starterKey: hunt.starterKey } })).json;
+    const stop = hunt.stops[0];
+    const found = (id: string, t: number) => ({ id, t, kind: 'found', session: 'live', teamId: joined.team.id, playerId: joined.player.id, stopId: stop.id, data: { code: stop.code } });
+    const send = async (e: unknown) => (await call('POST', '/play/phase-check/events', { body: { events: [e] }, headers: { authorization: `Bearer ${joined.token}` } })).json;
+    // Now: closed. Recorded 5 h ago: really open, but further back than the grace allows.
+    expect(await send(found('e_pc_now', now))).toEqual({ stored: 0, rejected: ['e_pc_now'] });
+    expect(await send(found('e_pc_old', now - 5 * H))).toEqual({ stored: 0, rejected: ['e_pc_old'] });
+    // A phone that came back from a dead spot within the grace still counts.
+    const hunt2 = { ...hunt, phases: [{ ...hunt.phases![0], end: local(now - H) }] };
+    const d = (await call('GET', '/organiser/games/phase-check', { cookie: owner })).json;
+    expect((await call('PUT', '/organiser/games/phase-check/draft', { cookie: owner, body: { hunt: hunt2, baseSavedAt: d.savedAt } })).status).toBe(200);
+    expect((await call('POST', '/organiser/games/phase-check/publish', { cookie: owner })).status).toBe(201);
+    expect(await send(found('e_pc_dead_spot', now - 2 * H))).toEqual({ stored: 1 });
+  });
+
   it('a phone may only record its own team’s player events', async () => {
     const me = (await call('POST', '/play/sedgeford/join', { body: { name: 'Eve', mode: 'solo', starterKey: 'LOVE' } })).json;
     const base = { t: Date.now(), session: 'live', teamId: me.team.id, playerId: me.player.id };

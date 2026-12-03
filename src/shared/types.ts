@@ -94,9 +94,10 @@ export interface Stop {
   type: StopType;
   clue: string; // riddle shown to players
   code: string; // trigger code printed beside the QR and written to the NFC tag
-  answer?: { value: string; match: MatchRule; prompt: string }; // optional second step after finding
+  answer?: { value: string; match: MatchRule; prompt: string; hashes?: string[] }; // optional second step after finding · players' copy: value blank, hashes of each accepted form (seal.ts)
   instruction?: string; // e.g. "Shine your UV torch on the napkin"
-  digit?: number; // lockbox digit this stop unlocks
+  digit?: number; // lockbox digit this stop unlocks (absent from players' copy: see sealedDigit)
+  sealedDigit?: number[]; // players' copy: the digit, sealed per accepted answer form (seal.ts)
   hints: [string, string, string];
   phaseId?: string; // no phase: always open
   gps?: StopGps;
@@ -165,6 +166,7 @@ export interface Hunt {
   quickMessages?: QuickMessage[];
   features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   stops: Stop[]; // last stop is the finale lockbox
+  seal?: { salt: string; combo: string }; // players' copy only: answers and digits are sealed (seal.ts)
 }
 
 export interface HuntVersion {

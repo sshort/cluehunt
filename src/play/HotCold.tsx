@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { IconMute, IconSound } from '../components/Icons';
 import * as E from '../shared/engine';
 import { BAND_INFO, bandFor, bandSub, Clicker, compare, haversineM, sampleGps, type Band } from '../shared/hotcold';
-import { recordPing, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
+import { openGame, recordPing, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { FeatureGate, PlayShell } from './PlayShell';
 
@@ -32,7 +32,11 @@ function HotColdBody() {
   const [accNote, setAccNote] = useState('');
   const [sound, setSound] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const [demo, setDemo] = useState(() => localStorage.getItem(DEMO_KEY) === '1');
+  // Simulated distance is for trying a hunt on this device or in a test session,
+  // never for guests in a published hunt.
+  const allowDemo = !openGame().server || me.team.session === 'test';
+  const [demoPref, setDemo] = useState(() => localStorage.getItem(DEMO_KEY) === '1');
+  const demo = allowDemo && demoPref;
   const [demoDist, setDemoDist] = useState(45);
   const clicker = useRef<Clicker | null>(null);
 
@@ -75,6 +79,7 @@ function HotColdBody() {
     try {
       let dist: number, acc: number | null = null;
       const target = E.stopGps(stop);
+      if (!demo && !target) throw new Error('This stop’s location hasn’t been set up yet, so there’s no reading. Use the clue, or message the Games Master.');
       if (demo || !target) {
         await new Promise((r) => setTimeout(r, 900));
         dist = demoDist;
@@ -172,7 +177,7 @@ function HotColdBody() {
           </>
         )}
         {phase === 'cooldown' && <button disabled style={{ height: 48, borderRadius: 12, border: 0, background: '#E2DDD1', color: '#4A524D', fontWeight: 600, fontSize: 15, opacity: 1 }}>Ping again in {E.fmtDuration(showMs + coolMs - since)}</button>}
-        {error && <div className="err" role="alert">{error} <button className="mini" onClick={toggleDemo}>Use demo distance</button></div>}
+        {error && <div className="err" role="alert">{error} {allowDemo && <button className="mini" onClick={toggleDemo}>Use demo distance</button>}</div>}
         {accNote && showing && <div className="small" style={{ color: 'var(--brass-text)' }}>{accNote}</div>}
         {pings.length > 0 && (
           <div className="row wrap" style={{ justifyContent: 'center', gap: 6, fontSize: 12 }}>
@@ -187,7 +192,7 @@ function HotColdBody() {
 
       <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>Faster clicks mean closer. Distance only, not direction. Outdoor stops only; stay on paths.</div>
 
-      <details className="small muted" open={demo}>
+      {allowDemo && <details className="small muted" open={demo}>
         <summary style={{ cursor: 'pointer' }}>Demo controls</summary>
         <div className="col" style={{ marginTop: 8 }}>
           <label className="row"><input type="checkbox" checked={demo} onChange={toggleDemo} /> Simulate distance instead of GPS</label>
@@ -197,7 +202,7 @@ function HotColdBody() {
             </label>
           )}
         </div>
-      </details>
+      </details>}
     </div>
   );
 }
