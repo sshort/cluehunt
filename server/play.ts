@@ -101,6 +101,7 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
   const f = featuresOf(g.hunt);
   const name = typeof input.name === 'string' ? input.name.trim().slice(0, 60) : '';
   if (!name) throw new ApiError(400, 'Add your name so the Games Master knows who you are.');
+  if (input.mode === 'rejoin') return rejoin(q, g.id, name, String(input.teamCode ?? ''));
   if (f.starterKey && normalizeCode(String(input.starterKey ?? '')) !== normalizeCode(g.hunt.starterKey)) {
     throw new ApiError(400, 'That starter key isn’t right. Check your Map Tour answers.');
   }
@@ -137,6 +138,43 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
   const joinEvent: HuntEvent = { id: `e_${randomUUID()}`, t: Date.now(), kind: 'join', session: 'live', teamId: team.id, playerId: player.id };
   await q.query(`insert into events (game_id, id, t, kind, session, team_id, player_id) values ($1, $2, $3, 'join', 'live', $4, $5)`, [g.id, joinEvent.id, joinEvent.t, team.id, player.id]);
   return { player, team, token, event: joinEvent };
+}
+
+/**
+ * Carry on with an existing team from a new phone or browser (the old one was
+ * lost, cleared, or a tag opened in a different browser). The code is the proof,
+ * so no starter key: a team code, or a solo player's own SOLO-… code. A solo
+ * player gets their own player back with a new token (their old phone's token
+ * stops working); a team player joins the team as a new player, as a teammate
+ * would. Progress belongs to the team, so nothing is lost either way.
+ */
+async function rejoin(q: Queryable, gameId: string, name: string, rawCode: string) {
+  const code = normalizeCode(rawCode);
+  const row = code
+    ? (await q.query<{ id: string; name: string; code: string; wave: number }>(
+        `select id, name, code, wave from teams where game_id = $1 and session = 'live' and not bot
+         and upper(regexp_replace(code, '[^A-Za-z0-9]', '', 'g')) = $2`,
+        [gameId, code],
+      )).rows[0]
+    : undefined;
+  if (!row) throw new ApiError(400, 'We don’t recognise that code. It’s your team code, or the code shown on your clue screen if you play solo.');
+  const team: Team = { ...row, session: 'live' };
+  const token = randomBytes(24).toString('base64url');
+  if (code.startsWith('SOLO')) {
+    const own = (await q.query<{ id: string; name: string }>(
+      'select id, name from players where game_id = $1 and team_id = $2 order by created_at, id limit 1',
+      [gameId, team.id],
+    )).rows[0];
+    if (own) {
+      await q.query('update players set token_hash = $3 where game_id = $1 and id = $2', [gameId, own.id, hashToken(token)]);
+      return { player: { id: own.id, name: own.name, teamId: team.id } satisfies Player, team, token, rejoined: true };
+    }
+  }
+  const player: Player = { id: `p_${randomUUID()}`, name, teamId: team.id };
+  await q.query('insert into players (game_id, id, team_id, name, token_hash) values ($1, $2, $3, $4, $5)', [gameId, player.id, team.id, name, hashToken(token)]);
+  const joinEvent: HuntEvent = { id: `e_${randomUUID()}`, t: Date.now(), kind: 'join', session: 'live', teamId: team.id, playerId: player.id };
+  await q.query(`insert into events (game_id, id, t, kind, session, team_id, player_id) values ($1, $2, $3, 'join', 'live', $4, $5)`, [gameId, joinEvent.id, joinEvent.t, team.id, player.id]);
+  return { player, team, token, event: joinEvent, rejoined: true };
 }
 
 /** The player a token belongs to, in this game. */

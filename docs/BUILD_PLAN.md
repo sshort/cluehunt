@@ -26,6 +26,33 @@ Start Phase 6 early: GPS capture and tag printing depend on venue visits, and pr
 depends on the domain. Phases 8 and 9 can start after Phase 3 and run alongside 4–7; a
 tabletop game can be printed from this device even earlier, as the bundled example shows.
 
+### Completion pass (from 2026-12-03)
+
+Mini-games are paused (Marble run review and the rest of the first wave come later). The
+focus is finishing the four apps people actually use. Done items are ticked; the rest is the
+working order.
+
+**Landing page**
+- [x] Real landing page at `/`: guests continue or join, organisers sign in and reach the
+  Builder, Games Master and crew setup. No per-screen index, no sample walkthrough (PR #25).
+
+**Player**
+- [x] Coming back never loses progress: *Welcome back* on the join link, the rejoin code
+  (team code or `SOLO-…`) on the clue screen, *Carry on with your code* on a new phone or
+  browser, and Leave / *Join as someone else* wait for unsent updates.
+- [ ] Answers out of the bundle and server-side phase checks (Phase 4).
+- [ ] Hot or cold: hide *Demo controls* in published hunts; store pings on the server.
+
+**Builder**
+- [ ] `/build/<slug>` URLs, and create a game straight on the server (Phase 3 leftovers).
+- [ ] Crew-only view (setup screens only) for the crew role.
+- [ ] Media upload for site plan and jigsaw pictures (Phase 3), then the print studio (Phase 8).
+
+**Games Master**
+- [ ] `/gm/<slug>` URLs.
+- [ ] Realtime push (SSE) instead of 4–5 s polling (Phase 5).
+- [ ] Phase status with teams waiting; test sessions and the dry-run report from server data.
+
 ## Decisions to make first
 
 1. **Domain.** Proposal: `hunt.shortcentral.com` (Selecta is `selecta.shortcentral.com`).

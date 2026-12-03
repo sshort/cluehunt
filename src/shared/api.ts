@@ -113,7 +113,7 @@ const org = (slug: string) => `/organiser/games/${s(slug)}`;
 export const api = {
   snapshot: (slug: string, token?: string) => call<PlaySnapshot>('GET', `/play/${s(slug)}`, undefined, token),
   events: (slug: string, after: number, token: string) => call<PlaySync>('GET', `/play/${s(slug)}/events?after=${after}`, undefined, token),
-  join: (slug: string, body: { name: string; mode: 'solo' | 'team'; teamCode?: string; starterKey?: string }) => call<Joined>('POST', `/play/${s(slug)}/join`, body),
+  join: (slug: string, body: { name: string; mode: 'solo' | 'team' | 'rejoin'; teamCode?: string; starterKey?: string }) => call<Joined>('POST', `/play/${s(slug)}/join`, body),
   send: (slug: string, token: string, events: HuntEvent[]) => call<{ stored: number; rejected?: string[] }>('POST', `/play/${s(slug)}/events`, { events }, token),
   leave: (slug: string, token: string) => call<{ ok: true }>('POST', `/play/${s(slug)}/leave`, {}, token),
   lookup: (code: string) => call<{ slug: string; teamCode?: string; starterKey?: string }>('POST', '/lookup', { code }),

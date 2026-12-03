@@ -7,7 +7,7 @@
 //   GET  /api/tags/:code                     old /t/<CODE> link → game slug
 //   GET  /api/play/:slug                     published hunt + live teams, players, events
 //   GET  /api/play/:slug/events?after=<seq>  what's new since a cursor
-//   POST /api/play/:slug/join {name,mode,teamCode?,starterKey?} → player + token
+//   POST /api/play/:slug/join {name,mode,teamCode?,starterKey?} → player + token (mode 'rejoin': carry on with a team code / SOLO code)
 //   POST /api/play/:slug/events {events}     a player's events (Authorization: Bearer <token>)
 //   POST /api/auth/login    {email,password} organiser sign-in (session cookie)
 //   POST /api/auth/logout

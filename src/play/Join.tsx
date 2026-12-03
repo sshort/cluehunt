@@ -5,7 +5,7 @@ import { InstallButton } from '../components/InstallButton';
 import { Scanner } from '../components/Scanner';
 import { featuresOf } from '../shared/features';
 import { useOffersInstall } from '../shared/install';
-import { joinHunt, leave, liveHunt, openGame, useDB, useMe } from '../shared/store';
+import { isSoloCode, joinHunt, leave, liveHunt, openGame, useDB, useMe, type JoinMode } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { Phone } from './PlayShell';
 
@@ -24,7 +24,8 @@ export function Join() {
   const [params] = useSearchParams();
   const [key, setKey] = useState(() => [0, 1, 2, 3].map((i) => (params.get('key') ?? '').toUpperCase()[i] ?? ''));
   const [name, setName] = useState('');
-  const [mode, setMode] = useState<'solo' | 'team'>(f.teams ? 'team' : 'solo');
+  const [mode, setMode] = useState<JoinMode>(() => (isSoloCode(params.get('team') ?? '') ? 'rejoin' : f.teams ? 'team' : 'solo'));
+  const [switching, setSwitching] = useState(false); // already playing here, but joining as someone else
   const [teamCode, setTeamCode] = useState(() => (params.get('team') ?? '').toUpperCase());
   const [error, setError] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -32,7 +33,7 @@ export function Join() {
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
 
   const target = hunt.starterKey.toUpperCase();
-  const keyOk = !f.starterKey || (openGame().server ? key.every(Boolean) : key.join('') === target);
+  const keyOk = !f.starterKey || mode === 'rejoin' || (openGame().server ? key.every(Boolean) : key.join('') === target);
   const keyFull = key.every(Boolean);
 
   const setLetter = (i: number, v: string) => {
@@ -63,6 +64,39 @@ export function Join() {
     nav(pending ? L.tag(pending) : L.play('clue'));
   };
 
+  const onLeave = async () => {
+    setError('');
+    setBusy(true);
+    const err = await leave();
+    setBusy(false);
+    if (err) setError(err);
+  };
+
+  // Already playing on this phone: carry on. Joining again would make a new
+  // player, so it's tucked behind "Join as someone else".
+  if (me && !switching) {
+    return (
+      <Phone>
+        <div className="phone-body" style={{ padding: '28px 24px 20px' }}>
+          <div className="col" style={{ gap: 6 }}>
+            <div className="eyebrow">WELCOME BACK</div>
+            <h1 className="display" style={{ fontSize: 32, lineHeight: 1.05 }}>{hunt.title}</h1>
+          </div>
+          <section className="card r16" style={{ gap: 10 }}>
+            <span style={{ fontSize: 15 }}>You’re playing as <b>{me.player.name}</b>{me.team.name !== me.player.name && <> on <b>{me.team.name}</b></>}. Your progress is saved.</span>
+            <Link to={L.play('clue')} className="btn big">Continue the hunt</Link>
+            {me.team.code && <RejoinCode code={me.team.code} />}
+          </section>
+          {error && <div className="err" role="alert">{error}</div>}
+          <div className="row" style={{ justifyContent: 'center', gap: 16, marginTop: 'auto' }}>
+            <button className="mini" disabled={busy} onClick={() => { setSwitching(true); setError(''); }}>Join as someone else</button>
+            <button className="mini" disabled={busy} onClick={onLeave}>Leave this hunt</button>
+          </div>
+        </div>
+      </Phone>
+    );
+  }
+
   return (
     <Phone>
       <div className="phone-body" style={{ padding: '28px 24px 20px' }}>
@@ -74,13 +108,22 @@ export function Join() {
 
         {me && (
           <div className="note" style={{ alignItems: 'center' }}>
-            <span className="grow">Playing as <b>{me.player.name}</b> · {me.team.name}</span>
-            <Link to={L.play('clue')} style={{ fontWeight: 600 }}>Continue</Link>
-            <button className="mini" onClick={leave}>Leave</button>
+            <span className="grow">This phone is playing as <b>{me.player.name}</b>. Joining makes a new player here.</span>
+            <button className="mini" onClick={() => setSwitching(false)}>Cancel</button>
           </div>
         )}
 
-        {f.starterKey && (
+        {mode === 'rejoin' && (
+          <section className="card r16">
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Carry on where you left off</h2>
+            <span className="small muted" style={{ lineHeight: 1.45 }}>For a new phone or browser. Your team’s progress is kept. Use your team code, or the code shown under your clue if you play solo.</span>
+            <label className="lbl" style={{ color: 'var(--ink)' }}>Your code
+              <input className="fld" placeholder="e.g. SOLO-3F9A1C" value={teamCode} autoCapitalize="characters" onChange={(e) => setTeamCode(e.target.value.toUpperCase())} style={{ letterSpacing: '.08em', fontWeight: 400 }} />
+            </label>
+          </section>
+        )}
+
+        {f.starterKey && mode !== 'rejoin' && (
           <section className="card r16">
             <div className="spread" style={{ alignItems: 'baseline' }}>
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Your starter key</h2>
@@ -120,7 +163,7 @@ export function Join() {
           <label className="lbl" style={{ color: 'var(--ink)' }}>Your name
             <input className="fld" placeholder="e.g. Auntie Pat" value={name} onChange={(e) => setName(e.target.value)} style={{ fontWeight: 400 }} />
           </label>
-          {f.teams && <div role="group" aria-label="Play mode" className="segmented">
+          {f.teams && mode !== 'rejoin' && <div role="group" aria-label="Play mode" className="segmented">
             <button aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>Play solo</button>
             <button aria-pressed={mode === 'team'} onClick={() => setMode('team')}>Join a team</button>
           </div>}
@@ -134,9 +177,12 @@ export function Join() {
           )}
         </section>
 
+        <button className="mini" style={{ alignSelf: 'center' }} onClick={() => { setMode(mode === 'rejoin' ? (f.teams ? 'team' : 'solo') : 'rejoin'); setError(''); }}>
+          {mode === 'rejoin' ? 'New here? Join the hunt instead' : 'Played on another phone or browser? Carry on with your code'}
+        </button>
         {error && <div className="err" role="alert">{error}</div>}
         <span className="small muted" style={{ marginTop: 'auto', lineHeight: 1.45, textAlign: 'center' }}>Join while you have signal or the venue Wi-Fi. The hunt is then saved on this phone, so tags and puzzles still open in spots with no signal. Use this same browser for the whole hunt.</span>
-        <button className="btn big" disabled={busy} onClick={begin}>{busy ? 'Joining…' : 'Begin the hunt'}</button>
+        <button className="btn big" disabled={busy} onClick={begin}>{busy ? 'Joining…' : mode === 'rejoin' ? 'Carry on' : 'Begin the hunt'}</button>
         {offerInstall ? (
           <div className="col" style={{ alignItems: 'center', gap: 6 }}>
             <InstallButton className="ghost" label="Install the hunt app" />
@@ -147,5 +193,15 @@ export function Join() {
         )}
       </div>
     </Phone>
+  );
+}
+
+/** The code that lets a player carry on from another phone or browser. */
+export function RejoinCode({ code }: { code: string }) {
+  return (
+    <span className="small muted" style={{ lineHeight: 1.45 }}>
+      Changing phone or browser? Carry on with code <b style={{ color: 'var(--ink)', letterSpacing: '.06em', userSelect: 'all' }}>{code}</b>{' '}
+      ({isSoloCode(code) ? 'keep a note of it' : 'your team code'}).
+    </span>
   );
 }

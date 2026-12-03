@@ -6,6 +6,7 @@ import { featuresOf, findItText } from '../shared/features';
 import { PhaseClosed } from './Scan';
 import { answer, askForHelp, clock, hint, teamState, useDB, useMe, useNow } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
+import { RejoinCode } from './Join';
 import { PlayShell } from './PlayShell';
 
 export function DigitsRow({ have, total }: { have: number[]; total: number }) {
@@ -169,6 +170,7 @@ function ClueBody() {
           </button>
         )
       )}
+      {me.team.code && <div style={{ textAlign: 'center' }}><RejoinCode code={me.team.code} /></div>}
     </div>
   );
 }
