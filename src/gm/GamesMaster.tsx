@@ -1,19 +1,22 @@
 import { InstallButton } from '../components/InstallButton';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { JoinQrDialog } from '../components/JoinQr';
 import { SiteMap, type MapDot } from '../components/SiteMap';
 import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
-import { allTeamStates, AUDIT_KINDS, eventText, gm, simulateBotStep, useDB, useNow } from '../shared/store';
+import { allTeamStates, AUDIT_KINDS, eventText, gm, simulateBotStep, useDB, useNow, useOpenGame } from '../shared/store';
 
 export function GamesMaster() {
   const db = useDB();
+  const game = useOpenGame();
   const now = useNow(1000);
   const { hunt, session, states } = allTeamStates(db, 'live');
   const [text, setText] = useState('');
   const [msgTo, setMsgTo] = useState<E.TeamState | null>(null);
+  const [joinQr, setJoinQr] = useState(false);
   const [schedMin, setSchedMin] = useState(10);
   const [sent, setSent] = useState('');
   const [sim, setSim] = useState(false);
@@ -52,6 +55,7 @@ export function GamesMaster() {
 
   return (
     <div className="desk">
+      {joinQr && <JoinQrDialog slug={game.slug} title={db.draft.title} onClose={() => setJoinQr(false)} />}
       {msgTo && (
         <MessageDialog
           key={msgTo.team.id}
@@ -73,6 +77,7 @@ export function GamesMaster() {
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
           <label className="row small" style={{ color: '#C9D0CB', marginRight: 6 }}><input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} />Simulate sample teams</label>
           <InstallButton className="ghost dark" />
+          <button className="ghost dark" onClick={() => setJoinQr(true)}>Join QR</button>
           <Link to="/gm/dry-run" className="ghost dark">Test mode</Link>
           {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} title={states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
           {!session.ended && <button className="ghost dark" onClick={() => (session.paused ? gm.resume() : gm.pause())}>{session.paused ? 'Resume all' : 'Pause all'}</button>}

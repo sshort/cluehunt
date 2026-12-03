@@ -269,7 +269,9 @@ NFC tags carry these URLs.
 - **A fallback for typing:** a team code or starter key also identifies its game on the
   server, so a guest typing one at `/play/join` is sent to `/g/<slug>/join`.
 - **The Builder prints the game URLs:** the QR designer, tag sheet, NFC writer and setup plan
-  all use `/g/<slug>/…`.
+  all use `/g/<slug>/…`. The join QR in **Builder → Settings → Game link** can be copied,
+  shared, printed as a card, or downloaded as PNG/SVG, and **Games Master → Join QR** shows the
+  same code at the door for late arrivals.
 - **Organiser apps:** the Builder and Games Master choose a game from the organiser's games
   on the server (`/build/<slug>/…`, `/gm/<slug>`). This replaces this device's game list
   (Builder → Games).

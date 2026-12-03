@@ -5,7 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CHALLENGE_KINDS } from '../shared/challenges';
 import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS } from '../shared/features';
 import type { NewGameFrom } from '../shared/games';
-import { downloadText, joinUrl, Qr, qrSvg } from '../components/Qr';
+import { JoinQrActions } from '../components/JoinQr';
+import { joinUrl, Qr } from '../components/Qr';
 import { cleanSlugInput, joinPath } from '../shared/slug';
 import { api, ApiFailure, type Organiser, type ServerGame } from '../shared/api';
 import { changeServerSlug, deleteGame, moveGameToServer, newGame, openServerGame, saveDraft, setGameSlug, slugProblem, suggestSlug, switchGame, useDB, useGames, useOpenGame } from '../shared/store';
@@ -367,10 +368,7 @@ export function GameLinkCard() {
               {(err || msg) && <span className={err ? 'err small' : 'small muted'}>{err || msg}</span>}
             </div>
           )}
-          <div className="row wrap" style={{ gap: 8 }}>
-            <button className="ghost" onClick={() => navigator.clipboard?.writeText(url)}>Copy link</button>
-            <button className="ghost" onClick={() => downloadText(`${game.slug}-join-qr.svg`, qrSvg(url, '#2F6B4F', '', 480))}>Download QR (SVG)</button>
-          </div>
+          <JoinQrActions slug={game.slug} title={db.draft.title} />
         </div>
       </div>
     </section>
