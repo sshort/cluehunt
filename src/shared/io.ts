@@ -1,7 +1,7 @@
 // Builder import / export. A hunt file is JSON: the draft hunt (stops, clues,
 // challenges, scoring) plus, optionally, the setup plan and kit list. Imports
 // are checked and filled with defaults so a hand-edited file can't break play.
-import { CHALLENGE_KINDS } from './challenges';
+import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
 import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
 import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, Stop, StopType } from './types';
@@ -131,6 +131,14 @@ function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): C
     ...(typeof c.image === 'string' && c.image ? { image: c.image } : {}),
     ...(typeof c.allowTilt === 'boolean' ? { allowTilt: c.allowTilt } : {}),
     ...(c.rollSpeed !== undefined ? { rollSpeed: Math.min(5, Math.max(1, num(c.rollSpeed, 3))) } : {}),
+    ...(typeof c.word === 'string' && cleanCipherWord(c.word) ? { word: cleanCipherWord(c.word) } : {}),
+    ...(typeof c.shift === 'number' && Number.isFinite(c.shift) ? { shift: Math.min(25, Math.max(1, Math.round(c.shift))) } : {}),
+    ...(typeof c.showKey === 'boolean' ? { showKey: c.showKey } : {}),
+    ...(c.tumblers !== undefined ? { tumblers: Math.min(5, Math.max(2, Math.round(num(c.tumblers, 3)))) } : {}),
+    ...(Array.isArray(c.target) && c.target.length >= 2
+      ? { target: c.target.slice(0, 5).map((v) => Math.min(DIAL_NUMBERS - 1, Math.max(0, Math.round(num(v, 0))))) }
+      : {}),
+    ...(typeof c.clicks === 'boolean' ? { clicks: c.clicks } : {}),
   };
 }
 

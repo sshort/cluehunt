@@ -8,6 +8,7 @@ import { ChallengeWidget } from '../play/Challenge';
 import * as C from '../shared/challenges';
 import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
 import { saveDraft, useDB } from '../shared/store';
+import { CipherDialFields } from './ChallengeFields';
 import type { Challenge, ChallengeKind } from '../shared/types';
 
 const DEFAULT_SEED = 'DEMO-01';
@@ -25,7 +26,7 @@ export function MiniGamesSection() {
   const solution = useMemo(() => C.solve(challenge, seed), [challenge, seed]);
   const solutionChecks = useMemo(() => C.verify(challenge, seed, solution), [challenge, seed, solution]);
   const proofChecks = proof ? C.verify(challenge, seed, proof) : null;
-  const gameKey = JSON.stringify({ kind: challenge.kind, holdSec: challenge.holdSec, size: challenge.size, rounds: challenge.rounds, image: challenge.image, allowTilt: challenge.allowTilt, rollSpeed: challenge.rollSpeed });
+  const gameKey = JSON.stringify({ kind: challenge.kind, holdSec: challenge.holdSec, size: challenge.size, rounds: challenge.rounds, image: challenge.image, allowTilt: challenge.allowTilt, rollSpeed: challenge.rollSpeed, word: challenge.word, shift: challenge.shift, showKey: challenge.showKey, tumblers: challenge.tumblers, target: challenge.target, clicks: challenge.clicks });
   const stops = db.draft.stops;
   const configured = stops.filter((s) => s.challenge);
 
@@ -149,6 +150,12 @@ export function MiniGamesSection() {
             )}
           </div>
 
+          {(challenge.kind === 'cipher' || challenge.kind === 'dial') && (
+            <div className="col" style={{ gap: 12, maxWidth: 420 }}>
+              <CipherDialFields c={challenge} seedKey={seed} edit={edit} />
+            </div>
+          )}
+
           <div className="note" style={{ marginTop: 2 }}>
             <span className="grow">The server replays the player’s moves, so a preview here can’t skip a stop. Leave the picture blank for a generated one.</span>
           </div>
@@ -234,5 +241,9 @@ function proofText(proof: C.Proof): string {
       const arrows: Record<string, string> = { up: '↑', right: '→', down: '↓', left: '←' };
       return proof.moves.length ? `Roll ${proof.moves.map((m) => `${arrows[m]} ${m}`).join(', ')}.` : 'The marble is already at the ring.';
     }
+    case 'cipher':
+      return `Type ${proof.text}.`;
+    case 'dial':
+      return `Set ${proof.final.join(' · ')}.`;
   }
 }

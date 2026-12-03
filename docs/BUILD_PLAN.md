@@ -665,6 +665,36 @@ Goal: add more ways to solve a stop's link puzzle, using the same `Challenge` mo
 deterministic generation from the stop code, and server-side proof checking. Phase 9 does
 not change how stops unlock; it adds puzzle kinds the Builder can choose.
 
+### Status (2026-12-03): Cipher wheel and Safe dial built
+
+Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/ChallengeFields.tsx`,
+`io.ts`; tests in `engine.test.ts`):
+- **Cipher wheel (Caesar).** Settings: `word` (letters and spaces, up to 24 letters), `shift`
+  (1–25) and `showKey` (default on: "A is written as D"). A blank word or shift is picked from
+  the stop code. The player turns a two-ring letter wheel (drag, or the ↺ ↻ buttons) and types
+  the decoded word. Proof: `{ kind: 'cipher', text }`. The engine compares letters only, so
+  case, spaces and punctuation don't matter. **Change from the table below:** the proof leaves
+  out the wheel's shift; the word is the whole secret, and a player who decodes it in their
+  head shouldn't fail. Pigpen is not built.
+- **Safe dial.** Settings: `target` (2–5 numbers, 0–39; blank = generated from the stop code,
+  never starting on 0 or repeating a number in a row), `tumblers` (2–5, for a generated
+  combination) and `clicks` (default on: the marker and centre light up, and the phone
+  buzzes, on the right number). With clicks off, the combination must come from the clue or a
+  prop, which suits a tabletop finale. Drag, ±1/±5 buttons, or arrow keys and Enter on the
+  focused dial. A wrong full combination resets the numbers. Proof:
+  `{ kind: 'dial', final: number[] }`. **Change from the table below:** no `moves` list; the
+  engine checks the numbers in order.
+- Both appear in Builder → stop → **What the link opens** and in **Builder → Mini-games**, with
+  the answer shown to the host only. Import validation cleans the word, clamps the shift,
+  numbers and count, and drops bad values. Existing games keep both switched on, as with every
+  new kind.
+- Checked in Chromium: both solve through the playground, a wrong word and a wrong
+  combination are refused, and there are no console errors.
+
+Still to do in the first wave: **Rhythm knock** and **Scratch card**; Pigpen for the cipher;
+a printable cipher wheel and dial card in the print pack (Phase 8); a real-phone test of the
+dial's drag and buzz.
+
 ### First wave (recommended order)
 
 | Puzzle | Why first | Model additions | Proof |
@@ -840,9 +870,9 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
 
 ### New Mini Games
 
-Status: **Marble run built; other first-wave ideas planned** (see Phase 9). Marble run is the
-first sensor-wave puzzle and is playable now, with tilt where available and arrow/keyboard
-fallbacks. Cipher wheel, Safe dial, Rhythm knock and Scratch card remain planned. The
+Status: **Marble run, Cipher wheel (Caesar) and Safe dial built; other first-wave ideas
+planned** (see Phase 9). Marble run is the first sensor-wave puzzle and is playable now, with
+tilt where available and arrow/keyboard fallbacks. Rhythm knock and Scratch card remain planned. The
 remaining ideas below stay backlog until those are live and tested on real phones.
 
 | Game | First wave? | Why / why later |

@@ -44,7 +44,7 @@ export interface StopGps {
 
 // What the stop's QR / NFC link opens: a puzzle that must be solved before the
 // stop counts as found. Puzzles are generated from the stop code.
-export type ChallengeKind = 'button' | 'switches' | 'jigsaw' | 'sequence' | 'marble';
+export type ChallengeKind = 'button' | 'switches' | 'jigsaw' | 'sequence' | 'marble' | 'cipher' | 'dial';
 
 export type MarbleDir = 'up' | 'down' | 'left' | 'right';
 
@@ -58,6 +58,12 @@ export interface Challenge {
   image?: string; // jigsaw picture URL (defaults to a generated one)
   allowTilt?: boolean; // marble: offer tilt controls when the device supports them
   rollSpeed?: number; // marble: 1 (slowest) to 5 (fastest), default 3
+  word?: string; // cipher: the hidden word (letters and spaces; blank = picked from the stop code)
+  shift?: number; // cipher: Caesar shift 1–25 (blank = picked from the stop code)
+  showKey?: boolean; // cipher: show one letter pair (A = D) as the key; default on
+  tumblers?: number; // dial: how many numbers in the combination, 2–5
+  target?: number[]; // dial: the combination, each 0–39 (blank = picked from the stop code)
+  clicks?: boolean; // dial: the dial clicks on the right number; default on
 }
 
 // A phase groups stops and opens / closes them on a schedule: an optional start

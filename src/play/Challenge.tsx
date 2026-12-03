@@ -1,5 +1,5 @@
-// The challenge a stop's QR / NFC link opens: hold button, switch puzzle, jigsaw
-// or sequence game. Widgets only collect the player's moves (the proof); the
+// The challenge a stop's QR / NFC link opens: hold button, switch puzzle, jigsaw,
+// sequence game, marble run, cipher wheel or safe dial. Widgets only collect the player's moves (the proof); the
 // engine replays them to decide whether the stop proceeds.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
@@ -75,7 +75,254 @@ export function ChallengeWidget({ challenge, seedKey, title, onDone, disabled }:
       return <Sequence c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
     case 'marble':
       return <Marble c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
+    case 'cipher':
+      return <CipherWheel c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
+    case 'dial':
+      return <SafeDial c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
   }
+}
+
+/* ---------------- rotary drag (cipher wheel, safe dial) ---------------- */
+
+/**
+ * Drag round the centre of an element to turn it. Calls onTurn with the whole
+ * number of steps turned clockwise since the drag began (negative = anticlockwise).
+ */
+function useRotaryDrag(stepDeg: number, onStart: () => void, onTurn: (steps: number) => void, disabled?: boolean) {
+  const drag = useRef<{ cx: number; cy: number; start: number; last: number; total: number } | null>(null);
+  const angle = (d: { cx: number; cy: number }, e: React.PointerEvent) => (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180) / Math.PI;
+  return {
+    onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => {
+      if (disabled) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      const d = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, start: 0, last: 0, total: 0 };
+      d.start = d.last = angle(d, e);
+      drag.current = d;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      onStart();
+    },
+    onPointerMove: (e: React.PointerEvent<SVGSVGElement>) => {
+      const d = drag.current;
+      if (!d) return;
+      const a = angle(d, e);
+      let delta = a - d.last;
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+      d.total += delta;
+      d.last = a;
+      onTurn(Math.round(d.total / stepDeg));
+    },
+    onPointerUp: () => {
+      drag.current = null;
+    },
+    onPointerCancel: () => {
+      drag.current = null;
+    },
+  };
+}
+
+/* ---------------- cipher wheel ---------------- */
+
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+function CipherWheel({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
+  const coded = useMemo(() => C.cipherText(c, seedKey), [c, seedKey]);
+  const shift = useMemo(() => C.cipherShift(c, seedKey), [c, seedKey]);
+  // offset: the inner (code) letter under outer A. Kept unwrapped so the wheel
+  // never spins the long way round; letters use it modulo 26.
+  const [offset, setOffset] = useState(0);
+  const [text, setText] = useState('');
+  const [note, setNote] = useState('');
+  const [solved, setSolved] = useState(false);
+  const dragFrom = useRef(0);
+  const step = 360 / 26;
+  const busy = disabled || solved;
+  const turn = (by: number) => !busy && setOffset((o) => o + by);
+  // Dragging clockwise moves later letters under the outer ring's A.
+  const drag = useRotaryDrag(step, () => { dragFrom.current = offset; }, (steps) => setOffset(dragFrom.current - steps), busy);
+  const under = ABC[((offset % 26) + 26) % 26];
+
+  const check = () => {
+    if (busy) return;
+    const proof: C.Proof = { kind: 'cipher', text };
+    if (!C.verify(c, seedKey, proof)) {
+      setNote(text.trim() ? 'Not that word. Check the key and try again.' : 'Type the word you decoded.');
+      return;
+    }
+    setNote('');
+    setSolved(true);
+    onDone(proof);
+  };
+
+  const R1 = 128; // outer (plain) letters
+  const R2 = 96; // inner (code) letters
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div aria-label={`Coded message: ${coded.split('').join(' ')}`} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 5, background: 'var(--ink)', borderRadius: 14, padding: '14px 10px' }}>
+        {coded.split('').map((ch, i) =>
+          ch === ' ' ? (
+            <span key={i} style={{ width: 12 }} aria-hidden />
+          ) : (
+            <span key={i} aria-hidden style={{ minWidth: 26, padding: '6px 4px', borderRadius: 6, background: '#2C3832', border: '1px solid #56645B', color: 'var(--brass)', font: '600 20px var(--mono, ui-monospace, monospace)', textAlign: 'center' }}>{ch}</span>
+          ),
+        )}
+      </div>
+      {c.showKey !== false && (
+        <span className="small" style={{ textAlign: 'center' }}>
+          Key: <b>A</b> is written as <b>{ABC[shift]}</b>. Turn the wheel until <b>{ABC[shift]}</b> sits under <b>A</b>.
+        </span>
+      )}
+      <svg
+        viewBox="0 0 300 300"
+        role="img"
+        aria-label={`Cipher wheel. Code letter ${under} is under A.`}
+        {...drag}
+        style={{ width: '100%', maxWidth: 300, margin: '0 auto', touchAction: 'none', cursor: busy ? 'default' : 'grab', userSelect: 'none' }}
+      >
+        <circle cx="150" cy="150" r="146" fill="#F1EBDD" stroke="var(--brass-dark)" strokeWidth="3" />
+        {ABC.split('').map((ch, i) => (
+          <text key={ch} x="150" y={150 - R1} transform={`rotate(${i * step} 150 150)`} textAnchor="middle" dominantBaseline="middle" style={{ font: '600 16px var(--display)', fill: 'var(--ink)' }}>{ch}</text>
+        ))}
+        <g style={{ transform: `rotate(${-offset * step}deg)`, transformOrigin: '150px 150px', transition: 'transform .18s ease-out' }}>
+          <circle cx="150" cy="150" r="112" fill="var(--ink)" />
+          {ABC.split('').map((ch, i) => (
+            <text key={ch} x="150" y={150 - R2} transform={`rotate(${i * step} 150 150)`} textAnchor="middle" dominantBaseline="middle" style={{ font: '600 15px var(--mono, ui-monospace, monospace)', fill: 'var(--brass)' }}>{ch}</text>
+          ))}
+          <circle cx="150" cy="150" r="70" fill="#2C3832" />
+        </g>
+        <path d="M150 6 l-7 -0 l7 12 l7 -12 z" fill="var(--brass-dark)" />
+        <text x="150" y="146" textAnchor="middle" style={{ font: '600 11px var(--display)', fill: '#B9C2BC', letterSpacing: 1 }}>OUTER = PLAIN</text>
+        <text x="150" y="162" textAnchor="middle" style={{ font: '600 11px var(--display)', fill: 'var(--brass)', letterSpacing: 1 }}>INNER = CODE</text>
+      </svg>
+      <div className="row" style={{ justifyContent: 'center', gap: 8 }}>
+        <button className="mini" aria-label="Turn the wheel back one letter" disabled={busy} onClick={() => turn(-1)} style={{ height: 42, minWidth: 54, fontSize: 18 }}>↻</button>
+        <span className="small muted" style={{ minWidth: 90, textAlign: 'center' }} role="status">{under} under A</span>
+        <button className="mini" aria-label="Turn the wheel on one letter" disabled={busy} onClick={() => turn(1)} style={{ height: 42, minWidth: 54, fontSize: 18 }}>↺</button>
+      </div>
+      <span className="small muted" style={{ textAlign: 'center' }}>Find each code letter on the inner ring and read the letter outside it.</span>
+      <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); check(); }}>
+        <input className="fld" aria-label="Decoded word" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={text} disabled={busy} placeholder="Decoded word" onChange={(e) => { setText(e.target.value); setNote(''); }} style={{ flex: 1, textTransform: 'uppercase', letterSpacing: 2 }} />
+        <button className="primary-sm" type="submit" disabled={busy}>Check</button>
+      </form>
+      {(note || solved) && <span className={solved ? 'ok' : 'small'} role="status" style={solved ? undefined : { color: 'var(--error)' }}>{solved ? 'Decoded!' : note}</span>}
+    </div>
+  );
+}
+
+/* ---------------- safe dial ---------------- */
+
+function SafeDial({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
+  const combo = useMemo(() => C.dialCombo(c, seedKey), [c, seedKey]);
+  const N = C.DIAL_NUMBERS;
+  const step = 360 / N;
+  // pos is unwrapped so the dial turns the short way; the number is pos mod N.
+  const [pos, setPos] = useState(0);
+  const [set, setSet] = useState<number[]>([]);
+  const [note, setNote] = useState('');
+  const [solved, setSolved] = useState(false);
+  const dragFrom = useRef(0);
+  const busy = disabled || solved;
+  const value = ((pos % N) + N) % N;
+  const clicking = c.clicks !== false && !solved && set.length < combo.length && value === combo[set.length];
+  const turn = (by: number) => !busy && setPos((p) => p + by);
+  // Dragging clockwise brings lower numbers to the marker, as on a real safe.
+  const drag = useRotaryDrag(step, () => { dragFrom.current = pos; }, (steps) => setPos(dragFrom.current - steps), busy);
+
+  useEffect(() => {
+    if (clicking && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate?.(25);
+  }, [clicking, value]);
+
+  const setNumber = () => {
+    if (busy) return;
+    const next = [...set, value];
+    if (next.length < combo.length) {
+      setSet(next);
+      setNote(`Number ${next.length} set. Turn to the next one.`);
+      return;
+    }
+    const proof: C.Proof = { kind: 'dial', final: next };
+    if (!C.verify(c, seedKey, proof)) {
+      setSet([]);
+      setNote('The handle won’t turn. The numbers reset; start again.');
+      return;
+    }
+    setSet(next);
+    setNote('');
+    setSolved(true);
+    onDone(proof);
+  };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); turn(-1); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); turn(1); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setNumber(); }
+  };
+
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="row" style={{ justifyContent: 'center', gap: 8 }} aria-label="Combination so far">
+        {combo.map((_, i) => (
+          <span key={i} style={{ minWidth: 48, padding: '8px 6px', borderRadius: 8, textAlign: 'center', font: '600 20px var(--mono, ui-monospace, monospace)', background: i < set.length ? 'var(--ink)' : 'var(--paper)', color: i < set.length ? 'var(--brass)' : 'var(--muted, #8A938D)', border: i === set.length && !solved ? '2px solid var(--brass-dark)' : '2px solid transparent' }}>
+            {i < set.length ? String(set[i]).padStart(2, '0') : '––'}
+          </span>
+        ))}
+      </div>
+      <svg
+        viewBox="0 0 300 300"
+        role="slider"
+        tabIndex={busy ? -1 : 0}
+        aria-label="Safe dial"
+        aria-valuemin={0}
+        aria-valuemax={N - 1}
+        aria-valuenow={value}
+        aria-valuetext={`${value}${clicking ? ', click' : ''}`}
+        onKeyDown={onKey}
+        {...drag}
+        style={{ width: '100%', maxWidth: 280, margin: '0 auto', touchAction: 'none', cursor: busy ? 'default' : 'grab', userSelect: 'none', outline: 'none' }}
+      >
+        <circle cx="150" cy="150" r="146" fill="#2C3832" />
+        <g style={{ transform: `rotate(${-pos * step}deg)`, transformOrigin: '150px 150px', transition: 'transform .12s ease-out' }}>
+          <circle cx="150" cy="150" r="132" fill="url(#dialFace)" stroke="#8C5C12" strokeWidth="2" />
+          {Array.from({ length: N }, (_, k) => (
+            <line key={k} x1="150" y1="22" x2="150" y2={k % 5 === 0 ? 40 : 32} transform={`rotate(${k * step} 150 150)`} stroke="#1F2A24" strokeWidth={k % 5 === 0 ? 3 : 1.5} />
+          ))}
+          {Array.from({ length: N / 5 }, (_, i) => i * 5).map((k) => (
+            <text key={k} x="150" y="58" transform={`rotate(${k * step} 150 150)`} textAnchor="middle" dominantBaseline="middle" style={{ font: '700 15px var(--display)', fill: '#1F2A24' }}>{k}</text>
+          ))}
+          <circle cx="150" cy="150" r="46" fill="#3A463F" stroke="#8C5C12" strokeWidth="2" />
+          <rect x="144" y="112" width="12" height="30" rx="5" fill="#8C5C12" />
+        </g>
+        <defs>
+          <radialGradient id="dialFace" cx="40%" cy="35%" r="75%">
+            <stop offset="0" stopColor="#FFF3D6" />
+            <stop offset=".6" stopColor="#E3B861" />
+            <stop offset="1" stopColor="#B5832A" />
+          </radialGradient>
+        </defs>
+        <path d="M150 20 l-9 -16 h18 z" fill={clicking ? 'var(--green)' : '#E8E3D6'} />
+        <circle cx="150" cy="150" r="20" fill={clicking ? '#7FD1A6' : '#1F2A24'} style={{ transition: 'fill .1s' }} />
+      </svg>
+      <div className="row" style={{ justifyContent: 'center', gap: 6 }}>
+        <button className="mini" aria-label="Turn down five" disabled={busy} onClick={() => turn(-5)} style={{ height: 42, minWidth: 48 }}>−5</button>
+        <button className="mini" aria-label="Turn down one" disabled={busy} onClick={() => turn(-1)} style={{ height: 42, minWidth: 48 }}>−1</button>
+        <span style={{ minWidth: 64, textAlign: 'center', font: '600 26px var(--mono, ui-monospace, monospace)' }} aria-hidden>{String(value).padStart(2, '0')}</span>
+        <button className="mini" aria-label="Turn up one" disabled={busy} onClick={() => turn(1)} style={{ height: 42, minWidth: 48 }}>+1</button>
+        <button className="mini" aria-label="Turn up five" disabled={busy} onClick={() => turn(5)} style={{ height: 42, minWidth: 48 }}>+5</button>
+      </div>
+      <div className="spread wrap">
+        <span className="small" role="status" style={{ color: clicking ? 'var(--green)' : undefined, fontWeight: clicking ? 600 : undefined }}>
+          {solved ? 'The safe is open!' : clicking ? 'Click! Set this number.' : note || `Number ${set.length + 1} of ${combo.length}`}
+        </span>
+        <span className="row">
+          <button className="mini" disabled={busy || !set.length} onClick={() => { setSet([]); setNote(''); }}>Reset</button>
+          <button className="primary-sm" disabled={busy} onClick={setNumber}>Set number</button>
+        </span>
+      </div>
+      <span className="small muted" style={{ textAlign: 'center' }}>
+        {c.clicks !== false ? 'Drag the dial or use the buttons. The dial clicks (and the centre lights) on the right number.' : 'Drag the dial or use the buttons. The combination is in your clue.'}
+      </span>
+    </div>
+  );
 }
 
 /* ---------------- hold button ---------------- */
