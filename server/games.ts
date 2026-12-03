@@ -223,3 +223,36 @@ export async function gameForTag(q: Queryable, text: string): Promise<string | n
   )).rows;
   return rows.length === 1 ? rows[0].slug : null;
 }
+
+/* ---------------- pictures ---------------- */
+
+export const MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+export const MEDIA_MAX_BYTES = 1_500_000;
+
+/** Store a picture for a game; returns the URL the hunt refers to it by. */
+export async function saveMedia(q: Queryable, game: GameRow, organiserId: string, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
+  if (typeof type !== 'string' || !MEDIA_TYPES.has(type)) throw new ApiError(400, 'Upload a JPEG, PNG or WebP picture.');
+  if (typeof data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new ApiError(400, 'The picture didn’t arrive intact. Try again.');
+  const bytes = Buffer.from(data, 'base64');
+  if (!bytes.length) throw new ApiError(400, 'That picture is empty.');
+  if (bytes.length > MEDIA_MAX_BYTES) throw new ApiError(400, `That picture is too big (${Math.round(bytes.length / 1000)} KB; the most is ${MEDIA_MAX_BYTES / 1000} KB).`);
+  const sniffed = sniffImage(bytes);
+  if (sniffed !== type) throw new ApiError(400, 'That file isn’t the picture type it says it is.');
+  const id = `m_${randomUUID()}`;
+  await q.query('insert into media (id, game_id, content_type, bytes, size, created_by) values ($1, $2, $3, $4, $5, $6)', [id, game.id, type, bytes, bytes.length, organiserId]);
+  return { url: `/api/media/${id}`, size: bytes.length };
+}
+
+export async function media(q: Queryable, id: string): Promise<{ contentType: string; bytes: Uint8Array } | null> {
+  if (!/^m_[0-9a-f-]{36}$/.test(id)) return null;
+  const r = (await q.query<{ content_type: string; bytes: Uint8Array }>('select content_type, bytes from media where id = $1', [id])).rows[0];
+  return r ? { contentType: r.content_type, bytes: r.bytes } : null;
+}
+
+/** The real type of an image from its first bytes. */
+function sniffImage(b: Uint8Array): string | null {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP') return 'image/webp';
+  return null;
+}

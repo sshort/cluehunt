@@ -134,6 +134,7 @@ export const api = {
     call<OrgSync>('GET', `${org(slug)}/sync?after=${since.after}&version=${since.version}&savedAt=${s(since.savedAt ?? '')}&stateAt=${s(since.stateAt ?? '')}`, undefined, undefined, 30_000),
   saveDraft: (slug: string, hunt: Hunt, baseSavedAt?: string) => call<{ savedAt: string; warnings: string[] }>('PUT', `${org(slug)}/draft`, { hunt, baseSavedAt }, undefined, 30_000),
   changeSlug: (slug: string, to: string) => call<{ slug: string }>('PATCH', `${org(slug)}`, { slug: to }),
+  uploadMedia: (slug: string, type: string, data: string) => call<{ url: string; size: number }>('POST', `${org(slug)}/media`, { type, data }, undefined, 60_000),
   publish: (slug: string) => call<{ version: number; publishedAt: string }>('POST', `${org(slug)}/publish`, {}),
   putState: (slug: string, patch: StatePatch) => call<{ stateAt: string; before: string }>('PUT', `${org(slug)}/state`, patch, undefined, 30_000),
   setStopGps: (slug: string, stopId: string, gps: StopGps | null) => call<{ savedAt: string; before: string }>('PUT', `${org(slug)}/stops/${s(stopId)}/gps`, { gps }),

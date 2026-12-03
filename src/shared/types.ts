@@ -165,6 +165,7 @@ export interface Hunt {
   phases?: Phase[];
   quickMessages?: QuickMessage[];
   features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
+  sitePlan?: string; // venue site plan picture (an /api/media/… or data URL), or 'builtin:sedgeford' for the sample's drawn plan
   stops: Stop[]; // last stop is the finale lockbox
   seal?: { salt: string; combo: string }; // players' copy only: answers and digits are sealed (seal.ts)
 }

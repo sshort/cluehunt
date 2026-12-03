@@ -5,6 +5,7 @@
 //   GET  /api/games/:slug                    a published game's public details
 //   POST /api/lookup        {code}           team code / starter key → game slug
 //   GET  /api/tags/:code                     old /t/<CODE> link → game slug
+//   GET  /api/media/:id                      an uploaded picture (immutable)
 //   GET  /api/play/:slug                     published hunt + live teams, players, events
 //   GET  /api/play/:slug/events?after=<seq>  what's new since a cursor
 //   POST /api/play/:slug/join {name,mode,teamCode?,starterKey?} → player + token (mode 'rejoin': carry on with a team code / SOLO code)
@@ -72,7 +73,8 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.use('*', async (c, next) => {
     await next();
-    c.header('Cache-Control', 'no-store');
+    // Nothing from the API is cached, except what a route marks itself (pictures).
+    if (!c.res.headers.has('cache-control')) c.header('Cache-Control', 'no-store');
   });
   // Cross-site requests can't act with an organiser's cookie: refuse a foreign
   // Origin, and (in body()) accept only JSON, which a cross-site form can't send.
@@ -127,6 +129,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     } finally {
       lookupLimiter.fail(keys);
     }
+  });
+
+  // Uploaded pictures. Ids are random and a picture never changes, so phones may cache it forever.
+  app.get('/media/:id', async (c) => {
+    const m = await G.media(db, c.req.param('id'));
+    if (!m) return c.json({ error: 'No such picture.' }, 404);
+    return c.body(new Uint8Array(m.bytes), 200, { 'content-type': m.contentType, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
   });
 
   app.get('/tags/:code', async (c) => {
@@ -290,6 +299,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/games/:slug/publish', async (c) => {
     const out = await db.tx(async (q) => G.publish(q, await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT), me(c).id));
+    return c.json(out, 201);
+  });
+
+  // A picture for this game (compressed on the organiser's device): base64 in JSON.
+  app.post('/organiser/games/:slug/media', async (c) => {
+    const b = await body(c);
+    const out = await db.tx(async (q) => G.saveMedia(q, await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT), me(c).id, b.type, b.data));
     return c.json(out, 201);
   });
 

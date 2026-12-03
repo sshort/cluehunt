@@ -1,5 +1,11 @@
-// Venue site plan as SVG with pins (stand-in for an uploaded plan image).
-import type { Stop } from '../shared/types';
+// Venue site plan with stop pins: the uploaded picture, the sample's drawn plan, or a blank grid.
+// Pins are in a 100 × 70 space laid over the plan.
+import type { Hunt, Stop } from '../shared/types';
+
+/** The plan to draw. Sample games saved before plans could be uploaded keep the drawn one. */
+export function planOf(hunt: Hunt): string | undefined {
+  return hunt.sitePlan ?? (hunt.venue === 'Sedgeford Hall Estate' ? 'builtin:sedgeford' : undefined);
+}
 
 export interface MapDot {
   key: string;
@@ -9,7 +15,7 @@ export interface MapDot {
   label: string;
 }
 
-export function SiteMap({ stops, labels, dots = [], selected, onPick, height = 240 }: { stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; height?: number }) {
+export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, height = 240 }: { plan?: string; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; height?: number }) {
   const click = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!onPick) return;
     const svg = e.currentTarget;
@@ -21,6 +27,14 @@ export function SiteMap({ stops, labels, dots = [], selected, onPick, height = 2
   };
   return (
     <svg viewBox="0 0 100 70" role="img" aria-label="Venue site plan with stop pins" onClick={click} style={{ width: '100%', height, display: 'block', borderRadius: 10, background: '#EEF1EC', border: '1px dashed #BDB6A6', cursor: onPick ? 'crosshair' : 'default' }} preserveAspectRatio="xMidYMid meet">
+      {plan && plan !== 'builtin:sedgeford' ? (
+        <image href={plan} x="0" y="0" width="100" height="70" preserveAspectRatio="xMidYMid meet" />
+      ) : !plan ? (
+        <g>
+          <path d={Array.from({ length: 9 }, (_, i) => `M${(i + 1) * 10} 0V70`).join('') + Array.from({ length: 6 }, (_, i) => `M0 ${(i + 1) * 10}H100`).join('')} stroke="#DCE2DA" strokeWidth=".3" />
+          <text x="50" y="35" textAnchor="middle" fontSize="2.6" fill="#8A928B" fontFamily="Inter, sans-serif">No site plan yet: add one in the Builder’s Venue map</text>
+        </g>
+      ) : (
       <g fontFamily="Inter, sans-serif" fontSize="2.4" fill="#3E4842">
         {/* parkland & lake */}
         <path d="M66 30 Q80 26 97 34 L97 68 L60 68 Q58 50 66 30z" fill="#E1EAD9" />
@@ -43,6 +57,7 @@ export function SiteMap({ stops, labels, dots = [], selected, onPick, height = 2
         <circle cx="50" cy="58" r="4.5" fill="none" stroke="#B9895A" strokeWidth=".6" strokeDasharray="1 1" />
         <path d="M20 48 H24 M44 50 Q60 52 74 52" stroke="#C9C2B2" strokeWidth=".8" fill="none" strokeDasharray="1.5 1" />
       </g>
+      )}
       {stops.map((s, i) => {
         const finale = s.type === 'Lockbox';
         const sel = s.id === selected;

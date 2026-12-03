@@ -154,6 +154,7 @@ export function seedHunt(now = Date.now()): Hunt {
     couple: '[COUPLE NAMES]',
     date: '[DATE]',
     venue: 'Sedgeford Hall Estate',
+    sitePlan: 'builtin:sedgeford', // the drawn stand-in (components/SiteMap.tsx)
     starterKey: 'LOVE',
     windowStart: '18:30',
     windowEnd: '20:00',

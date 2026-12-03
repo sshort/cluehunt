@@ -2,7 +2,8 @@ import { InstallButton } from '../components/InstallButton';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { downloadText, Qr, qrSvg, tagUrl } from '../components/Qr';
-import { SiteMap } from '../components/SiteMap';
+import { PictureField } from './PictureField';
+import { planOf, SiteMap } from '../components/SiteMap';
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
 import { FeaturesSection, GameLinkCard, GamesSection, GameSwitcher } from './Games';
@@ -392,7 +393,7 @@ function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
             {c.kind === 'jigsaw' && (
               <>
                 <Field label="Grid (2–5 tiles a side)"><input className="fld sm" type="number" min={2} max={5} value={c.size ?? 3} onChange={(e) => edit((s) => { s.challenge!.size = num(e.target.value, 2, 5); })} /></Field>
-                <Field label="Picture URL (blank for a generated one)"><input className="fld sm" value={c.image ?? ''} placeholder="https://…/photo.jpg" onChange={(e) => edit((s) => { s.challenge!.image = e.target.value || undefined; })} /></Field>
+                <PictureField flex="1 1 260px" label="Picture (blank for a generated one)" value={c.image} maxSide={1200} onChange={(url) => edit((s) => { s.challenge!.image = url; })} />
               </>
             )}
             {c.kind === 'sequence' && <Field label="Rounds (2–8)"><input className="fld sm" type="number" min={2} max={8} value={c.rounds ?? 4} onChange={(e) => edit((s) => { s.challenge!.rounds = num(e.target.value, 2, 8); })} /></Field>}
@@ -499,7 +500,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
       <div className="row wrap"><Field label="Manual code" flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
       <div className="col" style={{ gap: 8 }}>
         <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>Click to move it</span></span>
-        <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} />
+        <SiteMap plan={planOf(hunt)} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} />
       </div>
       <GpsFields stop={stop} />
       {featuresOf(hunt).hotCold && <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
@@ -813,12 +814,13 @@ function MapSection() {
             {hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, i)} · {s.name}</option>)}
           </select>
         </div>
-        <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })} />
+        <PictureField label="Site plan picture: the venue’s map or a photo of it (only organisers see it)" value={hunt.sitePlan} allowUrl={false} maxSide={2400} onChange={(url) => set((h) => { if (url) h.sitePlan = url; else delete h.sitePlan; })} />
+        <SiteMap plan={planOf(hunt)} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })} />
         <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
           <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold stops still need one` : ''}</span>
           <Link to={O.build('walk')} className="primary-sm">Walk the route</Link>
         </div>
-        <span className="small muted">Click the plan to move the selected stop’s pin. Players only ever see found stops and their current zone; the Games Master sees everything. Swap in the venue’s own site-plan image when you have it.</span>
+        <span className="small muted">Click the plan to move the selected stop’s pin. Players only ever see found stops and their current zone; the Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
       </section>
     </Section>
   );

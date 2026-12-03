@@ -151,5 +151,7 @@ export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
     }
     return out;
   });
-  return { ...hunt, stops, seal: { salt, combo: hashOf(salt, 'combo', combination) } };
+  // Players never see the site plan; don't make phones download it.
+  const { sitePlan: _plan, ...rest } = hunt;
+  return { ...rest, stops, seal: { salt, combo: hashOf(salt, 'combo', combination) } };
 }

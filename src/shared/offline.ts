@@ -22,7 +22,7 @@ export function registerOffline(huntPictures: () => string[]) {
 }
 
 export function huntPictureUrls(hunt: Hunt): string[] {
-  return hunt.stops.map((s) => s.challenge?.image).filter((u): u is string => !!u && /^https?:/.test(u));
+  return hunt.stops.map((s) => s.challenge?.image).filter((u): u is string => !!u && /^(https?:|\/api\/media\/)/.test(u));
 }
 
 const subscribe = (cb: () => void) => {

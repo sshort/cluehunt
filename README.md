@@ -31,7 +31,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/play/join` | "Which hunt?": a game link (typed or scanned) or a team code / starter key sends the guest to that game's join page |
 | `/play`, `/play/:screen` | The game this phone last joined, else "Which hunt?" |
 | `/t/:code` | Links printed before game URLs: redirects to the game with that code (the last joined, the only one on this phone, else the server's lookup) |
-| `/build/:slug`, `/build/:slug/:section` | Builder for that game (opens it on this device, loading it from the hunt server if needed): game switcher and **New game** (blank, copy or sample; on the hunt server or only this device); stops editor + Features (which triggers, including Photo stops, mini-games and mechanics this game uses), Mini-games (try every link puzzle and save settings to a stop), Phases (time-based activation), Hints & scoring, Teams, Messages (the Games Master's ready-made messages), Venue map, Settings, Games (`Builder`) |
+| `/build/:slug`, `/build/:slug/:section` | Builder for that game (opens it on this device, loading it from the hunt server if needed): game switcher and **New game** (blank, copy or sample; on the hunt server or only this device); stops editor + Features (which triggers, including Photo stops, mini-games and mechanics this game uses), Mini-games (try every link puzzle and save settings to a stop), Phases (time-based activation), Hints & scoring, Teams, Messages (the Games Master's ready-made messages), Venue map (upload the site plan picture), Settings, Games (`Builder`) |
 | `/build/:slug/playtest` | Tabletop playtest (`Playtest`) |
 | `/build/:slug/setup`, `/build/:slug/walk` | Setup plan (`SetupPlan`), GPS route walk (`RouteWalk`) |
 | `/build/games` | Every game on this device and, signed in, on the hunt server |
@@ -173,8 +173,6 @@ The hints, which digits go where, the bartender password and the GPS targets are
 
 ## Not in this model yet
 
-- The engine checking play on the server: phones still check their own scans and answers, and answers are in the hunt the phone loads (Phase 4). Live updates are polled every few seconds, not pushed (Phase 5).
-- Media upload, the WebAR platform (AR links are placeholders), the Phase 1 prelude (Map Tour / Google Form), and the wet-weather route from the clue sheet.
-- An uploaded venue site-plan image (the map is a drawn SVG stand-in).
-- **Photo stops** (find a stop by scanning the correct photo): designed, not built. See `docs/BUILD_PLAN.md` → Feature backlog.
+- Live updates are polled every few seconds, not pushed (Phase 5).
+- Print files (Phase 8), the WebAR platform (AR links are placeholders), the Phase 1 prelude (Map Tour / Google Form), and the wet-weather route from the clue sheet.
 - From the venue checklist in `Treasure_Hunt_Master.md`: a printable placement map for the venue coordinator, and an out-of-app lifeline (WhatsApp / SMS "HINT"). In the app, "Message the Games Master" covers help.
