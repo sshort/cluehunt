@@ -52,7 +52,7 @@ The home page (`/`) links every screen and has a short "try it" script. Quick ve
 
 ## Example hunt files
 
-`hunts/` holds ready-made hunts as JSON. Open **Builder → Settings → Import hunt file** and choose one:
+`hunts/` holds ready-made hunts as JSON. Each file is a complete, importable hunt game — the clues, locations, answers and settings live in the file, not in app code. Open **Builder → Settings → Import hunt file** and choose one:
 
 - `hunts/christmas-table.hunt.json` — **The Christmas Table Hunt**, a 7-stop dinner-table game. It uses place cards, a centrepiece envelope, crackers, napkin rings, the pudding and candles, with four digits opening a gift box. No GPS, phases or photos; import it, add teams in Builder → Teams, and publish.
 
