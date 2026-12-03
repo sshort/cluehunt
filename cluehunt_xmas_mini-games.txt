@@ -1,8 +1,3 @@
-# Cluehunt - player app
-
-* add sounds / tactile feedback to the player app, especially for the minigames
-
-
 # Cluehunt Christmas Link Mini-Games Spec
 
 Five seasonal link mini-games to add to the Cluehunt Builder registry (`Builder → Stops → Trigger → What the link opens` and `Builder → Mini-games`), built on the existing seed-based deterministic puzzle and server-verification architecture.

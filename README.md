@@ -38,7 +38,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/build`, `/gm`, and older links such as `/build/teams` | Redirect to the device's open game. Builder page names can't be game slugs |
 | Roles on a server game | Owner and editor: the whole Builder. Games Master: Builder read-only, plus the console. **Crew**: Setup plan, Route walk, Setup walk and Rehearsal only. A sample this device made by itself gives way to a server game with the same link |
 | `/gm/:slug` | Games Master live console: per-team messages and announcements, either ready-made (with `{team}` / `{stop}` filled in) or typed (`GamesMaster`) |
-| `/gm/:slug/dry-run` | Test mode + dry-run report (`DryRun`) |
+| `/gm/:slug/dry-run` | Test mode + dry-run report (`DryRun`). Testers join on their phones with a test team's code (`TEST-A-…`) and play in the test session, apart from live play |
 | `/test/rehearsal` | Tech rehearsal checklist, phone (`Rehearsal`), for the device's open game |
 | `/setup/walk` | Setup walkthrough, phone (`SetupWalk`) |
 

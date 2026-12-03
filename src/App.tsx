@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { Builder } from './build/Builder';
 import { Playtest } from './build/Playtest';
 import { RouteWalk } from './build/RouteWalk';
@@ -37,7 +37,8 @@ export function App() {
           <Route path="play/ranks" element={<Ranks />} />
           <Route path="play/finale" element={<Finale />} />
           <Route path="t/:code" element={<TagLanding />} />
-          <Route path="*" element={<Navigate to="join" replace />} />
+          {/* Any other address in a game (a mistyped link): its join page. Relative "join" here would keep adding /join. */}
+          <Route path="*" element={<ToGameJoin />} />
         </Route>
         {/* Links without a game: the game this phone joined, or ask which one. */}
         <Route path="/play" element={<LegacyPlay />} />
@@ -79,4 +80,9 @@ function AppManifest() {
   const { pathname } = useLocation();
   useEffect(() => setApp(appFor(pathname)), [pathname]);
   return null;
+}
+
+function ToGameJoin() {
+  const { slug = '' } = useParams();
+  return <Navigate to={`/g/${encodeURIComponent(slug)}/join`} replace />;
 }

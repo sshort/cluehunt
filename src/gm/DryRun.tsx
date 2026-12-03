@@ -38,7 +38,9 @@ export function DryRun() {
   const addTestTeam = () => {
     const n = db.teams.filter((t) => t.session === 'test').length;
     const letter = String.fromCharCode(65 + n);
-    update((d) => d.teams.push({ id: uid('t'), name: `Test team ${letter}`, code: `TEST-${letter}${Math.floor(Math.random() * 9)}`, wave: 1, session: 'test' }));
+    // Testers join with this code on their phones, so it's as hard to guess as a live team's.
+    const tail = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
+    update((d) => d.teams.push({ id: uid('t'), name: `Test team ${letter}`, code: `TEST-${letter}-${tail.slice(0, 4)}-${tail.slice(4)}`, wave: 1, session: 'test' }));
     if (!session.wavesStarted.has(1)) gm.startWave(1, 'test');
   };
 

@@ -8,7 +8,7 @@ import * as E from '../src/shared/engine';
 import { normalizeCode, PLAYER_EVENT_KINDS } from '../src/shared/engine';
 import type { Proof } from '../src/shared/challenges';
 import { featuresOf } from '../src/shared/features';
-import type { EventKind, Hunt, HuntEvent, Player, Team } from '../src/shared/types';
+import type { EventKind, Hunt, HuntEvent, Player, SessionKind, Team } from '../src/shared/types';
 import type { Queryable } from './db';
 import { ApiError } from './games';
 
@@ -36,7 +36,7 @@ export async function playGame(q: Queryable, slug: string): Promise<PlayGame> {
   return { id: r.id, slug: r.slug, version: r.version, publishedAt: new Date(r.published_at).toISOString(), hunt: r.hunt };
 }
 
-type EventRow = { id: string; t: string; kind: EventKind; session: 'live'; team_id: string | null; player_id: string | null; stop_id: string | null; data: Record<string, unknown> | null; seq: string };
+type EventRow = { id: string; t: string; kind: EventKind; session: SessionKind; team_id: string | null; player_id: string | null; stop_id: string | null; data: Record<string, unknown> | null; seq: string };
 
 function toEvent(r: EventRow): HuntEvent {
   const e: HuntEvent = { id: r.id, t: Number(r.t), kind: r.kind, session: r.session };
@@ -47,16 +47,16 @@ function toEvent(r: EventRow): HuntEvent {
   return e;
 }
 
-/** Live-session teams and players (test sessions stay with the Games Master). */
-async function people(q: Queryable, gameId: string, ownTeam: string): Promise<{ teams: Team[]; players: Player[] }> {
+/** The teams and players of one session: a tester sees the test session, everyone else the live one. */
+async function people(q: Queryable, gameId: string, ownTeam: string, session: SessionKind): Promise<{ teams: Team[]; players: Player[] }> {
   const teams = (await q.query<{ id: string; name: string; code: string; wave: number; bot: boolean }>(
-    `select id, name, code, wave, bot from teams where game_id = $1 and session = 'live' order by id`,
-    [gameId],
-  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.id === ownTeam ? t.code : '', wave: t.wave, session: 'live', ...(t.bot ? { bot: true } : {}) }));
+    `select id, name, code, wave, bot from teams where game_id = $1 and session = $2 order by id`,
+    [gameId, session],
+  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.id === ownTeam ? t.code : '', wave: t.wave, session, ...(t.bot ? { bot: true } : {}) }));
   const players = (await q.query<{ id: string; name: string; team_id: string }>(
     `select p.id, p.name, p.team_id from players p join teams t on t.game_id = p.game_id and t.id = p.team_id
-     where p.game_id = $1 and t.session = 'live' order by p.created_at, p.id`,
-    [gameId],
+     where p.game_id = $1 and t.session = $2 order by p.created_at, p.id`,
+    [gameId, session],
   )).rows.map((p): Player => ({ id: p.id, name: p.name, teamId: p.team_id }));
   return { teams, players };
 }
@@ -70,8 +70,8 @@ export async function playSync(q: Queryable, slug: string, after: number, token:
   const player = await playerFor(q, g.id, token);
   const rows = (await q.query<EventRow>(
     `select id, t, kind, session, team_id, player_id, stop_id, data, seq from events
-     where game_id = $1 and session = 'live' and seq > $2 order by seq limit 5000`,
-    [g.id, after],
+     where game_id = $1 and session = $3 and seq > $2 order by seq limit 5000`,
+    [g.id, after, player.session],
   )).rows;
   const cursor = rows.length ? Number(rows[rows.length - 1].seq) : after;
   const publicKinds = new Set(['wave', 'pause', 'resume', 'end', 'reveal', 'announce', 'join', 'solved', 'finale_open', 'hint', 'wrong', 'ping', 'gm_unlock']);
@@ -83,7 +83,7 @@ export async function playSync(q: Queryable, slug: string, after: number, token:
     else if (r.kind === 'gm_unlock' && r.stop_id && digits.has(r.stop_id)) event.data = { ...(event.data ?? {}), digit: digits.get(r.stop_id)! };
     return event;
   });
-  return { version: g.version, cursor, more: rows.length === 5000, events, ...(await people(q, g.id, player.team_id)) };
+  return { version: g.version, cursor, more: rows.length === 5000, events, ...(await people(q, g.id, player.team_id, player.session)) };
 }
 
 /** Everything a phone needs to play: the published hunt and the live session so far. */
@@ -95,6 +95,30 @@ export async function playSnapshot(q: Queryable, slug: string, token: string | u
   const sync = await playSync(q, slug, 0, token);
   // Answers, digits and the combination are sealed (src/shared/seal.ts); the server keeps the real ones.
   return { ...sync, slug: g.slug, version: g.version, publishedAt: g.publishedAt, hunt: sealHunt(g.hunt, g.id, E.combination(g.hunt)), serverTime: Date.now() };
+}
+
+/**
+ * The team a join code names: a live team, or a test team (a dry run) whose code
+ * is long enough not to be guessed. Bot teams (the sample's) can't be joined.
+ */
+async function joinableTeam(q: Queryable, gameId: string, code: string): Promise<Team | undefined> {
+  if (!code) return undefined;
+  const row = (await q.query<{ id: string; name: string; code: string; wave: number; session: SessionKind }>(
+    `select id, name, code, wave, session from teams where game_id = $1 and not bot
+     and upper(regexp_replace(code, '[^A-Za-z0-9]', '', 'g')) = $2
+     and (session = 'live' or length(upper(regexp_replace(code, '[^A-Za-z0-9]', '', 'g'))) >= $3)`,
+    [gameId, code, MIN_TEST_CODE],
+  )).rows[0];
+  return row;
+}
+
+/** Test team codes a phone may join with need this many letters or digits (as new live codes do). */
+export const MIN_TEST_CODE = 12;
+
+async function addJoinEvent(q: Queryable, gameId: string, team: Team, playerId: string): Promise<HuntEvent> {
+  const e: HuntEvent = { id: `e_${randomUUID()}`, t: Date.now(), kind: 'join', session: team.session, teamId: team.id, playerId };
+  await q.query(`insert into events (game_id, id, t, kind, session, team_id, player_id) values ($1, $2, $3, 'join', $4, $5, $6)`, [gameId, e.id, e.t, team.session, team.id, playerId]);
+  return e;
 }
 
 /**
@@ -114,14 +138,8 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
   let team: Team | undefined;
   if (input.mode === 'team') {
     if (!f.teams) throw new ApiError(400, 'Everyone plays solo in this hunt.');
-    const code = normalizeCode(String(input.teamCode ?? ''));
-    const row = (await q.query<{ id: string; name: string; code: string; wave: number }>(
-      `select id, name, code, wave from teams where game_id = $1 and session = 'live' and not bot
-       and upper(regexp_replace(code, '[^A-Za-z0-9]', '', 'g')) = $2`,
-      [g.id, code],
-    )).rows[0];
-    if (!code || !row) throw new ApiError(400, 'We don’t recognise that team code. It’s on your table card.');
-    team = { ...row, session: 'live' };
+    team = await joinableTeam(q, g.id, normalizeCode(String(input.teamCode ?? '')));
+    if (!team) throw new ApiError(400, 'We don’t recognise that team code. It’s on your table card.');
   } else {
     const wave = (await q.query<{ n: number | null }>(
       `select max((data->>'n')::int) as n from events where game_id = $1 and session = 'live' and kind = 'wave'`,
@@ -141,9 +159,7 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
   const token = randomBytes(24).toString('base64url');
   const player: Player = { id: `p_${randomUUID()}`, name, teamId: team.id };
   await q.query('insert into players (game_id, id, team_id, name, token_hash) values ($1, $2, $3, $4, $5)', [g.id, player.id, team.id, name, hashToken(token)]);
-  const joinEvent: HuntEvent = { id: `e_${randomUUID()}`, t: Date.now(), kind: 'join', session: 'live', teamId: team.id, playerId: player.id };
-  await q.query(`insert into events (game_id, id, t, kind, session, team_id, player_id) values ($1, $2, $3, 'join', 'live', $4, $5)`, [g.id, joinEvent.id, joinEvent.t, team.id, player.id]);
-  return { player, team, token, event: joinEvent };
+  return { player, team, token, event: await addJoinEvent(q, g.id, team, player.id) };
 }
 
 /**
@@ -156,15 +172,8 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
  */
 async function rejoin(q: Queryable, gameId: string, name: string, rawCode: string) {
   const code = normalizeCode(rawCode);
-  const row = code
-    ? (await q.query<{ id: string; name: string; code: string; wave: number }>(
-        `select id, name, code, wave from teams where game_id = $1 and session = 'live' and not bot
-         and upper(regexp_replace(code, '[^A-Za-z0-9]', '', 'g')) = $2`,
-        [gameId, code],
-      )).rows[0]
-    : undefined;
-  if (!row) throw new ApiError(400, 'We don’t recognise that code. It’s your team code, or the code shown on your clue screen if you play solo.');
-  const team: Team = { ...row, session: 'live' };
+  const team = await joinableTeam(q, gameId, code);
+  if (!team) throw new ApiError(400, 'We don’t recognise that code. It’s your team code, or the code shown on your clue screen if you play solo.');
   const token = randomBytes(24).toString('base64url');
   if (code.startsWith('SOLO')) {
     const own = (await q.query<{ id: string; name: string }>(
@@ -178,9 +187,7 @@ async function rejoin(q: Queryable, gameId: string, name: string, rawCode: strin
   }
   const player: Player = { id: `p_${randomUUID()}`, name, teamId: team.id };
   await q.query('insert into players (game_id, id, team_id, name, token_hash) values ($1, $2, $3, $4, $5)', [gameId, player.id, team.id, name, hashToken(token)]);
-  const joinEvent: HuntEvent = { id: `e_${randomUUID()}`, t: Date.now(), kind: 'join', session: 'live', teamId: team.id, playerId: player.id };
-  await q.query(`insert into events (game_id, id, t, kind, session, team_id, player_id) values ($1, $2, $3, 'join', 'live', $4, $5)`, [gameId, joinEvent.id, joinEvent.t, team.id, player.id]);
-  return { player, team, token, event: joinEvent, rejoined: true };
+  return { player, team, token, event: await addJoinEvent(q, gameId, team, player.id), rejoined: true };
 }
 
 /** How far back a phone's clock may date an event recorded without signal. */
@@ -191,7 +198,7 @@ export const CLOCK_DRIFT_MS = 2 * 60_000;
 /** The player a token belongs to, in this game. */
 async function playerFor(q: Queryable, gameId: string, token: string | undefined) {
   const p = token
-    ? (await q.query<{ id: string; team_id: string; session: string }>(
+    ? (await q.query<{ id: string; team_id: string; session: SessionKind }>(
         `select p.id, p.team_id, t.session from players p join teams t on t.game_id = p.game_id and t.id = p.team_id
          where p.game_id = $1 and p.token_hash = $2`,
         [gameId, hashToken(token)],
@@ -235,21 +242,22 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
     'select id, name, code, wave, session from teams where game_id = $1 and id = $2', [g.id, p.team_id],
   )).rows[0];
   const prior = (await q.query<EventRow>(
-    "select id, t, kind, session, team_id, player_id, stop_id, data, seq from events where game_id = $1 and session = 'live' and (team_id = $2 or team_id is null) order by seq", [g.id, p.team_id],
+    "select id, t, kind, session, team_id, player_id, stop_id, data, seq from events where game_id = $1 and session = $3 and (team_id = $2 or team_id is null) order by seq", [g.id, p.team_id, p.session],
   )).rows.map(toEvent);
   const have = new Set(prior.map((e) => e.id));
   let stored = 0;
   const rejected: string[] = [];
   for (const e of clean) {
     if (have.has(e.id)) continue;
-    const session = E.sessionState(prior, 'live');
+    const session = E.sessionState(prior, p.session);
     const st = E.deriveTeam(g.hunt, team, prior, session);
     const stop = st.stop;
     const now = Date.now();
     // Phase windows are checked at the time the phone recorded the event, so a
     // stop solved in a dead spot just before its phase closed still counts. A
     // phone clock can't push it far: up to OFFLINE_GRACE_MS back, CLOCK_DRIFT_MS ahead.
-    const when = Math.min(now + CLOCK_DRIFT_MS, Math.max(now - OFFLINE_GRACE_MS, e.t));
+    // A dry run (test session, usually another day) ignores phase times, as the phone does.
+    const when = p.session === 'test' ? null : Math.min(now + CLOCK_DRIFT_MS, Math.max(now - OFFLINE_GRACE_MS, e.t));
     let valid = true;
     if (e.kind === 'found') valid = typeof e.data?.code === 'string' && E.submitCode(g.hunt, st, session, e.data.code, p.id, when).events.some((x) => x.kind === 'found' && x.stopId === e.stopId);
     if (e.kind === 'challenge') {

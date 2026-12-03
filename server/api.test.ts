@@ -544,9 +544,11 @@ describe('organiser devices sync', () => {
   it('teams, Games Master events and clearing test data', async () => {
     expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [{ id: 't_weak_live', name: 'Weak', code: 'WEAK-01', wave: 1, session: 'live' }] } })).status).toBe(400);
     expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [{ id: 't_strong_live', name: 'Strong', code: 'STRG-ABCDEFGH', wave: 1, session: 'live' }] } })).status).toBe(200);
-    const t = { id: 't_test_a', name: 'Test team A', code: 'TEST-A1', wave: 1, session: 'test' };
+    const t = { id: 't_test_a', name: 'Test team A', code: 'TEST-A-ABCD-EFGH', wave: 1, session: 'test' };
+    // Phones join test teams too, so their codes are as long as live ones.
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [{ ...t, code: 'TEST-A1' }] } })).status).toBe(400);
     expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [t] } })).status).toBe(200);
-    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [{ ...t, id: 't_dup', code: 'test a1' }] } })).status).toBe(409);
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [{ ...t, id: 't_dup', code: 'test a abcd efgh' }] } })).status).toBe(409);
     const evs = [
       { id: 'e_wave_test', t: Date.now(), kind: 'wave', session: 'test', data: { n: 1, teams: 1 } },
       { id: 'e_gm_msg', t: Date.now(), kind: 'gm_message', session: 'test', teamId: t.id, data: { text: 'hi' } },
@@ -558,6 +560,43 @@ describe('organiser devices sync', () => {
     const after = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json;
     expect(after.testEventIds).toEqual([]);
     expect(after.teams.some((x: { id: string }) => x.id === t.id)).toBe(false);
+  });
+
+  it('a tester’s phone plays a dry run in the test session, apart from live play', async () => {
+    const code = 'TEST-B-JKLM-NPQR';
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [{ id: 't_dry_b', name: 'Test team B', code, wave: 1, session: 'test' }] } })).status).toBe(200);
+    expect((await call('POST', '/organiser/games/sedgeford/events', { cookie: owner, body: { events: [{ id: 'e_dry_wave', t: Date.now(), kind: 'wave', session: 'test', data: { n: 1, teams: 1 } }] } })).status).toBe(200);
+    const joined = await call('POST', '/play/sedgeford/join', { body: { name: 'Tess Tester', mode: 'team', teamCode: 'test b jklm npqr', starterKey: 'LOVE' } });
+    expect(joined.status).toBe(201);
+    expect(joined.json.team).toMatchObject({ id: 't_dry_b', session: 'test' });
+    expect(joined.json.event.session).toBe('test');
+    const auth = { authorization: `Bearer ${joined.json.token}` };
+    // The tester sees the test session only.
+    const snap = (await call('GET', '/play/sedgeford', { headers: auth })).json;
+    expect(snap.teams.length).toBeGreaterThan(0);
+    expect(snap.teams.every((x: { session: string }) => x.session === 'test')).toBe(true);
+    expect(snap.events.every((e: { session: string }) => e.session === 'test')).toBe(true);
+    expect(snap.events.some((e: { id: string }) => e.id === 'e_dry_wave')).toBe(true);
+    // Progress is checked in the test session, with phase times ignored.
+    const stop = snap.hunt.stops[0];
+    const found = { id: 'e_dry_found', t: Date.now(), kind: 'found', session: 'test', teamId: 't_dry_b', playerId: joined.json.player.id, stopId: stop.id, data: { code: stop.code } };
+    expect((await call('POST', '/play/sedgeford/events', { headers: auth, body: { events: [found] } })).json).toEqual({ stored: 1 });
+    expect((await call('POST', '/play/sedgeford/events', { headers: auth, body: { events: [{ ...found, id: 'e_dry_live', session: 'live' }] } })).status).toBe(400);
+    // Live phones and the Games Master's live view never see it; the dry-run view does.
+    const live = await call('POST', '/play/sedgeford/join', { body: { name: 'Lola Live', mode: 'solo', starterKey: 'LOVE' } });
+    const liveSnap = (await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${live.json.token}` } })).json;
+    expect(liveSnap.teams.some((x: { id: string }) => x.id === 't_dry_b')).toBe(false);
+    expect(liveSnap.events.some((e: { id: string }) => e.id === 'e_dry_found')).toBe(false);
+    expect((await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json.testEventIds).toEqual(expect.arrayContaining(['e_dry_found']));
+    // A tester carries on from another phone with the team code, no starter key.
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'Tess again', mode: 'rejoin', teamCode: code } })).json.team.session).toBe('test');
+    // An old short test code (from before this rule) can't be joined.
+    await db.query("insert into teams (game_id, id, name, code, wave, session) select id, 't_short', 'Short', 'TEST-S1', 1, 'test' from games where slug = 'sedgeford'");
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'Guess', mode: 'team', teamCode: 'TEST-S1', starterKey: 'LOVE' } })).status).toBe(400);
+    // Clearing test data removes the testers: their phones are signed out of the hunt.
+    expect((await call('POST', '/organiser/games/sedgeford/clear-test', { cookie: owner })).status).toBe(200);
+    expect((await call('GET', '/play/sedgeford', { headers: auth })).status).toBe(403);
+    expect((await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${live.json.token}` } })).status).toBe(200);
   });
 
   it('moves a device game to the server', async () => {
