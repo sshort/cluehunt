@@ -49,6 +49,13 @@ export function CloudStatusPill() {
 export function CopyBadge({ dark = false }: { dark?: boolean }) {
   const meta = useOpenGame();
   const s = useCloudStatus();
+  if (meta.cloud?.demo) {
+    return (
+      <span className="tag" title="Made-up teams and progress, for showing how the hunt works" style={{ background: 'var(--brass)', color: '#2A1E06', fontWeight: 700, letterSpacing: '.06em' }}>
+        DEMO GAME
+      </span>
+    );
+  }
   if (meta.cloud) {
     const when = s.lastSync ? new Date(s.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
     return (
@@ -67,6 +74,13 @@ export function CopyBadge({ dark = false }: { dark?: boolean }) {
 /** Under an organiser header: a plain warning when the open game isn't the server's. */
 export function DeviceOnlyNote() {
   const meta = useOpenGame();
+  if (meta.cloud?.demo) {
+    return (
+      <div role="note" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '8px 24px', textAlign: 'center', lineHeight: 1.45 }}>
+        <b style={{ fontWeight: 600 }}>Demo game.</b> The teams and progress are made up, for showing how the hunt works. Your real games are separate: pick one in <Link to="/build/games" style={{ color: 'inherit', fontWeight: 600 }}>Games</Link>.
+      </div>
+    );
+  }
   if (meta.cloud) return null;
   return (
     <div role="note" style={{ background: '#FBE3DA', color: '#4A1B0C', fontSize: 13, padding: '8px 24px', textAlign: 'center', lineHeight: 1.45 }}>

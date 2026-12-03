@@ -27,6 +27,8 @@
 //   PUT  /api/organiser/games/:slug/teams {teams}
 //   POST /api/organiser/games/:slug/events {events}
 //   POST /api/organiser/games/:slug/clear-test
+//   POST /api/organiser/games/:slug/reset-live   owner: remove every live team, player and event
+//   POST /api/organiser/games/:slug/copy-as-demo {slug}  owner: copy it, progress and all, as a demo game
 //   GET  /api/organiser/games/:slug/stream  server-sent events: `change` when the game changes (then sync)
 //   POST /api/organiser/import {slug, game}   move a device's game to the server
 import { Hono, type Context } from 'hono';
@@ -428,13 +430,24 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return c.json({ ok: true });
   });
 
+  app.post('/organiser/games/:slug/copy-as-demo', async (c) => {
+    const b = await body(c);
+    const out = await db.tx(async (q) => O.copyAsDemo(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), me(c).id, text(b.slug, 64)));
+    return c.json(out, 201);
+  });
+
+  app.post('/organiser/games/:slug/reset-live', async (c) => {
+    const out = await db.tx(async (q) => O.resetLive(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner'])));
+    return c.json(out);
+  });
+
   app.post('/organiser/games/:slug/clear-test', async (c) => {
     return c.json(await db.tx(async (q) => O.clearTest(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN))));
   });
 
   app.post('/organiser/import', async (c) => {
     const b = await body(c);
-    const created = await db.tx((q) => O.importGame(q, me(c).id, text(b.slug, 64), b.game));
+    const created = await db.tx((q) => O.importGame(q, me(c).id, text(b.slug, 64), b.game, b.demo === true));
     return c.json(created, 201);
   });
 

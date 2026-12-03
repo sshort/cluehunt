@@ -599,6 +599,37 @@ describe('organiser devices sync', () => {
     expect((await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${live.json.token}` } })).status).toBe(200);
   });
 
+  it('the owner clears the live session before the event; organiser devices learn of it', async () => {
+    const phone = await call('POST', '/play/sedgeford/join', { body: { name: 'Early Bird', mode: 'solo', starterKey: 'LOVE' } });
+    const before = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json;
+    expect(before.teams.some((t: { session: string }) => t.session === 'live')).toBe(true);
+    expect(before.game.demo).toBe(true); // seed-sample makes a demo game
+    // Keep the made-up progress as its own demo game first.
+    const copy = await call('POST', '/organiser/games/sedgeford/copy-as-demo', { cookie: owner, body: { slug: 'sedgeford-demo' } });
+    expect(copy.status).toBe(201);
+    const demo = (await call('GET', '/organiser/games/sedgeford-demo/sync', { cookie: owner })).json;
+    expect(demo.game).toMatchObject({ demo: true, title: 'The Sedgeford Hunt (demo)', role: 'owner' });
+    expect(demo.teams.length).toBe(before.teams.length);
+    expect(demo.events.length).toBe(before.events.length);
+    expect(demo.teams.every((t: { code: string }) => t.code.startsWith('DEMO-'))).toBe(true); // real join codes stay with the real game
+    expect((await call('POST', '/organiser/games/sedgeford/copy-as-demo', { cookie: owner, body: { slug: 'sedgeford-demo' } })).status).toBe(409);
+    const gm = await login('gm@example.com');
+    expect((await call('POST', '/organiser/games/sedgeford/copy-as-demo', { cookie: gm, body: { slug: 'gm-demo' } })).status).toBe(403);
+    expect((await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: gm })).status).toBe(403);
+    const r = await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: owner });
+    expect(r.status).toBe(200);
+    expect(r.json.teams).toBeGreaterThan(0);
+    const after = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json;
+    expect(after.liveEpoch).toBe((before.liveEpoch ?? 0) + 1);
+    expect(after.teams.filter((t: { session: string }) => t.session === 'live')).toEqual([]);
+    expect(after.events.filter((e: { session: string }) => e.session === 'live')).toEqual([]);
+    expect(after.latest ?? after.versions.length).toBeTruthy(); // the published hunt stays
+    expect((await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${phone.json.token}` } })).status).toBe(403);
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'First Real Guest', mode: 'solo', starterKey: 'LOVE' } })).status).toBe(201);
+    // The demo kept everything.
+    expect((await call('GET', '/organiser/games/sedgeford-demo/sync', { cookie: owner })).json.events.length).toBe(demo.events.length);
+  });
+
   it('moves a device game to the server', async () => {
     const d = seedDB();
     d.draft.title = 'Moved Hunt';

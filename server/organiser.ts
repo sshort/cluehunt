@@ -4,6 +4,7 @@
 // - stop locations from setup and route walks: one stop at a time
 // - setup, kit and rehearsal: merged item by item (last write wins per item)
 // - teams, and events from the Games Master: by id
+import { randomUUID } from 'node:crypto';
 import { EVENT_KINDS, normalizeCode } from '../src/shared/engine';
 import type { DB, HuntEvent, KitItem, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from '../src/shared/types';
 import { ROLES, type Role } from './auth';
@@ -55,10 +56,12 @@ export async function orgSync(q: Queryable, game: Game, since: { after: number; 
     if (r.data) e.data = r.data;
     return e;
   });
+  const flags = (await q.query<{ live_epoch: number; demo: boolean }>('select live_epoch, demo from games where id = $1', [game.id])).rows[0];
+  const liveEpoch = flags?.live_epoch ?? 0;
   // "Clear test data" on another device: this one keeps only the test events listed here.
   const testEventIds = (await q.query<{ id: string }>(`select id from events where game_id = $1 and session = 'test'`, [game.id])).rows.map((r) => r.id);
   return {
-    game: { slug: game.slug, title: game.title, role: game.role },
+    game: { slug: game.slug, title: game.title, role: game.role, demo: !!flags?.demo },
     savedAt,
     draft: since.savedAt === savedAt ? undefined : d.hunt,
     versions: versions.map((v) => ({ version: v.version, publishedAt: iso(v.published_at) })),
@@ -68,6 +71,7 @@ export async function orgSync(q: Queryable, game: Game, since: { after: number; 
     teams,
     players,
     events,
+    liveEpoch,
     testEventIds,
     cursor: rows.length ? Number(rows[rows.length - 1].seq) : since.after,
     more: rows.length === 5000,
@@ -197,8 +201,51 @@ export async function clearTest(q: Queryable, game: Game) {
   return { ok: true };
 }
 
+/**
+ * Start the live game clean before the event: every live team, player (their
+ * phones are signed out) and event goes, including any sample teams the game
+ * was made with. The published hunt, setup and test session stay.
+ */
+export async function resetLive(q: Queryable, game: Game) {
+  await q.query(`delete from events where game_id = $1 and session = 'live'`, [game.id]);
+  const teams = (await q.query(`delete from teams where game_id = $1 and session = 'live' returning id`, [game.id])).rows.length;
+  await q.query('update games set live_epoch = live_epoch + 1 where id = $1', [game.id]);
+  return { ok: true, teams };
+}
+
 /** Move a game from a device (the localStorage store) to the server, under a free slug. */
-export async function importGame(q: Queryable, ownerId: string, slug: string, input: unknown) {
+/**
+ * Copy a game, sample teams and progress included, as a separate demo game
+ * (for showing the app), so the original can be cleared for real play.
+ * Phones aren't copied in: copied players have no token.
+ */
+export async function copyAsDemo(q: Queryable, game: Game, organiserId: string, slug: string) {
+  const problem = await slugProblem(q, slug);
+  if (problem) throw new ApiError(409, problem);
+  const id = `g_${randomUUID()}`;
+  const title = `${game.title.replace(/ \(demo\)$/, '')} (demo)`;
+  await q.query('insert into games (id, slug, title, created_by, demo) values ($1, $2, $3, $4, true)', [id, slug, title, organiserId]);
+  await q.query(`insert into game_members (game_id, organiser_id, role) values ($1, $2, 'owner')`, [id, organiserId]);
+  await q.query('insert into hunt_drafts (game_id, hunt, saved_at, saved_by) select $1, hunt, saved_at, saved_by from hunt_drafts where game_id = $2', [id, game.id]);
+  await q.query('insert into hunt_versions (game_id, version, hunt, published_at, published_by) select $1, version, hunt, published_at, published_by from hunt_versions where game_id = $2', [id, game.id]);
+  await q.query('insert into game_state (game_id, setup, kit, rehearsal, rehearsal_notes, scheduled) select $1, setup, kit, rehearsal, rehearsal_notes, scheduled from game_state where game_id = $2', [id, game.id]);
+  // Team codes are unique per game, but a join code finds its game across all of them: the
+  // demo's live teams get fresh codes so a guest's table card still opens the real game.
+  await q.query(
+    `insert into teams (game_id, id, name, code, wave, session, bot)
+     select $1, id, name, 'DEMO-' || upper(substr(md5(random()::text || id), 1, 10)), wave, session, true from teams where game_id = $2`,
+    [id, game.id],
+  );
+  await q.query('insert into players (game_id, id, team_id, name, created_at) select $1, id, team_id, name, created_at from players where game_id = $2', [id, game.id]);
+  await q.query(
+    `insert into events (game_id, id, t, kind, session, team_id, player_id, stop_id, data)
+     select $1, id, t, kind, session, team_id, player_id, stop_id, data from events where game_id = $2 order by seq`,
+    [id, game.id],
+  );
+  return { slug, title };
+}
+
+export async function importGame(q: Queryable, ownerId: string, slug: string, input: unknown, demo = false) {
   if (!isObj(input)) throw new ApiError(400, 'Send the game.');
   const problem = await slugProblem(q, slug);
   if (problem) throw new ApiError(409, problem);
@@ -230,5 +277,7 @@ export async function importGame(q: Queryable, ownerId: string, slug: string, in
     rehearsal: arr<RehearsalCheck>(input.rehearsal),
     rehearsalNotes: list(input.rehearsalNotes).filter((n): n is string => str(n, 2000)),
   };
-  return importDeviceGame(q, db, slug, ownerId);
+  const g = await importDeviceGame(q, db, slug, ownerId);
+  if (demo) await q.query('update games set demo = true where id = $1', [g.id]);
+  return g;
 }

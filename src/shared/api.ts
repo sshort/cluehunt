@@ -77,6 +77,7 @@ export interface ServerGame {
   version: number | null;
   publishedAt: string | null;
   savedAt: string | null;
+  demo?: boolean;
 }
 
 export interface GameState {
@@ -88,7 +89,7 @@ export interface GameState {
 }
 
 export interface OrgSync {
-  game: { slug: string; title: string; role: Role };
+  game: { slug: string; title: string; role: Role; demo?: boolean };
   savedAt: string;
   draft?: Hunt;
   versions: { version: number; publishedAt: string }[];
@@ -99,6 +100,8 @@ export interface OrgSync {
   players: Player[];
   events: HuntEvent[];
   testEventIds: string[];
+  /** Goes up each time the owner clears the live session. */
+  liveEpoch?: number;
   cursor: number;
   more: boolean;
 }
@@ -143,5 +146,7 @@ export const api = {
   putTeams: (slug: string, teams: Team[]) => call<{ ok: true }>('PUT', `${org(slug)}/teams`, { teams }),
   orgEvents: (slug: string, events: HuntEvent[]) => call<{ stored: number }>('POST', `${org(slug)}/events`, { events }),
   clearTest: (slug: string) => call<{ ok: true }>('POST', `${org(slug)}/clear-test`, {}),
-  importGame: (slug: string, game: DB) => call<{ id: string; slug: string; title: string }>('POST', '/organiser/import', { slug, game }, undefined, 60_000),
+  resetLive: (slug: string) => call<{ ok: true; teams: number }>('POST', `${org(slug)}/reset-live`, {}),
+  importGame: (slug: string, game: DB, demo = false) => call<{ id: string; slug: string; title: string }>('POST', '/organiser/import', { slug, game, demo }, undefined, 60_000),
+  copyAsDemo: (slug: string, newSlug: string) => call<{ slug: string; title: string }>('POST', `${org(slug)}/copy-as-demo`, { slug: newSlug }),
 };
