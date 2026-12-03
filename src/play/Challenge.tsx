@@ -338,8 +338,14 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
   const [solved, setSolved] = useState(false);
   const [note, setNote] = useState('');
   const [tilt, setTilt] = useState<TiltState>('off');
+  const [slide, setSlide] = useState<{ dir: MarbleDir; path: number[] } | null>(null);
+  const [roll, setRoll] = useState(0); // 0..1 through the current slide
   const sent = useRef(false);
   const moveRef = useRef<(dir: MarbleDir) => void>(() => {});
+  const movesRef = useRef(moves);
+  movesRef.current = moves;
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   const route = useMemo(() => {
     let pos = board.start;
@@ -354,23 +360,46 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
   }, [board, moves]);
 
   const move = (dir: MarbleDir) => {
-    if (disabled || solved) return;
+    if (disabled || solved || slide) return;
     const path = C.marbleSlide(board, route.pos, dir);
     if (!path.length) {
       setNote('Blocked — try another way.');
       return;
     }
-    const next = [...moves, dir];
-    const end = path[path.length - 1];
-    setMoves(next);
     setNote('');
-    if (end === board.goal && !sent.current) {
-      sent.current = true;
-      setSolved(true);
-      onDone({ kind: 'marble', moves: next });
-    }
+    setSlide({ dir, path });
+    setRoll(0);
   };
   moveRef.current = move;
+
+  // Roll through one cell at a time, then commit the move. The proof is still
+  // the direction list; the engine never sees the animation.
+  useEffect(() => {
+    if (!slide) return;
+    const started = performance.now();
+    const duration = Math.max(150, slide.path.length * 70);
+    let raf = 0;
+    const step = (now: number) => {
+      const raw = Math.min(1, (now - started) / duration);
+      setRoll(1 - Math.pow(1 - raw, 2)); // ease out, like a rolling marble
+      if (raw < 1) {
+        raf = requestAnimationFrame(step);
+        return;
+      }
+      const end = slide.path[slide.path.length - 1];
+      const next = [...movesRef.current, slide.dir];
+      setMoves(next);
+      setSlide(null);
+      setRoll(0);
+      if (end === board.goal && !sent.current) {
+        sent.current = true;
+        setSolved(true);
+        onDoneRef.current({ kind: 'marble', moves: next });
+      }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [slide, board.goal]);
 
   // Arrow keys work without tapping the board first, but never steal keys from
   // a form field (the Builder playground has several).
@@ -448,49 +477,86 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
     setMoves([]);
     setSolved(false);
     setNote('');
+    setSlide(null);
+    setRoll(0);
     sent.current = false;
   };
 
   const n = board.n;
+  const busy = disabled || solved || !!slide;
   const trailSet = new Set(route.trail.slice(0, -1));
+  // Where the ball is drawn: the settled position, or a fraction between two
+  // cells while the current slide plays.
+  let ballRow = Math.floor(route.pos / n);
+  let ballCol = route.pos % n;
+  if (slide) {
+    const p = roll * slide.path.length;
+    const i = Math.min(slide.path.length - 1, Math.floor(p));
+    const frac = Math.min(1, p - i);
+    const from = i === 0 ? route.pos : slide.path[i - 1];
+    const to = slide.path[i];
+    const fromRow = Math.floor(from / n);
+    const fromCol = from % n;
+    const toRow = Math.floor(to / n);
+    const toCol = to % n;
+    ballRow = fromRow + (toRow - fromRow) * frac;
+    ballCol = fromCol + (toCol - fromCol) * frac;
+    slide.path.slice(0, Math.floor(p)).forEach((cell) => trailSet.add(cell));
+  }
   return (
     <div className="col" style={{ gap: 10 }}>
       <div
         role="group"
         aria-label="Marble run board"
-        style={{ display: 'grid', gridTemplateColumns: `repeat(${n}, minmax(0,1fr))`, gap: 4, background: 'var(--ink)', borderRadius: 14, padding: 10, aspectRatio: '1', touchAction: 'none' }}
+        style={{ position: 'relative', background: 'var(--ink)', borderRadius: 14, padding: 10, aspectRatio: '1', touchAction: 'none' }}
       >
-        {board.open.map((open, cell) => {
-          const isGoal = cell === board.goal;
-          const isStart = cell === board.start;
-          const hasMarble = cell === route.pos;
-          const onTrail = trailSet.has(cell) && !hasMarble;
-          const row = Math.floor(cell / n);
-          const col = cell % n;
-          return (
-            <div
-              key={cell}
-              aria-hidden
-              style={{
-                position: 'relative',
-                borderRadius: 6,
-                overflow: 'hidden',
-                background: open ? 'linear-gradient(135deg, #F1EBDD 0%, #E2DAC7 100%)' : '#27332D',
-                boxShadow: open ? 'inset 0 0 0 1px rgba(181,131,42,.22)' : 'inset 0 0 0 1px #1A241F',
-              }}
-            >
-              {open && <span style={{ position: 'absolute', left: `${10 + ((row + col) % 3) * 12}%`, top: '42%', width: '60%', height: 3, background: 'rgba(47,107,79,.18)', borderRadius: 2, transform: 'rotate(-18deg)' }} />}
-              {isGoal && <span style={{ position: 'absolute', inset: '28%', borderRadius: '50%', border: '3px solid var(--brass-dark)', boxShadow: '0 0 0 3px rgba(227,184,97,.28)' }} />}
-              {isStart && !hasMarble && <span style={{ position: 'absolute', inset: '40%', borderRadius: '50%', background: 'rgba(47,107,79,.35)' }} />}
-              {onTrail && <span style={{ position: 'absolute', inset: '41%', borderRadius: '50%', background: 'rgba(47,107,79,.45)' }} />}
-              {hasMarble && <span style={{ position: 'absolute', inset: '16%', borderRadius: '50%', background: 'radial-gradient(circle at 34% 28%, #FFF8E8, #E3B861 45%, #8C5C12 100%)', boxShadow: '0 2px 5px rgba(0,0,0,.45), inset -2px -3px 6px rgba(0,0,0,.25)' }} />}
-            </div>
-          );
-        })}
+        <div style={{ position: 'relative', display: 'grid', width: '100%', height: '100%', gridTemplateColumns: `repeat(${n}, minmax(0,1fr))`, gridTemplateRows: `repeat(${n}, minmax(0,1fr))` }}>
+          {board.open.map((open, cell) => {
+            const isGoal = cell === board.goal;
+            const isStart = cell === board.start;
+            const onTrail = trailSet.has(cell);
+            const row = Math.floor(cell / n);
+            const col = cell % n;
+            return (
+              <div
+                key={cell}
+                aria-hidden
+                style={{
+                  position: 'relative',
+                  margin: 2,
+                  borderRadius: 6,
+                  overflow: 'hidden',
+                  background: open ? 'linear-gradient(135deg, #F1EBDD 0%, #E2DAC7 100%)' : '#27332D',
+                  boxShadow: open ? 'inset 0 0 0 1px rgba(181,131,42,.22)' : 'inset 0 0 0 1px #1A241F',
+                }}
+              >
+                {open && <span style={{ position: 'absolute', left: `${10 + ((row + col) % 3) * 12}%`, top: '42%', width: '60%', height: 3, background: 'rgba(47,107,79,.18)', borderRadius: 2, transform: 'rotate(-18deg)' }} />}
+                {isGoal && <span style={{ position: 'absolute', inset: '28%', borderRadius: '50%', border: '3px solid var(--brass-dark)', boxShadow: '0 0 0 3px rgba(227,184,97,.28)' }} />}
+                {isStart && <span style={{ position: 'absolute', inset: '40%', borderRadius: '50%', background: 'rgba(47,107,79,.35)' }} />}
+                {onTrail && <span style={{ position: 'absolute', inset: '41%', borderRadius: '50%', background: 'rgba(47,107,79,.45)' }} />}
+              </div>
+            );
+          })}
+          <span
+            aria-hidden
+            data-marble
+            style={{
+              position: 'absolute',
+              left: `${(ballCol / n) * 100}%`,
+              top: `${(ballRow / n) * 100}%`,
+              width: `${100 / n}%`,
+              height: `${100 / n}%`,
+              pointerEvents: 'none',
+              zIndex: 2,
+            }}
+          >
+            <span style={{ position: 'absolute', inset: '10%', borderRadius: '50%', background: 'radial-gradient(circle at 34% 28%, #FFF8E8, #E3B861 45%, #8C5C12 100%)', boxShadow: '0 3px 7px rgba(0,0,0,.5), inset -2px -3px 6px rgba(0,0,0,.25)' }} />
+          </span>
+        </div>
       </div>
       <div className="spread wrap">
         <span className="small muted" role="status">
-          {solved ? 'You reached the ring!' : note || `Roll the marble to the gold ring · ${moves.length} ${moves.length === 1 ? 'move' : 'moves'}`}
+          {solved ? 'You reached the ring!' : slide ? 'Rolling…' : note || `Roll the marble to the gold ring · ${moves.length} ${moves.length === 1 ? 'move' : 'moves'}`}
         </span>
         <span className="row wrap">
           {canTilt && tilt !== 'on' && (
@@ -499,20 +565,20 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
             </button>
           )}
           {canTilt && tilt === 'on' && <span className="tag green" style={{ textTransform: 'none', letterSpacing: 0 }}>Tilt on</span>}
-          <button className="mini" disabled={disabled || (!moves.length && !solved)} onClick={reset}>Reset</button>
+          <button className="mini" disabled={disabled || (!moves.length && !solved && !slide)} onClick={reset}>Reset</button>
         </span>
       </div>
       {canTilt && tilt === 'denied' && <span className="small muted">Motion permission was blocked. Use the arrows instead; the puzzle is the same.</span>}
       {canTilt && tilt === 'unsupported' && <span className="small muted">This device has no motion sensor. Use the arrows instead; the puzzle is the same.</span>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 6, maxWidth: 220, margin: '0 auto' }}>
         <span />
-        <button className="mini" aria-label="Roll up" disabled={disabled || solved} onClick={() => move('up')} style={{ height: 46, fontSize: 18 }}>↑</button>
+        <button className="mini" aria-label="Roll up" disabled={busy} onClick={() => move('up')} style={{ height: 46, fontSize: 18 }}>↑</button>
         <span />
-        <button className="mini" aria-label="Roll left" disabled={disabled || solved} onClick={() => move('left')} style={{ height: 46, fontSize: 18 }}>←</button>
+        <button className="mini" aria-label="Roll left" disabled={busy} onClick={() => move('left')} style={{ height: 46, fontSize: 18 }}>←</button>
         <span className="small muted" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>roll</span>
-        <button className="mini" aria-label="Roll right" disabled={disabled || solved} onClick={() => move('right')} style={{ height: 46, fontSize: 18 }}>→</button>
+        <button className="mini" aria-label="Roll right" disabled={busy} onClick={() => move('right')} style={{ height: 46, fontSize: 18 }}>→</button>
         <span />
-        <button className="mini" aria-label="Roll down" disabled={disabled || solved} onClick={() => move('down')} style={{ height: 46, fontSize: 18 }}>↓</button>
+        <button className="mini" aria-label="Roll down" disabled={busy} onClick={() => move('down')} style={{ height: 46, fontSize: 18 }}>↓</button>
         <span />
       </div>
       <span className="small muted" style={{ textAlign: 'center' }}>
