@@ -175,6 +175,18 @@ describe('organiser password self-service', () => {
     }
   });
 
+  it('keeps recent reset links valid until one resets the password', async () => {
+    await addOrganiser(db, 'multi-reset@example.com', 'Reset Tester', PW);
+    const before = sent.length;
+    expect((await call('POST', '/auth/forgot-password', { body: { email: 'multi-reset@example.com' } })).status).toBe(200);
+    expect((await call('POST', '/auth/forgot-password', { body: { email: 'multi-reset@example.com' } })).status).toBe(200);
+    const first = new URL(sent[before].link).searchParams.get('token')!;
+    const second = new URL(sent[before + 1].link).searchParams.get('token')!;
+    expect((await call('POST', '/auth/reset-password', { body: { token: first, password: 'replacement password' } })).status).toBe(200);
+    expect((await call('POST', '/auth/reset-password', { body: { token: second, password: 'another replacement password' } })).status).toBe(400);
+    expect((await call('POST', '/auth/login', { body: { email: 'multi-reset@example.com', password: 'replacement password' } })).status).toBe(200);
+  });
+
   it('changes the password and rotates sessions', async () => {
     const oldSession = await login('testing@example.com', 'easy');
     expect((await call('POST', '/auth/change-password', { cookie: oldSession, body: { currentPassword: 'wrong', newPassword: 'longer replacement password' } })).status).toBe(401);
