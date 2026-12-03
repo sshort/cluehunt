@@ -710,7 +710,20 @@ testing and accessible fallbacks. Add them once the pure puzzles are proven. Mar
 the first of that sensor group, with a touch fallback so it still works when motion is
 unavailable.
 
-### Sensor wave: Marble run (BUILT)
+### Sensor wave: Marble run (BUILT, needs review)
+
+**Open: review the Marble run** before calling it done (requested 2026-12-03). Built in PRs
+#19–#21, but not yet reviewed as a whole. Cover:
+- Play on real phones (iPhone and Android): tilt granted, denied, no sensor, and arrows or
+  keyboard only. The board must be the same and solvable on every path.
+- Feel: roll speed settings, tilt thresholds and the return-to-level latch, and whether the
+  **Lock rotation** / fullscreen flow is clear or gets in the way.
+- Difficulty: board sizes 4–7, how often the guaranteed fallback route is used, and whether
+  four moves is the right minimum.
+- Builder: the stop editor and Mini-games settings, and the solution text for the host.
+- Code: `src/play/Challenge.tsx` `Marble` (animation, sensor and fullscreen cleanup) and the
+  `marble*` helpers in `src/shared/challenges.ts`.
+Record findings and fixes here; drop "needs review" once it passes.
 
 | Puzzle | Why next | Model additions | Proof |
 |---|---|---|---|
@@ -870,7 +883,7 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
 
 ### New Mini Games
 
-Status: **Marble run, Cipher wheel (Caesar) and Safe dial built; other first-wave ideas
+Status: **Marble run (needs review), Cipher wheel (Caesar) and Safe dial built; other first-wave ideas
 planned** (see Phase 9). Marble run is the first sensor-wave puzzle and is playable now, with
 tilt where available and arrow/keyboard fallbacks. Rhythm knock and Scratch card remain planned. The
 remaining ideas below stay backlog until those are live and tested on real phones.
