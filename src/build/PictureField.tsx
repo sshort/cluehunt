@@ -7,7 +7,7 @@ export function PictureField({ label, value, onChange, maxSide = 1600, placehold
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const shown = value && !value.startsWith('builtin:') ? value : '';
+  const shown = value && /^(https:|data:image\/|\/api\/media\/)/.test(value) ? value : '';
   const pick = async (f: File | undefined) => {
     if (!f) return;
     setBusy(true);

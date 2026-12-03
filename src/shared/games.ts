@@ -10,7 +10,7 @@ export type NewGameFrom = 'blank' | 'copy' | 'sample';
 
 export function newStop(fields: Partial<Stop> & Pick<Stop, 'code'>): Stop {
   return {
-    id: rid('stop'), name: '[New stop]', location: '[Location]', zone: 'Main Hall', type: 'QR', clue: '[CLUE TEXT for this stop]',
+    id: rid('stop'), name: '[New stop]', location: '[Location]', zone: '', type: 'QR', clue: '[CLUE TEXT for this stop]',
     hints: ['[HINT 1]', '[HINT 2]', '[HINT 3]'], findMe: '[Short description of the exact spot]', backupSpot: '', estMin: 6,
     hotCold: { enabled: false, unlockMin: 4, radiusM: 30 }, map: { x: 50, y: 35 }, notes: [],
     ...fields,
@@ -53,7 +53,7 @@ export function setupFor(hunt: Hunt): SetupItem[] {
     code: s.type === 'Lockbox' ? 'Combination: digits in stop order' : s.code,
     stopId: s.id,
     spot: s.findMe,
-    route: s.zone,
+    route: s.zone || 'Main route',
     status: 'Not placed',
   }));
 }

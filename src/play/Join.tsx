@@ -170,7 +170,7 @@ export function Join() {
           {f.teams && mode === 'team' && (
             <>
               <label className="lbl" style={{ color: 'var(--ink)' }}>Team code
-                <input className="fld" placeholder="ROSE-42" value={teamCode} onChange={(e) => setTeamCode(e.target.value.toUpperCase())} style={{ letterSpacing: '.08em', fontWeight: 400 }} />
+                <input className="fld" placeholder="e.g. ABCD-1234" value={teamCode} onChange={(e) => setTeamCode(e.target.value.toUpperCase())} style={{ letterSpacing: '.08em', fontWeight: 400 }} />
               </label>
               <div className="small muted" style={{ marginTop: -4 }}>Teammates share progress and digits. Your code is on your table card.</div>
             </>

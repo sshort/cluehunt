@@ -54,6 +54,13 @@ working order.
   stored in Postgres (`media`), served immutable from `/api/media/:id`, precached by phones.
 - [ ] Print studio (Phase 8).
 
+**Venue as data** (from `cluehunt_todo.txt`: the code mustn't know about any venue)
+- [x] Stop zones are free text per hunt (suggested from the hunt's other stops), not a fixed
+  list; new stops take the previous stop's zone. The drawn Sedgeford plan moved from the map
+  component into the sample hunt's data (an SVG picture in `sitePlan`); games with no plan
+  show a blank grid. Placeholders no longer use the sample's codes. The bundled sample
+  itself (`seed.ts`) is data and stays.
+
 **Games Master**
 - [x] Never show a device copy as if it were the live game (2026-12-03, found when a phone's
   join didn't appear: the console was the laptop's own sample, which looks identical).

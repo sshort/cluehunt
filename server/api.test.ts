@@ -622,4 +622,13 @@ describe('hunt validation', () => {
     expect(warnings).toEqual([]);
     expect(hunt).toEqual(h);
   });
+
+  it('keeps venues as data: any zone names, a drawn plan, no built-in venue', () => {
+    const h = seedHunt(0);
+    expect(h.sitePlan).toMatch(/^data:image\/svg\+xml,/);
+    h.stops[0].zone = 'Upstairs landing';
+    expect(cleanHunt(h).hunt.stops[0].zone).toBe('Upstairs landing');
+    expect(cleanHunt({ ...h, sitePlan: 'builtin:sedgeford' }).hunt.sitePlan).toBeUndefined();
+    expect(cleanHunt({ ...h, sitePlan: 'data:image/svg+xml,<svg onload="x()">' }).hunt.sitePlan).toBeUndefined();
+  });
 });

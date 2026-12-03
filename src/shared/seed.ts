@@ -148,13 +148,18 @@ function seedPhases(now: number): Phase[] {
   ];
 }
 
+/** The sample venue's site plan: a drawn sketch, as a picture (pins sit on its 100 × 70 grid). */
+export const SAMPLE_SITE_PLAN = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 70"><rect width="100" height="70" fill="#EEF1EC"/><g font-family="Inter,sans-serif" font-size="2.4" fill="#3E4842"><path d="M66 30 Q80 26 97 34 L97 68 L60 68 Q58 50 66 30z" fill="#E1EAD9" /><ellipse cx="85" cy="54" rx="11" ry="7" fill="#CFE0E6" stroke="#B5CDD6" stroke-width=".4" /><text x="79" y="64.5">Private lake</text><text x="70" y="33">Parkland</text><rect x="4" y="9" width="20" height="27" rx="1.5" fill="#DDE5DF" /><text x="5.5" y="12.5">West Wing</text><rect x="26" y="9" width="36" height="28" rx="1.5" fill="#DDE5DF" /><text x="27.5" y="12.5">Main Hall</text><rect x="53" y="36" width="10" height="8" rx="1" fill="#E6EEE7" stroke="#C9D6CC" stroke-width=".4" /><rect x="4" y="42" width="16" height="12" rx="1" fill="#D9E3E6" /><text x="5.5" y="45.5">Pool house</text><rect x="24" y="41" width="20" height="13" rx="1" fill="#EDE6D6" /><text x="25.5" y="44.5">Courtyard</text><circle cx="50" cy="58" r="4.5" fill="none" stroke="#B9895A" stroke-width=".6" stroke-dasharray="1 1" /><path d="M20 48 H24 M44 50 Q60 52 74 52" stroke="#C9C2B2" stroke-width=".8" fill="none" stroke-dasharray="1.5 1" /></g></svg>',
+)}`;
+
 export function seedHunt(now = Date.now()): Hunt {
   return {
     title: 'The Sedgeford Hunt',
     couple: '[COUPLE NAMES]',
     date: '[DATE]',
     venue: 'Sedgeford Hall Estate',
-    sitePlan: 'builtin:sedgeford', // the drawn stand-in (components/SiteMap.tsx)
+    sitePlan: SAMPLE_SITE_PLAN,
     starterKey: 'LOVE',
     windowStart: '18:30',
     windowEnd: '20:00',
