@@ -6,6 +6,7 @@ import { tagPath } from '../shared/slug';
 import { liveHunt, publish, update, useDB, useOpenGame } from '../shared/store';
 import type { SetupItem, SetupStatus, Stop } from '../shared/types';
 import { BuildHeader } from './Builder';
+import { useOrgLinks } from '../play/GameRoutes';
 
 export const STATUS_LOOK: Record<SetupStatus, [string, string]> = {
   Verified: ['#E4EFE8', '#1F4A36'],
@@ -15,6 +16,7 @@ export const STATUS_LOOK: Record<SetupStatus, [string, string]> = {
 };
 
 export function SetupPlan() {
+  const O = useOrgLinks();
   const db = useDB();
   const game = useOpenGame();
   const hunt = liveHunt(db);
@@ -92,7 +94,7 @@ export function SetupPlan() {
             <span style={{ fontSize: 14, color: 'var(--body)', lineHeight: 1.45 }}>
               These weren’t set on the route walk, so the meter has no real target yet:{' '}
               {gpsMissing.map((i, k) => (
-                <span key={i.id}>{k > 0 && ', '}<Link to={`/build/walk?stop=${i.stopId}`}>{stopName(i.stopId)}</Link></span>
+                <span key={i.id}>{k > 0 && ', '}<Link to={`${O.build('walk')}?stop=${i.stopId}`}>{stopName(i.stopId)}</Link></span>
               ))}
               . Walk the route now, or crew will be asked to set them in the walkthrough on the day.
             </span>

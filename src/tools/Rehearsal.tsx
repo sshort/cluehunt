@@ -9,6 +9,7 @@ import { haversineM, sampleGps } from '../shared/hotcold';
 import { liveHunt, update, useDB } from '../shared/store';
 import type { RehearsalCheck } from '../shared/types';
 import { Phone } from '../play/PlayShell';
+import { useOrgLinks } from '../play/GameRoutes';
 
 const LOOK: Record<RehearsalCheck['status'], { mark: string; bg: string; fg: string; bd: string; nc: string }> = {
   pass: { mark: '✓', bg: '#2F6B4F', fg: '#fff', bd: '#2F6B4F', nc: '#5B6660' },
@@ -26,6 +27,7 @@ function device() {
 }
 
 export function Rehearsal() {
+  const O = useOrgLinks();
   const db = useDB();
   const hunt = liveHunt(db);
   const [scanning, setScanning] = useState(false);
@@ -88,7 +90,7 @@ export function Rehearsal() {
     <Phone banner={<div className="mode-banner" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>TEST MODE · TECH REHEARSAL</div>}>
       <div className="phone-body" style={{ paddingTop: 16, gap: 12 }}>
         <div className="col" style={{ gap: 4 }}>
-          <div className="spread"><h1 className="display" style={{ fontSize: 24 }}>Walk-through checklist</h1><Link to="/build/playtest" className="small">Exit</Link></div>
+          <div className="spread"><h1 className="display" style={{ fontSize: 24 }}>Walk-through checklist</h1><Link to={O.build('playtest')} className="small">Exit</Link></div>
           <span className="muted" style={{ fontSize: 13 }}>Testing on {device()} · {E.fmtClock(Date.now())}</span>
         </div>
         <div className="col" style={{ gap: 6 }}>

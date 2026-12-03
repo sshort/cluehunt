@@ -6,8 +6,10 @@ import * as E from '../shared/engine';
 import { haversineM, sampleGps } from '../shared/hotcold';
 import { setStopGps, useDB } from '../shared/store';
 import { Phone } from '../play/PlayShell';
+import { useOrgLinks } from '../play/GameRoutes';
 
 export function RouteWalk() {
+  const O = useOrgLinks();
   const db = useDB();
   const hunt = db.draft;
   const [params, setParams] = useSearchParams();
@@ -18,7 +20,7 @@ export function RouteWalk() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  if (!stop) return <Phone><div className="phone-body">No stops yet. <Link to="/build">Back to the Builder</Link></div></Phone>;
+  if (!stop) return <Phone><div className="phone-body">No stops yet. <Link to={O.build()}>Back to the Builder</Link></div></Phone>;
 
   const g = E.stopGps(stop);
   const planned = E.plannedGps(stop);
@@ -93,7 +95,7 @@ export function RouteWalk() {
         <button className="btn outline" style={{ height: 50, borderRadius: 12 }} disabled={idx === 0} onClick={() => go(idx - 1)}>Previous</button>
         {idx < hunt.stops.length - 1
           ? <button className="btn" style={{ height: 50, borderRadius: 12 }} onClick={() => go(idx + 1)}>{planned || !stop.hotCold.enabled ? 'Next stop' : 'Skip for now'}</button>
-          : <Link to="/build/map" className="btn" style={{ height: 50, borderRadius: 12 }}>Done</Link>}
+          : <Link to={O.build('map')} className="btn" style={{ height: 50, borderRadius: 12 }}>Done</Link>}
       </div>
     </Phone>
   );

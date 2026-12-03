@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeCode } from './engine';
-import { cleanSlugInput, joinPath, parseGameLink, playPath, SAMPLE_SLUG, slugError, slugify, tagPath, uniqueSlug } from './slug';
+import { buildPath, cleanSlugInput, gmPath, joinPath, parseGameLink, playPath, SAMPLE_SLUG, slugError, slugify, tagPath, uniqueSlug } from './slug';
 
 describe('slugify', () => {
   it('drops a leading article and a trailing "hunt"', () => {
@@ -58,5 +58,14 @@ describe('game links', () => {
   it('a game tag URL still scans as its stop code', () => {
     expect(normalizeCode('https://hunt.example/g/sedgeford/t/KIT-01')).toBe('KIT01');
     expect(normalizeCode('https://hunt.example/t/KIT-01')).toBe('KIT01');
+  });
+
+  it('organiser pages name their game, and page names are not game links', () => {
+    expect(buildPath('garden-party')).toBe('/build/garden-party');
+    expect(buildPath('garden-party', 'teams')).toBe('/build/garden-party/teams');
+    expect(gmPath('garden-party', 'dry-run')).toBe('/gm/garden-party/dry-run');
+    for (const page of ['games', 'teams', 'playtest', 'setup', 'walk', 'dry-run', 'stops']) expect(slugError(page)).toMatch(/Builder page/);
+    expect(uniqueSlug(slugify('Teams'), [])).toBe('teams-2');
+    expect(slugError('garden-party')).toBeNull();
   });
 });

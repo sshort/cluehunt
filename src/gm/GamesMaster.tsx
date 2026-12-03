@@ -8,8 +8,10 @@ import { MessageDialog, QuickPicks } from './MessageDialog';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
 import { allTeamStates, AUDIT_KINDS, eventText, gm, simulateBotStep, useDB, useNow, useOpenGame } from '../shared/store';
+import { useOrgLinks } from '../play/GameRoutes';
 
 export function GamesMaster() {
+  const O = useOrgLinks();
   const db = useDB();
   const game = useOpenGame();
   const now = useNow(1000);
@@ -78,7 +80,7 @@ export function GamesMaster() {
           <label className="row small" style={{ color: '#C9D0CB', marginRight: 6 }}><input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} />Simulate sample teams</label>
           <InstallButton className="ghost dark" />
           <button className="ghost dark" onClick={() => setJoinQr(true)}>Join QR</button>
-          <Link to="/gm/dry-run" className="ghost dark">Test mode</Link>
+          <Link to={O.gm('dry-run')} className="ghost dark">Test mode</Link>
           {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} title={states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
           {!session.ended && <button className="ghost dark" onClick={() => (session.paused ? gm.resume() : gm.pause())}>{session.paused ? 'Resume all' : 'Pause all'}</button>}
           {!session.ended ? (
@@ -146,7 +148,7 @@ export function GamesMaster() {
           <aside className="side">
             {(hunt.phases?.length ?? 0) > 0 && (
               <section className="card">
-                <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Phases</h2><Link to="/build/phases" className="small" style={{ fontWeight: 600 }}>Edit times</Link></div>
+                <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Phases</h2><Link to={O.build('phases')} className="small" style={{ fontWeight: 600 }}>Edit times</Link></div>
                 {hunt.phases!.map((p) => {
                   const waiting = states.filter((st) => st.started && !st.finished && st.stop?.phaseId === p.id && E.phaseState(p, now) !== 'open').length;
                   return (
@@ -160,7 +162,7 @@ export function GamesMaster() {
               </section>
             )}
             <section className="card">
-              <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2><Link to="/build/map" className="small" style={{ fontWeight: 600 }}>Edit pins</Link></div>
+              <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2><Link to={O.build('map')} className="small" style={{ fontWeight: 600 }}>Edit pins</Link></div>
               <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={230} />
               <div className="row small" style={{ gap: 14, color: 'var(--body)' }}><span>● Stop</span><span style={{ color: 'var(--green)' }}>● Team on track</span><span style={{ color: 'var(--error)' }}>● Team flagged</span></div>
             </section>

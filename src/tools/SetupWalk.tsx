@@ -9,6 +9,7 @@ import { sampleGps } from '../shared/hotcold';
 import { liveHunt, setStopGps, update, useDB, useOpenGame } from '../shared/store';
 import type { SetupItem } from '../shared/types';
 import { Phone } from '../play/PlayShell';
+import { useOrgLinks } from '../play/GameRoutes';
 
 async function compress(file: File, maxPx = 640): Promise<string> {
   const bmp = await createImageBitmap(file);
@@ -21,6 +22,7 @@ async function compress(file: File, maxPx = 640): Promise<string> {
 }
 
 export function SetupWalk() {
+  const O = useOrgLinks();
   const db = useDB();
   const game = useOpenGame();
   const hunt = liveHunt(db);
@@ -38,7 +40,7 @@ export function SetupWalk() {
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
-  if (!item) return <Phone><div className="phone-body">No items on this route. <Link to="/build/setup">Back</Link></div></Phone>;
+  if (!item) return <Phone><div className="phone-body">No items on this route. <Link to={O.build('setup')}>Back</Link></div></Phone>;
 
   const stop = hunt.stops.find((s) => s.id === item.stopId);
   const scannable = !!stop && E.normalizeCode(item.code) === E.normalizeCode(stop.code);

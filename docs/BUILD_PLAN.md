@@ -45,12 +45,12 @@ working order.
   the server as `ping` events).
 
 **Builder**
-- [ ] `/build/<slug>` URLs, and create a game straight on the server (Phase 3 leftovers).
+- [x] `/build/<slug>` and `/gm/<slug>` URLs (old links redirect; page names can't be slugs),
+  and **New game → On the hunt server** (Phase 3 leftovers).
 - [ ] Crew-only view (setup screens only) for the crew role.
 - [ ] Media upload for site plan and jigsaw pictures (Phase 3), then the print studio (Phase 8).
 
 **Games Master**
-- [ ] `/gm/<slug>` URLs.
 - [ ] Realtime push (SSE) instead of 4–5 s polling (Phase 5).
 - [ ] Phase status with teams waiting; test sessions and the dry-run report from server data.
 
@@ -502,9 +502,8 @@ Still to do in Phase 3:
 - **Media upload** (site plan, jigsaw pictures, print files): pictures still travel inside the
   hunt as data URLs.
 - Crew-only screens (the crew role still sees the whole Builder, read-only for the hunt).
-- `/build/<slug>` and `/gm/<slug>` URLs (today the device's open game, as before).
-- New games are created on the device and then moved; creating straight on the server would
-  save a step.
+- ~~`/build/<slug>` and `/gm/<slug>` URLs~~ done 2026-12-03.
+- ~~Creating straight on the server~~ done 2026-12-03 (New game → On the hunt server).
 
 ---
 
