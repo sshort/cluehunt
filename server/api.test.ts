@@ -420,6 +420,32 @@ describe('play', () => {
     expect((await app.request('/api/media/..%2Fetc%2Fpasswd')).status).toBe(404);
   });
 
+  it('streams a change notice to organiser devices when a phone writes', async () => {
+    const gm = await login('gm@example.com');
+    const ac = new AbortController();
+    const res = await app.request('/api/organiser/games/sedgeford/stream', { headers: { cookie: gm }, signal: ac.signal });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    expect(res.headers.get('cache-control')).not.toBe('no-store');
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let got = '';
+    const until = async (word: string) => {
+      const stop = Date.now() + 3000;
+      while (!got.includes(word) && Date.now() < stop) got += dec.decode((await reader.read()).value ?? new Uint8Array());
+      return got.includes(word);
+    };
+    expect(await until('event: hello')).toBe(true);
+    expect(got).not.toContain('event: change');
+    // A phone joins: the console hears about it.
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'Streamer', mode: 'solo', starterKey: 'LOVE' } })).status).toBe(201);
+    expect(await until('event: change')).toBe(true);
+    ac.abort();
+    await reader.cancel().catch(() => {});
+    // Signed out, or not a member: no stream.
+    expect((await call('GET', '/organiser/games/sedgeford/stream')).status).toBe(401);
+  });
+
   it('a phone may only record its own team’s player events', async () => {
     const me = (await call('POST', '/play/sedgeford/join', { body: { name: 'Eve', mode: 'solo', starterKey: 'LOVE' } })).json;
     const base = { t: Date.now(), session: 'live', teamId: me.team.id, playerId: me.player.id };

@@ -173,6 +173,6 @@ The hints, which digits go where, the bartender password and the GPS targets are
 
 ## Not in this model yet
 
-- Live updates are polled every few seconds, not pushed (Phase 5).
+- Players' phones poll for updates every 4 s; only organiser devices (Games Master console, Builder) get changes pushed.
 - Print files (Phase 8), the WebAR platform (AR links are placeholders), the Phase 1 prelude (Map Tour / Google Form), and the wet-weather route from the clue sheet.
 - From the venue checklist in `Treasure_Hunt_Master.md`: a printable placement map for the venue coordinator, and an out-of-app lifeline (WhatsApp / SMS "HINT"). In the app, "Message the Games Master" covers help.

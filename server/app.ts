@@ -27,17 +27,24 @@
 //   PUT  /api/organiser/games/:slug/teams {teams}
 //   POST /api/organiser/games/:slug/events {events}
 //   POST /api/organiser/games/:slug/clear-test
+//   GET  /api/organiser/games/:slug/stream  server-sent events: `change` when the game changes (then sync)
 //   POST /api/organiser/import {slug, game}   move a device's game to the server
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
+import { streamSSE } from 'hono/streaming';
 import { HTTPException } from 'hono/http-exception';
 import * as A from './auth';
 import type { Db } from './db';
 import * as G from './games';
 import * as O from './organiser';
 import * as P from './play';
+import * as L from './live';
 import { sendPasswordResetEmail } from './mail';
+
+/** Keep-alive comment on a quiet stream, and how long a stream lasts before the device reconnects. */
+const STREAM_PING_MS = 25_000;
+const STREAM_MAX_MS = 15 * 60_000;
 
 export interface AppOptions {
   /** Public origin (https://hunt.shortcentral.com): cookies are Secure when it's HTTPS. */
@@ -103,6 +110,20 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     throw new G.ApiError(400, 'Send a JSON object.');
   };
   const text = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+  // A write that worked tells the game's organiser devices to sync now (L.changed).
+  // It runs after the route, so the write's transaction has committed.
+  const announce = async (c: Context, next: () => Promise<void>) => {
+    await next();
+    if (c.req.method === 'GET' || c.res.status >= 300) return;
+    const slug = c.req.param('slug');
+    if (!slug) return;
+    const r = (await db.query<{ id: string }>('select id from games where slug = $1', [slug]).catch(() => ({ rows: [] }))).rows[0];
+    if (r) L.changed(r.id);
+  };
+  app.use('/play/:slug/*', announce);
+  app.use('/organiser/games/:slug', announce);
+  app.use('/organiser/games/:slug/*', announce);
 
   /* ---------------- public ---------------- */
 
@@ -331,6 +352,53 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       return Number.isSafeInteger(v) && v > 0 ? v : 0;
     };
     return c.json(await O.orgSync(db, game, { after: n('after'), version: n('version'), savedAt: c.req.query('savedAt'), stateAt: c.req.query('stateAt') }));
+  });
+
+  // Change notices for this game, while the page is open. The device syncs on
+  // each one; it reconnects by itself (EventSource), so streams end after a
+  // while and the session is checked again.
+  app.get('/organiser/games/:slug/stream', async (c) => {
+    const game = await G.gameFor(db, c.req.param('slug'), me(c).id, O.ANY);
+    return streamSSE(c, async (stream) => {
+      let wake: () => void = () => {};
+      let pending = false;
+      const stop = L.listen(game.id, () => {
+        pending = true;
+        wake();
+      });
+      if (!stop) {
+        await stream.writeSSE({ event: 'busy', data: '', retry: 60_000 });
+        return;
+      }
+      stream.onAbort(() => {
+        stop();
+        wake();
+      });
+      const until = Date.now() + STREAM_MAX_MS;
+      try {
+        await stream.writeSSE({ event: 'hello', data: '', retry: 3000 });
+        while (!stream.aborted && Date.now() < until) {
+          // Wait for a change or the next keep-alive, whichever is first
+          // (unless one came in while the last notice was being written).
+          if (!pending) await new Promise<void>((res) => {
+            const t = setTimeout(res, STREAM_PING_MS);
+            wake = () => {
+              clearTimeout(t);
+              res();
+            };
+          });
+          if (stream.aborted) break;
+          if (pending) {
+            pending = false;
+            await stream.writeSSE({ event: 'change', data: '' });
+          } else {
+            await stream.write(': ping\n\n'); // keeps proxies from closing a quiet stream
+          }
+        }
+      } finally {
+        stop();
+      }
+    });
   });
 
   app.put('/organiser/games/:slug/state', async (c) => {

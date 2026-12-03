@@ -1,0 +1,569 @@
+# Cluehunt Builder: feature list for game builders
+
+This is everything you can use when you build a Cluehunt game, written for organisers, writers, hosts and crew.
+
+**Open the Builder:** https://hunt.shortcentral.com/build
+
+The Builder edits a **draft**. Players keep playing the last published version until you press **Publish**. You can try the sample game at https://hunt.shortcentral.com/g/sedgeford/join.
+
+---
+
+## At a glance
+
+| Area | What you can do |
+|---|---|
+| Game setup | Start blank, copy an existing game, or start from the Sedgeford sample |
+| Where a game lives | Keep it on one device, or on the hunt server so organisers share it |
+| Ways to find stops | QR codes, NFC tags, live staff, hidden caches and photo stops |
+| Link puzzles | Seven mini-games players solve before a stop opens |
+| Stop puzzles | Optional answers, plus an optional cryptex finale with digits |
+| Help | Three tiered hints per stop with point costs |
+| Competition | Team scoring, leaderboard, hot-or-cold GPS meter, waves |
+| Timing | Date- and time-based phases, including daily windows |
+| Live running | Games Master console with messages, announcements, pauses and overrides |
+| Venue | Upload a site plan, place pins, set GPS by walking the route |
+| Setup | Placement plan, kit list, crew routes, printable sheets, setup walkthrough |
+| Testing | Tabletop playtest, tech rehearsal checklist and dry-run reports |
+| Reuse | Import/export hunt files, export stops as CSV, copy a game |
+
+---
+
+## 1. Starting a new game
+
+**Builder → + New game**
+
+- **Name** — the game title.
+- **Link** — the game's own slug, e.g. `garden-party`, used in its join link `/g/garden-party/join` and in every player link, QR code and NFC tag. It can be changed until the game is published, then it is fixed.
+- **Start from**
+  - **Blank** — one ordinary stop and a finale, ready to fill in.
+  - **Copy of "…"** — copies the stops, settings, messages, team codes and kit list. It does not copy players, progress or published versions.
+  - **Sedgeford sample** — the full 12-stop demo hunt with sample teams and progress.
+- **Features** — tick the features this game uses. You can change them later in **Builder → Features**.
+- **Where**
+  - **On the hunt server** — every organiser's laptop and phone sees it; publish it for players.
+  - **Only this device** — good for trying ideas; you can **Move to server** later.
+
+At least one trigger must stay on: **QR codes**, **NFC tags**, **Live staff**, **Hidden caches** or **Photo stops**.
+
+### Games and game switching
+
+- Build and keep several games at once.
+- The **game switcher** in the Builder header moves between games.
+- A game can live in this browser, on the hunt server, or both.
+- **Builder → Games** lists every game you can open, with its link, role and whether it is published.
+- Signed-in organisers can **Move to server** a game made on one device.
+- Local games live in that browser's storage, so **Export** is the backup.
+
+### Organiser roles
+
+On a server game, each person can have a role:
+
+| Role | Can do |
+|---|---|
+| **Owner** | The whole Builder, plus managing the game |
+| **Editor** | The whole Builder |
+| **Games Master** | Read-only Builder, plus the live Games Master console |
+| **Crew** | Setup plan, Route walk, Setup walk and Rehearsal |
+
+### Publishing
+
+- The Builder header shows **Draft · saved … · live vN**, or **not published**.
+- **Publish** snapshots an immutable version.
+- Live play always uses the latest published version.
+- Stop, feature, phase, message, team and scoring changes reach players only after publishing.
+- Previous published versions stay listed under **Settings → Published versions**.
+
+---
+
+## 2. Building the trail: the Stops editor
+
+**Builder → Stops**
+
+Each stop is one place players go. The list groups stops by zone, numbers them, and marks the finale with a star.
+
+For every stop you can set:
+
+- **Stop name**
+- **Location** — where in the venue it is
+- **Type** — QR, NFC, QR + NFC, Live staff, Hidden cache, Lockbox or Photo
+- **Zone** — Main Hall, West Wing or Grounds
+- **Estimated minutes** — used for timing estimates and playtests
+- **Phase** — when the stop is active, if phases are on
+- **Clue shown to players**
+- **Instruction after finding** — optional, e.g. "Shine your UV torch on the napkin"
+- **Question and correct answer** — optional, if **Answers** is on
+- **Cryptex digit** — optional, if **Cryptex finale** is on
+- **"Find me" description** — the exact hiding spot
+- **Backup spot** — where to move it if needed
+- **Manual code** — the fallback code players can type
+- **Pin on the site plan**
+- **GPS location** — latitude and longitude, or set it by walking the route
+- **Hot or cold** — on/off, unlock delay and target circle, if the feature is on
+- **Playtest notes** — collected from playtesting
+
+You can:
+
+- **Add stop**, move stops up and down, and delete them.
+- Give a stop its own **link puzzle** (see section 4).
+- Put the finale at the end. With **Cryptex finale** on, the finale is a **Lockbox** stop and cannot be moved or deleted.
+
+---
+
+## 3. Five ways players find a stop
+
+Choose any combination in **Builder → Features → How players find stops**.
+
+### QR codes
+
+- Each stop gets a printable QR code that opens that stop's link.
+- The printed code appears beside the QR as a fallback.
+- Download a **print file** as SVG.
+- Three print colours: **Sage**, **Brass**, **Ink**.
+- Optional **monogram in the centre · 4 cm**.
+
+### NFC tags
+
+- Each stop gets a **Tag link** that can be written to an NFC tag.
+- **Copy link**, **Show write QR**, **Write tag now** (Android Chrome where Web NFC is available) and **Test link**.
+- Write tags with a free app such as NFC Tools.
+- Recommended tags: **NTAG213**; use on-metal tags on metal surfaces.
+- Works as a backup trigger on stops that use another type.
+
+### Live staff
+
+- A stop where players get the code or password from a briefed person, e.g. the bartender.
+- Put the password or instructions in the clue, instruction or hints; staff then hand over the stop card or code.
+
+### Hidden caches
+
+- A container holds the code players need.
+- The stop's manual code is what they type.
+
+### Photo stops
+
+- Players point the camera at the correct photo, e.g. one framed photo among several.
+- Upload the **Photo to find**.
+- Add up to **12 decoys**.
+- Set **How sure the match must be**: **Relaxed**, **Normal** or **Strict**.
+- **Try it with the camera** includes a live score meter and last match, so you can calibrate at the venue.
+- Recognising a decoy counts as a wrong guess.
+- The stop code always works as a fallback; put it on the back of the frame.
+
+**Manual code fallback:** every stop has a code, so players can always type it on the Scan screen. A game with QR and NFC off becomes a link-and-code game.
+
+---
+
+## 4. Link mini-games
+
+**Builder → Stops → the trigger tab → What the link opens**
+
+A stop's QR code or NFC tag can open straight to the clue, or to a puzzle players must solve first. Puzzles are generated from the stop's code, so every team gets the same puzzle for that stop, and the server checks the player's moves so the puzzle cannot be skipped.
+
+Seven mini-games are available:
+
+| Mini-game | What players do | Settings |
+|---|---|---|
+| **Hold button** | Press and hold a big on-screen button | Hold for 1–15 seconds |
+| **Switch puzzle** | Each switch flips itself and its neighbours; turn all lights on | 3–8 switches |
+| **Jigsaw** | Tap two tiles to swap them until the picture is whole | 2–5 tiles a side; upload a picture or use a generated one |
+| **Sequence game** | Watch the pads light up, then repeat the growing pattern | 2–8 rounds |
+| **Marble run** | Tilt the phone or use arrows to roll a marble to the gold ring | 4–7 squares a side; five speeds; tilt controls on/off |
+| **Cipher wheel** | Turn a letter wheel, decode a word, then type it | Hidden word up to 24 letters; shift 1–25; show the key on/off |
+| **Safe dial** | Turn a safe dial and set each number | 2–5 numbers from 0–39; clicks on/off |
+
+For each one you can edit the **Title** and **Instructions shown to players**, and preview it with **Try it**.
+
+**Mini-games playground: Builder → Mini-games**
+
+- Try every puzzle with the same widget players see.
+- Use a **Seed / stop code** to generate a repeatable puzzle.
+- **Show solution** reveals the proof and confirms whether the server check accepts it.
+- **Load settings from a stop…** and **Save these settings to a stop** move a puzzle between the playground and the game.
+- Saving changes the draft; publish to make it live.
+
+---
+
+## 5. Answers and the cryptex finale
+
+### Answers
+
+Turn on **Answers** to make players answer a question after finding a stop.
+
+- **Question**
+- **Correct answer**
+- **How to match it**
+  - **Exact, ignore capitals**
+  - **Any from a list (comma-separated)**
+  - **Number only**
+
+Wrong answers can cost points (set in **Hints & scoring**).
+
+### Cryptex finale
+
+Turn on **Cryptex finale** to make the last stop a combination lock.
+
+- Give stops a **Lockbox digit**. The digit is revealed when that stop is solved.
+- The combination is the digits **in stop order**.
+- The last stop becomes a **Lockbox** where players enter the combination.
+- The Lockbox itself does not give a digit.
+- The digital cryptex opens the prize message and, if enabled, the AR toast link.
+- If the last stop is not a Lockbox, the Builder warns you that the combination will still be asked there.
+- Turning the feature off removes digits and makes the last stop an ordinary stop.
+
+---
+
+## 6. Hints, scoring and leaderboard
+
+**Builder → Hints & scoring** (shown as **Scoring** when hints are off)
+
+### Hints
+
+- Every stop has exactly **three hints**.
+- Hints are shared by the team and revealed in order.
+- Set point costs for **Hint 1**, **Hint 2** and **Hint 3**; a cost of zero shows **Free**.
+- A hint granted by the Games Master is free.
+
+### Scoring
+
+- **Points per stop solved**
+- **Wrong answer penalty**
+- **Flag a team after (min at one stop)** — shows the team as needing attention in the Games Master console.
+
+Ranking runs on **points, then fastest time, then fewest hot-or-cold pings**, with the engine also breaking ties by finish status, stops solved and team name.
+
+### Leaderboard
+
+- **Leaderboard** is an optional feature.
+- It shows **team and player rankings**.
+- **Hide top three after** a set time, so the finish stays a surprise.
+
+### Hot-or-cold timing
+
+When **Hot or cold** is on:
+
+- **Reading shows for (s)**
+- **Cooldown between pings (s)**
+
+Pings are free and do not cost points, but they are counted for the Games Master and can break ties.
+
+---
+
+## 7. Teams, joining and the starter key
+
+### Teams
+
+**Builder → Features → Teams** decides whether players join teams or everyone plays solo.
+
+When teams are on, **Builder → Teams** lets you:
+
+- Add teams with a name and a **wave** (1–4).
+- Generate a **team code** for each team: a four-letter name prefix, a hyphen, then eight random letters/digits.
+- See which players have joined each team.
+- Change a team's wave.
+
+Team codes are made to go on table cards. With Teams off, everyone joins solo.
+
+### Joining
+
+Players join through the game link, a printed QR code or an NFC tag.
+
+- **Team code** — joins an existing team.
+- **Starter key** — an optional 4-letter key from an online prelude or Map Tour, needed before joining.
+- **Starter QR** — encodes `STARTER-<KEY>`.
+- **Solo** — when teams are off, or when a player joins without a team.
+- **Carry on with your code** — a new phone or browser can rejoin a team with its team code, or a solo player with their solo code, without losing progress.
+
+The joining phone keeps its place, so a returning player sees **Continue the hunt** instead of joining from scratch.
+
+---
+
+## 8. Timing with phases
+
+**Builder → Phases** (only when the feature is on)
+
+A phase switches a group of stops on and off by time. Use it for:
+
+- A garden that opens after the speeches.
+- A bar that only opens in the evening.
+- Different parts of the day at a venue.
+
+For each phase you can set:
+
+- **Name**
+- **Starts** and **Ends** — blank means no limit at that end.
+- **Daily windows** — e.g. 18:00–19:45 and 20:00–23:00; a window may run past midnight.
+- **Message before it opens**
+- **Message between daily windows**
+- **Message after it closes**
+
+Then assign stops to phases in the phase table or in each stop's **Clue** tab.
+
+- **Always active** stops ignore phases.
+- Outside the schedule, a stop's QR/NFC link, clue, answers and hints show the phase message instead.
+- The opening time is added to each message automatically.
+- A phase that ends before it starts never opens; the Builder flags it.
+- Dry runs and playtests ignore phase times.
+- Publish phase changes to make them live.
+
+---
+
+## 9. Messages and the Games Master console
+
+### Ready-made messages
+
+**Builder → Messages**
+
+Set up two groups:
+
+- **Messages to one team** — appear in the Games Master's Message dialog for a team.
+- **Announcements to everyone** — appear above the announcement box, to send now or schedule.
+
+Each message has:
+
+- **Button label**
+- **Message**
+- **Used for** — To one team / To everyone
+- Move up, move down and delete controls
+
+Messages to one team can use `{team}` and `{stop}`, replaced with the team's name and current stop. Picking a ready-made message fills the box and can still be edited before sending.
+
+### Games Master console
+
+**`/gm/<slug>`**
+
+The live console gives the Games Master:
+
+- **Teams playing**, **Reached the cryptex**, **Hints used** and **Need attention** at a glance.
+- A team table with stop, digits, time at stop, hints, pings and score.
+- **Start wave / Start the hunt**, **Pause all / Resume all**, **End hunt**, **Reveal results**.
+- Per-team **Unlock stop**, **Grant hint**, **Hot/cold now** and **Message**.
+- **Announcements** sent now or scheduled.
+- Live venue map with team positions.
+- Phase status.
+- An **audit log** of overrides and actions.
+- A **Join QR** for players.
+
+Messages and announcements can be sent as ready-made or typed by the Games Master.
+
+---
+
+## 10. Venue map and GPS
+
+### Venue map
+
+**Builder → Venue map**
+
+- Upload the venue's **site plan picture** — a map or a photo of one. Only organisers see it.
+- Click the plan to place each stop's pin.
+- Pins stay in place if you replace the picture.
+- See how many GPS locations are set, and how many hot-or-cold stops still need one.
+- Players only see found stops and their current zone; the Games Master sees everything.
+- The sample game uses a built-in Sedgeford plan until you upload one.
+
+### Route walk
+
+**Builder → Venue map → Walk the route** (or `/build/<slug>/walk`)
+
+- Walk the route with a phone.
+- For each stop: **Set GPS location here**, **Set again here** or **Clear location**.
+- Shows accuracy, timestamp, distance and walking time from the previous located stop.
+- Warns when the reading is fuzzy (over 30 m, or wider than the hot-or-cold target).
+- GPS changes go into the draft; publish them before they affect live play.
+
+### Hot or cold
+
+**Stop → Placement → Hot or cold**
+
+- Turn it on for outdoor stops.
+- Set **Unlocks after (min at this stop)** and **Target circle (m)**.
+- Distance bands: **Cold**, **Warm**, **Hot**, **In the area**.
+- Needs a real GPS reading. A site-plan estimate is not enough.
+- Setup later confirms the location on site.
+
+---
+
+## 11. Setup and crew tools
+
+These screens help a team install and pack down the hunt. The Setup plan reads the **published** hunt, so publish location changes first.
+
+### Setup plan
+
+**Builder → Setup**
+
+- Status counts: **Verified in place**, **Placed, not yet scanned**, **Not placed yet**, and **Problems**.
+- A **What goes where** table with item, stop, exact spot, link/QR/NFC, GPS, route and status.
+- Statuses: **Verified**, **Placed**, **Not placed**, **Problem**.
+- **Kit list** with packed ticks and quantities.
+- **Crew routes**, with verified counts per route.
+- GPS warnings when hot-or-cold stops have no location, when site GPS does not match the plan, or when stop locations changed since the last publish.
+- **Print placement sheets**
+- **Print QR & NFC tag sheet**
+- **Pack-down list**
+- **Open crew walkthrough**
+
+The setup plan shows a 10:00–13:00 install window on the hunt date.
+
+### Setup walk (crew phone)
+
+**`/setup/walk`**
+
+For each item, crew can:
+
+1. **Place it**
+2. **Scan to register** it (or confirm it in place)
+3. **Confirm or set its GPS location**
+4. **Take a photo in place** — used for the "find me" hint and pack-down
+
+Crew can skip GPS for indoor items. If the reading differs from the planned spot, crew choose whether to keep the new position or move the item.
+
+### Rehearsal
+
+**`/test/rehearsal`**
+
+A phone checklist for the tech rehearsal:
+
+- Scan each item to prove its QR/NFC works.
+- Run GPS checks and signal checks.
+- Tick manual checks.
+- Add notes for the dry-run report.
+
+---
+
+## 12. Testing before the day
+
+**Builder → Playtest**
+
+A playtest never changes the live hunt.
+
+### 1. Tabletop playtest
+
+- Walk through the stops using a script.
+- Simulate **Scanned the QR**, **Tapped the NFC tag**, **Scanned the photo**, **Typed the code**, **Solved the challenge**, **Been given the napkin** or **Opened the AR scene**.
+- Check answers, combinations and hints.
+- Add notes with quick chips such as **Clue unclear**, **Two possible answers**, **Too easy**, **Too hard**, **Hint gives too much** or **Handoff confusing**.
+- See **Timing**, **Score so far** and a **Phone preview**.
+- Playtest notes are saved to the stop's draft.
+
+### 2. Tech rehearsal
+
+The phone checklist above, reached from the playtest stages.
+
+### 3. Dry run
+
+**`/gm/<slug>/dry-run`**
+
+- Add **test teams** and play with real phones using test team codes.
+- Test teams, scores and hints never reach the real leaderboard.
+- See average hunt time, slowest stop, hints used, wrong tries and stops to review.
+- Get suggested fixes, such as sharpening a clue or starting earlier.
+- **Export report** as Markdown, including tester comments.
+- **Clear test data** before the real hunt.
+
+---
+
+## 13. Import, export and reuse
+
+**Builder → Settings → Import & export**
+
+- **Export hunt + setup plan** — a JSON hunt file including the setup plan and kit list.
+- **Export hunt only** — the hunt without setup data.
+- **Export stops as CSV** — for spreadsheets.
+- **Import hunt file…** — replaces the draft only; teams and the game link stay unchanged.
+
+A hunt file holds stops, clues, answers, hints, codes, challenge settings, placement and hot-or-cold settings, plus scoring. Use it to back up, share with a co-organiser, or start a new venue from an existing game.
+
+Import shows a preview with title, venue, stop count, challenge count and warnings, and can optionally replace the setup plan and kit list.
+
+**Setup photos are not included in exports. GPS readings and placement status are.**
+
+You can also start a new game as a **Copy** of an existing one. A copy includes the draft stops, settings, messages, team codes and kit list, but not players, progress or published versions.
+
+---
+
+## 14. What players get
+
+This is the player experience your game settings control:
+
+- Join by game link, QR, NFC tag, team code or starter key.
+- **Welcome back** and **Continue the hunt** on a phone that has already joined.
+- **Carry on with your code** on a new phone or browser.
+- Scan QR codes with the camera, tap NFC tags, or type a code.
+- Solve link puzzles before the clue opens.
+- Point the camera at a photo for Photo stops.
+- Read the clue, answer a question, and reveal up to three hints.
+- See the hot-or-cold meter on enabled outdoor stops.
+- See the leaderboard, with the top three optionally hidden later.
+- Enter the cryptex combination at the finale.
+- Receive messages from the Games Master.
+- Open AR toast link at the end, when enabled.
+- Install **Player**, **Builder** or **Games Master** as separate apps where the device supports it.
+- Keep playing offline once the hunt has been opened with signal: tag/QR links and puzzles open from the phone's copy, and progress syncs when signal returns.
+
+Camera QR scanning, NFC writing and GPS need a secure context. `localhost` works; a phone on your local network needs HTTPS.
+
+---
+
+## 15. Good to know: limits and current gaps
+
+### Limits
+
+- **Zones** are fixed to **Main Hall**, **West Wing** and **Grounds**. Use the stop's **Location**, **"Find me"** and clue for finer placement. You can upload a site-plan picture, but there is no per-game zone editor yet.
+- **Hints** are exactly three per stop.
+- **Team waves** are 1–4.
+- **Photo stops** allow up to 12 decoys.
+- **QR codes** use three colours; the centre monogram is a fixed **S**.
+- **Link puzzles** are generated from the stop code. You can configure their settings and seed, but not hand-author a custom puzzle layout.
+- **The cryptex** is always the last stop, and its combination uses digits in stop order.
+- **Live staff** and **Hidden caches** use the stop code as the trigger. Put staff passwords and cache instructions in the clue, instruction or hints.
+- Challenge ranges: hold 1–15 seconds; 3–8 switches; jigsaw 2–5 tiles a side; sequence 2–8 rounds; marble 4–7 squares a side and five speeds; cipher shift 1–25 and word up to 24 letters; safe dial 2–5 numbers from 0–39.
+- **Setup plan** uses the published hunt, not the draft.
+- **Phases** are ignored by dry runs and playtests.
+- **Hot or cold** needs a real GPS reading; a site-plan estimate is not enough.
+- **Setup photos** are not included in exports.
+- **Local games** live in the browser that made them. Use **Export** to back them up, or **Move to server** to share them.
+- **Publishing** is required before changes reach players. Published versions are immutable and live play always uses the latest one.
+
+### Not wired yet
+
+- **+ Add photo, video or audio** in the Clue tab is a placeholder; it shows a "not wired" message.
+- The **AR toast** link is a placeholder until a WebAR platform is chosen.
+- In-browser NFC writing needs Web NFC, typically Android Chrome. Otherwise use an app such as NFC Tools.
+
+---
+
+## 16. Quick recipes
+
+### Dinner-table or indoor game
+
+Turn off **Hot or cold**, **Phases** and **Photo stops**. Use **QR codes**, **NFC tags**, **Hidden caches** and **Live staff** as triggers. Keep **Answers**, **Hints**, **Teams**, **Leaderboard**, **Starter key** and **Cryptex finale** on. Upload or print cards for the table, then use **Setup** and **Playtest**.
+
+### Outdoor venue or estate
+
+Use **QR codes + NFC tags** for most stops, with **GPS** and **Hot or cold** on outdoor ones. Add **Phases** for timed areas, **Photo stops** for framed pictures or landmarks, and **Answers** plus **Cryptex finale** for the finish. Walk the route with a phone before publishing.
+
+### Bar, café or staffed venue
+
+Use **Live staff** stops for password handovers, plus **QR codes** on menus or tables. Keep the Game Master console open for messages and unlocks. Use **Hidden caches** for table or room-based surprises.
+
+---
+
+## 17. Builder checklist
+
+- [ ] Choose the game's features and turn off anything you do not need.
+- [ ] Set the game link and title.
+- [ ] Write each stop: clue, location, find-me text and manual code.
+- [ ] Pick the trigger for each stop: QR, NFC, staff, cache or photo.
+- [ ] Add link puzzles where the stop should be earned.
+- [ ] Add answers and cryptex digits if using them.
+- [ ] Write all three hints and set their costs.
+- [ ] Set scoring, flags and leaderboard hiding.
+- [ ] Add teams, codes and waves.
+- [ ] Write Games Master messages and announcements.
+- [ ] Upload the site plan and place pins.
+- [ ] Walk the route to set GPS; enable hot or cold where needed.
+- [ ] Add phases and their closed messages.
+- [ ] Test with a tabletop playtest.
+- [ ] Print placement sheets and QR/NFC tag sheets.
+- [ ] Run the tech rehearsal on site.
+- [ ] Do a dry run with test teams, export the report, then clear test data.
+- [ ] Publish and open the Games Master console.
