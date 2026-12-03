@@ -629,6 +629,28 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
   non-reflective glass, and the manual code fallback.
 
 
+### New Mini Games
+
+Status: **idea only**.
+
+Compass Bearing Lock: Using DeviceOrientationEvent, the screen acts as a needle or crosshair. The player must physically turn their body until they face a specific compass heading (e.g., 215° SW) and hold steady for 3 seconds.
+
+Spirit Level / Steady Hand: Using the accelerometer, players tilt their phone to guide a digital marble through a maze or keep a bubble centred inside a ring while walking or standing still.
+
+Shake / Rub to Reveal: Players physically shake the phone to "charge" a dead battery, or rub their finger across the touchscreen like a scratchcard to clear away virtual dirt, frost, or tarnish covering a clue.
+
+Light / Dark Trigger: Using the camera brightness (or ambient light sensor), require the player to cover the camera lens completely ("plunge into darkness") or shine a torch at it to reveal invisible ink.
+
+Audio Morse / Rhythm Tap: Play a short rhythmic beat or Morse code pattern. The player taps a single button in time with the rhythm to mimic the knock on a secret door.
+
+Safe / Cryptex Dial: A rotating combination wheel or vertical tumbler lock. Players drag to align symbols, numbers, or letters based on a physical clue in the environment (e.g., a date on a plaque).
+
+Wire / Pipe Routing: A grid of rotatable tiles where the player must connect a power source or water pipe from point A to point B before a timer runs out or pressure builds.
+
+Frequency Tuner: Two overlapping sine waves on screen. Players use two sliders (frequency and amplitude) to match their wave to a target signal wave, triggering a "signal locked" state.
+
+Caesar / Pigpen Cipher Decoder: Display an encrypted message alongside an interactive cipher wheel or symbol key. The player drags the wheel to find the right shift and types the decoded keyword.
+
 ### Smart sensor treasure hunt (future hardware option)
 
 Status: **idea only**. Explore after the shared backend and a venue pilot. The current
