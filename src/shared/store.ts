@@ -678,7 +678,29 @@ function setMe(me: Me | null) {
   listeners.forEach((l) => l());
 }
 
-export function leave() {
+/**
+ * Updates this phone recorded that the server hasn't confirmed yet. Before the
+ * phone stops being this player (Leave, or joining as someone else), send them,
+ * or the team would lose that progress. Returns an error to show, or null.
+ */
+async function sendBeforeSwitching(): Promise<string | null> {
+  if (!openGame().server || !getMe()) return null;
+  const id = tab.openId;
+  if (syncState(id).outbox.length) {
+    try {
+      await sendOutbox(id);
+    } catch { /* still waiting: reported below */ }
+  }
+  const waiting = syncState(id).outbox.length;
+  return waiting
+    ? `This phone has ${waiting} ${waiting === 1 ? 'update' : 'updates'} the hunt server hasn’t received yet. Find signal or the venue Wi-Fi so ${waiting === 1 ? 'it sends' : 'they send'}, then try again; otherwise your team loses that progress.`
+    : null;
+}
+
+/** Stop playing on this phone. Refuses (with a message) while progress is still waiting to send. */
+export async function leave(): Promise<string | null> {
+  const blocked = await sendBeforeSwitching();
+  if (blocked) return blocked;
   const token = getMe()?.token;
   if (openGame().server) {
     if (token) void api.leave(openGame().slug, token).catch((err) => console.warn('Could not revoke player token', err));
@@ -688,6 +710,7 @@ export function leave() {
     writeJson(syncKey(tab.openId), { cursor: 0, outbox: [] } satisfies SyncState);
   }
   setMe(null);
+  return null;
 }
 
 export function useMe() {
@@ -701,7 +724,21 @@ export function useMe() {
 export type JoinResult = { ok: true } | { ok: false; error: string };
 
 /** Join the open game: through the server for a server game, else on this device. */
-export async function joinHunt(opts: { name: string; mode: 'solo' | 'team'; teamCode?: string; starterKey?: string }): Promise<JoinResult> {
+export type JoinMode = 'solo' | 'team' | 'rejoin';
+
+/** A solo player's own team code ("SOLO-…"), which they can use to carry on from another phone. */
+export function isSoloCode(code: string): boolean {
+  return E.normalizeCode(code).startsWith('SOLO');
+}
+
+/**
+ * Join the open game. `rejoin` carries on with an existing team (a team code or
+ * a solo player's own code) from a new phone or browser: no starter key, and a
+ * solo player gets their own player back.
+ */
+export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: string; starterKey?: string }): Promise<JoinResult> {
+  const blocked = await sendBeforeSwitching();
+  if (blocked) return { ok: false, error: blocked };
   if (!openGame().server) return joinLocal(opts);
   const pendingToken = getMe()?.token;
   if (pendingToken && !db.draft.stops.length) {
@@ -734,17 +771,23 @@ export async function joinHunt(opts: { name: string; mode: 'solo' | 'team'; team
   }
 }
 
-function joinLocal(opts: { name: string; mode: 'solo' | 'team'; teamCode?: string }): JoinResult {
+function joinLocal(opts: { name: string; mode: JoinMode; teamCode?: string }): JoinResult {
   const name = opts.name.trim();
   if (!name) return { ok: false, error: 'Add your name so the Games Master knows who you are.' };
   let team: Team | undefined;
   const live = E.sessionState(db.events, 'live');
   const latestWave = Math.max(1, ...live.wavesStarted.keys());
   if (opts.mode === 'team' && !featuresOf(liveHunt()).teams) return { ok: false, error: 'Everyone plays solo in this hunt.' };
-  if (opts.mode === 'team') {
+  if (opts.mode === 'team' || opts.mode === 'rejoin') {
     const code = E.normalizeCode(opts.teamCode ?? '');
-    team = db.teams.find((t) => E.normalizeCode(t.code) === code);
-    if (!team) return { ok: false, error: 'We don’t recognise that team code. It’s on your table card.' };
+    team = code ? db.teams.find((t) => E.normalizeCode(t.code) === code && !t.bot) : undefined;
+    if (!team) return { ok: false, error: opts.mode === 'rejoin' ? 'We don’t recognise that code. It’s your team code, or the code shown on your clue screen if you play solo.' : 'We don’t recognise that team code. It’s on your table card.' };
+    const own = opts.mode === 'rejoin' && isSoloCode(team.code) ? db.players.find((p) => p.teamId === team!.id) : undefined;
+    if (own) {
+      setMe({ playerId: own.id, teamId: own.teamId });
+      localStorage.setItem(LAST_PLAYED, tab.openId);
+      return { ok: true };
+    }
   }
   const player: Player = { id: uid('p'), name, teamId: '' };
   update((d) => {

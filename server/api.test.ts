@@ -307,6 +307,35 @@ describe('play', () => {
     expect((await call('POST', '/play/sedgeford/join', { body: { name: 'X', mode: 'team', teamCode: bot.code, starterKey: 'LOVE' } })).status).toBe(400);
   });
 
+  it('a solo player carries on from a new phone with their own code, keeping their progress', async () => {
+    const first = (await call('POST', '/play/sedgeford/join', { body: { name: 'Roamer', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const stop = sample.draft.stops[0];
+    const found = { id: 'e_roamer_found', t: Date.now(), kind: 'found', session: 'live', teamId: first.team.id, playerId: first.player.id, stopId: stop.id, data: { code: stop.code } };
+    expect((await call('POST', '/play/sedgeford/events', { body: { events: [found] }, headers: { authorization: `Bearer ${first.token}` } })).status).toBe(200);
+
+    // New browser: no starter key, the code typed loosely, any name.
+    const again = await call('POST', '/play/sedgeford/join', { body: { name: 'roamer', mode: 'rejoin', teamCode: first.team.code.toLowerCase().replace('-', ' ') } });
+    expect(again.status).toBe(201);
+    expect(again.json.player.id).toBe(first.player.id);
+    expect(again.json.team.id).toBe(first.team.id);
+    const snap = (await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${again.json.token}` } })).json;
+    expect(snap.events.some((e: { id: string }) => e.id === 'e_roamer_found')).toBe(true);
+    expect(snap.players.filter((p: { teamId: string }) => p.teamId === first.team.id)).toHaveLength(1);
+    // The old phone's token is replaced.
+    expect((await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${first.token}` } })).status).toBe(403);
+  });
+
+  it('a team player rejoins with the team code and no starter key; bad codes are refused', async () => {
+    const team = sample.teams.find((t) => !t.bot && t.session === 'live')!;
+    const r = await call('POST', '/play/sedgeford/join', { body: { name: 'Back again', mode: 'rejoin', teamCode: team.code } });
+    expect(r.status).toBe(201);
+    expect(r.json.team.id).toBe(team.id);
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'X', mode: 'rejoin', teamCode: 'SOLO-000000' } })).status).toBe(400);
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'X', mode: 'rejoin', teamCode: '' } })).status).toBe(400);
+    const bot = sample.teams.find((t) => t.bot)!;
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'X', mode: 'rejoin', teamCode: bot.code } })).status).toBe(400);
+  });
+
   it('a phone may only record its own team’s player events', async () => {
     const me = (await call('POST', '/play/sedgeford/join', { body: { name: 'Eve', mode: 'solo', starterKey: 'LOVE' } })).json;
     const base = { t: Date.now(), session: 'live', teamId: me.team.id, playerId: me.player.id };
