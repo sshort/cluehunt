@@ -5,8 +5,8 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
 import { Scanner } from '../components/Scanner';
-import { BUILD_SECTIONS, buildPath, GM_PAGES, gmPath, joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
-import { api } from '../shared/api';
+import { BUILD_SECTIONS, buildPath, choosePractice, GM_PAGES, practiceChosen, gmPath, joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
+import { api, ApiFailure } from '../shared/api';
 import { followDeviceGame, gameBySlug, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
 import { Phone } from './PlayShell';
 import { CloudStatusPill } from '../components/CloudStatus';
@@ -104,12 +104,15 @@ export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
   const { slug = '' } = useParams();
   const { games, active } = useGames();
   const [failed, setFailed] = useState<{ slug: string; error: string } | null>(null);
+  const [, setPractice] = useState(''); // re-render once the practice copy is chosen
+  const [attempt, setAttempt] = useState(0);
   const { pathname } = useLocation();
   // An organiser's copy, not a phone's playing copy of a published game. The
-  // sample a device makes by itself gives way to a server game with its link.
+  // sample a device makes by itself gives way to a server game with its link,
+  // and is only opened when asked for (it looks just like the live game).
   const own = games.find((g) => g.slug === slug && g.cloud) ?? games.find((g) => g.slug === slug && !g.server && !g.sample);
   const localSample = games.find((g) => g.slug === slug && g.sample && !g.server && !g.cloud);
-  const meta = own ?? (failed?.slug === slug ? localSample : undefined);
+  const meta = own ?? (practiceChosen(slug) ? localSample : undefined);
   const reserved = (app === 'build' ? (BUILD_SECTIONS as readonly string[]) : (GM_PAGES as readonly string[])).includes(slug);
 
   useLayoutEffect(() => {
@@ -119,24 +122,17 @@ export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
   useEffect(() => {
     if (reserved || own) return;
     let live = true;
+    setFailed(null);
     void openServerGame(slug).then((error) => live && error && setFailed({ slug, error }));
     return () => {
       live = false;
     };
-  }, [slug, reserved, !!own]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [slug, reserved, !!own, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (reserved) return <ToOpenGame app={app} sub={slug} />;
   if (!meta) {
     if (failed?.slug !== slug) return <Loading />;
-    return (
-      <div className="desk-main" style={{ maxWidth: 640, paddingTop: 48 }}>
-        <section className="card r16" style={{ gap: 10 }}>
-          <h1 className="display" style={{ fontSize: 26 }}>Can’t open “{slug}”</h1>
-          <span className="muted" style={{ lineHeight: 1.45 }}>It isn’t on this device, and the hunt server said: {failed.error} Sign in, or check you’re a member of this game.</span>
-          <Link to="/build/games" className="btn" style={{ alignSelf: 'flex-start' }}>Go to Games</Link>
-        </section>
-      </div>
-    );
+    return <ServerGameGate slug={slug} app={app} error={failed.error} practice={localSample ? () => { choosePractice(slug); setPractice(slug); } : undefined} retry={() => setAttempt((n) => n + 1)} />;
   }
   // Crew place items and set stop locations: the setup plan and route walk only.
   const page = pathname.split('/')[3] ?? '';
@@ -145,6 +141,71 @@ export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
 }
 
 const CREW_PAGES = new Set(['setup', 'walk']);
+
+/**
+ * The hunt server couldn't give this device the game: say why, and let the
+ * organiser sign in right here. A practice copy on this device is offered as
+ * a separate, plainly named choice.
+ */
+function ServerGameGate({ slug, app, error, practice, retry }: { slug: string; app: 'build' | 'gm'; error: string; practice?: () => void; retry: () => void }) {
+  const [who, setWho] = useState<'checking' | 'signed-out' | 'signed-in' | 'offline'>('checking');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  useEffect(() => {
+    api.me().then(() => setWho('signed-in'), (err) => setWho(err instanceof ApiFailure && err.status === 0 ? 'offline' : 'signed-out'));
+  }, []);
+  const login = async () => {
+    setBusy(true);
+    setLoginError('');
+    try {
+      await api.login(email.trim(), password);
+      retry();
+    } catch (err) {
+      setLoginError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  const what = app === 'gm' ? 'run' : 'edit';
+  return (
+    <div className="desk-main" style={{ maxWidth: 560, paddingTop: 48 }}>
+      <section className="card r16" style={{ gap: 12 }}>
+        {who === 'checking' ? (
+          <Loading />
+        ) : who === 'signed-out' ? (
+          <>
+            <h1 className="display" style={{ fontSize: 26 }}>Sign in to {what} “{slug}”</h1>
+            <span className="muted" style={{ lineHeight: 1.45 }}>Games live on the hunt server, where players’ phones join them. Sign in with your organiser account to {what} this one here.</span>
+            <form className="col" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); void login(); }}>
+              <label className="lbl">Email<input className="fld" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+              <label className="lbl">Password<input className="fld" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+              {loginError && <div className="err small" role="alert">{loginError}</div>}
+              <button className="btn" disabled={!email.trim() || !password || busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+            </form>
+            <Link to="/account/forgot" className="small">Forgot your password?</Link>
+          </>
+        ) : (
+          <>
+            <h1 className="display" style={{ fontSize: 26 }}>Can’t open “{slug}”</h1>
+            <span className="muted" style={{ lineHeight: 1.45 }}>
+              {who === 'offline' ? 'The hunt server can’t be reached from here. Check the connection and try again.' : <>The hunt server said: {error} Check you’re a member of this game, or open it from Games.</>}
+            </span>
+            <div className="row wrap" style={{ gap: 8 }}>
+              <button className="btn" onClick={retry}>Try again</button>
+              <Link to="/build/games" className="btn outline">Go to Games</Link>
+            </div>
+          </>
+        )}
+        {practice && who !== 'checking' && (
+          <span className="small muted" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, lineHeight: 1.45 }}>
+            Just trying things out? <button className="mini" onClick={practice}>Open the practice copy on this device</button> It isn’t the live game: phones that join won’t appear in it.
+          </span>
+        )}
+      </section>
+    </div>
+  );
+}
 
 const SCREENS = new Set<string>(['clue', 'scan', 'challenge', 'hot-cold', 'ranks', 'finale']);
 

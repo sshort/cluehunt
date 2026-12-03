@@ -1,4 +1,5 @@
 import { InstallButton } from '../components/InstallButton';
+import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
@@ -72,6 +73,7 @@ export function GamesMaster() {
       <header className="desk-header dark">
         <Link to="/" className="desk-title">Games Master</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: status[1], padding: '5px 10px', borderRadius: 999 }}>{status[0]}</span>
+        <CopyBadge dark />
         <span style={{ fontSize: 14, color: '#C9D0CB' }}>
           {hunt.title}
           {latest ? ` · Wave ${latest[0]} started ${E.fmtClock(latest[1])} · ${Math.round((now - firstStart) / 60000)} min elapsed` : ' · not started'}
@@ -90,6 +92,7 @@ export function GamesMaster() {
           )}
         </div>
       </header>
+      <DeviceOnlyNote />
 
       <div className="desk-main">
         <div className="stats">

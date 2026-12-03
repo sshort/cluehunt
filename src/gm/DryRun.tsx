@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { Link } from 'react-router-dom';
 import { downloadText } from '../components/Qr';
 import { TestStageTabs } from '../build/Playtest';
@@ -70,6 +71,7 @@ export function DryRun() {
       <header className="desk-header dark">
         <Link to={O.gm()} className="desk-title">Games Master</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: 'var(--brass)', color: '#2A1E06', padding: '5px 10px', borderRadius: 999 }}>TEST MODE</span>
+        <CopyBadge dark />
         <span style={{ fontSize: 14, color: '#C9D0CB' }}>Dry run · {states.length} test team{states.length === 1 ? '' : 's'}{lastSolve ? ` · last activity ${E.fmtClock(lastSolve)}` : ''}</span>
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
           <div style={{ background: '#fff', borderRadius: 10 }}><TestStageTabs active="dryrun" /></div>
@@ -78,6 +80,7 @@ export function DryRun() {
           <button onClick={() => confirm('Delete all test teams, scores and hints?') && gm.clearTestData()} style={{ height: 38, padding: '0 14px', borderRadius: 9, border: 0, background: '#F4C7B8', color: '#4A1B0C', fontWeight: 600 }}>Clear test data</button>
         </div>
       </header>
+      <DeviceOnlyNote />
       <div style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '10px 24px', textAlign: 'center' }}>Test teams, scores and hints here never reach the real leaderboard. Clear test data before the wedding.</div>
 
       <div className="desk-main">

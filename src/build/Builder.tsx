@@ -1,4 +1,5 @@
 import { InstallButton } from '../components/InstallButton';
+import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { downloadText, Qr, qrSvg, tagUrl } from '../components/Qr';
@@ -54,9 +55,11 @@ export function BuildHeader() {
     setTimeout(() => setFlash(''), 2500);
   };
   return (
+    <>
     <header style={{ background: '#fff', borderBottom: '1px solid var(--border)' }}>
       <div className="row wrap" style={{ gap: '12px 20px', padding: '14px 28px 6px' }}>
         <GameSwitcher />
+        <CopyBadge />
         <span className="muted" style={{ fontSize: 13 }}>
           Draft · saved {E.fmtClock(db.draftSavedAt)} · {live ? `live v${live.version}` : 'not published'}
           {dirty && <b style={{ color: 'var(--brass-text)', fontWeight: 600 }}> · unpublished changes</b>}
@@ -105,6 +108,8 @@ export function BuildHeader() {
       )}
       {files.ui}
     </header>
+    <DeviceOnlyNote />
+    </>
   );
 }
 

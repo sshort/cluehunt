@@ -2,7 +2,7 @@
 // Master, setup and rehearsal tools). Quiet when everything has been sent.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { resolveDraftConflict, useCloudStatus } from '../shared/store';
+import { resolveDraftConflict, useCloudStatus, useOpenGame } from '../shared/store';
 
 export function CloudStatusPill() {
   const s = useCloudStatus();
@@ -38,6 +38,40 @@ export function CloudStatusPill() {
           {s.waiting > 0 && <span className="muted">{s.waiting} {s.waiting === 1 ? 'change' : 'changes'} saved on this device, waiting to send.</span>}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * Which copy of the game this page shows, for organiser headers: the hunt
+ * server's (what phones join), or one that lives only on this device.
+ */
+export function CopyBadge({ dark = false }: { dark?: boolean }) {
+  const meta = useOpenGame();
+  const s = useCloudStatus();
+  if (meta.cloud) {
+    const when = s.lastSync ? new Date(s.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    return (
+      <span className="tag" title="Phones that join this hunt show up here" style={{ background: dark ? '#2F6B4F' : 'var(--tint)', color: dark ? '#fff' : 'var(--green-hover)', fontWeight: 600 }}>
+        Hunt server{s.error ? ' · not syncing' : when ? ` · synced ${when}` : ''}
+      </span>
+    );
+  }
+  return (
+    <Link to="/build/games" className="tag" title="Phones can't join this copy. Open the server game from Games." style={{ background: '#F4C7B8', color: '#4A1B0C', fontWeight: 600, textDecoration: 'none' }}>
+      This device only
+    </Link>
+  );
+}
+
+/** Under an organiser header: a plain warning when the open game isn't the server's. */
+export function DeviceOnlyNote() {
+  const meta = useOpenGame();
+  if (meta.cloud) return null;
+  return (
+    <div role="note" style={{ background: '#FBE3DA', color: '#4A1B0C', fontSize: 13, padding: '8px 24px', textAlign: 'center', lineHeight: 1.45 }}>
+      <b style={{ fontWeight: 600 }}>{meta.sample ? 'Practice copy on this device.' : 'This game is only on this device.'}</b>{' '}
+      Players’ phones don’t reach it, so they won’t appear here. To run the live hunt, <Link to="/build/games" style={{ color: 'inherit', fontWeight: 600 }}>sign in and open the server game</Link>.
     </div>
   );
 }
