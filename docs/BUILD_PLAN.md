@@ -581,7 +581,7 @@ print pack, not a special build.
 | Stop cards | Stop number, riddle, code, optional QR/NFC hint, no answer | Players |
 | QR and NFC sheet | Existing per-stop print file, enlarged, with code and cut marks | Crew |
 | Answer sheet / scorecard | Team name, stop ticks, hints used, digits; no answers | Players |
-| Puzzle props | Cipher wheel, cracker inserts, napkin bands, table runner, jigsaw envelope | Players |
+| Puzzle props | Cipher wheel, marble-run board and ramps, cracker inserts, napkin bands, table runner, jigsaw envelope | Players |
 | Host script | Run of show, passwords, hints, answers, final combination, manual unlock | Organiser only |
 | Setup checklist | Items, spots, routes and tick boxes, from the setup plan | Crew |
 | Kit labels | One label per kit item, from the kit list | Crew |
@@ -674,7 +674,33 @@ not change how stops unlock; it adds puzzle kinds the Builder can choose.
 
 The sensor games in the backlog (compass bearing, spirit level, shake, light/dark, audio
 Morse) are deliberately **not** in the first wave: they need permissions, real-device
-testing and accessible fallbacks. Add them once the pure puzzles are proven.
+testing and accessible fallbacks. Add them once the pure puzzles are proven. Marble run is
+the first of that sensor group, with a touch fallback so it still works when motion is
+unavailable.
+
+### Sensor wave: Marble run
+
+| Puzzle | Why next | Model additions | Proof |
+|---|---|---|---|
+| **Marble run** | Uses phone tilt where available, with touch and keyboard fallbacks; prints as a table prop | `rows`, `cols`, `pieces`, `start`, `goal`, `allowTilt?: boolean` | `{ kind: 'marble', path: number[] }`; engine replays the path, not the raw sensor stream |
+
+- A small grid (recommended 5 × 5) with a start cell, a goal cell, fixed walls and two or
+  three rotatable ramps. Tap a ramp to turn it a quarter turn; tilt the phone, drag, or use
+  the arrow keys to steer the marble; press **Drop** to release it. Gravity moves it one
+  cell at a time until it reaches the goal or gets stuck.
+- **Motion is optional, never required.** Ask for motion permission behind an explicit
+  **Enable tilt** button (needed on iOS). If the sensor is missing, permission is denied,
+  or the person chooses touch, fall back to drag/arrow keys and keep the same board. Calibrate
+  a neutral angle, clamp and smooth the input, pause when the tab is hidden, and respect
+  reduced-motion settings. No fine timing and no shake gesture.
+- The same stop code always generates the same solvable board. The Builder's **Try it**
+  panel shows the solution; the player only sees the board and a reset.
+- The proof is the route the marble took, e.g. `{ kind: 'marble', path: [0, 5, 10, 11, 16, 21] }`.
+  The engine replays it on the generated board, so a crafted proof cannot skip the puzzle and
+  a flaky sensor cannot fail a correct route.
+- Provide a clear **Reset** button and **Ask the Games Master** after a few failed drops.
+- Printable version: a board with cut-out ramp tiles and a marble marker, plus a host card
+  with the start/goal and the solution. Reuse the print pack rather than a separate file.
 
 ### Shared work
 
@@ -684,6 +710,9 @@ testing and accessible fallbacks. Add them once the pure puzzles are proven.
   deterministic start state, and a `verify` branch for each proof. Keep proofs small JSON.
 - `src/play/Challenge.tsx`: render the new widgets with touch, mouse and keyboard. No new
   route or server endpoint is needed; the proof travels with the existing challenge event.
+- Marble run only: request motion behind an explicit button, detect support, and keep the
+  touch/keyboard path as the default until it is granted. A denied or missing sensor must
+  not block play or change the generated board.
 - Builder → stop → **What the link opens**: fields for the new settings and the existing
   live **Try it** panel. Show the solution in the Builder only.
 - Playtest: the existing "Solved the …" action and a **Show solution** helper so a host can
@@ -702,6 +731,8 @@ testing and accessible fallbacks. Add them once the pure puzzles are proven.
 - Engine tests: a stop with each new challenge still follows find → challenge → answer →
   digit → finale, including the offline outbox.
 - Playtest and a real phone: solve each new puzzle with touch, then with a keyboard.
+- Marble run: test motion granted, motion denied, no sensor and keyboard-only. All four
+  paths must show the same solvable board, and motion must never be required to finish.
 - Builder: a host can add the puzzle, try it, publish, and players receive it.
 - **Done when:** at least two first-wave puzzles are live in a published hunt, the server
   verifies their proofs, and the Builder documents how to solve them for the host.
@@ -788,8 +819,8 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
 ### New Mini Games
 
 Status: **planned; first wave selected** (see Phase 9). The first wave is Cipher wheel, Safe
-dial, Rhythm knock and Scratch card. The remaining ideas below stay backlog until those are
-live and tested on real phones.
+dial, Rhythm knock and Scratch card; Marble run is the first sensor-wave puzzle. The
+remaining ideas below stay backlog until those are live and tested on real phones.
 
 | Game | First wave? | Why / why later |
 |---|---|---|
@@ -797,6 +828,7 @@ live and tested on real phones.
 | Safe / Cryptex dial | Yes | Reuses the finale idea; touch and drag only |
 | Audio Morse / Rhythm knock | Yes | One button; no camera or sensor permission |
 | Shake / Rub to Reveal (scratch) | Yes, scratch part | Touch only; shake part needs motion permission |
+| Marble run (tilt, touch fallback) | Next (sensor) | Motion where available; needs permission handling and real-device tests |
 | Compass Bearing Lock | Later | Device orientation needs permission and real-device testing |
 | Spirit Level / Steady Hand | Later | Accelerometer drift and accessibility need work |
 | Light / Dark Trigger | Later | Camera brightness varies by phone; needs a fallback |
@@ -805,7 +837,9 @@ live and tested on real phones.
 
 Compass Bearing Lock: Using DeviceOrientationEvent, the screen acts as a needle or crosshair. The player must physically turn their body until they face a specific compass heading (e.g., 215° SW) and hold steady for 3 seconds.
 
-Spirit Level / Steady Hand: Using the accelerometer, players tilt their phone to guide a digital marble through a maze or keep a bubble centred inside a ring while walking or standing still.
+Spirit Level / Steady Hand: Using the accelerometer, players tilt their phone to guide a digital marble through a maze or keep a bubble centred inside a ring while walking or standing still. (This is the tilt version; the touch-only Marble run in Phase 9 is the first-wave puzzle.)
+
+Marble Run: A small grid with a start, a goal, walls and rotatable ramps. Tilt the phone (with permission) to steer the marble, or drag / use the arrow keys when motion is unavailable, then press Drop to release it; gravity carries it cell by cell until it reaches the goal or sticks. Generated from the stop code and checked by replaying the path, so it also prints as a cut-out table puzzle. Motion is an enhancement, never a requirement.
 
 Shake / Rub to Reveal: Players physically shake the phone to "charge" a dead battery, or rub their finger across the touchscreen like a scratchcard to clear away virtual dirt, frost, or tarnish covering a clue.
 
