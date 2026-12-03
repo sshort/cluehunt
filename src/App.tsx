@@ -89,6 +89,7 @@ const screens = (slug: string): [string, [string, string, string][]][] => [
   ]],
   ['Builder (desktop)', [
     ['/build', 'Stops editor', 'Clue & answer, QR & NFC, hints, placement'],
+    ['/build/minigames', 'Mini-games', 'Try every link puzzle and save settings to a stop'],
     ['/build/phases', 'Phases', 'Open and close stops by date and daily windows'],
     ['/build/scoring', 'Hints & scoring', 'Points, hint costs, ping timing'],
     ['/build/teams', 'Teams', 'Team codes and waves'],

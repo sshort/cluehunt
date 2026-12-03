@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import * as C from '../shared/challenges';
 import { solveChallenge, teamState, useDB, useMe } from '../shared/store';
-import type { Challenge, Stop } from '../shared/types';
+import type { Challenge, MarbleDir, Stop } from '../shared/types';
 import { useGameLinks } from './GameRoutes';
 import { PlayShell } from './PlayShell';
 
@@ -73,6 +73,8 @@ export function ChallengeWidget({ challenge, seedKey, title, onDone, disabled }:
       return <Jigsaw c={challenge} seedKey={seedKey} title={title} onDone={onDone} disabled={disabled} />;
     case 'sequence':
       return <Sequence c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
+    case 'marble':
+      return <Marble c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
   }
 }
 
@@ -320,6 +322,202 @@ function Sequence({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
         {phase === 'input' && <button className="mini" onClick={() => show(round)}>Show again</button>}
       </div>
       <div className="bar" aria-label={`Round ${Math.min(round + 1, rounds)} of ${rounds}`}><div style={{ width: `${((phase === 'done' ? rounds : round) / rounds) * 100}%` }} /></div>
+    </div>
+  );
+}
+
+/* ---------------- marble run ---------------- */
+
+type TiltState = 'off' | 'on' | 'denied' | 'unsupported';
+type OrientationCtor = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
+const KEY_DIRS: Record<string, MarbleDir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+
+function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
+  const board = useMemo(() => C.marbleBoard(c, seedKey), [c, seedKey]);
+  const [moves, setMoves] = useState<MarbleDir[]>([]);
+  const [solved, setSolved] = useState(false);
+  const [note, setNote] = useState('');
+  const [tilt, setTilt] = useState<TiltState>('off');
+  const sent = useRef(false);
+  const moveRef = useRef<(dir: MarbleDir) => void>(() => {});
+
+  const route = useMemo(() => {
+    let pos = board.start;
+    const trail = [pos];
+    for (const move of moves) {
+      const path = C.marbleSlide(board, pos, move);
+      if (!path.length) break;
+      pos = path[path.length - 1];
+      trail.push(...path);
+    }
+    return { pos, trail };
+  }, [board, moves]);
+
+  const move = (dir: MarbleDir) => {
+    if (disabled || solved) return;
+    const path = C.marbleSlide(board, route.pos, dir);
+    if (!path.length) {
+      setNote('Blocked — try another way.');
+      return;
+    }
+    const next = [...moves, dir];
+    const end = path[path.length - 1];
+    setMoves(next);
+    setNote('');
+    if (end === board.goal && !sent.current) {
+      sent.current = true;
+      setSolved(true);
+      onDone({ kind: 'marble', moves: next });
+    }
+  };
+  moveRef.current = move;
+
+  // Arrow keys work without tapping the board first, but never steal keys from
+  // a form field (the Builder playground has several).
+  useEffect(() => {
+    if (disabled || solved) return;
+    const onKey = (e: KeyboardEvent) => {
+      const dir = KEY_DIRS[e.key];
+      if (!dir) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      e.preventDefault();
+      moveRef.current(dir);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [disabled, solved]);
+
+  const canTilt = c.allowTilt !== false;
+  useEffect(() => {
+    if (tilt !== 'on' || disabled) return;
+    let latched = false;
+    let last = 0;
+    let gotEvent = false;
+    // Some browsers expose the API but have no sensor. If nothing arrives,
+    // say so rather than leaving a dead "Tilt on" badge.
+    const watchdog = window.setTimeout(() => {
+      if (!gotEvent) setTilt('unsupported');
+    }, 3000);
+    const onOrientation = (e: DeviceOrientationEvent) => {
+      gotEvent = true;
+      const beta = e.beta ?? 0;
+      const gamma = e.gamma ?? 0;
+      const ax = Math.abs(gamma);
+      const ay = Math.abs(beta);
+      if (ax < 9 && ay < 9) {
+        latched = false;
+        return;
+      }
+      if (latched || Math.max(ax, ay) < 16) return;
+      if (performance.now() - last < 260) return;
+      latched = true;
+      last = performance.now();
+      const dir: MarbleDir = ax > ay ? (gamma < 0 ? 'left' : 'right') : beta < 0 ? 'up' : 'down';
+      moveRef.current(dir);
+    };
+    window.addEventListener('deviceorientation', onOrientation);
+    return () => {
+      window.clearTimeout(watchdog);
+      window.removeEventListener('deviceorientation', onOrientation);
+    };
+  }, [tilt, disabled]);
+
+  const enableTilt = async () => {
+    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) {
+      setTilt('unsupported');
+      return;
+    }
+    const ctor = window.DeviceOrientationEvent as OrientationCtor;
+    try {
+      if (typeof ctor.requestPermission === 'function') {
+        const result = await ctor.requestPermission();
+        if (result !== 'granted') {
+          setTilt('denied');
+          return;
+        }
+      }
+      setTilt('on');
+    } catch {
+      setTilt('denied');
+    }
+  };
+
+  const reset = () => {
+    if (disabled) return;
+    setMoves([]);
+    setSolved(false);
+    setNote('');
+    sent.current = false;
+  };
+
+  const n = board.n;
+  const trailSet = new Set(route.trail.slice(0, -1));
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div
+        role="group"
+        aria-label="Marble run board"
+        style={{ display: 'grid', gridTemplateColumns: `repeat(${n}, minmax(0,1fr))`, gap: 4, background: 'var(--ink)', borderRadius: 14, padding: 10, aspectRatio: '1', touchAction: 'none' }}
+      >
+        {board.open.map((open, cell) => {
+          const isGoal = cell === board.goal;
+          const isStart = cell === board.start;
+          const hasMarble = cell === route.pos;
+          const onTrail = trailSet.has(cell) && !hasMarble;
+          const row = Math.floor(cell / n);
+          const col = cell % n;
+          return (
+            <div
+              key={cell}
+              aria-hidden
+              style={{
+                position: 'relative',
+                borderRadius: 6,
+                overflow: 'hidden',
+                background: open ? 'linear-gradient(135deg, #F1EBDD 0%, #E2DAC7 100%)' : '#27332D',
+                boxShadow: open ? 'inset 0 0 0 1px rgba(181,131,42,.22)' : 'inset 0 0 0 1px #1A241F',
+              }}
+            >
+              {open && <span style={{ position: 'absolute', left: `${10 + ((row + col) % 3) * 12}%`, top: '42%', width: '60%', height: 3, background: 'rgba(47,107,79,.18)', borderRadius: 2, transform: 'rotate(-18deg)' }} />}
+              {isGoal && <span style={{ position: 'absolute', inset: '28%', borderRadius: '50%', border: '3px solid var(--brass-dark)', boxShadow: '0 0 0 3px rgba(227,184,97,.28)' }} />}
+              {isStart && !hasMarble && <span style={{ position: 'absolute', inset: '40%', borderRadius: '50%', background: 'rgba(47,107,79,.35)' }} />}
+              {onTrail && <span style={{ position: 'absolute', inset: '41%', borderRadius: '50%', background: 'rgba(47,107,79,.45)' }} />}
+              {hasMarble && <span style={{ position: 'absolute', inset: '16%', borderRadius: '50%', background: 'radial-gradient(circle at 34% 28%, #FFF8E8, #E3B861 45%, #8C5C12 100%)', boxShadow: '0 2px 5px rgba(0,0,0,.45), inset -2px -3px 6px rgba(0,0,0,.25)' }} />}
+            </div>
+          );
+        })}
+      </div>
+      <div className="spread wrap">
+        <span className="small muted" role="status">
+          {solved ? 'You reached the ring!' : note || `Roll the marble to the gold ring · ${moves.length} ${moves.length === 1 ? 'move' : 'moves'}`}
+        </span>
+        <span className="row wrap">
+          {canTilt && tilt !== 'on' && (
+            <button className="mini" disabled={disabled || solved || tilt === 'unsupported'} onClick={enableTilt}>
+              {tilt === 'denied' ? 'Tilt blocked' : 'Enable tilt'}
+            </button>
+          )}
+          {canTilt && tilt === 'on' && <span className="tag green" style={{ textTransform: 'none', letterSpacing: 0 }}>Tilt on</span>}
+          <button className="mini" disabled={disabled || (!moves.length && !solved)} onClick={reset}>Reset</button>
+        </span>
+      </div>
+      {canTilt && tilt === 'denied' && <span className="small muted">Motion permission was blocked. Use the arrows instead; the puzzle is the same.</span>}
+      {canTilt && tilt === 'unsupported' && <span className="small muted">This device has no motion sensor. Use the arrows instead; the puzzle is the same.</span>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 6, maxWidth: 220, margin: '0 auto' }}>
+        <span />
+        <button className="mini" aria-label="Roll up" disabled={disabled || solved} onClick={() => move('up')} style={{ height: 46, fontSize: 18 }}>↑</button>
+        <span />
+        <button className="mini" aria-label="Roll left" disabled={disabled || solved} onClick={() => move('left')} style={{ height: 46, fontSize: 18 }}>←</button>
+        <span className="small muted" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>roll</span>
+        <button className="mini" aria-label="Roll right" disabled={disabled || solved} onClick={() => move('right')} style={{ height: 46, fontSize: 18 }}>→</button>
+        <span />
+        <button className="mini" aria-label="Roll down" disabled={disabled || solved} onClick={() => move('down')} style={{ height: 46, fontSize: 18 }}>↓</button>
+        <span />
+      </div>
+      <span className="small muted" style={{ textAlign: 'center' }}>
+        {canTilt ? 'Tilt the phone, or use the arrows. Return to level between moves.' : 'Use the arrows to roll the marble.'}
+      </span>
     </div>
   );
 }

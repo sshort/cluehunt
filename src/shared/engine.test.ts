@@ -197,6 +197,30 @@ describe('hot or cold bands', () => {
     expect(C.verify(b, 'X', { kind: 'button', heldMs: 1000 })).toBe(false);
   });
 
+  it('generates a deterministic marble board and replays its route', () => {
+    const c = { ...C.defaultChallenge('marble'), size: 5 };
+    const board = C.marbleBoard(c, 'CON-04');
+    expect(C.marbleBoard(c, 'CON-04')).toEqual(board);
+    expect(board.open[board.start]).toBe(true);
+    expect(board.open[board.goal]).toBe(true);
+    const route = C.marbleSolution(board);
+    expect(route).not.toBeNull();
+    expect(route!.length).toBeGreaterThanOrEqual(4);
+    expect(C.verify(c, 'CON-04', { kind: 'marble', moves: route! })).toBe(true);
+    expect(C.verify(c, 'CON-04', { kind: 'marble', moves: [] })).toBe(false);
+    expect(C.verify(c, 'CON-04', { kind: 'marble', moves: [...route!, route![0]] })).toBe(false);
+    expect(C.verify(c, 'CON-04', { kind: 'marble', moves: ['up'] })).toBe(false);
+  });
+
+  it('keeps the marble settings through export and import', () => {
+    const hunt = seedHunt(0);
+    hunt.stops[0].challenge = { ...C.defaultChallenge('marble'), size: 6, allowTilt: false };
+    const r = parseHuntFile(exportHunt(hunt), hunt);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.hunt.stops[0].challenge).toMatchObject({ kind: 'marble', size: 6, allowTilt: false });
+  });
+
   it('exports and re-imports a hunt file without losing stops or challenges', () => {
     const db = seedDB();
     const text = exportHunt(db.draft, db.setup, db.kit);

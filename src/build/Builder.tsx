@@ -6,6 +6,7 @@ import { SiteMap } from '../components/SiteMap';
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
 import { FeaturesSection, GameLinkCard, GamesSection, GameSwitcher } from './Games';
+import { MiniGamesSection } from './MiniGames';
 import { PhotoTab } from './PhotoTab';
 import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
 import * as E from '../shared/engine';
@@ -72,6 +73,7 @@ export function BuildHeader() {
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
         <NavLink end to="/build" className={({ isActive }) => (isActive ? 'active' : '')}>Stops</NavLink>
         <NavLink to="/build/features">Features</NavLink>
+        <NavLink to="/build/minigames">Mini-games</NavLink>
         {f.phases && <NavLink to="/build/phases">Phases</NavLink>}
         <NavLink to="/build/scoring">{f.hints ? <>Hints &amp; scoring</> : 'Scoring'}</NavLink>
         <NavLink to="/build/teams">Teams</NavLink>
@@ -99,6 +101,7 @@ export function Builder() {
       {section === 'map' && <MapSection />}
       {section === 'settings' && <SettingsSection />}
       {section === 'features' && <FeaturesSection />}
+      {section === 'minigames' && <MiniGamesSection />}
       {section === 'games' && <GamesSection />}
     </div>
   );

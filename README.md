@@ -31,7 +31,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/play/join` | "Which hunt?": a game link (typed or scanned) or a team code / starter key sends the guest to that game's join page |
 | `/play`, `/play/:screen` | The game this phone last joined, else "Which hunt?" |
 | `/t/:code` | Links printed before game URLs: redirects to the game with that code (the last joined, the only one on this phone, else the server's lookup) |
-| `/build`, `/build/:section` | Builder: game switcher and **New game** (blank, copy or sample); stops editor + Features (which triggers, including Photo stops, mini-games and mechanics this game uses), Phases (time-based activation), Hints & scoring, Teams, Messages (the Games Master's ready-made messages), Venue map, Settings, Games (`Builder`) |
+| `/build`, `/build/:section` | Builder: game switcher and **New game** (blank, copy or sample); stops editor + Features (which triggers, including Photo stops, mini-games and mechanics this game uses), Mini-games (try every link puzzle and save settings to a stop), Phases (time-based activation), Hints & scoring, Teams, Messages (the Games Master's ready-made messages), Venue map, Settings, Games (`Builder`) |
 | `/build/playtest` | Tabletop playtest (`Playtest`) |
 | `/build/setup` | Setup plan (`SetupPlan`) |
 | `/gm` | Games Master live console: per-team messages and announcements, either ready-made (with `{team}` / `{stop}` filled in) or typed (`GamesMaster`) |
