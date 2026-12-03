@@ -929,6 +929,29 @@ export const gm = {
   reveal(session: SessionKind = 'live') {
     append(session, [{ kind: 'reveal' }]);
   },
+  /**
+   * Before the event: remove every live team, player and event (sample teams
+   * and practice play), on the server for a server game. Returns an error to show.
+   */
+  async resetLive(): Promise<string | null> {
+    const meta = openGame();
+    if (meta.cloud) {
+      try {
+        await api.resetLive(meta.slug);
+      } catch (err) {
+        return err instanceof Error ? err.message : 'Couldn’t clear the live game.';
+      }
+    }
+    update((d) => {
+      const live = new Set(d.teams.filter((t) => t.session === 'live').map((t) => t.id));
+      d.teams = d.teams.filter((t) => !live.has(t.id));
+      d.players = d.players.filter((p) => !live.has(p.teamId));
+      d.events = d.events.filter((e) => e.session !== 'live');
+    });
+    if (meta.cloud) await syncCloud(meta.id);
+    return null;
+  },
+
   clearTestData() {
     if (openGame().cloud) {
       const st = cloudState(tab.openId);
@@ -1040,6 +1063,8 @@ interface CloudState {
   error?: string;
   signedOut?: boolean;
   lastSync?: number;
+  /** The server's live-session reset count this copy reflects (OrgSync.liveEpoch). */
+  liveEpoch?: number;
 }
 
 let applyingRemote = false;
@@ -1151,7 +1176,7 @@ export async function openServerGame(slug: string): Promise<string | null> {
   // A game of this device's with the same link moves aside (links are only unique on the server).
   const clash = gameBySlug(slug);
   if (clash) saveIndex({ ...index, games: index.games.map((g) => (g.id === clash.id ? { ...g, slug: uniqueSlug(slug, index.games.map((x) => x.slug)) } : g)) });
-  const meta = addGame(dbFromOrgSync(r), slug, true, { cloud: { role: r.game.role } });
+  const meta = addGame(dbFromOrgSync(r), slug, true, { cloud: { role: r.game.role, ...(r.game.demo ? { demo: true } : {}) } });
   saveCloud(meta.id, { ...blankCloud(), cursor: r.cursor, version: r.latest?.version ?? 0, savedAt: r.savedAt, stateAt: r.stateAt, lastSync: Date.now() });
   switchGame(meta.id);
   return null;
@@ -1166,7 +1191,7 @@ export async function moveGameToServer(id: string, slug: string): Promise<string
   const game = id === tab.openId ? db : readJson<DB>(gameKey(id));
   if (!meta || !game || meta.cloud || meta.server) return 'That game can’t be moved.';
   try {
-    await api.importGame(slug, game);
+    await api.importGame(slug, game, !!meta.sample); // the bundled sample's made-up teams: a demo game
   } catch (err) {
     return err instanceof Error ? err.message : 'Couldn’t move the game.';
   }
@@ -1174,7 +1199,7 @@ export async function moveGameToServer(id: string, slug: string): Promise<string
   const taken = index.games.map((g) => g.slug);
   saveIndex({
     ...index,
-    games: index.games.map((g) => (g.id === id ? { ...g, slug, cloud: { role: 'owner' }, sample: undefined } : clash && g.id === clash.id ? { ...g, slug: uniqueSlug(slug, taken) } : g)),
+    games: index.games.map((g) => (g.id === id ? { ...g, slug, cloud: { role: 'owner', ...(meta.sample ? { demo: true } : {}) }, sample: undefined } : clash && g.id === clash.id ? { ...g, slug: uniqueSlug(slug, taken) } : g)),
   });
   saveCloud(id, blankCloud()); // the first sync replaces this copy with the server's
   notify();
@@ -1349,7 +1374,10 @@ async function pullCloud(id: string, slug: string) {
   }
   const now = cloudState(id);
   const p = now.pending;
-  const next: CloudState = { ...now, cursor: r.cursor };
+  const next: CloudState = { ...now, cursor: r.cursor, liveEpoch: r.liveEpoch ?? 0 };
+  // The owner cleared the live session (on any device): this copy's live events go too.
+  const liveReset = (r.liveEpoch ?? 0) !== (now.liveEpoch ?? 0);
+  let droppedLive = new Set<string>();
   applyingRemote = true;
   try {
     update((d) => {
@@ -1382,17 +1410,30 @@ async function pullCloud(id: string, slug: string) {
       const pendingEvents = new Set(p.events ?? []);
       const testIds = new Set(r.testEventIds);
       const fresh = r.events.filter((e) => !have.has(e.id));
-      d.events = [...d.events.filter((e) => e.session !== 'test' || testIds.has(e.id) || pendingEvents.has(e.id)), ...fresh];
+      const kept = d.events.filter((e) => (e.session !== 'test' || testIds.has(e.id) || pendingEvents.has(e.id)) && !(liveReset && e.session === 'live' && !fresh.some((f) => f.id === e.id)));
+      if (liveReset) droppedLive = new Set(d.events.filter((e) => e.session === 'live' && !fresh.some((f) => f.id === e.id)).map((e) => e.id));
+      d.events = [...kept, ...fresh];
       if (fresh.length) d.events.sort((a, b) => a.t - b.t);
     });
   } finally {
     applyingRemote = false;
   }
-  if (r.game.role !== index.games.find((g) => g.id === id)?.cloud?.role) {
-    saveIndex({ ...index, games: index.games.map((g) => (g.id === id ? { ...g, cloud: { role: r.game.role }, title: r.game.title } : g)) });
+  const had = index.games.find((g) => g.id === id)?.cloud;
+  if (r.game.role !== had?.role || !!r.game.demo !== !!had?.demo) {
+    saveIndex({ ...index, games: index.games.map((g) => (g.id === id ? { ...g, cloud: { role: r.game.role, ...(r.game.demo ? { demo: true } : {}) }, title: r.game.title } : g)) });
     notify();
   }
-  saveCloud(id, { ...cloudState(id), cursor: next.cursor, savedAt: next.savedAt, version: next.version, stateAt: next.stateAt, conflict: next.conflict || cloudState(id).conflict });
+  const cur = cloudState(id);
+  saveCloud(id, {
+    ...cur,
+    cursor: next.cursor,
+    savedAt: next.savedAt,
+    version: next.version,
+    stateAt: next.stateAt,
+    liveEpoch: next.liveEpoch,
+    conflict: next.conflict || cur.conflict,
+    ...(droppedLive.size ? { pending: { ...cur.pending, events: cur.pending.events?.filter((x) => !droppedLive.has(x)) } } : {}),
+  });
 }
 
 async function publishCloud(id: string): Promise<string | null> {

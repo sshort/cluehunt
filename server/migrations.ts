@@ -170,6 +170,15 @@ create table media (
 create index media_game on media (game_id);
 `,
   },
+  {
+    // live_epoch: bumped when an owner clears the live session, so organiser devices drop
+    // their copy of it. demo: a game of made-up teams and progress, for showing the app.
+    id: '006_live_epoch_demo',
+    sql: `
+alter table games add column live_epoch integer not null default 0;
+alter table games add column demo boolean not null default false;
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

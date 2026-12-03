@@ -153,7 +153,8 @@ function ClueBody() {
         </section>
       )}
 
-      {stop && st.started && !st.finished && (
+      {/* Players can message the Games Master any time before they finish, waiting to start included. */}
+      {!st.finished && (
         helpOpen ? (
           <div className="card" style={{ gap: 8 }}>
             <label className="lbl">Message the Games Master
@@ -161,12 +162,12 @@ function ClueBody() {
             </label>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="mini" onClick={() => setHelpOpen(false)}>Cancel</button>
-              <button className="primary-sm" onClick={() => { askForHelp(me, stop.id, helpText.trim()); setHelpOpen(false); setHelpText(''); setMsg({ ok: true, text: 'Sent. The Games Master will reply here.' }); }}>Send</button>
+              <button className="primary-sm" onClick={() => { askForHelp(me, st.started ? stop?.id : undefined, helpText.trim()); setHelpOpen(false); setHelpText(''); setMsg({ ok: true, text: 'Sent. The Games Master will reply here.' }); }}>Send</button>
             </div>
           </div>
         ) : (
           <button onClick={() => setHelpOpen(true)} style={{ border: 0, background: 'none', color: 'var(--green)', textDecoration: 'underline', fontSize: 13, fontWeight: 500 }}>
-            {st.helpAt ? 'Help requested · send another message' : stop.type === 'Live staff' ? 'Bartender not there? Message the Games Master' : 'Stuck or something missing? Message the Games Master'}
+            {st.helpAt ? 'Help requested · send another message' : !st.started ? 'Question before you start? Message the Games Master' : stop?.type === 'Live staff' ? 'Bartender not there? Message the Games Master' : 'Stuck or something missing? Message the Games Master'}
           </button>
         )
       )}

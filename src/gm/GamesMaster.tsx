@@ -1,4 +1,6 @@
 import { InstallButton } from '../components/InstallButton';
+import { api } from '../shared/api';
+import { cleanSlugInput, gmPath } from '../shared/slug';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -55,6 +57,34 @@ export function GamesMaster() {
   const f = featuresOf(hunt);
   const lastHelp = (teamId: string) => [...db.events].reverse().find((e) => e.kind === 'help' && e.teamId === teamId && e.session === 'live');
   const status = session.ended ? ['ENDED', '#56645B'] : session.paused ? ['PAUSED', '#B5832A'] : ['LIVE', '#2F6B4F'];
+  // What phones did lately: joins and messages to the Games Master (test play is labelled).
+  const playerName = (id?: string) => db.players.find((p) => p.id === id)?.name ?? 'Someone';
+  const teamOf = (id?: string) => db.teams.find((t) => t.id === id);
+  const fromPhones = db.events.filter((e) => e.kind === 'join' || e.kind === 'help').slice(-12).reverse();
+  // Made-up teams from the sample in what should be a real game (demo games and this
+  // device's own practice copy are meant to have them).
+  const sampleTeams = game.cloud?.demo || game.sample ? 0 : db.teams.filter((t) => t.session === 'live' && t.bot).length;
+  const canReset = !game.cloud || game.cloud.role === 'owner';
+  const [resetting, setResetting] = useState(false);
+  const [demoMade, setDemoMade] = useState('');
+  const copyAsDemo = async () => {
+    const slug = prompt('Keep these made-up teams and progress as a separate demo game, for showing how the hunt works. Its link:', `${game.slug}-demo`);
+    if (!slug) return;
+    try {
+      const r = await api.copyAsDemo(game.slug, cleanSlugInput(slug));
+      setDemoMade(r.slug);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Couldn’t make the demo copy.');
+    }
+  };
+  const resetLive = async () => {
+    const n = db.teams.filter((t) => t.session === 'live').length;
+    if (!confirm(`Remove all ${n} live team${n === 1 ? '' : 's'}, their players and every live event (scores, hints, messages, waves)? Phones that joined are signed out and join again. The hunt itself, setup and test mode are kept. Do this before your event, not during it.`)) return;
+    setResetting(true);
+    const err = await gm.resetLive();
+    setResetting(false);
+    if (err) alert(err);
+  };
 
   return (
     <div className="desk">
@@ -93,6 +123,18 @@ export function GamesMaster() {
         </div>
       </header>
       <DeviceOnlyNote />
+      {sampleTeams > 0 && (
+        <div role="note" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '8px 24px', textAlign: 'center', lineHeight: 1.45 }}>
+          <b style={{ fontWeight: 600 }}>This game still has the sample’s made-up teams and progress.</b>{' '}
+          {canReset ? (
+            <>
+              {game.cloud && !demoMade && <><button className="mini" onClick={copyAsDemo}>1. Keep them as a demo game</button>{' '}</>}
+              {demoMade && <>Demo kept at <Link to={gmPath(demoMade)} style={{ color: 'inherit', fontWeight: 600 }}>{demoMade}</Link>.{' '}</>}
+              <button className="mini" disabled={resetting} onClick={resetLive}>{resetting ? 'Clearing…' : game.cloud ? '2. Clear them from this game' : 'Clear them and start clean'}</button>
+            </>
+          ) : 'Ask the game’s owner to clear them before the event.'}
+        </div>
+      )}
 
       <div className="desk-main">
         <div className="stats">
@@ -121,7 +163,7 @@ export function GamesMaster() {
                         <td className="nowrap">
                           <div className="col" style={{ gap: 2 }}>
                             <b style={{ fontWeight: 600 }}>{s.team.name}</b>
-                            <span className="small muted">{players.length} player{players.length === 1 ? '' : 's'} · wave {s.team.wave}</span>
+                            <span className="small muted" title={players.map((p) => p.name).join(', ')} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{players.length ? players.map((p) => p.name).join(', ') : 'No players yet'} · wave {s.team.wave}</span>
                             {s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Asked for help {E.fmtClock(s.helpAt)}</span>}
                           </div>
                         </td>
@@ -145,10 +187,37 @@ export function GamesMaster() {
                 </tbody>
               </table>
             </div>
-            <div style={{ padding: '12px 16px' }} className="small muted">Flagged after {hunt.scoring.flagAfterMin} minutes at one stop, or when a team asks for help. Every override is logged.</div>
+            {states.length === 0 && <div style={{ padding: '12px 16px' }} className="muted">No teams yet. Players appear here the moment they join (Join QR above).</div>}
+            <div style={{ padding: '12px 16px' }} className="small muted">
+              Flagged after {hunt.scoring.flagAfterMin} minutes at one stop, or when a team asks for help. Every override is logged.
+              {canReset && states.length > 0 && !sampleTeams && <> <button className="mini" disabled={resetting} onClick={resetLive}>Clear all live teams and progress…</button></>}
+            </div>
           </section>
 
           <aside className="side">
+            <section className="card" aria-label="From the phones">
+              <h2 style={{ fontSize: 16, fontWeight: 600 }}>From the phones</h2>
+              {fromPhones.length === 0 ? (
+                <span className="small muted">Joins and players’ messages show here as they happen.</span>
+              ) : (
+                fromPhones.map((e) => {
+                  const team = teamOf(e.teamId);
+                  const test = e.session === 'test';
+                  const st = states.find((x) => x.team.id === e.teamId);
+                  return (
+                    <div key={e.id} className="col" style={{ gap: 2, fontSize: 14, borderTop: '1px solid var(--border)', paddingTop: 6 }}>
+                      <span>
+                        <span className="small muted">{E.fmtClock(e.t)}</span>{' '}
+                        <b style={{ fontWeight: 600 }}>{playerName(e.playerId)}</b> {e.kind === 'join' ? <>joined {team ? team.name : 'a team'}</> : <>({team?.name ?? 'a team'}) asked for help</>}
+                        {test && <> <Link to={O.gm('dry-run')} className="tag" style={{ marginLeft: 4 }}>test</Link></>}
+                      </span>
+                      {e.kind === 'help' && typeof e.data?.text === 'string' && e.data.text && <span style={{ background: 'var(--paper)', borderRadius: 8, padding: '6px 8px' }}>“{e.data.text}”</span>}
+                      {e.kind === 'help' && st && !test && <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setMsgTo(st)}>Reply</button>}
+                    </div>
+                  );
+                })
+              )}
+            </section>
             {(hunt.phases?.length ?? 0) > 0 && (
               <section className="card">
                 <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Phases</h2><Link to={O.build('phases')} className="small" style={{ fontWeight: 600 }}>Edit times</Link></div>

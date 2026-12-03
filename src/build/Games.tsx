@@ -69,7 +69,7 @@ export function GameSwitcher() {
       }}>
         {games.filter((g) => !g.server || g.id === active).map((g) => (
           <option key={g.id} value={g.id}>
-            {g.cloud ? 'Server' : g.server ? 'Playing copy' : 'This device'} · {g.title} · {g.slug}
+            {g.cloud?.demo ? 'Demo' : g.cloud ? 'Server' : g.server ? 'Playing copy' : 'This device'} · {g.title} · {g.slug}
           </option>
         ))}
       </select>
@@ -301,7 +301,7 @@ function ServerGamesCard({ who, setWho }: { who: Organiser | null | 'offline' | 
                 const here = local.find((x) => x.cloud && x.slug === g.slug);
                 return (
                   <tr key={g.id}>
-                    <td><b style={{ fontWeight: 600 }}>{g.title}</b></td>
+                    <td><b style={{ fontWeight: 600 }}>{g.title}</b>{g.demo && <span className="tag" style={{ marginLeft: 8, background: 'var(--brass)', color: '#2A1E06' }} title="Made-up teams and progress, for showing how the hunt works">Demo</span>}</td>
                     <td className="muted nowrap">{joinPath(g.slug)}</td>
                     <td className="muted">{ROLE_NAMES[g.role] ?? g.role}</td>
                     <td className="muted">{g.version ? `v${g.version}` : 'Not yet'}</td>

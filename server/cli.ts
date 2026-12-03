@@ -39,8 +39,13 @@ export async function run(db: Db, args: string[], log: (m: string) => void = con
     if (exists) return log(`game "${SAMPLE_SLUG}" already exists; nothing to do`);
     const owner = sub ? (await db.query<{ id: string }>('select id from organisers where lower(email) = lower($1)', [sub])).rows[0]?.id : null;
     if (sub && !owner) throw new Error(`no organiser ${sub}`);
-    const g = await db.tx((q) => importDeviceGame(q, seedDB(), SAMPLE_SLUG, owner ?? null));
-    log(`loaded the Sedgeford sample as /g/${g.slug}${owner ? ` (owner ${sub})` : ''}`);
+    const g = await db.tx(async (q) => {
+      const made = await importDeviceGame(q, seedDB(), SAMPLE_SLUG, owner ?? null);
+      // Made-up teams and progress: a demo game, never mistaken for a live one.
+      await q.query('update games set demo = true where id = $1', [made.id]);
+      return made;
+    });
+    log(`loaded the Sedgeford sample as demo game /g/${g.slug}${owner ? ` (owner ${sub})` : ''}`);
   } else if (cmd === 'grant' && sub && rest[0] && ROLES.includes(rest[1] as Role)) {
     await db.tx(async (q) => {
       const game = (await q.query<{ id: string; slug: string; title: string }>('select id, slug, title from games where slug = $1', [sub])).rows[0];

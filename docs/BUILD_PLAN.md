@@ -62,6 +62,17 @@ working order.
   itself (`seed.ts`) is data and stays.
 
 **Games Master**
+- [x] Demo data kept apart from real play (2026-12-03). Games carry a `demo` flag
+  (migration 006): `seed-sample` and a moved Sedgeford sample make demo games, shown everywhere
+  as **DEMO GAME** with a note that the teams are made up. A real game that still holds the
+  sample's made-up teams says so on the console, with two owner actions: **Keep them as a demo
+  game** (`copy-as-demo`: a separate game, progress and all, with fresh `DEMO-…` team codes)
+  and **Clear them from this game** (`reset-live`: every live team, player and event goes;
+  other organiser devices drop theirs via `liveEpoch`). The console also gained **From the
+  phones** (joins and players' messages, with Reply) and players' names on team rows, and
+  players can message the Games Master before their team starts.
+  *Production:* the live `sedgeford` predates the flag, so its console shows the warning:
+  keep the demo, then clear.
 - [x] Never show a device copy as if it were the live game (2026-12-03, found when a phone's
   join didn't appear: the console was the laptop's own sample, which looks identical).
   Signed out, `/build/<slug>` and `/gm/<slug>` show a sign-in card that opens the server

@@ -106,15 +106,15 @@ export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerI
 }
 
 export async function myGames(q: Queryable, organiserId: string) {
-  const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string }>(
-    `select g.id, g.slug, g.title, m.role, l.version, l.published_at, d.saved_at
+  const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string; demo: boolean }>(
+    `select g.id, g.slug, g.title, m.role, l.version, l.published_at, d.saved_at, g.demo
      from game_members m join games g on g.id = m.game_id
      join hunt_drafts d on d.game_id = g.id
      left join (${LATEST}) l on l.game_id = g.id
      where m.organiser_id = $1 order by g.created_at`,
     [organiserId],
   )).rows;
-  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at) }));
+  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at), demo: r.demo }));
 }
 
 /** The game and this organiser's role in it, or a 404 (not 403, so slugs of others' games stay private). */

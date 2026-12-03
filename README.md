@@ -37,6 +37,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/build/games` | Every game on this device and, signed in, on the hunt server |
 | `/build`, `/gm`, and older links such as `/build/teams` | Redirect to the device's open game. Builder page names can't be game slugs |
 | Roles on a server game | Owner and editor: the whole Builder. Games Master: Builder read-only, plus the console. **Crew**: Setup plan, Route walk, Setup walk and Rehearsal only. A sample this device made by itself never stands in for a server game: signed out, `/build/<slug>` and `/gm/<slug>` ask you to sign in, and its practice copy opens only when you choose it. Organiser headers say which copy is open (**Hunt server** or **This device only**) |
+| Demo games | Made-up teams and progress for showing the app, marked **DEMO GAME** on every organiser page. `seed-sample` makes one; on a real game that still has the sample's teams, the console offers **Keep them as a demo game** and then **Clear them from this game** (owner) |
 | `/gm/:slug` | Games Master live console: per-team messages and announcements, either ready-made (with `{team}` / `{stop}` filled in) or typed (`GamesMaster`) |
 | `/gm/:slug/dry-run` | Test mode + dry-run report (`DryRun`). Testers join on their phones with a test team's code (`TEST-A-…`) and play in the test session, apart from live play |
 | `/test/rehearsal` | Tech rehearsal checklist, phone (`Rehearsal`), for the device's open game |
