@@ -104,8 +104,12 @@ export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
   const { slug = '' } = useParams();
   const { games, active } = useGames();
   const [failed, setFailed] = useState<{ slug: string; error: string } | null>(null);
-  // An organiser's copy, not a phone's playing copy of a published game.
-  const meta = games.find((g) => g.slug === slug && g.cloud) ?? games.find((g) => g.slug === slug && !g.server);
+  const { pathname } = useLocation();
+  // An organiser's copy, not a phone's playing copy of a published game. The
+  // sample a device makes by itself gives way to a server game with its link.
+  const own = games.find((g) => g.slug === slug && g.cloud) ?? games.find((g) => g.slug === slug && !g.server && !g.sample);
+  const localSample = games.find((g) => g.slug === slug && g.sample && !g.server && !g.cloud);
+  const meta = own ?? (failed?.slug === slug ? localSample : undefined);
   const reserved = (app === 'build' ? (BUILD_SECTIONS as readonly string[]) : (GM_PAGES as readonly string[])).includes(slug);
 
   useLayoutEffect(() => {
@@ -113,13 +117,13 @@ export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
   }, [reserved, meta?.id, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (reserved || meta) return;
+    if (reserved || own) return;
     let live = true;
     void openServerGame(slug).then((error) => live && error && setFailed({ slug, error }));
     return () => {
       live = false;
     };
-  }, [slug, reserved, !!meta]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [slug, reserved, !!own]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (reserved) return <ToOpenGame app={app} sub={slug} />;
   if (!meta) {
@@ -134,8 +138,13 @@ export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
       </div>
     );
   }
+  // Crew place items and set stop locations: the setup plan and route walk only.
+  const page = pathname.split('/')[3] ?? '';
+  if (meta.cloud?.role === 'crew' && (app === 'gm' || !CREW_PAGES.has(page))) return <Navigate to={buildPath(slug, 'setup')} replace />;
   return meta.id === active ? <DeviceScope /> : null;
 }
+
+const CREW_PAGES = new Set(['setup', 'walk']);
 
 const SCREENS = new Set<string>(['clue', 'scan', 'challenge', 'hot-cold', 'ranks', 'finale']);
 
