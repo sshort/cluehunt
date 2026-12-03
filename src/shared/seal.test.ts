@@ -57,6 +57,11 @@ describe('sealed players’ copy', () => {
     }
     expect(json).not.toContain(E.combination(hunt));
     expect(copy.stops.filter(E.hasDigit)).toHaveLength(hunt.stops.filter(E.hasDigit).length);
+    // Organisers' site plan stays with them; jigsaw pictures go to players.
+    const withPics = { ...hunt, sitePlan: '/api/media/m_00000000-0000-0000-0000-000000000000', stops: hunt.stops.map((s) => (s.challenge?.kind === 'jigsaw' ? { ...s, challenge: { ...s.challenge, image: '/api/media/m_1' } } : s)) };
+    const pc = sealed(withPics);
+    expect(pc.sitePlan).toBeUndefined();
+    expect(pc.stops.find((s) => s.challenge?.kind === 'jigsaw')?.challenge?.image).toBe('/api/media/m_1');
     // The organiser's copy is untouched.
     expect(E.combination(hunt)).toBe('7319');
   });

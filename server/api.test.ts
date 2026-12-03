@@ -267,9 +267,12 @@ describe('play', () => {
     expect(r.status).toBe(200);
     expect(r.json.hunt.stops).toEqual([]);
     expect(r.json.hunt.starterKey).toBe('');
+    expect(sample.versions.at(-1)!.hunt.sitePlan).toBeTruthy();
+    expect(r.json.hunt.sitePlan).toBeUndefined(); // organisers only
     const joined = await call('POST', '/play/sedgeford/join', { body: { name: 'Reader', mode: 'solo', starterKey: 'LOVE' } });
     const full = await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${joined.json.token}` } });
     expect(full.json.hunt.stops.length).toBe(sample.versions.at(-1)!.hunt.stops.length);
+    expect(full.json.hunt.sitePlan).toBeUndefined();
     expect(full.json.teams.length).toBeGreaterThan(0);
     expect(full.json.cursor).toBeGreaterThan(0);
     expect(full.json.teams.filter((t: { code: string }) => !!t.code)).toHaveLength(1);
@@ -392,6 +395,29 @@ describe('play', () => {
     expect((await call('PUT', '/organiser/games/phase-check/draft', { cookie: owner, body: { hunt: hunt2, baseSavedAt: d.savedAt } })).status).toBe(200);
     expect((await call('POST', '/organiser/games/phase-check/publish', { cookie: owner })).status).toBe(201);
     expect(await send(found('e_pc_dead_spot', now - 2 * H))).toEqual({ stored: 1 });
+  });
+
+  it('stores pictures for editors and serves them to anyone, cached forever', async () => {
+    const owner = await login('owner@example.com');
+    // A 1×1 PNG.
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const up = await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'image/png', data: png } });
+    expect(up.status).toBe(201);
+    expect(up.json.url).toMatch(/^\/api\/media\/m_[0-9a-f-]{36}$/);
+    const res = await app.request(up.json.url);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/png');
+    expect(res.headers.get('cache-control')).toContain('immutable');
+    expect(Buffer.from(await res.arrayBuffer()).toString('base64')).toBe(png);
+    // Wrong type, a lie about the type, too big, not signed in, not an editor, unknown id.
+    expect((await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'image/gif', data: png } })).status).toBe(400);
+    expect((await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'image/jpeg', data: png } })).status).toBe(400);
+    expect((await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'image/png', data: Buffer.alloc(1_600_000, 1).toString('base64') } })).status).toBe(400);
+    expect((await call('POST', '/organiser/games/sedgeford/media', { body: { type: 'image/png', data: png } })).status).toBe(401);
+    const gm = await login('gm@example.com');
+    expect((await call('POST', '/organiser/games/sedgeford/media', { cookie: gm, body: { type: 'image/png', data: png } })).status).toBe(403);
+    expect((await app.request('/api/media/m_00000000-0000-0000-0000-000000000000')).status).toBe(404);
+    expect((await app.request('/api/media/..%2Fetc%2Fpasswd')).status).toBe(404);
   });
 
   it('a phone may only record its own team’s player events', async () => {

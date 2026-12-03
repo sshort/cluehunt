@@ -154,6 +154,22 @@ create table password_resets (
 create index password_resets_organiser on password_resets (organiser_id);
 `,
   },
+  {
+    // Pictures a game uses (site plan, jigsaw pictures), served from /api/media/:id.
+    id: '005_media',
+    sql: `
+create table media (
+  id text primary key,
+  game_id text not null references games(id) on delete cascade,
+  content_type text not null,
+  bytes bytea not null,
+  size integer not null,
+  created_by text references organisers(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index media_game on media (game_id);
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

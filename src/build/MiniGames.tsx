@@ -11,6 +11,7 @@ import { saveDraft, useDB } from '../shared/store';
 import { CipherDialFields } from './ChallengeFields';
 import type { Challenge, ChallengeKind } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
+import { PictureField } from './PictureField';
 
 const DEFAULT_SEED = 'DEMO-01';
 
@@ -119,7 +120,7 @@ export function MiniGamesSection() {
             {challenge.kind === 'jigsaw' && (
               <>
                 <Field label="Grid (2–5 a side)" flex="0 1 170px"><input className="fld sm" type="number" min={2} max={5} value={challenge.size ?? 3} onChange={(e) => edit((c) => { c.size = clamp(e.target.value, 2, 5); })} /></Field>
-                <Field label="Picture URL (blank = generated)" flex="1 1 220px"><input className="fld sm" value={challenge.image ?? ''} placeholder="https://…/photo.jpg" onChange={(e) => edit((c) => { c.image = e.target.value || undefined; })} /></Field>
+                <PictureField flex="1 1 260px" label="Picture (blank = generated)" value={challenge.image} maxSide={1200} onChange={(url) => edit((c) => { c.image = url; })} />
               </>
             )}
             {challenge.kind === 'sequence' && (

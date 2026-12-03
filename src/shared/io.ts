@@ -114,6 +114,19 @@ function cleanQuickMessages(list: unknown[], warn: (w: string) => void): QuickMe
   return out;
 }
 
+/**
+ * A picture reference: an uploaded picture, a web address, or a data URL that
+ * isn't huge. `builtIn` also allows the sample's drawn site plan.
+ */
+export function cleanPicture(v: unknown, builtIn = false): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  if (builtIn && v === 'builtin:sedgeford') return v;
+  if (/^\/api\/media\/m_[0-9a-f-]{36}$/.test(v)) return v;
+  if (/^https:\/\/[^\s"'<>]+$/.test(v) && v.length < 2000) return v;
+  if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v) && v.length < 3_000_000) return v;
+  return undefined;
+}
+
 function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): Challenge | undefined {
   if (v === undefined || v === null) return undefined;
   const c = obj(v);
@@ -128,7 +141,7 @@ function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): C
     ...(c.holdSec !== undefined ? { holdSec: num(c.holdSec, 3) } : {}),
     ...(c.size !== undefined ? { size: num(c.size, 3) } : {}),
     ...(c.rounds !== undefined ? { rounds: num(c.rounds, 4) } : {}),
-    ...(typeof c.image === 'string' && c.image ? { image: c.image } : {}),
+    ...(cleanPicture(c.image) ? { image: cleanPicture(c.image) } : {}),
     ...(typeof c.allowTilt === 'boolean' ? { allowTilt: c.allowTilt } : {}),
     ...(c.rollSpeed !== undefined ? { rollSpeed: Math.min(5, Math.max(1, num(c.rollSpeed, 3))) } : {}),
     ...(typeof c.word === 'string' && cleanCipherWord(c.word) ? { word: cleanCipherWord(c.word) } : {}),
@@ -265,6 +278,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       pingCooldownSec: num(sc.pingCooldownSec, base.scoring.pingCooldownSec),
     },
     ...(phases.length ? { phases } : {}),
+    ...(cleanPicture(h.sitePlan, true) ? { sitePlan: cleanPicture(h.sitePlan, true) } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
     ...(h.features && typeof h.features === 'object' ? { features: cleanFeatures(h.features) } : {}),
     stops,

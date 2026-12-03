@@ -2,7 +2,7 @@ import { InstallButton } from '../components/InstallButton';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
-import { SiteMap, type MapDot } from '../components/SiteMap';
+import { planOf, SiteMap, type MapDot } from '../components/SiteMap';
 import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
 import * as E from '../shared/engine';
@@ -163,7 +163,7 @@ export function GamesMaster() {
             )}
             <section className="card">
               <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2><Link to={O.build('map')} className="small" style={{ fontWeight: 600 }}>Edit pins</Link></div>
-              <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={230} />
+              <SiteMap plan={planOf(hunt)} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={230} />
               <div className="row small" style={{ gap: 14, color: 'var(--body)' }}><span>● Stop</span><span style={{ color: 'var(--green)' }}>● Team on track</span><span style={{ color: 'var(--error)' }}>● Team flagged</span></div>
             </section>
 

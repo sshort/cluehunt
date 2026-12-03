@@ -50,7 +50,9 @@ working order.
 - [x] Crew-only view: on a server game, crew get the Setup plan, Route walk, Setup walk and
   Rehearsal only (other Builder and Games Master pages redirect to the Setup plan). Import
   and Publish show only for owners and editors.
-- [ ] Media upload for site plan and jigsaw pictures (Phase 3), then the print studio (Phase 8).
+- [x] Picture upload for the site plan and jigsaw pictures (Phase 3): shrunk on the device,
+  stored in Postgres (`media`), served immutable from `/api/media/:id`, precached by phones.
+- [ ] Print studio (Phase 8).
 
 **Games Master**
 - [ ] Realtime push (SSE) instead of 4–5 s polling (Phase 5).
@@ -501,8 +503,11 @@ Done in code (`server/organiser.ts`, `store.ts` "server games on organiser devic
   - A conflicting draft offered the choice and resolved.
 
 Still to do in Phase 3:
-- **Media upload** (site plan, jigsaw pictures, print files): pictures still travel inside the
-  hunt as data URLs.
+- ~~Media upload~~ done 2026-12-03 for the site plan and jigsaw pictures. Pictures are stored
+  in Postgres (`media` table, at most 1.5 MB each after shrinking on the device), not on a disk
+  volume, so backups and rollbacks need nothing extra. A game that lives only on a device keeps
+  data URLs; moving it to the server carries them in the draft as they are (re-upload to
+  shrink the draft). Unused pictures aren't deleted yet. Print files come with the print studio.
 - ~~Crew-only screens~~ done 2026-12-03.
 - ~~`/build/<slug>` and `/gm/<slug>` URLs~~ done 2026-12-03.
 - ~~Creating straight on the server~~ done 2026-12-03 (New game → On the hunt server).
