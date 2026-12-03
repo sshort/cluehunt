@@ -36,6 +36,7 @@ import type { Db } from './db';
 import * as G from './games';
 import * as O from './organiser';
 import * as P from './play';
+import { sendPasswordResetEmail } from './mail';
 
 export interface AppOptions {
   /** Public origin (https://hunt.shortcentral.com): cookies are Secure when it's HTTPS. */
@@ -44,6 +45,8 @@ export interface AppOptions {
   /** Joins per address. Generous: a whole wedding may share the venue Wi-Fi. */
   joinLimiter?: A.LoginLimiter;
   lookupLimiter?: A.LoginLimiter;
+  forgotLimiter?: A.LoginLimiter;
+  sendPasswordResetEmail?: (to: string, link: string) => Promise<void>;
 }
 
 type Env = { Variables: { organiser: A.Organiser } };
@@ -53,12 +56,14 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const limiter = opts.limiter ?? new A.LoginLimiter();
   const joinLimiter = opts.joinLimiter ?? new A.LoginLimiter(300);
   const lookupLimiter = opts.lookupLimiter ?? new A.LoginLimiter(100);
+  const forgotLimiter = opts.forgotLimiter ?? new A.LoginLimiter(10);
   // Caddy overwrites this header with its trusted client_ip before proxying.
   const clientIp = (c: Context) => c.req.header('x-cluehunt-client-ip') || 'local';
   const secure = (opts.publicUrl ?? '').startsWith('https://');
 
   app.onError((err, c) => {
     if (err instanceof G.ApiError) return c.json({ error: err.message }, err.status);
+    if (err instanceof A.PasswordPolicyError) return c.json({ error: err.message }, 400);
     if (err instanceof HTTPException) return c.json({ error: err.message || 'Request refused.' }, err.status);
     console.error(err);
     return c.json({ error: 'Something went wrong on the server.' }, 500);
@@ -184,6 +189,62 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/auth/me', async (c) => {
     const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
     return o ? c.json({ organiser: o }) : c.json({ error: 'Not signed in.' }, 401);
+  });
+
+  app.get('/auth/password-policy', async (c) => c.json({ minLength: await A.passwordMinimum(db), maxLength: 200 }));
+
+  app.put('/auth/password-policy', async (c) => {
+    const organiser = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
+    if (!organiser?.siteAdmin) return c.json({ error: 'Only the site administrator can change password rules.' }, 403);
+    const b = await body(c);
+    if (!Number.isInteger(b.minLength) || (b.minLength as number) < 4 || (b.minLength as number) > 128) throw new G.ApiError(400, 'Choose a minimum from 4 to 128 characters.');
+    await db.query("update auth_settings set password_min_length = $1 where id = 'site'", [b.minLength]);
+    return c.json({ minLength: b.minLength, maxLength: 200 });
+  });
+
+  app.post('/auth/forgot-password', async (c) => {
+    const b = await body(c);
+    const email = text(b.email).trim().toLowerCase();
+    const keys = [`forgot-email:${email}`, `forgot-ip:${clientIp(c)}`];
+    const result = { ok: true, message: 'If that email belongs to an organiser, a reset link is on its way.' };
+    if (forgotLimiter.blocked(keys)) return c.json(result);
+    forgotLimiter.fail(keys);
+    const reset = await db.tx((q) => A.createPasswordReset(q, email));
+    if (reset) {
+      const base = opts.publicUrl ?? new URL(c.req.url).origin;
+      const link = new URL(`/account/reset?token=${encodeURIComponent(reset.token)}`, base).toString();
+      void (opts.sendPasswordResetEmail ?? sendPasswordResetEmail)(reset.email, link).catch(async (err) => {
+        await A.revokePasswordReset(db, reset.token).catch(() => {});
+        console.error('Could not deliver password reset email', err);
+      });
+    }
+    return c.json(result);
+  });
+
+  app.post('/auth/reset-password', async (c) => {
+    const b = await body(c);
+    const token = typeof b.token === 'string' ? b.token : '';
+    const password = typeof b.password === 'string' ? b.password : '';
+    const ok = await db.tx((q) => A.resetPassword(q, token, password));
+    if (!ok) throw new G.ApiError(400, 'That reset link has expired or has already been used. Request a new one.');
+    return c.json({ ok: true });
+  });
+
+  app.post('/auth/change-password', async (c) => {
+    const organiser = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
+    if (!organiser) return c.json({ error: 'Sign in first.' }, 401);
+    const b = await body(c);
+    const current = typeof b.currentPassword === 'string' ? b.currentPassword : '';
+    const nextPassword = typeof b.newPassword === 'string' ? b.newPassword : '';
+    const keys = [`change:${organiser.id}`];
+    if (limiter.blocked(keys)) return c.json({ error: 'Too many attempts. Wait 15 minutes and try again.' }, 429);
+    const token = await db.tx((q) => A.changePassword(q, organiser.id, current, nextPassword));
+    if (!token) {
+      limiter.fail(keys);
+      return c.json({ error: 'Current password is incorrect.' }, 401);
+    }
+    setCookie(c, A.SESSION_COOKIE, token, { httpOnly: true, secure, sameSite: 'Lax', path: '/api', maxAge: A.SESSION_DAYS * 86_400 });
+    return c.json({ ok: true });
   });
 
   /* ---------------- organiser: games ---------------- */

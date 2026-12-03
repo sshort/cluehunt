@@ -11,10 +11,12 @@ export interface Organiser {
   id: string;
   email: string;
   name: string;
+  siteAdmin: boolean;
 }
 
 export const SESSION_COOKIE = 'cluehunt_session';
 export const SESSION_DAYS = 30;
+export class PasswordPolicyError extends Error {}
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 const scrypt = (pw: string, salt: Buffer, len: number, o: ScryptOptions) =>
@@ -34,10 +36,11 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return timingSafeEqual(want, got);
 }
 
-export function passwordProblem(password: string): string | null {
-  const configured = process.env.CLUEHUNT_PASSWORD_MIN_LENGTH;
-  const min = configured === undefined ? 15 : Number(configured);
-  if (!Number.isInteger(min) || min < 1 || min > 200) throw new Error('CLUEHUNT_PASSWORD_MIN_LENGTH must be an integer from 1 to 200.');
+export async function passwordMinimum(q: Queryable): Promise<number> {
+  return (await q.query<{ password_min_length: number }>("select password_min_length from auth_settings where id = 'site'")).rows[0]?.password_min_length ?? 15;
+}
+
+export function passwordProblem(password: string, min = 15): string | null {
   if (password.length < min) return `Use at least ${min} characters.`;
   if (password.length > 200) return 'Use at most 200 characters.';
   return null;
@@ -47,32 +50,24 @@ export function passwordProblem(password: string): string | null {
 let dummy: Promise<string> | null = null;
 
 export async function checkLogin(q: Queryable, email: string, password: string): Promise<Organiser | null> {
-  const row = (await q.query<Organiser & { password_hash: string }>('select id, email, name, password_hash from organisers where lower(email) = lower($1)', [email.trim()])).rows[0];
+  const row = (await q.query<Organiser & { password_hash: string }>('select id, email, name, is_site_admin as "siteAdmin", password_hash from organisers where lower(email) = lower($1)', [email.trim()])).rows[0];
   if (!row) {
     await verifyPassword(password, await (dummy ??= hashPassword('not-a-real-password')));
     return null;
   }
   if (!(await verifyPassword(password, row.password_hash))) return null;
-  return { id: row.id, email: row.email, name: row.name };
+  return { id: row.id, email: row.email, name: row.name, siteAdmin: row.siteAdmin };
 }
 
 export async function addOrganiser(q: Queryable, email: string, name: string, password: string): Promise<Organiser> {
   const e = email.trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new Error('That isn’t an email address.');
-  const problem = passwordProblem(password);
-  if (problem) throw new Error(problem);
-  const o: Organiser = { id: `o_${randomUUID()}`, email: e, name: name.trim() };
-  await q.query('insert into organisers (id, email, name, password_hash) values ($1, $2, $3, $4)', [o.id, o.email, o.name, await hashPassword(password)]);
+  const problem = passwordProblem(password, await passwordMinimum(q));
+  if (problem) throw new PasswordPolicyError(problem);
+  const o: Organiser = { id: `o_${randomUUID()}`, email: e, name: name.trim(), siteAdmin: false };
+  const inserted = (await q.query<{ is_site_admin: boolean }>('insert into organisers (id, email, name, password_hash, is_site_admin) values ($1, $2, $3, $4, not exists (select 1 from organisers)) returning is_site_admin', [o.id, o.email, o.name, await hashPassword(password)])).rows[0];
+  o.siteAdmin = inserted.is_site_admin;
   return o;
-}
-
-export async function setPassword(q: Queryable, email: string, password: string): Promise<boolean> {
-  const problem = passwordProblem(password);
-  if (problem) throw new Error(problem);
-  const r = await q.query<{ id: string }>('update organisers set password_hash = $2 where lower(email) = lower($1) returning id', [email.trim(), await hashPassword(password)]);
-  if (!r.rows[0]) return false;
-  await q.query('delete from sessions where organiser_id = $1', [r.rows[0].id]); // sign out everywhere
-  return true;
 }
 
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -87,12 +82,53 @@ export async function startSession(q: Queryable, organiserId: string): Promise<s
 
 export async function sessionOrganiser(q: Queryable, token: string | undefined): Promise<Organiser | null> {
   if (!token) return null;
-  const row = (await q.query<Organiser>('select o.id, o.email, o.name from sessions s join organisers o on o.id = s.organiser_id where s.token_hash = $1 and s.expires_at > now()', [tokenHash(token)])).rows[0];
+  const row = (await q.query<Organiser>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin" from sessions s join organisers o on o.id = s.organiser_id where s.token_hash = $1 and s.expires_at > now()', [tokenHash(token)])).rows[0];
   return row ?? null;
 }
 
 export async function endSession(q: Queryable, token: string | undefined) {
   if (token) await q.query('delete from sessions where token_hash = $1', [tokenHash(token)]);
+}
+
+/** Create a single-use reset link for an existing account. Unknown addresses get no token. */
+export async function createPasswordReset(q: Queryable, email: string): Promise<{ email: string; token: string } | null> {
+  const account = (await q.query<{ id: string; email: string }>('select id, email from organisers where lower(email) = lower($1)', [email.trim()])).rows[0];
+  if (!account) return null;
+  const token = randomBytes(32).toString('base64url');
+  await q.query('delete from password_resets where organiser_id = $1', [account.id]);
+  await q.query("insert into password_resets (token_hash, organiser_id, expires_at) values ($1, $2, now() + interval '30 minutes')", [tokenHash(token), account.id]);
+  await q.query('delete from password_resets where expires_at < now()');
+  return { email: account.email, token };
+}
+
+export async function revokePasswordReset(q: Queryable, token: string) {
+  await q.query('delete from password_resets where token_hash = $1', [tokenHash(token)]);
+}
+
+/** Consume one reset token and sign out all existing sessions. */
+export async function resetPassword(q: Queryable, token: string, password: string): Promise<boolean> {
+  const row = (await q.query<{ organiser_id: string }>(
+    'select organiser_id from password_resets where token_hash = $1 and used_at is null and expires_at > now() for update', [tokenHash(token)],
+  )).rows[0];
+  if (!row) return false;
+  const problem = passwordProblem(password, await passwordMinimum(q));
+  if (problem) throw new PasswordPolicyError(problem);
+  await q.query('update organisers set password_hash = $2 where id = $1', [row.organiser_id, await hashPassword(password)]);
+  await q.query('delete from sessions where organiser_id = $1', [row.organiser_id]);
+  await q.query('update password_resets set used_at = now() where token_hash = $1', [tokenHash(token)]);
+  return true;
+}
+
+/** Change a signed-in organiser's password and replace their session. */
+export async function changePassword(q: Queryable, organiserId: string, current: string, next: string): Promise<string | null> {
+  const row = (await q.query<{ password_hash: string }>('select password_hash from organisers where id = $1 for update', [organiserId])).rows[0];
+  if (!row || !(await verifyPassword(current, row.password_hash))) return null;
+  const problem = passwordProblem(next, await passwordMinimum(q));
+  if (problem) throw new PasswordPolicyError(problem);
+  await q.query('update organisers set password_hash = $2 where id = $1', [organiserId, await hashPassword(next)]);
+  await q.query('delete from sessions where organiser_id = $1', [organiserId]);
+  await q.query('delete from password_resets where organiser_id = $1', [organiserId]);
+  return startSession(q, organiserId);
 }
 
 /** Failed sign-ins per email and per address: at most `max` in `windowMs`. */

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedDB, seedHunt } from '../src/shared/seed';
 import { createApp } from './app';
-import { LoginLimiter } from './auth';
+import { addOrganiser, LoginLimiter } from './auth';
 import { run } from './cli';
 import type { Db } from './db';
 import { cleanHunt } from './games';
@@ -11,6 +11,7 @@ import { testDb } from './testdb';
 let db: Db;
 let app: ReturnType<typeof createApp>;
 const PW = 'correct horse battery';
+const sent: { to: string; link: string }[] = [];
 
 async function call(method: string, path: string, opts: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) {
   const res = await app.request(`/api${path}`, {
@@ -30,12 +31,12 @@ async function login(email: string, password = PW): Promise<string> {
 
 beforeAll(async () => {
   db = await testDb();
-  app = createApp(db, { publicUrl: 'https://hunt.example', limiter: new LoginLimiter(3, 60_000) });
-  process.env.CLUEHUNT_PASSWORD = PW;
+  app = createApp(db, { publicUrl: 'https://hunt.example', limiter: new LoginLimiter(3, 60_000), sendPasswordResetEmail: async (to, link) => { sent.push({ to, link }); } });
   const quiet = () => {};
-  await run(db, ['organiser', 'add', 'owner@example.com', 'Olive', 'Owner'], quiet);
-  await run(db, ['organiser', 'add', 'gm@example.com', 'Gemma'], quiet);
-  await run(db, ['organiser', 'add', 'other@example.com'], quiet);
+  await addOrganiser(db, 'owner@example.com', 'Olive Owner', PW);
+  await addOrganiser(db, 'gm@example.com', 'Gemma', PW);
+  await addOrganiser(db, 'other@example.com', '', PW);
+  await addOrganiser(db, 'testing@example.com', 'Tester', PW);
   await run(db, ['seed-sample', 'owner@example.com'], quiet);
 });
 afterAll(() => db.close());
@@ -55,12 +56,7 @@ describe('migrations and CLI', () => {
     expect(events.rows[0].n).toBe(d.events.length);
   });
   it('rejects a short password and an unknown command', async () => {
-    process.env.CLUEHUNT_PASSWORD = 'short';
-    await expect(run(db, ['organiser', 'add', 'x@example.com'], () => {})).rejects.toThrow(/at least 15/);
-    process.env.CLUEHUNT_PASSWORD_MIN_LENGTH = '4';
-    await run(db, ['organiser', 'add', 'testing@example.com'], () => {});
-    delete process.env.CLUEHUNT_PASSWORD_MIN_LENGTH;
-    process.env.CLUEHUNT_PASSWORD = PW;
+    await expect(addOrganiser(db, 'x@example.com', '', 'short')).rejects.toThrow(/at least 15/);
     await expect(run(db, ['nonsense'], () => {})).rejects.toThrow(/usage/);
   });
 });
@@ -130,6 +126,44 @@ describe('organiser sign-in', () => {
     expect(await post({ 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' })).toBe(403);
     expect(await post({ 'content-type': 'text/plain' })).toBe(400);
     expect(await post({ 'content-type': 'application/json', origin: 'https://hunt.example', 'sec-fetch-site': 'same-origin' })).toBe(200);
+  });
+});
+
+describe('organiser password self-service', () => {
+  it('lets only the site administrator edit the password rule', async () => {
+    const owner = await login('owner@example.com');
+    const other = await login('other@example.com');
+    expect((await call('GET', '/auth/password-policy')).json).toEqual({ minLength: 15, maxLength: 200 });
+    expect((await call('PUT', '/auth/password-policy', { cookie: other, body: { minLength: 4 } })).status).toBe(403);
+    expect((await call('PUT', '/auth/password-policy', { cookie: owner, body: { minLength: 3 } })).status).toBe(400);
+    expect((await call('PUT', '/auth/password-policy', { cookie: owner, body: { minLength: 4 } })).json.minLength).toBe(4);
+    expect((await call('GET', '/auth/password-policy')).json.minLength).toBe(4);
+  });
+
+  it('emails a one-use reset link without revealing whether an account exists', async () => {
+    const oldSession = await login('testing@example.com');
+    const unknown = await call('POST', '/auth/forgot-password', { body: { email: 'missing@example.com' } });
+    const known = await call('POST', '/auth/forgot-password', { body: { email: 'testing@example.com' } });
+    expect(known.json).toEqual(unknown.json);
+    const link = sent.at(-1);
+    expect(link?.to).toBe('testing@example.com');
+    const token = new URL(link!.link).searchParams.get('token')!;
+    expect(new URL(link!.link).origin).toBe('https://hunt.example');
+    expect((await call('POST', '/auth/reset-password', { body: { token, password: 'easy' } })).status).toBe(200);
+    expect((await call('POST', '/auth/reset-password', { body: { token, password: 'again' } })).status).toBe(400);
+    expect((await call('GET', '/auth/me', { cookie: oldSession })).status).toBe(401);
+    expect((await call('POST', '/auth/login', { body: { email: 'testing@example.com', password: 'easy' } })).status).toBe(200);
+  });
+
+  it('changes the password and rotates sessions', async () => {
+    const oldSession = await login('testing@example.com', 'easy');
+    expect((await call('POST', '/auth/change-password', { cookie: oldSession, body: { currentPassword: 'wrong', newPassword: 'longer replacement password' } })).status).toBe(401);
+    const changed = await call('POST', '/auth/change-password', { cookie: oldSession, body: { currentPassword: 'easy', newPassword: 'longer replacement password' } });
+    expect(changed.status).toBe(200);
+    expect((await call('GET', '/auth/me', { cookie: oldSession })).status).toBe(401);
+    expect((await call('GET', '/auth/me', { cookie: changed.setCookie.split(';')[0] })).status).toBe(200);
+    const owner = await login('owner@example.com');
+    expect((await call('PUT', '/auth/password-policy', { cookie: owner, body: { minLength: 15 } })).status).toBe(200);
   });
 });
 
