@@ -109,6 +109,8 @@ export interface StatePatch extends Partial<Pick<GameState, 'setup' | 'kit' | 'r
 
 const s = encodeURIComponent;
 const org = (slug: string) => `/organiser/games/${s(slug)}`;
+/** Change notices for an organiser's game (server-sent events). */
+export const orgStreamUrl = (slug: string) => `/api${org(slug)}/stream`;
 
 export const api = {
   snapshot: (slug: string, token?: string) => call<PlaySnapshot>('GET', `/play/${s(slug)}`, undefined, token),

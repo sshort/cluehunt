@@ -1,0 +1,79 @@
+# The North Pole Banquet Mystery — 8-Stop Cluehunt Design
+
+A complete 8-stop Christmas dinner-table and indoor treasure hunt built for **Cluehunt Builder**, incorporating the **Dinner-table or indoor game** recipe and all five seasonal link mini-games.
+
+---
+
+## 1. Game Setup & Features
+Configure these settings in **Builder → + New game** and **Builder → Features**:
+
+* **Name:** The North Pole Banquet Mystery
+* **Link (Slug):** `north-pole-banquet`
+* **Where:** On the hunt server
+* **Features ON:**
+  * **Triggers:** QR codes, Hidden caches, Live staff
+  * **Gameplay:** Answers, Hints, Teams, Leaderboard, Starter key, Cryptex finale
+* **Features OFF:** Hot or cold, Phases, Photo stops, NFC tags
+* **Scoring & Hints (`Builder → Hints & scoring`):**
+  * **Points per stop solved:** `100`
+  * **Wrong answer penalty:** `-15`
+  * **Hint costs:** Hint 1 = `0` (Free), Hint 2 = `15`, Hint 3 = `30`
+  * **Leaderboard:** Hide top three after `45` minutes so the final sprint stays hidden.
+
+---
+
+## 2. Teams & Joining Setup
+Set up in **Builder → Teams**:
+
+* **Starter Key:** `NOEL` (Print `STARTER-NOEL` QR code on the welcome menu card at each place setting).
+* **Teams (Wave 1):** Create table teams (e.g., *Team Tinsel*, *Team Mistletoe*, *Team Nutcracker*) and print their generated team codes onto place cards.
+
+---
+
+## 3. The 8-Stop Tabletop Trail
+Assign all stops to **Main Hall** and use the **Location** and **"Find me"** fields to pinpoint exact spots on or around the dining table.
+
+### Stop 1: The Welcome Cracker
+* **Zone:** Main Hall | **Location:** Guest Place Settings | **Est. Minutes:** 5
+* **Type:** QR | **Manual Code:** `CRACK1` | **Cryptex Digit:** `7`
+* **Link Mini-Game:** **Cracker Snap**
+  * **Title:** Pull the Royal Cracker
+  * **Settings:** Pulls required = `3` | Needle speed = `Medium`
+* **"Find me" description:** Printed QR card tucked inside each team’s designated Christmas cracker or napkin ring.
+* **Clue shown to players:**
+  > Snap! Your cracker popped open. Before the feast begins, check your table’s centerpiece. Count how many red berries sit on the main holly sprig, then look beneath the vessel holding them for your next lead.
+* **Question:** How many red berries are on the centerpiece holly sprig? *(Match: Number only)*
+* **Correct Answer:** `7` *(Adjust to match your actual table decor)*
+* **Hints:**
+  1. Look right in the middle of the dining table.
+  2. Focus on the greenery around the main candle or floral arrangement.
+  3. Count only the bright red berries—there are 7 in total.
+
+---
+
+### Stop 2: Beneath the Yule Log
+* **Zone:** Main Hall | **Location:** Centerpiece Platter | **Est. Minutes:** 6
+* **Type:** Hidden cache | **Manual Code:** `HOLLY2` | **Cryptex Digit:** `2`
+* **Link Mini-Game:** *(None — uses Hidden cache manual code entry)*
+* **"Find me" description:** A small festive envelope taped to the underside of the centerpiece dish or cake stand.
+* **Instruction after finding:** Open the envelope, enter the manual code inside, and examine the miniature gift tag enclosed.
+* **Clue shown to players:**
+  > You found the hidden manifest! On the gift tag inside this envelope is a list of four Christmas songs, each missing their first word. Take the first letter of each missing word in order to spell a festive four-letter word:
+  > 1. *_____ Night, Holy Night*
+  > 2. *_____ First Noel*
+  > 3. *_____ in a Manger*
+  > 4. *_____ the Red-Nosed Reindeer*
+* **Question:** What 4-letter word do the missing initials spell? *(Match: Exact, ignore capitals)*
+* **Correct Answer:** `STAR`
+* **Hints:**
+  1. Fill in the very first word of each of the four classic carols.
+  2. The missing words are Silent, The, Away, and Rudolph.
+  3. Take the first letter of each word to spell STAR.
+
+---
+
+### Stop 3: The Sommelier’s Toast
+* **Zone:** Main Hall | **Location:** Drinks Station / Host's Seat | **Est. Minutes:** 6
+* **Type:** Live staff | **Manual Code:** `CHEERS` | **Cryptex Digit:** `9`
+* **Link Mini-Game:** *(None — uses Live staff handover)*
+* **"Find me" description

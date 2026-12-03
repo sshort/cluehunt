@@ -1,0 +1,45 @@
+# Cluehunt - player app
+
+* add sounds / tactile feedback to the player app, especially for the minigames
+
+
+# Cluehunt Christmas Link Mini-Games Spec
+
+Five seasonal link mini-games to add to the Cluehunt Builder registry (`Builder → Stops → Trigger → What the link opens` and `Builder → Mini-games`), built on the existing seed-based deterministic puzzle and server-verification architecture.
+
+---
+
+## Mini-Games Overview
+
+| Mini-Game | Player Mechanic | Builder Settings | Server Verification |
+| :--- | :--- | :--- | :--- |
+| **Cracker Snap** | Tap **PULL!** consecutively while an oscillating tension needle sits inside the gold sweet-spot band. | • **Pulls required:** `2–5`<br>• **Needle speed:** `Slow`, `Medium`, `Fast` | Validates tap timestamps/phase angles against deterministic wave frequencies derived from the stop seed. |
+| **Fairy Light Untangler** | Drag glowing ornament nodes around a wreath until zero coloured wires cross each other. | • **Bulbs:** `6–14` nodes<br>• **Style:** `Multi-colour`, `Warm White` | Runs an $O(E^2)$ line-segment intersection check on submitted node coordinates to confirm `0` crossings. |
+| **Sleigh Route** | Swipe or tap adjacent snowy rooftops to guide Santa's sleigh over every open house once without retracing. | • **Grid size:** `4×4` to `6×6`<br>• **Blocked tiles:** `0–4` | Verifies the coordinate array starts at the origin, steps orthogonally, avoids blockers, and visits every open tile once. |
+| **Carol Chimes** | Watch and listen to brass handbells ring a festive tune, then tap the bells back in order. | • **Melody:** `Jingle Bells`, `Deck the Halls`, `We Wish You...`, or `Random`<br>• **Length:** `4–10` notes | Matches the submitted note-index array against the deterministic melody slice for that stop. |
+| **Wrapping Paper Fold** | Tap fold creases on a square of festive paper in the correct sequence so overlapping flaps form an unbroken bow. | • **Flaps:** `3–6` folds<br>• **Pattern:** `Candy Cane`, `Tartan Plaid`, `Holly Ribbon` | Checks that the submitted fold order satisfies the deterministic layer/z-index topological sort. |
+
+---
+
+## Detailed Specifications
+
+### 1. Cracker Snap (`cracker_snap`)
+* **Theme:** Pulling a Christmas cracker at the dinner table without it slipping.
+* **Gameplay:** A festive cracker renders horizontally with a moving tension needle oscillating across a target band. Each successful tap inside the sweet spot narrows the band slightly for the next pull; a miss resets the streak to `0`.
+* **Settings:**
+  * `pulls`: integer (`2–5`, default `3`)
+  * `speed`: enum (`slow` | `medium` | `fast`, default `medium`)
+* **Seed & Proof:** Seed determines the oscillation period and sweet-spot width. Playground *Show solution* simulates valid phase timestamps.
+
+### 2. Fairy Light Untangler (`fairy_light_untangler`)
+* **Theme:** Untangling a knotted string of Christmas tree lights before plugging them in.
+* **Gameplay:** Nodes (ornament bulbs) are arranged around a circular wreath connected by glowing wires. Intersecting wires render dimmed/sparking; non-intersecting wires glow brightly. Players drag nodes until all wires illuminate.
+* **Settings:**
+  * `nodes`: integer (`6–14`, default `8`)
+  * `palette`: enum (`multicolour` | `warm_white`, default `multicolour`)
+* **Seed & Proof:** Generate a guaranteed planar graph from the seed, then scramble node positions on the perimeter while ensuring at least 2 initial crossings. Playground *Show solution* snaps nodes back to their planar coordinates.
+
+### 3. Sleigh Route (`sleigh_route`)
+* **Theme:** Plotting Santa's single-pass delivery flight across snowy rooftops.
+* **Gameplay:** A top-down snowy grid with a start gate, chimney exit, snowy house tiles, and icy tree obstacles.
+now he upd

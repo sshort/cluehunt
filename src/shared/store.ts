@@ -4,7 +4,7 @@
 // hunt server to play (meta.server) also sends this phone's events to the API
 // and fetches everyone else's (see "syncing a server game").
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { api, ApiFailure, type OrgSync, type PlaySnapshot, type PlaySync, type StatePatch } from './api';
+import { api, ApiFailure, orgStreamUrl, type OrgSync, type PlaySnapshot, type PlaySync, type StatePatch } from './api';
 import type { Proof } from './challenges';
 import * as E from './engine';
 import { seedDB } from './seed';
@@ -1204,11 +1204,17 @@ export function forgetServerGame(id: string): boolean {
 }
 
 const cloudBusy = new Set<string>();
+/** Asked to sync while a sync was running: run once more after it (a change notice mustn't be lost). */
+const cloudAgain = new Set<string>();
 
 /** Send this device's changes, then fetch everyone else's. */
 export async function syncCloud(id: string): Promise<void> {
   const meta = index.games.find((g) => g.id === id);
-  if (!meta?.cloud || cloudBusy.has(id)) return;
+  if (!meta?.cloud) return;
+  if (cloudBusy.has(id)) {
+    cloudAgain.add(id);
+    return;
+  }
   cloudBusy.add(id);
   try {
     if (id === tab.openId) await sendCloud(id, meta.slug);
@@ -1223,6 +1229,7 @@ export async function syncCloud(id: string): Promise<void> {
   } finally {
     cloudBusy.delete(id);
   }
+  if (cloudAgain.delete(id) && !cloudState(id).signedOut) await syncCloud(id);
 }
 
 /** A refusal that sending again won't fix (403, 400, 409 except a draft conflict): drop that change and say why. */
@@ -1461,30 +1468,80 @@ export function useCloudStatus(): CloudStatus {
 }
 
 let cloudKick: () => void = () => {};
+/** Sync this often with no change notices (no stream, or it dropped), and as a backstop with them. */
 const CLOUD_MS = 5000;
+const CLOUD_STREAMING_MS = 30_000;
 
-/** Keep the device's open server game in step while an organiser page is open. Returns a stop function. */
+/**
+ * Keep the device's open server game in step while an organiser page is open.
+ * The server says when the game changes (a stream of notices); each one syncs
+ * at once. Without the stream, it syncs every few seconds. Returns a stop function.
+ */
 export function startCloudSync(id: string): () => void {
-  if (!index.games.find((g) => g.id === id)?.cloud) return () => {};
+  const meta = index.games.find((g) => g.id === id);
+  if (!meta?.cloud) return () => {};
   let soon: ReturnType<typeof setTimeout> | undefined;
+  let heard: ReturnType<typeof setTimeout> | undefined;
+  let lastSync = 0;
+  let live = false; // the stream is open
+  const visible = () => document.visibilityState === 'visible';
   const tick = () => {
-    if (document.visibilityState === 'visible') void syncCloud(id);
+    if (!visible()) return;
+    lastSync = Date.now();
+    void syncCloud(id);
   };
   // Typing in the Builder changes the draft on every key: wait for a pause before sending.
   const kick = () => {
     clearTimeout(soon);
     soon = setTimeout(tick, 800);
   };
+  // Notices come in bursts (a team scanning, several phones): one sync per burst.
+  const onChange = () => {
+    clearTimeout(heard);
+    heard = setTimeout(tick, 250);
+  };
+  let source: EventSource | null = null;
+  const openStream = () => {
+    if (source || !visible() || typeof EventSource === 'undefined') return;
+    const es = new EventSource(orgStreamUrl(meta.slug));
+    source = es;
+    es.addEventListener('hello', () => {
+      live = true;
+      tick(); // catch up on anything missed while it was closed
+    });
+    es.addEventListener('change', onChange);
+    es.addEventListener('busy', () => closeStream()); // the server is full: keep polling
+    es.onerror = () => {
+      live = false; // EventSource reconnects by itself; poll meanwhile
+      if (es.readyState === EventSource.CLOSED) closeStream();
+    };
+  };
+  const closeStream = () => {
+    source?.close();
+    source = null;
+    live = false;
+  };
+  const onVisibility = () => {
+    if (visible()) {
+      openStream();
+      tick();
+    } else closeStream(); // no open connection for a hidden tab
+  };
   tick();
-  const timer = setInterval(tick, CLOUD_MS);
+  openStream();
+  const timer = setInterval(() => {
+    if (Date.now() - lastSync >= (live ? CLOUD_STREAMING_MS : CLOUD_MS) - 100) tick();
+  }, 1000);
   window.addEventListener('online', tick);
-  document.addEventListener('visibilitychange', tick);
+  document.addEventListener('visibilitychange', onVisibility);
   cloudKick = kick;
   return () => {
     clearInterval(timer);
     clearTimeout(soon);
+    clearTimeout(heard);
+    closeStream();
     window.removeEventListener('online', tick);
-    document.removeEventListener('visibilitychange', tick);
+    document.removeEventListener('visibilitychange', onVisibility);
     if (cloudKick === kick) cloudKick = () => {};
   };
 }

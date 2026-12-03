@@ -55,7 +55,9 @@ working order.
 - [ ] Print studio (Phase 8).
 
 **Games Master**
-- [ ] Realtime push (SSE) instead of 4–5 s polling (Phase 5).
+- [x] Realtime push for organiser devices (Phase 5): `GET /api/organiser/games/:slug/stream`
+  (SSE) says when the game changed and the device syncs at once (~0.3 s); polling drops to a
+  30 s backstop, or 5 s with no stream. Phones still poll every 4 s.
 - [ ] Phase status with teams waiting; test sessions and the dry-run report from server data.
 
 ## Decisions to make first
@@ -73,7 +75,13 @@ working order.
 4. **Offline answer checking** (needed by Phase 4): **decided: salted hash on the phone**, as
    HANDOFF "Answers offline" recommends. Built 2026-12-03 (`src/shared/seal.ts`).
 5. **Realtime transport** (needed by Phase 5): SSE (simpler, works through Caddy and
-   Cloudflare as-is) or WebSocket.
+   Cloudflare as-is) or WebSocket. **Decided 2026-12-03: SSE**, as change notices only (no
+   data): the device then uses its usual sync, so permissions stay in one place. One API
+   process, so notices go through an in-process list (`server/live.ts`); several processes
+   would need Postgres `LISTEN/NOTIFY`. Streams send a keep-alive every 25 s (Cloudflare
+   closes idle ones at 100 s) and end after 15 min so the session is checked again; the
+   browser reconnects by itself. At most 500 streams; past that, devices poll. Checked
+   through the production Caddyfile: notices arrive in ~30 ms, compressed or not.
 
 ---
 
