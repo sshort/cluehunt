@@ -47,7 +47,9 @@ working order.
 **Builder**
 - [x] `/build/<slug>` and `/gm/<slug>` URLs (old links redirect; page names can't be slugs),
   and **New game → On the hunt server** (Phase 3 leftovers).
-- [ ] Crew-only view (setup screens only) for the crew role.
+- [x] Crew-only view: on a server game, crew get the Setup plan, Route walk, Setup walk and
+  Rehearsal only (other Builder and Games Master pages redirect to the Setup plan). Import
+  and Publish show only for owners and editors.
 - [ ] Media upload for site plan and jigsaw pictures (Phase 3), then the print studio (Phase 8).
 
 **Games Master**
@@ -501,7 +503,7 @@ Done in code (`server/organiser.ts`, `store.ts` "server games on organiser devic
 Still to do in Phase 3:
 - **Media upload** (site plan, jigsaw pictures, print files): pictures still travel inside the
   hunt as data URLs.
-- Crew-only screens (the crew role still sees the whole Builder, read-only for the hunt).
+- ~~Crew-only screens~~ done 2026-12-03.
 - ~~`/build/<slug>` and `/gm/<slug>` URLs~~ done 2026-12-03.
 - ~~Creating straight on the server~~ done 2026-12-03 (New game → On the hunt server).
 

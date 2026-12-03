@@ -41,6 +41,9 @@ export function BuildHeader() {
   const f = featuresOf(db.draft);
   const [publishing, setPublishing] = useState(false);
   const cloud = useCloudStatus();
+  // Server roles: owner and editor change the hunt; the server refuses the rest.
+  const crew = cloud.cloud && cloud.role === 'crew';
+  const canEdit = !cloud.cloud || cloud.role === 'owner' || cloud.role === 'editor';
   const doPublish = async () => {
     setPublishing(true);
     const err = await publish();
@@ -60,19 +63,31 @@ export function BuildHeader() {
           {cloud.cloud && <span title={cloud.lastSync ? `Last synced ${new Date(cloud.lastSync).toLocaleTimeString()}` : undefined}> · {cloud.waiting ? 'saving to the server…' : 'on the server'}</span>}
         </span>
         <div className="row" style={{ marginLeft: 'auto' }}>
-          <button className="ghost" onClick={files.pick} title="Load a hunt file into the draft">Import</button>
-          <button className="ghost" onClick={() => files.exportJson()} title="Download the draft, setup plan and kit list as a hunt file">Export</button>
-          <Link to={O.build('playtest')} className="ghost">Playtest</Link>
+          {canEdit && <button className="ghost" onClick={files.pick} title="Load a hunt file into the draft">Import</button>}
+          {!crew && <button className="ghost" onClick={() => files.exportJson()} title="Download the draft, setup plan and kit list as a hunt file">Export</button>}
+          {!crew && <Link to={O.build('playtest')} className="ghost">Playtest</Link>}
           <InstallButton />
-          <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>
+          {canEdit && <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>}
         </div>
       </div>
       {cloud.cloud && (cloud.role === 'crew' || cloud.role === 'gm') && (
         <div className="note" role="note" style={{ margin: '4px 28px 8px' }}>
-          You’re {cloud.role === 'crew' ? 'crew' : 'a Games Master'} on this game, so changes to the hunt here aren’t saved to the server.{' '}
-          {cloud.role === 'crew' ? <>Setup items and stop locations are: use <Link to={O.build('setup')}>Setup plan</Link> or the <Link to="/setup/walk">setup walk</Link>.</> : <>Run it from the <Link to={O.gm()}>Games Master console</Link>.</>}
+          {crew ? (
+            <>You’re crew on this game: place the items, tick them off and set each stop’s location. The <Link to="/setup/walk">setup walk</Link> takes you through it on your phone.</>
+          ) : (
+            <>You’re a Games Master on this game, so changes to the hunt here aren’t saved to the server. Run it from the <Link to={O.gm()}>Games Master console</Link>.</>
+          )}
         </div>
       )}
+      {crew ? (
+        <nav aria-label="Crew pages" className="tabs" style={{ padding: '0 28px' }}>
+          <NavLink to={O.build('setup')}>Setup plan</NavLink>
+          <NavLink to={O.build('walk')}>Route walk</NavLink>
+          <NavLink to="/setup/walk">Setup walk</NavLink>
+          <NavLink to="/test/rehearsal">Rehearsal</NavLink>
+          <NavLink to="/build/games">Games</NavLink>
+        </nav>
+      ) : (
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
         <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Stops</NavLink>
         <NavLink to={O.build('features')}>Features</NavLink>
@@ -86,6 +101,7 @@ export function BuildHeader() {
         <NavLink to={O.build('settings')}>Settings</NavLink>
         <NavLink to="/build/games">Games</NavLink>
       </nav>
+      )}
       {files.ui}
     </header>
   );
