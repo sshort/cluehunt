@@ -174,7 +174,7 @@ export function FeaturesSection() {
 const ROLE_NAMES: Record<string, string> = { owner: 'Owner', editor: 'Editor', gm: 'Games Master', crew: 'Crew' };
 
 /** Who's signed in to the hunt server: undefined while checking, null if nobody, 'offline' if the server can't be reached. */
-function useOrganiser() {
+export function useOrganiser() {
   const [who, setWho] = useState<Organiser | null | 'offline' | undefined>(undefined);
   const check = () =>
     api.me().then(

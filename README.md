@@ -8,7 +8,7 @@ One TypeScript web app (React + Vite) implements the routes from the handoff's t
 
 | App | URL |
 |---|---|
-| Home and screen index | https://hunt.shortcentral.com/ |
+| Home: join a hunt, or sign in to organise | https://hunt.shortcentral.com/ |
 | Player: join the Sedgeford sample | https://hunt.shortcentral.com/g/sedgeford/join |
 | Player: any game (asks for the game link or a team code) | https://hunt.shortcentral.com/play/join |
 | Builder | https://hunt.shortcentral.com/build |
