@@ -50,6 +50,14 @@ npm run build      # typecheck + production build
 
 The home page (`/`) links every screen and has a short "try it" script. Quick version: open `/g/sedgeford/join`, join with key **LOVE** and team code **ROSE-42**, type **KIT-01** on Scan, and the cryptex opens with **7319**.
 
+## Example hunt files
+
+`hunts/` holds ready-made hunts as JSON. Each file is a complete, importable hunt game — the clues, locations, answers and settings live in the file, not in app code. Open **Builder → Settings → Import hunt file** and choose one:
+
+- `hunts/christmas-table.hunt.json` — **The Christmas Table Hunt**, a 7-stop dinner-table game. It uses place cards, a centrepiece envelope, crackers, napkin rings, the pudding and candles, with four digits opening a gift box. No GPS, phases or photos; import it, add teams in Builder → Teams, and publish.
+
+Importing replaces the current draft, so make a new game first if you want to keep what is open. The game's link and teams are not changed by an import.
+
 **Which game a link opens.** Every game has a short slug (the sample's is `sedgeford`), set in Builder → New game or Settings → Game link and fixed once the game is published. Player URLs, printed QR codes and NFC tags all carry it (`/g/<slug>/…`), and a player tab plays the game its URL names, even while the Builder in another tab has a different game open. Until the API exists, games live in the browser that made them: another phone can open `/g/sedgeford/…` (the sample is created on the spot) but not a game made on someone else's laptop.
 
 Camera QR scanning and GPS need a secure context: `localhost` works, but a phone on your LAN needs HTTPS (for example `vite --host` behind a tunnel, or `@vitejs/plugin-basic-ssl`). The manual-code box and the Hot or cold "Demo controls" work everywhere.

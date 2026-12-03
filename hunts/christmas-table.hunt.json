@@ -1,0 +1,402 @@
+{
+  "format": "cluehunt.hunt",
+  "version": 1,
+  "exportedAt": "2026-12-03T12:00:00.000Z",
+  "hunt": {
+    "title": "The Christmas Table Hunt",
+    "couple": "Family & Friends",
+    "date": "Christmas Eve",
+    "venue": "The dining table",
+    "starterKey": "NOEL",
+    "windowStart": "19:00",
+    "windowEnd": "20:30",
+    "hideTopAfter": "22:00",
+    "prize": "The Christmas star and the chocolate coins are yours. Raise a glass!",
+    "scoring": {
+      "solvePts": 50,
+      "hintCosts": [0, 10, 25],
+      "wrongPenalty": 5,
+      "flagAfterMin": 10,
+      "pingShowSec": 20,
+      "pingCooldownSec": 60
+    },
+    "quickMessages": [
+      {
+        "id": "qm-hint",
+        "for": "team",
+        "label": "Try a hint",
+        "text": "{team}, stuck at {stop}? Tap “Hint” on your clue screen; the first one is free."
+      },
+      {
+        "id": "qm-close",
+        "for": "team",
+        "label": "You’re close",
+        "text": "You’re close! {stop} is on the table, not across the room. Look under, behind and inside."
+      },
+      {
+        "id": "qm-code",
+        "for": "team",
+        "label": "Type the code",
+        "text": "If the camera or tag won’t read at {stop}, type the code printed on the card."
+      },
+      {
+        "id": "qm-pudding",
+        "for": "team",
+        "label": "Pudding is coming",
+        "text": "Hold {stop} for a moment: the Christmas pudding is on its way to the table."
+      },
+      {
+        "id": "qm-start",
+        "for": "all",
+        "label": "Take your seats",
+        "text": "Take your seats and find your place card. The Christmas table hunt begins!"
+      },
+      {
+        "id": "qm-pudding-all",
+        "for": "all",
+        "label": "Pudding in 5",
+        "text": "Christmas pudding in five minutes. Keep your cards and digits on the table."
+      },
+      {
+        "id": "qm-last",
+        "for": "all",
+        "label": "Gift box",
+        "text": "Last stop: the candles, then the gold gift box. Set your four digits in stop order."
+      }
+    ],
+    "features": {
+      "qr": true,
+      "nfc": true,
+      "staff": true,
+      "cache": true,
+      "photo": false,
+      "challenges": {
+        "button": true,
+        "switches": true,
+        "jigsaw": true,
+        "sequence": true
+      },
+      "answers": true,
+      "hints": true,
+      "hotCold": false,
+      "leaderboard": true,
+      "teams": true,
+      "phases": false,
+      "starterKey": true,
+      "cryptex": true,
+      "ar": false
+    },
+    "stops": [
+      {
+        "id": "place-card",
+        "name": "The Place Card",
+        "location": "The table · every place setting",
+        "zone": "Main Hall",
+        "type": "QR",
+        "clue": "Before the first course and the first glass is poured,\nFind where your name sits at the Christmas board.\nNot under the table, not up on the tree —\nStart with the card that is waiting for thee.",
+        "code": "TBL-01",
+        "instruction": "Open the place card and scan the QR inside. If the camera will not read it, type TBL-01.",
+        "answer": {
+          "value": "merry christmas|merry xmas",
+          "match": "list",
+          "prompt": "What Christmas greeting is printed above your name?"
+        },
+        "challenge": {
+          "kind": "sequence",
+          "title": "Light the table",
+          "prompt": "The fairy lights flicker in a pattern. Tap the glowing places in the same order to start the feast.",
+          "rounds": 4
+        },
+        "hints": [
+          "Start at your own seat, not the middle of the table.",
+          "Your place card is folded and standing beside your glass.",
+          "The QR code is printed inside the fold, under your name."
+        ],
+        "findMe": "Printed inside the fold of every place card, under the guest’s name",
+        "backupSpot": "Spare place cards in the host’s napkin",
+        "estMin": 5,
+        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "map": { "x": 82, "y": 38 },
+        "notes": []
+      },
+      {
+        "id": "centrepiece",
+        "name": "The Centrepiece",
+        "location": "The table · centre",
+        "zone": "Main Hall",
+        "type": "Hidden cache",
+        "clue": "The table is dressed and the candles are tall,\nBut one little secret is under it all.\nMove the green centrepiece, careful and slow —\nA sealed paper envelope waits down below.",
+        "code": "CTR-02",
+        "instruction": "Open the envelope and take Digit #1 (4). Tuck the envelope back under the centrepiece for the next table.",
+        "answer": {
+          "value": "4",
+          "match": "number",
+          "prompt": "How many gold baubles are tucked into the centrepiece?"
+        },
+        "digit": 4,
+        "hints": [
+          "It is the piece in the middle of the table.",
+          "The green garland centrepiece with the red candles.",
+          "Lift the base gently; the envelope is taped underneath."
+        ],
+        "findMe": "Taped under the base of the green centrepiece, in a sealed envelope",
+        "backupSpot": "Spare envelope in the kitchen, labelled “Table 1”",
+        "estMin": 6,
+        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "map": { "x": 50, "y": 34 },
+        "notes": []
+      },
+      {
+        "id": "cracker",
+        "name": "The Cracker",
+        "location": "The table · each place setting",
+        "zone": "Main Hall",
+        "type": "QR + NFC",
+        "clue": "Pull with your neighbour and make the table roar,\nA paper crown and a joke — but there is more.\nInside the gold cracker that sits by your plate,\nA tiny tag hides, and it is worth the wait.",
+        "code": "CRK-03",
+        "instruction": "The paper slip inside the cracker carries Digit #2 (2). Tap the NFC sticker on the barrel, or scan the QR on the slip.",
+        "answer": {
+          "value": "crown|crowns|paper crown",
+          "match": "list",
+          "prompt": "What is the paper hat inside a cracker called?"
+        },
+        "challenge": {
+          "kind": "jigsaw",
+          "title": "Wrap the present",
+          "prompt": "Tap two tiles to swap them. Rebuild the wrapped present to open the clue.",
+          "size": 3
+        },
+        "digit": 2,
+        "hints": [
+          "It goes bang when two people pull.",
+          "The gold cracker at your place setting.",
+          "The code is on the paper slip inside; the NFC sticker is on the barrel."
+        ],
+        "findMe": "On the paper slip inside each gold cracker; an NFC sticker on the barrel",
+        "backupSpot": "Spare crackers in the box at the end of the table",
+        "estMin": 5,
+        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "map": { "x": 72, "y": 52 },
+        "notes": []
+      },
+      {
+        "id": "napkin",
+        "name": "The Napkin Ring",
+        "location": "The table · beside each fork",
+        "zone": "Main Hall",
+        "type": "NFC",
+        "clue": "Folded and pressed, then tied with a ring,\nA small Christmas secret is tied to this thing.\nCheck where your cutlery sleeps on the right,\nAnd tap where the holly is holding it tight.",
+        "code": "NAP-04",
+        "instruction": "Digit #3 (8) is on the paper band inside the napkin ring. Tap the tag or type NAP-04.",
+        "answer": {
+          "value": "holly",
+          "match": "list",
+          "prompt": "What plant is printed on the napkin ring?"
+        },
+        "challenge": {
+          "kind": "button",
+          "title": "Pull the cracker",
+          "prompt": "Press and hold both ends together until the cracker pulls apart.",
+          "holdSec": 2
+        },
+        "digit": 8,
+        "hints": [
+          "It is folded on the table beside your fork.",
+          "The napkin ring with the little holly on it.",
+          "The NFC sticker is inside the ring; the code is on the paper band."
+        ],
+        "findMe": "Inside the holly napkin ring, on the paper band",
+        "backupSpot": "Spare napkin rings in the sideboard drawer",
+        "estMin": 6,
+        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "map": { "x": 28, "y": 52 },
+        "notes": []
+      },
+      {
+        "id": "pudding",
+        "name": "The Christmas Pudding",
+        "location": "The table · pudding course",
+        "zone": "Main Hall",
+        "type": "Live staff",
+        "clue": "The plates are cleared and the lights dim low,\nHere comes the pudding, all afire and aglow.\nAsk the one carrying it, “Is it Stir-up Sunday?”\nAnd a silver sixpence will show you the way.",
+        "code": "PUD-05",
+        "instruction": "Say “Stir-up Sunday” to the host. The pudding card they hand you carries Digit #4 (6).",
+        "answer": {
+          "value": "sixpence|sixpence coin|coin",
+          "match": "list",
+          "prompt": "What silver thing did the host find in the pudding?"
+        },
+        "digit": 6,
+        "hints": [
+          "It arrives at the end of the meal, flaming.",
+          "The Christmas pudding, carried in by the host.",
+          "Say “Stir-up Sunday” to the host; the digit is on the card they give you."
+        ],
+        "findMe": "On the back of the host’s pudding card, handed over after the password",
+        "backupSpot": "Spare pudding card in the cracker box",
+        "estMin": 7,
+        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "map": { "x": 50, "y": 12 },
+        "notes": []
+      },
+      {
+        "id": "candles",
+        "name": "The Candles",
+        "location": "The table · centre, among the greenery",
+        "zone": "Main Hall",
+        "type": "QR",
+        "clue": "Six little flames make the table feel warm,\nBut one of them hides a clue in its charm.\nCount every candle, then read the green runner,\nThe last stop before the box is a stunner.",
+        "code": "CND-06",
+        "instruction": "The code is under the brass base of the middle candle. The answer is printed at the end of the table runner.",
+        "answer": {
+          "value": "mistletoe",
+          "match": "list",
+          "prompt": "What plant is printed at the end of the table runner?"
+        },
+        "challenge": {
+          "kind": "switches",
+          "title": "Light the candles",
+          "prompt": "Each switch lights a candle and flips the ones beside it. Light all six candles to open the final clue.",
+          "size": 6
+        },
+        "hints": [
+          "They stand in the centre, tall and thin.",
+          "The six red candles among the greenery.",
+          "The code is under the brass candle base; the answer is on the runner’s end."
+        ],
+        "findMe": "Under the brass base of the middle red candle; the code is on a folded slip",
+        "backupSpot": "Host has a spare slip in the kitchen",
+        "estMin": 5,
+        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "map": { "x": 18, "y": 26 },
+        "notes": []
+      },
+      {
+        "id": "gift-box",
+        "name": "The Gift Box",
+        "location": "The table · centre, under the gold ribbon",
+        "zone": "Main Hall",
+        "type": "Lockbox",
+        "clue": "One last bow on the table so grand,\nThe gift in the middle is close at hand.\nSet the four digits you gathered tonight,\nAnd open the box to bring Christmas to light.",
+        "code": "GFT-07",
+        "instruction": "Set the gift box to your four digits in stop order. The combination is 4 · 2 · 8 · 6.",
+        "hints": [
+          "The digits came from the centrepiece, cracker, napkin and pudding.",
+          "The box is tied with the wide gold ribbon in the middle of the table.",
+          "The code is 4286 — but only open it after the pudding!"
+        ],
+        "findMe": "The gold gift box in the centre of the table, behind a four-digit lock",
+        "backupSpot": "Host keeps the combination card and a manual release",
+        "estMin": 6,
+        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "map": { "x": 50, "y": 34 },
+        "notes": []
+      }
+    ]
+  },
+  "setup": [
+    {
+      "id": "si_place-card",
+      "item": "Place cards (printed)",
+      "code": "TBL-01",
+      "stopId": "place-card",
+      "spot": "Printed inside the fold of every place card, under the guest’s name",
+      "route": "The table",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_centrepiece",
+      "item": "Centrepiece envelope",
+      "code": "CTR-02",
+      "stopId": "centrepiece",
+      "spot": "Taped under the base of the green centrepiece, in a sealed envelope",
+      "route": "The table",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_cracker",
+      "item": "Crackers + NFC stickers",
+      "code": "CRK-03",
+      "stopId": "cracker",
+      "spot": "On the paper slip inside each gold cracker; an NFC sticker on the barrel",
+      "route": "The table",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_napkin",
+      "item": "Napkin rings + NFC stickers",
+      "code": "NAP-04",
+      "stopId": "napkin",
+      "spot": "Inside the holly napkin ring, on the paper band",
+      "route": "The table",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_pudding",
+      "item": "Pudding card (host)",
+      "code": "PUD-05",
+      "stopId": "pudding",
+      "spot": "On the back of the host’s pudding card, handed over after the password",
+      "route": "The table",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_candles",
+      "item": "Candle code slips",
+      "code": "CND-06",
+      "stopId": "candles",
+      "spot": "Under the brass base of the middle red candle; the code is on a folded slip",
+      "route": "The table",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_gift-box",
+      "item": "Lockable gift box",
+      "code": "Combination 4286",
+      "stopId": "gift-box",
+      "spot": "The gold gift box in the centre of the table, behind a four-digit lock",
+      "route": "The table",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_scorecards",
+      "item": "Team scorecards (printed)",
+      "code": "4 cards",
+      "stopId": null,
+      "spot": "One beside each team’s place setting",
+      "route": "The table",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_host",
+      "item": "Host script + answer key",
+      "code": "1 copy",
+      "stopId": null,
+      "spot": "With the host, out of the players’ sight",
+      "route": "The table",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_spares",
+      "item": "Spare print pack",
+      "code": "1 set",
+      "stopId": null,
+      "spot": "Sideboard drawer",
+      "route": "The table",
+      "status": "Not placed"
+    }
+  ],
+  "kit": [
+    { "id": "xk0", "name": "Printed place cards (A6, folded)", "qty": 8, "packed": false },
+    { "id": "xk1", "name": "Gold crackers with clue slips", "qty": 8, "packed": false },
+    { "id": "xk2", "name": "NFC stickers (NTAG213)", "qty": 10, "packed": false },
+    { "id": "xk3", "name": "Green centrepiece + sealed envelope", "qty": 1, "packed": false },
+    { "id": "xk4", "name": "Holly napkin rings", "qty": 8, "packed": false },
+    { "id": "xk5", "name": "Red candles + brass bases", "qty": 6, "packed": false },
+    { "id": "xk6", "name": "Table runner with the answer", "qty": 1, "packed": false },
+    { "id": "xk7", "name": "Lockable gift box with spare code card", "qty": 1, "packed": false },
+    { "id": "xk8", "name": "Christmas pudding cards", "qty": 2, "packed": false },
+    { "id": "xk9", "name": "Team scorecards", "qty": 4, "packed": false },
+    { "id": "xk10", "name": "Spare print pack", "qty": 1, "packed": false }
+  ]
+}

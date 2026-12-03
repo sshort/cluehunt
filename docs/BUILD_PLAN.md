@@ -18,10 +18,13 @@ Sources: `treasure-hunt-design/HANDOFF.md` (design, architecture, tech stack), `
 | 5 | Live Games Master | 4 | Realtime console, overrides, dry runs |
 | 6 | Venue content and on-site work | 1 (start early) | Final clues, GPS, printed tags |
 | 7 | Hardening, rehearsal, event | 3–6 | Load-tested, backed-up, frozen |
+| 8 | Printable pack and tabletop games | 1, 3 (0 for local prints) | Print-and-play hunts from the Builder |
+| 9 | New mini-games, first wave | 0, 3 | More link puzzles, checked by the engine |
 
 Order: Phase 1 can ship now. Phase 2 comes before 3–5; 3 and 4 can run in parallel; 5 needs 4.
 Start Phase 6 early: GPS capture and tag printing depend on venue visits, and printing
-depends on the domain.
+depends on the domain. Phases 8 and 9 can start after Phase 3 and run alongside 4–7; a
+tabletop game can be printed from this device even earlier, as the bundled example shows.
 
 ## Decisions to make first
 
@@ -552,6 +555,190 @@ images are pinned.
 
 ---
 
+## Phase 8: Printable pack and tabletop games
+
+Goal: turn a hunt into a print-and-play game. The app already generates a QR/NFC print
+file per stop and exports the setup plan; this phase makes one coherent pack the host can
+print, cut, fold and put on a table. It is the supporting feature behind tabletop hunts —
+the hunt itself stays data, with no venue-specific code.
+
+**Deliverable:** an importable hunt game (the `cluehunt.hunt` JSON file) that a host can
+import and play. The print studio is generic supporting app work; the game content,
+locations, clues and answers live only in the hunt file.
+
+Worked example: `hunts/christmas-table.hunt.json` is a complete 7-stop Christmas dinner
+hunt (place card, centrepiece, cracker, napkin, pudding, candles, gift box) using only
+features the app has today. Import it in Builder → Settings → Import. It has no phases,
+GPS or photos; four digits (4 · 2 · 8 · 6) open the gift box. It is a test case for the
+print pack, not a special build.
+
+### What the pack contains
+
+| Sheet | Contents | Audience |
+|---|---|---|
+| Invitation / join card | Game QR (`/g/<slug>/join`), starter key, team code, short how-to | Players |
+| Place cards | Guest or team name, folded table tent, optional game QR and team code | Players |
+| Stop cards | Stop number, riddle, code, optional QR/NFC hint, no answer | Players |
+| QR and NFC sheet | Existing per-stop print file, enlarged, with code and cut marks | Crew |
+| Answer sheet / scorecard | Team name, stop ticks, hints used, digits; no answers | Players |
+| Puzzle props | Cipher wheel, marble-run board and ramps, cracker inserts, napkin bands, table runner, jigsaw envelope | Players |
+| Host script | Run of show, passwords, hints, answers, final combination, manual unlock | Organiser only |
+| Setup checklist | Items, spots, routes and tick boxes, from the setup plan | Crew |
+| Kit labels | One label per kit item, from the kit list | Crew |
+
+### Print studio
+
+- New Builder section **Print** (`/build/print`) with a live preview and these options:
+  paper (A4/Letter), card size (A6/A7/table tent), theme, ink-saver/high-contrast,
+  include QR / include NFC instructions, quantities per team and per guest, and
+  **Player pack** or **Organiser pack**.
+- Pure pack model in `src/shared/print.ts`: takes `Hunt`, `Team[]`, setup and kit, and
+  returns pages of print items. `src/build/Print.tsx` renders them; `@media print` in
+  `src/styles.css` handles page breaks, fold lines and cut marks.
+- V1 exports through the browser's Print → Save as PDF. A server-side PDF renderer is a
+  later optimisation; it must use the same pack model.
+- Save print settings per game on the device (paper, theme, quantities). They are not part
+  of the published hunt, so changing them never changes live play.
+- Keep the existing per-stop SVG download working; the pack is an additional view of the
+  same data, not a replacement.
+
+### Print quality rules
+
+- QR codes at least 20 mm square on paper; keep the quiet zone; test at 100% scale on an
+  iPhone and an Android phone, not on screen only.
+- No answers, passwords or the final combination on player sheets. Ship the organiser
+  pack separately and mark every page **ORGANISER ONLY**.
+- Dark text on white for clues; QR remains dark-on-white even in the themed pack.
+- Fold and cut guides sit outside the finished card, with at least 5 mm of margin.
+- Large-print option: same content, 16 pt body, one stop per page, plus plain-text codes.
+- Never rely on colour alone: label teams and digits with words and numbers too.
+- Laminate or use card stock for place cards, cracker inserts and the table runner;
+  include a spare copy of every cut item in the host pack.
+
+### Tabletop constraints (today)
+
+- `Stop.zone` is still one of `Main Hall`, `West Wing` or `Grounds`, and the map is the
+  Sedgeford stand-in, so a tabletop hunt uses `Main Hall` and puts the real positions in
+  `location`, `findMe` and the clue. A per-game zone/map editor is a separate change.
+- No GPS, hot-or-cold, phases or photos are needed for a table game. Turn those features
+  off so the Builder and player app hide them.
+- The host is the Games Master and, for a Live staff stop, the person with the password.
+  Keep a manual code and the organiser answer sheet for every stop.
+
+### Hard-coded assumptions to review
+
+- **Review any use of hard-coded assumptions, such as locations**, before a hunt ships:
+  zones, map pins, venue and game names, dates, team names, answer text, host passwords and
+  the final combination. Every game-specific value belongs in the imported hunt file, not
+  in source, sample data or a template.
+- Locations are the main known gap. `Stop.zone` and the Sedgeford site map are fixed today,
+  so the example uses `Main Hall` and carries the real places in `location`, `findMe` and
+  the clue. Confirm this stays data-only, and log a per-game zone/map editor as the
+  follow-up rather than special-casing a tabletop hunt.
+- Check that the print pack, Setup Walk, scorecards and host script all read these values
+  from the hunt. None of them should contain a venue, room or table name of its own.
+- Check import defaults and validation do not quietly restore sample locations, codes or
+  answers when a field is missing. Missing data should warn or stay blank.
+- Search the source and docs for leftover examples (`Sedgeford`, `Main Hall`, `ROSE-42`,
+  `7319`, `LOVE`, wedding names and dates) and separate intentional demos from accidental
+  defaults.
+
+### Tests and acceptance
+
+- Import the Christmas example, print the player and organiser packs, and play the whole
+  hunt from paper at a table: every QR/tag opens the right stop, every answer is accepted,
+  the gift box opens on 4286, and no player sheet contains an answer.
+- Complete the hard-coded assumptions review above and record any follow-ups.
+- Print at 100% on A4 and Letter; check folds, cut lines, QR size and contrast.
+- Check a phone with no signal still plays after the game has been opened once.
+- **Done when:** the deliverable is an importable hunt game, and an organiser can choose
+  it, print a complete pack for N teams, hand it to players, and run the hunt without
+  editing code or hand-writing clue cards.
+
+---
+
+## Phase 9: New mini-games, first wave
+
+Goal: add more ways to solve a stop's link puzzle, using the same `Challenge` model,
+deterministic generation from the stop code, and server-side proof checking. Phase 9 does
+not change how stops unlock; it adds puzzle kinds the Builder can choose.
+
+### First wave (recommended order)
+
+| Puzzle | Why first | Model additions | Proof |
+|---|---|---|---|
+| **Cipher wheel** | Pure logic, prints well on a table; reuses the existing "decode a word" idea | `cipher: 'caesar' \| 'pigpen'`, `word`, `shift` | `{ kind: 'cipher', shift, text }`; engine checks the decoded word and shift |
+| **Safe dial** | Natural finale/box puzzle; touch and drag only | `tumblers`, `target: number[]` | `{ kind: 'dial', moves: number[], final: number[] }` |
+| **Rhythm knock** | Cheap to build; works with one button and no camera | `pattern: number[]`, `bpm`, `toleranceMs` | `{ kind: 'rhythm', taps: number[] }`; engine checks spacing within tolerance |
+| **Scratch card** | Reveals a printed-style clue; no new permissions | `cover`, `revealPct` | `{ kind: 'scratch', coverage }`; engine checks the threshold |
+
+The sensor games in the backlog (compass bearing, spirit level, shake, light/dark, audio
+Morse) are deliberately **not** in the first wave: they need permissions, real-device
+testing and accessible fallbacks. Add them once the pure puzzles are proven. Marble run is
+the first of that sensor group, with a touch fallback so it still works when motion is
+unavailable.
+
+### Sensor wave: Marble run
+
+| Puzzle | Why next | Model additions | Proof |
+|---|---|---|---|
+| **Marble run** | Uses phone tilt where available, with touch and keyboard fallbacks; prints as a table prop | `rows`, `cols`, `pieces`, `start`, `goal`, `allowTilt?: boolean` | `{ kind: 'marble', path: number[] }`; engine replays the path, not the raw sensor stream |
+
+- A small grid (recommended 5 × 5) with a start cell, a goal cell, fixed walls and two or
+  three rotatable ramps. Tap a ramp to turn it a quarter turn; tilt the phone, drag, or use
+  the arrow keys to steer the marble; press **Drop** to release it. Gravity moves it one
+  cell at a time until it reaches the goal or gets stuck.
+- **Motion is optional, never required.** Ask for motion permission behind an explicit
+  **Enable tilt** button (needed on iOS). If the sensor is missing, permission is denied,
+  or the person chooses touch, fall back to drag/arrow keys and keep the same board. Calibrate
+  a neutral angle, clamp and smooth the input, pause when the tab is hidden, and respect
+  reduced-motion settings. No fine timing and no shake gesture.
+- The same stop code always generates the same solvable board. The Builder's **Try it**
+  panel shows the solution; the player only sees the board and a reset.
+- The proof is the route the marble took, e.g. `{ kind: 'marble', path: [0, 5, 10, 11, 16, 21] }`.
+  The engine replays it on the generated board, so a crafted proof cannot skip the puzzle and
+  a flaky sensor cannot fail a correct route.
+- Provide a clear **Reset** button and **Ask the Games Master** after a few failed drops.
+- Printable version: a board with cut-out ramp tiles and a marble marker, plus a host card
+  with the start/goal and the solution. Reuse the print pack rather than a separate file.
+
+### Shared work
+
+- Extend `ChallengeKind`, `Challenge` and `ALL_ON.challenges`. Missing switches stay on,
+  so existing games are unaffected.
+- `src/shared/challenges.ts`: add `CHALLENGE_KINDS` entries, `defaultChallenge`, a
+  deterministic start state, and a `verify` branch for each proof. Keep proofs small JSON.
+- `src/play/Challenge.tsx`: render the new widgets with touch, mouse and keyboard. No new
+  route or server endpoint is needed; the proof travels with the existing challenge event.
+- Marble run only: request motion behind an explicit button, detect support, and keep the
+  touch/keyboard path as the default until it is granted. A denied or missing sensor must
+  not block play or change the generated board.
+- Builder → stop → **What the link opens**: fields for the new settings and the existing
+  live **Try it** panel. Show the solution in the Builder only.
+- Playtest: the existing "Solved the …" action and a **Show solution** helper so a host can
+  rehearse on paper.
+- `io.ts`: validate the new fields, clamp sizes, drop unknown values, and keep import files
+  from older versions working.
+- Feature switches: each new kind can be turned off per game; a stop using it then opens
+  straight to its clue, as today.
+- Accessibility: every puzzle needs a tap-only path and a clear "Ask the Games Master"
+  fallback; no puzzle depends on fine timing without an alternative.
+
+### Tests and acceptance
+
+- Unit tests: each puzzle is generated in a solvable state, its solution verifies, wrong
+  proofs are rejected, the same code gives the same puzzle, and limits are enforced.
+- Engine tests: a stop with each new challenge still follows find → challenge → answer →
+  digit → finale, including the offline outbox.
+- Playtest and a real phone: solve each new puzzle with touch, then with a keyboard.
+- Marble run: test motion granted, motion denied, no sensor and keyboard-only. All four
+  paths must show the same solvable board, and motion must never be required to finish.
+- Builder: a host can add the puzzle, try it, publish, and players receive it.
+- **Done when:** at least two first-wave puzzles are live in a published hunt, the server
+  verifies their proofs, and the Builder documents how to solve them for the host.
+
+---
+
 ## Feature backlog
 
 ### Photo stop: find the stop by scanning the correct photo (BUILT, needs a venue test)
@@ -631,11 +818,28 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
 
 ### New Mini Games
 
-Status: **idea only**.
+Status: **planned; first wave selected** (see Phase 9). The first wave is Cipher wheel, Safe
+dial, Rhythm knock and Scratch card; Marble run is the first sensor-wave puzzle. The
+remaining ideas below stay backlog until those are live and tested on real phones.
+
+| Game | First wave? | Why / why later |
+|---|---|---|
+| Cipher wheel (Caesar / Pigpen) | Yes | Pure logic, tabletop-friendly, no permissions |
+| Safe / Cryptex dial | Yes | Reuses the finale idea; touch and drag only |
+| Audio Morse / Rhythm knock | Yes | One button; no camera or sensor permission |
+| Shake / Rub to Reveal (scratch) | Yes, scratch part | Touch only; shake part needs motion permission |
+| Marble run (tilt, touch fallback) | Next (sensor) | Motion where available; needs permission handling and real-device tests |
+| Compass Bearing Lock | Later | Device orientation needs permission and real-device testing |
+| Spirit Level / Steady Hand | Later | Accelerometer drift and accessibility need work |
+| Light / Dark Trigger | Later | Camera brightness varies by phone; needs a fallback |
+| Wire / Pipe Routing | Later | Larger UI; good candidate after the first wave |
+| Frequency Tuner | Later | Hard to make accessible and screen-reader friendly |
 
 Compass Bearing Lock: Using DeviceOrientationEvent, the screen acts as a needle or crosshair. The player must physically turn their body until they face a specific compass heading (e.g., 215° SW) and hold steady for 3 seconds.
 
-Spirit Level / Steady Hand: Using the accelerometer, players tilt their phone to guide a digital marble through a maze or keep a bubble centred inside a ring while walking or standing still.
+Spirit Level / Steady Hand: Using the accelerometer, players tilt their phone to guide a digital marble through a maze or keep a bubble centred inside a ring while walking or standing still. (This is the tilt version; the touch-only Marble run in Phase 9 is the first-wave puzzle.)
+
+Marble Run: A small grid with a start, a goal, walls and rotatable ramps. Tilt the phone (with permission) to steer the marble, or drag / use the arrow keys when motion is unavailable, then press Drop to release it; gravity carries it cell by cell until it reaches the goal or sticks. Generated from the stop code and checked by replaying the path, so it also prints as a cut-out table puzzle. Motion is an enhancement, never a requirement.
 
 Shake / Rub to Reveal: Players physically shake the phone to "charge" a dead battery, or rub their finger across the touchscreen like a scratchcard to clear away virtual dirt, frost, or tarnish covering a clue.
 
