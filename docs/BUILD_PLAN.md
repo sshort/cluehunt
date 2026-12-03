@@ -55,6 +55,11 @@ working order.
 - [ ] Print studio (Phase 8).
 
 **Games Master**
+- [x] Never show a device copy as if it were the live game (2026-12-03, found when a phone's
+  join didn't appear: the console was the laptop's own sample, which looks identical).
+  Signed out, `/build/<slug>` and `/gm/<slug>` show a sign-in card that opens the server
+  game; the practice copy is a separate, named choice. Headers carry **Hunt server · synced
+  hh:mm** or **This device only**, with a warning strip on device-only games.
 - [x] Realtime push for organiser devices (Phase 5): `GET /api/organiser/games/:slug/stream`
   (SSE) says when the game changed and the device syncs at once (~0.3 s); polling drops to a
   30 s backstop, or 5 s with no stream. Phones still poll every 4 s.

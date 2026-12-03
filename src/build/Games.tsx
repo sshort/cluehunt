@@ -7,7 +7,7 @@ import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS } from '../shared/f
 import type { NewGameFrom } from '../shared/games';
 import { JoinQrActions } from '../components/JoinQr';
 import { joinUrl, Qr } from '../components/Qr';
-import { cleanSlugInput, joinPath } from '../shared/slug';
+import { cleanSlugInput, joinPath, choosePractice } from '../shared/slug';
 import { api, ApiFailure, type Organiser, type ServerGame } from '../shared/api';
 import { changeServerSlug, deleteGame, moveGameToServer, newGame, openServerGame, saveDraft, setGameSlug, slugProblem, suggestSlug, switchGame, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
@@ -61,7 +61,12 @@ export function GameSwitcher() {
   const [creating, setCreating] = useState(false);
   return (
     <span className="row" style={{ gap: 8 }}>
-      <select className="fld sm game-select" aria-label="Open game" value={active} onChange={(e) => { switchGame(e.target.value); nav('/build'); }}>
+      <select className="fld sm game-select" aria-label="Open game" value={active} onChange={(e) => {
+        const g = games.find((x) => x.id === e.target.value);
+        if (g?.sample && !g.cloud) choosePractice(g.slug); // picked on purpose: don't ask again
+        switchGame(e.target.value);
+        nav('/build');
+      }}>
         {games.filter((g) => !g.server || g.id === active).map((g) => (
           <option key={g.id} value={g.id}>
             {g.cloud ? 'Server' : g.server ? 'Playing copy' : 'This device'} · {g.title} · {g.slug}

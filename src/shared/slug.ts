@@ -9,6 +9,13 @@
 /** The Sedgeford sample's slug, also used for links printed during the prototype. */
 export const SAMPLE_SLUG = 'sedgeford';
 
+/**
+ * An organiser chose this device's practice copy of a game (the sample it made
+ * by itself) over the server game with the same link, for this browser tab.
+ */
+export const practiceChosen = (slug: string) => sessionStorage.getItem(`cluehunt.practice.${slug}`) === '1';
+export const choosePractice = (slug: string) => sessionStorage.setItem(`cluehunt.practice.${slug}`, '1');
+
 export const SLUG_MIN = 3;
 export const SLUG_MAX = 32;
 
