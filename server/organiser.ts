@@ -151,7 +151,8 @@ export async function putTeams(q: Queryable, game: Game, input: unknown) {
   if (!Array.isArray(input) || input.length > 500) throw new ApiError(400, 'Send a list of teams.');
   for (const t of input.map(cleanTeam)) {
     const old = (await q.query<{ code: string }>('select code from teams where game_id = $1 and id = $2', [game.id, t.id])).rows[0];
-    if (t.session === 'live' && !t.bot && (!old || normalizeCode(old.code) !== normalizeCode(t.code)) && normalizeCode(t.code).length < 12) {
+    // Phones join with these codes, test teams included (a dry run), so new ones must be hard to guess.
+    if (!t.bot && (!old || normalizeCode(old.code) !== normalizeCode(t.code)) && normalizeCode(t.code).length < 12) {
       throw new ApiError(400, 'New team join codes need at least 12 letters or digits.');
     }
     try {

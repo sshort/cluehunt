@@ -58,7 +58,15 @@ working order.
 - [x] Realtime push for organiser devices (Phase 5): `GET /api/organiser/games/:slug/stream`
   (SSE) says when the game changed and the device syncs at once (~0.3 s); polling drops to a
   30 s backstop, or 5 s with no stream. Phones still poll every 4 s.
-- [ ] Phase status with teams waiting; test sessions and the dry-run report from server data.
+- [x] Dry runs on a server game: testers' phones join a test team with its code (join or
+  *Carry on*) and play in the test session only. They sync and record test events, the server
+  checks them with phase times ignored (as the phone does), and live phones and the live
+  console never see them. The Dry run page's report reads the synced test events. Test team
+  codes are long and random (`TEST-A-XXXX-XXXX`), as new live codes must be; older short
+  test codes can't be joined. *Clear test data* removes testers and signs their phones out.
+- [x] Phase status: the console's Phases panel shows each phase's state and how many teams
+  wait at a closed phase's stop, from synced server data. (Seen with no team waiting; the
+  count's logic is unchanged from the working model.)
 
 ## Decisions to make first
 
