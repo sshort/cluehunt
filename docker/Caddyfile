@@ -32,6 +32,7 @@
 	# because the coolify network is shared with other apps' containers.
 	handle /api/* {
 		reverse_proxy {$CLUEHUNT_API_UPSTREAM:cluehunt-api:3000} {
+				header_up X-Cluehunt-Client-IP {client_ip}
 			lb_try_duration 3s
 		}
 	}

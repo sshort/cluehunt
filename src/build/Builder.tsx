@@ -654,7 +654,8 @@ function TeamsSection() {
   const add = () => {
     if (!name.trim()) return;
     const prefix = name.replace(/^team\s+/i, '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase().padEnd(4, 'X');
-    update((d) => d.teams.push({ id: uid('t'), name: name.trim(), code: `${prefix}-${Math.floor(10 + Math.random() * 89)}`, wave, session: 'live' }));
+    const random = Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
+    update((d) => d.teams.push({ id: uid('t'), name: name.trim(), code: `${prefix}-${random}`, wave, session: 'live' }));
     setName('');
   };
   return (

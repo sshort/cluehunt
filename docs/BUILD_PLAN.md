@@ -287,7 +287,8 @@ Done in code (`server/`, see README "API"):
 - **Organiser auth**: email + password (scrypt), server-side sessions (only the token's
   SHA-256 is stored), HttpOnly `Secure` `SameSite=Lax` cookie on `/api`, sign-in throttling.
   Roles per game: owner, editor, games master, crew. Organisers are added with the CLI; there
-  is no public sign-up.
+  is no public sign-up. Passwords require 15 characters by default; the CLI accepts a local
+  `CLUEHUNT_PASSWORD_MIN_LENGTH` override for test accounts. Do not set the override in Coolify.
 - **Endpoints**: health; public game by slug, team code / starter key lookup, old-tag lookup
   (all published games only); organiser games, create, draft save (validated like a hunt
   import, with a "changed since you opened it" check), publish, slug change (refused once
@@ -357,6 +358,12 @@ Still to do in Phase 2:
 
 Rollback: as 1.7. `CLUEHUNT_IMAGE_TAG` pins both images to the same `sha-…`. Migrations only
 add, so an older API runs on a newer schema.
+
+**Auth rollback note:** the hardened player API requires a bearer token for sync and requires
+code/challenge evidence on progress events. Roll back the web and API images together using
+the same `CLUEHUNT_IMAGE_TAG`; an old web image cannot submit compatible events to the new API.
+New Builder team codes are 12 characters after normalization. Rotate any previously issued
+short live team codes in Builder and reprint their cards before relying on them as invitations.
 
 ### 2.1 Infrastructure (same server, same compose file)
 - **Postgres:** database `cluehunt`, login `cluehunt` and schema `cluehunt` on the shared

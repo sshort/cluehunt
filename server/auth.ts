@@ -35,7 +35,10 @@ export async function verifyPassword(password: string, stored: string): Promise<
 }
 
 export function passwordProblem(password: string): string | null {
-  if (password.length < 10) return 'Use at least 10 characters.';
+  const configured = process.env.CLUEHUNT_PASSWORD_MIN_LENGTH;
+  const min = configured === undefined ? 15 : Number(configured);
+  if (!Number.isInteger(min) || min < 1 || min > 200) throw new Error('CLUEHUNT_PASSWORD_MIN_LENGTH must be an integer from 1 to 200.');
+  if (password.length < min) return `Use at least ${min} characters.`;
   if (password.length > 200) return 'Use at most 200 characters.';
   return null;
 }

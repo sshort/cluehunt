@@ -1,8 +1,11 @@
 // Play on the server (BUILD_PLAN Phase 2): a guest's phone loads a published
 // game, joins it, sends its team's events and picks up everyone else's. The
-// phones still run the engine; checking moves to the server in Phase 4.
+// phones still run the engine offline; the server checks progress before it
+// becomes authoritative.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import * as E from '../src/shared/engine';
 import { normalizeCode, PLAYER_EVENT_KINDS } from '../src/shared/engine';
+import type { Proof } from '../src/shared/challenges';
 import { featuresOf } from '../src/shared/features';
 import type { EventKind, Hunt, HuntEvent, Player, Team } from '../src/shared/types';
 import type { Queryable } from './db';
@@ -44,11 +47,11 @@ function toEvent(r: EventRow): HuntEvent {
 }
 
 /** Live-session teams and players (test sessions stay with the Games Master). */
-async function people(q: Queryable, gameId: string): Promise<{ teams: Team[]; players: Player[] }> {
+async function people(q: Queryable, gameId: string, ownTeam: string): Promise<{ teams: Team[]; players: Player[] }> {
   const teams = (await q.query<{ id: string; name: string; code: string; wave: number; bot: boolean }>(
     `select id, name, code, wave, bot from teams where game_id = $1 and session = 'live' order by id`,
     [gameId],
-  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.code, wave: t.wave, session: 'live', ...(t.bot ? { bot: true } : {}) }));
+  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.id === ownTeam ? t.code : '', wave: t.wave, session: 'live', ...(t.bot ? { bot: true } : {}) }));
   const players = (await q.query<{ id: string; name: string; team_id: string }>(
     `select p.id, p.name, p.team_id from players p join teams t on t.game_id = p.game_id and t.id = p.team_id
      where p.game_id = $1 and t.session = 'live' order by p.created_at, p.id`,
@@ -61,21 +64,30 @@ async function people(q: Queryable, gameId: string): Promise<{ teams: Team[]; pl
  * Live events received after `after` (a `seq` cursor; 0 for all), with the
  * teams and players and the published version they belong to.
  */
-export async function playSync(q: Queryable, slug: string, after: number) {
+export async function playSync(q: Queryable, slug: string, after: number, token: string | undefined) {
   const g = await playGame(q, slug);
+  const player = await playerFor(q, g.id, token);
   const rows = (await q.query<EventRow>(
     `select id, t, kind, session, team_id, player_id, stop_id, data, seq from events
      where game_id = $1 and session = 'live' and seq > $2 order by seq limit 5000`,
     [g.id, after],
   )).rows;
   const cursor = rows.length ? Number(rows[rows.length - 1].seq) : after;
-  return { version: g.version, cursor, more: rows.length === 5000, events: rows.map(toEvent), ...(await people(q, g.id)) };
+  const publicKinds = new Set(['wave', 'pause', 'resume', 'end', 'reveal', 'announce', 'join', 'solved', 'finale_open', 'hint', 'wrong', 'ping', 'gm_unlock']);
+  const events = rows.filter((r) => r.team_id === player.team_id || publicKinds.has(r.kind)).map((r) => {
+    const event = toEvent(r);
+    if (r.team_id && r.team_id !== player.team_id) delete event.data;
+    return event;
+  });
+  return { version: g.version, cursor, more: rows.length === 5000, events, ...(await people(q, g.id, player.team_id)) };
 }
 
 /** Everything a phone needs to play: the published hunt and the live session so far. */
-export async function playSnapshot(q: Queryable, slug: string) {
+export async function playSnapshot(q: Queryable, slug: string, token: string | undefined) {
   const g = await playGame(q, slug);
-  const sync = await playSync(q, slug, 0);
+  if (!token) return { slug: g.slug, version: g.version, publishedAt: g.publishedAt,
+    hunt: { ...g.hunt, starterKey: '', stops: [], quickMessages: [] }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
+  const sync = await playSync(q, slug, 0, token);
   return { ...sync, slug: g.slug, version: g.version, publishedAt: g.publishedAt, hunt: g.hunt, serverTime: Date.now() };
 }
 
@@ -140,6 +152,14 @@ async function playerFor(q: Queryable, gameId: string, token: string | undefined
   return p;
 }
 
+/** Revoke one phone's credential without removing its player or history. */
+export async function leave(q: Queryable, slug: string, token: string | undefined) {
+  const g = await playGame(q, slug);
+  const p = await playerFor(q, g.id, token);
+  await q.query('update players set token_hash = null where game_id = $1 and id = $2', [g.id, p.id]);
+  return { ok: true };
+}
+
 /**
  * Store events a player's phone recorded for its own team. Each keeps the id
  * the phone gave it, so sending the same events twice (a retry after poor
@@ -147,6 +167,8 @@ async function playerFor(q: Queryable, gameId: string, token: string | undefined
  */
 export async function recordEvents(q: Queryable, slug: string, token: string | undefined, input: unknown) {
   const g = await playGame(q, slug);
+  // Serialize progress checks for teammates sending from different phones.
+  await q.query('select id from games where id = $1 for update', [g.id]);
   const p = await playerFor(q, g.id, token);
   if (!Array.isArray(input) || input.length > MAX_EVENTS_PER_CALL) throw new ApiError(400, `Send up to ${MAX_EVENTS_PER_CALL} events.`);
   const clean = input.map((raw): HuntEvent => {
@@ -160,13 +182,51 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
     if (e.data !== undefined && (typeof e.data !== 'object' || e.data === null || Array.isArray(e.data) || JSON.stringify(e.data).length > MAX_DATA_BYTES)) throw bad('bad data.');
     return e as HuntEvent;
   });
+  const team = (await q.query<{ id: string; name: string; code: string; wave: number; session: Team['session'] }>(
+    'select id, name, code, wave, session from teams where game_id = $1 and id = $2', [g.id, p.team_id],
+  )).rows[0];
+  const prior = (await q.query<EventRow>(
+    "select id, t, kind, session, team_id, player_id, stop_id, data, seq from events where game_id = $1 and session = 'live' and (team_id = $2 or team_id is null) order by seq", [g.id, p.team_id],
+  )).rows.map(toEvent);
+  const have = new Set(prior.map((e) => e.id));
   let stored = 0;
+  const rejected: string[] = [];
   for (const e of clean) {
-    stored += (await q.query(
+    if (have.has(e.id)) continue;
+    const session = E.sessionState(prior, 'live');
+    const st = E.deriveTeam(g.hunt, team, prior, session);
+    const stop = st.stop;
+    const now = Date.now();
+    let valid = true;
+    if (e.kind === 'found') valid = typeof e.data?.code === 'string' && E.submitCode(g.hunt, st, session, e.data.code, p.id, null).events.some((x) => x.kind === 'found' && x.stopId === e.stopId);
+    if (e.kind === 'challenge') {
+      try {
+        valid = !!e.data?.proof && E.submitChallenge(g.hunt, st, session, e.data.proof as Proof, p.id, null).events.some((x) => x.kind === 'challenge' && x.stopId === e.stopId);
+      } catch { valid = false; }
+    }
+    if (e.kind === 'solved') {
+      valid = !!stop && e.stopId === stop.id && (stop.answer
+        ? typeof e.data?.input === 'string' && E.submitAnswer(g.hunt, st, session, e.data.input, p.id, null).events.some((x) => x.kind === 'solved')
+        : st.found && E.submitCode(g.hunt, st, session, stop.code, p.id, null).events.some((x) => x.kind === 'solved'));
+    }
+    if (e.kind === 'finale_open') valid = !!stop && e.stopId === stop.id && typeof e.data?.combo === 'string' && E.tryFinale(g.hunt, st, session, e.data.combo, p.id, null).ok;
+    if (!valid) {
+      rejected.push(e.id);
+      continue;
+    }
+    const accepted = { ...e, t: now + stored };
+    const inserted = (await q.query(
       `insert into events (game_id, id, t, kind, session, team_id, player_id, stop_id, data)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (game_id, id) do nothing returning id`,
-      [g.id, e.id, Math.round(e.t), e.kind, e.session, e.teamId, e.playerId, e.stopId ?? null, e.data === undefined ? null : JSON.stringify(e.data)],
+      [g.id, e.id, accepted.t, e.kind, e.session, e.teamId, e.playerId, e.stopId ?? null, e.data === undefined ? null : JSON.stringify(e.data)],
     )).rows.length;
+    if (!inserted) {
+      rejected.push(e.id);
+      continue;
+    }
+    stored += inserted;
+    have.add(e.id);
+    prior.push(accepted);
   }
-  return { stored };
+  return { stored, ...(rejected.length ? { rejected } : {}) };
 }

@@ -150,6 +150,10 @@ function cleanTeam(v: unknown): Team {
 export async function putTeams(q: Queryable, game: Game, input: unknown) {
   if (!Array.isArray(input) || input.length > 500) throw new ApiError(400, 'Send a list of teams.');
   for (const t of input.map(cleanTeam)) {
+    const old = (await q.query<{ code: string }>('select code from teams where game_id = $1 and id = $2', [game.id, t.id])).rows[0];
+    if (t.session === 'live' && !t.bot && (!old || normalizeCode(old.code) !== normalizeCode(t.code)) && normalizeCode(t.code).length < 12) {
+      throw new ApiError(400, 'New team join codes need at least 12 letters or digits.');
+    }
     try {
       await q.query(
         `insert into teams (game_id, id, name, code, wave, session, bot) values ($1, $2, $3, $4, $5, $6, $7)
@@ -204,6 +208,9 @@ export async function importGame(q: Queryable, ownerId: string, slug: string, in
     return { version: i + 1, publishedAt: typeof v.publishedAt === 'number' ? v.publishedAt : Date.now(), hunt: cleanHunt(v.hunt).hunt };
   });
   const teams = list(input.teams).map(cleanTeam);
+  if (teams.some((t) => t.session === 'live' && !t.bot && normalizeCode(t.code).length < 12)) {
+    throw new ApiError(400, 'Give every live team a join code with at least 12 letters or digits before importing.');
+  }
   const teamIds = new Set(teams.map((t) => t.id));
   const players = list(input.players).filter((p): p is { id: string; name: string; teamId: string } => isObj(p) && str(p.id, 64) && str(p.name, 80) && teamIds.has(p.teamId as string));
   const events = list(input.events).filter((e): e is HuntEvent => isObj(e) && str(e.id, 64) && typeof e.t === 'number' && EVENT_KINDS.has(e.kind as HuntEvent['kind']) && ['live', 'test'].includes(e.session as string));

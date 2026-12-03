@@ -5,7 +5,7 @@ import { InstallButton } from '../components/InstallButton';
 import { Scanner } from '../components/Scanner';
 import { featuresOf } from '../shared/features';
 import { useOffersInstall } from '../shared/install';
-import { joinHunt, leave, liveHunt, useDB, useMe } from '../shared/store';
+import { joinHunt, leave, liveHunt, openGame, useDB, useMe } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { Phone } from './PlayShell';
 
@@ -32,7 +32,7 @@ export function Join() {
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
 
   const target = hunt.starterKey.toUpperCase();
-  const keyOk = !f.starterKey || key.join('') === target;
+  const keyOk = !f.starterKey || (openGame().server ? key.every(Boolean) : key.join('') === target);
   const keyFull = key.every(Boolean);
 
   const setLetter = (i: number, v: string) => {
@@ -101,7 +101,7 @@ export function Join() {
                 />
               ))}
             </div>
-            {keyOk && <div className="ok">Starter key accepted</div>}
+            {keyOk && !openGame().server && <div className="ok">Starter key accepted</div>}
             <div className="row muted small"><span style={{ flex: 1, height: 1, background: 'var(--border)' }} />or<span style={{ flex: 1, height: 1, background: 'var(--border)' }} /></div>
             {scanning ? (
               <>

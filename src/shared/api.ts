@@ -105,10 +105,11 @@ const s = encodeURIComponent;
 const org = (slug: string) => `/organiser/games/${s(slug)}`;
 
 export const api = {
-  snapshot: (slug: string) => call<PlaySnapshot>('GET', `/play/${s(slug)}`),
-  events: (slug: string, after: number) => call<PlaySync>('GET', `/play/${s(slug)}/events?after=${after}`),
+  snapshot: (slug: string, token?: string) => call<PlaySnapshot>('GET', `/play/${s(slug)}`, undefined, token),
+  events: (slug: string, after: number, token: string) => call<PlaySync>('GET', `/play/${s(slug)}/events?after=${after}`, undefined, token),
   join: (slug: string, body: { name: string; mode: 'solo' | 'team'; teamCode?: string; starterKey?: string }) => call<Joined>('POST', `/play/${s(slug)}/join`, body),
-  send: (slug: string, token: string, events: HuntEvent[]) => call<{ stored: number }>('POST', `/play/${s(slug)}/events`, { events }, token),
+  send: (slug: string, token: string, events: HuntEvent[]) => call<{ stored: number; rejected?: string[] }>('POST', `/play/${s(slug)}/events`, { events }, token),
+  leave: (slug: string, token: string) => call<{ ok: true }>('POST', `/play/${s(slug)}/leave`, {}, token),
   lookup: (code: string) => call<{ slug: string; teamCode?: string; starterKey?: string }>('POST', '/lookup', { code }),
   tag: (code: string) => call<{ slug: string }>('GET', `/tags/${s(code)}`),
 

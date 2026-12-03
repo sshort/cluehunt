@@ -43,6 +43,7 @@ export interface AppOptions {
   limiter?: A.LoginLimiter;
   /** Joins per address. Generous: a whole wedding may share the venue Wi-Fi. */
   joinLimiter?: A.LoginLimiter;
+  lookupLimiter?: A.LoginLimiter;
 }
 
 type Env = { Variables: { organiser: A.Organiser } };
@@ -51,8 +52,9 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const app = new Hono<Env>().basePath('/api');
   const limiter = opts.limiter ?? new A.LoginLimiter();
   const joinLimiter = opts.joinLimiter ?? new A.LoginLimiter(300);
-  // Cloudflare sets CF-Connecting-IP; the first X-Forwarded-For entry is whatever the client sent.
-  const clientIp = (c: Context) => c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for')?.split(',').pop()?.trim() || 'local';
+  const lookupLimiter = opts.lookupLimiter ?? new A.LoginLimiter(100);
+  // Caddy overwrites this header with its trusted client_ip before proxying.
+  const clientIp = (c: Context) => c.req.header('x-cluehunt-client-ip') || 'local';
   const secure = (opts.publicUrl ?? '').startsWith('https://');
 
   app.onError((err, c) => {
@@ -112,8 +114,14 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   app.post('/lookup', async (c) => {
-    const found = await G.gameForJoinCode(db, text((await body(c)).code, 64));
-    return found ? c.json(found) : c.json({ error: 'We don’t recognise that code.' }, 404);
+    const keys = [`lookup:${clientIp(c)}`];
+    if (lookupLimiter.blocked(keys)) return c.json({ error: 'Too many code lookups. Wait a few minutes and try again.' }, 429);
+    try {
+      const found = await G.gameForJoinCode(db, text((await body(c)).code, 64));
+      return found ? c.json(found) : c.json({ error: 'We don’t recognise that code.' }, 404);
+    } finally {
+      lookupLimiter.fail(keys);
+    }
   });
 
   app.get('/tags/:code', async (c) => {
@@ -123,27 +131,32 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   /* ---------------- play ---------------- */
 
-  app.get('/play/:slug', async (c) => c.json(await P.playSnapshot(db, c.req.param('slug'))));
+  const bearer = (c: Context) => c.req.header('authorization')?.match(/^Bearer (\S+)$/)?.[1];
+  app.get('/play/:slug', async (c) => c.json(await P.playSnapshot(db, c.req.param('slug'), bearer(c))));
 
   app.get('/play/:slug/events', async (c) => {
     const after = Number(c.req.query('after') ?? 0);
-    return c.json(await P.playSync(db, c.req.param('slug'), Number.isSafeInteger(after) && after > 0 ? after : 0));
+    return c.json(await P.playSync(db, c.req.param('slug'), Number.isSafeInteger(after) && after > 0 ? after : 0, bearer(c)));
   });
 
   app.post('/play/:slug/join', async (c) => {
     const keys = [`join:${clientIp(c)}`];
     if (joinLimiter.blocked(keys)) return c.json({ error: 'Too many people have joined from this connection. Wait a few minutes and try again.' }, 429);
     const b = await body(c);
-    const out = await db.tx((q) => P.join(q, c.req.param('slug'), b));
-    joinLimiter.fail(keys); // counts joins, not failures
-    return c.json(out, 201);
+    try {
+      const out = await db.tx((q) => P.join(q, c.req.param('slug'), b));
+      return c.json(out, 201);
+    } finally {
+      joinLimiter.fail(keys); // failed guesses count too
+    }
   });
 
   app.post('/play/:slug/events', async (c) => {
     const b = await body(c);
-    const token = c.req.header('authorization')?.match(/^Bearer (\S+)$/)?.[1];
-    return c.json(await db.tx((q) => P.recordEvents(q, c.req.param('slug'), token, b.events)));
+    return c.json(await db.tx((q) => P.recordEvents(q, c.req.param('slug'), bearer(c), b.events)));
   });
+
+  app.post('/play/:slug/leave', async (c) => c.json(await db.tx((q) => P.leave(q, c.req.param('slug'), bearer(c)))));
 
   /* ---------------- organiser sign-in ---------------- */
 
@@ -258,6 +271,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post('/organiser/games/:slug/events', async (c) => {
     const b = await body(c);
     return c.json(await db.tx(async (q) => O.orgEvents(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), b.events)));
+  });
+
+  app.post('/organiser/games/:slug/players/:playerId/revoke', async (c) => {
+    const game = await G.gameFor(db, c.req.param('slug'), me(c).id, O.RUN);
+    const changed = await db.query('update players set token_hash = null where game_id = $1 and id = $2 returning id', [game.id, c.req.param('playerId')]);
+    if (!changed.rows.length) throw new G.ApiError(404, 'No such player.');
+    return c.json({ ok: true });
   });
 
   app.post('/organiser/games/:slug/clear-test', async (c) => {
