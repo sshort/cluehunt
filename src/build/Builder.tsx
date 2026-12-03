@@ -9,6 +9,7 @@ import { FeaturesSection, GameLinkCard, GamesSection, GameSwitcher } from './Gam
 import { MiniGamesSection } from './MiniGames';
 import { PhotoTab } from './PhotoTab';
 import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
+import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
 import { getDB, liveHunt, publish, useCloudStatus, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
@@ -400,6 +401,7 @@ function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
                 </label>
               </>
             )}
+            <CipherDialFields c={c} seedKey={stop.code} edit={(fn) => edit((s) => fn(s.challenge!))} />
             <span className="small muted" style={{ lineHeight: 1.45 }}>The puzzle is generated from the code {stop.code}, so every team gets the same one. The server checks the player’s moves, so it can’t be skipped.</span>
           </div>
           <div className="col" style={{ flex: '0 1 320px', gap: 8, background: 'var(--paper)', borderRadius: 14, padding: 14 }}>

@@ -10,6 +10,8 @@ export const CHALLENGE_KINDS: { kind: ChallengeKind; name: string; blurb: string
   { kind: 'jigsaw', name: 'Jigsaw', blurb: 'Tap two tiles to swap them until the picture is whole' },
   { kind: 'sequence', name: 'Sequence game', blurb: 'Watch the lights, then repeat the pattern. It grows each round' },
   { kind: 'marble', name: 'Marble run', blurb: 'Tilt the phone or use the arrows to roll a marble through the maze' },
+  { kind: 'cipher', name: 'Cipher wheel', blurb: 'Turn a letter wheel to decode a secret word, then type it' },
+  { kind: 'dial', name: 'Safe dial', blurb: 'Turn a safe dial and set each number of the combination' },
 ];
 
 export function challengeName(kind: ChallengeKind): string {
@@ -28,6 +30,10 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
       return { kind, title: 'Sequence game', prompt: 'Watch the lights, then tap them back in the same order.', rounds: 4 };
     case 'marble':
       return { kind, title: 'Marble run', prompt: 'Tilt the phone, or use the arrows, to roll the marble to the gold ring.', size: 5, allowTilt: true, rollSpeed: 3 };
+    case 'cipher':
+      return { kind, title: 'Cipher wheel', prompt: 'Turn the wheel until the key lines up, read off each letter, then type the hidden word.', showKey: true };
+    case 'dial':
+      return { kind, title: 'Safe dial', prompt: 'Turn the dial slowly. When it clicks, set that number. Find every number to open the safe.', tumblers: 3, clicks: true };
   }
 }
 
@@ -232,6 +238,74 @@ export function marbleBoard(c: Challenge, key: string): MarbleBoard {
   return { n, open, start, goal };
 }
 
+/* ---------- cipher wheel ---------- */
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const CIPHER_WORDS = ['LANTERN', 'COMPASS', 'TREASURE', 'RIDDLE', 'ANCHOR', 'CANDLE', 'HARBOUR', 'FEATHER', 'ORCHARD', 'MIRROR', 'COMET', 'VELVET', 'MEADOW', 'BEACON'];
+
+/** Letters and single spaces only, upper case, at most 24 letters. */
+export function cleanCipherWord(v: string): string {
+  return v.toUpperCase().replace(/[^A-Z ]/g, '').replace(/ +/g, ' ').trim().slice(0, 24).trim();
+}
+
+/** The word to decode: the host's, or one picked from the stop code. */
+export function cipherWord(c: Challenge, key: string): string {
+  const own = cleanCipherWord(c.word ?? '');
+  if (own.replace(/ /g, '').length >= 2) return own;
+  const r = rng(`cw:${key}`);
+  return CIPHER_WORDS[Math.floor(r() * CIPHER_WORDS.length)];
+}
+
+/** Caesar shift 1–25: the host's, or one picked from the stop code. */
+export function cipherShift(c: Challenge, key: string): number {
+  if (c.shift !== undefined && Number.isFinite(c.shift)) {
+    const s = ((Math.round(c.shift) % 26) + 26) % 26;
+    if (s !== 0) return s;
+  }
+  return 1 + Math.floor(rng(`cs:${key}`)() * 25);
+}
+
+/** Shift each letter forward by `shift`; spaces stay put. */
+export function caesar(text: string, shift: number): string {
+  return text.replace(/[A-Z]/g, (ch) => ALPHABET[(ALPHABET.indexOf(ch) + shift + 26) % 26]);
+}
+
+/** What the player sees: the word encoded with the shift. */
+export function cipherText(c: Challenge, key: string): string {
+  return caesar(cipherWord(c, key), cipherShift(c, key));
+}
+
+/** Compare letters only, ignoring case, spaces and punctuation. */
+function letters(v: string): string {
+  return v.toUpperCase().replace(/[^A-Z]/g, '');
+}
+
+/* ---------- safe dial ---------- */
+
+export const DIAL_NUMBERS = 40; // 0–39, like a real safe
+
+export function dialTumblers(c: Challenge): number {
+  if (c.target && c.target.length >= 2) return Math.min(5, c.target.length);
+  return Math.min(5, Math.max(2, Math.round(c.tumblers ?? 3)));
+}
+
+/** The combination: the host's, or generated from the stop code (no repeats in a row). */
+export function dialCombo(c: Challenge, key: string): number[] {
+  if (c.target && c.target.length >= 2) {
+    return c.target.slice(0, 5).map((v) => ((Math.round(v) % DIAL_NUMBERS) + DIAL_NUMBERS) % DIAL_NUMBERS);
+  }
+  const n = dialTumblers(c);
+  const r = rng(`dl:${key}:${n}`);
+  const out: number[] = [];
+  while (out.length < n) {
+    const v = Math.floor(r() * DIAL_NUMBERS);
+    // Skip 0 for the first number (the dial starts there) and repeats in a row.
+    if ((out.length === 0 && v === 0) || v === out[out.length - 1]) continue;
+    out.push(v);
+  }
+  return out;
+}
+
 /* ---------- proofs ---------- */
 
 export type Proof =
@@ -239,7 +313,9 @@ export type Proof =
   | { kind: 'switches'; presses: number[] }
   | { kind: 'jigsaw'; swaps: [number, number][] }
   | { kind: 'sequence'; input: number[] }
-  | { kind: 'marble'; moves: MarbleDir[] };
+  | { kind: 'marble'; moves: MarbleDir[] }
+  | { kind: 'cipher'; text: string }
+  | { kind: 'dial'; final: number[] };
 
 export function verify(c: Challenge, key: string, proof: Proof): boolean {
   if (proof.kind !== c.kind) return false;
@@ -271,6 +347,12 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
         pos = path[path.length - 1];
       }
       return pos === board.goal;
+    }
+    case 'cipher':
+      return typeof proof.text === 'string' && proof.text.length <= 100 && letters(proof.text) === letters(cipherWord(c, key));
+    case 'dial': {
+      const combo = dialCombo(c, key);
+      return Array.isArray(proof.final) && proof.final.length === combo.length && proof.final.every((v, i) => v === combo[i]);
     }
   }
 }
@@ -306,5 +388,9 @@ export function solve(c: Challenge, key: string): Proof {
       const moves = marbleSolution(marbleBoard(c, key));
       return { kind: 'marble', moves: moves ?? [] };
     }
+    case 'cipher':
+      return { kind: 'cipher', text: cipherWord(c, key) };
+    case 'dial':
+      return { kind: 'dial', final: dialCombo(c, key) };
   }
 }

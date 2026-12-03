@@ -225,6 +225,71 @@ describe('hot or cold bands', () => {
     expect(r.hunt.stops[0].challenge).toMatchObject({ kind: 'marble', size: 6, allowTilt: false, rollSpeed: 1 });
   });
 
+  it('cipher wheel: decodes the host word or a generated one, and checks letters only', () => {
+    const c = { ...C.defaultChallenge('cipher'), word: 'Lucky Star', shift: 3 };
+    expect(C.cipherWord(c, 'X')).toBe('LUCKY STAR');
+    expect(C.cipherText(c, 'X')).toBe('OXFNB VWDU');
+    expect(C.verify(c, 'X', { kind: 'cipher', text: 'lucky-star!' })).toBe(true);
+    expect(C.verify(c, 'X', { kind: 'cipher', text: 'OXFNB VWDU' })).toBe(false);
+    expect(C.verify(c, 'X', { kind: 'cipher', text: '' })).toBe(false);
+    expect(C.verify(c, 'X', { kind: 'cipher', text: 'L'.repeat(200) })).toBe(false);
+    expect(C.verify(c, 'X', { kind: 'cipher' } as unknown as C.Proof)).toBe(false);
+    // Generated: deterministic, never shift 0, and the code differs from the word.
+    const g = C.defaultChallenge('cipher');
+    for (const code of ['AAA-1', 'SNK-02', 'CON-04']) {
+      expect(C.cipherShift(g, code)).toBeGreaterThanOrEqual(1);
+      expect(C.cipherShift(g, code)).toBeLessThanOrEqual(25);
+      expect(C.cipherText(g, code)).toBe(C.cipherText(g, code));
+      expect(C.cipherText(g, code)).not.toBe(C.cipherWord(g, code));
+    }
+    expect(C.cipherShift({ ...g, shift: 26 }, 'X')).not.toBe(0);
+    expect(C.caesar(C.caesar('ZEBRA', 5), 21)).toBe('ZEBRA');
+  });
+
+  it('safe dial: opens on the combination in order and nothing else', () => {
+    const own = { ...C.defaultChallenge('dial'), target: [12, 30, 7] };
+    expect(C.dialCombo(own, 'X')).toEqual([12, 30, 7]);
+    expect(C.dialTumblers(own)).toBe(3);
+    expect(C.verify(own, 'X', { kind: 'dial', final: [12, 30, 7] })).toBe(true);
+    expect(C.verify(own, 'X', { kind: 'dial', final: [30, 12, 7] })).toBe(false);
+    expect(C.verify(own, 'X', { kind: 'dial', final: [12, 30] })).toBe(false);
+    expect(C.verify(own, 'X', { kind: 'dial', final: 'nope' } as unknown as C.Proof)).toBe(false);
+    for (const tumblers of [1, 2, 4, 9]) {
+      const c = { ...C.defaultChallenge('dial'), tumblers };
+      const combo = C.dialCombo(c, 'SNK-02');
+      expect(combo).toEqual(C.dialCombo(c, 'SNK-02'));
+      expect(combo.length).toBe(Math.min(5, Math.max(2, tumblers)));
+      expect(combo[0]).not.toBe(0);
+      combo.forEach((v, i) => {
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThan(C.DIAL_NUMBERS);
+        if (i) expect(v).not.toBe(combo[i - 1]);
+      });
+    }
+  });
+
+  it('keeps the cipher and dial settings through export and import, and cleans bad values', () => {
+    const hunt = seedHunt(0);
+    hunt.stops[0].challenge = { ...C.defaultChallenge('cipher'), word: 'GOLD', shift: 7, showKey: false };
+    hunt.stops[1].challenge = { ...C.defaultChallenge('dial'), target: [5, 25, 15, 35], clicks: false };
+    const r = parseHuntFile(exportHunt(hunt), hunt);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.hunt.stops[0].challenge).toMatchObject({ kind: 'cipher', word: 'GOLD', shift: 7, showKey: false });
+    expect(r.hunt.stops[1].challenge).toMatchObject({ kind: 'dial', target: [5, 25, 15, 35], clicks: false });
+    const bad = JSON.stringify({
+      stops: [
+        { name: 'A', code: 'A-1', challenge: { kind: 'cipher', title: 'C', word: 'h3llo, w0rld!', shift: 99 } },
+        { name: 'B', code: 'B-1', challenge: { kind: 'dial', title: 'D', target: [99, -4, 3, 4, 5, 6, 7], tumblers: 12 } },
+      ],
+    });
+    const b = parseHuntFile(bad, hunt);
+    expect(b.ok).toBe(true);
+    if (!b.ok) return;
+    expect(b.hunt.stops[0].challenge).toMatchObject({ word: 'HLLO WRLD', shift: 25 });
+    expect(b.hunt.stops[1].challenge).toMatchObject({ target: [39, 0, 3, 4, 5], tumblers: 5 });
+  });
+
   it('exports and re-imports a hunt file without losing stops or challenges', () => {
     const db = seedDB();
     const text = exportHunt(db.draft, db.setup, db.kit);
