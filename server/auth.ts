@@ -92,10 +92,9 @@ export async function endSession(q: Queryable, token: string | undefined) {
 
 /** Create a single-use reset link for an existing account. Unknown addresses get no token. */
 export async function createPasswordReset(q: Queryable, email: string): Promise<{ email: string; token: string } | null> {
-  const account = (await q.query<{ id: string; email: string }>('select id, email from organisers where lower(email) = lower($1)', [email.trim()])).rows[0];
+  const account = (await q.query<{ id: string; email: string }>('select id, email from organisers where lower(email) = lower($1) for update', [email.trim()])).rows[0];
   if (!account) return null;
   const token = randomBytes(32).toString('base64url');
-  await q.query('delete from password_resets where organiser_id = $1', [account.id]);
   await q.query("insert into password_resets (token_hash, organiser_id, expires_at) values ($1, $2, now() + interval '30 minutes')", [tokenHash(token), account.id]);
   await q.query('delete from password_resets where expires_at < now()');
   return { email: account.email, token };
@@ -107,6 +106,12 @@ export async function revokePasswordReset(q: Queryable, token: string) {
 
 /** Consume one reset token and sign out all existing sessions. */
 export async function resetPassword(q: Queryable, token: string, password: string): Promise<boolean> {
+  const candidate = (await q.query<{ organiser_id: string }>(
+    'select organiser_id from password_resets where token_hash = $1 and used_at is null and expires_at > now()', [tokenHash(token)],
+  )).rows[0];
+  if (!candidate) return false;
+  // Serialize all reset requests for this organiser before checking the token again.
+  await q.query('select id from organisers where id = $1 for update', [candidate.organiser_id]);
   const row = (await q.query<{ organiser_id: string }>(
     'select organiser_id from password_resets where token_hash = $1 and used_at is null and expires_at > now() for update', [tokenHash(token)],
   )).rows[0];
@@ -115,7 +120,7 @@ export async function resetPassword(q: Queryable, token: string, password: strin
   if (problem) throw new PasswordPolicyError(problem);
   await q.query('update organisers set password_hash = $2 where id = $1', [row.organiser_id, await hashPassword(password)]);
   await q.query('delete from sessions where organiser_id = $1', [row.organiser_id]);
-  await q.query('update password_resets set used_at = now() where token_hash = $1', [tokenHash(token)]);
+  await q.query('update password_resets set used_at = now() where organiser_id = $1 and used_at is null', [row.organiser_id]);
   return true;
 }
 
