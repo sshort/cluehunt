@@ -44,16 +44,19 @@ export interface StopGps {
 
 // What the stop's QR / NFC link opens: a puzzle that must be solved before the
 // stop counts as found. Puzzles are generated from the stop code.
-export type ChallengeKind = 'button' | 'switches' | 'jigsaw' | 'sequence';
+export type ChallengeKind = 'button' | 'switches' | 'jigsaw' | 'sequence' | 'marble';
+
+export type MarbleDir = 'up' | 'down' | 'left' | 'right';
 
 export interface Challenge {
   kind: ChallengeKind;
   title: string;
   prompt: string;
   holdSec?: number; // button
-  size?: number; // switches: count · jigsaw: grid side
+  size?: number; // switches: count · jigsaw: grid side · marble: grid side
   rounds?: number; // sequence
   image?: string; // jigsaw picture URL (defaults to a generated one)
+  allowTilt?: boolean; // marble: offer tilt controls when the device supports them
 }
 
 // A phase groups stops and opens / closes them on a schedule: an optional start

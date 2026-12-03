@@ -678,29 +678,34 @@ testing and accessible fallbacks. Add them once the pure puzzles are proven. Mar
 the first of that sensor group, with a touch fallback so it still works when motion is
 unavailable.
 
-### Sensor wave: Marble run
+### Sensor wave: Marble run (BUILT)
 
 | Puzzle | Why next | Model additions | Proof |
 |---|---|---|---|
-| **Marble run** | Uses phone tilt where available, with touch and keyboard fallbacks; prints as a table prop | `rows`, `cols`, `pieces`, `start`, `goal`, `allowTilt?: boolean` | `{ kind: 'marble', path: number[] }`; engine replays the path, not the raw sensor stream |
+| **Marble run** | Uses phone tilt where available, with arrow-button and keyboard fallbacks; prints as a table prop | `size` (grid side, 4–7), `allowTilt?: boolean` | `{ kind: 'marble', moves: MarbleDir[] }`; engine replays the moves, not the raw sensor stream |
 
-- A small grid (recommended 5 × 5) with a start cell, a goal cell, fixed walls and two or
-  three rotatable ramps. Tap a ramp to turn it a quarter turn; tilt the phone, drag, or use
-  the arrow keys to steer the marble; press **Drop** to release it. Gravity moves it one
-  cell at a time until it reaches the goal or gets stuck.
+- A small square grid (default 5 × 5, four to seven a side) with a start cell, a goal cell and
+  fixed walls. The marble **slides** in the chosen direction until a wall stops it or it reaches
+  the goal; then the player picks another direction. There are no rotatable ramps and no
+  **Drop** step — a move is the whole slide, so the puzzle is turn-based and touch-friendly.
 - **Motion is optional, never required.** Ask for motion permission behind an explicit
-  **Enable tilt** button (needed on iOS). If the sensor is missing, permission is denied,
-  or the person chooses touch, fall back to drag/arrow keys and keep the same board. Calibrate
-  a neutral angle, clamp and smooth the input, pause when the tab is hidden, and respect
-  reduced-motion settings. No fine timing and no shake gesture.
-- The same stop code always generates the same solvable board. The Builder's **Try it**
-  panel shows the solution; the player only sees the board and a reset.
-- The proof is the route the marble took, e.g. `{ kind: 'marble', path: [0, 5, 10, 11, 16, 21] }`.
-  The engine replays it on the generated board, so a crafted proof cannot skip the puzzle and
-  a flaky sensor cannot fail a correct route.
-- Provide a clear **Reset** button and **Ask the Games Master** after a few failed drops.
-- Printable version: a board with cut-out ramp tiles and a marble marker, plus a host card
-  with the start/goal and the solution. Reuse the print pack rather than a separate file.
+  **Enable tilt** button (needed on iOS). If the sensor is missing, permission is denied, or
+  no events arrive, fall back to the on-screen arrow buttons and the keyboard and keep the
+  same board. A tilt gesture latches one move and must return near level before moving again,
+  so a held phone does not run away. Arrow buttons always work; keyboard arrows work from
+  anywhere on the page but never steal keys from a form field.
+- The same stop code and size always generate the same solvable board. Boards must have a
+  route of at least four moves; if random generation cannot find one, a guaranteed fallback
+  route is used instead. The Builder shows the solution; the player only sees the board, a
+  move counter and **Reset**.
+- The proof is the list of directions the marble took, e.g.
+  `{ kind: 'marble', moves: ['right', 'down', 'left', 'down', 'right'] }`. The engine replays
+  those slides on the generated board, so a crafted proof cannot skip the puzzle and a flaky
+  sensor cannot fail a correct route.
+- Provide a clear **Reset** button and a "Blocked — try another way" note for a move that
+  cannot start.
+- Printable version: a board with cut-out walls and a marble marker, plus a host card with the
+  start/goal and the solution. Reuse the print pack rather than a separate file.
 
 ### Shared work
 
@@ -715,6 +720,10 @@ unavailable.
   not block play or change the generated board.
 - Builder → stop → **What the link opens**: fields for the new settings and the existing
   live **Try it** panel. Show the solution in the Builder only.
+- **Builder → Mini-games** (`/build/minigames`): one playground for every link puzzle. Choose
+  a kind, change its title, instructions, seed/stop code and settings, try the exact widget
+  players see, show the verified solution, load settings from a stop, and save the result back
+  to a stop. Saving only edits the draft; nothing reaches players until the host publishes.
 - Playtest: the existing "Solved the …" action and a **Show solution** helper so a host can
   rehearse on paper.
 - `io.ts`: validate the new fields, clamp sizes, drop unknown values, and keep import files
@@ -818,8 +827,9 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
 
 ### New Mini Games
 
-Status: **planned; first wave selected** (see Phase 9). The first wave is Cipher wheel, Safe
-dial, Rhythm knock and Scratch card; Marble run is the first sensor-wave puzzle. The
+Status: **Marble run built; other first-wave ideas planned** (see Phase 9). Marble run is the
+first sensor-wave puzzle and is playable now, with tilt where available and arrow/keyboard
+fallbacks. Cipher wheel, Safe dial, Rhythm knock and Scratch card remain planned. The
 remaining ideas below stay backlog until those are live and tested on real phones.
 
 | Game | First wave? | Why / why later |
@@ -828,7 +838,7 @@ remaining ideas below stay backlog until those are live and tested on real phone
 | Safe / Cryptex dial | Yes | Reuses the finale idea; touch and drag only |
 | Audio Morse / Rhythm knock | Yes | One button; no camera or sensor permission |
 | Shake / Rub to Reveal (scratch) | Yes, scratch part | Touch only; shake part needs motion permission |
-| Marble run (tilt, touch fallback) | Next (sensor) | Motion where available; needs permission handling and real-device tests |
+| Marble run (tilt, touch fallback) | **Built** | Sliding-grid puzzle; tilt where available, arrows and keyboard always work |
 | Compass Bearing Lock | Later | Device orientation needs permission and real-device testing |
 | Spirit Level / Steady Hand | Later | Accelerometer drift and accessibility need work |
 | Light / Dark Trigger | Later | Camera brightness varies by phone; needs a fallback |
@@ -839,7 +849,7 @@ Compass Bearing Lock: Using DeviceOrientationEvent, the screen acts as a needle 
 
 Spirit Level / Steady Hand: Using the accelerometer, players tilt their phone to guide a digital marble through a maze or keep a bubble centred inside a ring while walking or standing still. (This is the tilt version; the touch-only Marble run in Phase 9 is the first-wave puzzle.)
 
-Marble Run: A small grid with a start, a goal, walls and rotatable ramps. Tilt the phone (with permission) to steer the marble, or drag / use the arrow keys when motion is unavailable, then press Drop to release it; gravity carries it cell by cell until it reaches the goal or sticks. Generated from the stop code and checked by replaying the path, so it also prints as a cut-out table puzzle. Motion is an enhancement, never a requirement.
+Marble Run: A small sliding grid with a start, a goal and walls. Choose a direction — tilt the phone (with permission), tap the on-screen arrows, or use the arrow keys — and the marble slides until a wall stops it or it reaches the goal, then choose another direction. Generated from the stop code and checked by replaying the direction list, so it also prints as a cut-out table puzzle. Motion is an enhancement, never a requirement.
 
 Shake / Rub to Reveal: Players physically shake the phone to "charge" a dead battery, or rub their finger across the touchscreen like a scratchcard to clear away virtual dirt, frost, or tarnish covering a clue.
 
