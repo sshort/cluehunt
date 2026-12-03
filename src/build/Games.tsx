@@ -1,7 +1,7 @@
 // Builder: several games per device (switch, create, delete) and each game's
 // features (which triggers, mini-games and mechanics it uses).
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CHALLENGE_KINDS } from '../shared/challenges';
 import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS } from '../shared/features';
 import type { NewGameFrom } from '../shared/games';
@@ -224,6 +224,7 @@ function ServerGamesCard({ who, setWho }: { who: Organiser | null | 'offline' | 
         {signedIn && (
           <span className="row small muted" style={{ gap: 8 }}>
             Signed in as {who.name || who.email}
+            <Link to="/account/security" className="mini">Account security</Link>
             <button className="mini" onClick={async () => { await api.logout().catch(() => {}); setWho(null); }}>Sign out</button>
           </span>
         )}
@@ -238,6 +239,7 @@ function ServerGamesCard({ who, setWho }: { who: Organiser | null | 'offline' | 
             <label className="lbl">Password<input className="fld sm" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
             <button className="primary-sm" disabled={!email.trim() || !password || busy === 'login'}>Sign in</button>
           </form>
+          <Link to="/account/forgot" className="small">Forgot your password?</Link>
         </>
       ) : mine === null ? (
         <span className="small muted">Loading…</span>

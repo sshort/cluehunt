@@ -61,6 +61,12 @@ export interface Organiser {
   id: string;
   email: string;
   name: string;
+  siteAdmin: boolean;
+}
+
+export interface PasswordPolicy {
+  minLength: number;
+  maxLength: number;
 }
 
 export interface ServerGame {
@@ -117,6 +123,11 @@ export const api = {
   me: () => call<{ organiser: Organiser }>('GET', '/auth/me'),
   login: (email: string, password: string) => call<{ organiser: Organiser }>('POST', '/auth/login', { email, password }),
   logout: () => call<{ ok: true }>('POST', '/auth/logout', {}),
+  passwordPolicy: () => call<PasswordPolicy>('GET', '/auth/password-policy'),
+  savePasswordPolicy: (minLength: number) => call<PasswordPolicy>('PUT', '/auth/password-policy', { minLength }),
+  forgotPassword: (email: string) => call<{ ok: true; message: string }>('POST', '/auth/forgot-password', { email }),
+  resetPassword: (token: string, password: string) => call<{ ok: true }>('POST', '/auth/reset-password', { token, password }),
+  changePassword: (currentPassword: string, newPassword: string) => call<{ ok: true }>('POST', '/auth/change-password', { currentPassword, newPassword }),
   myGames: () => call<{ games: ServerGame[] }>('GET', '/organiser/games'),
   slugFree: (slug: string) => call<{ ok: boolean; problem: string | null }>('GET', `/organiser/slugs/${s(slug)}`),
   sync: (slug: string, since: { after: number; version: number; savedAt?: string; stateAt?: string }) =>

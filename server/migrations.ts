@@ -134,6 +134,26 @@ create unique index players_token on players (token_hash);
     id: '003_state_updated',
     sql: `alter table game_state add column updated_at timestamptz not null default now();`,
   },
+  {
+    id: '004_password_self_service',
+    sql: `
+alter table organisers add column is_site_admin boolean not null default false;
+update organisers set is_site_admin = true where id = (select id from organisers order by created_at, id limit 1);
+create table auth_settings (
+  id text primary key check (id = 'site'),
+  password_min_length integer not null default 15 check (password_min_length between 4 and 128)
+);
+insert into auth_settings (id) values ('site');
+create table password_resets (
+  token_hash text primary key,
+  organiser_id text not null references organisers(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz
+);
+create index password_resets_organiser on password_resets (organiser_id);
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

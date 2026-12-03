@@ -2,42 +2,38 @@
 // with `npm run cli -- …`. All need DATABASE_URL.
 //
 //   migrate                                apply schema migrations
-//   organiser add <email> [name…]          create an organiser (password from CLUEHUNT_PASSWORD, else generated and printed)
-//   organiser password <email>             set a new password the same way; signs them out everywhere
+//   organiser add <email> [name…]          bootstrap an organiser and email a one-use password setup link
 //   seed-sample [owner-email]              load the Sedgeford sample as game "sedgeford" (skipped if it exists)
 //   grant <slug> <email> <owner|editor|gm|crew>
 import { randomBytes } from 'node:crypto';
 import { seedDB } from '../src/shared/seed';
 import { SAMPLE_SLUG } from '../src/shared/slug';
-import { addOrganiser, ROLES, setPassword, type Role } from './auth';
+import { addOrganiser, createPasswordReset, ROLES, type Role } from './auth';
 import { pgDb, type Db } from './db';
 import { importDeviceGame, setMember } from './games';
 import { migrate } from './migrations';
+import { sendPasswordResetEmail } from './mail';
 
 const USAGE = `usage:
   migrate
   organiser add <email> [name]
-  organiser password <email>
   seed-sample [owner-email]
   grant <slug> <email> <${ROLES.join('|')}>`;
-
-function password(): { pw: string; generated: boolean } {
-  const given = process.env.CLUEHUNT_PASSWORD;
-  return given ? { pw: given, generated: false } : { pw: randomBytes(12).toString('base64url'), generated: true };
-}
 
 export async function run(db: Db, args: string[], log: (m: string) => void = console.log): Promise<void> {
   const [cmd, sub, ...rest] = args;
   if (cmd === 'migrate') {
     await migrate(db, log);
   } else if (cmd === 'organiser' && sub === 'add' && rest[0]) {
-    const { pw, generated } = password();
-    const o = await addOrganiser(db, rest[0], rest.slice(1).join(' '), pw);
-    log(`added organiser ${o.email}${generated ? `; password: ${pw}` : ''}`);
-  } else if (cmd === 'organiser' && sub === 'password' && rest[0]) {
-    const { pw, generated } = password();
-    if (!(await setPassword(db, rest[0], pw))) throw new Error(`no organiser ${rest[0]}`);
-    log(`password changed for ${rest[0]}${generated ? `; password: ${pw}` : ''}`);
+    const created = await db.tx(async (q) => {
+      const o = await addOrganiser(q, rest[0], rest.slice(1).join(' '), randomBytes(32).toString('base64url'));
+      return { organiser: o, reset: await createPasswordReset(q, o.email) };
+    });
+    if (!created.reset) throw new Error('Could not create a password setup link.');
+    const base = process.env.CLUEHUNT_PUBLIC_URL ?? 'https://hunt.shortcentral.com';
+    const link = new URL(`/account/reset?token=${encodeURIComponent(created.reset.token)}`, base).toString();
+    await sendPasswordResetEmail(created.organiser.email, link);
+    log(`added organiser ${created.organiser.email}; password setup email sent`);
   } else if (cmd === 'seed-sample') {
     const exists = (await db.query('select 1 from games where slug = $1', [SAMPLE_SLUG])).rows.length > 0;
     if (exists) return log(`game "${SAMPLE_SLUG}" already exists; nothing to do`);

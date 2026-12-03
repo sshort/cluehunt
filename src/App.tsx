@@ -20,6 +20,7 @@ import { joinPath, playPath, tagPath } from './shared/slug';
 import { liveHunt, resetDemo, useDB, useOpenGame } from './shared/store';
 import { Rehearsal } from './tools/Rehearsal';
 import { SetupWalk } from './tools/SetupWalk';
+import { AccountSecurity, ForgotPassword, ResetPassword } from './auth/Account';
 
 export function App() {
   return (
@@ -45,6 +46,9 @@ export function App() {
         <Route path="/play/join" element={<PickGame />} />
         <Route path="/play/:screen" element={<LegacyPlay />} />
         <Route path="/t/:code" element={<LegacyTag />} />
+        <Route path="/account/forgot" element={<ForgotPassword />} />
+        <Route path="/account/reset" element={<ResetPassword />} />
+        <Route path="/account/security" element={<AccountSecurity />} />
         {/* Organiser pages: the game open on this device (Builder → Games). */}
         <Route element={<DeviceScope />}>
           <Route path="/" element={<Home />} />

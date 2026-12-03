@@ -287,8 +287,9 @@ Done in code (`server/`, see README "API"):
 - **Organiser auth**: email + password (scrypt), server-side sessions (only the token's
   SHA-256 is stored), HttpOnly `Secure` `SameSite=Lax` cookie on `/api`, sign-in throttling.
   Roles per game: owner, editor, games master, crew. Organisers are added with the CLI; there
-  is no public sign-up. Passwords require 15 characters by default; the CLI accepts a local
-  `CLUEHUNT_PASSWORD_MIN_LENGTH` override for test accounts. Do not set the override in Coolify.
+  is no public sign-up. The first organiser becomes site administrator. Account security lets
+  organisers change their own passwords and lets the site administrator set the minimum length
+  (15 by default). Forgot-password emails use single-use, 30-minute links sent through Resend.
 - **Endpoints**: health; public game by slug, team code / starter key lookup, old-tag lookup
   (all published games only); organiser games, create, draft save (validated like a hunt
   import, with a "changed since you opened it" check), publish, slug change (refused once
@@ -349,7 +350,7 @@ Still to do in Phase 2:
 3. In the `api` container's terminal (Coolify → service → Terminal), add yourself and load
    the sample:
    ```sh
-   node dist-server/cli.js organiser add you@example.com "Your Name"   # prints a generated password
+   node dist-server/cli.js organiser add you@example.com "Your Name"   # emails a password setup link
    node dist-server/cli.js seed-sample you@example.com
    ```
    Then `curl https://hunt.shortcentral.com/api/games/sedgeford` returns the sample.
@@ -358,6 +359,13 @@ Still to do in Phase 2:
 
 Rollback: as 1.7. `CLUEHUNT_IMAGE_TAG` pins both images to the same `sha-…`. Migrations only
 add, so an older API runs on a newer schema.
+
+**Password delivery setup:** Before deploying the password self-service image, set
+`RESEND_API_KEY` and a verified `MAIL_FROM` in the Cluehunt Coolify Compose environment.
+The API service passes both to Resend. `CLUEHUNT_PUBLIC_URL` supplies the HTTPS origin for
+reset links. The API image requires both delivery values at Compose interpolation time;
+restore the previous image tag if delivery configuration or rollout fails. Password minimum
+is stored in `auth_settings` and edited in Account security, not an environment variable.
 
 **Auth rollback note:** the hardened player API requires a bearer token for sync and requires
 code/challenge evidence on progress events. Roll back the web and API images together using
