@@ -207,16 +207,19 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const email = text(b.email).trim().toLowerCase();
     const keys = [`forgot-email:${email}`, `forgot-ip:${clientIp(c)}`];
     const result = { ok: true, message: 'If that email belongs to an organiser, a reset link is on its way.' };
-    if (forgotLimiter.blocked(keys)) return c.json(result);
+    if (forgotLimiter.blocked(keys)) return c.json({ error: 'Too many reset requests. Wait 15 minutes and try again.' }, 429);
     forgotLimiter.fail(keys);
     const reset = await db.tx((q) => A.createPasswordReset(q, email));
     if (reset) {
       const base = opts.publicUrl ?? new URL(c.req.url).origin;
       const link = new URL(`/account/reset?token=${encodeURIComponent(reset.token)}`, base).toString();
-      void (opts.sendPasswordResetEmail ?? sendPasswordResetEmail)(reset.email, link).catch(async (err) => {
+      try {
+        await (opts.sendPasswordResetEmail ?? sendPasswordResetEmail)(reset.email, link);
+      } catch (err) {
         await A.revokePasswordReset(db, reset.token).catch(() => {});
         console.error('Could not deliver password reset email', err);
-      });
+        return c.json({ error: 'Could not send the reset email. Please try again later.' }, 503);
+      }
     }
     return c.json(result);
   });
