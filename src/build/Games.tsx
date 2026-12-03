@@ -82,6 +82,12 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const [slug, setSlug] = useState('');
   const [from, setFrom] = useState<NewGameFrom>('blank');
   const [features, setFeatures] = useState<Features>(BLANK_FEATURES);
+  const { who } = useOrganiser();
+  const signedIn = !!who && who !== 'offline';
+  const [where, setWhere] = useState<'server' | 'device' | null>(null); // null: server when signed in
+  const onServer = (where ?? (signedIn ? 'server' : 'device')) === 'server' && signedIn;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -92,9 +98,28 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const finalTitle = title || (from === 'copy' ? `${db.draft.title} (copy)` : from === 'sample' ? 'The Sedgeford Hunt' : 'New hunt');
   const finalSlug = slug || suggestSlug(finalTitle);
   const slugErr = slugProblem(finalSlug);
-  const create = () => {
+  const create = async () => {
     if (noTrigger(features) || slugErr) return;
-    newGame({ title: finalTitle, from, features, slug: finalSlug });
+    setError('');
+    if (onServer) {
+      // Same as making it here and pressing Move to server, in one step.
+      setBusy(true);
+      const free = await api.slugFree(finalSlug).catch(() => null);
+      if (free && !free.ok) {
+        setBusy(false);
+        return setError(`The link “${finalSlug}” is taken on the server: ${free.problem ?? 'pick another'}.`);
+      }
+      const id = newGame({ title: finalTitle, from, features, slug: finalSlug });
+      const err = await moveGameToServer(id, finalSlug);
+      setBusy(false);
+      if (err) {
+        ref.current?.close();
+        nav('/build');
+        return alert(`Made “${finalTitle}” on this device, but couldn’t put it on the server: ${err} Try Move to server in Builder → Games.`);
+      }
+    } else {
+      newGame({ title: finalTitle, from, features, slug: finalSlug });
+    }
     ref.current?.close();
     nav('/build');
   };
@@ -130,9 +155,21 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
           <span className="lbl">Features <span className="small muted" style={{ fontWeight: 400 }}>You can change these later in Builder → Features</span></span>
           <FeatureChecklist value={features} onChange={setFeatures} compact />
         </div>
+        {signedIn && (
+          <div className="col" style={{ gap: 6 }} role="radiogroup" aria-label="Where">
+            <span className="lbl">Where</span>
+            {([['server', 'On the hunt server', 'Every organiser’s laptop and phone sees it; publish it for players'], ['device', 'Only this device', 'Try ideas here; Move to server later']] as const).map(([k, label, blurb]) => (
+              <label key={k} className="row" style={{ gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+                <input type="radio" name="where" checked={(onServer ? 'server' : 'device') === k} onChange={() => setWhere(k)} style={{ marginTop: 3, accentColor: 'var(--green)' }} />
+                <span className="col" style={{ gap: 1 }}><b style={{ fontSize: 14, fontWeight: 600 }}>{label}</b><span className="small muted">{blurb}</span></span>
+              </label>
+            ))}
+          </div>
+        )}
+        {error && <div className="err small" role="alert">{error}</div>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button className="ghost" onClick={() => ref.current?.close()}>Cancel</button>
-          <button className="primary-sm" disabled={noTrigger(features) || !!slugErr} onClick={create}>Create game</button>
+          <button className="primary-sm" disabled={noTrigger(features) || !!slugErr || busy} onClick={() => void create()}>{busy ? 'Creating…' : 'Create game'}</button>
         </div>
       </div>
     </dialog>

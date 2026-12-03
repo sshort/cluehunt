@@ -6,21 +6,24 @@ import { challengeName, solve as solveProof } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { saveDraft, useDB } from '../shared/store';
 import type { HuntEvent, Team } from '../shared/types';
+import { useOrgLinks } from '../play/GameRoutes';
 
 const TEAM: Team = { id: 'playtest', name: 'Playtest', code: 'PLAY', wave: 1, session: 'test' };
 const NOTE_CHIPS = ['Clue unclear', 'Two possible answers', 'Too easy', 'Too hard', 'Hint gives too much', 'Handoff confusing'];
 
 export function TestStageTabs({ active }: { active: 'tabletop' | 'rehearsal' | 'dryrun' }) {
+  const O = useOrgLinks();
   return (
     <div role="tablist" aria-label="Test stage" className="stage-tabs">
-      <Link role="tab" aria-selected={active === 'tabletop'} to="/build/playtest" className={active === 'tabletop' ? 'active' : ''}>1 · Tabletop</Link>
+      <Link role="tab" aria-selected={active === 'tabletop'} to={O.build('playtest')} className={active === 'tabletop' ? 'active' : ''}>1 · Tabletop</Link>
       <Link role="tab" aria-selected={active === 'rehearsal'} to="/test/rehearsal" className={active === 'rehearsal' ? 'active' : ''}>2 · Tech rehearsal</Link>
-      <Link role="tab" aria-selected={active === 'dryrun'} to="/gm/dry-run" className={active === 'dryrun' ? 'active' : ''}>3 · Dry run</Link>
+      <Link role="tab" aria-selected={active === 'dryrun'} to={O.gm('dry-run')} className={active === 'dryrun' ? 'active' : ''}>3 · Dry run</Link>
     </div>
   );
 }
 
 export function Playtest() {
+  const O = useOrgLinks();
   const db = useDB();
   const hunt = db.draft;
   const [start, setStart] = useState(() => Date.now());
@@ -100,12 +103,12 @@ export function Playtest() {
   return (
     <div className="desk">
       <header className="desk-header">
-        <Link to="/build" className="desk-title">Hunt Builder</Link>
+        <Link to={O.build()} className="desk-title">Hunt Builder</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', background: 'var(--warn-bg)', color: 'var(--brass-text)', padding: '5px 10px', borderRadius: 999 }}>PLAYTEST · NOTHING IS SAVED TO THE LIVE HUNT</span>
         <TestStageTabs active="tabletop" />
         <div className="row" style={{ marginLeft: 'auto' }}>
           <button className="ghost" onClick={restart}>Restart</button>
-          <Link to="/build" className="primary-sm" style={{ background: 'var(--ink)' }}>Back to editor</Link>
+          <Link to={O.build()} className="primary-sm" style={{ background: 'var(--ink)' }}>Back to editor</Link>
         </div>
       </header>
 

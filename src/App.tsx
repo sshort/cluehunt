@@ -10,7 +10,7 @@ import { ChallengePage } from './play/Challenge';
 import { Clue } from './play/Clue';
 import { Finale } from './play/Finale';
 import { HotCold } from './play/HotCold';
-import { DeviceScope, GameScope, LegacyPlay, LegacyTag, PickGame } from './play/GameRoutes';
+import { DeviceScope, GameScope, LegacyPlay, LegacyTag, OrgGameScope, PickGame, ToOpenGame } from './play/GameRoutes';
 import { Join } from './play/Join';
 import { Ranks } from './play/Ranks';
 import { Scan, TagLanding } from './play/Scan';
@@ -47,16 +47,24 @@ export function App() {
         <Route path="/account/forgot" element={<ForgotPassword />} />
         <Route path="/account/reset" element={<ResetPassword />} />
         <Route path="/account/security" element={<AccountSecurity />} />
-        {/* Organiser pages: the game open on this device (Builder → Games). */}
         <Route path="/" element={<Home />} />
+        {/* Organiser pages name their game, like player pages: /build/<slug>/…, /gm/<slug>/…. */}
+        <Route path="/build/:slug" element={<OrgGameScope app="build" />}>
+          <Route index element={<Builder />} />
+          <Route path="playtest" element={<Playtest />} />
+          <Route path="setup" element={<SetupPlan />} />
+          <Route path="walk" element={<RouteWalk />} />
+          <Route path=":section" element={<Builder />} />
+        </Route>
+        <Route path="/gm/:slug" element={<OrgGameScope app="gm" />}>
+          <Route index element={<GamesMaster />} />
+          <Route path="dry-run" element={<DryRun />} />
+        </Route>
+        <Route path="/build" element={<ToOpenGame app="build" />} />
+        <Route path="/gm" element={<ToOpenGame app="gm" />} />
+        {/* Device-wide: the games list, and phone tools that follow the device's open game. */}
         <Route element={<DeviceScope />}>
-          <Route path="/build" element={<Builder />} />
-          <Route path="/build/playtest" element={<Playtest />} />
-          <Route path="/build/setup" element={<SetupPlan />} />
-          <Route path="/build/walk" element={<RouteWalk />} />
-          <Route path="/build/:section" element={<Builder />} />
-          <Route path="/gm" element={<GamesMaster />} />
-          <Route path="/gm/dry-run" element={<DryRun />} />
+          <Route path="/build/games" element={<Builder section="games" />} />
           <Route path="/test/rehearsal" element={<Rehearsal />} />
           <Route path="/setup/walk" element={<SetupWalk />} />
         </Route>

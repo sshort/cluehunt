@@ -15,6 +15,7 @@ import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../share
 import { getDB, liveHunt, publish, useCloudStatus, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { seedQuickMessages } from '../shared/seed';
 import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
+import { useOrgLinks } from '../play/GameRoutes';
 
 const ZONES: Stop['zone'][] = ['Main Hall', 'West Wing', 'Grounds'];
 const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']] as const;
@@ -31,6 +32,7 @@ function useDraft() {
 }
 
 export function BuildHeader() {
+  const O = useOrgLinks();
   const db = useDB();
   const live = db.versions[db.versions.length - 1];
   const dirty = useMemo(() => !live || JSON.stringify(live.hunt) !== JSON.stringify(db.draft), [db.draft, live]);
@@ -60,7 +62,7 @@ export function BuildHeader() {
         <div className="row" style={{ marginLeft: 'auto' }}>
           <button className="ghost" onClick={files.pick} title="Load a hunt file into the draft">Import</button>
           <button className="ghost" onClick={() => files.exportJson()} title="Download the draft, setup plan and kit list as a hunt file">Export</button>
-          <Link to="/build/playtest" className="ghost">Playtest</Link>
+          <Link to={O.build('playtest')} className="ghost">Playtest</Link>
           <InstallButton />
           <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>
         </div>
@@ -68,20 +70,20 @@ export function BuildHeader() {
       {cloud.cloud && (cloud.role === 'crew' || cloud.role === 'gm') && (
         <div className="note" role="note" style={{ margin: '4px 28px 8px' }}>
           You’re {cloud.role === 'crew' ? 'crew' : 'a Games Master'} on this game, so changes to the hunt here aren’t saved to the server.{' '}
-          {cloud.role === 'crew' ? <>Setup items and stop locations are: use <Link to="/build/setup">Setup plan</Link> or the <Link to="/setup/walk">setup walk</Link>.</> : <>Run it from the <Link to="/gm">Games Master console</Link>.</>}
+          {cloud.role === 'crew' ? <>Setup items and stop locations are: use <Link to={O.build('setup')}>Setup plan</Link> or the <Link to="/setup/walk">setup walk</Link>.</> : <>Run it from the <Link to={O.gm()}>Games Master console</Link>.</>}
         </div>
       )}
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
-        <NavLink end to="/build" className={({ isActive }) => (isActive ? 'active' : '')}>Stops</NavLink>
-        <NavLink to="/build/features">Features</NavLink>
-        <NavLink to="/build/minigames">Mini-games</NavLink>
-        {f.phases && <NavLink to="/build/phases">Phases</NavLink>}
-        <NavLink to="/build/scoring">{f.hints ? <>Hints &amp; scoring</> : 'Scoring'}</NavLink>
-        <NavLink to="/build/teams">Teams</NavLink>
-        <NavLink to="/build/messages">Messages</NavLink>
-        <NavLink to="/build/map">Venue map</NavLink>
-        <NavLink to="/build/setup">Setup</NavLink>
-        <NavLink to="/build/settings">Settings</NavLink>
+        <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Stops</NavLink>
+        <NavLink to={O.build('features')}>Features</NavLink>
+        <NavLink to={O.build('minigames')}>Mini-games</NavLink>
+        {f.phases && <NavLink to={O.build('phases')}>Phases</NavLink>}
+        <NavLink to={O.build('scoring')}>{f.hints ? <>Hints &amp; scoring</> : 'Scoring'}</NavLink>
+        <NavLink to={O.build('teams')}>Teams</NavLink>
+        <NavLink to={O.build('messages')}>Messages</NavLink>
+        <NavLink to={O.build('map')}>Venue map</NavLink>
+        <NavLink to={O.build('setup')}>Setup</NavLink>
+        <NavLink to={O.build('settings')}>Settings</NavLink>
         <NavLink to="/build/games">Games</NavLink>
       </nav>
       {files.ui}
@@ -89,8 +91,9 @@ export function BuildHeader() {
   );
 }
 
-export function Builder() {
-  const { section = 'stops' } = useParams();
+export function Builder({ section: forced }: { section?: string } = {}) {
+  const params = useParams();
+  const section = forced ?? params.section ?? 'stops';
   return (
     <div className="desk">
       <BuildHeader />
@@ -111,6 +114,7 @@ export function Builder() {
 /* ---------------- Stops ---------------- */
 
 function StopsSection() {
+  const O = useOrgLinks();
   const { hunt, set } = useDraft();
   const [selId, setSelId] = useState(() => sessionStorage.getItem('cluehunt.build.sel') ?? hunt.stops[2]?.id ?? hunt.stops[0].id);
   const [tabPicked, setTab] = useState<'clue' | 'trigger' | 'photo' | 'hints' | 'place'>('clue');
@@ -158,7 +162,7 @@ function StopsSection() {
     {warnings.length > 0 && (
       <div className="note" style={{ maxWidth: 1224, margin: '16px auto 0', background: '#FBF5E8', color: 'var(--brass-text)' }}>
         <span className="grow">{warnings[0]}{warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ''}</span>
-        <Link to="/build/features" style={{ fontWeight: 600 }}>Review features</Link>
+        <Link to={O.build('features')} style={{ fontWeight: 600 }}>Review features</Link>
       </div>
     )}
     <div className="row wrap" style={{ gap: 28, padding: '24px 28px', maxWidth: 1280, margin: '0 auto', alignItems: 'flex-start' }}>
@@ -421,6 +425,7 @@ function printSheet(stop: Stop, url: string, color: string, mono: boolean) {
 }
 
 function HintsTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
+  const O = useOrgLinks();
   return (
     <div className="col" style={{ gap: 12 }}>
       {stop.hints.map((h, i) => (
@@ -430,13 +435,14 @@ function HintsTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
           <span className="muted" style={{ width: 56, fontSize: 13, flex: 'none' }}>{hunt.scoring.hintCosts[i] ? `−${hunt.scoring.hintCosts[i]} pts` : 'Free'}</span>
         </div>
       ))}
-      <span className="muted" style={{ fontSize: 13 }}>Point costs and cooldowns are set once for the whole hunt in <Link to="/build/scoring">Hints &amp; scoring</Link>.</span>
+      <span className="muted" style={{ fontSize: 13 }}>Point costs and cooldowns are set once for the whole hunt in <Link to={O.build('scoring')}>Hints &amp; scoring</Link>.</span>
     </div>
   );
 }
 
 /** The stop's GPS location: set by walking the route, or typed in. Setup confirms it on the day. */
 function GpsFields({ stop }: { stop: Stop }) {
+  const O = useOrgLinks();
   const g = E.stopGps(stop);
   const [lat, setLat] = useState(g ? String(g.lat) : '');
   const [lng, setLng] = useState(g ? String(g.lng) : '');
@@ -453,7 +459,7 @@ function GpsFields({ stop }: { stop: Stop }) {
     <div className="col" style={{ gap: 10, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
       <div className="spread wrap">
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>GPS location</h2>
-        <Link to={`/build/walk?stop=${stop.id}`} className="ghost">Set it on the route walk</Link>
+        <Link to={`${O.build('walk')}?stop=${stop.id}`} className="ghost">Set it on the route walk</Link>
       </div>
       <div className="row wrap" style={{ gap: 16 }}>
         <Field label="Latitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lat} placeholder="e.g. 52.91120" onChange={(e) => setLat(e.target.value)} onBlur={commit} /></Field>
@@ -667,10 +673,11 @@ function ScoringSection() {
 
 /** Shown on a Builder page whose feature the game has switched off. */
 function FeatureOff({ what, note }: { what: string; note?: string }) {
+  const O = useOrgLinks();
   return (
     <section className="card r16">
       <h2 style={{ fontSize: 16, fontWeight: 600 }}>{what} {what.endsWith('s') ? 'are' : 'is'} switched off for this game</h2>
-      <span className="small muted">{note ?? 'Turn it on in Features to use it.'} <Link to="/build/features">Open Features</Link></span>
+      <span className="small muted">{note ?? 'Turn it on in Features to use it.'} <Link to={O.build('features')}>Open Features</Link></span>
     </section>
   );
 }
@@ -777,6 +784,7 @@ function MessagesSection() {
 }
 
 function MapSection() {
+  const O = useOrgLinks();
   const { hunt, set } = useDraft();
   const [sel, setSel] = useState(hunt.stops[0].id);
   const idx = hunt.stops.findIndex((s) => s.id === sel);
@@ -792,7 +800,7 @@ function MapSection() {
         <SiteMap stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })} />
         <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
           <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold stops still need one` : ''}</span>
-          <Link to="/build/walk" className="primary-sm">Walk the route</Link>
+          <Link to={O.build('walk')} className="primary-sm">Walk the route</Link>
         </div>
         <span className="small muted">Click the plan to move the selected stop’s pin. Players only ever see found stops and their current zone; the Games Master sees everything. Swap in the venue’s own site-plan image when you have it.</span>
       </section>

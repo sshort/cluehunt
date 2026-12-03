@@ -2,12 +2,12 @@
 // (/g/<slug>/…); older links without one (/play/…, /t/<CODE>) are sent to the
 // right game, or to a screen that asks for the game link or a team code.
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
-import { Link, Navigate, Outlet, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
 import { Scanner } from '../components/Scanner';
-import { joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
+import { BUILD_SECTIONS, buildPath, GM_PAGES, gmPath, joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
 import { api } from '../shared/api';
-import { followDeviceGame, gameBySlug, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
+import { followDeviceGame, gameBySlug, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
 import { Phone } from './PlayShell';
 import { CloudStatusPill } from '../components/CloudStatus';
 
@@ -80,6 +80,61 @@ export function DeviceScope() {
   const cloud = !!games.find((g) => g.id === active)?.cloud;
   useEffect(() => (ready && cloud ? startCloudSync(active) : undefined), [ready, cloud, active]);
   return ready ? <><Outlet /><CloudStatusPill /></> : null;
+}
+
+/** Links to the open game's organiser pages (/build/<slug>/…, /gm/<slug>/…). */
+export function useOrgLinks() {
+  const slug = useOpenGame().slug;
+  return { slug, build: (sub = '') => buildPath(slug, sub), gm: (sub = '') => gmPath(slug, sub) };
+}
+
+/** /build and /gm without a game (and older links like /build/teams): the device's open game. */
+export function ToOpenGame({ app, sub }: { app: 'build' | 'gm'; sub?: string }) {
+  const { search, hash } = useLocation();
+  const slug = useOpenGame().slug;
+  return <Navigate to={(app === 'build' ? buildPath(slug, sub) : gmPath(slug, sub)) + search + hash} replace />;
+}
+
+/**
+ * Layout for /build/<slug>/… and /gm/<slug>/…: makes that game the device's
+ * open game (so the setup walk and rehearsal follow it), loading it from the
+ * hunt server if this device doesn't have it, then runs as DeviceScope.
+ */
+export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
+  const { slug = '' } = useParams();
+  const { games, active } = useGames();
+  const [failed, setFailed] = useState<{ slug: string; error: string } | null>(null);
+  // An organiser's copy, not a phone's playing copy of a published game.
+  const meta = games.find((g) => g.slug === slug && g.cloud) ?? games.find((g) => g.slug === slug && !g.server);
+  const reserved = (app === 'build' ? (BUILD_SECTIONS as readonly string[]) : (GM_PAGES as readonly string[])).includes(slug);
+
+  useLayoutEffect(() => {
+    if (!reserved && meta && meta.id !== active) switchGame(meta.id);
+  }, [reserved, meta?.id, active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (reserved || meta) return;
+    let live = true;
+    void openServerGame(slug).then((error) => live && error && setFailed({ slug, error }));
+    return () => {
+      live = false;
+    };
+  }, [slug, reserved, !!meta]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (reserved) return <ToOpenGame app={app} sub={slug} />;
+  if (!meta) {
+    if (failed?.slug !== slug) return <Loading />;
+    return (
+      <div className="desk-main" style={{ maxWidth: 640, paddingTop: 48 }}>
+        <section className="card r16" style={{ gap: 10 }}>
+          <h1 className="display" style={{ fontSize: 26 }}>Can’t open “{slug}”</h1>
+          <span className="muted" style={{ lineHeight: 1.45 }}>It isn’t on this device, and the hunt server said: {failed.error} Sign in, or check you’re a member of this game.</span>
+          <Link to="/build/games" className="btn" style={{ alignSelf: 'flex-start' }}>Go to Games</Link>
+        </section>
+      </div>
+    );
+  }
+  return meta.id === active ? <DeviceScope /> : null;
 }
 
 const SCREENS = new Set<string>(['clue', 'scan', 'challenge', 'hot-cold', 'ranks', 'finale']);

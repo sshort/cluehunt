@@ -5,8 +5,10 @@ import { TestStageTabs } from '../build/Playtest';
 import * as E from '../shared/engine';
 import { joinPath } from '../shared/slug';
 import { allTeamStates, gm, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
+import { useOrgLinks } from '../play/GameRoutes';
 
 export function DryRun() {
+  const O = useOrgLinks();
   const db = useDB();
   const game = useOpenGame();
   const now = useNow(5000);
@@ -64,7 +66,7 @@ export function DryRun() {
   return (
     <div className="desk">
       <header className="desk-header dark">
-        <Link to="/gm" className="desk-title">Games Master</Link>
+        <Link to={O.gm()} className="desk-title">Games Master</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: 'var(--brass)', color: '#2A1E06', padding: '5px 10px', borderRadius: 999 }}>TEST MODE</span>
         <span style={{ fontSize: 14, color: '#C9D0CB' }}>Dry run · {states.length} test team{states.length === 1 ? '' : 's'}{lastSolve ? ` · last activity ${E.fmtClock(lastSolve)}` : ''}</span>
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
@@ -133,7 +135,7 @@ export function DryRun() {
                 {fixes.length === 0 && <span className="muted">Nothing stands out yet.</span>}
                 {fixes.map((f) => <div key={f.name}><b style={{ fontWeight: 600 }}>{f.name}:</b> {f.text}</div>)}
               </div>
-              <Link to="/build" className="btn" style={{ height: 40, borderRadius: 9, fontSize: 14 }}>Open these stops in the editor</Link>
+              <Link to={O.build()} className="btn" style={{ height: 40, borderRadius: 9, fontSize: 14 }}>Open these stops in the editor</Link>
             </section>
             <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Tester comments</h2>

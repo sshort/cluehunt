@@ -18,6 +18,17 @@ export const gamePath = (slug: string) => `/g/${slug}`;
 export const joinPath = (slug: string) => `/g/${slug}/join`;
 export const playPath = (slug: string, screen: PlayScreen) => `/g/${slug}/play/${screen}`;
 export const tagPath = (slug: string, code: string) => `/g/${slug}/t/${code}`;
+/** Organiser pages name their game too: /build/<slug>/<section>, /gm/<slug>/<page>. */
+export const buildPath = (slug: string, sub = '') => `/build/${slug}${sub ? `/${sub}` : ''}`;
+export const gmPath = (slug: string, sub = '') => `/gm/${slug}${sub ? `/${sub}` : ''}`;
+
+/**
+ * Builder and Games Master page names. They follow /build/ and /gm/ in older
+ * links (redirected to the open game), so no game may use one as its slug.
+ */
+export const BUILD_SECTIONS = ['games', 'features', 'minigames', 'phases', 'scoring', 'teams', 'messages', 'map', 'settings', 'playtest', 'setup', 'walk'] as const;
+export const GM_PAGES = ['dry-run'] as const;
+const RESERVED = new Set<string>([...BUILD_SECTIONS, ...GM_PAGES, 'stops']);
 
 /**
  * A suggested slug from a game's title: lower case, hyphens between words,
@@ -47,13 +58,14 @@ export function slugError(slug: string, taken: Iterable<string> = []): string | 
   if (slug.length > SLUG_MAX) return `Use at most ${SLUG_MAX} characters.`;
   if (!/^[a-z][a-z0-9-]*$/.test(slug)) return 'Use lower-case letters, numbers and hyphens, starting with a letter.';
   if (/--|-$/.test(slug)) return 'No double hyphens, and don’t end with one.';
+  if (RESERVED.has(slug)) return `“${slug}” is the name of a Builder page. Pick another link.`;
   for (const t of taken) if (t === slug) return 'Another game already uses this link.';
   return null;
 }
 
 /** `base` if it's free, otherwise `base-2`, `base-3` … */
 export function uniqueSlug(base: string, taken: Iterable<string>): string {
-  const used = new Set(taken);
+  const used = new Set([...taken, ...RESERVED]);
   if (!used.has(base)) return base;
   for (let n = 2; ; n++) {
     const suffix = `-${n}`;

@@ -10,10 +10,12 @@ import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
 import { saveDraft, useDB } from '../shared/store';
 import { CipherDialFields } from './ChallengeFields';
 import type { Challenge, ChallengeKind } from '../shared/types';
+import { useOrgLinks } from '../play/GameRoutes';
 
 const DEFAULT_SEED = 'DEMO-01';
 
 export function MiniGamesSection() {
+  const O = useOrgLinks();
   const db = useDB();
   const [kind, setKind] = useState<ChallengeKind>('marble');
   const [challenge, setChallenge] = useState<Challenge>(() => defaultChallenge('marble'));
@@ -78,7 +80,7 @@ export function MiniGamesSection() {
           <div className="eyebrow">BUILDER · MINI-GAMES</div>
           <h1 className="display" style={{ fontSize: 28 }}>Test every link puzzle</h1>
         </div>
-        <Link to="/build" className="ghost">Back to stops</Link>
+        <Link to={O.build()} className="ghost">Back to stops</Link>
       </div>
       <p className="muted" style={{ fontSize: 14, lineHeight: 1.5, maxWidth: 820 }}>
         Try each puzzle with the same widget players see. Change the code, size and settings, then
