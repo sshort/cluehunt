@@ -296,7 +296,7 @@ export function PickGame({ note }: { note?: ReactNode }) {
         )}
         <section className="card r16">
           <label className="lbl" style={{ color: 'var(--ink)' }}>Game link or team code
-            <input className="fld" placeholder="e.g. ROSE-42" value={text} autoCapitalize="none" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && text.trim() && go(text)} style={{ fontWeight: 400 }} />
+            <input className="fld" placeholder="e.g. ABCD-1234" value={text} autoCapitalize="none" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && text.trim() && go(text)} style={{ fontWeight: 400 }} />
           </label>
           <button className="btn" disabled={!text.trim() || busy} onClick={() => go(text)}>{busy ? 'Looking…' : 'Find the hunt'}</button>
           {scanning ? (

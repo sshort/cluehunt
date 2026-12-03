@@ -51,7 +51,6 @@ export type ImportResult =
   | { ok: false; error: string };
 
 const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox', 'Photo'];
-const ZONES: Stop['zone'][] = ['Main Hall', 'West Wing', 'Grounds'];
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
@@ -116,11 +115,12 @@ function cleanQuickMessages(list: unknown[], warn: (w: string) => void): QuickMe
 
 /**
  * A picture reference: an uploaded picture, a web address, or a data URL that
- * isn't huge. `builtIn` also allows the sample's drawn site plan.
+ * isn't huge. `svg` also allows an SVG data URL (a drawn site plan; it is only
+ * ever shown as a picture, so it can't run anything).
  */
-export function cleanPicture(v: unknown, builtIn = false): string | undefined {
+export function cleanPicture(v: unknown, svg = false): string | undefined {
   if (typeof v !== 'string') return undefined;
-  if (builtIn && v === 'builtin:sedgeford') return v;
+  if (svg && /^data:image\/svg\+xml,[A-Za-z0-9%._~!*'()-]+$/.test(v) && v.length < 200_000) return v;
   if (/^\/api\/media\/m_[0-9a-f-]{36}$/.test(v)) return v;
   if (/^https:\/\/[^\s"'<>]+$/.test(v) && v.length < 2000) return v;
   if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v) && v.length < 3_000_000) return v;
@@ -220,7 +220,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       id,
       name,
       location: str(s.location),
-      zone: ZONES.includes(s.zone) ? s.zone : 'Main Hall',
+      zone: str(s.zone, '').trim().slice(0, 60),
       type,
       clue: str(s.clue),
       code,
@@ -297,7 +297,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         code: str(it.code),
         stopId,
         spot: str(it.spot),
-        route: str(it.route, 'Main Hall'),
+        route: str(it.route, 'Main route'),
         status: ['Not placed', 'Placed', 'Verified', 'Problem'].includes(it.status) ? it.status : 'Not placed',
         ...(str(it.problem) ? { problem: str(it.problem) } : {}),
         ...(typeof g.lat === 'number' && typeof g.lng === 'number' ? { gps: { lat: g.lat, lng: g.lng, acc: num(g.acc, 50), ...(typeof g.at === 'number' ? { at: g.at } : {}) } } : {}),

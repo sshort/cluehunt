@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { downloadText, Qr, qrSvg, tagUrl } from '../components/Qr';
 import { PictureField } from './PictureField';
-import { planOf, SiteMap } from '../components/SiteMap';
+import { SiteMap } from '../components/SiteMap';
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
 import { FeaturesSection, GameLinkCard, GamesSection, GameSwitcher } from './Games';
@@ -19,7 +19,6 @@ import { seedQuickMessages } from '../shared/seed';
 import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
-const ZONES: Stop['zone'][] = ['Main Hall', 'West Wing', 'Grounds'];
 const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']] as const;
 
 function useDraft() {
@@ -160,7 +159,7 @@ function StopsSection() {
     set((h) => {
       const n = h.stops.length;
       h.stops.splice(n - 1, 0, {
-        id, name: '[New stop]', location: '[Location]', zone: 'Main Hall', type: 'QR', clue: '[CLUE TEXT for this stop]', code: `NEW-${String(n).padStart(2, '0')}`,
+        id, name: '[New stop]', location: '[Location]', zone: h.stops[n - 2]?.zone ?? '', type: 'QR', clue: '[CLUE TEXT for this stop]', code: `NEW-${String(n).padStart(2, '0')}`,
         hints: ['[HINT 1]', '[HINT 2]', '[HINT 3]'], findMe: '[Short description of the exact spot]', backupSpot: '', estMin: 6,
         hotCold: { enabled: false, unlockMin: 4, radiusM: 30 }, map: { x: 50, y: 35 }, notes: [],
       });
@@ -191,7 +190,7 @@ function StopsSection() {
       <section aria-label="Stops" className="col" style={{ flex: '1 1 260px', maxWidth: 300, gap: 4 }}>
         {hunt.stops.map((s, i) => (
           <div key={s.id}>
-            {(i === 0 || hunt.stops[i - 1].zone !== s.zone) && <div className="small muted" style={{ fontWeight: 600, margin: '10px 0 4px' }}>{s.zone}</div>}
+            {(i === 0 || hunt.stops[i - 1].zone !== s.zone) && <div className="small muted" style={{ fontWeight: 600, margin: '10px 0 4px' }}>{s.zone || 'No zone'}</div>}
             <button className={`listbtn ${s.id === stop.id ? 'sel' : ''}`} onClick={() => pick(s.id)}>
               <span className="dot">{labels[i]}</span>
               <span className="grow col" style={{ gap: 2 }}>
@@ -254,7 +253,10 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
       </div>
       <div className="row wrap" style={{ gap: 16 }}>
         <Field label="Type"><select className="fld sm" value={stop.type} onChange={(e) => edit((s) => { s.type = e.target.value as StopType; })}>{[...new Set([...stopTypes(f), stop.type])].map((t) => <option key={t} value={t}>{stopTypes(f).includes(t) ? t : `${t} (switched off)`}</option>)}</select></Field>
-        <Field label="Zone"><select className="fld sm" value={stop.zone} onChange={(e) => edit((s) => { s.zone = e.target.value as Stop['zone']; })}>{ZONES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Zone (area of the venue)">
+          <input className="fld sm" list="hunt-zones" value={stop.zone} placeholder="e.g. Ground floor" onChange={(e) => edit((s) => { s.zone = e.target.value.slice(0, 60); })} />
+          <datalist id="hunt-zones">{[...new Set(hunt.stops.map((s) => s.zone).filter(Boolean))].map((z) => <option key={z} value={z} />)}</datalist>
+        </Field>
         <Field label="Estimated minutes" flex="0 1 160px"><input className="fld sm" type="number" min={1} value={stop.estMin} onChange={(e) => edit((s) => { s.estMin = +e.target.value; })} /></Field>
       </div>
       {f.phases && <Field label="Phase (when this stop’s link and clue are active)">
@@ -505,7 +507,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
       <div className="row wrap"><Field label="Manual code" flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
       <div className="col" style={{ gap: 8 }}>
         <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>Click to move it</span></span>
-        <SiteMap plan={planOf(hunt)} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} />
+        <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} />
       </div>
       <GpsFields stop={stop} />
       {featuresOf(hunt).hotCold && <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
@@ -820,7 +822,7 @@ function MapSection() {
           </select>
         </div>
         <PictureField label="Site plan picture: the venue’s map or a photo of it (only organisers see it)" value={hunt.sitePlan} allowUrl={false} maxSide={2400} onChange={(url) => set((h) => { if (url) h.sitePlan = url; else delete h.sitePlan; })} />
-        <SiteMap plan={planOf(hunt)} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })} />
+        <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })} />
         <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
           <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold stops still need one` : ''}</span>
           <Link to={O.build('walk')} className="primary-sm">Walk the route</Link>
