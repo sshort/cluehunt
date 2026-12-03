@@ -473,7 +473,7 @@ export function submitCode(hunt: Hunt, st: TeamState, session: SessionState, raw
   if (idx > st.index) return { kind: 'later', events: [] };
   const base = { teamId: st.team.id, playerId, stopId: stop.id };
   const isFinale = idx === finaleIndex(hunt);
-  const foundEv: NewEvent[] = st.found ? [] : [{ ...base, kind: 'found' }];
+  const foundEv: NewEvent[] = st.found ? [] : [{ ...base, kind: 'found', data: { code } }];
   if (!st.challengeDone) return { kind: 'challenge', stop, events: foundEv };
   if (stop.answer || isFinale) return { kind: 'found', stop, needsAnswer: true, events: foundEv };
   return { kind: 'solved', stop, events: [...foundEv, { ...base, kind: 'solved' }] };
@@ -492,7 +492,7 @@ export function submitChallenge(hunt: Hunt, st: TeamState, session: SessionState
   if (st.challengeDone) return { kind: 'cleared', stop, events: [] };
   if (!C.verify(stop.challenge, stop.code, proof)) return { kind: 'wrong', reason: 'That didn’t check out. Try again.', events: [] };
   const base = { teamId: st.team.id, playerId, stopId: stop.id };
-  const events: NewEvent[] = [{ ...base, kind: 'challenge', data: { kind: proof.kind } }];
+  const events: NewEvent[] = [{ ...base, kind: 'challenge', data: { proof } }];
   if (stop.answer || st.index === finaleIndex(hunt)) return { kind: 'cleared', stop, events };
   return { kind: 'solved', stop, events: [...events, { ...base, kind: 'solved' }] };
 }
@@ -541,7 +541,7 @@ export function tryFinale(hunt: Hunt, st: TeamState, session: SessionState, comb
   if (st.index !== finaleIndex(hunt)) return { ok: false, reason: 'Finish the other stops first.', events: [] };
   if (!st.challengeDone) return { ok: false, reason: 'Scan the cryptex tag and solve its challenge first.', events: [] };
   const base = { teamId: st.team.id, playerId, stopId: fin.id };
-  if (combo === combination(hunt)) return { ok: true, events: [{ ...base, kind: 'finale_open' }] };
+  if (combo === combination(hunt)) return { ok: true, events: [{ ...base, kind: 'finale_open', data: { combo } }] };
   return { ok: false, reason: 'Not quite. Check the order of your digits.', events: [{ ...base, kind: 'finale_wrong', data: { combo } }] };
 }
 

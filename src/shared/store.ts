@@ -204,7 +204,8 @@ export function openGameBySlug(slug: string): boolean {
  */
 export function wantsServerCopy(slug: string): boolean {
   const meta = gameBySlug(slug);
-  return !meta || (!!meta.sample && !meta.server && !localStorage.getItem(meKey(meta.id)));
+  return !meta || (!!meta.sample && !meta.server && !localStorage.getItem(meKey(meta.id))) ||
+    (!!meta.server && !peekGame(meta.id)?.draft.stops.length && !!readJson<Me>(meKey(meta.id))?.token);
 }
 
 export type LoadResult = 'ok' | 'missing' | 'offline';
@@ -216,18 +217,36 @@ export type LoadResult = 'ok' | 'missing' | 'offline';
  * locally as before.
  */
 export async function loadServerGame(slug: string): Promise<LoadResult> {
+  const existing = gameBySlug(slug);
+  const token = existing?.server ? readJson<Me>(meKey(existing.id))?.token : undefined;
   let snap: PlaySnapshot;
   try {
-    snap = await api.snapshot(slug);
+    snap = await api.snapshot(slug, token);
   } catch (err) {
-    const result: LoadResult = err instanceof ApiFailure && err.status === 404 ? 'missing' : 'offline';
-    if (slug === SAMPLE_SLUG && !gameBySlug(slug)) {
-      addGame(seedDB(), SAMPLE_SLUG, false, { sample: true });
-      return 'ok';
+    if (token && err instanceof ApiFailure && err.status === 403 && existing) {
+      localStorage.removeItem(meKey(existing.id));
+      try {
+        snap = await api.snapshot(slug);
+      } catch {
+        return 'offline';
+      }
+    } else {
+      const result: LoadResult = err instanceof ApiFailure && err.status === 404 ? 'missing' : 'offline';
+      if (slug === SAMPLE_SLUG && !gameBySlug(slug)) {
+        addGame(seedDB(), SAMPLE_SLUG, false, { sample: true });
+        return 'ok';
+      }
+      return result;
     }
-    return result;
   }
   const local = gameBySlug(slug);
+  if (local?.server) {
+    writeJson(gameKey(local.id), dbFromSnapshot(snap));
+    if (tab.openId === local.id) db = dbFromSnapshot(snap);
+    writeJson(syncKey(local.id), { cursor: snap.cursor, outbox: [] } satisfies SyncState);
+    notify();
+    return 'ok';
+  }
   if (local && !wantsServerCopy(slug)) return 'ok'; // another tab got here first
   if (local) {
     const taken = index.games.map((g) => g.slug);
@@ -279,6 +298,7 @@ export function usePendingSync(): number {
 function queue(id: string, eventIds: string[]) {
   const st = syncState(id);
   writeJson(syncKey(id), { ...st, outbox: [...st.outbox, ...eventIds] });
+  notify();
 }
 
 /** Send this phone's waiting events, then fetch what's new. */
@@ -307,7 +327,12 @@ async function sendOutbox(id: string) {
     const batch = events.slice(i, i + 200);
     try {
       if (!me?.token) throw new ApiFailure(403, 'not joined on the server');
-      await api.send(meta.slug, me.token, batch);
+      const result = await api.send(meta.slug, me.token, batch);
+      if (result.rejected?.length) {
+        const bad = new Set(result.rejected);
+        update((d) => { d.events = d.events.filter((e) => !bad.has(e.id)); });
+        console.warn('The hunt server rejected unverified progress', result.rejected);
+      }
     } catch (err) {
       // Refused (not ours, or from before this phone joined again): drop them, or they'd block the rest.
       if (err instanceof ApiFailure && err.status >= 400 && err.status < 500) {
@@ -335,9 +360,11 @@ async function sendOutbox(id: string) {
 async function pull(id: string) {
   const meta = index.games.find((g) => g.id === id);
   if (!meta) return;
+  const token = getMe()?.token;
+  if (!token) return;
   let after = syncState(id).cursor;
   for (let page = 0; page < 20; page++) {
-    const r = await api.events(meta.slug, after);
+    const r = await api.events(meta.slug, after, token);
     if (id !== tab.openId) return;
     if (r.version > (db.versions[db.versions.length - 1]?.version ?? 0)) await refreshHunt(id, meta.slug);
     merge(r);
@@ -349,7 +376,7 @@ async function pull(id: string) {
 
 /** A newer published version: play moves on to it. */
 async function refreshHunt(id: string, slug: string) {
-  const snap = await api.snapshot(slug);
+  const snap = await api.snapshot(slug, getMe()?.token);
   if (id !== tab.openId) return;
   const publishedAt = Date.parse(snap.publishedAt) || Date.now();
   update((d) => {
@@ -360,16 +387,19 @@ async function refreshHunt(id: string, slug: string) {
 }
 
 function merge(r: PlaySync) {
-  const haveEvents = new Set(db.events.map((e) => e.id));
-  const newEvents = r.events.filter((e) => !haveEvents.has(e.id));
+  const current = new Map(db.events.map((e) => [e.id, e]));
+  const changedEvents = r.events.filter((e) => JSON.stringify(e) !== JSON.stringify(current.get(e.id)));
   const teamsChanged = r.teams.some((t) => JSON.stringify(t) !== JSON.stringify(db.teams.find((x) => x.id === t.id)));
   const playersChanged = r.players.some((p) => JSON.stringify(p) !== JSON.stringify(db.players.find((x) => x.id === p.id)));
-  if (!newEvents.length && !teamsChanged && !playersChanged) return;
+  if (!changedEvents.length && !teamsChanged && !playersChanged) return;
   update((d) => {
     const upsert = <T extends { id: string }>(mine: T[], theirs: T[]) => [...mine.filter((x) => !theirs.some((y) => y.id === x.id)), ...theirs];
     d.teams = upsert(d.teams, r.teams);
     d.players = upsert(d.players, r.players);
-    if (newEvents.length) d.events = [...d.events, ...newEvents].sort((a, b) => a.t - b.t);
+    if (changedEvents.length) {
+      const replacements = new Map(changedEvents.map((e) => [e.id, e]));
+      d.events = [...d.events.filter((e) => !replacements.has(e.id)), ...changedEvents].sort((a, b) => a.t - b.t);
+    }
   });
 }
 
@@ -649,6 +679,14 @@ function setMe(me: Me | null) {
 }
 
 export function leave() {
+  const token = getMe()?.token;
+  if (openGame().server) {
+    if (token) void api.leave(openGame().slug, token).catch((err) => console.warn('Could not revoke player token', err));
+    const preview = { ...db.draft, starterKey: '', stops: [] };
+    db = { ...db, draft: preview, versions: [{ version: db.versions.at(-1)?.version ?? 1, publishedAt: Date.now(), hunt: preview }], teams: [], players: [], events: [] };
+    writeJson(gameKey(tab.openId), db);
+    writeJson(syncKey(tab.openId), { cursor: 0, outbox: [] } satisfies SyncState);
+  }
   setMe(null);
 }
 
@@ -665,14 +703,28 @@ export type JoinResult = { ok: true } | { ok: false; error: string };
 /** Join the open game: through the server for a server game, else on this device. */
 export async function joinHunt(opts: { name: string; mode: 'solo' | 'team'; teamCode?: string; starterKey?: string }): Promise<JoinResult> {
   if (!openGame().server) return joinLocal(opts);
+  const pendingToken = getMe()?.token;
+  if (pendingToken && !db.draft.stops.length) {
+    try {
+      const snap = await api.snapshot(openGame().slug, pendingToken);
+      db = dbFromSnapshot(snap);
+      writeJson(gameKey(tab.openId), db);
+      notify();
+      return { ok: true };
+    } catch { /* An expired token needs a fresh join. */ }
+  }
   if (!opts.name.trim()) return { ok: false, error: 'Add your name so the Games Master knows who you are.' };
   const id = tab.openId;
   const slug = openGame().slug;
   try {
     const r = await api.join(slug, { name: opts.name.trim(), mode: opts.mode, teamCode: opts.teamCode, starterKey: opts.starterKey });
     if (tab.openId !== id) return { ok: false, error: 'You switched hunts while joining. Try again.' };
-    merge({ version: 0, cursor: 0, more: false, events: [r.event], teams: [r.team], players: [r.player] });
     setMe({ playerId: r.player.id, teamId: r.team.id, token: r.token });
+    const snap = await api.snapshot(slug, r.token);
+    db = dbFromSnapshot(snap);
+    writeJson(gameKey(id), db);
+    writeJson(syncKey(id), { cursor: snap.cursor, outbox: [] } satisfies SyncState);
+    notify();
     localStorage.setItem(LAST_PLAYED, id);
     kick();
     return { ok: true };

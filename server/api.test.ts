@@ -56,7 +56,10 @@ describe('migrations and CLI', () => {
   });
   it('rejects a short password and an unknown command', async () => {
     process.env.CLUEHUNT_PASSWORD = 'short';
-    await expect(run(db, ['organiser', 'add', 'x@example.com'], () => {})).rejects.toThrow(/at least 10/);
+    await expect(run(db, ['organiser', 'add', 'x@example.com'], () => {})).rejects.toThrow(/at least 15/);
+    process.env.CLUEHUNT_PASSWORD_MIN_LENGTH = '4';
+    await run(db, ['organiser', 'add', 'testing@example.com'], () => {});
+    delete process.env.CLUEHUNT_PASSWORD_MIN_LENGTH;
     process.env.CLUEHUNT_PASSWORD = PW;
     await expect(run(db, ['nonsense'], () => {})).rejects.toThrow(/usage/);
   });
@@ -100,11 +103,22 @@ describe('organiser sign-in', () => {
     expect((await call('GET', '/auth/me', { cookie })).status).toBe(401);
   });
   it('refuses wrong passwords, then throttles', async () => {
-    const as = (password: string) => call('POST', '/auth/login', { body: { email: 'nobody@example.com', password }, headers: { 'x-forwarded-for': '10.0.0.9' } });
+    const as = (password: string) => call('POST', '/auth/login', { body: { email: 'nobody@example.com', password }, headers: { 'x-cluehunt-client-ip': '10.0.0.9' } });
     for (let i = 0; i < 3; i++) expect((await as('wrong password!')).status).toBe(401);
     expect((await as(PW)).status).toBe(429);
     // Another address and account aren't affected
-    expect((await call('POST', '/auth/login', { body: { email: 'gm@example.com', password: PW }, headers: { 'x-forwarded-for': '10.0.0.10' } })).status).toBe(200);
+    expect((await call('POST', '/auth/login', { body: { email: 'gm@example.com', password: PW }, headers: { 'x-cluehunt-client-ip': '10.0.0.10' } })).status).toBe(200);
+  });
+  it('ignores caller-supplied forwarding headers for throttling', async () => {
+    const limited = createApp(db, { publicUrl: 'https://hunt.example', limiter: new LoginLimiter(2, 60_000) });
+    const attempt = (fake: string) => limited.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': fake, 'x-forwarded-for': fake, 'x-cluehunt-client-ip': '10.0.0.11' },
+      body: JSON.stringify({ email: 'nobody@example.com', password: 'wrong password' }),
+    });
+    expect((await attempt('1.1.1.1')).status).toBe(401);
+    expect((await attempt('2.2.2.2')).status).toBe(401);
+    expect((await attempt('3.3.3.3')).status).toBe(429);
   });
   it('organiser routes need a session', async () => {
     expect((await call('GET', '/organiser/games')).status).toBe(401);
@@ -185,32 +199,36 @@ describe('play', () => {
   it('a phone loads the published hunt and the live session', async () => {
     const r = await call('GET', '/play/sedgeford');
     expect(r.status).toBe(200);
-    expect(r.json.hunt.stops.length).toBe(sample.versions.at(-1)!.hunt.stops.length);
-    expect(r.json.teams.length).toBe(sample.teams.filter((t) => t.session === 'live').length);
-    expect(r.json.events.length).toBe(sample.events.filter((e) => e.session === 'live').length);
-    expect(r.json.cursor).toBeGreaterThan(0);
-    expect(typeof r.json.events[0].t).toBe('number');
+    expect(r.json.hunt.stops).toEqual([]);
+    expect(r.json.hunt.starterKey).toBe('');
+    const joined = await call('POST', '/play/sedgeford/join', { body: { name: 'Reader', mode: 'solo', starterKey: 'LOVE' } });
+    const full = await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${joined.json.token}` } });
+    expect(full.json.hunt.stops.length).toBe(sample.versions.at(-1)!.hunt.stops.length);
+    expect(full.json.teams.length).toBeGreaterThan(0);
+    expect(full.json.cursor).toBeGreaterThan(0);
+    expect(full.json.teams.filter((t: { code: string }) => !!t.code)).toHaveLength(1);
     expect((await call('GET', '/play/garden-party')).status).toBe(404); // never published
   });
 
   it('two phones join the same team and see each other’s events', async () => {
     const team = sample.teams.find((t) => !t.bot && t.session === 'live')!;
-    const before = (await call('GET', '/play/sedgeford')).json.cursor;
     const a = await call('POST', '/play/sedgeford/join', { body: { name: 'Pat', mode: 'team', teamCode: team.code.toLowerCase(), starterKey: 'love' } });
     expect(a.status).toBe(201);
     expect(a.json.team.id).toBe(team.id);
+    const auth = { authorization: `Bearer ${a.json.token}` };
+    const before = (await call('GET', '/play/sedgeford', { headers: auth })).json.cursor;
     const b = await call('POST', '/play/sedgeford/join', { body: { name: 'Sam', mode: 'team', teamCode: team.code, starterKey: 'LOVE' } });
     expect(b.json.player.teamId).toBe(team.id);
 
-    const ev = { id: 'e_phone_a_1', t: Date.now(), kind: 'found', session: 'live', teamId: team.id, playerId: a.json.player.id, stopId: 's1' };
+    const ev = { id: 'e_phone_a_1', t: Date.now(), kind: 'found', session: 'live', teamId: team.id, playerId: a.json.player.id, stopId: sample.draft.stops[0].id, data: { code: sample.draft.stops[0].code } };
     const send = (events: unknown[], token = a.json.token) => call('POST', '/play/sedgeford/events', { body: { events }, headers: { authorization: `Bearer ${token}` } });
     expect((await send([ev])).json).toEqual({ stored: 1 });
     expect((await send([ev])).json).toEqual({ stored: 0 }); // a retry stores it once
 
-    const seen = (await call('GET', `/play/sedgeford/events?after=${before}`)).json;
-    expect(seen.events.map((e: { kind: string }) => e.kind)).toEqual(['join', 'join', 'found']);
+    const seen = (await call('GET', `/play/sedgeford/events?after=${before}`, { headers: auth })).json;
+    expect(seen.events.map((e: { kind: string }) => e.kind)).toEqual(['join', 'found']);
     expect(seen.players.map((p: { name: string }) => p.name)).toEqual(expect.arrayContaining(['Pat', 'Sam']));
-    expect((await call('GET', `/play/sedgeford/events?after=${seen.cursor}`)).json.events).toEqual([]);
+    expect((await call('GET', `/play/sedgeford/events?after=${seen.cursor}`, { headers: auth })).json.events).toEqual([]);
   });
 
   it('solo players get their own team; bad joins are refused', async () => {
@@ -234,6 +252,41 @@ describe('play', () => {
     expect((await send([{ ...base, id: 'e_eve_1', kind: 'hint', teamId: sample.teams[0].id }])).status).toBe(400);
     expect((await send([{ ...base, id: 'e_eve_1', kind: 'hint', data: { x: 'y'.repeat(5000) } }])).status).toBe(400);
     expect((await send([{ ...base, id: 'e_eve_1', kind: 'hint' }])).json).toEqual({ stored: 1 });
+  });
+
+  it('checks progress on the server and revokes a phone token on leave', async () => {
+    const joined = (await call('POST', '/play/sedgeford/join', { body: { name: 'Verifier', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const headers = { authorization: `Bearer ${joined.token}` };
+    const stop = sample.draft.stops[0];
+    const base = { t: 1, session: 'live', teamId: joined.team.id, playerId: joined.player.id, stopId: stop.id };
+    const send = (event: unknown) => call('POST', '/play/sedgeford/events', { body: { events: [event] }, headers });
+    expect((await send({ ...base, id: 'e_forged_solve', kind: 'solved' })).json).toEqual({ stored: 0, rejected: ['e_forged_solve'] });
+    expect((await send({ ...base, id: 'e_wrong_code', kind: 'found', data: { code: 'BAD-00' } })).json).toEqual({ stored: 0, rejected: ['e_wrong_code'] });
+    expect((await send({ ...base, id: 'e_valid_found', kind: 'found', data: { code: stop.code } })).status).toBe(200);
+    expect((await send({ ...base, id: 'e_valid_solved', kind: 'solved' })).status).toBe(200);
+    const own = await call('GET', '/play/sedgeford', { headers });
+    expect(own.json.events.find((e: { id: string }) => e.id === 'e_valid_solved').t).toBeGreaterThan(1);
+    expect((await call('POST', '/play/sedgeford/leave', { headers })).status).toBe(200);
+    expect((await call('GET', '/play/sedgeford', { headers })).status).toBe(403);
+    expect((await send({ ...base, id: 'e_after_leave', kind: 'hint' })).status).toBe(403);
+  });
+
+  it('keeps other teams’ codes, help requests and messages private', async () => {
+    const a = (await call('POST', '/play/sedgeford/join', { body: { name: 'Alpha', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const b = (await call('POST', '/play/sedgeford/join', { body: { name: 'Beta', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const event = { id: 'e_private_help', t: Date.now(), kind: 'help', session: 'live', teamId: a.team.id, playerId: a.player.id, data: { text: 'Private request' } };
+    expect((await call('POST', '/play/sedgeford/events', { headers: { authorization: `Bearer ${a.token}` }, body: { events: [event] } })).status).toBe(200);
+    const other = await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${b.token}` } });
+    expect(other.json.teams.find((t: { id: string }) => t.id === a.team.id).code).toBe('');
+    expect(other.json.events.some((e: { id: string }) => e.id === event.id)).toBe(false);
+    expect((await call('GET', '/play/sedgeford/events')).status).toBe(403);
+  });
+
+  it('lets a Games Master revoke a player token', async () => {
+    const joined = (await call('POST', '/play/sedgeford/join', { body: { name: 'Revoke me', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const owner = await login('owner@example.com');
+    expect((await call('POST', `/organiser/games/sedgeford/players/${joined.player.id}/revoke`, { cookie: owner })).status).toBe(200);
+    expect((await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${joined.token}` } })).status).toBe(403);
   });
 });
 
@@ -284,6 +337,8 @@ describe('organiser devices sync', () => {
   });
 
   it('teams, Games Master events and clearing test data', async () => {
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [{ id: 't_weak_live', name: 'Weak', code: 'WEAK-01', wave: 1, session: 'live' }] } })).status).toBe(400);
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [{ id: 't_strong_live', name: 'Strong', code: 'STRG-ABCDEFGH', wave: 1, session: 'live' }] } })).status).toBe(200);
     const t = { id: 't_test_a', name: 'Test team A', code: 'TEST-A1', wave: 1, session: 'test' };
     expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [t] } })).status).toBe(200);
     expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [{ ...t, id: 't_dup', code: 'test a1' }] } })).status).toBe(409);
@@ -303,6 +358,8 @@ describe('organiser devices sync', () => {
   it('moves a device game to the server', async () => {
     const d = seedDB();
     d.draft.title = 'Moved Hunt';
+    expect((await call('POST', '/organiser/import', { cookie: owner, body: { slug: 'weak-import', game: d } })).status).toBe(400);
+    d.teams.filter((t) => t.session === 'live' && !t.bot).forEach((t) => { t.code = 'SAFE-ABCDEFGH'; });
     const r = await call('POST', '/organiser/import', { cookie: owner, body: { slug: 'moved', game: d } });
     expect(r.status).toBe(201);
     const synced = (await call('GET', '/organiser/games/moved/sync', { cookie: owner })).json;

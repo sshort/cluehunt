@@ -54,6 +54,7 @@ export function FeatureGate({ on, children }: { on: boolean; children: ReactNode
 /** Player layout: needs a joined player; shows the tab bar and GM messages. */
 export function PlayShell({ children, dark = false, tabs = true }: { children: ReactNode; dark?: boolean; tabs?: boolean }) {
   const me = useMe();
+  const pending = usePendingSync();
   const db = useDB();
   const L = useGameLinks();
   useNow(5000);
@@ -102,6 +103,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
           </div>
         )}
         <InstallBanner />
+        {pending > 0 && <div className="mode-banner" role="status" style={{ background: '#E8E3D6', color: 'var(--body)', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>{pending} {pending === 1 ? 'action is' : 'actions are'} provisional until the hunt server checks {pending === 1 ? 'it' : 'them'}.</div>}
         {children}
         {tabs && (
           <nav aria-label="Hunt" className="tabbar">
