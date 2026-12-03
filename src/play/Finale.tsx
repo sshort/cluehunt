@@ -24,7 +24,7 @@ function FinaleBody() {
   const me = useMe()!;
   const { hunt, st } = teamState(db, me.team);
   const f = featuresOf(hunt);
-  const digitStops = hunt.stops.map((s, i) => ({ s, i })).filter(({ s }) => s.digit !== undefined);
+  const digitStops = hunt.stops.map((s, i) => ({ s, i })).filter(({ s }) => E.hasDigit(s));
   const [wheels, setWheels] = useState<number[]>(() => digitStops.map(() => 0));
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const atFinale = st.index === E.finaleIndex(hunt);

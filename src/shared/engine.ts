@@ -3,6 +3,7 @@
 import * as C from './challenges';
 import { featuresOf } from './features';
 import { haversineM } from './hotcold';
+import { sealedAnswerMatches, sealedComboMatches, unsealDigit } from './seal';
 import type { EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team } from './types';
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
@@ -31,7 +32,8 @@ export function normalizeCode(s: string): string {
   return (m ? m[1] : raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
-export function checkAnswer(answer: NonNullable<Stop['answer']>, input: string): boolean {
+export function checkAnswer(answer: NonNullable<Stop['answer']>, input: string, salt?: string): boolean {
+  if (answer.hashes) return salt !== undefined && sealedAnswerMatches(answer, salt, input);
   const got = normalize(input);
   if (!got) return false;
   switch (answer.match) {
@@ -42,6 +44,19 @@ export function checkAnswer(answer: NonNullable<Stop['answer']>, input: string):
     default:
       return got === normalize(answer.value);
   }
+}
+
+/** Whether a stop gives a lockbox digit (plain in the organiser's copy, sealed in a player's). */
+export function hasDigit(s: Stop): boolean {
+  return s.digit !== undefined || !!s.sealedDigit?.length;
+}
+
+/** The digit a solving event earns: plain, unsealed by the answer or code, or carried by a GM unlock. */
+function earnedDigit(hunt: Hunt, s: Stop, e: HuntEvent): number | null {
+  if (s.digit !== undefined) return s.digit;
+  if (!s.sealedDigit?.length) return null;
+  if (typeof e.data?.digit === 'number') return e.data.digit;
+  return hunt.seal ? unsealDigit(s, hunt.seal.salt, typeof e.data?.input === 'string' ? e.data.input : undefined) : null;
 }
 
 export function combination(hunt: Hunt): string {
@@ -157,7 +172,8 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     st.solved.push({ stopId: cur.id, index: st.index, t: e.t, by: e.playerId, viaGm, timeTakenMs: e.t - (st.arrivedAt ?? e.t) });
     st.score += scoring.solvePts;
     st.breakdown.push({ label: `${cur.name} solved${viaGm ? ' (GM unlock)' : ''}`, pts: scoring.solvePts });
-    if (cur.digit !== undefined) st.digits.push({ stop: cur, index: st.index, digit: cur.digit });
+    const digit = hasDigit(cur) ? earnedDigit(hunt, cur, e) : null;
+    if (digit !== null) st.digits.push({ stop: cur, index: st.index, digit });
     st.index += 1;
     st.stop = hunt.stops[st.index] ?? null;
     st.arrivedAt = e.t;
@@ -522,7 +538,7 @@ export function submitAnswer(hunt: Hunt, st: TeamState, session: SessionState, i
   if (!st.found) return { kind: 'not-found', events: [] };
   if (!st.challengeDone) return { kind: 'not-found', reason: `Solve the ${C.challengeName(stop.challenge!.kind).toLowerCase()} first.`, events: [] };
   const base = { teamId: st.team.id, playerId, stopId: stop.id };
-  if (checkAnswer(stop.answer, input)) return { kind: 'solved', events: [{ ...base, kind: 'solved', data: { input } }] };
+  if (checkAnswer(stop.answer, input, hunt.seal?.salt)) return { kind: 'solved', events: [{ ...base, kind: 'solved', data: { input } }] };
   return { kind: 'wrong', events: [{ ...base, kind: 'wrong', data: { input } }] };
 }
 
@@ -541,7 +557,7 @@ export function tryFinale(hunt: Hunt, st: TeamState, session: SessionState, comb
   if (st.index !== finaleIndex(hunt)) return { ok: false, reason: 'Finish the other stops first.', events: [] };
   if (!st.challengeDone) return { ok: false, reason: 'Scan the cryptex tag and solve its challenge first.', events: [] };
   const base = { teamId: st.team.id, playerId, stopId: fin.id };
-  if (combo === combination(hunt)) return { ok: true, events: [{ ...base, kind: 'finale_open', data: { combo } }] };
+  if (hunt.seal ? sealedComboMatches(hunt, combo) : combo === combination(hunt)) return { ok: true, events: [{ ...base, kind: 'finale_open', data: { combo } }] };
   return { ok: false, reason: 'Not quite. Check the order of your digits.', events: [{ ...base, kind: 'finale_wrong', data: { combo } }] };
 }
 

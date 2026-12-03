@@ -19,7 +19,9 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=5s CMD wget -qO- http://1
 # Bundled by esbuild with its dependencies, so no node_modules are needed.
 FROM node:24-bookworm-slim AS api
 WORKDIR /app
-ENV NODE_ENV=production PORT=3000
+# Phase windows are local wall-clock times ("2026-06-20T14:00"); the server reads
+# them in this zone. Override with TZ on the api service for a venue elsewhere.
+ENV NODE_ENV=production PORT=3000 TZ=Europe/London
 COPY --from=build /app/dist-server ./dist-server
 USER node
 EXPOSE 3000

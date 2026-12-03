@@ -41,7 +41,7 @@ function ClueBody() {
 
   const f = featuresOf(hunt);
   const total = hunt.stops.length;
-  const digitTotal = hunt.stops.filter((s) => s.digit !== undefined).length;
+  const digitTotal = hunt.stops.filter(E.hasDigit).length;
   const stop = st.stop;
   const isFinale = st.index === E.finaleIndex(hunt);
   const phase = st.started && !st.finished ? E.phaseBlock(hunt, stop, clock(me.team) === null ? null : now) : null;

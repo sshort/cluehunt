@@ -40,8 +40,9 @@ working order.
 - [x] Coming back never loses progress: *Welcome back* on the join link, the rejoin code
   (team code or `SOLO-…`) on the clue screen, *Carry on with your code* on a new phone or
   browser, and Leave / *Join as someone else* wait for unsent updates.
-- [ ] Answers out of the bundle and server-side phase checks (Phase 4).
-- [ ] Hot or cold: hide *Demo controls* in published hunts; store pings on the server.
+- [x] Answers off the phone (sealed copy) and server-side phase checks (Phase 4).
+- [x] Hot or cold: *Demo controls* hidden in published hunts (pings were already stored on
+  the server as `ping` events).
 
 **Builder**
 - [ ] `/build/<slug>` URLs, and create a game straight on the server (Phase 3 leftovers).
@@ -65,8 +66,8 @@ working order.
 3. **GHCR package visibility.** Private, like Selecta (reuse the GHCR credentials Coolify
    already has), or public (no credentials needed). Once Phase 4 removes answers from the
    bundle, either is safe; until then the image contains the sample answers.
-4. **Offline answer checking** (needed by Phase 4): salted hash on the phone, or "will check
-   when back in signal". See HANDOFF "Answers offline".
+4. **Offline answer checking** (needed by Phase 4): **decided: salted hash on the phone**, as
+   HANDOFF "Answers offline" recommends. Built 2026-12-03 (`src/shared/seal.ts`).
 5. **Realtime transport** (needed by Phase 5): SSE (simpler, works through Caddy and
    Cloudflare as-is) or WebSocket.
 
@@ -508,6 +509,35 @@ Still to do in Phase 3:
 ---
 
 ## Phase 4: Play on the backend
+
+### Status (2026-12-03): done
+
+- **Sealed players' copy** (`src/shared/seal.ts`; the server sends it from `GET /api/play/:slug`):
+  each answer's accepted forms become salted SHA-256 hashes (salt = the game's id), so a
+  phone still says right or wrong with no signal, and the server re-checks the typed answer.
+  Digits are sealed with a key from the answer, or from the code for a stop without an
+  answer, so a phone learns a digit only by solving the stop. A Games Master unlock carries the
+  digit (the console adds it, and the server adds it to that team's copy of the event). The
+  combination is a hash. A one-digit answer can be guessed from its hash; HANDOFF accepts
+  that. **Clues, hints and codes stay on the phone**: offline play needs them, and codes are
+  printed at the venue anyway. Organiser devices keep the full hunt.
+- **Phase windows on the server:** events are checked at the phone's time, clamped to at most
+  3 hours back (`OFFLINE_GRACE_MS`) and 2 minutes ahead (`CLOCK_DRIFT_MS`), so a stop solved
+  in a dead spot just before its phase closed still counts, but a phone clock can't reopen
+  one. Progress is still recorded at the server's receipt time. The API image runs in
+  `TZ=Europe/London`, because phase times are local wall-clock times; set `TZ` on the api
+  service for a venue elsewhere. (A per-hunt timezone would be better; not needed yet.)
+- **Hot or cold:** pings were already stored on the server (`ping` events: team, stop, band,
+  accuracy, time). *Demo controls* now show only for this device's own games and test teams;
+  a published stop with no GPS location says so instead of showing a made-up reading.
+- Already done earlier: joins, the offline outbox (idempotent ids, "provisional" banner),
+  server-checked codes, challenges and answers, and rejoining (PR #26).
+- **Deploy note:** a phone still running an older cached app can't check answers against a
+  sealed copy. It reloads the new app on its next visit. Roll the web and API images back
+  together, as before.
+- Decision 3 follow-up: the image no longer carries any published hunt's answers. It still
+  contains the bundled Sedgeford **sample** (`seed.ts`), which every fresh phone builds
+  locally for the Builder.
 
 - **Join:** starter key / team code → signed session token (JWT or signed cookie) bound to
   player + team. Re-join flow for a lost or changed phone.

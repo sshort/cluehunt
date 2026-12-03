@@ -2,6 +2,7 @@
 // game, joins it, sends its team's events and picks up everyone else's. The
 // phones still run the engine offline; the server checks progress before it
 // becomes authoritative.
+import { sealHunt } from '../src/shared/seal';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import * as E from '../src/shared/engine';
 import { normalizeCode, PLAYER_EVENT_KINDS } from '../src/shared/engine';
@@ -74,9 +75,12 @@ export async function playSync(q: Queryable, slug: string, after: number, token:
   )).rows;
   const cursor = rows.length ? Number(rows[rows.length - 1].seq) : after;
   const publicKinds = new Set(['wave', 'pause', 'resume', 'end', 'reveal', 'announce', 'join', 'solved', 'finale_open', 'hint', 'wrong', 'ping', 'gm_unlock']);
+  const digits = new Map(g.hunt.stops.filter((s) => s.digit !== undefined).map((s) => [s.id, s.digit!]));
   const events = rows.filter((r) => r.team_id === player.team_id || publicKinds.has(r.kind)).map((r) => {
     const event = toEvent(r);
     if (r.team_id && r.team_id !== player.team_id) delete event.data;
+    // The phone's copy has sealed digits; a GM unlock of its own stop tells it the digit.
+    else if (r.kind === 'gm_unlock' && r.stop_id && digits.has(r.stop_id)) event.data = { ...(event.data ?? {}), digit: digits.get(r.stop_id)! };
     return event;
   });
   return { version: g.version, cursor, more: rows.length === 5000, events, ...(await people(q, g.id, player.team_id)) };
@@ -88,7 +92,8 @@ export async function playSnapshot(q: Queryable, slug: string, token: string | u
   if (!token) return { slug: g.slug, version: g.version, publishedAt: g.publishedAt,
     hunt: { ...g.hunt, starterKey: '', stops: [], quickMessages: [] }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
   const sync = await playSync(q, slug, 0, token);
-  return { ...sync, slug: g.slug, version: g.version, publishedAt: g.publishedAt, hunt: g.hunt, serverTime: Date.now() };
+  // Answers, digits and the combination are sealed (src/shared/seal.ts); the server keeps the real ones.
+  return { ...sync, slug: g.slug, version: g.version, publishedAt: g.publishedAt, hunt: sealHunt(g.hunt, g.id, E.combination(g.hunt)), serverTime: Date.now() };
 }
 
 /**
@@ -177,6 +182,11 @@ async function rejoin(q: Queryable, gameId: string, name: string, rawCode: strin
   return { player, team, token, event: joinEvent, rejoined: true };
 }
 
+/** How far back a phone's clock may date an event recorded without signal. */
+export const OFFLINE_GRACE_MS = 3 * 60 * 60_000;
+/** How far ahead of the server a phone's clock may be. */
+export const CLOCK_DRIFT_MS = 2 * 60_000;
+
 /** The player a token belongs to, in this game. */
 async function playerFor(q: Queryable, gameId: string, token: string | undefined) {
   const p = token
@@ -235,19 +245,23 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
     const st = E.deriveTeam(g.hunt, team, prior, session);
     const stop = st.stop;
     const now = Date.now();
+    // Phase windows are checked at the time the phone recorded the event, so a
+    // stop solved in a dead spot just before its phase closed still counts. A
+    // phone clock can't push it far: up to OFFLINE_GRACE_MS back, CLOCK_DRIFT_MS ahead.
+    const when = Math.min(now + CLOCK_DRIFT_MS, Math.max(now - OFFLINE_GRACE_MS, e.t));
     let valid = true;
-    if (e.kind === 'found') valid = typeof e.data?.code === 'string' && E.submitCode(g.hunt, st, session, e.data.code, p.id, null).events.some((x) => x.kind === 'found' && x.stopId === e.stopId);
+    if (e.kind === 'found') valid = typeof e.data?.code === 'string' && E.submitCode(g.hunt, st, session, e.data.code, p.id, when).events.some((x) => x.kind === 'found' && x.stopId === e.stopId);
     if (e.kind === 'challenge') {
       try {
-        valid = !!e.data?.proof && E.submitChallenge(g.hunt, st, session, e.data.proof as Proof, p.id, null).events.some((x) => x.kind === 'challenge' && x.stopId === e.stopId);
+        valid = !!e.data?.proof && E.submitChallenge(g.hunt, st, session, e.data.proof as Proof, p.id, when).events.some((x) => x.kind === 'challenge' && x.stopId === e.stopId);
       } catch { valid = false; }
     }
     if (e.kind === 'solved') {
       valid = !!stop && e.stopId === stop.id && (stop.answer
-        ? typeof e.data?.input === 'string' && E.submitAnswer(g.hunt, st, session, e.data.input, p.id, null).events.some((x) => x.kind === 'solved')
-        : st.found && E.submitCode(g.hunt, st, session, stop.code, p.id, null).events.some((x) => x.kind === 'solved'));
+        ? typeof e.data?.input === 'string' && E.submitAnswer(g.hunt, st, session, e.data.input, p.id, when).events.some((x) => x.kind === 'solved')
+        : st.found && E.submitCode(g.hunt, st, session, stop.code, p.id, when).events.some((x) => x.kind === 'solved'));
     }
-    if (e.kind === 'finale_open') valid = !!stop && e.stopId === stop.id && typeof e.data?.combo === 'string' && E.tryFinale(g.hunt, st, session, e.data.combo, p.id, null).ok;
+    if (e.kind === 'finale_open') valid = !!stop && e.stopId === stop.id && typeof e.data?.combo === 'string' && E.tryFinale(g.hunt, st, session, e.data.combo, p.id, when).ok;
     if (!valid) {
       rejected.push(e.id);
       continue;
