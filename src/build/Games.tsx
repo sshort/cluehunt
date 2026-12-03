@@ -60,8 +60,12 @@ export function GameSwitcher() {
   const [creating, setCreating] = useState(false);
   return (
     <span className="row" style={{ gap: 8 }}>
-      <select className="fld sm game-select" aria-label="Game" value={active} onChange={(e) => { switchGame(e.target.value); nav('/build'); }}>
-        {games.filter((g) => !g.server || g.id === active).map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+      <select className="fld sm game-select" aria-label="Open game" value={active} onChange={(e) => { switchGame(e.target.value); nav('/build'); }}>
+        {games.filter((g) => !g.server || g.id === active).map((g) => (
+          <option key={g.id} value={g.id}>
+            {g.cloud ? 'Server' : g.server ? 'Playing copy' : 'This device'} · {g.title} · {g.slug}
+          </option>
+        ))}
       </select>
       <button className="ghost" onClick={() => setCreating(true)}>+ New game</button>
       {creating && <NewGameDialog onClose={() => setCreating(false)} />}

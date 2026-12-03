@@ -158,4 +158,4 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 
 /* Builder: games and features */
 .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 24px; }
-.game-select { width: auto; max-width: 280px; height: 38px; font-family: var(--display); font-weight: 600; font-size: 17px; }
+.game-select { width: min(360px, calc(100vw - 170px)); min-width: 120px; height: 38px; font-family: var(--display); font-weight: 600; font-size: 17px; }
