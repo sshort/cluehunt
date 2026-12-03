@@ -25,7 +25,7 @@ export function MiniGamesSection() {
   const solution = useMemo(() => C.solve(challenge, seed), [challenge, seed]);
   const solutionChecks = useMemo(() => C.verify(challenge, seed, solution), [challenge, seed, solution]);
   const proofChecks = proof ? C.verify(challenge, seed, proof) : null;
-  const gameKey = JSON.stringify({ kind: challenge.kind, holdSec: challenge.holdSec, size: challenge.size, rounds: challenge.rounds, image: challenge.image, allowTilt: challenge.allowTilt });
+  const gameKey = JSON.stringify({ kind: challenge.kind, holdSec: challenge.holdSec, size: challenge.size, rounds: challenge.rounds, image: challenge.image, allowTilt: challenge.allowTilt, rollSpeed: challenge.rollSpeed });
   const stops = db.draft.stops;
   const configured = stops.filter((s) => s.challenge);
 
@@ -125,6 +125,22 @@ export function MiniGamesSection() {
             {challenge.kind === 'marble' && (
               <>
                 <Field label="Board size (4–7 a side)" flex="0 1 190px"><input className="fld sm" type="number" min={4} max={7} value={challenge.size ?? 5} onChange={(e) => edit((c) => { c.size = clamp(e.target.value, 4, 7); })} /></Field>
+                <Field label={`Ball speed — ${C.marbleSpeedLabel(challenge)}`} flex="1 1 240px" hint="Slowest is easiest to follow on a small screen.">
+                  <div className="row" style={{ gap: 8 }}>
+                    <span className="small muted">Slow</span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={5}
+                      step={1}
+                      value={C.marbleSpeed(challenge)}
+                      aria-label="Ball speed"
+                      onChange={(e) => edit((c) => { c.rollSpeed = clamp(e.target.value, 1, 5); })}
+                      style={{ flex: 1, minWidth: 90, accentColor: 'var(--green)' }}
+                    />
+                    <span className="small muted">Fast</span>
+                  </div>
+                </Field>
                 <label className="row small" style={{ gap: 8, alignSelf: 'flex-end', paddingBottom: 10, cursor: 'pointer' }}>
                   <input type="checkbox" checked={challenge.allowTilt !== false} onChange={(e) => edit((c) => { c.allowTilt = e.target.checked; })} style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
                   Offer tilt controls when the phone supports them

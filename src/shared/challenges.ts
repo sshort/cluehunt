@@ -27,7 +27,7 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
     case 'sequence':
       return { kind, title: 'Sequence game', prompt: 'Watch the lights, then tap them back in the same order.', rounds: 4 };
     case 'marble':
-      return { kind, title: 'Marble run', prompt: 'Tilt the phone, or use the arrows, to roll the marble to the gold ring.', size: 5, allowTilt: true };
+      return { kind, title: 'Marble run', prompt: 'Tilt the phone, or use the arrows, to roll the marble to the gold ring.', size: 5, allowTilt: true, rollSpeed: 3 };
   }
 }
 
@@ -121,6 +121,23 @@ export interface MarbleBoard {
 
 export function marbleSize(c: Challenge): number {
   return Math.min(7, Math.max(4, c.size ?? 5));
+}
+
+/** Roll speed 1 (slowest) to 5 (fastest). */
+export function marbleSpeed(c: Challenge): number {
+  return Math.min(5, Math.max(1, Math.round(c.rollSpeed ?? 3)));
+}
+
+const MARBLE_ROLL_MS = [260, 215, 175, 140, 110]; // milliseconds per cell, slowest to fastest
+export const MARBLE_SPEED_LABELS = ['Slowest', 'Slow', 'Steady', 'Brisk', 'Fastest'];
+
+export function marbleSpeedLabel(c: Challenge): string {
+  return MARBLE_SPEED_LABELS[marbleSpeed(c) - 1];
+}
+
+/** How long the ball takes per cell, from the stop's speed setting. */
+export function marbleRollMs(c: Challenge): number {
+  return MARBLE_ROLL_MS[marbleSpeed(c) - 1];
 }
 
 const DIR_STEP: Record<MarbleDir, (n: number) => number> = {

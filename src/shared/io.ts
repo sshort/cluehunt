@@ -130,6 +130,7 @@ function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): C
     ...(c.rounds !== undefined ? { rounds: num(c.rounds, 4) } : {}),
     ...(typeof c.image === 'string' && c.image ? { image: c.image } : {}),
     ...(typeof c.allowTilt === 'boolean' ? { allowTilt: c.allowTilt } : {}),
+    ...(c.rollSpeed !== undefined ? { rollSpeed: Math.min(5, Math.max(1, num(c.rollSpeed, 3))) } : {}),
   };
 }
 

@@ -57,6 +57,7 @@ export interface Challenge {
   rounds?: number; // sequence
   image?: string; // jigsaw picture URL (defaults to a generated one)
   allowTilt?: boolean; // marble: offer tilt controls when the device supports them
+  rollSpeed?: number; // marble: 1 (slowest) to 5 (fastest), default 3
 }
 
 // A phase groups stops and opens / closes them on a schedule: an optional start
