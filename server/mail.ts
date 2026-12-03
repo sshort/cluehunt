@@ -22,5 +22,9 @@ export async function sendPasswordResetEmail(to: string, link: string): Promise<
     }),
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new Error(`Resend delivery failed (${response.status}).`);
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null) as { name?: string; message?: string } | null;
+    const reason = [detail?.name, detail?.message].filter(Boolean).join(': ');
+    throw new Error(`Resend delivery failed (${response.status})${reason ? `: ${reason}` : ''}.`);
+  }
 }

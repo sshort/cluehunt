@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { seedDB, seedHunt } from '../src/shared/seed';
 import { createApp } from './app';
 import { addOrganiser, LoginLimiter } from './auth';
@@ -153,6 +153,26 @@ describe('organiser password self-service', () => {
     expect((await call('POST', '/auth/reset-password', { body: { token, password: 'again' } })).status).toBe(400);
     expect((await call('GET', '/auth/me', { cookie: oldSession })).status).toBe(401);
     expect((await call('POST', '/auth/login', { body: { email: 'testing@example.com', password: 'easy' } })).status).toBe(200);
+  });
+
+  it('reports a delivery failure and permits a fresh reset request', async () => {
+    const failed = createApp(db, {
+      publicUrl: 'https://hunt.example',
+      sendPasswordResetEmail: async () => { throw new Error('provider rejected email'); },
+    });
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const response = await failed.request('/api/auth/forgot-password', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'testing@example.com' }),
+      });
+      expect(response.status).toBe(503);
+      expect((await response.json()).error).toMatch(/Could not send/);
+      expect(errorLog).toHaveBeenCalledWith('Could not deliver password reset email', expect.any(Error));
+      expect((await call('POST', '/auth/forgot-password', { body: { email: 'testing@example.com' } })).status).toBe(200);
+    } finally {
+      errorLog.mockRestore();
+    }
   });
 
   it('changes the password and rotates sessions', async () => {
