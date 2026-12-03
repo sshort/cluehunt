@@ -329,7 +329,9 @@ function Sequence({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
 /* ---------------- marble run ---------------- */
 
 type TiltState = 'off' | 'on' | 'denied' | 'unsupported';
+type UprightState = 'off' | 'locked' | 'manual';
 type OrientationCtor = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
+type ScreenOrientationApi = { angle?: number; lock?: (orientation: string) => Promise<void>; unlock?: () => void };
 const KEY_DIRS: Record<string, MarbleDir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
@@ -338,14 +340,17 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
   const [solved, setSolved] = useState(false);
   const [note, setNote] = useState('');
   const [tilt, setTilt] = useState<TiltState>('off');
+  const [upright, setUpright] = useState<UprightState>('off');
   const [slide, setSlide] = useState<{ dir: MarbleDir; path: number[] } | null>(null);
   const [roll, setRoll] = useState(0); // 0..1 through the current slide
   const sent = useRef(false);
+  const enteredFullscreen = useRef(false);
   const moveRef = useRef<(dir: MarbleDir) => void>(() => {});
   const movesRef = useRef(moves);
   movesRef.current = moves;
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
+  const touch = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 
   const route = useMemo(() => {
     let pos = board.start;
@@ -374,14 +379,17 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
 
   // Roll through one cell at a time, then commit the move. The proof is still
   // the direction list; the engine never sees the animation.
+  const msPerCell = C.marbleRollMs(c);
   useEffect(() => {
     if (!slide) return;
     const started = performance.now();
-    const duration = Math.max(150, slide.path.length * 70);
+    const duration = Math.max(300, slide.path.length * msPerCell);
     let raf = 0;
     const step = (now: number) => {
       const raw = Math.min(1, (now - started) / duration);
-      setRoll(1 - Math.pow(1 - raw, 2)); // ease out, like a rolling marble
+      // Accelerate away, then slow into the stop.
+      const eased = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+      setRoll(eased);
       if (raw < 1) {
         raf = requestAnimationFrame(step);
         return;
@@ -399,7 +407,7 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [slide, board.goal]);
+  }, [slide, board.goal, msPerCell]);
 
   // Arrow keys work without tapping the board first, but never steal keys from
   // a form field (the Builder playground has several).
@@ -418,6 +426,54 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
   }, [disabled, solved]);
 
   const canTilt = c.allowTilt !== false;
+
+  const lockUpright = async () => {
+    if (typeof screen === 'undefined' || typeof document === 'undefined') return;
+    const so = screen.orientation as unknown as ScreenOrientationApi | undefined;
+    let ok = false;
+    try {
+      if (so?.lock) {
+        await so.lock('portrait');
+        ok = true;
+      }
+    } catch {
+      // Most browsers only allow orientation lock in fullscreen.
+    }
+    if (!ok && document.fullscreenEnabled) {
+      try {
+        await document.documentElement.requestFullscreen();
+        enteredFullscreen.current = true;
+        if (so?.lock) {
+          await so.lock('portrait');
+          ok = true;
+        }
+      } catch {
+        ok = false;
+      }
+    }
+    if (!ok && enteredFullscreen.current && document.fullscreenElement) {
+      // Fullscreen on its own does not stop the screen flipping, and it hides
+      // the browser's own rotation control. Hand the page back.
+      enteredFullscreen.current = false;
+      void document.exitFullscreen().catch(() => {});
+    }
+    setUpright(ok ? 'locked' : 'manual');
+  };
+
+  // Leaving the puzzle should not strand the player in fullscreen.
+  useEffect(() => () => {
+    if (typeof screen !== 'undefined') {
+      try {
+        (screen.orientation as unknown as ScreenOrientationApi).unlock?.();
+      } catch {
+        // ignore: the browser may have already unlocked
+      }
+    }
+    if (enteredFullscreen.current && document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    }
+  }, []);
+
   useEffect(() => {
     if (tilt !== 'on' || disabled) return;
     let latched = false;
@@ -432,8 +488,15 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
       gotEvent = true;
       const beta = e.beta ?? 0;
       const gamma = e.gamma ?? 0;
-      const ax = Math.abs(gamma);
-      const ay = Math.abs(beta);
+      // beta/gamma follow the device; rotate them into screen axes so tilt
+      // still points the right way if the browser cannot lock orientation.
+      const so = typeof screen !== 'undefined' ? (screen.orientation as unknown as ScreenOrientationApi | undefined) : undefined;
+      const rawAngle = so?.angle ?? (typeof window !== 'undefined' ? (window as unknown as { orientation?: number }).orientation ?? 0 : 0);
+      const rad = (((rawAngle + 360) % 360) * Math.PI) / 180;
+      const sx = gamma * Math.cos(rad) - beta * Math.sin(rad);
+      const sy = gamma * Math.sin(rad) + beta * Math.cos(rad);
+      const ax = Math.abs(sx);
+      const ay = Math.abs(sy);
       if (ax < 9 && ay < 9) {
         latched = false;
         return;
@@ -442,7 +505,7 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
       if (performance.now() - last < 260) return;
       latched = true;
       last = performance.now();
-      const dir: MarbleDir = ax > ay ? (gamma < 0 ? 'left' : 'right') : beta < 0 ? 'up' : 'down';
+      const dir: MarbleDir = ax > ay ? (sx < 0 ? 'left' : 'right') : sy < 0 ? 'up' : 'down';
       moveRef.current(dir);
     };
     window.addEventListener('deviceorientation', onOrientation);
@@ -453,6 +516,8 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
   }, [tilt, disabled]);
 
   const enableTilt = async () => {
+    // Start the lock while this tap still counts as a user gesture.
+    if (touch) void lockUpright();
     if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) {
       setTilt('unsupported');
       return;
@@ -565,11 +630,16 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
             </button>
           )}
           {canTilt && tilt === 'on' && <span className="tag green" style={{ textTransform: 'none', letterSpacing: 0 }}>Tilt on</span>}
+          {touch && upright !== 'locked' && (
+            <button className="mini" disabled={disabled} title="Uses full screen where the browser requires it" onClick={() => void lockUpright()}>Lock rotation</button>
+          )}
+          {touch && upright === 'locked' && <span className="tag green" style={{ textTransform: 'none', letterSpacing: 0 }}>Upright</span>}
           <button className="mini" disabled={disabled || (!moves.length && !solved && !slide)} onClick={reset}>Reset</button>
         </span>
       </div>
       {canTilt && tilt === 'denied' && <span className="small muted">Motion permission was blocked. Use the arrows instead; the puzzle is the same.</span>}
       {canTilt && tilt === 'unsupported' && <span className="small muted">This device has no motion sensor. Use the arrows instead; the puzzle is the same.</span>}
+      {touch && upright === 'manual' && <span className="small muted">This browser can’t lock the screen. Turn on your phone’s rotation lock (Portrait Orientation Lock on iPhone) before playing.</span>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 6, maxWidth: 220, margin: '0 auto' }}>
         <span />
         <button className="mini" aria-label="Roll up" disabled={busy} onClick={() => move('up')} style={{ height: 46, fontSize: 18 }}>↑</button>

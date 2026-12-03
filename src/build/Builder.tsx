@@ -8,7 +8,7 @@ import { useHuntFiles } from './ImportExport';
 import { FeaturesSection, GameLinkCard, GamesSection, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { PhotoTab } from './PhotoTab';
-import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
+import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
 import { getDB, liveHunt, publish, useCloudStatus, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
@@ -375,6 +375,31 @@ function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
               </>
             )}
             {c.kind === 'sequence' && <Field label="Rounds (2–8)"><input className="fld sm" type="number" min={2} max={8} value={c.rounds ?? 4} onChange={(e) => edit((s) => { s.challenge!.rounds = num(e.target.value, 2, 8); })} /></Field>}
+            {c.kind === 'marble' && (
+              <>
+                <Field label="Board size (4–7 a side)"><input className="fld sm" type="number" min={4} max={7} value={c.size ?? 5} onChange={(e) => edit((s) => { s.challenge!.size = num(e.target.value, 4, 7); })} /></Field>
+                <Field label={`Ball speed — ${marbleSpeedLabel(c)}`}>
+                  <div className="row" style={{ gap: 8 }}>
+                    <span className="small muted">Slow</span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={5}
+                      step={1}
+                      value={marbleSpeed(c)}
+                      aria-label="Ball speed"
+                      onChange={(e) => edit((s) => { s.challenge!.rollSpeed = num(e.target.value, 1, 5); })}
+                      style={{ flex: 1, minWidth: 90, accentColor: 'var(--green)' }}
+                    />
+                    <span className="small muted">Fast</span>
+                  </div>
+                </Field>
+                <label className="row small" style={{ gap: 8, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={c.allowTilt !== false} onChange={(e) => edit((s) => { s.challenge!.allowTilt = e.target.checked; })} style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
+                  Offer tilt controls when the phone supports them
+                </label>
+              </>
+            )}
             <span className="small muted" style={{ lineHeight: 1.45 }}>The puzzle is generated from the code {stop.code}, so every team gets the same one. The server checks the player’s moves, so it can’t be skipped.</span>
           </div>
           <div className="col" style={{ flex: '0 1 320px', gap: 8, background: 'var(--paper)', borderRadius: 14, padding: 14 }}>

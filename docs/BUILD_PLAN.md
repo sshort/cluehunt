@@ -682,7 +682,7 @@ unavailable.
 
 | Puzzle | Why next | Model additions | Proof |
 |---|---|---|---|
-| **Marble run** | Uses phone tilt where available, with arrow-button and keyboard fallbacks; prints as a table prop | `size` (grid side, 4–7), `allowTilt?: boolean` | `{ kind: 'marble', moves: MarbleDir[] }`; engine replays the moves, not the raw sensor stream |
+| **Marble run** | Uses phone tilt where available, with arrow-button and keyboard fallbacks; prints as a table prop | `size` (grid side, 4–7), `allowTilt?: boolean`, `rollSpeed?: number` (1–5) | `{ kind: 'marble', moves: MarbleDir[] }`; engine replays the moves, not the raw sensor stream |
 
 - A small square grid (default 5 × 5, four to seven a side) with a start cell, a goal cell and
   fixed walls. The marble **slides** in the chosen direction until a wall stops it or it reaches
@@ -694,6 +694,15 @@ unavailable.
   same board. A tilt gesture latches one move and must return near level before moving again,
   so a held phone does not run away. Arrow buttons always work; keyboard arrows work from
   anywhere on the page but never steal keys from a form field.
+- **Stop the screen flipping mid-game.** **Lock rotation** asks for fullscreen where the
+  browser requires it, then locks portrait. The installed player app already declares
+  portrait in its manifest. If the browser cannot lock (iOS Safari), tilt is mapped through
+  the current screen angle so it still points the right way, and the widget asks the player
+  to use the phone's own rotation lock. Leaving the puzzle releases the lock and any
+  fullscreen we requested.
+- **Roll speed is a per-stop setting.** A 1–5 slider (Slowest to Fastest, default Steady)
+  sets the milliseconds per cell. Slower speeds make the movement easier to follow on a
+  small screen; the animation stays purely visual and the proof is unchanged.
 - The same stop code and size always generate the same solvable board. Boards must have a
   route of at least four moves; if random generation cannot find one, a guaranteed fallback
   route is used instead. The Builder shows the solution; the player only sees the board, a
@@ -721,9 +730,11 @@ unavailable.
 - Builder → stop → **What the link opens**: fields for the new settings and the existing
   live **Try it** panel. Show the solution in the Builder only.
 - **Builder → Mini-games** (`/build/minigames`): one playground for every link puzzle. Choose
-  a kind, change its title, instructions, seed/stop code and settings, try the exact widget
-  players see, show the verified solution, load settings from a stop, and save the result back
-  to a stop. Saving only edits the draft; nothing reaches players until the host publishes.
+  a kind, change its title, instructions, seed/stop code and settings (including the marble
+  board size, tilt option and ball-speed slider), try the exact widget players see, show the
+  verified solution, load settings from a stop, and save the result back to a stop. Saving
+  only edits the draft; nothing reaches players until the host publishes. The stop editor's
+  **What the link opens** panel exposes the same marble settings.
 - Playtest: the existing "Solved the …" action and a **Show solution** helper so a host can
   rehearse on paper.
 - `io.ts`: validate the new fields, clamp sizes, drop unknown values, and keep import files

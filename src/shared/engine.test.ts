@@ -210,15 +210,19 @@ describe('hot or cold bands', () => {
     expect(C.verify(c, 'CON-04', { kind: 'marble', moves: [] })).toBe(false);
     expect(C.verify(c, 'CON-04', { kind: 'marble', moves: [...route!, route![0]] })).toBe(false);
     expect(C.verify(c, 'CON-04', { kind: 'marble', moves: ['up'] })).toBe(false);
+    expect(C.marbleRollMs({ ...c, rollSpeed: 1 })).toBeGreaterThan(C.marbleRollMs({ ...c, rollSpeed: 5 }));
+    expect(C.marbleSpeedLabel({ ...c, rollSpeed: 5 })).toBe('Fastest');
+    expect(C.marbleSpeed({ ...c, rollSpeed: 0 })).toBe(1);
+    expect(C.marbleSpeed({ ...c, rollSpeed: 9 })).toBe(5);
   });
 
   it('keeps the marble settings through export and import', () => {
     const hunt = seedHunt(0);
-    hunt.stops[0].challenge = { ...C.defaultChallenge('marble'), size: 6, allowTilt: false };
+    hunt.stops[0].challenge = { ...C.defaultChallenge('marble'), size: 6, allowTilt: false, rollSpeed: 1 };
     const r = parseHuntFile(exportHunt(hunt), hunt);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.hunt.stops[0].challenge).toMatchObject({ kind: 'marble', size: 6, allowTilt: false });
+    expect(r.hunt.stops[0].challenge).toMatchObject({ kind: 'marble', size: 6, allowTilt: false, rollSpeed: 1 });
   });
 
   it('exports and re-imports a hunt file without losing stops or challenges', () => {
