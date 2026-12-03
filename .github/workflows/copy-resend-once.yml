@@ -1,0 +1,20 @@
+name: Copy Selecta Resend settings once
+
+on:
+  push:
+    branches: [feature/password-self-service]
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Copy mail transport settings without logging values
+        run: python3 .github/scripts/copy-resend-once.py
+        env:
+          COOLIFY_API_BASE_URL: ${{ secrets.COOLIFY_API_BASE_URL }}
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+          COOLIFY_SERVICE_UUID: ${{ secrets.COOLIFY_SERVICE_UUID }}
