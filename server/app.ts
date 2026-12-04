@@ -488,8 +488,20 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   app.post('/organiser/games/:slug/reset-live', async (c) => {
-    const out = await db.tx(async (q) => O.resetLive(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner'])));
+    const b = (c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json') ? await body(c) : {};
+    const out = await db.tx(async (q) => {
+      // Clearing without keeping results is the owner's call. Starting the next run after the
+      // hunt has ended keeps the results, so any Games Master on the game may do it.
+      if (b.results === undefined) return O.resetLive(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']));
+      const game = await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN);
+      if (game.role !== 'owner' && !(await O.liveEnded(q, game))) throw new G.ApiError(403, 'End the hunt first, or ask the game’s owner.');
+      return O.resetLive(q, game, b.results);
+    });
     return c.json(out);
+  });
+
+  app.get('/organiser/games/:slug/runs', async (c) => {
+    return c.json(await db.tx(async (q) => O.pastRuns(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN))));
   });
 
   app.post('/organiser/games/:slug/clear-test', async (c) => {

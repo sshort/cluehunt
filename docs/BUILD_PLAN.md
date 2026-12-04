@@ -893,6 +893,25 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Running a game again for another group (2026-12-04)
+
+Requested: start a game again after it has finished, for a second run with different teams.
+Clearing used to be an owner-only button on Pack up, and it threw the results away. Now:
+- After **End hunt**, the console header has **Start a new run**. It saves the run's final
+  standings (`runResults`: team, players, score, stops solved, finish time, hints) to
+  `past_runs` (migration `008_past_runs`), then clears the live teams, players and events,
+  which also removes the end. Phones are signed out, as before, and the join QR, starter key
+  and published hunt stay. The next group joins, and the Games Master starts them with
+  Start wave 1.
+- Any Games Master on the game may start a new run once the hunt has ended, since the
+  results are kept. Clearing without keeping results is still owner-only.
+- **Past runs** in the console's side column: each run's date, team count and winner. Expand a
+  run for its table and **Download CSV**. A device-only game has no server to keep runs on,
+  so it downloads the CSV before clearing.
+- Pack up's **Clear live teams & progress** also keeps the standings.
+- `GET /api/organiser/games/:slug/runs`; `POST …/reset-live` takes `{ results }`.
+- **Rollback:** the `past_runs` table is additive, and older images ignore it.
+
 ### Lockbox digits hidden on the GM console (2026-12-04)
 
 The leaderboard showed every team's lockbox digits, so a console on a big screen (or seen over

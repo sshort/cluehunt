@@ -743,6 +743,29 @@ describe('organiser devices sync', () => {
     expect((await call('GET', '/organiser/games/sedgeford-demo/sync', { cookie: owner })).json.events.length).toBe(demo.events.length);
   });
 
+  it('keeps a run’s results when the next run starts; a Games Master may do it once the hunt has ended', async () => {
+    await call('POST', '/play/sedgeford/join', { body: { name: 'Run One Guest', mode: 'solo', starterKey: 'LOVE' } });
+    const gm = await login('gm@example.com');
+    const results = { title: 'The Sedgeford Hunt', stops: 8, startedAt: 1, endedAt: 2, teams: [{ name: 'Owls', players: ['Ann'], score: 640, solved: 8, finished: true, finishedAt: 2, hintsUsed: 1 }] };
+    // Not ended yet: only the owner may clear.
+    expect((await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: gm, body: { results } })).status).toBe(403);
+    await db.query("insert into events (game_id, id, t, kind, session) select id, 'e_end_run1', 3, 'end', 'live' from games where slug = 'sedgeford'");
+    const r = await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: gm, body: { results } });
+    expect(r.status).toBe(200);
+    expect(r.json.run).toBe(1);
+    const sync = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json;
+    expect(sync.teams.filter((t: { session: string }) => t.session === 'live')).toEqual([]);
+    expect(sync.events.filter((e: { session: string }) => e.session === 'live')).toEqual([]); // the end goes too: the next run can start
+    const runs = (await call('GET', '/organiser/games/sedgeford/runs', { cookie: gm })).json.runs;
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ run: 1, results: { teams: [{ name: 'Owls', score: 640 }] } });
+    // Not ended again, so the Games Master can't clear the new run, and nobody can clear without keeping results but the owner.
+    expect((await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: gm, body: { results } })).status).toBe(403);
+    expect((await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: gm })).status).toBe(403);
+    expect((await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: owner, body: { results: [1] } })).status).toBe(400);
+    expect((await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: owner, body: { results } })).json.run).toBe(2);
+  });
+
   it('moves a device game to the server', async () => {
     const d = seedDB();
     d.draft.title = 'Moved Hunt';

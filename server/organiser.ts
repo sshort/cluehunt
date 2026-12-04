@@ -207,11 +207,30 @@ export async function clearTest(q: Queryable, game: Game) {
  * phones are signed out) and event goes, including any sample teams the game
  * was made with. The published hunt, setup and test session stay.
  */
-export async function resetLive(q: Queryable, game: Game) {
+export async function resetLive(q: Queryable, game: Game, results?: unknown) {
+  let run: number | undefined;
+  if (results !== undefined) {
+    // A new run: keep this run's standings (what the Games Master saw) before clearing.
+    if (!results || typeof results !== 'object' || Array.isArray(results)) throw new ApiError(400, 'Results must be an object.');
+    if (JSON.stringify(results).length > 200_000) throw new ApiError(400, 'Those results are too large to keep.');
+    run = (await q.query<{ run: number }>('select coalesce(max(run), 0) + 1 as run from past_runs where game_id = $1', [game.id])).rows[0].run;
+    await q.query('insert into past_runs (game_id, run, results) values ($1, $2, $3)', [game.id, run, JSON.stringify(results)]);
+  }
   await q.query(`delete from events where game_id = $1 and session = 'live'`, [game.id]);
   const teams = (await q.query(`delete from teams where game_id = $1 and session = 'live' returning id`, [game.id])).rows.length;
   await q.query('update games set live_epoch = live_epoch + 1 where id = $1', [game.id]);
-  return { ok: true, teams };
+  return { ok: true, teams, run };
+}
+
+/** Whether the live hunt has been ended (so a Games Master may start the next run). */
+export async function liveEnded(q: Queryable, game: Game): Promise<boolean> {
+  return (await q.query(`select 1 from events where game_id = $1 and session = 'live' and kind = 'end' limit 1`, [game.id])).rows.length > 0;
+}
+
+/** Earlier runs of this game, newest first. */
+export async function pastRuns(q: Queryable, game: Game) {
+  const rows = (await q.query<{ run: number; ended_at: Date; results: unknown }>('select run, ended_at, results from past_runs where game_id = $1 order by run desc', [game.id])).rows;
+  return { runs: rows.map((r) => ({ run: r.run, endedAt: new Date(r.ended_at).getTime(), results: r.results })) };
 }
 
 /** Move a game from a device (the localStorage store) to the server, under a free slug. */

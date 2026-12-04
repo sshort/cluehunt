@@ -26,7 +26,7 @@ export function PackUp() {
   const clearLive = async () => {
     if (!confirm(`Remove all ${live} live team${live === 1 ? '' : 's'}, their players and every live event (scores, hints, messages, waves)? Phones that joined are signed out. The hunt, setup plan and test mode are kept.`)) return;
     setResetting(true);
-    const err = await gm.resetLive();
+    const err = await gm.resetLive(!!game.cloud);
     setResetting(false);
     if (err) alert(err);
   };
@@ -65,7 +65,7 @@ export function PackUp() {
       {owner && (
         <section className="card r16" style={{ gap: 8 }}>
           <h2 style={{ fontSize: 16, fontWeight: 600 }}>Ready to run it again</h2>
-          <span className="small muted" style={{ lineHeight: 1.45 }}>Clearing removes this game’s live teams, players and progress ({live} team{live === 1 ? '' : 's'} now). They can’t be brought back.</span>
+          <span className="small muted" style={{ lineHeight: 1.45 }}>Clearing removes this game’s live teams, players and progress ({live} team{live === 1 ? '' : 's'} now). {game.cloud ? 'Their final standings are kept under Past runs on the console.' : 'They can’t be brought back.'} To run it for another group straight away, use Start a new run on the console after ending the hunt.</span>
           <div><button className="mini" style={{ color: 'var(--error)' }} disabled={resetting || !live} onClick={clearLive}>{resetting ? 'Clearing…' : 'Clear live teams & progress…'}</button></div>
         </section>
       )}
