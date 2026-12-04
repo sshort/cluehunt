@@ -4,6 +4,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import * as C from '../shared/challenges';
+import { fx } from '../shared/feedback';
+import { SoundToggle } from '../components/SoundToggle';
 import { solveChallenge, teamState, useDB, useMe } from '../shared/store';
 import type { Challenge, MarbleDir, Stop } from '../shared/types';
 import { useGameLinks } from './GameRoutes';
@@ -38,6 +40,8 @@ export function StopChallenge({ stop }: { stop: Stop }) {
 
   const submit = (proof: C.Proof) => {
     const r = solveChallenge(me, proof);
+    if (r.kind === 'solved' || r.kind === 'cleared') fx.success();
+    else fx.fail();
     if (r.kind === 'solved') {
       setMsg({ ok: true, text: `Solved! ${stop.name} done. Your next clue is ready.` });
       setTimeout(() => nav(L.play('clue')), 1400);
@@ -52,7 +56,7 @@ export function StopChallenge({ stop }: { stop: Stop }) {
 
   return (
     <section className="card r16" style={{ gap: 12 }}>
-      <div className="row" style={{ gap: 6 }}><span className="tag green">{C.challengeName(c.kind)}</span><span className="tag">{stop.code}</span></div>
+      <div className="row" style={{ gap: 6 }}><span className="tag green">{C.challengeName(c.kind)}</span><span className="tag">{stop.code}</span><span style={{ marginLeft: 'auto' }}><SoundToggle /></span></div>
       <h1 className="display" style={{ fontSize: 24 }}>{c.title}</h1>
       <p style={{ fontSize: 15, lineHeight: 1.5 }}>{c.prompt}</p>
       <ChallengeWidget key={attempt} challenge={c} seedKey={stop.code} title={stop.name} onDone={submit} disabled={!!msg?.ok} />
@@ -88,6 +92,18 @@ export function ChallengeWidget({ challenge, seedKey, title, onDone, disabled }:
  * Drag round the centre of an element to turn it. Calls onTurn with the whole
  * number of steps turned clockwise since the drag began (negative = anticlockwise).
  */
+/** Play a sound when a value changes (not when the widget first appears). */
+function useOnChange<T>(value: T, play: (v: T) => void) {
+  const prev = useRef(value);
+  const playRef = useRef(play);
+  playRef.current = play;
+  useEffect(() => {
+    if (Object.is(prev.current, value)) return;
+    prev.current = value;
+    playRef.current(value);
+  }, [value]);
+}
+
 function useRotaryDrag(stepDeg: number, onStart: () => void, onTurn: (steps: number) => void, disabled?: boolean) {
   const drag = useRef<{ cx: number; cy: number; start: number; last: number; total: number } | null>(null);
   const angle = (d: { cx: number; cy: number }, e: React.PointerEvent) => (Math.atan2(e.clientY - d.cy, e.clientX - d.cx) * 180) / Math.PI;
@@ -141,12 +157,14 @@ function CipherWheel({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: 
   // Dragging clockwise moves later letters under the outer ring's A.
   const drag = useRotaryDrag(step, () => { dragFrom.current = offset; }, (steps) => setOffset(dragFrom.current - steps), busy);
   const under = ABC[((offset % 26) + 26) % 26];
+  useOnChange(offset, () => fx.tick());
 
   const check = () => {
     if (busy) return;
     const proof: C.Proof = { kind: 'cipher', text };
     if (!C.verify(c, seedKey, proof)) {
       setNote(text.trim() ? 'Not that word. Check the key and try again.' : 'Type the word you decoded.');
+      if (text.trim()) fx.fail();
       return;
     }
     setNote('');
@@ -228,9 +246,8 @@ function SafeDial({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
   // Dragging clockwise brings lower numbers to the marker, as on a real safe.
   const drag = useRotaryDrag(step, () => { dragFrom.current = pos; }, (steps) => setPos(dragFrom.current - steps), busy);
 
-  useEffect(() => {
-    if (clicking && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate?.(25);
-  }, [clicking, value]);
+  // Every number ticks; the right one catches with a heavier click.
+  useOnChange(value, () => (clicking ? fx.detent() : fx.tick()));
 
   const setNumber = () => {
     if (busy) return;
@@ -238,12 +255,14 @@ function SafeDial({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
     if (next.length < combo.length) {
       setSet(next);
       setNote(`Number ${next.length} set. Turn to the next one.`);
+      fx.step();
       return;
     }
     const proof: C.Proof = { kind: 'dial', final: next };
     if (!C.verify(c, seedKey, proof)) {
       setSet([]);
       setNote('The handle won’t turn. The numbers reset; start again.');
+      fx.fail();
       return;
     }
     setSet(next);
@@ -332,6 +351,11 @@ function HoldButton({ sec, onDone, disabled }: { sec: number; onDone: (p: C.Proo
   const start = useRef<number | null>(null);
   const raf = useRef(0);
   const done = useRef(false);
+  const hum = useRef<(() => void) | null>(null);
+  const quiet = () => {
+    hum.current?.();
+    hum.current = null;
+  };
 
   const tick = () => {
     if (start.current === null) return;
@@ -341,6 +365,7 @@ function HoldButton({ sec, onDone, disabled }: { sec: number; onDone: (p: C.Proo
     if (frac >= 1 && !done.current) {
       done.current = true;
       start.current = null;
+      quiet();
       onDone({ kind: 'button', heldMs: Math.round(held) });
       return;
     }
@@ -349,15 +374,17 @@ function HoldButton({ sec, onDone, disabled }: { sec: number; onDone: (p: C.Proo
   const down = () => {
     if (disabled || done.current || start.current !== null) return;
     start.current = performance.now();
+    hum.current = fx.hold(sec);
     raf.current = requestAnimationFrame(tick);
   };
   const up = () => {
     if (done.current) return;
+    if (start.current !== null) quiet();
     start.current = null;
     cancelAnimationFrame(raf.current);
     setP(0);
   };
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(() => () => { cancelAnimationFrame(raf.current); quiet(); }, []);
 
   const R = 70;
   const L = 2 * Math.PI * R;
@@ -413,7 +440,7 @@ function Switches({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
             aria-checked={on}
             aria-label={`Switch ${i + 1}`}
             disabled={disabled || solved}
-            onClick={() => setPresses((p) => [...p, i])}
+            onClick={() => { fx.toggle(!on); setPresses((p) => [...p, i]); }}
             style={{ border: 0, background: 'none', padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}
           >
             <span aria-hidden style={{ width: 22, height: 22, borderRadius: 11, background: on ? 'var(--brass)' : '#3A463F', boxShadow: on ? '0 0 14px 4px rgba(227,184,97,.55)' : 'none', transition: 'all .2s' }} />
@@ -458,8 +485,14 @@ function Jigsaw({ c, seedKey, title, onDone, disabled }: { c: Challenge; seedKey
   }, [solved, swaps, onDone]);
 
   const tap = (slot: number) => {
-    if (sel === null) return setSel(slot);
-    if (sel !== slot) setSwaps((s) => [...s, [sel, slot]]);
+    if (sel === null) {
+      fx.pick();
+      return setSel(slot);
+    }
+    if (sel !== slot) {
+      fx.swap();
+      setSwaps((s) => [...s, [sel, slot]]);
+    }
     setSel(null);
   };
   const pos = (piece: number) => `${g > 1 ? ((piece % g) / (g - 1)) * 100 : 0}% ${g > 1 ? (Math.floor(piece / g) / (g - 1)) * 100 : 0}%`;
@@ -518,7 +551,7 @@ function Sequence({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
     setInput([]);
     const n = r + 2;
     for (let i = 0; i < n; i++) {
-      timers.current.push(window.setTimeout(() => setLit(seq[i]), 500 + i * 650));
+      timers.current.push(window.setTimeout(() => { setLit(seq[i]); fx.pad(seq[i], true); }, 500 + i * 650));
       timers.current.push(window.setTimeout(() => setLit(null), 500 + i * 650 + 420));
     }
     timers.current.push(window.setTimeout(() => setPhase('input'), 500 + n * 650));
@@ -527,10 +560,12 @@ function Sequence({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
   const tap = (pad: number) => {
     if (phase !== 'input') return;
     setLit(pad);
+    fx.pad(pad);
     timers.current.push(window.setTimeout(() => setLit(null), 180));
     const next = [...input, pad];
     if (seq[next.length - 1] !== pad) {
       setNote('Not quite. Watch again.');
+      fx.fail();
       timers.current.push(window.setTimeout(() => show(round), 600));
       return;
     }
@@ -542,6 +577,7 @@ function Sequence({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
       onDone({ kind: 'sequence', input: next });
     } else {
       setNote(`Round ${round + 1} done!`);
+      timers.current.push(window.setTimeout(() => fx.step(), 250));
       setRound(round + 1);
       timers.current.push(window.setTimeout(() => show(round + 1), 900));
     }
@@ -616,9 +652,11 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
     const path = C.marbleSlide(board, route.pos, dir);
     if (!path.length) {
       setNote('Blocked — try another way.');
+      fx.bump();
       return;
     }
     setNote('');
+    fx.roll(Math.max(300, path.length * msPerCell) / 1000);
     setSlide({ dir, path });
     setRoll(0);
   };
@@ -642,6 +680,7 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
         return;
       }
       const end = slide.path[slide.path.length - 1];
+      if (end !== board.goal) fx.bump(); // the solved chime comes from the stop instead
       const next = [...movesRef.current, slide.dir];
       setMoves(next);
       setSlide(null);
