@@ -72,6 +72,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const joinLimiter = opts.joinLimiter ?? new A.LoginLimiter(300);
   const lookupLimiter = opts.lookupLimiter ?? new A.LoginLimiter(100);
   const forgotLimiter = opts.forgotLimiter ?? new A.LoginLimiter(10);
+  const remoteLimiter = new A.LoginLimiter(20);
   // Caddy overwrites this header with its trusted client_ip before proxying.
   const clientIp = (c: Context) => c.req.header('x-cluehunt-client-ip') || 'local';
   const secure = (opts.publicUrl ?? '').startsWith('https://');
@@ -226,6 +227,37 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/auth/me', async (c) => {
     const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
     return o ? c.json({ organiser: o }) : c.json({ error: 'Not signed in.' }, 401);
+  });
+
+  app.post('/auth/remote', async (c) => {
+    await body(c);
+    const keys = [`remote:${clientIp(c)}`];
+    if (remoteLimiter.blocked(keys)) return c.json({ error: 'Too many sign-in requests. Wait 15 minutes and try again.' }, 429);
+    remoteLimiter.fail(keys);
+    return c.json(await A.createRemoteSignIn(db), 201);
+  });
+
+  app.get('/auth/remote/:id', async (c) => {
+    const pair = await A.remoteSignInInfo(db, c.req.param('id'));
+    return pair ? c.json({ displayCode: pair.display_code, approved: !!pair.approved_by }) : c.json({ error: 'This sign-in request has expired. Start again on the TV.' }, 404);
+  });
+
+  app.post('/auth/remote/:id/approve', async (c) => {
+    await body(c);
+    const organiser = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
+    if (!organiser) return c.json({ error: 'Sign in on your phone first.' }, 401);
+    const approved = await A.approveRemoteSignIn(db, c.req.param('id'), organiser.id);
+    return approved ? c.json({ ok: true }) : c.json({ error: 'This sign-in request has expired or was already approved.' }, 409);
+  });
+
+  app.post('/auth/remote/:id/claim', async (c) => {
+    const b = await body(c);
+    const result = await db.tx((q) => A.claimRemoteSignIn(q, c.req.param('id'), text(b.verifier, 100)));
+    if (result.status === 'approved') {
+      setCookie(c, A.SESSION_COOKIE, result.token!, { httpOnly: true, secure, sameSite: 'Lax', path: '/api', maxAge: A.SESSION_DAYS * 86_400 });
+      return c.json({ status: 'approved' });
+    }
+    return c.json({ status: result.status });
   });
 
   app.get('/auth/password-policy', async (c) => c.json({ minLength: await A.passwordMinimum(db), maxLength: 200 }));

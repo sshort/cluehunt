@@ -179,6 +179,20 @@ alter table games add column live_epoch integer not null default 0;
 alter table games add column demo boolean not null default false;
 `,
   },
+  {
+    id: '007_remote_sign_in',
+    sql: `
+create table remote_sign_ins (
+  id text primary key,
+  verifier_hash text not null,
+  display_code text not null,
+  approved_by text references organisers(id) on delete cascade,
+  expires_at timestamptz not null,
+  consumed_at timestamptz
+);
+create index remote_sign_ins_expiry on remote_sign_ins (expires_at);
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

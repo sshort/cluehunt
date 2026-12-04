@@ -11,6 +11,7 @@ import { JoinQrActions } from '../components/JoinQr';
 import { joinUrl, Qr } from '../components/Qr';
 import { buildPath, cleanSlugInput, gmPath, joinPath } from '../shared/slug';
 import { api, ApiFailure, type ExampleHunt, type Organiser, type ServerGame } from '../shared/api';
+import { RemoteSignInTv } from '../auth/RemoteSignIn';
 import { changeServerSlug, deleteGame, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
 import type { ChallengeKind, Features } from '../shared/types';
@@ -278,7 +279,7 @@ export function useOrganiser() {
  */
 export function GamesHome({ app }: { app: 'build' | 'gm' }) {
   const { games: local } = useGames();
-  const { who, setWho } = useOrganiser();
+  const { who, setWho, check } = useOrganiser();
   const nav = useNavigate();
   const [mine, setMine] = useState<ServerGame[] | null>(null);
   const [email, setEmail] = useState('');
@@ -335,6 +336,7 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
               <button className="btn" disabled={!email.trim() || !password || busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
             </form>
             <Link to="/account/forgot" className="small">Forgot your password?</Link>
+            <RemoteSignInTv onSignedIn={() => void check()} />
           </section>
         ) : (
           <section className="card flush r16">

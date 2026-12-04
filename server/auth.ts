@@ -72,6 +72,32 @@ export async function addOrganiser(q: Queryable, email: string, name: string, pa
 
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
+export async function createRemoteSignIn(q: Queryable) {
+  const id = randomBytes(18).toString('base64url');
+  const verifier = randomBytes(32).toString('base64url');
+  const displayCode = String(randomBytes(4).readUInt32BE() % 1_000_000).padStart(6, '0');
+  await q.query('delete from remote_sign_ins where expires_at < now()');
+  await q.query("insert into remote_sign_ins (id, verifier_hash, display_code, expires_at) values ($1, $2, $3, now() + interval '5 minutes')", [id, tokenHash(verifier), displayCode]);
+  return { id, verifier, displayCode, expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() };
+}
+
+export async function remoteSignInInfo(q: Queryable, id: string) {
+  return (await q.query<{ display_code: string; approved_by: string | null }>('select display_code, approved_by from remote_sign_ins where id = $1 and expires_at > now() and consumed_at is null', [id])).rows[0] ?? null;
+}
+
+export async function approveRemoteSignIn(q: Queryable, id: string, organiserId: string): Promise<boolean> {
+  const rows = (await q.query('update remote_sign_ins set approved_by = $2 where id = $1 and approved_by is null and consumed_at is null and expires_at > now() returning id', [id, organiserId])).rows;
+  return rows.length === 1;
+}
+
+export async function claimRemoteSignIn(q: Queryable, id: string, verifier: string): Promise<{ status: 'pending' | 'expired' | 'approved'; token?: string }> {
+  const row = (await q.query<{ approved_by: string | null }>('select approved_by from remote_sign_ins where id = $1 and verifier_hash = $2 and expires_at > now() and consumed_at is null for update', [id, tokenHash(verifier)])).rows[0];
+  if (!row) return { status: 'expired' };
+  if (!row.approved_by) return { status: 'pending' };
+  await q.query('update remote_sign_ins set consumed_at = now() where id = $1', [id]);
+  return { status: 'approved', token: await startSession(q, row.approved_by) };
+}
+
 export async function startSession(q: Queryable, organiserId: string): Promise<string> {
   const token = randomBytes(32).toString('base64url');
   await q.query(`insert into sessions (token_hash, organiser_id, expires_at) values ($1, $2, now() + interval '${SESSION_DAYS} days')`, [tokenHash(token), organiserId]);
