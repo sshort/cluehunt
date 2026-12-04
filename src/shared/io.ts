@@ -235,6 +235,7 @@ function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): C
       ? { target: c.target.slice(0, 5).map((v) => Math.min(DIAL_NUMBERS - 1, Math.max(0, Math.round(num(v, 0))))) }
       : {}),
     ...(typeof c.clicks === 'boolean' ? { clicks: c.clicks } : {}),
+    ...(c.beats !== undefined ? { beats: Math.min(7, Math.max(4, Math.round(num(c.beats, 5)))) } : {}),
     // Christmas set
     ...(c.pulls !== undefined ? { pulls: Math.min(5, Math.max(2, Math.round(num(c.pulls, 3)))) } : {}),
     ...(['slow', 'medium', 'fast'].includes(c.speed) ? { speed: c.speed } : {}),

@@ -45,7 +45,7 @@ export interface StopGps {
 // What the stop's QR / NFC link opens: a puzzle that must be solved before the
 // stop counts as found. Puzzles are generated from the stop code.
 export type ChallengeKind =
-  | 'button' | 'switches' | 'jigsaw' | 'sequence' | 'marble' | 'cipher' | 'dial'
+  | 'button' | 'switches' | 'jigsaw' | 'sequence' | 'marble' | 'cipher' | 'dial' | 'rhythm' | 'scratch'
   // Christmas set
   | 'cracker' | 'lights' | 'sleigh' | 'chimes' | 'wrapping';
 
@@ -72,6 +72,7 @@ export interface Challenge {
   tumblers?: number; // dial: how many numbers in the combination, 2–5
   target?: number[]; // dial: the combination, each 0–39 (blank = picked from the stop code)
   clicks?: boolean; // dial: the dial clicks on the right number; default on
+  beats?: number; // rhythm: number of knocks, 4–7
   pulls?: number; // cracker: pulls in a row, 2–5 (default 3)
   speed?: CrackerSpeed; // cracker: how fast the tension needle swings (default medium)
   bulbs?: number; // lights: bulbs on the string, 6–14 (default 8)

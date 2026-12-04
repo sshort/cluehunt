@@ -14,6 +14,8 @@ export const CHALLENGE_KINDS: { kind: ChallengeKind; name: string; blurb: string
   { kind: 'marble', name: 'Marble run', blurb: 'Tilt the phone or use the arrows to roll a marble through the maze' },
   { kind: 'cipher', name: 'Cipher wheel', blurb: 'Turn a letter wheel to decode a secret word, then type it' },
   { kind: 'dial', name: 'Safe dial', blurb: 'Turn a safe dial and set each number of the combination' },
+  { kind: 'rhythm', name: 'Rhythm knock', blurb: 'Listen to a knock pattern, then tap it back' },
+  { kind: 'scratch', name: 'Scratch card', blurb: 'Rub away the covering to reveal and enter a hidden code' },
   // Christmas set
   { kind: 'cracker', name: 'Cracker Snap', blurb: 'Pull the cracker while the swinging needle is in the gold band, one pull at a time' },
   { kind: 'lights', name: 'Fairy Light Untangler', blurb: 'Drag the bulbs until none of the wires cross' },
@@ -45,6 +47,10 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
       return { kind, title: 'Cipher wheel', prompt: 'Turn the wheel until the key lines up, read off each letter, then type the hidden word.', showKey: true };
     case 'dial':
       return { kind, title: 'Safe dial', prompt: 'Turn the dial slowly. When it clicks, set that number. Find every number to open the safe.', tumblers: 3, clicks: true };
+    case 'rhythm':
+      return { kind, title: 'Rhythm knock', prompt: 'Listen to the knock, then tap the same rhythm back.', beats: 5 };
+    case 'scratch':
+      return { kind, title: 'Scratch card', prompt: 'Rub or tap the frosted card to reveal the four-digit code, then enter it.' };
     case 'cracker':
       return { kind, title: 'Cracker Snap', prompt: 'Tap PULL! while the needle is in the gold band. A miss retries the current pull.', pulls: 3, speed: 'medium' };
     case 'lights':
@@ -56,6 +62,41 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
     case 'wrapping':
       return { kind, title: 'Wrap the present', prompt: 'Tap the flaps to fold them. Match the picture of the finished parcel: a flap folded later lies on top.', flaps: 4, pattern: 'candy' };
   }
+}
+
+/* ---------- rhythm knock and scratch card ---------- */
+
+export function rhythmBeats(c: Challenge): number {
+  return Math.min(7, Math.max(4, Math.round(c.beats ?? 5)));
+}
+
+/** Milliseconds between knocks; short and long gaps form a repeatable pattern. */
+export function rhythmPattern(c: Challenge, key: string): number[] {
+  const r = rng(`rh:${key}:${rhythmBeats(c)}`);
+  const gaps = Array.from({ length: rhythmBeats(c) - 1 }, () => (r() < 0.5 ? 360 : 700));
+  if (gaps.every((v) => v === gaps[0])) gaps[gaps.length - 1] = gaps[0] === 360 ? 700 : 360;
+  return gaps;
+}
+
+export function rhythmValid(c: Challenge, key: string, intervals: unknown): boolean {
+  const pattern = rhythmPattern(c, key);
+  return Array.isArray(intervals) && intervals.length === pattern.length && intervals.every((v, i) =>
+    Number.isInteger(v) && v >= 100 && v <= 2000 && Math.abs(v - pattern[i]) <= 180);
+}
+
+export const SCRATCH_SIDE = 7;
+export const SCRATCH_CELLS = SCRATCH_SIDE ** 2;
+export const SCRATCH_REQUIRED = 30;
+
+export function scratchCode(key: string): string {
+  const r = rng(`sc:${key}`);
+  return Array.from({ length: 4 }, () => Math.floor(r() * 10)).join('');
+}
+
+export function scratchValid(key: string, cells: unknown, code: unknown): boolean {
+  return Array.isArray(cells) && cells.length >= SCRATCH_REQUIRED && cells.length <= SCRATCH_CELLS &&
+    cells.every((v) => Number.isInteger(v) && v >= 0 && v < SCRATCH_CELLS) &&
+    new Set(cells).size === cells.length && typeof code === 'string' && code === scratchCode(key);
 }
 
 /* ---------- deterministic randomness from the stop code ---------- */
@@ -312,6 +353,8 @@ export type Proof =
   | { kind: 'marble'; moves: MarbleDir[] }
   | { kind: 'cipher'; text: string }
   | { kind: 'dial'; final: number[] }
+  | { kind: 'rhythm'; intervals: number[] }
+  | { kind: 'scratch'; cells: number[]; code: string }
   | { kind: 'cracker'; taps: number[] } // ms into each pull when PULL! was tapped
   | { kind: 'lights'; points: [number, number][]; variant?: number } // bulb positions and layout number
   | { kind: 'sleigh'; path: number[]; variant?: number } // cells flown over and layout number
@@ -355,6 +398,10 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       const combo = dialCombo(c, key);
       return Array.isArray(proof.final) && proof.final.length === combo.length && proof.final.every((v, i) => v === combo[i]);
     }
+    case 'rhythm':
+      return rhythmValid(c, key, proof.intervals);
+    case 'scratch':
+      return scratchValid(key, proof.cells, proof.code);
     case 'cracker': {
       const plan = X.crackerPlan(c, key);
       return Array.isArray(proof.taps) && proof.taps.length === plan.length && plan.every((p, i) => X.crackerHit(p, proof.taps[i]));
@@ -407,6 +454,10 @@ export function solve(c: Challenge, key: string): Proof {
       return { kind: 'cipher', text: cipherWord(c, key) };
     case 'dial':
       return { kind: 'dial', final: dialCombo(c, key) };
+    case 'rhythm':
+      return { kind: 'rhythm', intervals: rhythmPattern(c, key) };
+    case 'scratch':
+      return { kind: 'scratch', cells: Array.from({ length: SCRATCH_REQUIRED }, (_, i) => i), code: scratchCode(key) };
     case 'cracker':
       return { kind: 'cracker', taps: X.crackerSolution(X.crackerPlan(c, key)) };
     case 'lights':

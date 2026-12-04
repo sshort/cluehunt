@@ -28,7 +28,7 @@ tabletop game can be printed from this device even earlier, as the bundled examp
 
 ### Completion pass (from 2026-12-03)
 
-Mini-games are paused (Marble run review and the rest of the first wave come later). The
+The first-wave mini-games are built; hardware and location experiments remain later work. The
 focus is finishing the four apps people actually use. Done items are ticked; the rest is the
 working order.
 
@@ -838,7 +838,7 @@ Goal: add more ways to solve a stop's link puzzle, using the same `Challenge` mo
 deterministic generation from the stop code, and server-side proof checking. Phase 9 does
 not change how stops unlock; it adds puzzle kinds the Builder can choose.
 
-### Status (2026-12-03): Cipher wheel and Safe dial built
+### Status (2026-12-04): first-wave games built
 
 Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/ChallengeFields.tsx`,
 `io.ts`; tests in `engine.test.ts`):
@@ -863,6 +863,12 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   new kind.
 - Checked in Chromium: both solve through the playground, a wrong word and a wrong
   combination are refused, and there are no console errors.
+- **Rhythm knock.** A stop-code pattern of four to seven knocks uses short and long gaps.
+  Players listen and watch the door flash, then tap the pattern back. The server checks
+  the intervals with 180 ms tolerance. Sound is optional; the visual flash remains.
+- **Scratch card.** Players rub or tap patches off a frosted card to reveal a four-digit
+  code. The proof contains at least 30 distinct cleared patches and the code; the server
+  regenerates the code from the stop code. Each patch is also keyboard accessible.
 
 ### Christmas set (2026-12-04): five seasonal mini-games built
 
@@ -1095,17 +1101,16 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
 
 ### New Mini Games
 
-Status: **Marble run (needs review), Cipher wheel (Caesar) and Safe dial built; other first-wave ideas
-planned** (see Phase 9). Marble run is the first sensor-wave puzzle and is playable now, with
-tilt where available and arrow/keyboard fallbacks. Rhythm knock and Scratch card remain planned. The
-remaining ideas below stay backlog until those are live and tested on real phones.
+Status: **First wave built** (see Phase 9). Marble run uses tilt where available and
+arrow/keyboard fallbacks. Rhythm knock and Scratch card are playable. The hardware and
+location ideas below remain backlog pending real-phone testing and proof design.
 
 | Game | First wave? | Why / why later |
 |---|---|---|
 | Cipher wheel (Caesar / Pigpen) | Yes | Pure logic, tabletop-friendly, no permissions |
 | Safe / Cryptex dial | Yes | Reuses the finale idea; touch and drag only |
-| Audio Morse / Rhythm knock | Yes | One button; no camera or sensor permission |
-| Shake / Rub to Reveal (scratch) | Yes, scratch part | Touch only; shake part needs motion permission |
+| Audio Morse / Rhythm knock | **Built: rhythm** | One button; no camera or sensor permission |
+| Shake / Rub to Reveal (scratch) | **Built: scratch** | Touch and keyboard; shake part needs motion permission |
 | Marble run (tilt, touch fallback) | **Built** | Steerable grid puzzle; tilt where available, arrows and keyboard always work |
 | Compass Bearing Lock | Later | Device orientation needs permission and real-device testing |
 | Spirit Level / Steady Hand | Later | Accelerometer drift and accessibility need work |

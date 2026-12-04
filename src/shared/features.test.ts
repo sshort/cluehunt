@@ -52,7 +52,7 @@ describe('features', () => {
   });
 
   it('without a cryptex, the last stop is an ordinary stop and finishes the hunt', () => {
-    const hunt = effectiveHunt({ ...seedHunt(0), phases: [], features: off({ cryptex: false, answers: false, challenges: { button: false, switches: false, jigsaw: false, sequence: false, marble: false, cipher: false, dial: false, cracker: false, lights: false, sleigh: false, chimes: false, wrapping: false } }) });
+    const hunt = effectiveHunt({ ...seedHunt(0), phases: [], features: off({ cryptex: false, answers: false, challenges: { button: false, switches: false, jigsaw: false, sequence: false, marble: false, cipher: false, dial: false, rhythm: false, scratch: false, cracker: false, lights: false, sleigh: false, chimes: false, wrapping: false } }) });
     expect(E.finaleIndex(hunt)).toBe(-1);
     expect(E.stopLabel(hunt, hunt.stops.length - 1)).toBe(String(hunt.stops.length));
     const g = play(hunt);
