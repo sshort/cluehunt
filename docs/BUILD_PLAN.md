@@ -893,6 +893,22 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Countdown warnings (2026-12-04)
+
+From the to-do list: manual and automatic countdown warnings at 15 and 5 minutes.
+- **Builder → Settings → Hunt length (minutes)** (`hunt.timeLimitMin`; blank means no limit,
+  and it's kept in hunt files). It counts from each wave's start, so a second run gets its own
+  clock.
+- **Automatic, on the phones:** `E.timeLeftMs` and `E.countdownStage`. In the last 15 minutes a
+  banner counts down ("12 MIN LEFT"); at 15 and 5 minutes and at time up, a "Time check" alert
+  appears with a sound and vibration, once per team and run (`localStorage`). Each phone does
+  this itself, so it needs no Games Master action and works offline. Time up doesn't stop play:
+  the Games Master ends the hunt.
+- **Manual, on the console:** **15-minute warning** and **5-minute warning** buttons in the
+  Announcement panel send to every phone, with or without a limit set. With a limit, the header
+  shows the time left for the latest wave, or "time's up".
+- Pausing doesn't stop the clock; send the warnings by hand after a long pause.
+
 ### QR scanning off the main thread (2026-12-04)
 
 On iPhones (no native BarcodeDetector), jsQR decoded every frame on the page's main thread,

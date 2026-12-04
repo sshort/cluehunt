@@ -845,7 +845,15 @@ function SettingsSection() {
           {txt('Hunt window starts', hunt.windowStart, (h, s) => { h.windowStart = s; }, '0 1 160px')}
           {txt('Hunt window ends', hunt.windowEnd, (h, s) => { h.windowEnd = s; }, '0 1 160px')}
           {txt('Hide top three after', hunt.hideTopAfter, (h, s) => { h.hideTopAfter = s; }, '0 1 160px')}
+          <Field label="Hunt length (minutes)" flex="0 1 180px">
+            <input className="fld sm" type="number" min={0} max={1440} placeholder="No limit" value={hunt.timeLimitMin ?? ''} onChange={(e) => set((h) => {
+              const m = Math.round(Math.min(Math.max(+e.target.value || 0, 0), 1440));
+              if (m) h.timeLimitMin = m;
+              else delete h.timeLimitMin;
+            })} />
+          </Field>
         </div>
+        <span className="small muted">Hunt length counts from each wave’s start. Phones warn at 15 and 5 minutes left, and say when time’s up. Leave it blank for no limit; the Games Master can still send the warnings by hand.</span>
         {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; })}
         {featuresOf(hunt).starterKey && <StarterCard hunt={hunt} />}
       </section>

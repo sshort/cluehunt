@@ -156,6 +156,10 @@ export function GamesMaster() {
         <span style={{ fontSize: 14, color: '#C9D0CB' }}>
           {hunt.title}
           {latest ? ` · Wave ${latest[0]} started ${E.fmtClock(latest[1])} · ${Math.round((now - firstStart) / 60000)} min elapsed` : ' · not started'}
+          {latest && hunt.timeLimitMin && !session.ended ? <b style={{ color: latest[1] + hunt.timeLimitMin * 60000 - now <= 15 * 60000 ? '#F4C7B8' : '#fff', fontWeight: 600 }}>{(() => {
+            const left = latest[1] + hunt.timeLimitMin * 60000 - now;
+            return left > 0 ? ` · ${Math.ceil(left / 60000)} min left` : ' · time’s up';
+          })()}</b> : null}
         </span>
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
           <InstallButton className="ghost dark" />
@@ -338,6 +342,12 @@ export function GamesMaster() {
             <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Announcement</h2>
               <QuickPicks messages={quick.filter((m) => m.for === 'all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
+              <div className="row wrap" style={{ gap: 6 }}>
+                {[15, 5].map((m) => (
+                  <button key={m} className="mini" onClick={() => { if (confirm(`Send the ${m}-minute warning to every phone now?`)) { gm.announce(WARNING_TEXT[m]); setSent(`${m}-minute warning sent to every phone`); } }}>{m}-minute warning</button>
+                ))}
+                {hunt.timeLimitMin ? <span className="small muted" style={{ alignSelf: 'center' }}>Phones also warn by themselves ({hunt.timeLimitMin} min hunt).</span> : null}
+              </div>
               <label className="lbl small">Send to every phone
                 <textarea className="fld" rows={2} value={text} placeholder="Pick a message above or write your own" onChange={(e) => { setText(e.target.value); setSent(''); }} style={{ fontWeight: 400, fontSize: 14 }} />
               </label>
@@ -413,3 +423,9 @@ function DigitsPanel({ hunt, rows, colorFor }: { hunt: Hunt; rows: E.TeamState[]
     </section>
   );
 }
+
+/** The Games Master's countdown warnings, sent as announcements. */
+const WARNING_TEXT: Record<number, string> = {
+  15: '15 minutes left! Keep going, and keep an eye on the clock.',
+  5: '5 minutes left! Finish this stop and get ready to head back.',
+};

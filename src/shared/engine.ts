@@ -262,6 +262,23 @@ export function elapsedMs(st: TeamState, now: number): number {
   return (st.finishedAt ?? now) - st.startedAt;
 }
 
+/** The countdown warnings phones give, in minutes left. */
+export const COUNTDOWN_WARNINGS = [15, 5] as const;
+
+/** Time left for a team under the hunt's time limit, or null with no limit (or not playing). */
+export function timeLeftMs(hunt: Hunt, st: TeamState, now: number): number | null {
+  if (!hunt.timeLimitMin || !st.startedAt || st.finished) return null;
+  return st.startedAt + hunt.timeLimitMin * MIN - now;
+}
+
+/** Which warning is due: 'up' at zero, else the smallest threshold reached (15, then 5), else null. */
+export function countdownStage(leftMs: number | null): 15 | 5 | 'up' | null {
+  if (leftMs === null) return null;
+  if (leftMs <= 0) return 'up';
+  const passed = COUNTDOWN_WARNINGS.filter((m) => leftMs <= m * MIN);
+  return passed.length ? passed[passed.length - 1] : null;
+}
+
 export function isFlagged(hunt: Hunt, st: TeamState, now: number): boolean {
   return st.started && !st.finished && (st.helpAt !== null || minutesAtStop(st, now) >= hunt.scoring.flagAfterMin);
 }
