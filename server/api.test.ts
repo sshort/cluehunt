@@ -143,6 +143,28 @@ describe('public lookups', () => {
 });
 
 describe('organiser sign-in', () => {
+  it('pairs a TV through an authenticated phone, once, before expiry', async () => {
+    const started = await call('POST', '/auth/remote', { body: {} });
+    expect(started.status).toBe(201);
+    const { id, verifier, displayCode } = started.json;
+    expect(displayCode).toMatch(/^\d{6}$/);
+    expect((await call('GET', `/auth/remote/${id}`)).json.displayCode).toBe(displayCode);
+    expect((await call('POST', `/auth/remote/${id}/approve`, { body: {} })).status).toBe(401);
+    expect((await call('POST', `/auth/remote/${id}/claim`, { body: { verifier: 'wrong' } })).json.status).toBe('expired');
+    expect((await call('POST', `/auth/remote/${id}/claim`, { body: { verifier } })).json.status).toBe('pending');
+    const phone = await login('owner@example.com');
+    expect((await call('POST', `/auth/remote/${id}/approve`, { body: {}, cookie: phone })).status).toBe(200);
+    expect((await call('POST', `/auth/remote/${id}/approve`, { body: {}, cookie: phone })).status).toBe(409);
+    const claimed = await call('POST', `/auth/remote/${id}/claim`, { body: { verifier } });
+    expect(claimed.json.status).toBe('approved');
+    expect(claimed.setCookie).toMatch(/HttpOnly; Secure; SameSite=Lax/);
+    expect((await call('GET', '/auth/me', { cookie: claimed.setCookie.split(';')[0] })).json.organiser.email).toBe('owner@example.com');
+    expect((await call('POST', `/auth/remote/${id}/claim`, { body: { verifier } })).json.status).toBe('expired');
+    const second = (await call('POST', '/auth/remote', { body: {} })).json;
+    await db.query("update remote_sign_ins set expires_at = now() - interval '1 second' where id = $1", [second.id]);
+    expect((await call('POST', `/auth/remote/${second.id}/approve`, { body: {}, cookie: phone })).status).toBe(409);
+    expect((await call('POST', `/auth/remote/${second.id}/claim`, { body: { verifier: second.verifier } })).json.status).toBe('expired');
+  });
   it('sets an HttpOnly, Secure session cookie scoped to /api', async () => {
     const r = await call('POST', '/auth/login', { body: { email: 'OWNER@example.com', password: PW } });
     expect(r.status).toBe(200);
