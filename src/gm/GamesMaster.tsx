@@ -116,7 +116,6 @@ export function GamesMaster() {
       </header>
       <nav aria-label="Game day" className="row wrap small" style={{ gap: '6px 14px', padding: '8px 24px', background: 'var(--ink)', borderTop: '1px solid #33403A', color: '#C9D0CB' }}>
         <b style={{ fontWeight: 600, color: '#fff' }}>Before</b>
-        <Link to={O.build()} style={{ color: 'inherit' }}>Edit the hunt</Link>
         <Link to={O.build('teams')} style={{ color: 'inherit' }}>Teams &amp; codes</Link>
         <Link to={O.build('setup')} style={{ color: 'inherit' }}>Setup plan &amp; kit</Link>
         <Link to="/setup/walk" style={{ color: 'inherit' }}>Setup walk</Link>

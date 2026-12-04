@@ -70,7 +70,7 @@ working order.
   (`seed-sample`, *New game → Sedgeford example*) has no teams or progress; `seed-sample
   --demo` keeps the made-up ones for demos and tests. The console dropped *Simulate sample
   teams* (simulated teams to come back later as a deliberate feature) and gained a
-  **Before / After** strip: edit, teams & codes, setup plan & kit, setup walk, rehearsal, test
+  **Before / After** strip (no hunt editing: the Builder is its own app): teams & codes, setup plan & kit, setup walk, rehearsal, test
   mode, pack-up list, clear live teams & progress, switch game; and a *Not published yet*
   warning.
 - [ ] Simulated teams for a rehearsal or demo, kept out of live play.
