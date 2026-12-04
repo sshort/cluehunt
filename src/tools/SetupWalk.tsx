@@ -40,7 +40,7 @@ export function SetupWalk() {
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
-  if (!item) return <Phone><div className="phone-body">No items on this route. <Link to={O.build('setup')}>Back</Link></div></Phone>;
+  if (!item) return <Phone><div className="phone-body">No items on this route. <Link to={O.gm('setup')}>Back</Link></div></Phone>;
 
   const stop = hunt.stops.find((s) => s.id === item.stopId);
   const scannable = !!stop && E.normalizeCode(item.code) === E.normalizeCode(stop.code);

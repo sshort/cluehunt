@@ -5,7 +5,7 @@
 //   organiser add <email> [name…]          bootstrap an organiser and email a one-use password setup link
 //   seed-sample [owner-email] [--demo]     load the Sedgeford example hunt as game "sedgeford" (skipped if it exists);
 //                                          --demo adds made-up teams and progress and marks it a demo game
-//   grant <slug> <email> <owner|editor|gm|crew>
+//   grant <slug> <email> <owner|editor|gm|setup>   (setup is stored as "crew")
 import { randomBytes } from 'node:crypto';
 import { sampleHuntDB, seedDB } from '../src/shared/seed';
 import { SAMPLE_SLUG } from '../src/shared/slug';
@@ -19,7 +19,7 @@ const USAGE = `usage:
   migrate
   organiser add <email> [name]
   seed-sample [owner-email] [--demo]
-  grant <slug> <email> <${ROLES.join('|')}>`;
+  grant <slug> <email> <owner|editor|gm|setup>`;
 
 export async function run(db: Db, args: string[], log: (m: string) => void = console.log): Promise<void> {
   const [cmd, sub, ...rest] = args;
@@ -49,6 +49,8 @@ export async function run(db: Db, args: string[], log: (m: string) => void = con
       return made;
     });
     log(`loaded the Sedgeford example hunt${demo ? ' with made-up teams, as demo game' : ' as'} /g/${g.slug}${owner ? ` (owner ${email})` : ''}`);
+  } else if (cmd === 'grant' && rest[1] === 'setup') {
+    return run(db, ['grant', sub, rest[0], 'crew'], log); // the setup role is stored as "crew"
   } else if (cmd === 'grant' && sub && rest[0] && ROLES.includes(rest[1] as Role)) {
     await db.tx(async (q) => {
       const game = (await q.query<{ id: string; slug: string; title: string }>('select id, slug, title from games where slug = $1', [sub])).rows[0];

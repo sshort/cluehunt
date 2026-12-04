@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import * as E from '../shared/engine';
 import type { QuickMessage } from '../shared/types';
-import { useOrgLinks } from '../play/GameRoutes';
 
 /** Ready-made messages as buttons. Picking one fills the text box, where it can still be edited. */
 export function QuickPicks({ messages, ctx, onPick }: { messages: QuickMessage[]; ctx: { team?: string; stop?: string }; onPick: (text: string) => void }) {
-  const O = useOrgLinks();
   if (messages.length === 0) {
-    return <span className="small muted">No ready-made messages yet. Add them in <Link to={O.build('messages')}>Builder → Messages</Link>.</span>;
+    return <span className="small muted">No ready-made messages yet. They’re written in the Builder, under Messages.</span>;
   }
   return (
     <div className="row wrap" style={{ gap: 6 }} role="group" aria-label="Ready-made messages">

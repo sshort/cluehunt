@@ -47,17 +47,15 @@ export function Home() {
             </p>
           ) : (
             <p className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-              Build a hunt, print its codes and run it on the day. Organiser accounts are set up by the site administrator.
+              Build a hunt, then set it up, run it and pack it up on the day. Both ask you to sign in; organiser accounts are set up by the site administrator.
             </p>
           )}
-          {!signedIn && <Link to="/build/games" className="btn big">Sign in</Link>}
           <nav className="col" aria-label="Organiser tools" style={{ gap: 0 }}>
             <ToolLink to="/build" name="Builder" note="Write and publish the hunt" />
-            <ToolLink to="/gm" name="Games Master" note="Run it live on the day" />
-            <ToolLink to="/setup/walk" name="Crew setup" note="Place and check each item at the venue" />
+            <ToolLink to="/gm" name="Games Master" note="Set up, run and pack up on the day" />
             {signedIn && <ToolLink to="/account/security" name="Account" note="Change your password" />}
           </nav>
-          {who === 'offline' && <span className="small muted">Can’t reach the hunt server. Games on this device still open.</span>}
+          {who === 'offline' && <span className="small muted">Can’t reach the hunt server right now.</span>}
         </section>
       </div>
     </div>

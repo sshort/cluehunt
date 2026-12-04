@@ -31,17 +31,19 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/play/join` | "Which hunt?": a game link (typed or scanned) or a team code / starter key sends the guest to that game's join page |
 | `/play`, `/play/:screen` | The game this phone last joined, else "Which hunt?" |
 | `/t/:code` | Links printed before game URLs: redirects to the game with that code (the last joined, the only one on this phone, else the server's lookup) |
-| `/build/:slug`, `/build/:slug/:section` | Builder for that game (opens it on this device, loading it from the hunt server if needed): game switcher and **New game** (blank, copy or sample; on the hunt server or only this device); stops editor + Features (which triggers, including Photo stops, mini-games and mechanics this game uses), Mini-games (try every link puzzle and save settings to a stop), Phases (time-based activation), Hints & scoring, Teams, Messages (the Games Master's ready-made messages), Venue map (upload the site plan picture), Settings, Games (`Builder`) |
-| `/build/:slug/playtest` | Tabletop playtest (`Playtest`) |
-| `/build/:slug/setup`, `/build/:slug/walk` | Setup plan (`SetupPlan`), GPS route walk (`RouteWalk`) |
-| `/build/games` | Every game on this device and, signed in, on the hunt server |
-| `/build`, `/gm`, and older links such as `/build/teams` | Redirect to the device's open game. Builder page names can't be game slugs |
-| Roles on a server game | Owner and editor: the whole Builder. Games Master: Builder read-only, plus the console. **Crew**: Setup plan, Route walk, Setup walk and Rehearsal only. A sample this device made by itself never stands in for a server game: signed out, `/build/<slug>` and `/gm/<slug>` ask you to sign in, and its practice copy opens only when you choose it. Organiser headers say which copy is open (**Hunt server** or **This device only**) |
-| Games | Every game lives on the hunt server. `/gm` and `/build` open on **Your games** (sign in): **Run** (on `/gm`) opens the Games Master console, **Edit** (on `/build`) the Builder, **+ New game** creates one on the server (blank, or the Sedgeford example hunt without any teams). Phones only ever play the server's game, so everything a player does reaches the console. The console's **Before / After** strip links setup plan & kit, setup walk, rehearsal, test mode, pack-up list and **Clear live teams & progress** (owner) |
-| `/gm/:slug` | Games Master live console: per-team messages and announcements, either ready-made (with `{team}` / `{stop}` filled in) or typed (`GamesMaster`) |
-| `/gm/:slug/dry-run` | Test mode + dry-run report (`DryRun`). Testers join on their phones with a test team's code (`TEST-A-…`) and play in the test session, apart from live play |
-| `/test/rehearsal` | Tech rehearsal checklist, phone (`Rehearsal`), for the device's open game |
-| `/setup/walk` | Setup walkthrough, phone (`SetupWalk`) |
+| `/` | Landing page: **Play** (continue or join) and **Organise** (Builder, Games Master, Account) |
+| `/build` | Builder: **Your games** you can edit on the hunt server (sign in), and **+ New game** (blank, a copy, or the Sedgeford example hunt without any teams) |
+| `/build/:slug`, `/build/:slug/:section` | Writing the hunt (`Builder`): Stops, Features, Mini-games, Phases, Hints & scoring, Teams (codes to print), Messages (the Games Master's ready-made messages), Venue map (site plan and pins), Settings, Games. Owners and editors only |
+| `/build/:slug/playtest`, `/build/:slug/walk` | Tabletop playtest (`Playtest`); GPS route walk to set stop locations (`RouteWalk`) |
+| `/gm` | Games Master: **Your games** on the hunt server (sign in), **Run** or, for the setup role, **Set up** |
+| `/gm/:slug` | **Console**: live teams, joins and players' messages (**From the phones**, with Reply), waves, pause, end and reveal, per-team messages and announcements (`GamesMaster`) |
+| `/gm/:slug/setup`, `/gm/:slug/setup/walk` | **Setup**: what goes where, placement status, GPS confirmation, kit list, printable placement and tag sheets (`SetupPlan`); the phone walkthrough per route (`SetupWalk`) |
+| `/gm/:slug/rehearsal` | **Rehearsal**: tech rehearsal checklist on a phone (`Rehearsal`) |
+| `/gm/:slug/test` | **Test mode** and dry-run report (`DryRun`). Testers join with a test team's code (`TEST-A-…`) and play apart from live play |
+| `/gm/:slug/pack-up` | **Pack up**: tick off each item as it's collected, route by route; download the pack-up list; **Clear live teams & progress** (owner) (`PackUp`) |
+| Roles on a server game | Owner and editor: Builder and Games Master. Games Master: the Games Master app. **Setup** (stored as `crew`): the Games Master's Setup and Pack up tabs only, including the kit list |
+| Older links | `/setup/walk` and `/test/rehearsal` open that page for the device's last server game; `/build/:slug/setup` and `/gm/:slug/dry-run` redirect to their new pages; `/build/teams` and similar go to the game list. Page names can't be game slugs |
+| Games | Every game lives on the hunt server, and phones only ever play the server's game, so everything a player does reaches the console |
 
 ## Run it
 
@@ -91,7 +93,7 @@ npm run cli -- seed-sample you@example.com                 # the Sedgeford examp
 npm run dev:api                                            # :3000; `npm run dev` proxies /api to it
 ```
 
-Organisers sign in under **Builder → Games**. That page links to **Forgot your password?**; the reset email contains a one-use link valid for 30 minutes. Signed-in organisers use **Account security** to change their password, which signs out other devices. The first organiser is the site administrator and can change the password minimum there (15 characters by default, 4–128 configurable for tests). Existing passwords keep working until changed. Players do not create passwords: they join with the game link and their team code or starter key, then that phone keeps a revocable player token. **Coming back:** the phone remembers the player, so reopening the hunt link shows *Welcome back* and **Continue the hunt** (joining again is behind *Join as someone else*). On a new phone or browser (cleared data, or a tag that opened in a different browser), *Carry on with your code* takes the team code, or the solo code shown under each clue, and the team's progress is kept. Leave and *Join as someone else* first send any updates still waiting on the phone, and refuse while there is no signal so nothing is lost. New team codes generated by the Builder have 12 letters/digits; existing short codes should be replaced before using a real hunt.
+Organisers sign in at `/build` or `/gm`. That page links to **Forgot your password?**; the reset email contains a one-use link valid for 30 minutes. Signed-in organisers use **Account security** to change their password, which signs out other devices. The first organiser is the site administrator and can change the password minimum there (15 characters by default, 4–128 configurable for tests). Existing passwords keep working until changed. Players do not create passwords: they join with the game link and their team code or starter key, then that phone keeps a revocable player token. **Coming back:** the phone remembers the player, so reopening the hunt link shows *Welcome back* and **Continue the hunt** (joining again is behind *Join as someone else*). On a new phone or browser (cleared data, or a tag that opened in a different browser), *Carry on with your code* takes the team code, or the solo code shown under each clue, and the team's progress is kept. Leave and *Join as someone else* first send any updates still waiting on the phone, and refuse while there is no signal so nothing is lost. New team codes generated by the Builder have 12 letters/digits; existing short codes should be replaced before using a real hunt.
 
 Password email uses Resend. Set `RESEND_API_KEY` and a Resend-verified `MAIL_FROM` on the Cluehunt API service; these are delivery credentials, not password policy or reset controls. Set `CLUEHUNT_PUBLIC_URL` to the public HTTPS origin so emailed links open the right app. For initial local setup, the same Resend configuration is needed when running `organiser add`.
 
@@ -114,15 +116,15 @@ Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): a
 | `GET/POST /api/organiser/games` | My games with my role; create a game (title, optional slug and hunt) |
 | `GET /api/organiser/games/:slug` | Draft and published versions |
 | `PUT …/:slug/draft`, `POST …/:slug/publish` | Save the draft (`baseSavedAt` guards against overwriting someone's changes); publish a version |
-| `PATCH …/:slug {slug}`, `PUT …/:slug/members {email, role}` | Change the link before publishing; set a member's role (owner, editor, gm, crew) |
+| `PATCH …/:slug {slug}`, `PUT …/:slug/members {email, role}` | Change the link before publishing; set a member's role (owner, editor, gm, crew = the setup role) |
 | `GET …/:slug/sync?after&version&savedAt&stateAt` | What changed for a device's copy: the draft, the published hunt and setup state only when they changed; teams, players, new events |
-| `PUT …/:slug/state` | Setup, kit and rehearsal items, merged by id (crew: setup only); rehearsal notes; scheduled announcements |
+| `PUT …/:slug/state` | Setup, kit and rehearsal items, merged by id (setup role: setup and kit only); rehearsal notes; scheduled announcements |
 | `PUT …/:slug/stops/:stopId/gps` | One stop's location (setup and route walks; owner, editor, crew) |
 | `PUT …/:slug/teams`, `POST …/:slug/events`, `POST …/:slug/clear-test` | Teams; Games Master and dry-run events; clear test data (owner, editor, gm) |
 | `POST …/:slug/players/:playerId/revoke` | Revoke a player's phone token (owner, editor, gm); the player can rejoin with their team code |
 | `POST /api/organiser/import {slug, game}` | Move a device's game (draft, versions, teams, events, setup) to the server |
 
-CLI (`node dist-server/cli.js` in the image): `migrate`, one-time `organiser add <email>` bootstrap, `seed-sample [owner-email] [--demo]`, `grant <slug> <email> <role>`. Password policy, reset and change happen in the app. Tests (`server/api.test.ts`) run against PGlite, in-process Postgres, as part of `npm test`.
+CLI (`node dist-server/cli.js` in the image): `migrate`, one-time `organiser add <email>` bootstrap, `seed-sample [owner-email] [--demo]`, `grant <slug> <email> <owner|editor|gm|setup>`. Password policy, reset and change happen in the app. Tests (`server/api.test.ts`) run against PGlite, in-process Postgres, as part of `npm test`.
 
 ## How it's built
 

@@ -2,6 +2,7 @@ import { InstallButton } from '../components/InstallButton';
 import { api } from '../shared/api';
 import { cleanSlugInput, gmPath } from '../shared/slug';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
+import { GmNav } from './GmShell';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
@@ -104,7 +105,6 @@ export function GamesMaster() {
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
           <InstallButton className="ghost dark" />
           <button className="ghost dark" onClick={() => setJoinQr(true)}>Join QR</button>
-          <Link to={O.gm('dry-run')} className="ghost dark">Test mode</Link>
           {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} title={states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
           {!session.ended && <button className="ghost dark" onClick={() => (session.paused ? gm.resume() : gm.pause())}>{session.paused ? 'Resume all' : 'Pause all'}</button>}
           {!session.ended ? (
@@ -114,21 +114,10 @@ export function GamesMaster() {
           )}
         </div>
       </header>
-      <nav aria-label="Game day" className="row wrap small" style={{ gap: '6px 14px', padding: '8px 24px', background: 'var(--ink)', borderTop: '1px solid #33403A', color: '#C9D0CB' }}>
-        <b style={{ fontWeight: 600, color: '#fff' }}>Before</b>
-        <Link to={O.build('teams')} style={{ color: 'inherit' }}>Teams &amp; codes</Link>
-        <Link to={O.build('setup')} style={{ color: 'inherit' }}>Setup plan &amp; kit</Link>
-        <Link to="/setup/walk" style={{ color: 'inherit' }}>Setup walk</Link>
-        <Link to="/test/rehearsal" style={{ color: 'inherit' }}>Rehearsal</Link>
-        <Link to={O.gm('dry-run')} style={{ color: 'inherit' }}>Test mode</Link>
-        <b style={{ fontWeight: 600, color: '#fff', marginLeft: 8 }}>After</b>
-        <Link to={O.build('setup')} style={{ color: 'inherit' }} title="The setup plan lists every placed item and where it went">Pack-up list</Link>
-        {canReset && <button className="mini" onClick={resetLive} disabled={resetting}>Clear live teams &amp; progress</button>}
-        <Link to="/gm" style={{ color: 'inherit', marginLeft: 'auto' }}>Switch game</Link>
-      </nav>
+      <GmNav />
       {!db.versions.length && (
         <div role="note" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '8px 24px', textAlign: 'center' }}>
-          <b style={{ fontWeight: 600 }}>Not published yet:</b> players’ phones can’t join until you press Publish in the <Link to={O.build()} style={{ color: 'inherit', fontWeight: 600 }}>Builder</Link>.
+          <b style={{ fontWeight: 600 }}>Not published yet:</b> players’ phones can’t join until it’s published in the Builder.
         </div>
       )}
       <DeviceOnlyNote />
@@ -217,7 +206,7 @@ export function GamesMaster() {
                       <span>
                         <span className="small muted">{E.fmtClock(e.t)}</span>{' '}
                         <b style={{ fontWeight: 600 }}>{playerName(e.playerId)}</b> {e.kind === 'join' ? <>joined {team ? team.name : 'a team'}</> : <>({team?.name ?? 'a team'}) asked for help</>}
-                        {test && <> <Link to={O.gm('dry-run')} className="tag" style={{ marginLeft: 4 }}>test</Link></>}
+                        {test && <> <Link to={O.gm('test')} className="tag" style={{ marginLeft: 4 }}>test</Link></>}
                       </span>
                       {e.kind === 'help' && typeof e.data?.text === 'string' && e.data.text && <span style={{ background: 'var(--paper)', borderRadius: 8, padding: '6px 8px' }}>“{e.data.text}”</span>}
                       {e.kind === 'help' && st && !test && <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setMsgTo(st)}>Reply</button>}
@@ -228,7 +217,7 @@ export function GamesMaster() {
             </section>
             {(hunt.phases?.length ?? 0) > 0 && (
               <section className="card">
-                <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Phases</h2><Link to={O.build('phases')} className="small" style={{ fontWeight: 600 }}>Edit times</Link></div>
+                <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Phases</h2></div>
                 {hunt.phases!.map((p) => {
                   const waiting = states.filter((st) => st.started && !st.finished && st.stop?.phaseId === p.id && E.phaseState(p, now) !== 'open').length;
                   return (
@@ -242,7 +231,7 @@ export function GamesMaster() {
               </section>
             )}
             <section className="card">
-              <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2><Link to={O.build('map')} className="small" style={{ fontWeight: 600 }}>Edit pins</Link></div>
+              <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2></div>
               <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={230} />
               <div className="row small" style={{ gap: 14, color: 'var(--body)' }}><span>● Stop</span><span style={{ color: 'var(--green)' }}>● Team on track</span><span style={{ color: 'var(--error)' }}>● Team flagged</span></div>
             </section>

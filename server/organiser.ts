@@ -105,8 +105,9 @@ export async function putState(q: Queryable, game: Game, b: Record<string, unkno
   const notes = b.rehearsalNotes;
   const scheduled = items<ScheduledAnnouncement>(b.scheduled, 'scheduled');
   if (notes !== undefined && (!Array.isArray(notes) || !notes.every((n) => str(n, 2000)))) throw new ApiError(400, 'rehearsalNotes: send a list of notes.');
-  if (game.role === 'crew' && (kit || rehearsal || notes !== undefined || scheduled || gone('kit').length || gone('rehearsal').length)) {
-    throw new ApiError(403, 'Crew can update setup items only.');
+  // The setup role (stored as "crew") places items and packs the kit; nothing else.
+  if (game.role === 'crew' && (rehearsal || notes !== undefined || scheduled || gone('kit').length || gone('rehearsal').length)) {
+    throw new ApiError(403, 'The setup role can update setup items and the kit list only.');
   }
   const cur = (await q.query<{ setup: SetupItem[]; kit: KitItem[]; rehearsal: RehearsalCheck[]; updated_at: string }>('select setup, kit, rehearsal, updated_at from game_state where game_id = $1 for update', [game.id])).rows[0];
   if (!cur) throw new ApiError(404, 'No such game.');

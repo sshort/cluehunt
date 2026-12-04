@@ -42,10 +42,7 @@ export function CloudStatusPill() {
   );
 }
 
-/**
- * Which copy of the game this page shows, for organiser headers: the hunt
- * server's (what phones join), or one that lives only on this device.
- */
+/** For organiser headers: the game is on the hunt server, and when it last synced (or that it's a demo). */
 export function CopyBadge({ dark = false }: { dark?: boolean }) {
   const meta = useOpenGame();
   const s = useCloudStatus();
@@ -64,28 +61,18 @@ export function CopyBadge({ dark = false }: { dark?: boolean }) {
       </span>
     );
   }
-  return (
-    <Link to="/build/games" className="tag" title="Phones can't join this copy. Open the server game from Games." style={{ background: '#F4C7B8', color: '#4A1B0C', fontWeight: 600, textDecoration: 'none' }}>
-      This device only
-    </Link>
-  );
+  return null;
 }
 
-/** Under an organiser header: a plain warning when the open game isn't the server's. */
+/** Under an organiser header: a note when the open game is a demo game. */
 export function DeviceOnlyNote() {
   const meta = useOpenGame();
   if (meta.cloud?.demo) {
     return (
       <div role="note" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '8px 24px', textAlign: 'center', lineHeight: 1.45 }}>
-        <b style={{ fontWeight: 600 }}>Demo game.</b> The teams and progress are made up, for showing how the hunt works. Your real games are separate: pick one in <Link to="/build/games" style={{ color: 'inherit', fontWeight: 600 }}>Games</Link>.
+        <b style={{ fontWeight: 600 }}>Demo game.</b> The teams and progress are made up, for showing how the hunt works. Your real games are separate: <Link to="/gm" style={{ color: 'inherit', fontWeight: 600 }}>switch game</Link>.
       </div>
     );
   }
-  if (meta.cloud) return null;
-  return (
-    <div role="note" style={{ background: '#FBE3DA', color: '#4A1B0C', fontSize: 13, padding: '8px 24px', textAlign: 'center', lineHeight: 1.45 }}>
-      <b style={{ fontWeight: 600 }}>{meta.sample ? 'Practice copy on this device.' : 'This game is only on this device.'}</b>{' '}
-      Players’ phones don’t reach it, so they won’t appear here. To run the live hunt, <Link to="/build/games" style={{ color: 'inherit', fontWeight: 600 }}>sign in and open the server game</Link>.
-    </div>
-  );
+  return null;
 }

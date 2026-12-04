@@ -526,12 +526,14 @@ describe('organiser devices sync', () => {
     expect(again.events).toEqual([]);
   });
 
-  it('crew update setup items and stop locations, but nothing else', async () => {
+  it('the setup role (crew) updates setup items, the kit list and stop locations, but nothing else', async () => {
     const before = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: crew })).json;
     const item = { ...before.state.setup[0], status: 'Placed', placedAt: 1 };
     const other = before.state.setup[1];
     expect((await call('PUT', '/organiser/games/sedgeford/state', { cookie: crew, body: { setup: [item] } })).status).toBe(200);
-    expect((await call('PUT', '/organiser/games/sedgeford/state', { cookie: crew, body: { kit: [] } })).status).toBe(403);
+    const kit = before.state.kit.map((k: { packed: boolean }) => ({ ...k, packed: true }));
+    expect((await call('PUT', '/organiser/games/sedgeford/state', { cookie: crew, body: { kit } })).status).toBe(200);
+    expect((await call('PUT', '/organiser/games/sedgeford/state', { cookie: crew, body: { rehearsal: [] } })).status).toBe(403);
     const after = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json;
     expect(after.stateAt).not.toBe(before.stateAt);
     expect(after.state.setup[0]).toMatchObject({ id: item.id, status: 'Placed' });

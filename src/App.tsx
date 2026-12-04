@@ -3,14 +3,15 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { Builder } from './build/Builder';
 import { Playtest } from './build/Playtest';
 import { RouteWalk } from './build/RouteWalk';
-import { SetupPlan } from './build/SetupPlan';
+import { SetupPlan } from './gm/SetupPlan';
+import { PackUp } from './gm/PackUp';
 import { DryRun } from './gm/DryRun';
 import { GamesMaster } from './gm/GamesMaster';
 import { ChallengePage } from './play/Challenge';
 import { Clue } from './play/Clue';
 import { Finale } from './play/Finale';
 import { HotCold } from './play/HotCold';
-import { DeviceScope, GameScope, LegacyPlay, LegacyTag, OrgGameScope, PickGame } from './play/GameRoutes';
+import { GameScope, LegacyPlay, LegacyTag, OrgGameScope, PickGame, ToGm, ToLastGm } from './play/GameRoutes';
 import { GamesHome } from './build/Games';
 import { Join } from './play/Join';
 import { Ranks } from './play/Ranks';
@@ -54,23 +55,27 @@ export function App() {
         <Route path="/build/:slug" element={<OrgGameScope app="build" />}>
           <Route index element={<Builder />} />
           <Route path="playtest" element={<Playtest />} />
-          <Route path="setup" element={<SetupPlan />} />
+          <Route path="setup" element={<ToGm sub="setup" />} />
           <Route path="walk" element={<RouteWalk />} />
           <Route path=":section" element={<Builder />} />
         </Route>
         <Route path="/gm/:slug" element={<OrgGameScope app="gm" />}>
           <Route index element={<GamesMaster />} />
-          <Route path="dry-run" element={<DryRun />} />
+          <Route path="setup" element={<SetupPlan />} />
+          <Route path="setup/walk" element={<SetupWalk />} />
+          <Route path="rehearsal" element={<Rehearsal />} />
+          <Route path="test" element={<DryRun />} />
+          <Route path="dry-run" element={<ToGm sub="test" />} />
+          <Route path="pack-up" element={<PackUp />} />
+          <Route path="*" element={<ToGm />} />
         </Route>
         {/* Both apps start from your games on the hunt server. */}
         <Route path="/build" element={<GamesHome app="build" />} />
         <Route path="/build/games" element={<GamesHome app="build" />} />
         <Route path="/gm" element={<GamesHome app="gm" />} />
-        {/* Device-wide: the games list, and phone tools that follow the device's open game. */}
-        <Route element={<DeviceScope />}>
-          <Route path="/test/rehearsal" element={<Rehearsal />} />
-          <Route path="/setup/walk" element={<SetupWalk />} />
-        </Route>
+        {/* Older links that didn't name a game: the same page in this device's last server game. */}
+        <Route path="/test/rehearsal" element={<ToLastGm sub="rehearsal" />} />
+        <Route path="/setup/walk" element={<ToLastGm sub="setup/walk" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

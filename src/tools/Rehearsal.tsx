@@ -90,7 +90,7 @@ export function Rehearsal() {
     <Phone banner={<div className="mode-banner" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>TEST MODE · TECH REHEARSAL</div>}>
       <div className="phone-body" style={{ paddingTop: 16, gap: 12 }}>
         <div className="col" style={{ gap: 4 }}>
-          <div className="spread"><h1 className="display" style={{ fontSize: 24 }}>Walk-through checklist</h1><Link to={O.build('playtest')} className="small">Exit</Link></div>
+          <div className="spread"><h1 className="display" style={{ fontSize: 24 }}>Walk-through checklist</h1><Link to={O.gm()} className="small">Exit</Link></div>
           <span className="muted" style={{ fontSize: 13 }}>Testing on {device()} · {E.fmtClock(Date.now())}</span>
         </div>
         <div className="col" style={{ gap: 6 }}>

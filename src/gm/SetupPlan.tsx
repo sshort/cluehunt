@@ -3,9 +3,9 @@ import { downloadText, joinUrl, Qr, qrSvg, tagUrl } from '../components/Qr';
 import { challengeName } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { tagPath } from '../shared/slug';
-import { liveHunt, publish, update, useDB, useOpenGame } from '../shared/store';
+import { liveHunt, update, useDB, useOpenGame } from '../shared/store';
 import type { SetupItem, SetupStatus, Stop } from '../shared/types';
-import { BuildHeader } from './Builder';
+import { GmPage } from './GmShell';
 import { useOrgLinks } from '../play/GameRoutes';
 
 export const STATUS_LOOK: Record<SetupStatus, [string, string]> = {
@@ -70,22 +70,14 @@ export function SetupPlan() {
     const lines = routes.flatMap((r) => [`## ${r} route`, ...db.setup.filter((i) => i.route === r).map((i) => `- [ ] ${i.item} (${i.code}) · ${stopName(i.stopId)} · ${i.spot} · ${gpsCell(i)}${linkFor(i) ? ` · link ${linkFor(i)!.url}${linkFor(i)!.nfc ? ' (write to NFC)' : ''}${linkFor(i)!.stop.challenge ? ` · opens ${challengeName(linkFor(i)!.stop.challenge!.kind)}` : ''}` : ''}`), '']);
     downloadText('placement-sheets.md', `# ${hunt.title}: placement sheets\n\n${lines.join('\n')}`, 'text/markdown');
   };
-  const packDown = () => {
-    const lines = db.setup.map((i) => `- [ ] ${i.item} (${i.code}) · ${i.spot}${i.gps ? ` · GPS ${i.gps.lat.toFixed(5)},${i.gps.lng.toFixed(5)}` : ''}`);
-    downloadText('pack-down.md', `# Pack-down list\n\n${lines.join('\n')}\n`, 'text/markdown');
-  };
-
   return (
-    <div className="desk">
-      <BuildHeader />
-      <div className="desk-main">
+    <GmPage title="Setup">
         <div className="spread wrap">
           <div className="muted" style={{ fontSize: 14 }}>Setup plan · install window <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{hunt.date} 10:00–13:00</span></div>
           <div className="row wrap">
             <button className="ghost" onClick={sheet}>Print placement sheets</button>
             <button className="ghost" onClick={tagSheet}>Print QR &amp; NFC tag sheet</button>
-            <button className="ghost" onClick={packDown}>Pack-down list</button>
-            <Link to="/setup/walk" className="primary-sm">Open crew walkthrough</Link>
+            <Link to={O.gm('setup/walk')} className="primary-sm">Open the setup walk</Link>
           </div>
         </div>
         {gpsMissing.length > 0 && (
@@ -94,9 +86,9 @@ export function SetupPlan() {
             <span style={{ fontSize: 14, color: 'var(--body)', lineHeight: 1.45 }}>
               These weren’t set on the route walk, so the meter has no real target yet:{' '}
               {gpsMissing.map((i, k) => (
-                <span key={i.id}>{k > 0 && ', '}<Link to={`${O.build('walk')}?stop=${i.stopId}`}>{stopName(i.stopId)}</Link></span>
+                <span key={i.id}>{k > 0 && ', '}<Link to={`${O.gm('setup/walk')}?route=${encodeURIComponent(i.route)}`}>{stopName(i.stopId)}</Link></span>
               ))}
-              . Walk the route now, or crew will be asked to set them in the walkthrough on the day.
+              . The setup walk asks for each one at its spot.
             </span>
           </div>
         )}
@@ -105,16 +97,15 @@ export function SetupPlan() {
             <span>GPS doesn’t match the plan</span>
             <span style={{ fontSize: 14, color: 'var(--body)', lineHeight: 1.45 }}>
               {gpsMismatch.map((i, k) => (
-                <span key={i.id}>{k > 0 && ' · '}<Link to={`/setup/walk?route=${encodeURIComponent(i.route)}`}>{stopName(i.stopId)}</Link> is {i.gpsCheck?.distM} m from its planned spot</span>
+                <span key={i.id}>{k > 0 && ' · '}<Link to={`${O.gm('setup/walk')}?route=${encodeURIComponent(i.route)}`}>{stopName(i.stopId)}</Link> is {i.gpsCheck?.distM} m from its planned spot</span>
               ))}
-              . Crew choose in the walkthrough: keep the new position or move the item and retake.
+              . Choose in the setup walk: keep the new position or move the item and retake.
             </span>
           </div>
         )}
         {moved.length > 0 && (
           <div className="note spread wrap" role="status">
-            <span>{moved.length} stop location{moved.length > 1 ? 's have' : ' has'} changed since the last publish ({moved.map((s) => s.name).join(', ')}). Publish so hot or cold uses {moved.length > 1 ? 'them' : 'it'}.</span>
-            <button className="primary-sm" onClick={publish}>Publish</button>
+            <span>{moved.length} stop location{moved.length > 1 ? 's have' : ' has'} changed since the last publish ({moved.map((s) => s.name).join(', ')}). Hot or cold uses {moved.length > 1 ? 'them' : 'it'} once the hunt is published again in the Builder.</span>
           </div>
         )}
         <div className="stats">
@@ -205,23 +196,22 @@ export function SetupPlan() {
               <span className="small muted">{db.kit.filter((k) => k.packed).length} of {db.kit.length} packed</span>
             </section>
             <section className="card">
-              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Crew routes</h2>
+              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Setup routes</h2>
               <div className="col" style={{ fontSize: 14 }}>
                 {routes.map((r) => {
                   const items = db.setup.filter((i) => i.route === r);
                   return (
-                    <Link key={r} to={`/setup/walk?route=${encodeURIComponent(r)}`} className="spread" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px', textDecoration: 'none', color: 'var(--ink)' }}>
-                      <span><b style={{ fontWeight: 600 }}>{r} route</b> · [NAME]</span>
+                    <Link key={r} to={`${O.gm('setup/walk')}?route=${encodeURIComponent(r)}`} className="spread" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px', textDecoration: 'none', color: 'var(--ink)' }}>
+                      <span><b style={{ fontWeight: 600 }}>{r} route</b></span>
                       <span>{items.filter((i) => i.status === 'Verified').length} / {items.length}</span>
                     </Link>
                   );
                 })}
               </div>
-              <div className="small muted" style={{ lineHeight: 1.45 }}>Each route opens the setup walkthrough on the crew member’s phone. Keep the same routes for pack-down.</div>
+              <div className="small muted" style={{ lineHeight: 1.45 }}>Each route opens the setup walk on the phone of whoever places it. Pack up follows the same routes.</div>
             </section>
           </aside>
         </div>
-      </div>
-    </div>
+    </GmPage>
   );
 }
