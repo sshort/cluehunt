@@ -6,9 +6,6 @@
 //   /g/<slug>/t/<CODE>      what each printed QR code and NFC tag opens
 // Pure functions; store.ts keeps the slugs and checks uniqueness.
 
-/** The Sedgeford sample's slug, also used for links printed during the prototype. */
-export const SAMPLE_SLUG = 'sedgeford';
-
 export const SLUG_MIN = 3;
 export const SLUG_MAX = 32;
 
@@ -32,7 +29,7 @@ const RESERVED = new Set<string>([...BUILD_SECTIONS, ...GM_PAGES, 'stops']);
 
 /**
  * A suggested slug from a game's title: lower case, hyphens between words,
- * without a leading "The" or a trailing "Hunt" ("The Sedgeford Hunt" → "sedgeford").
+ * without a leading "The" or a trailing "Hunt" ("The Garden Party Hunt" → "garden-party").
  */
 export function slugify(title: string): string {
   const words = title
@@ -81,7 +78,7 @@ export function cleanSlugInput(s: string): string {
 
 /**
  * Read a game link a guest typed or scanned: a full URL or a path such as
- * `hunt.example/g/sedgeford/join`, `/g/sedgeford/t/KIT-01`, or just `g/sedgeford`.
+ * `hunt.example/g/garden-party/join`, `/g/garden-party/t/KIT-01`, or just `g/garden-party`.
  * Returns the slug and, for a tag link, its stop code.
  */
 export function parseGameLink(text: string): { slug: string; code?: string } | null {

@@ -95,7 +95,7 @@ export interface Stop {
   clue: string; // riddle shown to players
   code: string; // trigger code printed beside the QR and written to the NFC tag
   answer?: { value: string; match: MatchRule; prompt: string; hashes?: string[] }; // optional second step after finding · players' copy: value blank, hashes of each accepted form (seal.ts)
-  instruction?: string; // e.g. "Shine your UV torch on the napkin"
+  instruction?: string; // e.g. "Shine your UV torch on the card"
   digit?: number; // lockbox digit this stop unlocks (absent from players' copy: see sealedDigit)
   sealedDigit?: number[]; // players' copy: the digit, sealed per accepted answer form (seal.ts)
   hints: [string, string, string];
@@ -153,7 +153,7 @@ export interface Features {
 
 export interface Hunt {
   title: string;
-  couple: string;
+  couple: string; // hosts' names, shown under the title ("couple" for older files)
   date: string;
   venue: string;
   starterKey: string;
@@ -284,7 +284,7 @@ export interface GameMeta {
   server?: boolean;
   /** A game on the hunt server that this organiser device edits or runs: changes sync both ways. */
   cloud?: { role: 'owner' | 'editor' | 'gm' | 'crew'; demo?: boolean }; // demo: made-up teams and progress, for showing the app
-  /** The Sedgeford sample this device made on its own (first run, or a player link with no server). */
+  /** An example game an older version of the app made on this device by itself. */
   sample?: boolean;
 }
 

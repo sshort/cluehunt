@@ -4,7 +4,7 @@ import { ALL_ON, effectiveHunt, featuresOf, featureWarnings, findItText, stopTyp
 import { blankDB, blankHunt, copyDB } from './games';
 import { exportHunt, parseHuntFile } from './io';
 import { describe as fingerprint } from './photomatch';
-import { seedDB, seedHunt } from './seed';
+import { seedDB, seedHunt } from '../../test/fixtures/sedgeford';
 import type { Features, HuntEvent, PhotoRef, Team } from './types';
 
 const team: Team = { id: 't1', name: 'Team Test', code: 'TT-1', wave: 1, session: 'live' };

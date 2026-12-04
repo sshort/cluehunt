@@ -24,7 +24,7 @@ export const FEATURE_GROUPS: { title: string; items: { key: Flag; label: string;
   { title: 'How players find stops', items: [
     { key: 'qr', label: 'QR codes', blurb: 'Printed codes scanned with the camera' },
     { key: 'nfc', label: 'NFC tags', blurb: 'Tap a phone on a tag hidden in the decor' },
-    { key: 'staff', label: 'Live staff', blurb: 'A password to briefed staff, e.g. the bartender' },
+    { key: 'staff', label: 'Live staff', blurb: 'A password given out by briefed staff' },
     { key: 'cache', label: 'Hidden caches', blurb: 'Containers with a code inside' },
     { key: 'photo', label: 'Photo stops', blurb: 'Point the camera at the correct photo, e.g. one framed photo among several' },
   ] },

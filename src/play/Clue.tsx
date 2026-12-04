@@ -158,7 +158,7 @@ function ClueBody() {
         helpOpen ? (
           <div className="card" style={{ gap: 8 }}>
             <label className="lbl">Message the Games Master
-              <textarea className="fld" rows={2} value={helpText} placeholder="e.g. The card isn’t on the mantelpiece" onChange={(e) => setHelpText(e.target.value)} />
+              <textarea className="fld" rows={2} value={helpText} placeholder="e.g. We can’t find the card at this stop" onChange={(e) => setHelpText(e.target.value)} />
             </label>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="mini" onClick={() => setHelpOpen(false)}>Cancel</button>
@@ -167,7 +167,7 @@ function ClueBody() {
           </div>
         ) : (
           <button onClick={() => setHelpOpen(true)} style={{ border: 0, background: 'none', color: 'var(--green)', textDecoration: 'underline', fontSize: 13, fontWeight: 500 }}>
-            {st.helpAt ? 'Help requested · send another message' : !st.started ? 'Question before you start? Message the Games Master' : stop?.type === 'Live staff' ? 'Bartender not there? Message the Games Master' : 'Stuck or something missing? Message the Games Master'}
+            {st.helpAt ? 'Help requested · send another message' : !st.started ? 'Question before you start? Message the Games Master' : stop?.type === 'Live staff' ? 'Can’t find the staff member? Message the Games Master' : 'Stuck or something missing? Message the Games Master'}
           </button>
         )
       )}

@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { sampleHuntDB, seedDB, seedHunt } from '../src/shared/seed';
+import { sampleHuntDB, seedDB, seedHunt } from '../test/fixtures/sedgeford';
 import { createApp } from './app';
 import { addOrganiser, LoginLimiter } from './auth';
 import { run } from './cli';
 import type { Db } from './db';
-import { cleanHunt } from './games';
+import { cleanHunt, importDeviceGame } from './games';
 import { migrate } from './migrations';
 import { testDb } from './testdb';
 
@@ -32,12 +32,16 @@ async function login(email: string, password = PW): Promise<string> {
 beforeAll(async () => {
   db = await testDb();
   app = createApp(db, { publicUrl: 'https://hunt.example', limiter: new LoginLimiter(3, 60_000), sendPasswordResetEmail: async (to, link) => { sent.push({ to, link }); } });
-  const quiet = () => {};
   await addOrganiser(db, 'owner@example.com', 'Olive Owner', PW);
   await addOrganiser(db, 'gm@example.com', 'Gemma', PW);
   await addOrganiser(db, 'other@example.com', '', PW);
   await addOrganiser(db, 'testing@example.com', 'Tester', PW);
-  await run(db, ['seed-sample', 'owner@example.com', '--demo'], quiet);
+  // The example hunt with made-up teams and progress, as a demo game.
+  const owner = (await db.query<{ id: string }>("select id from organisers where email = 'owner@example.com'")).rows[0].id;
+  await db.tx(async (q) => {
+    const g = await importDeviceGame(q, seedDB(), 'sedgeford', owner);
+    await q.query('update games set demo = true where id = $1', [g.id]);
+  });
 });
 afterAll(() => db.close());
 
@@ -45,15 +49,44 @@ describe('migrations and CLI', () => {
   it('is idempotent', async () => {
     expect(await migrate(db)).toEqual([]);
   });
-  it('seeds the sample once (--demo: with its made-up teams and events)', async () => {
+  it('imports a hunt file as a game, once', async () => {
     const logs: string[] = [];
-    await run(db, ['seed-sample'], (m) => logs.push(m));
-    expect(logs[0]).toMatch(/already exists/);
-    const d = seedDB();
-    const teams = await db.query<{ n: number }>('select count(*)::int as n from teams');
-    const events = await db.query<{ n: number }>('select count(*)::int as n from events');
-    expect(teams.rows[0].n).toBe(d.teams.length);
-    expect(events.rows[0].n).toBe(d.events.length);
+    await run(db, ['import', 'hunts/sedgeford.hunt.json', 'example-copy', 'gm@example.com', '--publish'], (m) => logs.push(m));
+    try {
+      expect(logs.at(-1)).toMatch(/imported “The Sedgeford Hunt” \(12 stops\) as \/g\/example-copy, published/);
+      await run(db, ['import', 'hunts/sedgeford.hunt.json', 'example-copy'], (m) => logs.push(m));
+      expect(logs.at(-1)).toMatch(/already exists/);
+      const g = (await db.query<{ id: string; demo: boolean }>("select id, demo from games where slug = 'example-copy'")).rows[0];
+      expect(g.demo).toBe(false);
+      const n = async (t: string) => (await db.query<{ n: number }>(`select count(*)::int as n from ${t} where game_id = $1`, [g.id])).rows[0].n;
+      expect([await n('hunt_versions'), await n('teams'), await n('players'), await n('events')]).toEqual([1, 0, 0, 0]);
+      const st = (await db.query<{ setup: unknown[]; kit: unknown[] }>('select setup, kit from game_state where game_id = $1', [g.id])).rows[0];
+      expect([st.setup.length, st.kit.length]).toEqual([sampleHuntDB().setup.length, sampleHuntDB().kit.length]);
+      await expect(run(db, ['import', 'hunts/sedgeford.hunt.json', 'example-2', 'nobody@example.com'], () => {})).rejects.toThrow(/no organiser/);
+    } finally {
+      await db.query("delete from games where slug = 'example-copy'"); // not part of the other tests' games
+    }
+  });
+  it('stores a hunt file’s embedded pictures as the game’s uploads', async () => {
+    const { mkdtemp, writeFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const hunt = { ...sampleHuntDB().draft, sitePlan: png };
+    const path = join(await mkdtemp(join(tmpdir(), 'cluehunt-')), 'pic.hunt.json');
+    await writeFile(path, JSON.stringify({ format: 'cluehunt.hunt', version: 2, hunt }));
+    await run(db, ['import', path, 'pic-copy', '--publish'], () => {});
+    try {
+      const g = (await db.query<{ id: string }>("select id from games where slug = 'pic-copy'")).rows[0];
+      const draft = (await db.query<{ hunt: { sitePlan: string } }>('select hunt from hunt_drafts where game_id = $1', [g.id])).rows[0].hunt;
+      const v1 = (await db.query<{ hunt: { sitePlan: string } }>('select hunt from hunt_versions where game_id = $1', [g.id])).rows[0].hunt;
+      expect(draft.sitePlan).toMatch(/^\/api\/media\/m_/);
+      expect(v1.sitePlan).toBe(draft.sitePlan); // one upload for the same picture
+      const pic = await app.request(draft.sitePlan);
+      expect([pic.status, pic.headers.get('content-type')]).toEqual([200, 'image/png']);
+    } finally {
+      await db.query("delete from games where slug = 'pic-copy'");
+    }
   });
   it('the plain example hunt has no made-up teams, players or progress', () => {
     const d = sampleHuntDB();

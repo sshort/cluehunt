@@ -7,10 +7,10 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, ApiFailure, orgStreamUrl, type OrgSync, type PlaySnapshot, type PlaySync, type StatePatch } from './api';
 import type { Proof } from './challenges';
 import * as E from './engine';
-import { sampleHuntDB, seedDB } from './seed';
 import { effectiveHunt, featuresOf } from './features';
-import { blankDB, copyDB, type NewGameFrom } from './games';
-import { parseGameLink, SAMPLE_SLUG, slugError, slugify, uniqueSlug } from './slug';
+import { blankDB, copyDB, dbFromPackage, type NewGameFrom } from './games';
+import type { HuntPackage } from './io';
+import { parseGameLink, slugError, slugify, uniqueSlug } from './slug';
 import type { DB, Features, GameMeta, Hunt, HuntEvent, Player, SessionKind, StopGps, Team } from './types';
 
 // Several games per device. An index lists them (each with its URL slug) and
@@ -74,14 +74,14 @@ function loadIndex(): GameIndex {
   }
   // First run, or upgrading from the single-game store
   const legacy = readJson<DB>(LEGACY_KEY);
-  const first = legacy?.schema === SCHEMA ? legacy : seedDB();
+  const first = legacy?.schema === SCHEMA ? legacy : blankDB('New hunt');
   const id = newGameId();
   writeJson(gameKey(id), first);
   const legacyMe = localStorage.getItem(LEGACY_ME);
   if (legacyMe) localStorage.setItem(meKey(id), legacyMe);
   localStorage.removeItem(LEGACY_KEY);
   localStorage.removeItem(LEGACY_ME);
-  const fresh: GameIndex = { active: id, games: [{ id, title: first.draft.title, slug: slugify(first.draft.title), createdAt: Date.now(), ...(legacy?.schema === SCHEMA ? {} : { sample: true }) }] };
+  const fresh: GameIndex = { active: id, games: [{ id, title: first.draft.title, slug: slugify(first.draft.title), createdAt: Date.now() }] };
   writeJson(INDEX, fresh);
   return fresh;
 }
@@ -89,7 +89,7 @@ function loadIndex(): GameIndex {
 function loadGame(id: string): DB {
   const g = readJson<DB>(gameKey(id));
   if (g?.schema === SCHEMA) return g;
-  const fresh = seedDB();
+  const fresh = blankDB('New hunt');
   writeJson(gameKey(id), fresh);
   return fresh;
 }
@@ -155,7 +155,7 @@ export function useGames(): GameIndex {
 
 /** The game this tab has open (its slug is in the URLs the Builder prints). */
 export function openGame(): GameMeta {
-  return index.games.find((g) => g.id === tab.openId) ?? { id: tab.openId, title: db.draft.title, slug: SAMPLE_SLUG, createdAt: 0 };
+  return index.games.find((g) => g.id === tab.openId) ?? { id: tab.openId, title: db.draft.title, slug: slugify(db.draft.title), createdAt: 0 };
 }
 
 export function useOpenGame(): GameMeta {
@@ -205,7 +205,7 @@ export function openGameBySlug(slug: string): boolean {
 
 /**
  * Whether a player link should ask the server for this game first: it isn't
- * on this device, or all this device has is a Sedgeford sample it made by
+ * on this device, or all this device has is a game it made by
  * itself and hasn't played (the server's copy is the one other phones share).
  */
 export function wantsServerCopy(slug: string): boolean {
@@ -217,9 +217,8 @@ export type LoadResult = 'ok' | 'missing' | 'offline';
 
 /**
  * Load a published game from the hunt server onto this phone, to play it. A
- * Sedgeford sample this phone made by itself moves aside to a new link. With
- * no server (offline, or a dev server without the API), the sample is made
- * locally as before.
+ * game this phone made by itself with the same link moves aside to a new link.
+ * Without the server there's nothing to play yet.
  */
 export async function loadServerGame(slug: string): Promise<LoadResult> {
   const existing = playCopy(slug);
@@ -461,18 +460,11 @@ function addGame(g: DB, slug: string, makeActive: boolean, flags: Pick<GameMeta,
   return meta;
 }
 
-/** Create a game (blank, a copy of the open one, or the Sedgeford sample) and open it. */
-export function newGame(opts: { title: string; from: NewGameFrom; features?: Features; slug?: string }): string {
+/** Create a game (blank, a copy of the open one, or from a hunt file) and open it. */
+export function newGame(opts: { title: string; from: NewGameFrom; features?: Features; slug?: string; file?: HuntPackage }): string {
   const now = Date.now();
-  const g = opts.from === 'sample' ? sampleHuntDB(now) : opts.from === 'copy' ? copyDB(db, opts.title, opts.features, now) : blankDB(opts.title, opts.features, now);
-  if (opts.from === 'sample' && opts.title.trim()) {
-    g.draft.title = opts.title.trim();
-    g.versions.forEach((v) => { v.hunt.title = g.draft.title; });
-  }
-  if (opts.from === 'sample' && opts.features) {
-    g.draft.features = structuredClone(opts.features);
-    g.versions.forEach((v) => { v.hunt.features = structuredClone(opts.features); });
-  }
+  const g = opts.from === 'file' && opts.file ? dbFromPackage(opts.file, opts.title, now) : opts.from === 'copy' ? copyDB(db, opts.title, opts.features, now) : blankDB(opts.title, opts.features, now);
+  if (opts.from === 'file' && opts.features) g.draft.features = structuredClone(opts.features);
   const meta = addGame(g, opts.slug || slugify(g.draft.title), true);
   db = g;
   tab = { openId: meta.id, pinned: false };
@@ -518,7 +510,7 @@ export function useLastPlayed(): GameMeta | undefined {
 /**
  * Which game an old-style tag link (/t/<CODE>, printed during the prototype)
  * belongs to: the game this phone last joined if it has the code, else the only
- * game on this device with that code, else the Sedgeford sample if it has it.
+ * server game on this device with that code.
  */
 export function gameForCode(code: string): GameMeta | undefined {
   const c = E.normalizeCode(code);
@@ -577,13 +569,6 @@ export function useNow(ms = 1000): number {
     return () => clearInterval(t);
   }, [ms]);
   return now;
-}
-
-/** Reset the open game to the Sedgeford sample. */
-export function resetDemo() {
-  if (openGame().cloud) return; // a server game is shared: replacing it here would replace it for everyone
-  localStorage.removeItem(ME());
-  commit(sampleHuntDB());
 }
 
 /** Unique enough across phones: ids from several phones meet on the server. */
@@ -1193,7 +1178,7 @@ export async function moveGameToServer(id: string, slug: string): Promise<string
   const game = id === tab.openId ? db : readJson<DB>(gameKey(id));
   if (!meta || !game || meta.cloud || meta.server) return 'That game can’t be moved.';
   try {
-    await api.importGame(slug, game, !!meta.sample); // the bundled sample's made-up teams: a demo game
+    await api.importGame(slug, game, !!meta.sample); // an old built-in sample's made-up teams: a demo game
   } catch (err) {
     return err instanceof Error ? err.message : 'Couldn’t move the game.';
   }

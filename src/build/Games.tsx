@@ -5,6 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CHALLENGE_KINDS } from '../shared/challenges';
 import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS } from '../shared/features';
 import type { NewGameFrom } from '../shared/games';
+import { parseHuntFile, type ImportResult } from '../shared/io';
+import { blankHunt } from '../shared/games';
 import { JoinQrActions } from '../components/JoinQr';
 import { joinUrl, Qr } from '../components/Qr';
 import { buildPath, cleanSlugInput, gmPath, joinPath } from '../shared/slug';
@@ -91,18 +93,31 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const canCopy = !!useOpenGame().cloud; // a copy of the server game open in the Builder
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [file, setFile] = useState<ImportResult | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const pkg = file?.ok ? file : null;
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  const readFile = async (f?: File) => {
+    if (!f) return;
+    const r = parseHuntFile(await f.text(), blankHunt(''));
+    setFile(r);
+    if (r.ok) setFeatures(featuresOf(r.hunt));
+    if (fileInput.current) fileInput.current.value = '';
+  };
   const pickFrom = (f: NewGameFrom) => {
     setFrom(f);
-    setFeatures(f === 'blank' ? BLANK_FEATURES : f === 'copy' ? featuresOf(db.draft) : ALL_ON);
+    setFeatures(f === 'blank' ? BLANK_FEATURES : f === 'copy' ? featuresOf(db.draft) : pkg ? featuresOf(pkg.hunt) : ALL_ON);
+    if (f === 'file' && !pkg) fileInput.current?.click();
   };
-  const finalTitle = title || (from === 'copy' ? `${db.draft.title} (copy)` : from === 'sample' ? 'The Sedgeford Hunt' : 'New hunt');
+  const fileTitle = pkg?.hunt.title || 'Imported hunt';
+  const finalTitle = title || (from === 'copy' ? `${db.draft.title} (copy)` : from === 'file' ? fileTitle : 'New hunt');
+  const needsFile = from === 'file' && !pkg;
   const finalSlug = slug || suggestSlug(finalTitle);
   const slugErr = slugProblem(finalSlug);
   const create = async () => {
-    if (noTrigger(features) || slugErr || !signedIn) return;
+    if (noTrigger(features) || slugErr || !signedIn || needsFile) return;
     setError('');
     // Games live on the hunt server: check the link there, then create it there.
     setBusy(true);
@@ -115,7 +130,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
       setBusy(false);
       return setError(`The link “${finalSlug}” is taken: ${free.problem ?? 'pick another'}.`);
     }
-    const id = newGame({ title: finalTitle, from, features, slug: finalSlug });
+    const id = newGame({ title: finalTitle, from, features, slug: finalSlug, ...(pkg ? { file: pkg } : {}) });
     const err = await moveGameToServer(id, finalSlug);
     setBusy(false);
     if (err) {
@@ -128,14 +143,14 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const options: [NewGameFrom, string, string][] = [
     ['blank', 'Blank', 'One stop and the finale, ready to fill in'],
     ...(canCopy ? [['copy', `Copy of “${db.draft.title}”`, 'Its stops, settings, messages, team codes and kit list. No players, progress or published versions'] as [NewGameFrom, string, string]] : []),
-    ['sample', 'Sedgeford example', 'The 12-stop example hunt: stops, clues, setup plan and kit list. No teams or progress'],
+    ['file', 'A hunt file', pkg ? `${pkg.hunt.title}: ${pkg.hunt.stops.length} stops${pkg.setup ? `, setup plan` : ''}${pkg.kit ? ', kit list' : ''}${pkg.teams?.length ? `, ${pkg.teams.length} team${pkg.teams.length === 1 ? '' : 's'}` : ''}. No players or progress` : 'A .hunt.json exported from the Builder, or an example hunt'],
   ];
   return (
     <dialog ref={ref} className="install-dialog" style={{ width: 'min(760px, calc(100vw - 32px))', maxWidth: 'none' }} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
       <div className="col" style={{ gap: 16 }}>
         <h2 style={{ fontSize: 19, fontWeight: 600 }}>New game</h2>
         <label className="lbl">Name
-          <input className="fld sm" autoFocus value={title} placeholder={from === 'copy' ? `${db.draft.title} (copy)` : from === 'sample' ? 'The Sedgeford Hunt' : 'e.g. The Garden Party Hunt'} onChange={(e) => setTitle(e.target.value)} />
+          <input className="fld sm" autoFocus value={title} placeholder={from === 'copy' ? `${db.draft.title} (copy)` : from === 'file' ? fileTitle : 'e.g. The Garden Party Hunt'} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="lbl">Link
           <span className="row" style={{ gap: 0 }}>
@@ -152,6 +167,14 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
               <span className="col" style={{ gap: 1 }}><b style={{ fontSize: 14, fontWeight: 600 }}>{label}</b><span className="small muted">{blurb}</span></span>
             </label>
           ))}
+          <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => void readFile(e.target.files?.[0])} />
+          {from === 'file' && (
+            <span className="row wrap" style={{ gap: 8, paddingLeft: 28 }}>
+              <button className="mini" onClick={() => fileInput.current?.click()}>{pkg ? 'Pick another file' : 'Pick a hunt file'}</button>
+              {file && !file.ok && <span className="err small">{file.error}</span>}
+              {pkg && pkg.warnings.length > 0 && <span className="small muted">{pkg.warnings.length} thing{pkg.warnings.length === 1 ? '' : 's'} to check after import: {pkg.warnings.slice(0, 2).join('; ')}{pkg.warnings.length > 2 ? '…' : ''}</span>}
+            </span>
+          )}
         </div>
         <div className="col" style={{ gap: 6 }}>
           <span className="lbl">Features <span className="small muted" style={{ fontWeight: 400 }}>You can change these later in Builder → Features</span></span>
@@ -161,7 +184,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
         {error && <div className="err small" role="alert">{error}</div>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button className="ghost" onClick={() => ref.current?.close()}>Cancel</button>
-          <button className="primary-sm" disabled={noTrigger(features) || !!slugErr || busy || !signedIn} onClick={() => void create()}>{busy ? 'Creating…' : 'Create game'}</button>
+          <button className="primary-sm" disabled={noTrigger(features) || !!slugErr || busy || !signedIn || needsFile} onClick={() => void create()}>{busy ? 'Creating…' : 'Create game'}</button>
         </div>
       </div>
     </dialog>

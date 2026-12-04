@@ -79,7 +79,7 @@ export function DryRun() {
       </header>
       <GmNav />
       <DeviceOnlyNote />
-      <div style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '10px 24px', textAlign: 'center' }}>Test teams, scores and hints here never reach the real leaderboard. Clear test data before the wedding.</div>
+      <div style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '10px 24px', textAlign: 'center' }}>Test teams, scores and hints here never reach the real leaderboard. Clear test data before the event.</div>
 
       <div className="desk-main">
         {states.length > 0 && (

@@ -1,6 +1,6 @@
 # cluehunt
 
-Working model of the wedding-venue treasure hunt from `treasure-hunt-design/` (designs + `HANDOFF.md`), seeded with the **Sedgeford Hall Estate** clues from `sedgeford_hunt.md`.
+Working model of the treasure hunt from `treasure-hunt-design/` (designs + `HANDOFF.md`). The app has no venue of its own: every hunt (stops, places, clues, site plan, teams) is game data on the server, and the example hunts are hunt files in `hunts/`, such as the **Sedgeford Hall Estate** hunt from `sedgeford_hunt.md`.
 
 One TypeScript web app (React + Vite) implements the routes from the handoff's tech stack.
 
@@ -9,7 +9,7 @@ One TypeScript web app (React + Vite) implements the routes from the handoff's t
 | App | URL |
 |---|---|
 | Home: join a hunt, or sign in to organise | https://hunt.shortcentral.com/ |
-| Player: join the Sedgeford sample | https://hunt.shortcentral.com/g/sedgeford/join |
+| Player: join the Sedgeford example game | https://hunt.shortcentral.com/g/sedgeford/join |
 | Player: any game (asks for the game link or a team code) | https://hunt.shortcentral.com/play/join |
 | Builder (opens your current game; each game has its own `/build/<slug>` link) | https://hunt.shortcentral.com/build |
 | Games Master (`/gm/<slug>` per game) | https://hunt.shortcentral.com/gm |
@@ -32,7 +32,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/play`, `/play/:screen` | The game this phone last joined, else "Which hunt?" |
 | `/t/:code` | Links printed before game URLs: redirects to the game with that code (the last joined, the only one on this phone, else the server's lookup) |
 | `/` | Landing page: **Play** (continue or join) and **Organise** (Builder, Games Master, Account) |
-| `/build` | Builder: **Your games** you can edit on the hunt server (sign in), and **+ New game** (blank, a copy, or the Sedgeford example hunt without any teams) |
+| `/build` | Builder: **Your games** you can edit on the hunt server (sign in), and **+ New game** (blank, a copy, or from a hunt file such as one in `hunts/`) |
 | `/build/:slug`, `/build/:slug/:section` | Writing the hunt (`Builder`): Stops, Features, Mini-games, Phases, Hints & scoring, Teams (codes to print), Messages (the Games Master's ready-made messages), Venue map (site plan and pins), Settings, Games. Owners and editors only |
 | `/build/:slug/playtest`, `/build/:slug/walk` | Tabletop playtest (`Playtest`); GPS route walk to set stop locations (`RouteWalk`) |
 | `/gm` | Games Master: **Your games** on the hunt server (sign in), **Run** or, for the setup role, **Set up** |
@@ -54,17 +54,20 @@ npm test           # engine tests
 npm run build      # typecheck + production build
 ```
 
-The home page (`/`) links every screen and has a short "try it" script. Quick version: open `/g/sedgeford/join`, join with key **LOVE** and team code **ROSE-42**, type **KIT-01** on Scan, and the cryptex opens with **7319**.
+To try the live example game: open `/g/sedgeford/join`, join with key **LOVE** and team code **ROSE-42**, type **KIT-01** on Scan, and the cryptex opens with **7319**.
 
 ## Example hunt files
 
-`hunts/` holds ready-made hunts as JSON. Each file is a complete, importable hunt game — the clues, locations, answers and settings live in the file, not in app code. Open **Builder → Settings → Import hunt file** and choose one:
+`hunts/` holds ready-made hunts as JSON. Each file is a complete, importable hunt game — the clues, locations, answers and settings live in the file, not in app code. Start a game from one with **Builder → Games → + New game → A hunt file**, or import it into the open game with **Builder → Settings → Import hunt file**:
 
+- `hunts/sedgeford.hunt.json` — **The Sedgeford Hunt**, the 12-stop house-and-grounds example (stops below): site plan, phases, messages, setup plan and kit list; add teams in Builder → Teams. Its phases have no times; set them in Builder → Phases.
 - `hunts/christmas-table.hunt.json` — **The Christmas Table Hunt**, a 7-stop dinner-table game. It uses place cards, a centrepiece envelope, crackers, napkin rings, the pudding and candles, with four digits opening a gift box. No GPS, phases or photos; import it, add teams in Builder → Teams, and publish.
 
-Importing replaces the current draft, so make a new game first if you want to keep what is open. The game's link and teams are not changed by an import.
+**What a hunt file holds.** **Export whole game** (Builder → Settings, or **Export** in the header) writes one self-contained file (format `cluehunt.hunt`, version 2): the hunt (stops, clues, answers, hints, codes, challenges, places and pins, zones, GPS, scoring, phases, quick messages, features, site plan), the setup plan with its GPS readings, status and photos, the kit list, team names and codes, and scheduled announcements. Uploaded pictures (site plan, jigsaw pictures) travel inside the file, and the server stores them as the new game's own uploads. Players, progress and the rehearsal checklist stay behind. Version 1 files still import.
 
-**Which game a link opens.** Every game has a short slug (the sample's is `sedgeford`), set in Builder → New game or Settings → Game link and fixed once the game is published. Player URLs, printed QR codes and NFC tags all carry it (`/g/<slug>/…`), and a player tab plays the game its URL names, even while the Builder in another tab has a different game open. Until the API exists, games live in the browser that made them: another phone can open `/g/sedgeford/…` (the sample is created on the spot) but not a game made on someone else's laptop.
+Importing into the open game replaces its draft (and, if you tick it, its setup plan and kit list), so make a new game first if you want to keep what is open. Its link and teams are not changed; a new game from a file brings the file's teams too.
+
+**Which game a link opens.** Every game has a short slug (the example game's is `sedgeford`), set in Builder → New game or Settings → Game link and fixed once the game is published. Player URLs, printed QR codes and NFC tags all carry it (`/g/<slug>/…`), and a player tab plays the game its URL names, even while the Builder in another tab has a different game open. Phones play only the server's copy of a game, so every phone and the Games Master see the same one.
 
 Camera QR scanning and GPS need a secure context: `localhost` works, but a phone on your LAN needs HTTPS (for example `vite --host` behind a tunnel, or `@vitejs/plugin-basic-ssl`). The manual-code box and the Hot or cold "Demo controls" work everywhere.
 
@@ -89,7 +92,7 @@ docker run -d --name cluehunt-pg -e POSTGRES_USER=cluehunt -e POSTGRES_PASSWORD=
 export DATABASE_URL=postgres://cluehunt:dev@localhost:5432/cluehunt
 npm run cli -- migrate
 npm run cli -- organiser add you@example.com "Your Name"   # initial bootstrap: emails a one-use setup link through Resend
-npm run cli -- seed-sample you@example.com                 # the Sedgeford example hunt as /g/sedgeford (add --demo for made-up teams)
+npm run cli -- import hunts/sedgeford.hunt.json sedgeford you@example.com --publish   # an example hunt as /g/sedgeford
 npm run dev:api                                            # :3000; `npm run dev` proxies /api to it
 ```
 
@@ -124,7 +127,7 @@ Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): a
 | `POST …/:slug/players/:playerId/revoke` | Revoke a player's phone token (owner, editor, gm); the player can rejoin with their team code |
 | `POST /api/organiser/import {slug, game}` | Move a device's game (draft, versions, teams, events, setup) to the server |
 
-CLI (`node dist-server/cli.js` in the image): `migrate`, one-time `organiser add <email>` bootstrap, `seed-sample [owner-email] [--demo]`, `grant <slug> <email> <owner|editor|gm|setup>`. Password policy, reset and change happen in the app. Tests (`server/api.test.ts`) run against PGlite, in-process Postgres, as part of `npm test`.
+CLI (`node dist-server/cli.js` in the image): `migrate`, one-time `organiser add <email>` bootstrap, `import <hunt-file> <slug> [owner-email] [--publish] [--demo]` (example files are in the image under `hunts/`), `grant <slug> <email> <owner|editor|gm|setup>`. Password policy, reset and change happen in the app. Tests (`server/api.test.ts`) run against PGlite, in-process Postgres, as part of `npm test`.
 
 ## How it's built
 
@@ -134,9 +137,11 @@ src/shared/engine.ts   Pure game logic: derive team state from events; validate 
                        answers, hints, finale; scoring; leaderboard; dry-run report
 src/shared/challenges.ts  Link challenges: hold button, switch puzzle, jigsaw, sequence game;
                        generated from the stop code, verified by replaying the player's moves
-src/shared/io.ts       Builder import/export: hunt file (JSON, validated on import), stops CSV
+src/shared/io.ts       Hunt files: export the whole game (pictures inside) and import it (validated), stops CSV
 src/shared/hotcold.ts  Distance bands, haversine, GPS smoothing, Web Audio clicks
-src/shared/seed.ts     Sedgeford hunt (12 stops) + sample live teams and a finished dry run
+src/shared/games.ts    New games: blank, a copy, or from a hunt file; default GM messages
+hunts/                 Example hunt files (no venue lives in app code)
+test/fixtures/         Tests only: the Sedgeford file plus made-up teams, events and a dry run
 src/shared/slug.ts     Game slugs and URLs (/g/<slug>/join, /play/…, /t/<CODE>), link parsing
 src/shared/store.ts    Games on this device (localStorage + cross-tab sync), by slug. Server games
                        sync with the API: phones send their events (outbox + polling); organiser
@@ -153,9 +158,9 @@ src/components         Scanner (BarcodeDetector → jsQR fallback), styled QR, s
 - **Realtime.** `store.ts` writes to `localStorage` and listens for `storage` events, so a Games Master tab and player tabs update each other live. This plays the part of SSE + Postgres `LISTEN/NOTIFY`.
 - **Test mode.** Test teams and events carry `session: 'test'`, so they never appear on the live board. **Clear test data** removes them.
 
-## How the Sedgeford clues map to stops
+## The Sedgeford example: how the clues map to stops
 
-Each clue in the sheet becomes a stop. Stop *n* shows clue *n*, and players solve it by scanning or tapping the code hidden at clue *n*'s target. Some stops need an extra step, so all four mechanics from the plan get used:
+`hunts/sedgeford.hunt.json`. Each clue in the sheet becomes a stop. Stop *n* shows clue *n*, and players solve it by scanning or tapping the code hidden at clue *n*'s target. Some stops need an extra step, so all four mechanics from the plan get used:
 
 | Stop | Target | Type | Code | Extra |
 |---|---|---|---|---|
@@ -172,7 +177,7 @@ Each clue in the sheet becomes a stop. Stop *n* shows clue *n*, and players solv
 | 11 | Lake viewpoint | Hidden cache | LAK-11 | Digit #4 = 9, hot or cold |
 | ★ | Dining Room | Lockbox | CRY-12 | Cryptex 7319 |
 
-The hints, which digits go where, the bartender password and the GPS targets are invented sample data. The GPS points sit on a placeholder grid near the estate; the setup walkthrough's **Set GPS coordinates** step (required for every hot-or-cold stop, and flagged on the setup plan until done) overwrites them with real readings taken on site.
+The hints, which digits go where, the bar staff's password and the GPS targets are invented example data. The GPS points sit on a placeholder grid near the estate; the setup walkthrough's **Set GPS coordinates** step (required for every hot-or-cold stop, and flagged on the setup plan until done) overwrites them with real readings taken on site.
 
 ## Not in this model yet
 

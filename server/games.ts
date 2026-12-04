@@ -74,8 +74,9 @@ export async function createGame(q: Queryable, ownerId: string, opts: { title: s
 
 /**
  * Store a whole device game (as the localStorage store holds it) under `slug`:
- * draft, published versions, teams, players, events and setup. Used to seed
- * the Sedgeford sample; Phase 3 uses it to move a device's games to the server.
+ * draft, published versions, teams, players, events and setup. Used to move a
+ * device's games to the server and by the CLI's `import`. Pictures carried
+ * inside the game (data URLs, e.g. from a hunt file) become the game's uploads.
  */
 export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerId: string | null): Promise<GameRow> {
   const problem = await slugProblem(q, slug);
@@ -84,6 +85,7 @@ export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerI
   const title = d.draft.title;
   await q.query('insert into games (id, slug, title, created_by) values ($1, $2, $3, $4)', [id, slug, title, ownerId]);
   if (ownerId) await q.query('insert into game_members (game_id, organiser_id, role) values ($1, $2, $3)', [id, ownerId, 'owner']);
+  d = await storeInlinePictures(q, { id, slug, title }, ownerId, d);
   await q.query('insert into hunt_drafts (game_id, hunt, saved_at, saved_by) values ($1, $2, $3, $4)', [id, JSON.stringify(d.draft), new Date(d.draftSavedAt), ownerId]);
   for (const v of d.versions) {
     await q.query('insert into hunt_versions (game_id, version, hunt, published_at, published_by) values ($1, $2, $3, $4, $5)', [id, v.version, JSON.stringify(v.hunt), new Date(v.publishedAt), ownerId]);
@@ -230,7 +232,7 @@ export const MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 export const MEDIA_MAX_BYTES = 1_500_000;
 
 /** Store a picture for a game; returns the URL the hunt refers to it by. */
-export async function saveMedia(q: Queryable, game: GameRow, organiserId: string, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
+export async function saveMedia(q: Queryable, game: GameRow, organiserId: string | null, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
   if (typeof type !== 'string' || !MEDIA_TYPES.has(type)) throw new ApiError(400, 'Upload a JPEG, PNG or WebP picture.');
   if (typeof data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new ApiError(400, 'The picture didn’t arrive intact. Try again.');
   const bytes = Buffer.from(data, 'base64');
@@ -247,6 +249,46 @@ export async function media(q: Queryable, id: string): Promise<{ contentType: st
   if (!/^m_[0-9a-f-]{36}$/.test(id)) return null;
   const r = (await q.query<{ content_type: string; bytes: Uint8Array }>('select content_type, bytes from media where id = $1', [id])).rows[0];
   return r ? { contentType: r.content_type, bytes: r.bytes } : null;
+}
+
+const INLINE_PICTURE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
+
+/**
+ * The game's hunts with each picture carried as a data URL stored as an upload
+ * instead, so phones fetch it once rather than in every copy of the hunt. Setup
+ * photos stay as they are. A picture that can't be stored is left in place.
+ */
+async function storeInlinePictures(q: Queryable, game: GameRow, ownerId: string | null, d: DB): Promise<DB> {
+  const stored = new Map<string, string>();
+  const swap = async (v: unknown): Promise<unknown> => {
+    if (typeof v === 'string') {
+      const m = INLINE_PICTURE.exec(v);
+      if (!m) return v;
+      if (!stored.has(v)) {
+        try {
+          stored.set(v, (await saveMedia(q, game, ownerId, m[1], m[2])).url);
+        } catch {
+          stored.set(v, v);
+        }
+      }
+      return stored.get(v);
+    }
+    if (Array.isArray(v)) {
+      const out = [];
+      for (const x of v) out.push(await swap(x));
+      return out;
+    }
+    if (v && typeof v === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [k, x] of Object.entries(v)) out[k] = await swap(x);
+      return out;
+    }
+    return v;
+  };
+  const draft = (await swap(d.draft)) as Hunt;
+  const versions: DB['versions'] = [];
+  for (const v of d.versions) versions.push({ ...v, hunt: (await swap(v.hunt)) as Hunt });
+  return { ...d, draft, versions };
 }
 
 /** The real type of an image from its first bytes. */

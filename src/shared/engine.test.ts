@@ -3,7 +3,7 @@ import * as C from './challenges';
 import * as E from './engine';
 import { exportHunt, parseHuntFile } from './io';
 import { bandFor } from './hotcold';
-import { seedDB, seedHunt } from './seed';
+import { seedDB, seedHunt } from '../../test/fixtures/sedgeford';
 import type { HuntEvent, Team } from './types';
 
 const team: Team = { id: 't1', name: 'Team Test', code: 'TT-1', wave: 1, session: 'live' };

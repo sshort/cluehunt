@@ -3,12 +3,15 @@
 //
 //   migrate                                apply schema migrations
 //   organiser add <email> [name…]          bootstrap an organiser and email a one-use password setup link
-//   seed-sample [owner-email] [--demo]     load the Sedgeford example hunt as game "sedgeford" (skipped if it exists);
-//                                          --demo adds made-up teams and progress and marks it a demo game
+//   import <hunt-file> <slug> [owner-email] [--publish] [--demo]
+//                                          make game <slug> from a hunt file (e.g. hunts/*.hunt.json),
+//                                          skipped if it exists; --publish publishes it as version 1;
+//                                          --demo marks it a demo game
 //   grant <slug> <email> <owner|editor|gm|setup>   (setup is stored as "crew")
 import { randomBytes } from 'node:crypto';
-import { sampleHuntDB, seedDB } from '../src/shared/seed';
-import { SAMPLE_SLUG } from '../src/shared/slug';
+import { readFile } from 'node:fs/promises';
+import { blankHunt, dbFromPackage } from '../src/shared/games';
+import { parseHuntFile } from '../src/shared/io';
 import { addOrganiser, createPasswordReset, ROLES, type Role } from './auth';
 import { pgDb, type Db } from './db';
 import { importDeviceGame, setMember } from './games';
@@ -18,7 +21,7 @@ import { sendPasswordResetEmail } from './mail';
 const USAGE = `usage:
   migrate
   organiser add <email> [name]
-  seed-sample [owner-email] [--demo]
+  import <hunt-file> <slug> [owner-email] [--publish] [--demo]
   grant <slug> <email> <owner|editor|gm|setup>`;
 
 export async function run(db: Db, args: string[], log: (m: string) => void = console.log): Promise<void> {
@@ -35,20 +38,25 @@ export async function run(db: Db, args: string[], log: (m: string) => void = con
     const link = new URL(`/account/reset?token=${encodeURIComponent(created.reset.token)}`, base).toString();
     await sendPasswordResetEmail(created.organiser.email, link);
     log(`added organiser ${created.organiser.email}; password setup email sent`);
-  } else if (cmd === 'seed-sample') {
-    const exists = (await db.query('select 1 from games where slug = $1', [SAMPLE_SLUG])).rows.length > 0;
-    if (exists) return log(`game "${SAMPLE_SLUG}" already exists; nothing to do`);
-    const email = sub && !sub.startsWith('--') ? sub : undefined;
+  } else if (cmd === 'import' && sub && rest[0] && !rest[0].startsWith('--')) {
+    const slug = rest[0];
+    const exists = (await db.query('select 1 from games where slug = $1', [slug])).rows.length > 0;
+    if (exists) return log(`game "${slug}" already exists; nothing to do`);
+    const email = rest[1] && !rest[1].startsWith('--') ? rest[1] : undefined;
     const owner = email ? (await db.query<{ id: string }>('select id from organisers where lower(email) = lower($1)', [email])).rows[0]?.id : null;
     if (email && !owner) throw new Error(`no organiser ${email}`);
-    const demo = sub === '--demo' || rest.includes('--demo');
+    const demo = rest.includes('--demo');
+    const file = parseHuntFile(await readFile(sub, 'utf8'), blankHunt(''));
+    if (!file.ok) throw new Error(`${sub}: ${file.error}`);
+    for (const w of file.warnings) log(`warning: ${w}`);
+    const d = dbFromPackage(file);
+    if (rest.includes('--publish')) d.versions = [{ version: 1, publishedAt: d.draftSavedAt, hunt: structuredClone(d.draft) }];
     const g = await db.tx(async (q) => {
-      // By default the example hunt only: no made-up teams or progress in a game phones join.
-      const made = await importDeviceGame(q, demo ? seedDB() : sampleHuntDB(), SAMPLE_SLUG, owner ?? null);
+      const made = await importDeviceGame(q, d, slug, owner ?? null);
       if (demo) await q.query('update games set demo = true where id = $1', [made.id]);
       return made;
     });
-    log(`loaded the Sedgeford example hunt${demo ? ' with made-up teams, as demo game' : ' as'} /g/${g.slug}${owner ? ` (owner ${email})` : ''}`);
+    log(`imported “${file.hunt.title}” (${file.hunt.stops.length} stops) as${demo ? ' demo game' : ''} /g/${g.slug}${d.versions.length ? ', published' : ', not published yet'}${owner ? ` (owner ${email})` : ''}`);
   } else if (cmd === 'grant' && rest[1] === 'setup') {
     return run(db, ['grant', sub, rest[0], 'crew'], log); // the setup role is stored as "crew"
   } else if (cmd === 'grant' && sub && rest[0] && ROLES.includes(rest[1] as Role)) {

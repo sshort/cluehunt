@@ -2,7 +2,7 @@
   "id": "/play",
   "name": "Cluehunt",
   "short_name": "Cluehunt",
-  "description": "The wedding treasure hunt: clues, scanning, hints and the leaderboard.",
+  "description": "Treasure hunts on your phone: clues, scanning, hints and the leaderboard.",
   "start_url": "/play",
   "scope": "/",
   "display": "standalone",

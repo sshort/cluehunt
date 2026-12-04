@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { downloadText, tagUrl } from '../components/Qr';
 import { challengeName } from '../shared/challenges';
-import { exportHunt, parseHuntFile, stopsCsv, type ImportResult } from '../shared/io';
+import { exportPackage, parseHuntFile, stopsCsv, type ImportResult } from '../shared/io';
 import { saveDraft, update, useDB, useOpenGame } from '../shared/store';
 
 function slug(s: string) {
@@ -16,8 +16,18 @@ export function useHuntFiles() {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<ImportResult | null>(null);
 
-  const exportJson = (withSetup = true) =>
-    downloadText(`${slug(db.draft.title)}.hunt.json`, exportHunt(db.draft, withSetup ? db.setup : undefined, withSetup ? db.kit : undefined), 'application/json');
+  const [exporting, setExporting] = useState(false);
+  /** The whole game as one file, pictures included. `withSetup` false: the hunt alone. */
+  const exportJson = async (withSetup = true) => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const pkg = withSetup ? { hunt: db.draft, setup: db.setup, kit: db.kit, teams: db.teams.filter((t) => t.session === 'live'), scheduled: db.scheduled } : { hunt: db.draft };
+      downloadText(`${slug(db.draft.title)}.hunt.json`, await exportPackage(pkg, fetchAsDataUrl), 'application/json');
+    } finally {
+      setExporting(false);
+    }
+  };
   const exportCsv = () => downloadText(`${slug(db.draft.title)}-stops.csv`, stopsCsv(db.draft, (code) => tagUrl(game.slug, code)), 'text/csv');
   const pick = () => input.current?.click();
   const read = async (f?: File) => {
@@ -32,7 +42,20 @@ export function useHuntFiles() {
       {pending && <ImportDialog result={pending} onClose={() => setPending(null)} />}
     </>
   );
-  return { exportJson, exportCsv, pick, ui };
+  return { exportJson, exportCsv, pick, ui, exporting };
+}
+
+/** An uploaded picture, as a data URL to carry inside a hunt file. */
+async function fetchAsDataUrl(url: string): Promise<string> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(String(res.status));
+  const blob = await res.blob();
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
 }
 
 function ImportDialog({ result, onClose }: { result: ImportResult; onClose: () => void }) {
@@ -82,6 +105,7 @@ function ImportDialog({ result, onClose }: { result: ImportResult; onClose: () =
                 Also replace the setup plan ({result.setup?.length ?? 0} items) and kit list ({result.kit?.length ?? 0})
               </label>
             )}
+            {!!result.teams?.length && <span className="small muted">The file’s {result.teams.length} team{result.teams.length === 1 ? '' : 's'} and announcements aren’t imported into an existing game; start a new game from the file to bring them in.</span>}
             <span className="small muted" style={{ lineHeight: 1.45 }}>This replaces the draft ({db.draft.stops.length} stops). Live play keeps running on the published version until you press Publish. Export first if you want a backup.</span>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="ghost" onClick={onClose}>Cancel</button>

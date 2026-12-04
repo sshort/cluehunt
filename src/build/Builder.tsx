@@ -14,8 +14,8 @@ import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from
 import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
-import { getDB, liveHunt, publish, useCloudStatus, resetDemo, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
-import { seedQuickMessages } from '../shared/seed';
+import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
+import { DEFAULT_QUICK_MESSAGES } from '../shared/games';
 import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
@@ -66,7 +66,7 @@ export function BuildHeader() {
         </span>
         <div className="row" style={{ marginLeft: 'auto' }}>
           {canEdit && <button className="ghost" onClick={files.pick} title="Load a hunt file into the draft">Import</button>}
-          <button className="ghost" onClick={() => files.exportJson()} title="Download the draft, setup plan and kit list as a hunt file">Export</button>
+          <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson()} title="Download the whole game (hunt, pictures, setup plan, kit list and teams) as a hunt file">{files.exporting ? 'Exporting…' : 'Export'}</button>
           <Link to={O.build('playtest')} className="ghost">Playtest</Link>
           <InstallButton />
           {canEdit && <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>}
@@ -244,7 +244,7 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
         </select>
       </Field>}
       <Field label="Clue shown to players"><textarea className="fld" rows={5} value={stop.clue} onChange={(e) => edit((s) => { s.clue = e.target.value; })} /></Field>
-      <Field label="Instruction after finding (optional)"><input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the napkin" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} /></Field>
+      <Field label="Instruction after finding (optional)"><input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the card" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} /></Field>
       <div className="row wrap" style={{ gap: 8, fontSize: 13 }}>
         <span style={{ padding: '7px 12px', borderRadius: 999, background: 'var(--sand)' }}>{stop.type === 'Lockbox' ? 'Cryptex combination: digits in stop order' : 'Clue card'}</span>
         <button onClick={() => alert('Media upload goes to the file store (compressed to ~100–200 KB). Not wired in this model.')} style={{ padding: '7px 12px', borderRadius: 999, border: '1px dashed #BDB6A6', background: 'transparent', fontSize: 13, color: 'var(--body)' }}>+ Add photo, video or audio</button>
@@ -464,8 +464,8 @@ function GpsFields({ stop }: { stop: Stop }) {
         <Link to={`${O.build('walk')}?stop=${stop.id}`} className="ghost">Set it on the route walk</Link>
       </div>
       <div className="row wrap" style={{ gap: 16 }}>
-        <Field label="Latitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lat} placeholder="e.g. 52.91120" onChange={(e) => setLat(e.target.value)} onBlur={commit} /></Field>
-        <Field label="Longitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lng} placeholder="e.g. 0.55310" onChange={(e) => setLng(e.target.value)} onBlur={commit} /></Field>
+        <Field label="Latitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lat} placeholder="Decimal degrees, north +" onChange={(e) => setLat(e.target.value)} onBlur={commit} /></Field>
+        <Field label="Longitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lng} placeholder="Decimal degrees, east +" onChange={(e) => setLng(e.target.value)} onBlur={commit} /></Field>
       </div>
       {bad && <div className="err">Enter a latitude (−90 to 90) and longitude (−180 to 180) in decimal degrees.</div>}
       <span className="small muted" style={{ lineHeight: 1.45 }}>
@@ -559,7 +559,7 @@ function PhasesSection() {
       <div className="col" style={{ gap: 4 }}>
         <h1 className="display" style={{ fontSize: 24 }}>Phases</h1>
         <span className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-          A phase switches a group of stops on and off by time: a start and end date, and optionally one or more windows each day (for example 18:00–19:45 and 20:00–23:00 around the speeches).
+          A phase switches a group of stops on and off by time: a start and end date, and optionally one or more windows each day (for example 18:00–19:45 and 20:00–23:00, around a break).
           While a phase is closed, its QR and NFC links, clues, answers and hints show the message you set here instead of going ahead. Stops with no phase are always active. Dry runs and playtests ignore phase times.
         </span>
       </div>
@@ -592,9 +592,9 @@ function PhasesSection() {
               <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setPhase(p.id, (x) => { x.daily = [...(x.daily ?? []), { from: '18:00', to: '22:00' }]; })}>+ Add a daily window</button>
             </div>
             <div className="row wrap" style={{ gap: 16 }}>
-              <Field label="Message before it opens" flex="1 1 240px"><textarea className="fld" rows={2} value={p.beforeMsg} placeholder="e.g. The garden opens when the reception moves outside." onChange={(e) => setPhase(p.id, (x) => { x.beforeMsg = e.target.value; })} /></Field>
-              <Field label="Message between daily windows" flex="1 1 240px"><textarea className="fld" rows={2} value={p.betweenMsg} placeholder="e.g. Closed for the speeches. Back soon!" disabled={!p.daily?.length} onChange={(e) => setPhase(p.id, (x) => { x.betweenMsg = e.target.value; })} /></Field>
-              <Field label="Message after it closes" flex="1 1 240px"><textarea className="fld" rows={2} value={p.afterMsg} placeholder="e.g. The grounds are closed after dark." onChange={(e) => setPhase(p.id, (x) => { x.afterMsg = e.target.value; })} /></Field>
+              <Field label="Message before it opens" flex="1 1 240px"><textarea className="fld" rows={2} value={p.beforeMsg} placeholder="e.g. These stops open at 7 pm." onChange={(e) => setPhase(p.id, (x) => { x.beforeMsg = e.target.value; })} /></Field>
+              <Field label="Message between daily windows" flex="1 1 240px"><textarea className="fld" rows={2} value={p.betweenMsg} placeholder="e.g. Closed for a break. Back soon!" disabled={!p.daily?.length} onChange={(e) => setPhase(p.id, (x) => { x.betweenMsg = e.target.value; })} /></Field>
+              <Field label="Message after it closes" flex="1 1 240px"><textarea className="fld" rows={2} value={p.afterMsg} placeholder="e.g. These stops have closed for the night." onChange={(e) => setPhase(p.id, (x) => { x.afterMsg = e.target.value; })} /></Field>
             </div>
             <span className="small muted" style={{ lineHeight: 1.45 }}>
               {E.describeSchedule(p)} · {stops.length ? `Stops: ${stops.map((s) => s.name).join(', ')}` : 'No stops yet: assign them below or in each stop’s Clue tab.'}
@@ -779,7 +779,7 @@ function MessagesSection() {
       {group('all', 'Announcements to everyone', 'Shown above the Games Master’s Announcement box, to send now or schedule.')}
       <div className="spread wrap">
         <span className="small muted">Changes reach the Games Master after you publish.</span>
-        {list.length === 0 && <button className="ghost" onClick={() => set((h) => { h.quickMessages = seedQuickMessages(); })}>Load suggested messages</button>}
+        {list.length === 0 && <button className="ghost" onClick={() => set((h) => { h.quickMessages = structuredClone(DEFAULT_QUICK_MESSAGES); })}>Load suggested messages</button>}
       </div>
     </Section>
   );
@@ -814,7 +814,6 @@ function MapSection() {
 function SettingsSection() {
   const { db, hunt, set } = useDraft();
   const files = useHuntFiles();
-  const openGameMeta = useOpenGame();
   const txt = (label: string, v: string, fn: (h: Hunt, s: string) => void, flex?: string) => (
     <Field label={label} flex={flex}><input className="fld sm" value={v} onChange={(e) => set((h) => fn(h, e.target.value))} /></Field>
   );
@@ -824,7 +823,7 @@ function SettingsSection() {
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Hunt</h2>
         <div className="row wrap" style={{ gap: 16 }}>
           {txt('Title', hunt.title, (h, s) => { h.title = s; })}
-          {txt('Couple', hunt.couple, (h, s) => { h.couple = s; })}
+          {txt('Hosts', hunt.couple, (h, s) => { h.couple = s; })}
           {txt('Date', hunt.date, (h, s) => { h.date = s; })}
           {txt('Venue', hunt.venue, (h, s) => { h.venue = s; })}
         </div>
@@ -840,14 +839,13 @@ function SettingsSection() {
       <GameLinkCard />
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Import &amp; export</h2>
-        <span className="small muted" style={{ lineHeight: 1.45 }}>A hunt file (JSON) holds every stop with its clue, answer, hints, QR / NFC code, challenge, placement and hot-or-cold settings, plus scoring. Use it to back up, share a hunt with a co-organiser, or start a new venue from this one. Importing replaces the draft only; publish to make it live.</span>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>A hunt file (JSON) is the whole game in one file: every stop with its clue, answer, hints, QR / NFC code, challenge, placement and hot-or-cold settings; scoring, phases, messages and features; the site plan and every picture; and, with the setup plan, the setup items (GPS, status and photos), kit list, team names and codes, and scheduled announcements. No players or progress. Use it to back up, share with a co-organiser, or start a new game from it (Games → New game → A hunt file). Importing here replaces the draft, and optionally the setup plan and kit list; publish to make it live.</span>
         <div className="row wrap">
-          <button className="ghost" onClick={() => files.exportJson(true)}>Export hunt + setup plan</button>
-          <button className="ghost" onClick={() => files.exportJson(false)}>Export hunt only</button>
+          <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson(true)}>Export whole game</button>
+          <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson(false)}>Export hunt only</button>
           <button className="ghost" onClick={files.exportCsv}>Export stops as CSV</button>
           <button className="primary-sm" onClick={files.pick}>Import hunt file…</button>
         </div>
-        <span className="small muted">Setup photos aren’t included in exports; GPS readings and placement status are.</span>
         {files.ui}
       </section>
       <section className="card r16">
@@ -857,10 +855,6 @@ function SettingsSection() {
         ))}
         <span className="small muted">Live play always runs against the latest published version. Versions never change once published.</span>
       </section>
-      {!openGameMeta.cloud && <section className="card r16" style={{ borderColor: '#E3B3A6' }}>
-        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Reset this game</h2>
-        <div className="spread wrap"><span className="small muted">Replace this game (hunt, teams, events, setup) with the Sedgeford sample. Other games aren’t touched.</span><button className="ghost" style={{ color: 'var(--error)' }} onClick={() => confirm(`Replace “${hunt.title}” with the Sedgeford sample?`) && resetDemo()}>Reset to sample</button></div>
-      </section>}
       <p className="small muted">Live hunt: {liveHunt(db).title}</p>
     </Section>
   );
