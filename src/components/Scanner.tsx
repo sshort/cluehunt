@@ -1,5 +1,8 @@
-// QR camera: native BarcodeDetector where available, jsQR as the fallback
-// (iOS Safari). Always paired with a manual-code input by the caller.
+// QR camera: the native BarcodeDetector where it really supports QR, and jsQR
+// (iOS Safari, desktop, Androids without the detector's QR module) on every
+// other frame regardless. jsQR looks at the middle of the frame at full
+// resolution, then the whole frame, so a small or distant code still reads.
+// Always paired with a manual-code input by the caller.
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'react';
 import { IconTorch } from './Icons';
@@ -7,10 +10,40 @@ import { IconTorch } from './Icons';
 interface BarcodeDetectorLike {
   detect(src: CanvasImageSource): Promise<{ rawValue: string }[]>;
 }
+interface BarcodeDetectorClass {
+  new (opts: { formats: string[] }): BarcodeDetectorLike;
+  getSupportedFormats?: () => Promise<string[]>;
+}
 declare global {
   interface Window {
-    BarcodeDetector?: new (opts: { formats: string[] }) => BarcodeDetectorLike;
+    BarcodeDetector?: BarcodeDetectorClass;
   }
+}
+
+/** The native detector, only if it says it reads QR (some Androids have the API but no QR model). */
+async function nativeDetector(): Promise<BarcodeDetectorLike | null> {
+  const BD = window.BarcodeDetector;
+  if (!BD) return null;
+  try {
+    const formats = (await BD.getSupportedFormats?.()) ?? ['qr_code'];
+    return formats.includes('qr_code') ? new BD({ formats: ['qr_code'] }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where jsQR looks in a w×h frame, in turn: the middle square (where the
+ * viewfinder is) at up to 800 px, then the whole frame at up to 1280 px wide.
+ */
+export function scanRegions(w: number, h: number): { sx: number; sy: number; sw: number; sh: number; dw: number; dh: number }[] {
+  const side = Math.round(Math.min(w, h) * 0.75);
+  const cs = Math.min(side, 800);
+  const fw = Math.min(w, 1280);
+  return [
+    { sx: Math.round((w - side) / 2), sy: Math.round((h - side) / 2), sw: side, sh: side, dw: cs, dh: cs },
+    { sx: 0, sy: 0, sw: w, sh: h, dw: fw, dh: Math.round((h / w) * fw) },
+  ];
 }
 
 export function Scanner({ onResult, hint, height = 330, paused = false }: { onResult: (text: string) => void; hint: string; height?: number; paused?: boolean }) {
@@ -37,26 +70,29 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
     setError('');
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser can’t open the camera here. Type the code instead.');
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      // Ask for a sharp picture: phones otherwise default to 640×480, too coarse for a code across the room.
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
       stream.current = s;
       const track = s.getVideoTracks()[0];
+      await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => {});
       const caps = (track.getCapabilities?.() ?? {}) as { torch?: boolean };
       setTorchAvailable(!!caps.torch);
       const v = video.current!;
       v.srcObject = s;
       await v.play();
       setState('running');
-      loop();
+      void loop();
     } catch (e) {
       setState('error');
       setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Camera permission was declined. Type the code instead.' : e instanceof Error ? e.message : 'Camera unavailable.');
     }
   }
 
-  function loop() {
+  async function loop() {
     const v = video.current;
     if (!v || !stream.current) return;
-    const detector = window.BarcodeDetector ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+    const detector = await nativeDetector();
+    let n = 0;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     let last = '';
@@ -72,24 +108,23 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
       if (!stream.current) return;
       if (!pausedRef.current && v.readyState >= 2) {
         try {
-          if (detector) {
-            const codes = await detector.detect(v);
-            if (codes[0]) emit(codes[0].rawValue);
-          } else {
-            const w = 480;
-            const h = Math.round((v.videoHeight / v.videoWidth) * w) || 360;
-            canvas.width = w;
-            canvas.height = h;
-            ctx.drawImage(v, 0, 0, w, h);
-            const img = ctx.getImageData(0, 0, w, h);
-            const code = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
-            if (code?.data) emit(code.data);
+          n++;
+          let found = '';
+          if (detector && n % 2) found = (await detector.detect(v))[0]?.rawValue ?? '';
+          else if (v.videoWidth) {
+            const regions = scanRegions(v.videoWidth, v.videoHeight);
+            const r = regions[Math.floor(n / 2) % regions.length];
+            canvas.width = r.dw;
+            canvas.height = r.dh;
+            ctx.drawImage(v, r.sx, r.sy, r.sw, r.sh, 0, 0, r.dw, r.dh);
+            found = jsQR(ctx.getImageData(0, 0, r.dw, r.dh).data, r.dw, r.dh, { inversionAttempts: 'dontInvert' })?.data ?? '';
           }
+          if (found) emit(found);
         } catch {
           /* keep scanning */
         }
       }
-      setTimeout(tick, 200);
+      setTimeout(tick, 120);
     };
     tick();
   }
