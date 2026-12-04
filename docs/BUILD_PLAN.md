@@ -893,6 +893,16 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### New layouts for more games (2026-12-04)
+
+**Marble run**, **Switch puzzle**, **Sequence game** and **Wrapping Paper Fold** now have a
+**New layout** button (**New sequence** for the sequence game), as Fairy Lights and Sleigh
+Route already did. Layout *n* is generated from `layoutKey(stop code, n)`; layout 0 is the
+original puzzle, so older proofs still count. The proof carries `variant` (0–999) and the
+server regenerates that layout to check it. `X.nextLayout` skips layout numbers that would
+look the same. Tests in `xmas.test.ts` solve 26 layouts of each game for three codes. Checked
+in Chromium: each game's new layout solves through taps or arrow keys.
+
 ### Christmas set (2026-12-04): five seasonal mini-games built
 
 From `cluehunt_xmas_mini-games.txt` (the spec breaks off after Sleigh Route; the rest is

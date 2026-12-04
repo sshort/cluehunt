@@ -165,10 +165,10 @@ Thirteen core mini-games are available, plus five Christmas mini-games:
 | Mini-game | What players do | Settings |
 |---|---|---|
 | **Hold button** | Press and hold a big on-screen button | Hold for 1–15 seconds |
-| **Switch puzzle** | Each switch flips itself and its neighbours; turn all lights on | 3–8 switches |
+| **Switch puzzle** | Each switch flips itself and its neighbours; turn all lights on; request a new layout | 3–8 switches |
 | **Jigsaw** | Tap two tiles to swap them until the picture is whole | 2–5 tiles a side; upload a picture or use a generated one |
-| **Sequence game** | Watch the pads light up, then repeat the growing pattern | 2–8 rounds |
-| **Marble run** | Tilt the phone or use arrows to roll a marble to the gold ring | 4–7 squares a side; five speeds; tilt controls on/off |
+| **Sequence game** | Watch the pads light up, then repeat the growing pattern; request a new sequence | 2–8 rounds |
+| **Marble run** | Tilt the phone or use arrows to roll a marble to the gold ring; request a new maze | 4–7 squares a side; five speeds; tilt controls on/off |
 | **Cipher wheel** | Turn a letter wheel, decode a word, then type it | Hidden word up to 24 letters; shift 1–25; show the key on/off |
 | **Safe dial** | Turn a safe dial and set each number | 2–5 numbers from 0–39; clicks on/off |
 | **Cryptex** | Turn letter rings to set a code | Custom 3–8 letter code, or generated code and ring count |
@@ -519,7 +519,7 @@ Camera QR scanning, NFC writing and GPS need a secure context. `localhost` works
 - **Team waves** are 1–4.
 - **Photo stops** allow up to 12 decoys.
 - **QR codes** use three colours; the centre monogram is a fixed **S**.
-- **Link puzzles** are generated from the stop code. You can configure their settings and seed, but not hand-author a custom puzzle layout. Players can request a new generated layout in Fairy Light Untangler and Sleigh Route.
+- **Link puzzles** are generated from the stop code. You can configure their settings and seed, but not hand-author a custom puzzle layout. Players can request a new generated layout in Switch puzzle, Sequence game (a new sequence), Marble run, Fairy Light Untangler, Sleigh Route and Wrapping Paper Fold, as well as a new pattern, card or bearing in Rhythm knock, Scratch card and Compass lock. The server checks the proof against the layout the player was given.
 - **The cryptex finale** is always the last stop, and its combination uses digits in stop order. The separate **Cryptex mini-game** can be used at any Mini-game stop with its own letter code.
 - **Live staff** and **Hidden caches** use the stop code as the trigger. Put staff passwords and cache instructions in the clue, instruction or hints.
 - Challenge ranges: hold 1–15 seconds; 3–8 switches; jigsaw 2–5 tiles a side; sequence 2–8 rounds; marble 4–7 squares a side and five speeds; cipher shift 1–25 and word up to 24 letters; safe dial 2–5 numbers from 0–39.

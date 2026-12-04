@@ -80,6 +80,21 @@ export function validLayoutVariant(variant: unknown): variant is number {
 }
 
 /**
+ * The next layout number after `variant` whose puzzle looks different, for a
+ * player's "New layout" button. `look` describes a layout's puzzle; if none of
+ * the next 50 differ (a puzzle with few possible layouts), the next number is used.
+ */
+export function nextLayout(variant: number, look: (v: number) => string): number {
+  const now = look(variant);
+  let next = variant;
+  for (let i = 0; i < 50; i++) {
+    next = (next + 1) % (MAX_LAYOUT_VARIANT + 1);
+    if (look(next) !== now) return next;
+  }
+  return (variant + 1) % (MAX_LAYOUT_VARIANT + 1);
+}
+
+/**
  * Bulbs joined by wires, drawn on a 0–100 square. The wires are a light string
  * (a loop) plus a few cross wires, made so that the bulbs around a circle in
  * the right order cross nowhere; the puzzle starts with the bulbs round the

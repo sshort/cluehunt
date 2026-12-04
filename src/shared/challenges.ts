@@ -431,10 +431,10 @@ export function cryptexCode(c: Challenge, key: string): string {
 
 export type Proof =
   | { kind: 'button'; heldMs: number }
-  | { kind: 'switches'; presses: number[] }
+  | { kind: 'switches'; presses: number[]; variant?: number }
   | { kind: 'jigsaw'; swaps: [number, number][] }
-  | { kind: 'sequence'; input: number[] }
-  | { kind: 'marble'; moves: MarbleDir[] }
+  | { kind: 'sequence'; input: number[]; variant?: number }
+  | { kind: 'marble'; moves: MarbleDir[]; variant?: number }
   | { kind: 'cipher'; text: string }
   | { kind: 'dial'; final: number[] }
   | { kind: 'cryptex'; code: string }
@@ -447,7 +447,7 @@ export type Proof =
   | { kind: 'lights'; points: [number, number][]; variant?: number } // bulb positions and layout number
   | { kind: 'sleigh'; path: number[]; variant?: number } // cells flown over and layout number
   | { kind: 'chimes'; notes: number[] } // the bells rung, in order
-  | { kind: 'wrapping'; order: number[] }; // the flaps folded, first to last
+  | { kind: 'wrapping'; order: number[]; variant?: number }; // the flaps folded, first to last
 
 export function verify(c: Challenge, key: string, proof: Proof): boolean {
   if (proof.kind !== c.kind) return false;
@@ -456,8 +456,9 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       return proof.heldMs >= (c.holdSec ?? 3) * 1000 - 150;
     case 'switches': {
       const n = switchSize(c);
+      if (!X.validLayoutVariant(proof.variant ?? 0)) return false;
       if (proof.presses.length > 200 || proof.presses.some((i) => !Number.isInteger(i) || i < 0 || i >= n)) return false;
-      return proof.presses.reduce(pressSwitch, switchStart(c, key)).every(Boolean);
+      return proof.presses.reduce(pressSwitch, switchStart(c, X.layoutKey(key, proof.variant ?? 0))).every(Boolean);
     }
     case 'jigsaw': {
       const n = jigsawSize(c) ** 2;
@@ -465,11 +466,13 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       return proof.swaps.reduce((o, [a, b]) => swapTiles(o, a, b), jigsawStart(c, key)).every((v, i) => v === i);
     }
     case 'sequence': {
-      const seq = sequenceFor(c, key);
+      if (!X.validLayoutVariant(proof.variant ?? 0)) return false;
+      const seq = sequenceFor(c, X.layoutKey(key, proof.variant ?? 0));
       return proof.input.length === seq.length && proof.input.every((v, i) => v === seq[i]);
     }
     case 'marble': {
-      const board = marbleBoard(c, key);
+      if (!X.validLayoutVariant(proof.variant ?? 0)) return false;
+      const board = marbleBoard(c, X.layoutKey(key, proof.variant ?? 0));
       if (proof.moves.length > 200) return false;
       let pos = board.start;
       for (const move of proof.moves) {
@@ -511,7 +514,7 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       return Array.isArray(proof.notes) && proof.notes.length === tune.length && proof.notes.every((v, i) => v === tune[i]);
     }
     case 'wrapping':
-      return X.wrapWrongPair(X.wrapPlan(c, key), proof.order) === null;
+      return X.validLayoutVariant(proof.variant ?? 0) && X.wrapWrongPair(X.wrapPlan(c, X.layoutKey(key, proof.variant ?? 0)), proof.order) === null;
   }
 }
 

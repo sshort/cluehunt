@@ -518,7 +518,8 @@ function Flap({ f, i, folded, patternId, onClick, label, small }: { f: X.WrapFla
 }
 
 export function WrappingFold({ c, seedKey, onDone, disabled }: Props) {
-  const plan = useMemo(() => X.wrapPlan(c, seedKey), [c, seedKey]);
+  const [variant, setVariant] = useState(0);
+  const plan = useMemo(() => X.wrapPlan(c, X.layoutKey(seedKey, variant)), [c, seedKey, variant]);
   const [order, setOrder] = useState<number[]>([]);
   const [note, setNote] = useState('');
   const [solved, setSolved] = useState(false);
@@ -552,7 +553,7 @@ export function WrappingFold({ c, seedKey, onDone, disabled }: Props) {
     }
     setSolved(true);
     setNote('');
-    onDone({ kind: 'wrapping', order: next });
+    onDone({ kind: 'wrapping', order: next, variant });
   };
 
   const unfolded = plan.flaps.map((_, i) => i).filter((i) => !order.includes(i));
@@ -580,7 +581,14 @@ export function WrappingFold({ c, seedKey, onDone, disabled }: Props) {
       </div>
       <div className="spread wrap">
         <span className="small" role="status">{solved ? 'Wrapped, with a bow on top!' : note || `${order.length} of ${n} flaps folded. A flap folded later lies on top.`}</span>
-        <button className="mini" disabled={busy || !order.length} onClick={() => { setOrder([]); setNote(''); }}>Unfold all</button>
+        <span className="row wrap" style={{ gap: 6 }}>
+          <button className="mini" disabled={busy || !order.length} onClick={() => { setOrder([]); setNote(''); }}>Unfold all</button>
+          <button className="mini" disabled={busy} onClick={() => {
+            setVariant(X.nextLayout(variant, (v) => JSON.stringify(X.wrapPlan(c, X.layoutKey(seedKey, v)))));
+            setOrder([]);
+            setNote('');
+          }}>New layout</button>
+        </span>
       </div>
     </div>
   );
