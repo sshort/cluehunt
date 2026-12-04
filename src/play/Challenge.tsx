@@ -8,7 +8,7 @@ import * as C from '../shared/challenges';
 import * as X from '../shared/xmas';
 import { fx } from '../shared/feedback';
 import { SoundToggle } from '../components/SoundToggle';
-import { solveChallenge, teamState, useDB, useMe } from '../shared/store';
+import { answer, solveChallenge, teamState, useDB, useMe } from '../shared/store';
 import type { Challenge, MarbleDir, Stop } from '../shared/types';
 import { useGameLinks } from './GameRoutes';
 import { PlayShell } from './PlayShell';
@@ -29,8 +29,10 @@ function ChallengeForCurrentStop() {
   const me = useMe()!;
   const L = useGameLinks();
   const { st } = teamState(db, me.team);
-  if (!st.stop?.challenge || (!st.found && st.stop.type !== 'Mini-game') || st.challengeDone) return <Navigate to={L.play('clue')} replace />;
-  return <div className="phone-body"><StopChallenge stop={st.stop} /></div>;
+  // Decided once, on arrival: once solved the puzzle stays up (its word may be the answer to type).
+  const [stop] = useState(() => (st.stop?.challenge && (st.found || st.stop.type === 'Mini-game') && !st.challengeDone ? st.stop : null));
+  if (!stop) return <Navigate to={L.play('clue')} replace />;
+  return <div className="phone-body"><StopChallenge stop={stop} /></div>;
 }
 
 /** Runs the challenge for `stop` and submits the result. Used by /play/challenge and the tag link. */
@@ -40,7 +42,21 @@ export function StopChallenge({ stop }: { stop: Stop }) {
   const L = useGameLinks();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [asking, setAsking] = useState(false); // solved, and the stop's answer comes next: ask it here
+  const [input, setInput] = useState('');
   const c = stop.challenge!;
+
+  const check = () => {
+    const r = answer(me, input);
+    if (r.kind === 'solved') {
+      fx.success();
+      setMsg({ ok: true, text: 'Correct! Your next clue is ready.' });
+      setTimeout(() => nav(L.play('clue')), 1200);
+    } else {
+      fx.fail();
+      setMsg({ ok: false, text: r.kind === 'wrong' ? 'Not quite. Look at the puzzle again and try again.' : (r.reason ?? 'Not quite. Try again.') });
+    }
+  };
 
   const submit = (proof: C.Proof) => {
     const r = solveChallenge(me, proof);
@@ -49,8 +65,17 @@ export function StopChallenge({ stop }: { stop: Stop }) {
       setMsg({ ok: true, text: `Solved! ${stop.name} done. Your next clue is ready.` });
       setTimeout(() => nav(L.play('clue')), 1400);
     } else if (r.kind === 'cleared') {
-      setMsg({ ok: true, text: stop.type === 'Lockbox' ? 'Unlocked! Now open the cryptex.' : 'Unlocked! One more step on the clue screen.' });
-      setTimeout(() => nav(L.play(stop.type === 'Lockbox' ? 'finale' : 'clue')), 1400);
+      if (stop.type === 'Lockbox') {
+        setMsg({ ok: true, text: 'Unlocked! Now open the cryptex.' });
+        setTimeout(() => nav(L.play('finale')), 1400);
+      } else if (stop.answer) {
+        // The answer is often in the solved puzzle (a tag, a word): keep it on screen while they type.
+        setMsg({ ok: true, text: 'Unlocked! Now answer below.' });
+        setAsking(true);
+      } else {
+        setMsg({ ok: true, text: 'Unlocked! One more step on the clue screen.' });
+        setTimeout(() => nav(L.play('clue')), 1400);
+      }
     } else {
       setMsg({ ok: false, text: ('reason' in r && r.reason) || 'Scan this stop’s code first.' });
       setAttempt((a) => a + 1);
@@ -63,6 +88,14 @@ export function StopChallenge({ stop }: { stop: Stop }) {
       <h1 className="display" style={{ fontSize: 24 }}>{c.title}</h1>
       <p style={{ fontSize: 15, lineHeight: 1.5 }}>{c.prompt}</p>
       <ChallengeWidget key={attempt} challenge={c} seedKey={stop.code} title={stop.name} onDone={submit} disabled={!!msg?.ok} />
+      {asking && stop.answer && (
+        <label className="lbl" style={{ color: 'var(--ink)' }}>{stop.answer.prompt}
+          <div className="row">
+            <input className="fld grow" placeholder="Digit or word" value={input} inputMode={stop.answer.match === 'number' ? 'numeric' : 'text'} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && input.trim() && check()} />
+            <button className="btn" onClick={check} disabled={!input.trim()}>Check</button>
+          </div>
+        </label>
+      )}
       {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
       <Link to={L.play('clue')} className="small" style={{ alignSelf: 'center' }}>Back to my clue</Link>
     </section>
