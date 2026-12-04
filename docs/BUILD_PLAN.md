@@ -74,6 +74,13 @@ working order.
   mode, pack-up list, clear live teams & progress, switch game; and a *Not published yet*
   warning.
 - [ ] Simulated teams for a rehearsal or demo, kept out of live play.
+- [x] QR scanning on iPhone (2026-12-04). The in-app scanner missed codes the phone's own
+  camera read: Safari has no BarcodeDetector, so jsQR ran on frames shrunk to 480 px, and
+  iPhones open the camera at 640×480 unless asked. Now the camera asks for 1080p with
+  continuous focus; jsQR reads the middle of the frame at full resolution, then the whole frame
+  at up to 1280 px; the native detector is used only where it lists QR support (some Androids
+  have the API without the model). Checked with a fake camera feed in Chromium: a code 123 px
+  across a 720p frame went from never found to found in ~150 ms. Still to check on a real iPhone.
 - [x] Three apps with separate jobs (2026-12-04). The **Builder** writes the hunt (owners and
   editors only). The **Games Master** has its own tabs: Console, Setup (setup plan, setup walk,
   kit), Rehearsal, Test mode, Pack up (collect items route by route, clear live teams), Switch
