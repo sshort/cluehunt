@@ -865,10 +865,12 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   combination are refused, and there are no console errors.
 - **Rhythm knock.** A stop-code pattern of four to seven knocks uses short and long gaps.
   Players listen and watch the door flash, then tap the pattern back. The server checks
-  the intervals with 180 ms tolerance. Sound is optional; the visual flash remains.
-- **Scratch card.** Players rub or tap patches off a frosted card to reveal a four-digit
-  code. The proof contains at least 30 distinct cleared patches and the code; the server
-  regenerates the code from the stop code. Each patch is also keyboard accessible.
+  the intervals with 180 ms tolerance. Hosts choose the beat count and pace; players can
+  request another pattern. Sound is optional; the visual flash remains.
+- **Scratch card.** Players rub or tap patches off a frosted card to reveal a three- to
+  six-digit code. Hosts choose the code length and required coverage (20–40 patches).
+  Players can request another card. The server regenerates its code and checks coverage.
+  Each patch is also keyboard accessible.
 
 ### Christmas set (2026-12-04): five seasonal mini-games built
 
@@ -910,9 +912,8 @@ the stop code and checked on the server by replaying the proof:
 - Still to do: a real-phone test of all five (touch drags, bell sound, haptics); printable
   versions for the Phase 8 pack.
 
-Still to do in the first wave: **Rhythm knock** and **Scratch card**; Pigpen for the cipher;
-a printable cipher wheel and dial card in the print pack (Phase 8); a real-phone test of the
-dial's drag and buzz.
+Still to do: Pigpen for the cipher; a printable cipher wheel and dial card in the print
+pack (Phase 8); real-phone tests of motion, drag, sound, and haptics.
 
 ### First wave (recommended order)
 
@@ -920,14 +921,11 @@ dial's drag and buzz.
 |---|---|---|---|
 | **Cipher wheel** | Pure logic, prints well on a table; reuses the existing "decode a word" idea | `cipher: 'caesar' \| 'pigpen'`, `word`, `shift` | `{ kind: 'cipher', shift, text }`; engine checks the decoded word and shift |
 | **Safe dial** | Natural finale/box puzzle; touch and drag only | `tumblers`, `target: number[]` | `{ kind: 'dial', moves: number[], final: number[] }` |
-| **Rhythm knock** | Cheap to build; works with one button and no camera | `pattern: number[]`, `bpm`, `toleranceMs` | `{ kind: 'rhythm', taps: number[] }`; engine checks spacing within tolerance |
-| **Scratch card** | Reveals a printed-style clue; no new permissions | `cover`, `revealPct` | `{ kind: 'scratch', coverage }`; engine checks the threshold |
+| **Rhythm knock** | One button and no camera | `beats`, `pace` | `{ kind: 'rhythm', intervals, variant }`; engine checks spacing within tolerance |
+| **Scratch card** | Reveals a printed-style clue; no new permissions | `digits`, `patches` | `{ kind: 'scratch', cells, code, variant }`; engine checks coverage and code |
 
-The sensor games in the backlog (compass bearing, spirit level, shake, light/dark, audio
-Morse) are deliberately **not** in the first wave: they need permissions, real-device
-testing and accessible fallbacks. Add them once the pure puzzles are proven. Marble run is
-the first of that sensor group, with a touch fallback so it still works when motion is
-unavailable.
+Compass bearing, spirit level, and shake have been added with on-screen fallbacks. Light/dark
+and camera alignment remain later work. Marble run also has a touch fallback.
 
 ### Sensor wave: Marble run (BUILT, needs review)
 
@@ -1113,8 +1111,8 @@ and location ideas below still need real-phone testing and proof design.
 | Audio Morse / Rhythm knock | **Built: rhythm** | One button; no camera or sensor permission |
 | Shake / Rub to Reveal (scratch) | **Built** | Scratch card uses touch and keyboard; Shake to charge uses motion or a button |
 | Marble run (tilt, touch fallback) | **Built** | Steerable grid puzzle; tilt where available, arrows and keyboard always work |
-| Compass Bearing Lock | **Built** | Orientation sensor or on-screen bearing control; hold target for three seconds |
-| Spirit Level / Steady Hand | **Built** | Orientation sensor or on-screen sliders; hold bubble centred for three seconds |
+| Compass Bearing Lock | **Built** | Generated or chosen bearing, configurable hold and tolerance, orientation sensor or on-screen control |
+| Spirit Level / Steady Hand | **Built** | Configurable hold and tolerance, orientation sensor or on-screen sliders |
 | Light / Dark Trigger | Later | Camera brightness varies by phone; needs a fallback |
 | Wire / Pipe Routing | Later | Larger UI; good candidate after the first wave |
 | Frequency Tuner | Later | Hard to make accessible and screen-reader friendly |

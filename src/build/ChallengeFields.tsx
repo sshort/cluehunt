@@ -18,17 +18,32 @@ export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: 
     case 'dial':
       return <DialFields c={c} seedKey={seedKey} edit={edit} />;
     case 'rhythm':
-      return <Field label="Knocks (4–7)"><input className="fld sm" type="number" min={4} max={7} value={C.rhythmBeats(c)} onChange={(e) => edit((x) => { x.beats = int(e.target.value, 4, 7); })} /></Field>;
+      return <>
+        <Field label="Knocks (4–7)"><input className="fld sm" type="number" min={4} max={7} value={C.rhythmBeats(c)} onChange={(e) => edit((x) => { x.beats = int(e.target.value, 4, 7); })} /></Field>
+        <Field label="Pace"><select className="fld sm" value={C.rhythmPace(c)} onChange={(e) => edit((x) => { x.pace = Number(e.target.value); })}><option value={1}>Slow</option><option value={2}>Normal</option><option value={3}>Fast</option></select></Field>
+        <span className="small">Players can request another generated pattern.</span>
+      </>;
     case 'scratch':
-      return <span className="small">Players clear {C.SCRATCH_REQUIRED} patches to reveal the four-digit code.</span>;
+      return <>
+        <Field label="Code digits (3–6)"><input className="fld sm" type="number" min={3} max={6} value={C.scratchDigits(c)} onChange={(e) => edit((x) => { x.digits = int(e.target.value, 3, 6); })} /></Field>
+        <Field label="Patches to clear (20–40)"><input className="fld sm" type="number" min={20} max={40} value={C.scratchRequired(c)} onChange={(e) => edit((x) => { x.patches = int(e.target.value, 20, 40); })} /></Field>
+        <span className="small">Players can request another generated card.</span>
+      </>;
     case 'compass':
-      return <Field label="Target bearing (0–359°)" hint={`Blank generates ${C.compassBearing(c, seedKey)}° from the stop code.`}>
-        <input className="fld sm" type="number" min={0} max={359} value={c.bearing ?? ''} onChange={(e) => edit((x) => { x.bearing = e.target.value === '' ? undefined : int(e.target.value, 0, 359); })} />
-      </Field>;
+      return <>
+        <Field label="Target bearing (0–359°)" hint={`Blank generates ${C.compassBearing(c, seedKey)}° from the stop code.`}>
+          <input className="fld sm" type="number" min={0} max={359} value={c.bearing ?? ''} onChange={(e) => edit((x) => { x.bearing = e.target.value === '' ? undefined : int(e.target.value, 0, 359); })} />
+        </Field>
+        <Field label="Hold time (2–5 seconds)"><input className="fld sm" type="number" min={2} max={5} value={C.holdSeconds(c)} onChange={(e) => edit((x) => { x.holdSec = int(e.target.value, 2, 5); })} /></Field>
+        <Field label="Bearing tolerance (5–25°)"><input className="fld sm" type="number" min={5} max={25} value={C.compassTolerance(c)} onChange={(e) => edit((x) => { x.tolerance = int(e.target.value, 5, 25); })} /></Field>
+      </>;
     case 'steady':
-      return <span className="small">Players keep a bubble in the centre for three seconds. Motion and on-screen controls are available.</span>;
+      return <>
+        <Field label="Hold time (2–5 seconds)"><input className="fld sm" type="number" min={2} max={5} value={C.holdSeconds(c)} onChange={(e) => edit((x) => { x.holdSec = int(e.target.value, 2, 5); })} /></Field>
+        <Field label="Centre tolerance (2–12°)"><input className="fld sm" type="number" min={2} max={12} value={C.steadyTolerance(c)} onChange={(e) => edit((x) => { x.tolerance = int(e.target.value, 2, 12); })} /></Field>
+      </>;
     case 'shake':
-      return <span className="small">Six shakes charge the device; the Charge button is the fallback.</span>;
+      return <Field label="Shakes or taps needed (4–10)"><input className="fld sm" type="number" min={4} max={10} value={C.shakeCount(c)} onChange={(e) => edit((x) => { x.shakes = int(e.target.value, 4, 10); })} /></Field>;
     case 'cracker':
     case 'lights':
     case 'sleigh':

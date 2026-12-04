@@ -51,15 +51,15 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
     case 'dial':
       return { kind, title: 'Safe dial', prompt: 'Turn the dial slowly. When it clicks, set that number. Find every number to open the safe.', tumblers: 3, clicks: true };
     case 'rhythm':
-      return { kind, title: 'Rhythm knock', prompt: 'Listen to the knock, then tap the same rhythm back.', beats: 5 };
+      return { kind, title: 'Rhythm knock', prompt: 'Listen to the knock, then tap the same rhythm back.', beats: 5, pace: 2 };
     case 'scratch':
-      return { kind, title: 'Scratch card', prompt: 'Rub or tap the frosted card to reveal the four-digit code, then enter it.' };
+      return { kind, title: 'Scratch card', prompt: 'Rub or tap the frosted card to reveal the code, then enter it.', digits: 4, patches: 30 };
     case 'compass':
-      return { kind, title: 'Compass lock', prompt: 'Face the marked bearing and hold the needle steady for three seconds.' };
+      return { kind, title: 'Compass lock', prompt: 'Face the marked bearing and hold the needle steady.', holdSec: 3, tolerance: 15 };
     case 'steady':
-      return { kind, title: 'Steady hand', prompt: 'Hold the bubble in the centre ring for three seconds.' };
+      return { kind, title: 'Steady hand', prompt: 'Hold the bubble in the centre ring.', holdSec: 3, tolerance: 5 };
     case 'shake':
-      return { kind, title: 'Shake to charge', prompt: 'Shake the phone six times to charge the device. Tap the button if motion is unavailable.' };
+      return { kind, title: 'Shake to charge', prompt: 'Shake the phone to charge the device. Tap the button if motion is unavailable.', shakes: 6 };
     case 'cracker':
       return { kind, title: 'Cracker Snap', prompt: 'Tap PULL! while the needle is in the gold band. A miss retries the current pull.', pulls: 3, speed: 'medium' };
     case 'lights':
@@ -79,11 +79,18 @@ export function rhythmBeats(c: Challenge): number {
   return Math.min(7, Math.max(4, Math.round(c.beats ?? 5)));
 }
 
+export function rhythmPace(c: Challenge): number {
+  return Math.min(3, Math.max(1, Math.round(c.pace ?? 2)));
+}
+
 /** Milliseconds between knocks; short and long gaps form a repeatable pattern. */
 export function rhythmPattern(c: Challenge, key: string): number[] {
-  const r = rng(`rh:${key}:${rhythmBeats(c)}`);
-  const gaps = Array.from({ length: rhythmBeats(c) - 1 }, () => (r() < 0.5 ? 360 : 700));
-  if (gaps.every((v) => v === gaps[0])) gaps[gaps.length - 1] = gaps[0] === 360 ? 700 : 360;
+  const pace = rhythmPace(c);
+  const short = [0, 440, 360, 300][pace];
+  const long = [0, 860, 700, 600][pace];
+  const r = rng(pace === 2 ? `rh:${key}:${rhythmBeats(c)}` : `rh:${key}:${rhythmBeats(c)}:${pace}`);
+  const gaps = Array.from({ length: rhythmBeats(c) - 1 }, () => (r() < 0.5 ? short : long));
+  if (gaps.every((v) => v === gaps[0])) gaps[gaps.length - 1] = gaps[0] === short ? long : short;
   return gaps;
 }
 
@@ -95,17 +102,18 @@ export function rhythmValid(c: Challenge, key: string, intervals: unknown): bool
 
 export const SCRATCH_SIDE = 7;
 export const SCRATCH_CELLS = SCRATCH_SIDE ** 2;
-export const SCRATCH_REQUIRED = 30;
+export function scratchRequired(c: Challenge): number { return Math.min(40, Math.max(20, Math.round(c.patches ?? 30))); }
+export function scratchDigits(c: Challenge): number { return Math.min(6, Math.max(3, Math.round(c.digits ?? 4))); }
 
-export function scratchCode(key: string): string {
-  const r = rng(`sc:${key}`);
-  return Array.from({ length: 4 }, () => Math.floor(r() * 10)).join('');
+export function scratchCode(c: Challenge, key: string): string {
+  const r = rng(scratchDigits(c) === 4 ? `sc:${key}` : `sc:${key}:${scratchDigits(c)}`);
+  return Array.from({ length: scratchDigits(c) }, () => Math.floor(r() * 10)).join('');
 }
 
-export function scratchValid(key: string, cells: unknown, code: unknown): boolean {
-  return Array.isArray(cells) && cells.length >= SCRATCH_REQUIRED && cells.length <= SCRATCH_CELLS &&
+export function scratchValid(c: Challenge, key: string, cells: unknown, code: unknown): boolean {
+  return Array.isArray(cells) && cells.length >= scratchRequired(c) && cells.length <= SCRATCH_CELLS &&
     cells.every((v) => Number.isInteger(v) && v >= 0 && v < SCRATCH_CELLS) &&
-    new Set(cells).size === cells.length && typeof code === 'string' && code === scratchCode(key);
+    new Set(cells).size === cells.length && typeof code === 'string' && code === scratchCode(c, key);
 }
 
 /* ---------- phone motion puzzles ---------- */
@@ -119,8 +127,13 @@ export function headingGap(a: number, b: number): number {
   return Math.abs(((a - b + 540) % 360) - 180);
 }
 
-function timedSamples(v: unknown, good: (row: unknown[]) => boolean): boolean {
-  if (!Array.isArray(v) || v.length < 20 || v.length > 80) return false;
+export function holdSeconds(c: Challenge): number { return Math.min(5, Math.max(2, Math.round(c.holdSec ?? 3))); }
+export function compassTolerance(c: Challenge): number { return Math.min(25, Math.max(5, Math.round(c.tolerance ?? 15))); }
+export function steadyTolerance(c: Challenge): number { return Math.min(12, Math.max(2, Math.round(c.tolerance ?? 5))); }
+export function shakeCount(c: Challenge): number { return Math.min(10, Math.max(4, Math.round(c.shakes ?? 6))); }
+
+function timedSamples(v: unknown, seconds: number, good: (row: unknown[]) => boolean): boolean {
+  if (!Array.isArray(v) || v.length < 12 || v.length > 120) return false;
   let prev = -1;
   for (const row of v) {
     if (!Array.isArray(row) || !good(row) || !Number.isInteger(row[0])) return false;
@@ -128,20 +141,20 @@ function timedSamples(v: unknown, good: (row: unknown[]) => boolean): boolean {
     if (t < 0 || t > 10_000 || (prev >= 0 && (t - prev < 50 || t - prev > 300))) return false;
     prev = t;
   }
-  return (v.at(-1)[0] as number) - (v[0][0] as number) >= 2900;
+  return (v.at(-1)[0] as number) - (v[0][0] as number) >= seconds * 1000 - 100;
 }
 
 export function compassValid(c: Challenge, key: string, samples: unknown): boolean {
   const target = compassBearing(c, key);
-  return timedSamples(samples, (r) => r.length === 2 && typeof r[1] === 'number' && Number.isFinite(r[1]) && r[1] >= 0 && r[1] < 360 && headingGap(r[1], target) <= 15);
+  return timedSamples(samples, holdSeconds(c), (r) => r.length === 2 && typeof r[1] === 'number' && Number.isFinite(r[1]) && r[1] >= 0 && r[1] < 360 && headingGap(r[1], target) <= compassTolerance(c));
 }
 
-export function steadyValid(samples: unknown): boolean {
-  return timedSamples(samples, (r) => r.length === 3 && [r[1], r[2]].every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 5));
+export function steadyValid(c: Challenge, samples: unknown): boolean {
+  return timedSamples(samples, holdSeconds(c), (r) => r.length === 3 && [r[1], r[2]].every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= steadyTolerance(c)));
 }
 
-export function shakeValid(bursts: unknown): boolean {
-  return Array.isArray(bursts) && bursts.length === 6 && bursts.every((t, i) => Number.isInteger(t) && t >= 0 && t <= 30_000 && (i === 0 || (t - bursts[i - 1] >= 250 && t - bursts[i - 1] <= 8_000)));
+export function shakeValid(c: Challenge, bursts: unknown): boolean {
+  return Array.isArray(bursts) && bursts.length === shakeCount(c) && bursts.every((t, i) => Number.isInteger(t) && t >= 0 && t <= 80_000 && (i === 0 || (t - bursts[i - 1] >= 250 && t - bursts[i - 1] <= 8_000)));
 }
 
 /* ---------- deterministic randomness from the stop code ---------- */
@@ -398,9 +411,9 @@ export type Proof =
   | { kind: 'marble'; moves: MarbleDir[] }
   | { kind: 'cipher'; text: string }
   | { kind: 'dial'; final: number[] }
-  | { kind: 'rhythm'; intervals: number[] }
-  | { kind: 'scratch'; cells: number[]; code: string }
-  | { kind: 'compass'; samples: [number, number][] }
+  | { kind: 'rhythm'; intervals: number[]; variant?: number }
+  | { kind: 'scratch'; cells: number[]; code: string; variant?: number }
+  | { kind: 'compass'; samples: [number, number][]; variant?: number }
   | { kind: 'steady'; samples: [number, number, number][] }
   | { kind: 'shake'; bursts: number[] }
   | { kind: 'cracker'; taps: number[] } // ms into each pull when PULL! was tapped
@@ -447,15 +460,15 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       return Array.isArray(proof.final) && proof.final.length === combo.length && proof.final.every((v, i) => v === combo[i]);
     }
     case 'rhythm':
-      return rhythmValid(c, key, proof.intervals);
+      return X.validLayoutVariant(proof.variant ?? 0) && rhythmValid(c, X.layoutKey(key, proof.variant ?? 0), proof.intervals);
     case 'scratch':
-      return scratchValid(key, proof.cells, proof.code);
+      return X.validLayoutVariant(proof.variant ?? 0) && scratchValid(c, X.layoutKey(key, proof.variant ?? 0), proof.cells, proof.code);
     case 'compass':
-      return compassValid(c, key, proof.samples);
+      return X.validLayoutVariant(proof.variant ?? 0) && compassValid(c, X.layoutKey(key, proof.variant ?? 0), proof.samples);
     case 'steady':
-      return steadyValid(proof.samples);
+      return steadyValid(c, proof.samples);
     case 'shake':
-      return shakeValid(proof.bursts);
+      return shakeValid(c, proof.bursts);
     case 'cracker': {
       const plan = X.crackerPlan(c, key);
       return Array.isArray(proof.taps) && proof.taps.length === plan.length && plan.every((p, i) => X.crackerHit(p, proof.taps[i]));
@@ -511,13 +524,13 @@ export function solve(c: Challenge, key: string): Proof {
     case 'rhythm':
       return { kind: 'rhythm', intervals: rhythmPattern(c, key) };
     case 'scratch':
-      return { kind: 'scratch', cells: Array.from({ length: SCRATCH_REQUIRED }, (_, i) => i), code: scratchCode(key) };
+      return { kind: 'scratch', cells: Array.from({ length: scratchRequired(c) }, (_, i) => i), code: scratchCode(c, key) };
     case 'compass':
-      return { kind: 'compass', samples: Array.from({ length: 31 }, (_, i) => [i * 100, compassBearing(c, key)] as [number, number]) };
+      return { kind: 'compass', samples: Array.from({ length: holdSeconds(c) * 10 + 1 }, (_, i) => [i * 100, compassBearing(c, key)] as [number, number]) };
     case 'steady':
-      return { kind: 'steady', samples: Array.from({ length: 31 }, (_, i) => [i * 100, 0, 0] as [number, number, number]) };
+      return { kind: 'steady', samples: Array.from({ length: holdSeconds(c) * 10 + 1 }, (_, i) => [i * 100, 0, 0] as [number, number, number]) };
     case 'shake':
-      return { kind: 'shake', bursts: [0, 500, 1000, 1500, 2000, 2500] };
+      return { kind: 'shake', bursts: Array.from({ length: shakeCount(c) }, (_, i) => i * 500) };
     case 'cracker':
       return { kind: 'cracker', taps: X.crackerSolution(X.crackerPlan(c, key)) };
     case 'lights':
