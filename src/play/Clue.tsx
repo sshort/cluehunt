@@ -55,7 +55,10 @@ function ClueBody() {
     const d = describe(r);
     if (!d.ok) {
       fx.fail();
-      setMsg({ ok: false, text: r.kind === 'unknown' ? 'That isn’t it. Check the word with whoever gave it to you.' : d.text });
+      // The riddle's answer typed into the password box: keep it, it goes in next.
+      const isAnswer = r.kind === 'unknown' && !!stop?.answer && E.checkAnswer(stop.answer, code, hunt.seal?.salt);
+      const who = stop?.type === 'Live staff' ? 'the password the staff member whispers' : 'the code from inside';
+      setMsg({ ok: false, text: isAnswer ? `That’s the answer, so hold on to it! This box comes first: type ${who}, then the answer box opens.` : r.kind === 'unknown' ? (stop?.type === 'Live staff' ? 'That isn’t the password. Ask the staff member for it, or message the Games Master.' : 'That isn’t it. Check the code inside the cache.') : d.text });
       return;
     }
     setCode('');
