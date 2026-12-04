@@ -212,6 +212,23 @@ export const fx = {
     [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.22, at: i * 0.09 }));
     buzz([30, 60, 30, 60, 80]);
   },
+  /** A mini-game solved: a quick trill, a rising run and a bright held chord. */
+  fanfare() {
+    const trill = [1047, 1175];
+    for (let i = 0; i < 8; i++) tone(trill[i % 2], 0.07, { type: 'triangle', vol: 0.14, at: i * 0.045 });
+    const run = [523, 659, 784, 1047];
+    run.forEach((f, i) => tone(f, 0.16, { type: 'square', vol: 0.07, at: 0.38 + i * 0.08 }));
+    [523, 659, 784, 1047, 1319].forEach((f) => tone(f, 0.9, { type: 'triangle', vol: 0.12, at: 0.72, attack: 0.02 }));
+    tone(262, 0.9, { type: 'sine', vol: 0.18, at: 0.72, attack: 0.02 });
+    buzz([20, 30, 20, 30, 20, 120, 60]);
+  },
+  /** The cryptex opening: the fanfare, then a second, higher flourish. */
+  grandFanfare() {
+    fx.fanfare();
+    [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.14, { type: 'square', vol: 0.06, at: 1.5 + i * 0.07 }));
+    [392, 784, 988, 1175, 1568].forEach((f) => tone(f, 1.4, { type: 'triangle', vol: 0.12, at: 1.82, attack: 0.03 }));
+    buzz([20, 30, 20, 30, 20, 120, 60, 600, 200]);
+  },
   /** Wrong: a low double buzz. */
   fail() {
     tone(150, 0.13, { type: 'square', vol: 0.12, to: 120 });

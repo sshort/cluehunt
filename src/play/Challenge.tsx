@@ -1,7 +1,7 @@
 // The challenge a stop's QR / NFC link opens: hold button, switch puzzle, jigsaw,
 // sequence game, marble run, cipher wheel or safe dial. Widgets only collect the player's moves (the proof); the
 // engine replays them to decide whether the stop proceeds.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import * as C from '../shared/challenges';
 import { fx } from '../shared/feedback';
@@ -40,8 +40,7 @@ export function StopChallenge({ stop }: { stop: Stop }) {
 
   const submit = (proof: C.Proof) => {
     const r = solveChallenge(me, proof);
-    if (r.kind === 'solved' || r.kind === 'cleared') fx.success();
-    else fx.fail();
+    if (r.kind !== 'solved' && r.kind !== 'cleared') fx.fail(); // the puzzle already played its fanfare
     if (r.kind === 'solved') {
       setMsg({ ok: true, text: `Solved! ${stop.name} done. Your next clue is ready.` });
       setTimeout(() => nav(L.play('clue')), 1400);
@@ -68,21 +67,28 @@ export function StopChallenge({ stop }: { stop: Stop }) {
 
 /** The bare puzzle. Also used by the Builder preview (onDone just reports). */
 export function ChallengeWidget({ challenge, seedKey, title, onDone, disabled }: { challenge: Challenge; seedKey: string; title: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
+  // Every puzzle ends the same way: a fanfare the moment it's solved.
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  const finish = useCallback((p: C.Proof) => {
+    fx.fanfare();
+    doneRef.current(p);
+  }, []);
   switch (challenge.kind) {
     case 'button':
-      return <HoldButton sec={challenge.holdSec ?? 3} onDone={onDone} disabled={disabled} />;
+      return <HoldButton sec={challenge.holdSec ?? 3} onDone={finish} disabled={disabled} />;
     case 'switches':
-      return <Switches c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
+      return <Switches c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'jigsaw':
-      return <Jigsaw c={challenge} seedKey={seedKey} title={title} onDone={onDone} disabled={disabled} />;
+      return <Jigsaw c={challenge} seedKey={seedKey} title={title} onDone={finish} disabled={disabled} />;
     case 'sequence':
-      return <Sequence c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
+      return <Sequence c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'marble':
-      return <Marble c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
+      return <Marble c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'cipher':
-      return <CipherWheel c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
+      return <CipherWheel c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'dial':
-      return <SafeDial c={challenge} seedKey={seedKey} onDone={onDone} disabled={disabled} />;
+      return <SafeDial c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
   }
 }
 
@@ -625,7 +631,12 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
   const [tilt, setTilt] = useState<TiltState>('off');
   const [upright, setUpright] = useState<UprightState>('off');
   const [slide, setSlide] = useState<{ dir: MarbleDir; path: number[] } | null>(null);
-  const [roll, setRoll] = useState(0); // 0..1 through the current slide
+  // The ball, its rolling surface and the board are moved directly each frame
+  // (no React render per frame), so the roll stays smooth on a phone.
+  const ballRef = useRef<HTMLSpanElement>(null);
+  const skinRef = useRef<HTMLSpanElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const rolled = useRef({ x: 0, y: 0 }); // how far the surface has turned, in ball widths
   const sent = useRef(false);
   const enteredFullscreen = useRef(false);
   const moveRef = useRef<(dir: MarbleDir) => void>(() => {});
@@ -656,44 +667,102 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
       return;
     }
     setNote('');
-    fx.roll(Math.max(300, path.length * msPerCell) / 1000);
     setSlide({ dir, path });
-    setRoll(0);
   };
   moveRef.current = move;
 
-  // Roll through one cell at a time, then commit the move. The proof is still
-  // the direction list; the engine never sees the animation.
+  const n = board.n;
+  /** Put the ball at a (fractional) cell, turn its surface, squash it on impact. */
+  const place = (col: number, row: number, squash = 0, dir?: MarbleDir) => {
+    const ball = ballRef.current;
+    const skin = skinRef.current;
+    if (!ball || !skin) return;
+    const sx = dir === 'left' || dir === 'right' ? 1 - squash : 1 + squash * 0.6;
+    const sy = dir === 'up' || dir === 'down' ? 1 - squash : 1 + squash * 0.6;
+    ball.style.transform = `translate3d(${col * 100}%, ${row * 100}%, 0)`;
+    (ball.firstElementChild as HTMLElement).style.transform = `scale(${sx}, ${sy})`;
+    const wrap = (v: number) => ((v % 1) + 1) % 1;
+    skin.style.transform = `translate3d(${(wrap(rolled.current.x) - 1) * 50}%, ${(wrap(rolled.current.y) - 1) * 50}%, 0)`;
+  };
+  const tiltBoard = (dir: MarbleDir | null, amount: number) => {
+    const el = boardRef.current;
+    if (!el) return;
+    const deg = 5 * amount;
+    const rx = dir === 'down' ? -deg : dir === 'up' ? deg : 0;
+    const ry = dir === 'right' ? deg : dir === 'left' ? -deg : 0;
+    el.style.transform = dir && amount ? `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)` : '';
+  };
+
+  // At rest: draw the ball where the moves left it.
+  useLayoutEffect(() => {
+    if (!slide) place(route.pos % n, Math.floor(route.pos / n));
+  }); // every render: cheap, and keeps the ball right after a reset or resize
+
+  // A roll: the ball sets off gently, picks up speed like a real marble, hits
+  // the wall (or drops into the ring) and settles with a small bounce. Then the
+  // move is committed. The proof is still the direction list.
   const msPerCell = C.marbleRollMs(c);
   useEffect(() => {
     if (!slide) return;
-    const started = performance.now();
-    const duration = Math.max(300, slide.path.length * msPerCell);
+    const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const dist = slide.path.length;
+    const end = slide.path[dist - 1];
+    const toGoal = end === board.goal;
+    const [dx, dy] = slide.dir === 'left' ? [-1, 0] : slide.dir === 'right' ? [1, 0] : slide.dir === 'up' ? [0, -1] : [0, 1];
+    const c0 = route.pos % n;
+    const r0 = Math.floor(route.pos / n);
+    // From the speed setting: the first cell takes about 2.2× the old per-cell time.
+    const t1 = (msPerCell * 2.2) / 1000;
+    const v0 = 0.8; // cells per second at the push
+    const acc = (2 * (1 - v0 * t1)) / (t1 * t1);
+    const tRoll = (-v0 + Math.sqrt(v0 * v0 + 2 * acc * dist)) / acc;
+    const vHit = v0 + acc * tRoll;
+    const bounce = toGoal ? 0 : Math.min(0.16, 0.03 + vHit * 0.012); // cells
+    const tSettle = toGoal ? 0.18 : 0.26;
+    const startRolled = { ...rolled.current };
+    const BALL = 0.8; // the ball is 80% of a cell wide: one cell turns its surface 1.25 widths
+    fx.roll(tRoll);
+    let hit = false;
     let raf = 0;
-    const step = (now: number) => {
-      const raw = Math.min(1, (now - started) / duration);
-      // Accelerate away, then slow into the stop.
-      const eased = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
-      setRoll(eased);
-      if (raw < 1) {
-        raf = requestAnimationFrame(step);
+    const started = performance.now();
+    const frame = (now: number) => {
+      const t = (now - started) / 1000;
+      let s: number; // cells travelled
+      let squash = 0;
+      if (t < tRoll) {
+        s = v0 * t + 0.5 * acc * t * t;
+      } else {
+        if (!hit) {
+          hit = true;
+          if (!toGoal) fx.bump(); // the solved chime comes from the stop instead
+        }
+        const u = Math.min(1, (t - tRoll) / tSettle);
+        s = dist - bounce * Math.sin(Math.PI * u) * (1 - u);
+        squash = toGoal ? 0 : Math.max(0, 0.14 * (1 - u * 4)) * Math.min(1, vHit / 6);
+      }
+      rolled.current = { x: startRolled.x + (dx * s) / BALL, y: startRolled.y + (dy * s) / BALL };
+      place(c0 + dx * s, r0 + dy * s, squash, slide.dir);
+      if (!reduce) tiltBoard(slide.dir, t < tRoll ? Math.min(1, t / 0.15) : Math.max(0, 1 - (t - tRoll) / tSettle));
+      if (t < tRoll + tSettle) {
+        raf = requestAnimationFrame(frame);
         return;
       }
-      const end = slide.path[slide.path.length - 1];
-      if (end !== board.goal) fx.bump(); // the solved chime comes from the stop instead
+      tiltBoard(null, 0);
       const next = [...movesRef.current, slide.dir];
       setMoves(next);
       setSlide(null);
-      setRoll(0);
-      if (end === board.goal && !sent.current) {
+      if (toGoal && !sent.current) {
         sent.current = true;
         setSolved(true);
         onDoneRef.current({ kind: 'marble', moves: next });
       }
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [slide, board.goal, msPerCell]);
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      tiltBoard(null, 0);
+    };
+  }, [slide]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Arrow keys work without tapping the board first, but never steal keys from
   // a form field (the Builder playground has several).
@@ -829,37 +898,18 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
     setSolved(false);
     setNote('');
     setSlide(null);
-    setRoll(0);
     sent.current = false;
   };
 
-  const n = board.n;
   const busy = disabled || solved || !!slide;
   const trailSet = new Set(route.trail.slice(0, -1));
-  // Where the ball is drawn: the settled position, or a fraction between two
-  // cells while the current slide plays.
-  let ballRow = Math.floor(route.pos / n);
-  let ballCol = route.pos % n;
-  if (slide) {
-    const p = roll * slide.path.length;
-    const i = Math.min(slide.path.length - 1, Math.floor(p));
-    const frac = Math.min(1, p - i);
-    const from = i === 0 ? route.pos : slide.path[i - 1];
-    const to = slide.path[i];
-    const fromRow = Math.floor(from / n);
-    const fromCol = from % n;
-    const toRow = Math.floor(to / n);
-    const toCol = to % n;
-    ballRow = fromRow + (toRow - fromRow) * frac;
-    ballCol = fromCol + (toCol - fromCol) * frac;
-    slide.path.slice(0, Math.floor(p)).forEach((cell) => trailSet.add(cell));
-  }
   return (
     <div className="col" style={{ gap: 10 }}>
       <div
+        ref={boardRef}
         role="group"
         aria-label="Marble run board"
-        style={{ position: 'relative', background: 'var(--ink)', borderRadius: 14, padding: 10, aspectRatio: '1', touchAction: 'none' }}
+        style={{ position: 'relative', background: 'var(--ink)', borderRadius: 14, padding: 10, aspectRatio: '1', touchAction: 'none', transition: 'transform .12s ease-out', boxShadow: '0 10px 24px rgba(31,42,36,.25)' }}
       >
         <div style={{ position: 'relative', display: 'grid', width: '100%', height: '100%', gridTemplateColumns: `repeat(${n}, minmax(0,1fr))`, gridTemplateRows: `repeat(${n}, minmax(0,1fr))` }}>
           {board.open.map((open, cell) => {
@@ -889,19 +939,27 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
             );
           })}
           <span
+            ref={ballRef}
             aria-hidden
             data-marble
-            style={{
-              position: 'absolute',
-              left: `${(ballCol / n) * 100}%`,
-              top: `${(ballRow / n) * 100}%`,
-              width: `${100 / n}%`,
-              height: `${100 / n}%`,
-              pointerEvents: 'none',
-              zIndex: 2,
-            }}
+            style={{ position: 'absolute', left: 0, top: 0, width: `${100 / n}%`, height: `${100 / n}%`, pointerEvents: 'none', zIndex: 2, willChange: 'transform' }}
           >
-            <span style={{ position: 'absolute', inset: '10%', borderRadius: '50%', background: 'radial-gradient(circle at 34% 28%, #FFF8E8, #E3B861 45%, #8C5C12 100%)', boxShadow: '0 3px 7px rgba(0,0,0,.5), inset -2px -3px 6px rgba(0,0,0,.25)' }} />
+            <span style={{ position: 'absolute', inset: '10%' }}>
+              {/* contact shadow on the board */}
+              <span style={{ position: 'absolute', left: '8%', right: '-6%', top: '30%', bottom: '-14%', borderRadius: '50%', background: 'radial-gradient(closest-side, rgba(0,0,0,.45), rgba(0,0,0,0))', filter: 'blur(1px)' }} />
+              {/* the sphere: a turning surface under fixed light and shade */}
+              <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', background: '#C9952F' }}>
+                <span
+                  ref={skinRef}
+                  style={{
+                    position: 'absolute', left: 0, top: 0, width: '200%', height: '200%', willChange: 'transform',
+                    backgroundImage: 'radial-gradient(circle at 25% 25%, #8E5D12 0 9%, transparent 10%), radial-gradient(circle at 75% 70%, #F3D58E 0 7%, transparent 8%), linear-gradient(35deg, transparent 44%, rgba(120,72,10,.55) 45% 52%, transparent 53%)',
+                    backgroundSize: '50% 50%',
+                  }}
+                />
+                <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'radial-gradient(circle at 33% 28%, rgba(255,250,235,.95) 0 8%, rgba(255,240,200,.35) 22%, rgba(0,0,0,0) 45%), radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 55%, rgba(60,35,5,.55) 100%)' }} />
+              </span>
+            </span>
           </span>
         </div>
       </div>
