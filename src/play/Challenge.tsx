@@ -642,7 +642,7 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
   const [note, setNote] = useState('');
   const [tilt, setTilt] = useState<TiltState>('off');
   const [upright, setUpright] = useState<UprightState>('off');
-  const [slide, setSlide] = useState<{ dir: MarbleDir; path: number[] } | null>(null);
+  const [slide, setSlide] = useState<{ dir: MarbleDir; to: number } | null>(null);
   // The ball, its rolling surface and the board are moved directly each frame
   // (no React render per frame), so the roll stays smooth on a phone.
   const ballRef = useRef<HTMLSpanElement>(null);
@@ -652,6 +652,8 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
   const sent = useRef(false);
   const enteredFullscreen = useRef(false);
   const moveRef = useRef<(dir: MarbleDir) => void>(() => {});
+  const tiltDir = useRef<MarbleDir | null>(null);
+  const blockedRef = useRef('');
   const movesRef = useRef(moves);
   movesRef.current = moves;
   const onDoneRef = useRef(onDone);
@@ -662,24 +664,29 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
     let pos = board.start;
     const trail = [pos];
     for (const move of moves) {
-      const path = C.marbleSlide(board, pos, move);
-      if (!path.length) break;
-      pos = path[path.length - 1];
-      trail.push(...path);
+      const next = C.marbleStep(board, pos, move);
+      if (next === null) break;
+      pos = next;
+      trail.push(pos);
     }
     return { pos, trail };
   }, [board, moves]);
 
   const move = (dir: MarbleDir) => {
     if (disabled || solved || slide) return;
-    const path = C.marbleSlide(board, route.pos, dir);
-    if (!path.length) {
-      setNote('Blocked — try another way.');
-      fx.bump();
+    const next = C.marbleStep(board, route.pos, dir);
+    if (next === null) {
+      const blocked = `${route.pos}:${dir}`;
+      if (blockedRef.current !== blocked) {
+        blockedRef.current = blocked;
+        setNote('Blocked — steer another way.');
+        fx.bump();
+      }
       return;
     }
+    blockedRef.current = '';
     setNote('');
-    setSlide({ dir, path });
+    setSlide({ dir, to: next });
   };
   moveRef.current = move;
 
@@ -710,27 +717,27 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
     if (!slide) place(route.pos % n, Math.floor(route.pos / n));
   }); // every render: cheap, and keeps the ball right after a reset or resize
 
-  // A roll: the ball sets off gently, picks up speed like a real marble, hits
-  // the wall (or drops into the ring) and settles with a small bounce. Then the
-  // move is committed. The proof is still the direction list.
+  // One cell at a time: tilt can change direction at every junction. A wall
+  // stops the ball with a small bounce; open track keeps it moving smoothly.
+  // The proof is the list of cells' directions.
   const msPerCell = C.marbleRollMs(c);
   useEffect(() => {
     if (!slide) return;
     const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dist = slide.path.length;
-    const end = slide.path[dist - 1];
+    const dist = 1;
+    const end = slide.to;
     const toGoal = end === board.goal;
+    const hitsWall = !toGoal && C.marbleStep(board, end, slide.dir) === null;
     const [dx, dy] = slide.dir === 'left' ? [-1, 0] : slide.dir === 'right' ? [1, 0] : slide.dir === 'up' ? [0, -1] : [0, 1];
     const c0 = route.pos % n;
     const r0 = Math.floor(route.pos / n);
-    // From the speed setting: the first cell takes about 2.2× the old per-cell time.
-    const t1 = (msPerCell * 2.2) / 1000;
+    const t1 = msPerCell / 1000;
     const v0 = 0.8; // cells per second at the push
     const acc = (2 * (1 - v0 * t1)) / (t1 * t1);
     const tRoll = (-v0 + Math.sqrt(v0 * v0 + 2 * acc * dist)) / acc;
     const vHit = v0 + acc * tRoll;
-    const bounce = toGoal ? 0 : Math.min(0.16, 0.03 + vHit * 0.012); // cells
-    const tSettle = toGoal ? 0.18 : 0.26;
+    const bounce = hitsWall ? Math.min(0.16, 0.03 + vHit * 0.012) : 0; // cells
+    const tSettle = toGoal ? 0.18 : hitsWall ? 0.22 : 0;
     const startRolled = { ...rolled.current };
     const BALL = 0.8; // the ball is 80% of a cell wide: one cell turns its surface 1.25 widths
     fx.roll(tRoll);
@@ -746,15 +753,15 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
       } else {
         if (!hit) {
           hit = true;
-          if (!toGoal) fx.bump(); // the solved chime comes from the stop instead
+          if (hitsWall) fx.bump(); // the solved chime comes from the stop instead
         }
-        const u = Math.min(1, (t - tRoll) / tSettle);
+        const u = tSettle ? Math.min(1, (t - tRoll) / tSettle) : 1;
         s = dist - bounce * Math.sin(Math.PI * u) * (1 - u);
-        squash = toGoal ? 0 : Math.max(0, 0.14 * (1 - u * 4)) * Math.min(1, vHit / 6);
+        squash = hitsWall ? Math.max(0, 0.14 * (1 - u * 4)) * Math.min(1, vHit / 6) : 0;
       }
       rolled.current = { x: startRolled.x + (dx * s) / BALL, y: startRolled.y + (dy * s) / BALL };
       place(c0 + dx * s, r0 + dy * s, squash, slide.dir);
-      if (!reduce) tiltBoard(slide.dir, t < tRoll ? Math.min(1, t / 0.15) : Math.max(0, 1 - (t - tRoll) / tSettle));
+      if (!reduce) tiltBoard(slide.dir, t < tRoll ? Math.min(1, t / 0.15) : tSettle ? Math.max(0, 1 - (t - tRoll) / tSettle) : 0);
       if (t < tRoll + tSettle) {
         raf = requestAnimationFrame(frame);
         return;
@@ -843,8 +850,6 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
 
   useEffect(() => {
     if (tilt !== 'on' || disabled) return;
-    let latched = false;
-    let last = 0;
     let gotEvent = false;
     // Some browsers expose the API but have no sensor. If nothing arrives,
     // say so rather than leaving a dead "Tilt on" badge.
@@ -852,9 +857,10 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
       if (!gotEvent) setTilt('unsupported');
     }, 3000);
     const onOrientation = (e: DeviceOrientationEvent) => {
+      if (e.beta === null || e.gamma === null) return;
       gotEvent = true;
-      const beta = e.beta ?? 0;
-      const gamma = e.gamma ?? 0;
+      const beta = e.beta;
+      const gamma = e.gamma;
       // beta/gamma follow the device; rotate them into screen axes so tilt
       // still points the right way if the browser cannot lock orientation.
       const so = typeof screen !== 'undefined' ? (screen.orientation as unknown as ScreenOrientationApi | undefined) : undefined;
@@ -864,19 +870,23 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
       const sy = gamma * Math.sin(rad) + beta * Math.cos(rad);
       const ax = Math.abs(sx);
       const ay = Math.abs(sy);
-      if (ax < 9 && ay < 9) {
-        latched = false;
+      if (ax < 10 && ay < 10) {
+        tiltDir.current = null;
         return;
       }
-      if (latched || Math.max(ax, ay) < 16) return;
-      if (performance.now() - last < 260) return;
-      latched = true;
-      last = performance.now();
-      const dir: MarbleDir = ax > ay ? (sx < 0 ? 'left' : 'right') : sy < 0 ? 'up' : 'down';
-      moveRef.current(dir);
+      if (Math.max(ax, ay) < 15) return;
+      // Keep the last direction when both axes are almost equal, so a small
+      // sensor wobble cannot turn the marble at an unintended junction.
+      if (tiltDir.current && Math.abs(ax - ay) < 3) return;
+      tiltDir.current = ax > ay ? (sx < 0 ? 'left' : 'right') : sy < 0 ? 'up' : 'down';
     };
+    const timer = window.setInterval(() => {
+      if (tiltDir.current) moveRef.current(tiltDir.current);
+    }, 60);
     window.addEventListener('deviceorientation', onOrientation);
     return () => {
+      tiltDir.current = null;
+      window.clearInterval(timer);
       window.clearTimeout(watchdog);
       window.removeEventListener('deviceorientation', onOrientation);
     };
@@ -910,6 +920,8 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
     setSolved(false);
     setNote('');
     setSlide(null);
+    blockedRef.current = '';
+    tiltDir.current = null;
     sent.current = false;
   };
 
@@ -977,7 +989,7 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
       </div>
       <div className="spread wrap">
         <span className="small muted" role="status">
-          {solved ? 'You reached the ring!' : slide ? 'Rolling…' : note || `Roll the marble to the gold ring · ${moves.length} ${moves.length === 1 ? 'move' : 'moves'}`}
+          {solved ? 'You reached the ring!' : slide ? 'Rolling…' : note || `Steer the marble to the gold ring · ${moves.length} ${moves.length === 1 ? 'step' : 'steps'}`}
         </span>
         <span className="row wrap">
           {canTilt && tilt !== 'on' && (
@@ -1008,7 +1020,7 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
         <span />
       </div>
       <span className="small muted" style={{ textAlign: 'center' }}>
-        {canTilt ? 'Tilt the phone, or use the arrows. Return to level between moves.' : 'Use the arrows to roll the marble.'}
+        {canTilt ? 'Keep tilting to roll; tilt another way to steer at a junction. Arrows move one cell.' : 'Use the arrows to steer one cell at a time.'}
       </span>
     </div>
   );

@@ -206,6 +206,7 @@ describe('hot or cold bands', () => {
     const route = C.marbleSolution(board);
     expect(route).not.toBeNull();
     expect(route!.length).toBeGreaterThanOrEqual(4);
+    expect(route!.filter((dir, i) => i > 0 && dir !== route![i - 1]).length).toBeGreaterThanOrEqual(3);
     expect(C.verify(c, 'CON-04', { kind: 'marble', moves: route! })).toBe(true);
     expect(C.verify(c, 'CON-04', { kind: 'marble', moves: [] })).toBe(false);
     expect(C.verify(c, 'CON-04', { kind: 'marble', moves: [...route!, route![0]] })).toBe(false);
@@ -214,6 +215,14 @@ describe('hot or cold bands', () => {
     expect(C.marbleSpeedLabel({ ...c, rollSpeed: 5 })).toBe('Fastest');
     expect(C.marbleSpeed({ ...c, rollSpeed: 0 })).toBe(1);
     expect(C.marbleSpeed({ ...c, rollSpeed: 9 })).toBe(5);
+  });
+
+  it('lets a marble turn at the next open cell instead of sliding to a wall', () => {
+    const board: C.MarbleBoard = { n: 3, open: Array(9).fill(true), start: 0, goal: 8 };
+    expect(C.marbleStep(board, 0, 'right')).toBe(1);
+    expect(C.marbleStep(board, 1, 'down')).toBe(4);
+    expect(C.marbleStep(board, 1, 'up')).toBeNull();
+    expect(C.marbleSolution(board)).toHaveLength(4);
   });
 
   it('keeps the marble settings through export and import', () => {
