@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as C from './challenges';
 import * as E from './engine';
 import { sealHunt, sha256Hex } from './seal';
-import { seedHunt } from './seed';
+import { seedHunt } from '../../test/fixtures/sedgeford';
 import type { Hunt, HuntEvent, Team } from './types';
 
 const team: Team = { id: 't1', name: 'Team Test', code: 'TT-1', wave: 1, session: 'live' };

@@ -1,13 +1,19 @@
-// Builder import / export. A hunt file is JSON: the draft hunt (stops, clues,
-// challenges, scoring) plus, optionally, the setup plan and kit list. Imports
-// are checked and filled with defaults so a hand-edited file can't break play.
+// Builder import / export. A hunt file is one self-contained JSON package: the
+// draft hunt (stops, clues, challenges, scoring, phases, messages, site plan),
+// the setup plan (with photos), the kit list, the teams and their codes,
+// scheduled announcements, and every picture those use (uploaded pictures are
+// carried inside the file, so it opens on any server). No players or progress.
+// Imports are checked and filled with defaults so a hand-edited file can't break play.
 import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
 import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
-import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, Stop, StopType } from './types';
+import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, ScheduledAnnouncement, SetupItem, Stop, StopType, Team } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
+
+/** A team in a hunt file: its name, code and wave. Never its players or progress. */
+export type FileTeam = Pick<Team, 'name' | 'code' | 'wave' | 'session'>;
 
 export interface HuntFile {
   format: typeof FORMAT;
@@ -16,19 +22,85 @@ export interface HuntFile {
   hunt: Hunt;
   setup?: SetupItem[];
   kit?: KitItem[];
+  teams?: FileTeam[];
+  scheduled?: Omit<ScheduledAnnouncement, 'id'>[];
+  /** Uploaded pictures the file refers to (e.g. "/api/media/m_…"), as data URLs. */
+  media?: Record<string, string>;
 }
 
+export interface HuntPackage {
+  hunt: Hunt;
+  setup?: SetupItem[];
+  kit?: KitItem[];
+  teams?: Team[];
+  scheduled?: ScheduledAnnouncement[];
+}
+
+const MEDIA_REF = /^\/api\/media\/m_[0-9a-f-]{36}$/;
+
+/** Every uploaded-picture address a package uses. */
+export function mediaRefs(pkg: HuntPackage): string[] {
+  const found = new Set<string>();
+  const walk = (v: unknown) => {
+    if (typeof v === 'string') {
+      if (MEDIA_REF.test(v)) found.add(v);
+    } else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  walk(pkg.hunt);
+  walk(pkg.setup);
+  return [...found];
+}
+
+/**
+ * The whole game as a hunt file. `fetchMedia` turns an uploaded picture's
+ * address into a data URL so the file carries it; without it (or if a fetch
+ * fails) the address is kept and the importer is warned.
+ */
+export async function exportPackage(pkg: HuntPackage, fetchMedia?: (url: string) => Promise<string>): Promise<string> {
+  const media: Record<string, string> = {};
+  if (fetchMedia) {
+    for (const url of mediaRefs(pkg)) {
+      try {
+        media[url] = await fetchMedia(url);
+      } catch {
+        /* left as a link */
+      }
+    }
+  }
+  const file: HuntFile = {
+    format: FORMAT,
+    version: FORMAT_VERSION,
+    exportedAt: new Date().toISOString(),
+    hunt: pkg.hunt,
+    ...(pkg.setup ? { setup: pkg.setup } : {}),
+    ...(pkg.kit ? { kit: pkg.kit } : {}),
+    ...(pkg.teams ? { teams: pkg.teams.filter((t) => !t.bot).map(({ name, code, wave, session }) => ({ name, code, wave, session })) } : {}),
+    ...(pkg.scheduled?.length ? { scheduled: pkg.scheduled.map(({ text, sendAt }) => ({ text, sendAt })) } : {}),
+    ...(Object.keys(media).length ? { media } : {}),
+  };
+  return JSON.stringify(file, null, 2);
+}
+
+/** The hunt and, optionally, its setup plan and kit list (no pictures fetched). */
 export function exportHunt(hunt: Hunt, setup?: SetupItem[], kit?: KitItem[]): string {
   const file: HuntFile = {
     format: FORMAT,
     version: FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     hunt,
-    // Photos are big data URLs; GPS, status and spots travel, photos don't.
-    ...(setup ? { setup: setup.map(({ photo: _photo, ...rest }) => rest) } : {}),
+    ...(setup ? { setup } : {}),
     ...(kit ? { kit } : {}),
   };
   return JSON.stringify(file, null, 2);
+}
+
+/** Replace picture addresses the file carries with the pictures themselves. */
+function inlineMedia(v: unknown, media: Record<string, string>): unknown {
+  if (typeof v === 'string') return media[v] ?? v;
+  if (Array.isArray(v)) return v.map((x) => inlineMedia(x, media));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, inlineMedia(x, media)]));
+  return v;
 }
 
 function csvCell(v: unknown): string {
@@ -47,7 +119,7 @@ export function stopsCsv(hunt: Hunt, tagUrl: (code: string) => string): string {
 }
 
 export type ImportResult =
-  | { ok: true; hunt: Hunt; setup?: SetupItem[]; kit?: KitItem[]; warnings: string[] }
+  | ({ ok: true; warnings: string[] } & HuntPackage)
   | { ok: false; error: string };
 
 const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox', 'Photo'];
@@ -165,6 +237,13 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
   const root = obj(data);
   if (root.format !== undefined && root.format !== FORMAT) return { ok: false, error: `Not a hunt file (format “${String(root.format)}”).` };
   if (num(root.version, 1) > FORMAT_VERSION) return { ok: false, error: `This file is from a newer version (v${root.version}) of the app.` };
+  // Pictures carried in the file stand in for the addresses they were exported from.
+  const media: Record<string, string> = {};
+  for (const [k, v] of Object.entries(obj(root.media))) if (MEDIA_REF.test(k) && typeof v === 'string' && cleanPicture(v)) media[k] = v;
+  if (Object.keys(media).length) {
+    root.hunt = inlineMedia(root.hunt, media);
+    root.setup = inlineMedia(root.setup, media);
+  }
   const h = obj(root.hunt ?? root); // also accept a bare hunt object
   if (!Array.isArray(h.stops) || h.stops.length === 0) return { ok: false, error: 'No stops found in the file.' };
 
@@ -302,6 +381,8 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         ...(str(it.problem) ? { problem: str(it.problem) } : {}),
         ...(typeof g.lat === 'number' && typeof g.lng === 'number' ? { gps: { lat: g.lat, lng: g.lng, acc: num(g.acc, 50), ...(typeof g.at === 'number' ? { at: g.at } : {}) } } : {}),
         ...(it.gpsSkipped ? { gpsSkipped: true } : {}),
+        ...(cleanPicture(it.photo) ? { photo: cleanPicture(it.photo) } : {}),
+        ...(typeof it.placedAt === 'number' ? { placedAt: it.placedAt } : {}),
         ...(['confirmed', 'set', 'updated', 'mismatch'].includes(obj(it.gpsCheck).outcome) ? { gpsCheck: { outcome: obj(it.gpsCheck).outcome, ...(typeof obj(it.gpsCheck).distM === 'number' ? { distM: obj(it.gpsCheck).distM } : {}) } } : {}),
       };
     });
@@ -313,5 +394,29 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       })
     : undefined;
 
-  return { ok: true, hunt, setup, kit, warnings };
+  const teamCodes = new Set<string>();
+  const teams: Team[] | undefined = Array.isArray(root.teams)
+    ? (root.teams as unknown[]).flatMap((raw, i) => {
+        const t = obj(raw);
+        const code = str(t.code).trim().toUpperCase();
+        if (!code || teamCodes.has(code)) {
+          warn(`Team ${i + 1}: ${code ? `code ${code} is used twice` : 'no code'}, skipped`);
+          return [];
+        }
+        teamCodes.add(code);
+        return [{ id: `t_imp${i}_${code.replace(/[^A-Z0-9]/g, '')}`, name: str(t.name, `Team ${i + 1}`), code, wave: Math.max(1, Math.round(num(t.wave, 1))), session: t.session === 'test' ? 'test' : 'live' } satisfies Team];
+      })
+    : undefined;
+  const scheduled: ScheduledAnnouncement[] | undefined = Array.isArray(root.scheduled)
+    ? (root.scheduled as unknown[]).flatMap((raw, i) => {
+        const a = obj(raw);
+        return str(a.text).trim() && typeof a.sendAt === 'number' ? [{ id: `sa_imp${i}`, text: str(a.text).trim(), sendAt: a.sendAt }] : [];
+      })
+    : undefined;
+  if (Object.keys(obj(root.media)).length > Object.keys(media).length) warn('Some pictures in the file couldn’t be read and were left out');
+  // Only for a file: hunts the Builder saves to its own server refer to that server's pictures.
+  const left = root.format === FORMAT ? mediaRefs({ hunt, setup }).length : 0;
+  if (left) warn(`${left} picture${left === 1 ? ' is' : 's are'} only a link to another server and may not show here; upload ${left === 1 ? 'it' : 'them'} again`);
+
+  return { ok: true, hunt, setup, kit, teams, scheduled, warnings };
 }

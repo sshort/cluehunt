@@ -74,6 +74,25 @@ working order.
   component into the sample hunt's data (an SVG picture in `sitePlan`); games with no plan
   show a blank grid. Placeholders no longer use the sample's codes. The bundled sample
   itself (`seed.ts`) is data and stays.
+- [x] No venue in app code (2026-12-04). `src/shared/seed.ts` is gone: the Sedgeford hunt is
+  `hunts/sedgeford.hunt.json`, an ordinary hunt file, and the app ships no built-in game. A
+  device's first run makes a blank *New hunt*, not the sample; **New game** offers Blank, a
+  copy, or **A hunt file** (the Sedgeford option and *Reset to sample* are gone). Default GM
+  messages, placeholders and help text no longer mention rooms, bars, speeches or weddings
+  (`DEFAULT_QUICK_MESSAGES` in `games.ts`); the Settings field *Couple* is now *Hosts*
+  (stored as `couple`). Tests build their game from the same file plus made-up teams
+  (`test/fixtures/sedgeford.ts`). The CLI's `seed-sample` became
+  `import <hunt-file> <slug> [owner-email] [--publish] [--demo]`; the API image carries `hunts/`.
+- [x] The hunt file is the whole game (format version 2; version 1 still imports): hunt (incl.
+  site plan, phases, messages, features, challenges), setup plan **with photos**, kit list,
+  team names and codes (no made-up teams), scheduled announcements, and every uploaded picture
+  inside the file (`media`: `/api/media/…` → data URL). No players, progress or rehearsal.
+  On import the server stores carried pictures as the new game's uploads (`importDeviceGame`),
+  so hunts keep referring to `/api/media/…`. A picture that couldn't be fetched stays a link,
+  with a warning. Importing into an existing game still replaces the draft (and optionally
+  setup and kit) but not its teams.
+- [ ] Venue map: add locations as pin drops on the site plan (from `cluehunt_todo.txt`; to be
+  specified).
 
 **Games Master**
 - [x] Server games only (2026-12-04). `/gm` and `/build` start from **Your games** on the hunt
@@ -442,7 +461,8 @@ Done in code (`server/play.ts`, `src/shared/api.ts`, `store.ts`, `GameRoutes.tsx
   returns; every 4 seconds (while the page is visible) the phone fetches what's new from
   everyone else. The no-signal banner counts updates waiting to send. A newer published
   version replaces the phone's copy of the hunt.
-- **Fresh phones:** a phone's first visit still makes a local Sedgeford sample for the Builder.
+- **Fresh phones:** a phone's first visit made a local Sedgeford sample for the Builder (since
+  2026-12-04 a blank game instead).
   It's now marked as one, and a player link prefers the server's copy (the local one moves
   aside to `sedgeford-2`). Phones that played a local sample before this keep it: clear the
   site's data, or delete it in Builder → Games, to switch to the server's.
@@ -469,13 +489,13 @@ Still to do in Phase 2:
 2. Deploy. `migrate` runs and exits 0, then `api` starts. Check
    `curl https://hunt.shortcentral.com/api/health` → `{"status":"ok","db":"ok"}`. Before
    this step, `/api/*` returns 502 and the rest of the site is unaffected.
-3. In the `api` container's terminal (Coolify → service → Terminal), add yourself and load
-   the sample:
+3. In the `api` container's terminal (Coolify → service → Terminal), add yourself and,
+   optionally, load an example hunt file (the image carries `hunts/`):
    ```sh
    node dist-server/cli.js organiser add you@example.com "Your Name"   # emails a password setup link
-   node dist-server/cli.js seed-sample you@example.com
+   node dist-server/cli.js import hunts/sedgeford.hunt.json sedgeford you@example.com --publish
    ```
-   Then `curl https://hunt.shortcentral.com/api/games/sedgeford` returns the sample.
+   Then `curl https://hunt.shortcentral.com/api/games/sedgeford` returns the example game.
 4. If `/api/*` stays 502 while `api` is healthy, Coolify dropped the network alias: set
    `CLUEHUNT_API_UPSTREAM=<api container name>:3000` on `web`, or restore the alias.
 
@@ -626,9 +646,9 @@ Still to do in Phase 3:
 - **Deploy note:** a phone still running an older cached app can't check answers against a
   sealed copy. It reloads the new app on its next visit. Roll the web and API images back
   together, as before.
-- Decision 3 follow-up: the image no longer carries any published hunt's answers. It still
-  contains the bundled Sedgeford **sample** (`seed.ts`), which every fresh phone builds
-  locally for the Builder.
+- Decision 3 follow-up: the image no longer carries any published hunt's answers. The
+  bundled Sedgeford sample left the web bundle too (2026-12-04): example hunts are files in
+  `hunts/`, copied only into the API image for the CLI's `import`.
 
 - **Join:** starter key / team code → signed session token (JWT or signed cookie) bound to
   player + team. Re-join flow for a lost or changed phone.
@@ -767,9 +787,8 @@ print pack, not a special build.
 
 ### Tabletop constraints (today)
 
-- `Stop.zone` is still one of `Main Hall`, `West Wing` or `Grounds`, and the map is the
-  Sedgeford stand-in, so a tabletop hunt uses `Main Hall` and puts the real positions in
-  `location`, `findMe` and the clue. A per-game zone/map editor is a separate change.
+- `Stop.zone` is free text per hunt and the site plan is the hunt's own picture (or a blank
+  grid), so a tabletop hunt names its own zones. Pins are placed on the plan per stop.
 - No GPS, hot-or-cold, phases or photos are needed for a table game. Turn those features
   off so the Builder and player app hide them.
 - The host is the Games Master and, for a Live staff stop, the person with the password.
@@ -781,10 +800,8 @@ print pack, not a special build.
   zones, map pins, venue and game names, dates, team names, answer text, host passwords and
   the final combination. Every game-specific value belongs in the imported hunt file, not
   in source, sample data or a template.
-- Locations are the main known gap. `Stop.zone` and the Sedgeford site map are fixed today,
-  so the example uses `Main Hall` and carries the real places in `location`, `findMe` and
-  the clue. Confirm this stays data-only, and log a per-game zone/map editor as the
-  follow-up rather than special-casing a tabletop hunt.
+- Locations are data: zones, places, pins and the site plan all live in the hunt file, and
+  the app code names no venue (checked 2026-12-04). Keep it that way.
 - Check that the print pack, Setup Walk, scorecards and host script all read these values
   from the hunt. None of them should contain a venue, room or table name of its own.
 - Check import defaults and validation do not quietly restore sample locations, codes or

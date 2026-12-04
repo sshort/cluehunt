@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeCode } from './engine';
-import { buildPath, cleanSlugInput, gmPath, joinPath, parseGameLink, playPath, SAMPLE_SLUG, slugError, slugify, tagPath, uniqueSlug } from './slug';
+import { buildPath, cleanSlugInput, gmPath, joinPath, parseGameLink, playPath, slugError, slugify, tagPath, uniqueSlug } from './slug';
 
 describe('slugify', () => {
   it('drops a leading article and a trailing "hunt"', () => {
-    expect(slugify('The Sedgeford Hunt')).toBe(SAMPLE_SLUG);
+    expect(slugify('The Sedgeford Hunt')).toBe('sedgeford');
     expect(slugify('The Garden Party Hunt')).toBe('garden-party');
     expect(slugify('A Treasure Hunt')).toBe('treasure');
     expect(slugify('Sedgeford Treasure Hunt')).toBe('sedgeford');

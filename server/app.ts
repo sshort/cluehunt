@@ -52,7 +52,7 @@ export interface AppOptions {
   /** Public origin (https://hunt.shortcentral.com): cookies are Secure when it's HTTPS. */
   publicUrl?: string;
   limiter?: A.LoginLimiter;
-  /** Joins per address. Generous: a whole wedding may share the venue Wi-Fi. */
+  /** Joins per address. Generous: a whole event may share the venue Wi-Fi. */
   joinLimiter?: A.LoginLimiter;
   lookupLimiter?: A.LoginLimiter;
   forgotLimiter?: A.LoginLimiter;
