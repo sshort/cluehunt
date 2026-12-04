@@ -241,6 +241,7 @@ export interface SetupItem {
   problem?: string;
   placedAt?: number;
   gps?: { lat: number; lng: number; acc: number; at?: number };
+  collectedAt?: number; // picked up after the hunt (Games Master → Pack up)
   gpsSkipped?: boolean; // crew marked "no GPS needed" (indoor item, not a hot-or-cold target)
   // Setup reading compared with the stop's planned location:
   // confirmed (close enough) · set (no plan existed) · updated (moved; plan replaced) · mismatch (far off; crew to decide)

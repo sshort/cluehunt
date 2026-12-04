@@ -9,13 +9,6 @@
 /** The Sedgeford sample's slug, also used for links printed during the prototype. */
 export const SAMPLE_SLUG = 'sedgeford';
 
-/**
- * An organiser chose this device's practice copy of a game (the sample it made
- * by itself) over the server game with the same link, for this browser tab.
- */
-export const practiceChosen = (slug: string) => sessionStorage.getItem(`cluehunt.practice.${slug}`) === '1';
-export const choosePractice = (slug: string) => sessionStorage.setItem(`cluehunt.practice.${slug}`, '1');
-
 export const SLUG_MIN = 3;
 export const SLUG_MAX = 32;
 
@@ -34,7 +27,7 @@ export const gmPath = (slug: string, sub = '') => `/gm/${slug}${sub ? `/${sub}` 
  * links (redirected to the open game), so no game may use one as its slug.
  */
 export const BUILD_SECTIONS = ['games', 'features', 'minigames', 'phases', 'scoring', 'teams', 'messages', 'map', 'settings', 'playtest', 'setup', 'walk'] as const;
-export const GM_PAGES = ['dry-run'] as const;
+export const GM_PAGES = ['dry-run', 'test', 'setup', 'rehearsal', 'pack-up'] as const;
 const RESERVED = new Set<string>([...BUILD_SECTIONS, ...GM_PAGES, 'stops']);
 
 /**

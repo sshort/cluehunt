@@ -68,11 +68,8 @@ function Loading() {
   );
 }
 
-/**
- * Layout for pages whose URL names no game (home, Builder, Games Master): the
- * device's open game, kept in step with the hunt server if it's a server game.
- */
-export function DeviceScope() {
+/** An organiser game, once open in this tab: kept in step with the hunt server. */
+function OrgSession() {
   const tab = useTab();
   const { active, games } = useGames();
   useLayoutEffect(() => followDeviceGame(), [tab.pinned, active]);
@@ -88,19 +85,25 @@ export function useOrgLinks() {
   return { slug, build: (sub = '') => buildPath(slug, sub), gm: (sub = '') => gmPath(slug, sub) };
 }
 
-/** /build and /gm without a game (and older links like /build/teams): the device's open game. */
-export function ToOpenGame({ app, sub }: { app: 'build' | 'gm'; sub?: string }) {
-  const { search, hash } = useLocation();
+/** A Games Master page of the game in the link (/build/<slug>/setup and other moved pages). */
+export function ToGm({ sub = '' }: { sub?: string }) {
+  const { slug = '' } = useParams();
+  const { search } = useLocation();
+  return <Navigate to={gmPath(slug, sub) + search} replace />;
+}
+
+/** Older links without a game (/setup/walk, /test/rehearsal): that page in this device's server game, or the list. */
+export function ToLastGm({ sub }: { sub: string }) {
+  const { search } = useLocation();
   const open = useOpenGame();
-  // Without a server game open on this device, start from the list of games.
-  if (!open.cloud) return <Navigate to={app === 'build' ? '/build/games' : '/gm'} replace />;
-  return <Navigate to={(app === 'build' ? buildPath(open.slug, sub) : gmPath(open.slug, sub)) + search + hash} replace />;
+  return <Navigate to={open.cloud ? gmPath(open.slug, sub) + search : '/gm'} replace />;
 }
 
 /**
- * Layout for /build/<slug>/… and /gm/<slug>/…: makes that game the device's
- * open game (so the setup walk and rehearsal follow it), loading it from the
- * hunt server if this device doesn't have it, then runs as DeviceScope.
+ * Layout for /build/<slug>/… and /gm/<slug>/…: opens that game from the hunt
+ * server and keeps it in step. Each role sees its own app: owners and editors
+ * the Builder, Games Masters the Games Master, the setup role its Setup and
+ * Pack up pages.
  */
 export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
   const { slug = '' } = useParams();
@@ -127,18 +130,20 @@ export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
     };
   }, [slug, reserved, !!own, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (reserved) return <ToOpenGame app={app} sub={slug} />;
+  if (reserved) return <Navigate to={app === 'build' ? '/build' : '/gm'} replace />;
   if (!meta) {
     if (failed?.slug !== slug) return <Loading />;
     return <ServerGameGate slug={slug} app={app} error={failed.error} retry={() => setAttempt((n) => n + 1)} />;
   }
-  // Crew place items and set stop locations: the setup plan and route walk only.
   const page = pathname.split('/')[3] ?? '';
-  if (meta.cloud?.role === 'crew' && (app === 'gm' || !CREW_PAGES.has(page))) return <Navigate to={buildPath(slug, 'setup')} replace />;
-  return meta.id === active ? <DeviceScope /> : null;
+  const role = meta.cloud?.role;
+  if (app === 'build' && (role === 'gm' || role === 'crew')) return <Navigate to={gmPath(slug, role === 'crew' ? 'setup' : '')} replace />;
+  if (app === 'gm' && role === 'crew' && !SETUP_PAGES.has(page)) return <Navigate to={gmPath(slug, 'setup')} replace />;
+  return meta.id === active ? <OrgSession /> : null;
 }
 
-const CREW_PAGES = new Set(['setup', 'walk']);
+/** The setup role (stored as "crew") places items and packs them up again. */
+const SETUP_PAGES = new Set(['setup', 'pack-up']);
 
 /**
  * The hunt server couldn't give this device the game: say why, and let the

@@ -74,6 +74,13 @@ working order.
   mode, pack-up list, clear live teams & progress, switch game; and a *Not published yet*
   warning.
 - [ ] Simulated teams for a rehearsal or demo, kept out of live play.
+- [x] Three apps with separate jobs (2026-12-04). The **Builder** writes the hunt (owners and
+  editors only). The **Games Master** has its own tabs: Console, Setup (setup plan, setup walk,
+  kit), Rehearsal, Test mode, Pack up (collect items route by route, clear live teams), Switch
+  game, and no links into the Builder. The crew role is now the **Setup** role (still stored as
+  `crew`; `grant <slug> <email> setup`): only the Setup and Pack up tabs, and it may pack the kit.
+  Every organiser page names its game; `/setup/walk`, `/test/rehearsal`, `/build/:slug/setup`
+  and `/gm/:slug/dry-run` redirect. The landing page offers Builder and Games Master only.
 - [x] Demo data kept apart from real play (2026-12-03). Games carry a `demo` flag
   (migration 006): `seed-sample` and a moved Sedgeford sample make demo games, shown everywhere
   as **DEMO GAME** with a note that the teams are made up. A real game that still holds the

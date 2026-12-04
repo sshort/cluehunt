@@ -60,7 +60,7 @@ export function GameSwitcher() {
   const nav = useNavigate();
   const [creating, setCreating] = useState(false);
   // The hunt server's games this device has opened; the full list is on Games.
-  const mine = games.filter((g) => g.cloud);
+  const mine = games.filter((g) => g.cloud && (g.cloud.role === 'owner' || g.cloud.role === 'editor'));
   return (
     <span className="row" style={{ gap: 8 }}>
       <select className="fld sm game-select" aria-label="Open game" value={open.cloud ? open.id : ''} onChange={(e) => {
@@ -200,7 +200,7 @@ export function FeaturesSection() {
   );
 }
 
-const ROLE_NAMES: Record<string, string> = { owner: 'Owner', editor: 'Editor', gm: 'Games Master', crew: 'Crew' };
+const ROLE_NAMES: Record<string, string> = { owner: 'Owner', editor: 'Editor', gm: 'Games Master', crew: 'Setup' }; // the setup role is stored as "crew"
 
 /** Who's signed in to the hunt server: undefined while checking, null if nobody, 'offline' if the server can't be reached. */
 export function useOrganiser() {
@@ -248,6 +248,7 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
   // Games made in this browser before games lived on the server (not the trial copy it makes by itself).
   const older = local.filter((g) => !g.cloud && !g.server && !g.sample);
   const canEdit = (g: ServerGame) => g.role === 'owner' || g.role === 'editor';
+  const shown = mine && (app === 'build' ? mine.filter(canEdit) : mine);
   return (
     <div className="desk">
       <header className={`desk-header ${app === 'gm' ? 'dark' : ''}`}>
@@ -283,16 +284,16 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Your games</h2>
               {app === 'build' && <button className="primary-sm" onClick={() => setCreating(true)}>+ New game</button>}
             </div>
-            {mine === null ? (
+            {shown === null ? (
               <span className="muted" style={{ padding: '0 16px 16px' }}>Loading…</span>
-            ) : mine.length === 0 ? (
+            ) : shown.length === 0 ? (
               <span className="muted" style={{ padding: '0 16px 16px' }}>No games yet. {app === 'build' ? 'Press + New game to make one.' : <Link to="/build/games">Make one in the Builder.</Link>}</span>
             ) : (
               <div className="scroll-x">
                 <table>
                   <thead><tr><th>Game</th><th>Players join at</th><th>Your role</th><th>Published</th><th></th></tr></thead>
                   <tbody>
-                    {mine.map((g) => (
+                    {shown.map((g) => (
                       <tr key={g.id}>
                         <td><b style={{ fontWeight: 600 }}>{g.title}</b></td>
                         <td className="muted nowrap">{joinPath(g.slug)}</td>
@@ -301,14 +302,9 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
                         <td>
                           <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
                             {app === 'gm' ? (
-                              <>
-                                {g.role !== 'crew' ? <button className="primary-sm" onClick={() => nav(gmPath(g.slug))}>Run</button> : <button className="mini" onClick={() => nav(buildPath(g.slug, 'setup'))}>Set up</button>}
-                              </>
+                              <button className="primary-sm" onClick={() => nav(gmPath(g.slug, g.role === 'crew' ? 'setup' : ''))}>{g.role === 'crew' ? 'Set up' : 'Run'}</button>
                             ) : (
-                              <>
-                                <button className="primary-sm" onClick={() => nav(g.role === 'crew' ? buildPath(g.slug, 'setup') : buildPath(g.slug))}>{g.role === 'crew' ? 'Set up' : canEdit(g) ? 'Edit' : 'Open'}</button>
-                                {g.role !== 'crew' && <button className="mini" onClick={() => nav(gmPath(g.slug))}>Run</button>}
-                              </>
+                              <button className="primary-sm" onClick={() => nav(buildPath(g.slug))}>Edit</button>
                             )}
                           </div>
                         </td>
@@ -321,6 +317,9 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
           </section>
         )}
         {error && <div className="err small" role="alert">{error}</div>}
+        {app === 'build' && mine && mine.length > (shown?.length ?? 0) && (
+          <span className="small muted">Games you run or set up but don’t edit are in the <Link to="/gm">Games Master</Link>.</span>
+        )}
         {signedIn && app === 'build' && older.length > 0 && (
           <section className="card r16" style={{ gap: 8 }}>
             <h2 style={{ fontSize: 15, fontWeight: 600 }}>Older games saved only in this browser</h2>

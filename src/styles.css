@@ -159,3 +159,10 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 /* Builder: games and features */
 .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 24px; }
 .game-select { width: min(360px, calc(100vw - 170px)); min-width: 120px; height: 38px; font-family: var(--display); font-weight: 600; font-size: 17px; }
+
+/* Games Master tabs, under the dark header */
+.gm-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 0 24px 10px; background: var(--ink); }
+.gm-tabs a { color: #C9D0CB; text-decoration: none; font-size: 14px; font-weight: 500; padding: 7px 12px; border-radius: 8px; }
+.gm-tabs a:hover { color: #fff; background: #2C3A33; }
+.gm-tabs a.active { color: var(--ink); background: var(--bg); font-weight: 600; }
+.gm-tabs .gm-switch { margin-left: auto; font-size: 13px; text-decoration: underline; }
