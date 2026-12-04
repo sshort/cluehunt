@@ -15,8 +15,8 @@ import { allTeamStates, AUDIT_KINDS, eventText, gm, useDB, useNow, useOpenGame }
 import { useOrgLinks } from '../play/GameRoutes';
 import { teamColors } from './teamColors';
 
-function TeamDot({ color, flagged = false }: { color: string; flagged?: boolean }) {
-  return <span className={`gm-team-dot${flagged ? ' flagged' : ''}`} style={{ backgroundColor: color }} aria-hidden="true" />;
+function TeamDot({ color }: { color: string }) {
+  return <span className="gm-team-dot" style={{ backgroundColor: color }} aria-hidden="true" />;
 }
 
 export function GamesMaster() {
@@ -203,9 +203,10 @@ export function GamesMaster() {
                       <tr key={s.team.id} style={{ background: flag ? 'var(--error-bg)' : '#fff' }}>
                         <td className="nowrap">
                           <div className="col" style={{ gap: 2 }}>
-                            <span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} flagged={flag} /><b style={{ fontWeight: 600 }}>{s.team.name}</b></span>
+                            <span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} /><b style={{ fontWeight: 600 }}>{s.team.name}</b></span>
                             <span className="small muted" title={players.map((p) => p.name).join(', ')} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{players.length ? players.map((p) => p.name).join(', ') : 'No players yet'} · wave {s.team.wave}</span>
                             {s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Asked for help {E.fmtClock(s.helpAt)}</span>}
+                            {flag && !s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Needs attention</span>}
                           </div>
                         </td>
                         <td className="nowrap">{!s.started ? <span className="muted">Waiting</span> : s.finished ? <b style={{ color: 'var(--green-hover)' }}>Finished</b> : `${E.stopLabel(hunt, s.index)} · ${s.stop!.name}`}</td>
@@ -235,7 +236,7 @@ export function GamesMaster() {
           </section> : <section className="card main" aria-label="Venue map">
             <div className="spread wrap"><h2 style={{ fontSize: 18, fontWeight: 600 }}>Venue map</h2><span className="small muted">Live team positions and stops</span></div>
             <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height="min(65vh, 650px)" />
-            <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered stop</span><span>● Team colour matches leaderboard</span><span style={{ color: 'var(--error)' }}>◯ Red ring: needs attention</span></div>
+            <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered stop</span><span>● Team colour matches leaderboard</span></div>
             {playing.length === 0 && <span className="small muted">Team positions appear as players make progress.</span>}
           </section>}
 
@@ -244,8 +245,9 @@ export function GamesMaster() {
               <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Leaderboard</h2><span className="small muted">{states.length} teams</span></div>
               {rows.length === 0 && <span className="small muted">No teams yet.</span>}
               {rows.map((s) => <div key={s.team.id} className="col" style={{ gap: 3, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                <div className="spread" style={{ gap: 8 }}><span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} flagged={E.isFlagged(hunt, s, now)} /><b>{s.team.name}</b></span><b>{s.score} pts</b></div>
+                <div className="spread" style={{ gap: 8 }}><span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} /><b>{s.team.name}</b></span><b>{s.score} pts</b></div>
                 <span className="small muted">{!s.started ? 'Waiting' : s.finished ? 'Finished' : `${E.stopLabel(hunt, s.index)} · ${s.stop!.name} · ${Math.floor(E.minutesAtStop(s, now))} min`}</span>
+                {E.isFlagged(hunt, s, now) && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Needs attention</span>}
                 {s.helpAt && <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setMsgTo(s)}>Reply to help request</button>}
               </div>)}
             </section>}
@@ -290,7 +292,7 @@ export function GamesMaster() {
             {mainView === 'teams' && <section className="card">
               <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2></div>
               <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={230} />
-              <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered stop</span><span>● Team colour matches leaderboard</span><span style={{ color: 'var(--error)' }}>◯ Red ring: needs attention</span></div>
+              <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered stop</span><span>● Team colour matches leaderboard</span></div>
             </section>}
 
             <section className="card">
