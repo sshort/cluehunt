@@ -376,6 +376,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     windowEnd: str(h.windowEnd, base.windowEnd),
     hideTopAfter: str(h.hideTopAfter, base.hideTopAfter),
     prize: str(h.prize, base.prize),
+    ...(num(h.timeLimitMin, 0) > 0 ? { timeLimitMin: Math.round(Math.min(num(h.timeLimitMin, 0), 24 * 60)) } : {}),
     scoring: {
       solvePts: num(sc.solvePts, base.scoring.solvePts),
       hintCosts: [0, 1, 2].map((i) => num(costs[i], base.scoring.hintCosts[i])) as [number, number, number],

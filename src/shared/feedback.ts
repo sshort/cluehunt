@@ -98,7 +98,7 @@ function noise(dur: number, { freq = 3000, q = 1, vol = 0.3, at = 0 } = {}) {
 /* ---------------- haptics ---------------- */
 
 let iosSwitch: HTMLInputElement | null = null;
-function buzz(pattern: number | number[]) {
+export function buzz(pattern: number | number[]) {
   if (!pattern || !read(HAPTICS) || typeof navigator === 'undefined') return;
   if ('vibrate' in navigator) {
     navigator.vibrate?.(pattern);

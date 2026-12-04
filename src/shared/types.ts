@@ -186,6 +186,8 @@ export interface Hunt {
   windowEnd: string;
   hideTopAfter: string; // HH:MM — top three hidden on the leaderboard after this
   prize: string;
+  /** Minutes each wave has from its start; phones warn at 15 and 5 minutes left. Missing or 0: no limit. */
+  timeLimitMin?: number;
   scoring: Scoring;
   phases?: Phase[];
   quickMessages?: QuickMessage[];

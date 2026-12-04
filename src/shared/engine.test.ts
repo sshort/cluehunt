@@ -498,3 +498,35 @@ describe('Games Master quick messages', () => {
     expect(r.warnings.some((w) => w.includes('no text'))).toBe(true);
   });
 });
+
+describe('the hunt’s time limit', () => {
+  const MIN = 60_000;
+  const started = (startedAt: number | null, finished = false) => ({ startedAt, finished }) as E.TeamState;
+  it('counts down from the wave’s start, with warnings at 15 and 5 minutes and time up', () => {
+    const hunt = { ...seedHunt(), timeLimitMin: 60 };
+    const st = started(1_000_000);
+    expect(E.timeLeftMs(hunt, st, 1_000_000 + 30 * MIN)).toBe(30 * MIN);
+    expect(E.countdownStage(E.timeLeftMs(hunt, st, 1_000_000 + 30 * MIN))).toBe(null);
+    expect(E.countdownStage(15 * MIN)).toBe(15);
+    expect(E.countdownStage(6 * MIN)).toBe(15);
+    expect(E.countdownStage(5 * MIN)).toBe(5);
+    expect(E.countdownStage(1)).toBe(5);
+    expect(E.countdownStage(0)).toBe('up');
+    expect(E.countdownStage(-MIN)).toBe('up');
+  });
+  it('has no countdown without a limit, before the start, or once finished', () => {
+    expect(E.timeLeftMs(seedHunt(), started(1), 2)).toBe(null);
+    expect(E.timeLeftMs({ ...seedHunt(), timeLimitMin: 60 }, started(null), 2)).toBe(null);
+    expect(E.timeLeftMs({ ...seedHunt(), timeLimitMin: 60 }, started(1, true), 2)).toBe(null);
+    expect(E.countdownStage(null)).toBe(null);
+  });
+  it('travels in the hunt file', () => {
+    const hunt = { ...seedHunt(), timeLimitMin: 75 };
+    const withLimit = parseHuntFile(exportHunt(hunt), seedHunt());
+    const without = parseHuntFile(exportHunt(seedHunt()), seedHunt());
+    expect(withLimit.ok && without.ok).toBe(true);
+    if (!withLimit.ok || !without.ok) return;
+    expect(withLimit.hunt.timeLimitMin).toBe(75);
+    expect(without.hunt.timeLimitMin).toBeUndefined();
+  });
+});

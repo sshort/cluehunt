@@ -3,6 +3,8 @@ import { Navigate, NavLink } from 'react-router-dom';
 import { IconClue, IconMeter, IconRanks, IconScan } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
 import { featuresOf } from '../shared/features';
+import * as E from '../shared/engine';
+import { buzz, fx } from '../shared/feedback';
 import { useInstall } from '../shared/install';
 import { useOnline } from '../shared/offline';
 import { teamState, useDB, useMe, useNow, usePendingSync } from '../shared/store';
@@ -57,7 +59,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
   const pending = usePendingSync();
   const db = useDB();
   const L = useGameLinks();
-  useNow(5000);
+  const now = useNow(5000);
   const [seen, setSeen] = useState<string[]>(() => JSON.parse(localStorage.getItem(SEEN) ?? '[]'));
   const [toast, setToast] = useState<HuntEvent | null>(null);
 
@@ -69,6 +71,21 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
   useEffect(() => {
     if (next && next.id !== toast?.id) setToast(next);
   }, [next, toast?.id]);
+
+  // The hunt's time limit: a banner for the last 15 minutes, and a sounded alert once at each warning.
+  const left = ctx && !ctx.session.ended ? E.timeLeftMs(ctx.hunt, ctx.st, now) : null;
+  const stage = E.countdownStage(left);
+  const [warned, setWarned] = useState<string | null>(null);
+  useEffect(() => {
+    if (!stage || !me) return;
+    const key = `cluehunt.countdown.${me.team.id}.${ctx!.st.startedAt}.${stage}`;
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+    setWarned(COUNTDOWN_TEXT[stage]);
+    if (stage === 'up') fx.fanfare();
+    else fx.jingle();
+    buzz([120, 80, 120]);
+  }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!me || !ctx) return <Navigate to={L.join} replace />;
 
@@ -85,6 +102,10 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
     <div className="mode-banner" style={{ background: 'var(--ink)', color: 'var(--brass)' }}>THE HUNT HAS ENDED · JOIN THE TOAST</div>
   ) : session.paused ? (
     <div className="mode-banner" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>PAUSED BY THE GAMES MASTER</div>
+  ) : stage === 'up' ? (
+    <div className="mode-banner" role="timer" style={{ background: 'var(--error-bg)', color: 'var(--error)' }}>TIME’S UP · HEAD BACK TO THE GAMES MASTER</div>
+  ) : stage && left !== null ? (
+    <div className="mode-banner" role="timer" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>{Math.ceil(left / 60000)} MIN LEFT</div>
   ) : me.team.session === 'test' ? (
     <div className="mode-banner" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>TEST MODE</div>
   ) : null;
@@ -102,6 +123,15 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
             <button onClick={dismiss}>OK</button>
           </div>
         )}
+        {warned && !toast && (
+          <div className="toast" role="alert">
+            <div className="grow">
+              <div className="small" style={{ color: 'var(--brass)', fontWeight: 600, marginBottom: 2 }}>Time check</div>
+              {warned}
+            </div>
+            <button onClick={() => setWarned(null)}>OK</button>
+          </div>
+        )}
         <InstallBanner />
         {pending > 0 && <div className="mode-banner" role="status" style={{ background: '#E8E3D6', color: 'var(--body)', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>{pending} {pending === 1 ? 'action is' : 'actions are'} provisional until the hunt server checks {pending === 1 ? 'it' : 'them'}.</div>}
         {children}
@@ -117,3 +147,9 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
     </div>
   );
 }
+
+const COUNTDOWN_TEXT: Record<15 | 5 | 'up', string> = {
+  15: '15 minutes left! Keep going, and keep an eye on the clock.',
+  5: '5 minutes left! Finish this stop and get ready to head back.',
+  up: 'Time’s up! Head back to the Games Master.',
+};
