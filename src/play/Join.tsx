@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
+import { CameraCheck } from '../components/CameraCheck';
 import { Scanner } from '../components/Scanner';
 import { featuresOf } from '../shared/features';
 import { useOffersInstall } from '../shared/install';
@@ -176,6 +177,8 @@ export function Join() {
             </>
           )}
         </section>
+
+        {f.qr && <CameraCheck />}
 
         <button className="mini" style={{ alignSelf: 'center' }} onClick={() => { setMode(mode === 'rejoin' ? (f.teams ? 'team' : 'solo') : 'rejoin'); setError(''); }}>
           {mode === 'rejoin' ? 'New here? Join the hunt instead' : 'Played on another phone or browser? Carry on with your code'}

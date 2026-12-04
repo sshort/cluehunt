@@ -6,6 +6,7 @@
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'react';
 import { IconTorch } from './Icons';
+import { cameraAllowed, openCamera, releaseCamera } from './camera';
 
 interface BarcodeDetectorLike {
   detect(src: CanvasImageSource): Promise<{ rawValue: string }[]>;
@@ -58,26 +59,42 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
 
+  const holding = useRef(false);
   const stop = () => {
-    stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
+    if (holding.current) {
+      holding.current = false;
+      const track = video.current?.srcObject instanceof MediaStream ? video.current.srcObject.getVideoTracks()[0] : undefined;
+      track?.applyConstraints({ advanced: [{ torch: false } as MediaTrackConstraintSet] }).catch(() => {});
+      releaseCamera();
+    }
   };
 
-  useEffect(() => stop, []);
+  useEffect(() => {
+    // Already allowed: start straight away, no tap needed.
+    let on = true;
+    void cameraAllowed().then((ok) => {
+      if (on && ok) void start();
+    });
+    return () => {
+      on = false;
+      stop();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function start() {
+    if (stream.current) return;
     setState('starting');
     setError('');
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser can’t open the camera here. Type the code instead.');
-      // Ask for a sharp picture: phones otherwise default to 640×480, too coarse for a code across the room.
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      const s = await openCamera();
+      holding.current = true;
+      if (!video.current) return stop(); // closed while the camera opened
       stream.current = s;
       const track = s.getVideoTracks()[0];
-      await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => {});
       const caps = (track.getCapabilities?.() ?? {}) as { torch?: boolean };
       setTorchAvailable(!!caps.torch);
-      const v = video.current!;
+      const v = video.current;
       v.srcObject = s;
       await v.play();
       setState('running');
