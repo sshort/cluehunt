@@ -350,3 +350,24 @@ export function seedQuickMessages(): QuickMessage[] {
     { id: 'qm-weather', for: 'all', label: 'Rain plan', text: 'Rain on the way: outdoor stops are paused. Stay inside and keep going with the house stops.' },
   ];
 }
+
+/**
+ * The example hunt to start a real game from: its stops, clues, settings, setup
+ * plan and kit list, with nothing made up. No teams, players or progress, and
+ * the setup, kit and rehearsal not yet done. (seedDB keeps the made-up play for
+ * the tests and this device's own trial copy.)
+ */
+export function sampleHuntDB(now = Date.now()): DB {
+  const d = seedDB(now);
+  return {
+    ...d,
+    teams: [],
+    players: [],
+    events: [],
+    scheduled: [],
+    setup: d.setup.map(({ id, item, code, stopId, spot, route }) => ({ id, item, code, stopId, spot, route, status: 'Not placed' as const })),
+    kit: d.kit.map((k) => ({ ...k, packed: false })),
+    rehearsal: d.rehearsal.map(({ note: _n, at: _a, ...c }) => ({ ...c, status: 'todo' as const })),
+    rehearsalNotes: [],
+  };
+}

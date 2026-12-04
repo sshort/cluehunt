@@ -2,7 +2,7 @@ import { InstallButton } from '../components/InstallButton';
 import { api } from '../shared/api';
 import { cleanSlugInput, gmPath } from '../shared/slug';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
 import { SiteMap, type MapDot } from '../components/SiteMap';
@@ -10,7 +10,7 @@ import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
-import { allTeamStates, AUDIT_KINDS, eventText, gm, simulateBotStep, useDB, useNow, useOpenGame } from '../shared/store';
+import { allTeamStates, AUDIT_KINDS, eventText, gm, useDB, useNow, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
 
 export function GamesMaster() {
@@ -24,13 +24,6 @@ export function GamesMaster() {
   const [joinQr, setJoinQr] = useState(false);
   const [schedMin, setSchedMin] = useState(10);
   const [sent, setSent] = useState('');
-  const [sim, setSim] = useState(false);
-
-  useEffect(() => {
-    if (!sim) return;
-    const t = setInterval(simulateBotStep, 5000);
-    return () => clearInterval(t);
-  }, [sim]);
 
   // Wave 1 can always start, even before anyone has joined: solo players who join later go into
   // the latest started wave and begin at once; teams start when their own wave does.
@@ -101,7 +94,7 @@ export function GamesMaster() {
         />
       )}
       <header className="desk-header dark">
-        <Link to="/" className="desk-title">Games Master</Link>
+        <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: status[1], padding: '5px 10px', borderRadius: 999 }}>{status[0]}</span>
         <CopyBadge dark />
         <span style={{ fontSize: 14, color: '#C9D0CB' }}>
@@ -109,7 +102,6 @@ export function GamesMaster() {
           {latest ? ` · Wave ${latest[0]} started ${E.fmtClock(latest[1])} · ${Math.round((now - firstStart) / 60000)} min elapsed` : ' · not started'}
         </span>
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
-          <label className="row small" style={{ color: '#C9D0CB', marginRight: 6 }}><input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} />Simulate sample teams</label>
           <InstallButton className="ghost dark" />
           <button className="ghost dark" onClick={() => setJoinQr(true)}>Join QR</button>
           <Link to={O.gm('dry-run')} className="ghost dark">Test mode</Link>
@@ -122,6 +114,24 @@ export function GamesMaster() {
           )}
         </div>
       </header>
+      <nav aria-label="Game day" className="row wrap small" style={{ gap: '6px 14px', padding: '8px 24px', background: 'var(--ink)', borderTop: '1px solid #33403A', color: '#C9D0CB' }}>
+        <b style={{ fontWeight: 600, color: '#fff' }}>Before</b>
+        <Link to={O.build()} style={{ color: 'inherit' }}>Edit the hunt</Link>
+        <Link to={O.build('teams')} style={{ color: 'inherit' }}>Teams &amp; codes</Link>
+        <Link to={O.build('setup')} style={{ color: 'inherit' }}>Setup plan &amp; kit</Link>
+        <Link to="/setup/walk" style={{ color: 'inherit' }}>Setup walk</Link>
+        <Link to="/test/rehearsal" style={{ color: 'inherit' }}>Rehearsal</Link>
+        <Link to={O.gm('dry-run')} style={{ color: 'inherit' }}>Test mode</Link>
+        <b style={{ fontWeight: 600, color: '#fff', marginLeft: 8 }}>After</b>
+        <Link to={O.build('setup')} style={{ color: 'inherit' }} title="The setup plan lists every placed item and where it went">Pack-up list</Link>
+        {canReset && <button className="mini" onClick={resetLive} disabled={resetting}>Clear live teams &amp; progress</button>}
+        <Link to="/gm" style={{ color: 'inherit', marginLeft: 'auto' }}>Switch game</Link>
+      </nav>
+      {!db.versions.length && (
+        <div role="note" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '8px 24px', textAlign: 'center' }}>
+          <b style={{ fontWeight: 600 }}>Not published yet:</b> players’ phones can’t join until you press Publish in the <Link to={O.build()} style={{ color: 'inherit', fontWeight: 600 }}>Builder</Link>.
+        </div>
+      )}
       <DeviceOnlyNote />
       {sampleTeams > 0 && (
         <div role="note" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '8px 24px', textAlign: 'center', lineHeight: 1.45 }}>
@@ -190,7 +200,6 @@ export function GamesMaster() {
             {states.length === 0 && <div style={{ padding: '12px 16px' }} className="muted">No teams yet. Players appear here the moment they join (Join QR above).</div>}
             <div style={{ padding: '12px 16px' }} className="small muted">
               Flagged after {hunt.scoring.flagAfterMin} minutes at one stop, or when a team asks for help. Every override is logged.
-              {canReset && states.length > 0 && !sampleTeams && <> <button className="mini" disabled={resetting} onClick={resetLive}>Clear all live teams and progress…</button></>}
             </div>
           </section>
 

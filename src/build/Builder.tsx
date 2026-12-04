@@ -7,7 +7,7 @@ import { PictureField } from './PictureField';
 import { SiteMap } from '../components/SiteMap';
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
-import { FeaturesSection, GameLinkCard, GamesSection, GameSwitcher } from './Games';
+import { FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { PhotoTab } from './PhotoTab';
 import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
@@ -127,7 +127,6 @@ export function Builder({ section: forced }: { section?: string } = {}) {
       {section === 'settings' && <SettingsSection />}
       {section === 'features' && <FeaturesSection />}
       {section === 'minigames' && <MiniGamesSection />}
-      {section === 'games' && <GamesSection />}
     </div>
   );
 }

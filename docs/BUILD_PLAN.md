@@ -62,6 +62,18 @@ working order.
   itself (`seed.ts`) is data and stays.
 
 **Games Master**
+- [x] Server games only (2026-12-04). `/gm` and `/build` start from **Your games** on the hunt
+  server (Run / Edit / + New game); the device-only and practice copies are gone from the
+  organiser apps, and new games are created on the server. Phones play only the server's copy
+  of a game: a sample a phone once made for itself with the same link moves aside, which was
+  why a phone showed made-up teams and never reached the console. The example hunt
+  (`seed-sample`, *New game → Sedgeford example*) has no teams or progress; `seed-sample
+  --demo` keeps the made-up ones for demos and tests. The console dropped *Simulate sample
+  teams* (simulated teams to come back later as a deliberate feature) and gained a
+  **Before / After** strip: edit, teams & codes, setup plan & kit, setup walk, rehearsal, test
+  mode, pack-up list, clear live teams & progress, switch game; and a *Not published yet*
+  warning.
+- [ ] Simulated teams for a rehearsal or demo, kept out of live play.
 - [x] Demo data kept apart from real play (2026-12-03). Games carry a `demo` flag
   (migration 006): `seed-sample` and a moved Sedgeford sample make demo games, shown everywhere
   as **DEMO GAME** with a note that the teams are made up. A real game that still holds the

@@ -3,10 +3,11 @@
 //
 //   migrate                                apply schema migrations
 //   organiser add <email> [name…]          bootstrap an organiser and email a one-use password setup link
-//   seed-sample [owner-email]              load the Sedgeford sample as game "sedgeford" (skipped if it exists)
+//   seed-sample [owner-email] [--demo]     load the Sedgeford example hunt as game "sedgeford" (skipped if it exists);
+//                                          --demo adds made-up teams and progress and marks it a demo game
 //   grant <slug> <email> <owner|editor|gm|crew>
 import { randomBytes } from 'node:crypto';
-import { seedDB } from '../src/shared/seed';
+import { sampleHuntDB, seedDB } from '../src/shared/seed';
 import { SAMPLE_SLUG } from '../src/shared/slug';
 import { addOrganiser, createPasswordReset, ROLES, type Role } from './auth';
 import { pgDb, type Db } from './db';
@@ -17,7 +18,7 @@ import { sendPasswordResetEmail } from './mail';
 const USAGE = `usage:
   migrate
   organiser add <email> [name]
-  seed-sample [owner-email]
+  seed-sample [owner-email] [--demo]
   grant <slug> <email> <${ROLES.join('|')}>`;
 
 export async function run(db: Db, args: string[], log: (m: string) => void = console.log): Promise<void> {
@@ -37,15 +38,17 @@ export async function run(db: Db, args: string[], log: (m: string) => void = con
   } else if (cmd === 'seed-sample') {
     const exists = (await db.query('select 1 from games where slug = $1', [SAMPLE_SLUG])).rows.length > 0;
     if (exists) return log(`game "${SAMPLE_SLUG}" already exists; nothing to do`);
-    const owner = sub ? (await db.query<{ id: string }>('select id from organisers where lower(email) = lower($1)', [sub])).rows[0]?.id : null;
-    if (sub && !owner) throw new Error(`no organiser ${sub}`);
+    const email = sub && !sub.startsWith('--') ? sub : undefined;
+    const owner = email ? (await db.query<{ id: string }>('select id from organisers where lower(email) = lower($1)', [email])).rows[0]?.id : null;
+    if (email && !owner) throw new Error(`no organiser ${email}`);
+    const demo = sub === '--demo' || rest.includes('--demo');
     const g = await db.tx(async (q) => {
-      const made = await importDeviceGame(q, seedDB(), SAMPLE_SLUG, owner ?? null);
-      // Made-up teams and progress: a demo game, never mistaken for a live one.
-      await q.query('update games set demo = true where id = $1', [made.id]);
+      // By default the example hunt only: no made-up teams or progress in a game phones join.
+      const made = await importDeviceGame(q, demo ? seedDB() : sampleHuntDB(), SAMPLE_SLUG, owner ?? null);
+      if (demo) await q.query('update games set demo = true where id = $1', [made.id]);
       return made;
     });
-    log(`loaded the Sedgeford sample as demo game /g/${g.slug}${owner ? ` (owner ${sub})` : ''}`);
+    log(`loaded the Sedgeford example hunt${demo ? ' with made-up teams, as demo game' : ' as'} /g/${g.slug}${owner ? ` (owner ${email})` : ''}`);
   } else if (cmd === 'grant' && sub && rest[0] && ROLES.includes(rest[1] as Role)) {
     await db.tx(async (q) => {
       const game = (await q.query<{ id: string; slug: string; title: string }>('select id, slug, title from games where slug = $1', [sub])).rows[0];
