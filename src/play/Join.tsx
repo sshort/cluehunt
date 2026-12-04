@@ -5,6 +5,8 @@ import { InstallButton } from '../components/InstallButton';
 import { CameraCheck } from '../components/CameraCheck';
 import { Scanner } from '../components/Scanner';
 import { featuresOf } from '../shared/features';
+import { fx } from '../shared/feedback';
+import { readJoinScan } from '../shared/joinScan';
 import { useOffersInstall } from '../shared/install';
 import { isSoloCode, joinHunt, leave, liveHunt, openGame, useDB, useMe, type JoinMode } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
@@ -46,11 +48,34 @@ export function Join() {
     if (ch && i < 3) boxes.current[i + 1]?.focus();
   };
 
+  // Whatever card the camera sees, say what it was: silence looks like a broken scanner.
+  const [scanNote, setScanNote] = useState('');
   const onStarterScan = (text: string) => {
-    const m = text.toUpperCase().match(/STARTER[-:/ ]?([A-Z0-9]{4})/) ?? text.toUpperCase().match(/^([A-Z0-9]{4})$/);
-    if (m) {
-      setKey(m[1].split(''));
-      setScanning(false);
+    const r = readJoinScan(text, L.slug);
+    switch (r.kind) {
+      case 'key':
+        setKey(r.key.split(''));
+        setScanning(false);
+        setScanNote('');
+        setError('');
+        fx.step();
+        return;
+      case 'team':
+        setTeamCode(r.code);
+        setMode(isSoloCode(r.code) ? 'rejoin' : f.teams ? 'team' : mode);
+        setScanning(false);
+        setScanNote(isSoloCode(r.code) ? 'Your SOLO code is filled in: add your name and carry on.' : 'Team code filled in. Now the starter key and your name.');
+        fx.step();
+        return;
+      case 'join':
+        return setScanNote('That’s the join QR, and you’re already here. Now scan the starter card, or type the 4-letter starter key.');
+      case 'tag':
+        sessionStorage.setItem(pendingTagKey(L.slug), r.code);
+        return setScanNote(`That’s the card for a stop (${r.code}). Join first and it opens straight after.`);
+      case 'other-hunt':
+        return setScanNote('That QR is for a different hunt.');
+      case 'unknown':
+        return setScanNote('That QR isn’t a starter card. Scan the one with the starter key, or type the 4 letters.');
     }
   };
 
@@ -152,14 +177,15 @@ export function Join() {
             <div className="row muted small"><span style={{ flex: 1, height: 1, background: 'var(--border)' }} />or<span style={{ flex: 1, height: 1, background: 'var(--border)' }} /></div>
             {scanning ? (
               <>
-                <Scanner height={240} hint="Point at your Starter QR screenshot" onResult={onStarterScan} />
+                <Scanner height={240} hint="Point at the starter QR on your card or invitation" onResult={onStarterScan} />
                 <button className="mini" style={{ alignSelf: 'center' }} onClick={() => setScanning(false)}>Cancel</button>
               </>
             ) : (
               <button className="btn outline" style={{ height: 48, borderRadius: 12 }} onClick={() => setScanning(true)}>
-                <IconQr size={20} /> Scan your Starter QR screenshot
+                <IconQr size={20} /> Scan your starter QR
               </button>
             )}
+            {scanNote && <span className="small" role="status" style={{ textAlign: 'center' }}>{scanNote}</span>}
           </section>
         )}
 

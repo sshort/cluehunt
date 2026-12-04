@@ -59,7 +59,7 @@ export function qrPngDataUrl(text: string, color = '#2F6B4F', size = 1024): Prom
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 /** A print-ready join card (QR, title and link). Returns false if the pop-up was blocked. */
-export function printQrCard({ title, url, color = '#2F6B4F' }: { title: string; url: string; color?: string }): boolean {
+export function printQrCard({ title, url, color = '#2F6B4F', lead = 'Scan to join the hunt on your phone', foot = 'Or open the link and enter your name and team code.' }: { title: string; url: string; color?: string; lead?: string; foot?: string }): boolean {
   const tab = window.open('', '_blank');
   if (!tab) return false;
   tab.document.write(`<!doctype html><meta charset="utf-8"><title>Join ${escapeHtml(title)}</title><style>
@@ -71,7 +71,7 @@ export function printQrCard({ title, url, color = '#2F6B4F' }: { title: string; 
     svg { width: 320px; height: 320px; max-width: 70vw; }
     code { font: 600 13px/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
     .hint { color: #56645B; font-size: 14px; }
-  </style><div class="card"><h1>${escapeHtml(title)}</h1><p class="hint">Scan to join the hunt on your phone</p>${qrSvg(url, color, '', 640)}<p><code>${escapeHtml(url)}</code></p><p class="hint">Or open the link and enter your name and team code.</p></div><script>window.onload=()=>{window.focus();window.print();}</script>`);
+  </style><div class="card"><h1>${escapeHtml(title)}</h1><p class="hint">${escapeHtml(lead)}</p>${qrSvg(url, color, '', 640)}<p><code>${escapeHtml(url)}</code></p><p class="hint">${escapeHtml(foot)}</p></div><script>window.onload=()=>{window.focus();window.print();}</script>`);
   tab.document.close();
   return true;
 }
