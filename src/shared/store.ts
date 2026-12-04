@@ -463,8 +463,8 @@ function addGame(g: DB, slug: string, makeActive: boolean, flags: Pick<GameMeta,
 /** Create a game (blank, a copy of the open one, or from a hunt file) and open it. */
 export function newGame(opts: { title: string; from: NewGameFrom; features?: Features; slug?: string; file?: HuntPackage }): string {
   const now = Date.now();
-  const g = opts.from === 'file' && opts.file ? dbFromPackage(opts.file, opts.title, now) : opts.from === 'copy' ? copyDB(db, opts.title, opts.features, now) : blankDB(opts.title, opts.features, now);
-  if (opts.from === 'file' && opts.features) g.draft.features = structuredClone(opts.features);
+  const g = (opts.from === 'file' || opts.from === 'example') && opts.file ? dbFromPackage(opts.file, opts.title, now) : opts.from === 'copy' ? copyDB(db, opts.title, opts.features, now) : blankDB(opts.title, opts.features, now);
+  if ((opts.from === 'file' || opts.from === 'example') && opts.features) g.draft.features = structuredClone(opts.features);
   const meta = addGame(g, opts.slug || slugify(g.draft.title), true);
   db = g;
   tab = { openId: meta.id, pinned: false };
@@ -1147,11 +1147,25 @@ async function fullSync(slug: string, since: { after: number; version: number; s
  * Open a server game in the Builder and Games Master on this device: load it
  * (or refresh this device's copy) and make it the open game.
  */
-export async function openServerGame(slug: string): Promise<string | null> {
-  const have = index.games.find((g) => g.cloud && g.slug === slug);
-  if (have) {
-    switchGame(have.id);
-    void syncCloud(have.id);
+const opening = new Map<string, Promise<string | null>>();
+
+export function openServerGame(slug: string): Promise<string | null> {
+  // Two calls at once (a page effect running twice) share one load, so the
+  // second doesn't take the first's new copy for a clash and make another.
+  let p = opening.get(slug);
+  if (!p) {
+    p = loadServerGameCopy(slug).finally(() => opening.delete(slug));
+    opening.set(slug, p);
+  }
+  return p;
+}
+
+async function loadServerGameCopy(slug: string): Promise<string | null> {
+  const have = () => index.games.find((g) => g.cloud && g.slug === slug);
+  const before = have();
+  if (before) {
+    switchGame(before.id);
+    void syncCloud(before.id);
     return null;
   }
   let r: OrgSync;
@@ -1159,6 +1173,11 @@ export async function openServerGame(slug: string): Promise<string | null> {
     r = await fullSync(slug, { after: 0, version: 0 });
   } catch (err) {
     return err instanceof Error ? err.message : 'Couldn’t load that game.';
+  }
+  const now = have(); // another tab got here first
+  if (now) {
+    switchGame(now.id);
+    return null;
   }
   // A game of this device's with the same link moves aside (links are only unique on the server).
   const clash = gameBySlug(slug);

@@ -1,6 +1,6 @@
 # cluehunt
 
-Working model of the treasure hunt from `treasure-hunt-design/` (designs + `HANDOFF.md`). The app has no venue of its own: every hunt (stops, places, clues, site plan, teams) is game data on the server, and the example hunts are hunt files in `hunts/`, such as the **Sedgeford Hall Estate** hunt from `sedgeford_hunt.md`.
+Working model of the treasure hunt from `treasure-hunt-design/` (designs + `HANDOFF.md`). The app has no venue of its own: every hunt (stops, places, clues, site plan, puzzles) is game data on the server, and the example hunts are hunt files in `hunts/`, such as the **Sedgeford Hall Estate** hunt from `sedgeford_hunt.md`.
 
 One TypeScript web app (React + Vite) implements the routes from the handoff's tech stack.
 
@@ -58,14 +58,15 @@ To try the live example game: open `/g/sedgeford/join`, join with key **LOVE** a
 
 ## Example hunt files
 
-`hunts/` holds ready-made hunts as JSON. Each file is a complete, importable hunt game — the clues, locations, answers and settings live in the file, not in app code. Start a game from one with **Builder → Games → + New game → A hunt file**, or import it into the open game with **Builder → Settings → Import hunt file**:
+`hunts/` holds ready-made hunts as JSON. Each file is a complete, importable hunt game — the clues, locations, answers and settings live in the file, not in app code. The hunt server offers them too: **Builder → Games → + New game → An example hunt** starts a game from one without downloading anything. You can also pick a file with **+ New game → A hunt file**, or import one into the open game with **Builder → Settings → Import hunt file**:
 
+- `hunts/north-pole-banquet.hunt.json` — **The North Pole Banquet Mystery**, an 8-stop Christmas dinner-table hunt (from `cluehunt_xmas_treasure_hunt.txt`; stops 4–8 completed to the same recipe). It uses all five Christmas mini-games, a hidden cache, a Live-staff “sommelier” and a cryptex finale (7 · 2 · 9 · 4); starter key **NOEL**; QR, caches and live staff only, with no GPS, phases, photos or NFC. Add teams in Builder → Teams (e.g. Team Tinsel, Team Mistletoe, Team Nutcracker), print the codes and publish.
 - `hunts/sedgeford.hunt.json` — **The Sedgeford Hunt**, the 12-stop house-and-grounds example (stops below): site plan, phases, messages, setup plan and kit list; add teams in Builder → Teams. Its phases have no times; set them in Builder → Phases.
 - `hunts/christmas-table.hunt.json` — **The Christmas Table Hunt**, a 7-stop dinner-table game. It uses place cards, a centrepiece envelope, crackers, napkin rings, the pudding and candles, with four digits opening a gift box. No GPS, phases or photos; import it, add teams in Builder → Teams, and publish.
 
-**What a hunt file holds.** **Export whole game** (Builder → Settings, or **Export** in the header) writes one self-contained file (format `cluehunt.hunt`, version 2): the hunt (stops, clues, answers, hints, codes, challenges, places and pins, zones, GPS, scoring, phases, quick messages, features, site plan), the setup plan with its GPS readings, status and photos, the kit list, team names and codes, and scheduled announcements. Uploaded pictures (site plan, jigsaw pictures) travel inside the file, and the server stores them as the new game's own uploads. Players, progress and the rehearsal checklist stay behind. Version 1 files still import.
+**What a hunt file holds.** **Export whole game** (Builder → Settings, or **Export** in the header) writes one self-contained file (format `cluehunt.hunt`, version 2) of the game's design: the hunt (stops, clues, answers, hints, codes, challenges, places and pins, zones, GPS, scoring, phases, quick messages, features, site plan), the setup plan (items, spots, routes, GPS readings and photos) and the kit list. Uploaded pictures (site plan, jigsaw pictures) travel inside the file, and the server stores them as the new game's own uploads. **No live data, ever:** no teams (organisers' or players' own solo teams), players, events, scores, scheduled announcements, rehearsal results, or setup and packing progress (every setup item goes out as *Not placed*, every kit item unpacked). Importing leaves the same things behind if an older file has them, and says so. Version 1 files still import.
 
-Importing into the open game replaces its draft (and, if you tick it, its setup plan and kit list), so make a new game first if you want to keep what is open. Its link and teams are not changed; a new game from a file brings the file's teams too.
+Importing into the open game replaces its draft (and, if you tick it, its setup plan and kit list), so make a new game first if you want to keep what is open. Its link and teams are not changed. Teams are set up per event in Builder → Teams.
 
 **Which game a link opens.** Every game has a short slug (the example game's is `sedgeford`), set in Builder → New game or Settings → Game link and fixed once the game is published. Player URLs, printed QR codes and NFC tags all carry it (`/g/<slug>/…`), and a player tab plays the game its URL names, even while the Builder in another tab has a different game open. Phones play only the server's copy of a game, so every phone and the Games Master see the same one.
 
@@ -125,6 +126,7 @@ Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): a
 | `PUT …/:slug/stops/:stopId/gps` | One stop's location (setup and route walks; owner, editor, crew) |
 | `PUT …/:slug/teams`, `POST …/:slug/events`, `POST …/:slug/clear-test` | Teams; Games Master and dry-run events; clear test data (owner, editor, gm) |
 | `POST …/:slug/players/:playerId/revoke` | Revoke a player's phone token (owner, editor, gm); the player can rejoin with their team code |
+| `GET /api/organiser/examples`, `GET …/examples/:name` | The example hunts in `hunts/` (title, stops, puzzles), and one example's hunt file, for **New game → An example hunt** (signed-in organisers) |
 | `POST /api/organiser/import {slug, game}` | Move a device's game (draft, versions, teams, events, setup) to the server |
 
 CLI (`node dist-server/cli.js` in the image): `migrate`, one-time `organiser add <email>` bootstrap, `import <hunt-file> <slug> [owner-email] [--publish] [--demo]` (example files are in the image under `hunts/`), `grant <slug> <email> <owner|editor|gm|setup>`. Password policy, reset and change happen in the app. Tests (`server/api.test.ts`) run against PGlite, in-process Postgres, as part of `npm test`.
@@ -135,8 +137,11 @@ CLI (`node dist-server/cli.js` in the image): `migrate`, one-time `organiser add
 src/shared/types.ts    Data model from the handoff (Hunt, Stop, Team, Event, SetupItem…)
 src/shared/engine.ts   Pure game logic: derive team state from events; validate codes,
                        answers, hints, finale; scoring; leaderboard; dry-run report
-src/shared/challenges.ts  Link challenges: hold button, switch puzzle, jigsaw, sequence game;
-                       generated from the stop code, verified by replaying the player's moves
+src/shared/challenges.ts  Link challenges: hold button, switch puzzle, jigsaw, sequence game,
+                       marble run, cipher wheel, safe dial; generated from the stop code,
+                       verified by replaying the player's moves
+src/shared/xmas.ts     The Christmas set: Cracker Snap, Fairy Light Untangler, Sleigh Route,
+                       Carol Chimes, Wrapping Paper Fold (screens in src/play/XmasGames.tsx)
 src/shared/io.ts       Hunt files: export the whole game (pictures inside) and import it (validated), stops CSV
 src/shared/hotcold.ts  Distance bands, haversine, GPS smoothing, Web Audio clicks
 src/shared/games.ts    New games: blank, a copy, or from a hunt file; default GM messages

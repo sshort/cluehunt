@@ -23,7 +23,7 @@ WORKDIR /app
 # them in this zone. Override with TZ on the api service for a venue elsewhere.
 ENV NODE_ENV=production PORT=3000 TZ=Europe/London
 COPY --from=build /app/dist-server ./dist-server
-# Example hunt files, for `node dist-server/cli.js import hunts/… <slug>`.
+# Example hunt files: New game → An example hunt, and `node dist-server/cli.js import hunts/… <slug>`.
 COPY --from=build /app/hunts ./hunts
 USER node
 EXPOSE 3000

@@ -8,7 +8,8 @@ import { ChallengeWidget } from '../play/Challenge';
 import * as C from '../shared/challenges';
 import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
 import { saveDraft, useDB } from '../shared/store';
-import { CipherDialFields } from './ChallengeFields';
+import { CipherDialFields, KIND_FIELDS } from './ChallengeFields';
+import { BELL_NOTES, WRAP_NAMES } from '../shared/xmas';
 import type { Challenge, ChallengeKind } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { PictureField } from './PictureField';
@@ -29,7 +30,7 @@ export function MiniGamesSection() {
   const solution = useMemo(() => C.solve(challenge, seed), [challenge, seed]);
   const solutionChecks = useMemo(() => C.verify(challenge, seed, solution), [challenge, seed, solution]);
   const proofChecks = proof ? C.verify(challenge, seed, proof) : null;
-  const gameKey = JSON.stringify({ kind: challenge.kind, holdSec: challenge.holdSec, size: challenge.size, rounds: challenge.rounds, image: challenge.image, allowTilt: challenge.allowTilt, rollSpeed: challenge.rollSpeed, word: challenge.word, shift: challenge.shift, showKey: challenge.showKey, tumblers: challenge.tumblers, target: challenge.target, clicks: challenge.clicks });
+  const gameKey = JSON.stringify({ kind: challenge.kind, holdSec: challenge.holdSec, size: challenge.size, rounds: challenge.rounds, image: challenge.image, allowTilt: challenge.allowTilt, rollSpeed: challenge.rollSpeed, word: challenge.word, shift: challenge.shift, showKey: challenge.showKey, tumblers: challenge.tumblers, target: challenge.target, clicks: challenge.clicks, pulls: challenge.pulls, speed: challenge.speed, bulbs: challenge.bulbs, palette: challenge.palette, blocked: challenge.blocked, melody: challenge.melody, notes: challenge.notes, flaps: challenge.flaps, pattern: challenge.pattern });
   const stops = db.draft.stops;
   const configured = stops.filter((s) => s.challenge);
 
@@ -153,7 +154,7 @@ export function MiniGamesSection() {
             )}
           </div>
 
-          {(challenge.kind === 'cipher' || challenge.kind === 'dial') && (
+          {KIND_FIELDS.includes(challenge.kind) && (
             <div className="col" style={{ gap: 12, maxWidth: 420 }}>
               <CipherDialFields c={challenge} seedKey={seed} edit={edit} />
             </div>
@@ -248,5 +249,15 @@ function proofText(proof: C.Proof): string {
       return `Type ${proof.text}.`;
     case 'dial':
       return `Set ${proof.final.join(' · ')}.`;
+    case 'cracker':
+      return `Pull ${proof.taps.map((t) => `${(t / 1000).toFixed(2)} s`).join(', ')} into each pull (the needle in the middle of the band).`;
+    case 'lights':
+      return 'Put the bulbs back round the circle in their own order; no wire then crosses.';
+    case 'sleigh':
+      return `Fly ${proof.path.length} roofs; the route is drawn on the board when you load it as a stop.`;
+    case 'chimes':
+      return `Ring ${proof.notes.map((b) => BELL_NOTES[b]).join(' ')}.`;
+    case 'wrapping':
+      return `Fold ${proof.order.map((i) => WRAP_NAMES[i]).join(', ')}.`;
   }
 }

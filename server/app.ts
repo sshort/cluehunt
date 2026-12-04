@@ -14,6 +14,8 @@
 //   POST /api/auth/logout
 //   GET  /api/auth/me
 //   GET  /api/organiser/games                my games, with my role
+//   GET  /api/organiser/examples             example hunts to start a game from (hunts/*.hunt.json)
+//   GET  /api/organiser/examples/:name       one example's hunt file
 //   POST /api/organiser/games {title,slug?,hunt?}
 //   GET  /api/organiser/slugs/:slug          is this slug free?
 //   GET  /api/organiser/games/:slug          draft and versions
@@ -42,6 +44,7 @@ import * as G from './games';
 import * as O from './organiser';
 import * as P from './play';
 import * as L from './live';
+import { exampleFile, listExamples } from './examples';
 import { sendPasswordResetEmail } from './mail';
 
 /** Keep-alive comment on a quiet stream, and how long a stream lasts before the device reconnects. */
@@ -57,6 +60,8 @@ export interface AppOptions {
   lookupLimiter?: A.LoginLimiter;
   forgotLimiter?: A.LoginLimiter;
   sendPasswordResetEmail?: (to: string, link: string) => Promise<void>;
+  /** Where the example hunt files are (default: CLUEHUNT_HUNTS_DIR, else ./hunts). */
+  examplesDir?: string;
 }
 
 type Env = { Variables: { organiser: A.Organiser } };
@@ -294,6 +299,15 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const EDIT: A.Role[] = ['owner', 'editor'];
 
   app.get('/organiser/games', async (c) => c.json({ games: await G.myGames(db, me(c).id) }));
+
+  // Example hunts carry their answers, so organisers only.
+  const examplesDir = opts.examplesDir ?? process.env.CLUEHUNT_HUNTS_DIR ?? 'hunts';
+  app.get('/organiser/examples', async (c) => c.json({ examples: await listExamples(examplesDir) }));
+  app.get('/organiser/examples/:name', async (c) => {
+    const text = await exampleFile(examplesDir, c.req.param('name'));
+    if (!text) return c.json({ error: 'No such example.' }, 404);
+    return c.body(text, 200, { 'content-type': 'application/json; charset=utf-8' });
+  });
 
   app.post('/organiser/games', async (c) => {
     const b = await body(c);

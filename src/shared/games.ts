@@ -2,12 +2,12 @@
 // hunt file. Pure functions; store.ts saves the result. Nothing here knows any
 // venue: example hunts are hunt files (hunts/), imported like any other.
 import { ALL_ON, featuresOf } from './features';
-import type { HuntPackage } from './io';
+import { isPlannedTeam, type HuntPackage } from './io';
 import type { DB, Features, Hunt, QuickMessage, RehearsalCheck, SetupItem, Stop } from './types';
 
 const rid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-export type NewGameFrom = 'blank' | 'copy' | 'file';
+export type NewGameFrom = 'blank' | 'copy' | 'file' | 'example';
 
 /** Ready-made Games Master messages a new game starts with ({team} and {stop} are filled in). */
 export const DEFAULT_QUICK_MESSAGES: QuickMessage[] = [
@@ -106,22 +106,20 @@ export function copyDB(src: DB, title: string, features: Features = featuresOf(s
   const hunt: Hunt = { ...structuredClone(src.draft), title: title.trim() || `${src.draft.title} (copy)`, features: structuredClone(features) };
   hunt.stops.forEach((s) => { s.notes = []; });
   const db = emptyDB(hunt, now);
-  db.teams = src.teams.filter((t) => t.session === 'live' && !t.bot && !t.code.startsWith('SOLO-')).map((t) => ({ ...t }));
+  db.teams = src.teams.filter((t) => t.session === 'live' && isPlannedTeam(t)).map((t) => ({ ...t }));
   db.kit = src.kit.map((k) => ({ ...k, packed: false }));
   return db;
 }
 
 /**
- * A new game from a hunt file: its hunt, setup plan, kit list, teams and
- * scheduled announcements. The rehearsal checklist starts again; nothing is
- * published yet.
+ * A new game from a hunt file: its hunt, setup plan and kit list (a file
+ * carries no teams or progress). The rehearsal checklist starts again; nothing
+ * is published yet.
  */
 export function dbFromPackage(pkg: HuntPackage, title?: string, now = Date.now()): DB {
   const hunt: Hunt = { ...structuredClone(pkg.hunt), ...(title?.trim() ? { title: title.trim() } : {}) };
   const db = emptyDB(hunt, now);
   if (pkg.setup?.length) db.setup = structuredClone(pkg.setup);
   if (pkg.kit) db.kit = structuredClone(pkg.kit);
-  if (pkg.teams) db.teams = structuredClone(pkg.teams);
-  if (pkg.scheduled) db.scheduled = structuredClone(pkg.scheduled);
   return db;
 }

@@ -44,7 +44,15 @@ export interface StopGps {
 
 // What the stop's QR / NFC link opens: a puzzle that must be solved before the
 // stop counts as found. Puzzles are generated from the stop code.
-export type ChallengeKind = 'button' | 'switches' | 'jigsaw' | 'sequence' | 'marble' | 'cipher' | 'dial';
+export type ChallengeKind =
+  | 'button' | 'switches' | 'jigsaw' | 'sequence' | 'marble' | 'cipher' | 'dial'
+  // Christmas set
+  | 'cracker' | 'lights' | 'sleigh' | 'chimes' | 'wrapping';
+
+export type CrackerSpeed = 'slow' | 'medium' | 'fast';
+export type LightsPalette = 'multicolour' | 'warm';
+export type ChimesMelody = 'jingle' | 'deck' | 'wish' | 'random';
+export type WrapPattern = 'candy' | 'tartan' | 'holly';
 
 export type MarbleDir = 'up' | 'down' | 'left' | 'right';
 
@@ -64,6 +72,15 @@ export interface Challenge {
   tumblers?: number; // dial: how many numbers in the combination, 2–5
   target?: number[]; // dial: the combination, each 0–39 (blank = picked from the stop code)
   clicks?: boolean; // dial: the dial clicks on the right number; default on
+  pulls?: number; // cracker: pulls in a row, 2–5 (default 3)
+  speed?: CrackerSpeed; // cracker: how fast the tension needle swings (default medium)
+  bulbs?: number; // lights: bulbs on the string, 6–14 (default 8)
+  palette?: LightsPalette; // lights: coloured or warm-white bulbs
+  blocked?: number; // sleigh: snowy trees blocking roofs, 0–4 (grid side is `size`, 4–6)
+  melody?: ChimesMelody; // chimes: the carol (default Jingle Bells)
+  notes?: number; // chimes: notes to ring back, 4–10 (default 6)
+  flaps?: number; // wrapping: flaps to fold, 3–6 (default 4)
+  pattern?: WrapPattern; // wrapping: the paper's print
 }
 
 // A phase groups stops and opens / closes them on a schedule: an optional start

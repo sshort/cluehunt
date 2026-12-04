@@ -229,6 +229,50 @@ export const fx = {
     [392, 784, 988, 1175, 1568].forEach((f) => tone(f, 1.4, { type: 'triangle', vol: 0.12, at: 1.82, attack: 0.03 }));
     buzz([20, 30, 20, 30, 20, 120, 60, 600, 200]);
   },
+  /* ---- Christmas set ---- */
+  /** A handbell: a bright strike with inharmonic partials and a long ring. */
+  bell(freq: number, quiet = false) {
+    const v = quiet ? 0.6 : 1;
+    tone(freq, 1.4, { type: 'sine', vol: 0.3 * v, attack: 0.003 });
+    tone(freq * 2.01, 0.8, { type: 'sine', vol: 0.12 * v, attack: 0.003 });
+    tone(freq * 3.02, 0.45, { type: 'sine', vol: 0.06 * v, attack: 0.002 });
+    tone(freq * 4.17, 0.25, { type: 'sine', vol: 0.03 * v, attack: 0.002 });
+    noise(0.02, { freq: 5000, q: 3, vol: 0.15 * v });
+    if (!quiet) buzz(14);
+  },
+  /** The cracker snapping: a crack of noise and a thump. */
+  snap() {
+    noise(0.09, { freq: 2200, q: 0.6, vol: 0.9 });
+    noise(0.2, { freq: 600, q: 0.8, vol: 0.4, at: 0.02 });
+    tone(90, 0.18, { type: 'sine', vol: 0.4, to: 50 });
+    buzz([40, 30, 25]);
+  },
+  /** The cracker straining: a short creak while the needle is good. */
+  creak() {
+    tone(180, 0.08, { type: 'sawtooth', vol: 0.05, to: 240 });
+    buzz(8);
+  },
+  /** A string of lights coming clear: a little rising twinkle. */
+  twinkle() {
+    [1568, 2093, 2637].forEach((f, i) => tone(f, 0.12, { type: 'sine', vol: 0.06, at: i * 0.05 }));
+  },
+  /** A bulb picked up or put down. */
+  clink(up = true) {
+    tone(up ? 2400 : 1800, 0.06, { type: 'sine', vol: 0.12 });
+    buzz(up ? 8 : 12);
+  },
+  /** The sleigh landing on a roof: a shake of sleigh bells. */
+  jingle() {
+    for (let i = 0; i < 4; i++) noise(0.035, { freq: 6500 + i * 400, q: 6, vol: 0.18, at: i * 0.03 });
+    tone(2637, 0.08, { type: 'triangle', vol: 0.04, at: 0.02 });
+    buzz(10);
+  },
+  /** A paper flap folding over. */
+  fold() {
+    noise(0.12, { freq: 1400, q: 0.5, vol: 0.35 });
+    noise(0.04, { freq: 400, q: 1, vol: 0.4, at: 0.1 });
+    buzz([10, 40, 18]);
+  },
   /** Wrong: a low double buzz. */
   fail() {
     tone(150, 0.13, { type: 'square', vol: 0.12, to: 120 });

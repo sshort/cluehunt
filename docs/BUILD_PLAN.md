@@ -91,6 +91,14 @@ working order.
   so hunts keep referring to `/api/media/…`. A picture that couldn't be fetched stays a link,
   with a warning. Importing into an existing game still replaces the draft (and optionally
   setup and kit) but not its teams.
+- [x] Hunt files never carry live data (2026-12-04, follow-up to the v2 package): no teams of
+  any kind (the first v2 export let a player's own SOLO-… team through), players, events,
+  scheduled announcements, or setup and packing progress (setup goes out *Not placed*, kit
+  unpacked). Importing an older file leaves the same things behind, with a warning.
+- [x] Example hunts on the server (2026-12-04): `GET /api/organiser/examples` lists `hunts/`
+  (from the API image) and **New game → An example hunt** starts a game from one.
+- [x] Opening a server game twice at once (a page effect running twice) no longer leaves a
+  stray `<slug>-2` device copy that synced against a game that doesn't exist.
 - [ ] Venue map: add locations as pin drops on the site plan (from `cluehunt_todo.txt`; to be
   specified).
 
@@ -855,6 +863,44 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   new kind.
 - Checked in Chromium: both solve through the playground, a wrong word and a wrong
   combination are refused, and there are no console errors.
+
+### Christmas set (2026-12-04): five seasonal mini-games built
+
+From `cluehunt_xmas_mini-games.txt` (the spec breaks off after Sleigh Route; the rest is
+completed here). Logic in `src/shared/xmas.ts`, screens in `src/play/XmasGames.tsx`, settings
+in `ChallengeFields.tsx`, validation in `io.ts`, tests in `xmas.test.ts`. Each is generated from
+the stop code and checked on the server by replaying the proof:
+- **Cracker Snap** (`cracker`; `pulls` 2–5, `speed` slow/medium/fast). A tension needle swings
+  across a bar; PULL! in the gold band. Each pull has its own swing time and band (narrowing by
+  15 % a pull); a miss starts again. Proof: the ms into each pull of each tap; the server
+  checks the needle was in that pull's band.
+- **Fairy Light Untangler** (`lights`; `bulbs` 6–14, `palette` multicolour/warm). A light
+  string (loop) plus cross wires from a triangulated polygon, so the bulbs round a circle in
+  the right order cross nowhere; it starts scrambled round the circle. Drag (or arrow keys).
+  Proof: every bulb's position; the server checks no crossings, no bulb on another's wire, and
+  bulbs at least 5 apart (any untangled layout counts).
+- **Sleigh Route** (`sleigh`; `size` 4–6, `blocked` 0–4 trees). Fly from the gate (top left) over
+  every open roof once, one step at a time, and land on the chimney. Boards come from a seeded
+  search (tree placements that break the light/dark square balance are skipped), cached per
+  code. Tap or swipe; tap an earlier roof to fly back. Proof: the path. **Addition to the
+  spec:** the route must end on the chimney.
+- **Carol Chimes** (`chimes`; `melody` Jingle Bells / Deck the Halls / We Wish You a Merry
+  Christmas / random, `notes` 4–10). Eight handbells (G to high G, synthesised); listen, then
+  ring the opening notes back. Proof: the bells rung.
+- **Wrapping Paper Fold** (`wrapping`; `flaps` 3–6, `pattern` candy cane / tartan / holly).
+  Flaps stick out from the paper's sides; folding one lays it on top of those already folded.
+  A picture of the finished parcel shows which flap lies over which where they overlap (each
+  flap has a colour and a symbol). Proof: the fold order; the server checks every overlapping
+  pair is the right way up (flaps that don't touch can go in either order). A wrong finish
+  names the pair.
+- Sounds: handbells, the cracker's creak and snap, sleigh bells, paper folds, a twinkle as
+  wires come clear. Existing games get the five switched on, as with every new kind.
+- **The North Pole Banquet Mystery** (`hunts/north-pole-banquet.hunt.json`): the 8-stop hunt
+  from `cluehunt_xmas_treasure_hunt.txt` (which breaks off at stop 3; stops 4–8 written here),
+  one Christmas game per QR stop. `test/hunts.test.ts` plays every example file start to
+  finish through the engine.
+- Still to do: a real-phone test of all five (touch drags, bell sound, haptics); printable
+  versions for the Phase 8 pack.
 
 Still to do in the first wave: **Rhythm knock** and **Scratch card**; Pigpen for the cipher;
 a printable cipher wheel and dial card in the print pack (Phase 8); a real-phone test of the
