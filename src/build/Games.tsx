@@ -302,8 +302,7 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
                           <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
                             {app === 'gm' ? (
                               <>
-                                {g.role !== 'crew' && <button className="primary-sm" onClick={() => nav(gmPath(g.slug))}>Run</button>}
-                                {g.role === 'crew' ? <button className="mini" onClick={() => nav(buildPath(g.slug, 'setup'))}>Set up</button> : canEdit(g) && <button className="mini" onClick={() => nav(buildPath(g.slug))}>Edit</button>}
+                                {g.role !== 'crew' ? <button className="primary-sm" onClick={() => nav(gmPath(g.slug))}>Run</button> : <button className="mini" onClick={() => nav(buildPath(g.slug, 'setup'))}>Set up</button>}
                               </>
                             ) : (
                               <>
