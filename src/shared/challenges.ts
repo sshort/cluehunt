@@ -16,6 +16,9 @@ export const CHALLENGE_KINDS: { kind: ChallengeKind; name: string; blurb: string
   { kind: 'dial', name: 'Safe dial', blurb: 'Turn a safe dial and set each number of the combination' },
   { kind: 'rhythm', name: 'Rhythm knock', blurb: 'Listen to a knock pattern, then tap it back' },
   { kind: 'scratch', name: 'Scratch card', blurb: 'Rub away the covering to reveal and enter a hidden code' },
+  { kind: 'compass', name: 'Compass lock', blurb: 'Face the target bearing and hold steady for three seconds' },
+  { kind: 'steady', name: 'Steady hand', blurb: 'Keep the bubble inside the ring for three seconds' },
+  { kind: 'shake', name: 'Shake to charge', blurb: 'Shake the phone or tap to charge a device' },
   // Christmas set
   { kind: 'cracker', name: 'Cracker Snap', blurb: 'Pull the cracker while the swinging needle is in the gold band, one pull at a time' },
   { kind: 'lights', name: 'Fairy Light Untangler', blurb: 'Drag the bulbs until none of the wires cross' },
@@ -51,6 +54,12 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
       return { kind, title: 'Rhythm knock', prompt: 'Listen to the knock, then tap the same rhythm back.', beats: 5 };
     case 'scratch':
       return { kind, title: 'Scratch card', prompt: 'Rub or tap the frosted card to reveal the four-digit code, then enter it.' };
+    case 'compass':
+      return { kind, title: 'Compass lock', prompt: 'Face the marked bearing and hold the needle steady for three seconds.' };
+    case 'steady':
+      return { kind, title: 'Steady hand', prompt: 'Hold the bubble in the centre ring for three seconds.' };
+    case 'shake':
+      return { kind, title: 'Shake to charge', prompt: 'Shake the phone six times to charge the device. Tap the button if motion is unavailable.' };
     case 'cracker':
       return { kind, title: 'Cracker Snap', prompt: 'Tap PULL! while the needle is in the gold band. A miss retries the current pull.', pulls: 3, speed: 'medium' };
     case 'lights':
@@ -97,6 +106,42 @@ export function scratchValid(key: string, cells: unknown, code: unknown): boolea
   return Array.isArray(cells) && cells.length >= SCRATCH_REQUIRED && cells.length <= SCRATCH_CELLS &&
     cells.every((v) => Number.isInteger(v) && v >= 0 && v < SCRATCH_CELLS) &&
     new Set(cells).size === cells.length && typeof code === 'string' && code === scratchCode(key);
+}
+
+/* ---------- phone motion puzzles ---------- */
+
+export function compassBearing(c: Challenge, key: string): number {
+  return Number.isInteger(c.bearing) && c.bearing! >= 0 && c.bearing! < 360
+    ? c.bearing! : Math.floor(rng(`cp:${key}`)() * 24) * 15;
+}
+
+export function headingGap(a: number, b: number): number {
+  return Math.abs(((a - b + 540) % 360) - 180);
+}
+
+function timedSamples(v: unknown, good: (row: unknown[]) => boolean): boolean {
+  if (!Array.isArray(v) || v.length < 20 || v.length > 80) return false;
+  let prev = -1;
+  for (const row of v) {
+    if (!Array.isArray(row) || !good(row) || !Number.isInteger(row[0])) return false;
+    const t = row[0] as number;
+    if (t < 0 || t > 10_000 || (prev >= 0 && (t - prev < 50 || t - prev > 300))) return false;
+    prev = t;
+  }
+  return (v.at(-1)[0] as number) - (v[0][0] as number) >= 2900;
+}
+
+export function compassValid(c: Challenge, key: string, samples: unknown): boolean {
+  const target = compassBearing(c, key);
+  return timedSamples(samples, (r) => r.length === 2 && typeof r[1] === 'number' && Number.isFinite(r[1]) && r[1] >= 0 && r[1] < 360 && headingGap(r[1], target) <= 15);
+}
+
+export function steadyValid(samples: unknown): boolean {
+  return timedSamples(samples, (r) => r.length === 3 && [r[1], r[2]].every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 5));
+}
+
+export function shakeValid(bursts: unknown): boolean {
+  return Array.isArray(bursts) && bursts.length === 6 && bursts.every((t, i) => Number.isInteger(t) && t >= 0 && t <= 30_000 && (i === 0 || (t - bursts[i - 1] >= 250 && t - bursts[i - 1] <= 8_000)));
 }
 
 /* ---------- deterministic randomness from the stop code ---------- */
@@ -355,6 +400,9 @@ export type Proof =
   | { kind: 'dial'; final: number[] }
   | { kind: 'rhythm'; intervals: number[] }
   | { kind: 'scratch'; cells: number[]; code: string }
+  | { kind: 'compass'; samples: [number, number][] }
+  | { kind: 'steady'; samples: [number, number, number][] }
+  | { kind: 'shake'; bursts: number[] }
   | { kind: 'cracker'; taps: number[] } // ms into each pull when PULL! was tapped
   | { kind: 'lights'; points: [number, number][]; variant?: number } // bulb positions and layout number
   | { kind: 'sleigh'; path: number[]; variant?: number } // cells flown over and layout number
@@ -402,6 +450,12 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       return rhythmValid(c, key, proof.intervals);
     case 'scratch':
       return scratchValid(key, proof.cells, proof.code);
+    case 'compass':
+      return compassValid(c, key, proof.samples);
+    case 'steady':
+      return steadyValid(proof.samples);
+    case 'shake':
+      return shakeValid(proof.bursts);
     case 'cracker': {
       const plan = X.crackerPlan(c, key);
       return Array.isArray(proof.taps) && proof.taps.length === plan.length && plan.every((p, i) => X.crackerHit(p, proof.taps[i]));
@@ -458,6 +512,12 @@ export function solve(c: Challenge, key: string): Proof {
       return { kind: 'rhythm', intervals: rhythmPattern(c, key) };
     case 'scratch':
       return { kind: 'scratch', cells: Array.from({ length: SCRATCH_REQUIRED }, (_, i) => i), code: scratchCode(key) };
+    case 'compass':
+      return { kind: 'compass', samples: Array.from({ length: 31 }, (_, i) => [i * 100, compassBearing(c, key)] as [number, number]) };
+    case 'steady':
+      return { kind: 'steady', samples: Array.from({ length: 31 }, (_, i) => [i * 100, 0, 0] as [number, number, number]) };
+    case 'shake':
+      return { kind: 'shake', bursts: [0, 500, 1000, 1500, 2000, 2500] };
     case 'cracker':
       return { kind: 'cracker', taps: X.crackerSolution(X.crackerPlan(c, key)) };
     case 'lights':

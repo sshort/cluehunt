@@ -30,7 +30,7 @@ export function MiniGamesSection() {
   const solution = useMemo(() => C.solve(challenge, seed), [challenge, seed]);
   const solutionChecks = useMemo(() => C.verify(challenge, seed, solution), [challenge, seed, solution]);
   const proofChecks = proof ? C.verify(challenge, seed, proof) : null;
-  const gameKey = JSON.stringify({ kind: challenge.kind, holdSec: challenge.holdSec, size: challenge.size, rounds: challenge.rounds, image: challenge.image, allowTilt: challenge.allowTilt, rollSpeed: challenge.rollSpeed, word: challenge.word, shift: challenge.shift, showKey: challenge.showKey, tumblers: challenge.tumblers, target: challenge.target, clicks: challenge.clicks, beats: challenge.beats, pulls: challenge.pulls, speed: challenge.speed, bulbs: challenge.bulbs, palette: challenge.palette, blocked: challenge.blocked, melody: challenge.melody, notes: challenge.notes, flaps: challenge.flaps, pattern: challenge.pattern });
+  const gameKey = JSON.stringify({ kind: challenge.kind, holdSec: challenge.holdSec, size: challenge.size, rounds: challenge.rounds, image: challenge.image, allowTilt: challenge.allowTilt, rollSpeed: challenge.rollSpeed, word: challenge.word, shift: challenge.shift, showKey: challenge.showKey, tumblers: challenge.tumblers, target: challenge.target, clicks: challenge.clicks, beats: challenge.beats, bearing: challenge.bearing, pulls: challenge.pulls, speed: challenge.speed, bulbs: challenge.bulbs, palette: challenge.palette, blocked: challenge.blocked, melody: challenge.melody, notes: challenge.notes, flaps: challenge.flaps, pattern: challenge.pattern });
   const stops = db.draft.stops;
   const configured = stops.filter((s) => s.challenge);
 
@@ -253,6 +253,12 @@ function proofText(proof: C.Proof): string {
       return `Tap ${proof.intervals.map((ms) => `${ms} ms`).join(', ')} between knocks.`;
     case 'scratch':
       return `Clear ${proof.cells.length} patches and enter ${proof.code}.`;
+    case 'compass':
+      return `Hold ${Math.round(proof.samples[0][1])}° for three seconds.`;
+    case 'steady':
+      return 'Keep the bubble centred for three seconds.';
+    case 'shake':
+      return 'Shake or tap six times, at least a quarter-second apart.';
     case 'cracker':
       return `Pull ${proof.taps.map((t) => `${(t / 1000).toFixed(2)} s`).join(', ')} into each pull (the needle in the middle of the band).`;
     case 'lights':

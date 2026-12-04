@@ -112,3 +112,171 @@ export function ScratchCard({ c, seedKey, onDone, disabled }: Props) {
     </form>
   </div>;
 }
+
+type MotionPermission = { requestPermission?: () => Promise<'granted' | 'denied'> };
+
+function usePhoneOrientation() {
+  const [enabled, setEnabled] = useState(false);
+  const [heading, setHeading] = useState<number | null>(null);
+  const [level, setLevel] = useState<[number, number] | null>(null);
+  const [message, setMessage] = useState('');
+  useEffect(() => {
+    if (!enabled) return;
+    const read = (e: DeviceOrientationEvent) => {
+      const ios = (e as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
+      if (typeof ios === 'number') setHeading((ios + 360) % 360);
+      else if (e.absolute && e.alpha !== null) setHeading((360 - e.alpha) % 360);
+      if (e.beta !== null && e.gamma !== null) setLevel([e.gamma, e.beta]);
+    };
+    window.addEventListener('deviceorientation', read);
+    window.addEventListener('deviceorientationabsolute', read);
+    return () => { window.removeEventListener('deviceorientation', read); window.removeEventListener('deviceorientationabsolute', read); };
+  }, [enabled]);
+  const request = async () => {
+    if (!('DeviceOrientationEvent' in window)) { setMessage('No orientation sensor found. Use the on-screen control.'); return; }
+    try {
+      const ctor = window.DeviceOrientationEvent as typeof DeviceOrientationEvent & MotionPermission;
+      if (ctor.requestPermission && await ctor.requestPermission() !== 'granted') { setMessage('Motion access was denied. Use the on-screen control.'); return; }
+      setEnabled(true);
+      setMessage('Move your phone slowly until the marker is centred.');
+    } catch { setMessage('Motion access is unavailable. Use the on-screen control.'); }
+  };
+  return { enabled, heading, level, message, request };
+}
+
+/** Collect a steady three-second stream, resetting whenever the target is lost. */
+function useHoldSamples<T extends [number, ...number[]]>(value: T | null, good: (v: T) => boolean, finish: (samples: T[]) => void, disabled?: boolean) {
+  const samples = useRef<T[]>([]);
+  const start = useRef(0);
+  const [progress, setProgress] = useState(0);
+  const valueRef = useRef(value);
+  const goodRef = useRef(good);
+  const finishRef = useRef(finish);
+  valueRef.current = value;
+  goodRef.current = good;
+  finishRef.current = finish;
+  useEffect(() => {
+    if (disabled) return;
+    const id = setInterval(() => {
+      const current = valueRef.current;
+      if (!current || !goodRef.current(current)) { samples.current = []; start.current = 0; setProgress(0); return; }
+      const now = performance.now();
+      if (!start.current) start.current = now;
+      const t = Math.round(now - start.current);
+      if (samples.current.length && t - samples.current.at(-1)![0] > 300) { samples.current = []; start.current = now; }
+      samples.current.push([Math.round(performance.now() - start.current), ...current.slice(1)] as T);
+      setProgress(Math.min(100, Math.round(((performance.now() - start.current) / 3000) * 100)));
+      if (samples.current.length >= 20 && performance.now() - start.current >= 3000) {
+        const proof = samples.current;
+        samples.current = [];
+        start.current = 0;
+        finishRef.current(proof);
+      }
+    }, 100);
+    return () => clearInterval(id);
+  }, [disabled]);
+  return progress;
+}
+
+export function CompassLock({ c, seedKey, onDone, disabled }: Props) {
+  const target = useMemo(() => C.compassBearing(c, seedKey), [c, seedKey]);
+  const motion = usePhoneOrientation();
+  const [manual, setManual] = useState(false);
+  const [dial, setDial] = useState(0);
+  const [solved, setSolved] = useState(false);
+  const heading = manual ? dial : motion.heading;
+  const good = heading !== null && C.headingGap(heading, target) <= 15;
+  const progress = useHoldSamples(heading === null ? null : [0, heading] as [number, number],
+    (v) => C.headingGap(v[1], target) <= 15,
+    (samples) => { if (C.compassValid(c, seedKey, samples)) { setSolved(true); onDone({ kind: 'compass', samples }); } }, disabled || solved);
+  return <div className="col" style={{ gap: 12, alignItems: 'center' }}>
+    <div style={{ width: 220, height: 220, borderRadius: '50%', border: '10px solid var(--brass-dark)', background: 'var(--ink)', display: 'grid', placeItems: 'center', position: 'relative' }}>
+      <span style={{ position: 'absolute', top: 12, color: 'var(--brass)' }}>N</span>
+      <span style={{ font: '700 34px var(--display)', color: good ? 'var(--brass)' : '#fff' }}>{heading === null ? '—' : `${Math.round(heading)}°`}</span>
+      <span style={{ position: 'absolute', bottom: 20, color: 'var(--brass)' }}>Target {target}°</span>
+    </div>
+    <span className="small" role="status">{solved ? 'Bearing locked!' : good ? `Hold steady · ${progress}%` : motion.message || 'Turn to the target bearing.'}</span>
+    <div className="row wrap" style={{ justifyContent: 'center' }}>
+      <button className="mini" disabled={disabled || solved} onClick={() => { setManual(false); void motion.request(); }}>Use compass</button>
+      <button className="mini" disabled={disabled || solved} onClick={() => setManual(true)}>On-screen control</button>
+    </div>
+    {manual && <label className="lbl" style={{ width: '100%' }}>Bearing: {dial}°<input type="range" min={0} max={359} value={dial} disabled={disabled || solved} onChange={(e) => setDial(Number(e.target.value))} /></label>}
+  </div>;
+}
+
+export function SteadyHand({ onDone, disabled }: Props) {
+  const motion = usePhoneOrientation();
+  const [manual, setManual] = useState(false);
+  const [xy, setXy] = useState<[number, number]>([15, 15]);
+  const [solved, setSolved] = useState(false);
+  const point = manual ? xy : motion.level;
+  const good = point !== null && Math.abs(point[0]) <= 5 && Math.abs(point[1]) <= 5;
+  const progress = useHoldSamples(point === null ? null : [0, ...point] as [number, number, number],
+    (v) => Math.abs(v[1]) <= 5 && Math.abs(v[2]) <= 5,
+    (samples) => { if (C.steadyValid(samples)) { setSolved(true); onDone({ kind: 'steady', samples }); } }, disabled || solved);
+  return <div className="col" style={{ gap: 12, alignItems: 'center' }}>
+    <div style={{ width: 220, height: 220, borderRadius: '50%', border: '10px solid var(--brass-dark)', background: 'radial-gradient(circle, #F2E7CE 0 21%, #B5C9BC 22% 25%, #2C3832 26%)', position: 'relative' }}>
+      <span style={{ position: 'absolute', left: `calc(50% + ${Math.max(-25, Math.min(25, point?.[0] ?? 15)) * 3}px - 12px)`, top: `calc(50% + ${Math.max(-25, Math.min(25, point?.[1] ?? 15)) * 3}px - 12px)`, width: 24, height: 24, borderRadius: '50%', background: good ? 'var(--green)' : 'var(--brass)', boxShadow: '0 2px 5px #0008', transition: 'left .1s, top .1s' }} />
+    </div>
+    <span className="small" role="status">{solved ? 'Held steady!' : good ? `Keep it there · ${progress}%` : motion.message || 'Bring the bubble into the centre ring.'}</span>
+    <div className="row wrap" style={{ justifyContent: 'center' }}>
+      <button className="mini" disabled={disabled || solved} onClick={() => { setManual(false); void motion.request(); }}>Use motion</button>
+      <button className="mini" disabled={disabled || solved} onClick={() => setManual(true)}>On-screen control</button>
+    </div>
+    {manual && <div className="col" style={{ width: '100%' }}>
+      <label className="lbl">Left / right<input type="range" min={-20} max={20} value={xy[0]} disabled={disabled || solved} onChange={(e) => setXy([Number(e.target.value), xy[1]])} /></label>
+      <label className="lbl">Up / down<input type="range" min={-20} max={20} value={xy[1]} disabled={disabled || solved} onChange={(e) => setXy([xy[0], Number(e.target.value)])} /></label>
+    </div>}
+  </div>;
+}
+
+export function ShakeCharge({ onDone, disabled }: Props) {
+  const [bursts, setBursts] = useState<number[]>([]);
+  const [motion, setMotion] = useState(false);
+  const [note, setNote] = useState('Shake the phone or tap Charge six times.');
+  const [solved, setSolved] = useState(false);
+  const start = useRef(0);
+  const last = useRef(-1000);
+  const burstsRef = useRef<number[]>([]);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  const register = () => {
+    if (disabled || solved) return;
+    const now = performance.now();
+    if (now - last.current < 300) return;
+    if (!start.current || now - last.current > 8000) { start.current = now; burstsRef.current = []; }
+    last.current = now;
+    const t = Math.round(now - start.current);
+    const next = [...burstsRef.current, t];
+    burstsRef.current = next;
+    setBursts(next);
+    fx.detent();
+    if (C.shakeValid(next)) { setSolved(true); setNote('Fully charged!'); doneRef.current({ kind: 'shake', bursts: next }); }
+  };
+  useEffect(() => {
+    if (!motion || disabled || solved) return;
+    const onMotion = (e: DeviceMotionEvent) => {
+      const a = e.acceleration;
+      if (a && Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0) > 14) register();
+    };
+    window.addEventListener('devicemotion', onMotion);
+    return () => window.removeEventListener('devicemotion', onMotion);
+  });
+  const enableMotion = async () => {
+    if (!('DeviceMotionEvent' in window)) { setNote('Motion is unavailable. Use the Charge button.'); return; }
+    try {
+      const ctor = window.DeviceMotionEvent as typeof DeviceMotionEvent & MotionPermission;
+      if (ctor.requestPermission && await ctor.requestPermission() !== 'granted') { setNote('Motion access was denied. Use the Charge button.'); return; }
+      setMotion(true);
+      setNote('Shake the phone to charge it.');
+    } catch { setNote('Motion access is unavailable. Use the Charge button.'); }
+  };
+  return <div className="col" style={{ gap: 12, alignItems: 'center' }}>
+    <div aria-hidden style={{ width: 150, height: 220, borderRadius: 24, border: '10px solid var(--ink)', background: `linear-gradient(to top, var(--green) ${Math.min(100, bursts.length / 6 * 100)}%, #DFE8DF 0)`, display: 'grid', placeItems: 'center', fontSize: 52 }}>⚡</div>
+    <span className="small" role="status">{note} {Math.min(6, bursts.length)}/6</span>
+    <div className="row wrap" style={{ justifyContent: 'center' }}>
+      <button className="mini" disabled={disabled || solved} onClick={() => void enableMotion()}>Use shaking</button>
+      <button className="btn big" disabled={disabled || solved} onClick={register}>Charge</button>
+    </div>
+  </div>;
+}

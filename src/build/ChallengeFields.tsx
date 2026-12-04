@@ -9,7 +9,7 @@ import * as X from '../shared/xmas';
 type Edit = (fn: (c: Challenge) => void) => void;
 
 /** Kinds whose settings live here rather than inline in the editor. */
-export const KIND_FIELDS: ChallengeKind[] = ['cipher', 'dial', 'rhythm', 'scratch', 'cracker', 'lights', 'sleigh', 'chimes', 'wrapping'];
+export const KIND_FIELDS: ChallengeKind[] = ['cipher', 'dial', 'rhythm', 'scratch', 'compass', 'steady', 'shake', 'cracker', 'lights', 'sleigh', 'chimes', 'wrapping'];
 
 export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: string; edit: Edit }) {
   switch (c.kind) {
@@ -21,6 +21,14 @@ export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: 
       return <Field label="Knocks (4–7)"><input className="fld sm" type="number" min={4} max={7} value={C.rhythmBeats(c)} onChange={(e) => edit((x) => { x.beats = int(e.target.value, 4, 7); })} /></Field>;
     case 'scratch':
       return <span className="small">Players clear {C.SCRATCH_REQUIRED} patches to reveal the four-digit code.</span>;
+    case 'compass':
+      return <Field label="Target bearing (0–359°)" hint={`Blank generates ${C.compassBearing(c, seedKey)}° from the stop code.`}>
+        <input className="fld sm" type="number" min={0} max={359} value={c.bearing ?? ''} onChange={(e) => edit((x) => { x.bearing = e.target.value === '' ? undefined : int(e.target.value, 0, 359); })} />
+      </Field>;
+    case 'steady':
+      return <span className="small">Players keep a bubble in the centre for three seconds. Motion and on-screen controls are available.</span>;
+    case 'shake':
+      return <span className="small">Six shakes charge the device; the Charge button is the fallback.</span>;
     case 'cracker':
     case 'lights':
     case 'sleigh':
