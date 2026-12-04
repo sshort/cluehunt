@@ -26,3 +26,30 @@ export function teamColors(ids: string[]): Map<string, string> {
   }
   return assigned;
 }
+
+/** Playing pieces for the map, one per team, like a board game's tokens. */
+export const TEAM_PIECES = ['🎩', '👢', '🚗', '🐕', '🚢', '🐈', '🦆', '🦖', '🚂', '🎸', '🧸', '🦉', '🐢', '🚀', '🎈', '🦊'];
+
+/**
+ * Each team's piece: the one the Games Master chose, else a free one picked in ID
+ * order (like the colours), so pieces stay distinct while there are enough.
+ */
+export function teamPieces(teams: { id: string; icon?: string }[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const taken = new Set(teams.map((t) => t.icon).filter((x): x is string => !!x));
+  for (const t of teams) if (t.icon) out.set(t.id, t.icon);
+  for (const t of [...teams].filter((x) => !x.icon).sort((a, b) => a.id.localeCompare(b.id))) {
+    const start = hash(t.id) % TEAM_PIECES.length;
+    let piece = TEAM_PIECES[start];
+    for (let k = 0; k < TEAM_PIECES.length; k++) {
+      const p = TEAM_PIECES[(start + k) % TEAM_PIECES.length];
+      if (!taken.has(p)) {
+        piece = p;
+        break;
+      }
+    }
+    taken.add(piece);
+    out.set(t.id, piece);
+  }
+  return out;
+}

@@ -3,7 +3,7 @@ import { api } from '../shared/api';
 import { cleanSlugInput, gmPath } from '../shared/slug';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { GmNav } from './GmShell';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
 import { SiteMap, type MapDot } from '../components/SiteMap';
@@ -15,12 +15,55 @@ import { downloadText } from '../components/Qr';
 import * as E from '../shared/engine';
 import type { Hunt } from '../shared/types';
 import { featuresOf } from '../shared/features';
-import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, runResults, useDB, useNow, useOpenGame } from '../shared/store';
+import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, runResults, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
-import { teamColors } from './teamColors';
+import { TEAM_PIECES, teamColors, teamPieces } from './teamColors';
 
-function TeamDot({ color }: { color: string }) {
-  return <span className="gm-team-dot" style={{ backgroundColor: color }} aria-hidden="true" />;
+function TeamDot({ color, piece, onPick, name }: { color: string; piece?: string; onPick?: () => void; name?: string }) {
+  if (!piece) return <span aria-hidden style={{ width: 10, height: 10, borderRadius: 5, background: color, flex: 'none' }} />;
+  const look = { width: 26, height: 26, borderRadius: 13, border: `2px solid ${color}`, background: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, lineHeight: 1, flex: 'none', padding: 0 } as const;
+  return onPick
+    ? <button type="button" title={`${name}’s piece on the map: change it`} aria-label={`Map piece for ${name}: ${piece}. Change it`} onClick={onPick} style={{ ...look, cursor: 'pointer' }}>{piece}</button>
+    : <span aria-hidden style={look}>{piece}</span>;
+}
+
+/** Choose a team's playing piece for the map. Pieces other teams have are marked. */
+function PiecePicker({ team, pieces, onClose }: { team: { id: string; name: string; icon?: string }; pieces: Map<string, string>; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const mine = pieces.get(team.id);
+  const usedBy = new Map([...pieces].filter(([id]) => id !== team.id).map(([id, p]) => [p, id]));
+  const choose = (icon?: string) => {
+    update((d) => {
+      const t = d.teams.find((x) => x.id === team.id);
+      if (!t) return;
+      if (icon) t.icon = icon;
+      else delete t.icon;
+    });
+    ref.current?.close();
+  };
+  return (
+    <dialog ref={ref} className="install-dialog" aria-label={`Map piece for ${team.name}`} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()} style={{ width: 'min(420px, calc(100vw - 32px))', maxWidth: 'none' }}>
+      <div className="col" style={{ gap: 12 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600 }}>{team.name}’s piece on the map</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 6 }}>
+          {TEAM_PIECES.map((p) => {
+            const taken = usedBy.has(p);
+            return (
+              <button key={p} type="button" aria-pressed={p === mine} aria-label={`${p}${taken ? ' (another team has it)' : ''}`} title={taken ? 'Another team has this one' : undefined} onClick={() => choose(p)}
+                style={{ height: 40, fontSize: 22, borderRadius: 10, border: p === mine ? '2px solid var(--green)' : '1px solid var(--border)', background: p === mine ? 'var(--tint)' : '#fff', opacity: taken ? 0.35 : 1, padding: 0 }}>{p}</button>
+            );
+          })}
+        </div>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <button className="mini" onClick={() => choose(undefined)} disabled={!team.icon}>Pick for me</button>
+          <button className="mini" onClick={() => ref.current?.close()}>Done</button>
+        </div>
+      </div>
+    </dialog>
+  );
 }
 
 export function GamesMaster() {
@@ -77,8 +120,10 @@ export function GamesMaster() {
 
   const colors = teamColors(states.map((s) => s.team.id));
   const colorFor = (id: string) => colors.get(id) ?? '#2463A6';
+  const pieces = teamPieces(states.map((s) => s.team));
+  const [pieceFor, setPieceFor] = useState<string | null>(null);
   const digitTotal = hunt.stops.filter(E.hasDigit).length;
-  const dots: MapDot[] = playing.map((s) => ({ key: s.team.id, x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
+  const dots: MapDot[] = playing.map((s) => ({ key: s.team.id, x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
   const audit = db.events.filter((e) => e.session === 'live' && AUDIT_KINDS.has(e.kind)).slice(-30).reverse();
 
   const quick = hunt.quickMessages ?? [];
@@ -128,6 +173,7 @@ export function GamesMaster() {
 
   return (
     <div className="desk">
+      {pieceFor && db.teams.some((t) => t.id === pieceFor) && <PiecePicker team={db.teams.find((t) => t.id === pieceFor)!} pieces={pieces} onClose={() => setPieceFor(null)} />}
       {joinQr && <JoinQrDialog slug={game.slug} title={db.draft.title} onClose={() => setJoinQr(false)} />}
       {playersOf && db.teams.some((t) => t.id === playersOf) && (
         <PlayersDialog
@@ -243,7 +289,7 @@ export function GamesMaster() {
                       <tr key={s.team.id} style={{ background: flag ? 'var(--error-bg)' : '#fff' }}>
                         <td className="nowrap">
                           <div className="col" style={{ gap: 2 }}>
-                            <span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} /><b style={{ fontWeight: 600 }}>{s.team.name}</b></span>
+                            <span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} piece={pieces.get(s.team.id)} name={s.team.name} onPick={() => setPieceFor(s.team.id)} /><b style={{ fontWeight: 600 }}>{s.team.name}</b></span>
                             <span className="small muted" title={players.map((p) => p.name).join(', ')} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{players.length ? players.map((p) => p.name).join(', ') : 'No players yet'} · wave {s.team.wave}</span>
                             {isSoloCode(s.team.code) && players.some((p) => (soloNames.get(p.name.trim().toLowerCase()) ?? 0) > 1) && <span className="small" style={{ color: 'var(--brass-text)', fontWeight: 600 }} title="Another solo player has the same name: maybe one person on two phones or browsers. Players → Remove takes out the spare.">Possible duplicate</span>}
                             {s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Asked for help {E.fmtClock(s.helpAt)}</span>}
@@ -278,7 +324,7 @@ export function GamesMaster() {
           </section> : <section className="card main" aria-label="Venue map">
             <div className="spread wrap"><h2 style={{ fontSize: 18, fontWeight: 600 }}>Venue map</h2><span className="small muted">Live team positions and stops</span></div>
             <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height="min(65vh, 650px)" compactStops />
-            <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered stop</span><span>● Team colour matches leaderboard</span></div>
+            <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered stop</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
             {playing.length === 0 && <span className="small muted">Team positions appear as players make progress.</span>}
           </section>}
 
@@ -287,7 +333,7 @@ export function GamesMaster() {
               <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Leaderboard</h2><span className="small muted">{states.length} teams</span></div>
               {rows.length === 0 && <span className="small muted">No teams yet.</span>}
               {rows.map((s) => <div key={s.team.id} className="col" style={{ gap: 3, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                <div className="spread" style={{ gap: 8 }}><span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} /><b>{s.team.name}</b></span><b>{s.score} pts</b></div>
+                <div className="spread" style={{ gap: 8 }}><span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} piece={pieces.get(s.team.id)} name={s.team.name} onPick={() => setPieceFor(s.team.id)} /><b>{s.team.name}</b></span><b>{s.score} pts</b></div>
                 <span className="small muted">{!s.started ? 'Waiting' : s.finished ? 'Finished' : `${E.stopLabel(hunt, s.index)} · ${s.stop!.name} · ${Math.floor(E.minutesAtStop(s, now))} min`}</span>
                 {E.isFlagged(hunt, s, now) && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Needs attention</span>}
                 {s.helpAt && <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setMsgTo(s)}>Reply to help request</button>}
@@ -336,7 +382,7 @@ export function GamesMaster() {
             {mainView === 'teams' && <section className="card">
               <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2></div>
               <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={230} compactStops />
-              <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered stop</span><span>● Team colour matches leaderboard</span></div>
+              <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered stop</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
             </section>}
 
             <section className="card">
