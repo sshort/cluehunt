@@ -893,6 +893,16 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Passwords and cache codes on the clue screen (2026-12-04)
+
+Reported at the North Pole stop 3: "I know the word (bottle) but there's nowhere to enter it,
+only a QR code". A Live-staff stop is two steps (the staff member's password, then the
+answer), but the clue showed the riddle up front, and the only way in was the Scan tab. Now a
+**Live staff** or **Hidden cache** stop shows a **Password from the staff member** (or
+**Code from inside**) box on the clue itself; a cache keeps "Or scan its QR code". Once it's
+found, the answer box appears, and the stop's first-step instruction is no longer shown. In
+the North Pole hunt, the sommelier's riddle moved from the clue into the answer question.
+
 ### Starting the game by QR (2026-12-04)
 
 Reported: the in-game QR reader "cannot start the game". The join page's **Scan your starter

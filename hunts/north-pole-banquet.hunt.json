@@ -191,12 +191,12 @@
         "digit": 9,
         "estMin": 6,
         "findMe": "Whoever is pouring the drinks. Brief them: when a team raises a glass and asks for “a drop of Christmas cheer”, whisper the password CHEERS and hand over a riddle card",
-        "instruction": "Raise a glass to the sommelier and ask for “a drop of Christmas cheer”. Type the password they whisper.",
-        "clue": "The star has guided you to the toast. Find the keeper of the bubbles, raise your glass, and ask nicely for a drop of Christmas cheer. Their riddle card reads:\n“I have a neck but no head, I wear a cap, and I go pop at midnight. What am I?”",
+        "instruction": "Raise a glass to the sommelier and ask for “a drop of Christmas cheer”. Type the password they whisper below.",
+        "clue": "The star has guided you to the toast. Find the keeper of the bubbles, raise your glass, and ask nicely for a drop of Christmas cheer. They’ll whisper a password and hand you a riddle card.",
         "answer": {
           "value": "bottle|a bottle|champagne bottle|champagne|bottle of champagne|bottle of fizz",
           "match": "list",
-          "prompt": "What am I?"
+          "prompt": "The riddle card reads: “I have a neck but no head, I wear a cap, and I go pop at midnight.” What am I?"
         },
         "hints": [
           "Think about what the sommelier is holding.",

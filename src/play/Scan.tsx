@@ -13,7 +13,7 @@ import { Phone, PlayShell } from './PlayShell';
 
 type Me = NonNullable<ReturnType<typeof useMe>>;
 
-function describe(r: E.CodeResult): { ok: boolean; title: string; text: string } {
+export function describe(r: E.CodeResult): { ok: boolean; title: string; text: string } {
   switch (r.kind) {
     case 'solved':
       return { ok: true, title: `Found: ${r.stop.name}`, text: 'Stop solved. Your next clue is ready.' };
