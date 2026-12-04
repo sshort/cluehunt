@@ -12,6 +12,7 @@ import type { Challenge, MarbleDir, Stop } from '../shared/types';
 import { useGameLinks } from './GameRoutes';
 import { PlayShell } from './PlayShell';
 import { CarolChimes, CrackerSnap, FairyLights, SleighRoute, WrappingFold } from './XmasGames';
+import { RhythmKnock, ScratchCard } from './FirstWaveGames';
 
 /** /play/challenge: the current stop's challenge (after scanning in the Scan tab). */
 export function ChallengePage() {
@@ -91,6 +92,10 @@ export function ChallengeWidget({ challenge, seedKey, title, onDone, disabled }:
       return <CipherWheel c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'dial':
       return <SafeDial c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
+    case 'rhythm':
+      return <RhythmKnock c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
+    case 'scratch':
+      return <ScratchCard c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'cracker':
       return <CrackerSnap c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'lights':

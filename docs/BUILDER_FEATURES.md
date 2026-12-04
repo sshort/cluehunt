@@ -15,7 +15,7 @@ The Builder edits a **draft**. Players keep playing the last published version u
 | Game setup | Start blank, copy an existing game, or start from the Sedgeford sample |
 | Where a game lives | Keep it on one device, or on the hunt server so organisers share it |
 | Ways to find stops | QR codes, NFC tags, live staff, hidden caches and photo stops |
-| Link puzzles | Seven mini-games players solve before a stop opens |
+| Link puzzles | Nine core mini-games and five Christmas games players solve before a stop opens |
 | Stop puzzles | Optional answers, plus an optional cryptex finale with digits |
 | Help | Three tiered hints per stop with point costs |
 | Competition | Team scoring, leaderboard, hot-or-cold GPS meter, waves |
@@ -159,7 +159,7 @@ Choose any combination in **Builder → Features → How players find stops**.
 
 A stop's QR code or NFC tag can open straight to the clue, or to a puzzle players must solve first. Puzzles are generated from the stop's code, so every team gets the same puzzle for that stop, and the server checks the player's moves so the puzzle cannot be skipped.
 
-Seven mini-games are available:
+Nine core mini-games are available, plus five Christmas mini-games:
 
 | Mini-game | What players do | Settings |
 |---|---|---|
@@ -170,6 +170,8 @@ Seven mini-games are available:
 | **Marble run** | Tilt the phone or use arrows to roll a marble to the gold ring | 4–7 squares a side; five speeds; tilt controls on/off |
 | **Cipher wheel** | Turn a letter wheel, decode a word, then type it | Hidden word up to 24 letters; shift 1–25; show the key on/off |
 | **Safe dial** | Turn a safe dial and set each number | 2–5 numbers from 0–39; clicks on/off |
+| **Rhythm knock** | Listen and watch a knock pattern, then tap it back | 4–7 knocks |
+| **Scratch card** | Clear a frosted card and enter the hidden code | Generated four-digit code |
 
 For each one you can edit the **Title** and **Instructions shown to players**, and preview it with **Try it**.
 

@@ -141,7 +141,8 @@ src/shared/types.ts    Data model from the handoff (Hunt, Stop, Team, Event, Set
 src/shared/engine.ts   Pure game logic: derive team state from events; validate codes,
                        answers, hints, finale; scoring; leaderboard; dry-run report
 src/shared/challenges.ts  Link challenges: hold button, switch puzzle, jigsaw, sequence game,
-                       marble run, cipher wheel, safe dial; generated from the stop code,
+                       marble run, cipher wheel, safe dial, rhythm knock, scratch card;
+                       generated from the stop code,
                        verified by replaying the player's moves
 src/shared/xmas.ts     The Christmas set: Cracker Snap, Fairy Light Untangler, Sleigh Route,
                        Carol Chimes, Wrapping Paper Fold (screens in src/play/XmasGames.tsx)

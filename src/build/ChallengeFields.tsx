@@ -9,7 +9,7 @@ import * as X from '../shared/xmas';
 type Edit = (fn: (c: Challenge) => void) => void;
 
 /** Kinds whose settings live here rather than inline in the editor. */
-export const KIND_FIELDS: ChallengeKind[] = ['cipher', 'dial', 'cracker', 'lights', 'sleigh', 'chimes', 'wrapping'];
+export const KIND_FIELDS: ChallengeKind[] = ['cipher', 'dial', 'rhythm', 'scratch', 'cracker', 'lights', 'sleigh', 'chimes', 'wrapping'];
 
 export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: string; edit: Edit }) {
   switch (c.kind) {
@@ -17,6 +17,10 @@ export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: 
       return <CipherFields c={c} seedKey={seedKey} edit={edit} />;
     case 'dial':
       return <DialFields c={c} seedKey={seedKey} edit={edit} />;
+    case 'rhythm':
+      return <Field label="Knocks (4–7)"><input className="fld sm" type="number" min={4} max={7} value={C.rhythmBeats(c)} onChange={(e) => edit((x) => { x.beats = int(e.target.value, 4, 7); })} /></Field>;
+    case 'scratch':
+      return <span className="small">Players clear {C.SCRATCH_REQUIRED} patches to reveal the four-digit code.</span>;
     case 'cracker':
     case 'lights':
     case 'sleigh':
@@ -35,13 +39,13 @@ function XmasFields({ c, seedKey, edit }: { c: Challenge; seedKey: string; edit:
     case 'cracker':
       return (
         <>
-          <Field label="Pulls in a row (2–5)"><input className="fld sm" type="number" min={2} max={5} value={X.crackerPulls(c)} onChange={(e) => edit((x) => { x.pulls = int(e.target.value, 2, 5); })} /></Field>
+          <Field label="Successful pulls (2–5)"><input className="fld sm" type="number" min={2} max={5} value={X.crackerPulls(c)} onChange={(e) => edit((x) => { x.pulls = int(e.target.value, 2, 5); })} /></Field>
           <Field label="Needle speed">
             <select className="fld sm" value={X.crackerSpeed(c)} onChange={(e) => edit((x) => { x.speed = e.target.value as CrackerSpeed; })}>
               {X.CRACKER_SPEEDS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
           </Field>
-          <span className="small" style={{ lineHeight: 1.45 }}>The gold band narrows with each pull; a miss starts the pulls again.</span>
+          <span className="small" style={{ lineHeight: 1.45 }}>The gold band narrows slightly with each pull; a miss retries the current pull.</span>
         </>
       );
     case 'lights':
