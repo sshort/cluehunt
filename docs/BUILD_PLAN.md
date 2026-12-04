@@ -893,6 +893,16 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### The answer under the solved puzzle (2026-12-04)
+
+Reported: "by the time you complete the mini-game the word has disappeared too quickly". Several
+puzzles end by showing the answer's material (the fairy-lights tag, the wrapped parcel's tag).
+The page then jumped to the clue after 1.4 s, and `/play/challenge` also redirected as soon as
+the challenge counted as done. Now, when the stop still needs an answer, the solved puzzle stays
+on screen and the answer box appears under it, both on `/play/challenge` and on a stop's link
+page. The page holds the stop it opened with, so solving doesn't redirect it away. A Lockbox still
+goes on to the finale, and a stop with no answer still goes back to the clue.
+
 ### Passwords and cache codes on the clue screen (2026-12-04)
 
 Reported at the North Pole stop 3: "I know the word (bottle) but there's nowhere to enter it,
