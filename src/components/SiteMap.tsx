@@ -12,6 +12,7 @@ export interface MapDot {
   y: number;
   color: string;
   label: string;
+  flagged?: boolean;
 }
 
 export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, height = 240 }: { plan?: string; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; height?: number | string }) {
@@ -46,9 +47,13 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, heig
       })}
       {dots.map((d, i) => {
         const nearby = dots.slice(0, i).filter((other) => other.x === d.x && other.y === d.y).length;
-        return <circle key={d.key} cx={d.x + 3.2 + (nearby % 3) * 1.6} cy={d.y - 2 + Math.floor(nearby / 3) * 1.6} r="1.2" fill={d.color} stroke="#fff" strokeWidth=".45">
-          <title>{d.label}</title>
-        </circle>;
+        const x = d.x + 3.2 + (nearby % 3) * 1.6;
+        const y = d.y - 2 + Math.floor(nearby / 3) * 1.6;
+        return <g key={d.key}>
+          <title>{d.label}{d.flagged ? ' · needs attention' : ''}</title>
+          {d.flagged && <circle cx={x} cy={y} r="2.3" fill="none" stroke="#C2553F" strokeWidth=".8" />}
+          <circle cx={x} cy={y} r="1.35" fill={d.color} stroke="#fff" strokeWidth=".45" />
+        </g>;
       })}
     </svg>
   );
