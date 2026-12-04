@@ -28,6 +28,7 @@
 //   PUT  /api/organiser/games/:slug/stops/:stopId/gps {gps}
 //   PUT  /api/organiser/games/:slug/teams {teams}
 //   POST /api/organiser/games/:slug/events {events}
+//   POST /api/organiser/games/:slug/players/:playerId/remove   a duplicate player out (and their empty solo team)
 //   POST /api/organiser/games/:slug/clear-test
 //   POST /api/organiser/games/:slug/reset-live   owner: remove every live team, player and event
 //   POST /api/organiser/games/:slug/copy-as-demo {slug}  owner: copy it, progress and all, as a demo game
@@ -474,6 +475,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const changed = await db.query('update players set token_hash = null where game_id = $1 and id = $2 returning id', [game.id, c.req.param('playerId')]);
     if (!changed.rows.length) throw new G.ApiError(404, 'No such player.');
     return c.json({ ok: true });
+  });
+
+  app.post('/organiser/games/:slug/players/:playerId/remove', async (c) => {
+    return c.json(await db.tx(async (q) => P.removePlayer(q, (await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN)).id, c.req.param('playerId'))));
   });
 
   app.post('/organiser/games/:slug/copy-as-demo', async (c) => {

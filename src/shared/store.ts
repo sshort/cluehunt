@@ -366,7 +366,14 @@ async function pull(id: string) {
   if (!token) return;
   let after = syncState(id).cursor;
   for (let page = 0; page < 20; page++) {
-    const r = await api.events(meta.slug, after, token);
+    let r: PlaySync;
+    try {
+      r = await api.events(meta.slug, after, token);
+    } catch (err) {
+      // The Games Master removed this player (or their token was revoked): back to joining.
+      if (err instanceof ApiFailure && err.status === 403 && id === tab.openId && getMe()?.token === token) forgetPlayerHere();
+      throw err;
+    }
     if (id !== tab.openId) return;
     if (r.version > (db.versions[db.versions.length - 1]?.version ?? 0)) await refreshHunt(id, meta.slug);
     merge(r);
@@ -393,11 +400,16 @@ function merge(r: PlaySync) {
   const changedEvents = r.events.filter((e) => JSON.stringify(e) !== JSON.stringify(current.get(e.id)));
   const teamsChanged = r.teams.some((t) => JSON.stringify(t) !== JSON.stringify(db.teams.find((x) => x.id === t.id)));
   const playersChanged = r.players.some((p) => JSON.stringify(p) !== JSON.stringify(db.players.find((x) => x.id === p.id)));
-  if (!changedEvents.length && !teamsChanged && !playersChanged) return;
+  // The server lists every team and player each time, so one missing was removed (a duplicate join).
+  const removed = db.teams.length !== r.teams.length || db.players.length !== r.players.length;
+  if (!changedEvents.length && !teamsChanged && !playersChanged && !removed) return;
   update((d) => {
-    const upsert = <T extends { id: string }>(mine: T[], theirs: T[]) => [...mine.filter((x) => !theirs.some((y) => y.id === x.id)), ...theirs];
-    d.teams = upsert(d.teams, r.teams);
-    d.players = upsert(d.players, r.players);
+    d.teams = r.teams;
+    d.players = r.players;
+    if (removed) {
+      const teams = new Set(r.teams.map((t) => t.id));
+      d.events = d.events.filter((e) => !e.teamId || teams.has(e.teamId));
+    }
     if (changedEvents.length) {
       const replacements = new Map(changedEvents.map((e) => [e.id, e]));
       d.events = [...d.events.filter((e) => !replacements.has(e.id)), ...changedEvents].sort((a, b) => a.t - b.t);
@@ -689,15 +701,20 @@ export async function leave(): Promise<string | null> {
   const blocked = await sendBeforeSwitching();
   if (blocked) return blocked;
   const token = getMe()?.token;
+  if (openGame().server && token) void api.leave(openGame().slug, token).catch((err) => console.warn('Could not revoke player token', err));
+  forgetPlayerHere();
+  return null;
+}
+
+/** This phone no longer plays the open server game: keep only its public preview. */
+function forgetPlayerHere() {
   if (openGame().server) {
-    if (token) void api.leave(openGame().slug, token).catch((err) => console.warn('Could not revoke player token', err));
     const preview = { ...db.draft, starterKey: '', stops: [] };
     db = { ...db, draft: preview, versions: [{ version: db.versions.at(-1)?.version ?? 1, publishedAt: Date.now(), hunt: preview }], teams: [], players: [], events: [] };
     writeJson(gameKey(tab.openId), db);
     writeJson(syncKey(tab.openId), { cursor: 0, outbox: [] } satisfies SyncState);
   }
   setMe(null);
-  return null;
 }
 
 export function useMe() {
@@ -708,7 +725,8 @@ export function useMe() {
   return player && team ? { player, team } : null;
 }
 
-export type JoinResult = { ok: true } | { ok: false; error: string };
+/** sameName: someone with this name already plays solo (probably this person on another phone or browser). */
+export type JoinResult = { ok: true } | { ok: false; error: string; sameName?: boolean };
 
 /** Join the open game: through the server for a server game, else on this device. */
 export type JoinMode = 'solo' | 'team' | 'rejoin';
@@ -723,7 +741,7 @@ export function isSoloCode(code: string): boolean {
  * a solo player's own code) from a new phone or browser: no starter key, and a
  * solo player gets their own player back.
  */
-export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: string; starterKey?: string }): Promise<JoinResult> {
+export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: string; starterKey?: string; newPlayer?: boolean }): Promise<JoinResult> {
   const blocked = await sendBeforeSwitching();
   if (blocked) return { ok: false, error: blocked };
   if (!openGame().server) return joinLocal(opts);
@@ -741,7 +759,7 @@ export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: 
   const id = tab.openId;
   const slug = openGame().slug;
   try {
-    const r = await api.join(slug, { name: opts.name.trim(), mode: opts.mode, teamCode: opts.teamCode, starterKey: opts.starterKey });
+    const r = await api.join(slug, { name: opts.name.trim(), mode: opts.mode, teamCode: opts.teamCode, starterKey: opts.starterKey, ...(opts.newPlayer ? { newPlayer: true } : {}) });
     if (tab.openId !== id) return { ok: false, error: 'You switched hunts while joining. Try again.' };
     setMe({ playerId: r.player.id, teamId: r.team.id, token: r.token });
     const snap = await api.snapshot(slug, r.token);
@@ -754,6 +772,7 @@ export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: 
     return { ok: true };
   } catch (err) {
     if (err instanceof ApiFailure && err.status === 0) return { ok: false, error: 'No signal right now. Join where you have signal or the venue Wi-Fi; after that the hunt works in dead spots too.' };
+    if (err instanceof ApiFailure && err.status === 409 && opts.mode === 'solo') return { ok: false, error: err.message, sameName: true };
     return { ok: false, error: err instanceof Error ? err.message : 'Couldn’t join. Try again.' };
   }
 }
@@ -934,6 +953,33 @@ export const gm = {
       d.teams = d.teams.filter((t) => !live.has(t.id));
       d.players = d.players.filter((p) => !live.has(p.teamId));
       d.events = d.events.filter((e) => e.session !== 'live');
+    });
+    if (meta.cloud) await syncCloud(meta.id);
+    return null;
+  },
+
+  /**
+   * Take a player out (a duplicate join): their phone is signed out, and a solo
+   * team left with nobody goes too, with its progress. Returns an error to show.
+   */
+  async removePlayer(playerId: string): Promise<string | null> {
+    const meta = openGame();
+    if (meta.cloud) {
+      try {
+        await api.removePlayer(meta.slug, playerId);
+      } catch (err) {
+        return err instanceof Error ? err.message : 'Couldn’t remove that player.';
+      }
+    }
+    update((d) => {
+      const p = d.players.find((x) => x.id === playerId);
+      if (!p) return;
+      d.players = d.players.filter((x) => x.id !== playerId);
+      const team = d.teams.find((t) => t.id === p.teamId);
+      if (team && isSoloCode(team.code) && !d.players.some((x) => x.teamId === team.id)) {
+        d.teams = d.teams.filter((t) => t.id !== team.id);
+        d.events = d.events.filter((e) => e.teamId !== team.id);
+      }
     });
     if (meta.cloud) await syncCloud(meta.id);
     return null;
@@ -1416,7 +1462,8 @@ async function pullCloud(id: string, slug: string) {
       const pendingEvents = new Set(p.events ?? []);
       const testIds = new Set(r.testEventIds);
       const fresh = r.events.filter((e) => !have.has(e.id));
-      const kept = d.events.filter((e) => (e.session !== 'test' || testIds.has(e.id) || pendingEvents.has(e.id)) && !(liveReset && e.session === 'live' && !fresh.some((f) => f.id === e.id)));
+      const teamIds = new Set(d.teams.map((t) => t.id)); // a team removed on the server takes its events with it
+      const kept = d.events.filter((e) => (e.session !== 'test' || testIds.has(e.id) || pendingEvents.has(e.id)) && !(liveReset && e.session === 'live' && !fresh.some((f) => f.id === e.id)) && (!e.teamId || teamIds.has(e.teamId)));
       if (liveReset) droppedLive = new Set(d.events.filter((e) => e.session === 'live' && !fresh.some((f) => f.id === e.id)).map((e) => e.id));
       d.events = [...kept, ...fresh];
       if (fresh.length) d.events.sort((a, b) => a.t - b.t);

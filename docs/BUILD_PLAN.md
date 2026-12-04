@@ -99,8 +99,18 @@ working order.
   (from the API image) and **New game → An example hunt** starts a game from one.
 - [x] Opening a server game twice at once (a page effect running twice) no longer leaves a
   stray `<slug>-2` device copy that synced against a game that doesn't exist.
-- [ ] Venue map: add locations as pin drops on the site plan (from `cluehunt_todo.txt`; to be
-  specified).
+- [x] Duplicate players (2026-12-04; two "Steve"s from one phone in the live Sedgeford hunt).
+  Every **Play solo** makes a new player and SOLO team, and a phone only remembers its player in
+  that browser's storage, so Safari vs the home-screen app, a private tab or cleared data made a
+  second one. Now: a solo join with a name already playing solo is asked **"Are you the Steve
+  already playing?"**. **Yes** carries on with the SOLO code; **No, I'm a different Steve**
+  joins anyway (`newPlayer`). The Games Master's leaderboard marks such teams **Possible
+  duplicate**, and **Players → Remove** takes one out
+  (`POST …/players/:playerId/remove`). The phone goes back to the join screen on its next sync;
+  an emptied solo team goes with its events; a real team keeps its progress. Phones and
+  organiser devices drop removed teams and their events when they sync.
+- ~~Venue map: add locations as pin drops on the site plan~~ — dropped (2026-12-04): the Builder's
+  Venue map pins are enough.
 
 **Games Master**
 - [x] Server games only (2026-12-04). `/gm` and `/build` start from **Your games** on the hunt
@@ -871,6 +881,10 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   six-digit code. Hosts choose the code length and required coverage (20–40 patches).
   Players can request another card. The server regenerates its code and checks coverage.
   Each patch is also keyboard accessible.
+- **Cryptex mini-game.** A 3–8 letter lock with individually turnable rings. Hosts can set
+  the code or use one generated from the stop code. This is separate from the digit-based
+  Lockbox finale. A **Mini-game** stop type opens any mini-game from the clue; a valid proof
+  records the stop as found and solved, then advances to its optional answer or next clue.
 
 ### Christmas set (2026-12-04): five seasonal mini-games built
 

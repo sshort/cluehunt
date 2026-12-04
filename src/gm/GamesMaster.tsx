@@ -9,9 +9,10 @@ import { JoinQrDialog } from '../components/JoinQr';
 import { SiteMap, type MapDot } from '../components/SiteMap';
 import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
+import { PlayersDialog } from './PlayersDialog';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
-import { allTeamStates, AUDIT_KINDS, eventText, gm, useDB, useNow, useOpenGame } from '../shared/store';
+import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, useDB, useNow, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
 import { teamColors } from './teamColors';
 
@@ -27,6 +28,13 @@ export function GamesMaster() {
   const { hunt, session, states } = allTeamStates(db, 'live');
   const [text, setText] = useState('');
   const [msgTo, setMsgTo] = useState<E.TeamState | null>(null);
+  const [playersOf, setPlayersOf] = useState<string | null>(null); // team id
+  // Names playing solo more than once: most likely one person on two phones or browsers.
+  const soloNames = new Map<string, number>();
+  for (const p of db.players) {
+    const t = db.teams.find((x) => x.id === p.teamId);
+    if (t && t.session === 'live' && isSoloCode(t.code)) soloNames.set(p.name.trim().toLowerCase(), (soloNames.get(p.name.trim().toLowerCase()) ?? 0) + 1);
+  }
   const [joinQr, setJoinQr] = useState(false);
   const [schedMin, setSchedMin] = useState(10);
   const [sent, setSent] = useState('');
@@ -105,6 +113,15 @@ export function GamesMaster() {
   return (
     <div className="desk">
       {joinQr && <JoinQrDialog slug={game.slug} title={db.draft.title} onClose={() => setJoinQr(false)} />}
+      {playersOf && db.teams.some((t) => t.id === playersOf) && (
+        <PlayersDialog
+          key={playersOf}
+          team={db.teams.find((t) => t.id === playersOf)!}
+          players={db.players.filter((p) => p.teamId === playersOf)}
+          events={db.events}
+          onClose={() => setPlayersOf(null)}
+        />
+      )}
       {msgTo && (
         <MessageDialog
           key={msgTo.team.id}
@@ -205,6 +222,7 @@ export function GamesMaster() {
                           <div className="col" style={{ gap: 2 }}>
                             <span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} /><b style={{ fontWeight: 600 }}>{s.team.name}</b></span>
                             <span className="small muted" title={players.map((p) => p.name).join(', ')} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{players.length ? players.map((p) => p.name).join(', ') : 'No players yet'} · wave {s.team.wave}</span>
+                            {isSoloCode(s.team.code) && players.some((p) => (soloNames.get(p.name.trim().toLowerCase()) ?? 0) > 1) && <span className="small" style={{ color: 'var(--brass-text)', fontWeight: 600 }} title="Another solo player has the same name: maybe one person on two phones or browsers. Players → Remove takes out the spare.">Possible duplicate</span>}
                             {s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Asked for help {E.fmtClock(s.helpAt)}</span>}
                             {flag && !s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Needs attention</span>}
                           </div>
@@ -220,6 +238,7 @@ export function GamesMaster() {
                             <button className="mini" disabled={!s.started || s.finished} onClick={() => { const r = prompt(`Unlock ${s.stop?.name} for ${s.team.name}? Reason for the log:`, ''); if (r !== null) gm.unlock(s.team, r); }}>Unlock stop</button>
                             {f.hints && <button className="mini" disabled={!s.started || s.finished || s.hintsShown >= 3} onClick={() => gm.grantHint(s.team)}>Grant hint</button>}
                             <button className="mini" onClick={() => setMsgTo(s)}>Message</button>
+                            <button className="mini" onClick={() => setPlayersOf(s.team.id)}>Players</button>
                             {f.hotCold && !hc.available && hc.reason === 'locked' && <button className="mini" onClick={() => gm.unlockHotCold(s.team)} title={`Unlocks by itself in ${E.fmtDuration(hc.unlocksInMs ?? 0)}`}>Hot/cold now</button>}
                           </div>
                         </td>
