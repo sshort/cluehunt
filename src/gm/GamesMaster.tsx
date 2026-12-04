@@ -3,7 +3,7 @@ import { api } from '../shared/api';
 import { cleanSlugInput, gmPath } from '../shared/slug';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { GmNav } from './GmShell';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
 import { SiteMap, type MapDot } from '../components/SiteMap';
@@ -31,10 +31,20 @@ export function GamesMaster() {
   const [schedMin, setSchedMin] = useState(10);
   const [sent, setSent] = useState('');
   const [mainView, setMainView] = useState<'teams' | 'map'>(() => localStorage.getItem('cluehunt.gm.mainView') === 'map' ? 'map' : 'teams');
+  const [autoSwitch, setAutoSwitch] = useState(() => localStorage.getItem('cluehunt.gm.autoSwitch') === 'on');
+  const [switchEvery, setSwitchEvery] = useState(() => {
+    const saved = Number(localStorage.getItem('cluehunt.gm.switchEvery'));
+    return [15, 30, 60].includes(saved) ? saved : 30;
+  });
   const showView = (view: 'teams' | 'map') => {
     setMainView(view);
     localStorage.setItem('cluehunt.gm.mainView', view);
   };
+  useEffect(() => {
+    if (!autoSwitch) return;
+    const timer = window.setTimeout(() => showView(mainView === 'teams' ? 'map' : 'teams'), switchEvery * 1000);
+    return () => window.clearTimeout(timer);
+  }, [autoSwitch, switchEvery, mainView]);
 
   // Wave 1 can always start, even before anyone has joined: solo players who join later go into
   // the latest started wave and begin at once; teams start when their own wave does.
@@ -158,6 +168,21 @@ export function GamesMaster() {
           <span className="small muted">Main view</span>
           <button type="button" aria-pressed={mainView === 'teams'} className={mainView === 'teams' ? 'primary-sm' : 'mini'} onClick={() => showView('teams')}>Leaderboard</button>
           <button type="button" aria-pressed={mainView === 'map'} className={mainView === 'map' ? 'primary-sm' : 'mini'} onClick={() => showView('map')}>Venue map</button>
+          <span className="gm-view-divider" aria-hidden="true" />
+          <button type="button" aria-pressed={autoSwitch} className={autoSwitch ? 'primary-sm' : 'mini'} onClick={() => {
+            const next = !autoSwitch;
+            setAutoSwitch(next);
+            localStorage.setItem('cluehunt.gm.autoSwitch', next ? 'on' : 'off');
+          }}>{autoSwitch ? 'Pause auto-switch' : 'Start auto-switch'}</button>
+          <label className="row small muted" style={{ gap: 6 }}>Every
+            <select className="fld sm" aria-label="Auto-switch interval" value={switchEvery} onChange={(event) => {
+              const seconds = Number(event.target.value);
+              setSwitchEvery(seconds);
+              localStorage.setItem('cluehunt.gm.switchEvery', String(seconds));
+            }} style={{ width: 72 }}>
+              <option value={15}>15s</option><option value={30}>30s</option><option value={60}>60s</option>
+            </select>
+          </label>
         </div>
 
         <div className="split">
