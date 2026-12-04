@@ -80,7 +80,11 @@ working order.
   continuous focus; jsQR reads the middle of the frame at full resolution, then the whole frame
   at up to 1280 px; the native detector is used only where it lists QR support (some Androids
   have the API without the model). Checked with a fake camera feed in Chromium: a code 123 px
-  across a 720p frame went from never found to found in ~150 ms. Still to check on a real iPhone.
+  across a 720p frame went from never found to found in ~150 ms. Confirmed working on an iPhone.
+- [x] Camera permission once (2026-12-04). The join page asks for the camera up front (with the
+  iPhone tip: **aA → Website Settings → Camera → Allow**); scanners start by themselves once
+  it's allowed; one shared camera stays open a minute after the last scanner closes, so moving
+  between screens doesn't open it again. Closed at once when the page is hidden or left.
 - [x] Three apps with separate jobs (2026-12-04). The **Builder** writes the hunt (owners and
   editors only). The **Games Master** has its own tabs: Console, Setup (setup plan, setup walk,
   kit), Rehearsal, Test mode, Pack up (collect items route by route, clear live teams), Switch
