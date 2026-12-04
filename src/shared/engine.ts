@@ -508,7 +508,7 @@ export function submitCode(hunt: Hunt, st: TeamState, session: SessionState, raw
   const isFinale = idx === finaleIndex(hunt);
   const foundEv: NewEvent[] = st.found ? [] : [{ ...base, kind: 'found', data: { code } }];
   if (stop.type === 'Mini-game') {
-    if (!stop.challenge) return { kind: 'blocked', reason: 'This mini-game stop has no game set up yet.', events: [] };
+    if (!stop.challenge) return { kind: 'blocked', reason: 'This mini-game checkpoint has no game set up yet.', events: [] };
     if (!st.challengeDone) return { kind: 'challenge', stop, events: foundEv };
   }
   if (!st.challengeDone) return { kind: 'challenge', stop, events: foundEv };
@@ -570,7 +570,7 @@ export function revealHint(hunt: Hunt, st: TeamState, session: SessionState, pla
   const blocked = blockReason(st, session) ?? phaseBlock(hunt, st.stop, now)?.message;
   if (blocked) return { ok: false, reason: blocked, events: [] };
   if (!featuresOf(hunt).hints) return { ok: false, reason: 'This hunt has no hints.', events: [] };
-  if (st.hintsShown >= 3) return { ok: false, reason: 'No hints left for this stop.', events: [] };
+  if (st.hintsShown >= 3) return { ok: false, reason: 'No hints left for this checkpoint.', events: [] };
   return { ok: true, events: [{ kind: 'hint', teamId: st.team.id, playerId, stopId: st.stop!.id, data: { tier: st.hintsShown + 1 } }] };
 }
 
@@ -578,7 +578,7 @@ export function tryFinale(hunt: Hunt, st: TeamState, session: SessionState, comb
   const blocked = blockReason(st, session) ?? phaseBlock(hunt, st.stop, now)?.message;
   if (blocked) return { ok: false, reason: blocked, events: [] };
   const fin = hunt.stops[finaleIndex(hunt)];
-  if (st.index !== finaleIndex(hunt)) return { ok: false, reason: 'Finish the other stops first.', events: [] };
+  if (st.index !== finaleIndex(hunt)) return { ok: false, reason: 'Finish the other checkpoints first.', events: [] };
   if (!st.challengeDone) return { ok: false, reason: 'Scan the cryptex tag and solve its challenge first.', events: [] };
   const base = { teamId: st.team.id, playerId, stopId: fin.id };
   if (hunt.seal ? sealedComboMatches(hunt, combo) : combo === combination(hunt)) return { ok: true, events: [{ ...base, kind: 'finale_open', data: { combo } }] };
@@ -609,17 +609,17 @@ export function stopReport(hunt: Hunt, states: TeamState[]): StopReport[] {
   });
 }
 
-/** Fill a Games Master message's placeholders: {team} and {stop} (the team's current stop). */
+/** A placeholder's key: {checkpoint} is the newer name for {stop}, and both work. */
+const placeholderKey = (k: string) => (k.toLowerCase() === 'team' ? 'team' : 'stop');
+
+/** Fill a Games Master message's placeholders: {team} and {checkpoint} or {stop} (the team's current checkpoint). */
 export function fillMessage(text: string, ctx: { team?: string; stop?: string }): string {
-  return text.replace(/\{(team|stop)\}/gi, (m, k: string) => {
-    const v = ctx[k.toLowerCase() as 'team' | 'stop'];
-    return v ?? m;
-  });
+  return text.replace(/\{(team|stop|checkpoint)\}/gi, (m, k: string) => ctx[placeholderKey(k)] ?? m);
 }
 
 /** Placeholders a message uses that this context can't fill (e.g. {stop} in an announcement). */
 export function unfilledPlaceholders(text: string, ctx: { team?: string; stop?: string }): string[] {
-  return [...new Set([...text.matchAll(/\{(team|stop)\}/gi)].map((m) => m[1].toLowerCase()))].filter((k) => !ctx[k as 'team' | 'stop']);
+  return [...new Set([...text.matchAll(/\{(team|stop|checkpoint)\}/gi)].map((m) => m[1].toLowerCase()))].filter((k) => !ctx[placeholderKey(k)]);
 }
 
 export function fmtClock(t: number): string {

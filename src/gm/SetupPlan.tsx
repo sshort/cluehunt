@@ -83,7 +83,7 @@ export function SetupPlan() {
         </div>
         {gpsMissing.length > 0 && (
           <div className="card stat attn" role="alert" style={{ gap: 6 }}>
-            <span>Important: every hot-or-cold stop needs a GPS location</span>
+            <span>Important: every hot-or-cold checkpoint needs a GPS location</span>
             <span style={{ fontSize: 14, color: 'var(--body)', lineHeight: 1.45 }}>
               These weren’t set on the route walk, so the meter has no real target yet:{' '}
               {gpsMissing.map((i, k) => (
@@ -106,7 +106,7 @@ export function SetupPlan() {
         )}
         {moved.length > 0 && (
           <div className="note spread wrap" role="status">
-            <span>{moved.length} stop location{moved.length > 1 ? 's have' : ' has'} changed since the last publish ({moved.map((s) => s.name).join(', ')}). Hot or cold uses {moved.length > 1 ? 'them' : 'it'} once the hunt is published again in the Builder.</span>
+            <span>{moved.length} checkpoint location{moved.length > 1 ? 's have' : ' has'} changed since the last publish ({moved.map((s) => s.name).join(', ')}). Hot or cold uses {moved.length > 1 ? 'them' : 'it'} once the hunt is published again in the Builder.</span>
           </div>
         )}
         <div className="stats">
@@ -125,7 +125,7 @@ export function SetupPlan() {
             </div>
             <div className="scroll-x">
               <table>
-                <thead><tr><th>Item</th><th>Stop</th><th>Exact spot</th><th>Link · QR · NFC</th><th>GPS</th><th>Route</th><th>Status</th></tr></thead>
+                <thead><tr><th>Item</th><th>Checkpoint</th><th>Exact spot</th><th>Link · QR · NFC</th><th>GPS</th><th>Route</th><th>Status</th></tr></thead>
                 <tbody>
                   {db.setup.map((r) => {
                     const [bg, fg] = STATUS_LOOK[r.status];

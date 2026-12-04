@@ -275,11 +275,11 @@ export function GamesMaster() {
           {mainView === 'teams' ? <section className="card flush main">
             <div className="spread wrap" style={{ padding: '16px 16px 8px' }}>
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Leaderboard</h2>
-              <span className="small muted">Sorted by time at current stop</span>
+              <span className="small muted">Sorted by time at current checkpoint</span>
             </div>
             <div className="scroll-x">
               <table>
-                <thead><tr><th>Team</th><th>Stop</th><th>Digits</th><th>At stop</th><th>Hints</th><th>Pings</th><th>Score</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Team</th><th>Checkpoint</th><th>Digits</th><th>At checkpoint</th><th>Hints</th><th>Pings</th><th>Score</th><th>Actions</th></tr></thead>
                 <tbody>
                   {rows.map((s) => {
                     const flag = E.isFlagged(hunt, s, now);
@@ -304,7 +304,7 @@ export function GamesMaster() {
                         <td style={{ fontWeight: 600 }}>{s.score}</td>
                         <td>
                           <div className="row" style={{ gap: 6 }}>
-                            <button className="mini" disabled={!s.started || s.finished} onClick={() => { const r = prompt(`Unlock ${s.stop?.name} for ${s.team.name}? Reason for the log:`, ''); if (r !== null) gm.unlock(s.team, r); }}>Unlock stop</button>
+                            <button className="mini" title={`Unlock ${s.stop?.name ?? 'this checkpoint'} for ${s.team.name}`} aria-label={`Unlock checkpoint for ${s.team.name}`} disabled={!s.started || s.finished} onClick={() => { const r = prompt(`Unlock ${s.stop?.name} for ${s.team.name}? Reason for the log:`, ''); if (r !== null) gm.unlock(s.team, r); }}>Unlock</button>
                             {f.hints && <button className="mini" disabled={!s.started || s.finished || s.hintsShown >= 3} onClick={() => gm.grantHint(s.team)}>Grant hint</button>}
                             <button className="mini" onClick={() => setMsgTo(s)}>Message</button>
                             <button className="mini" onClick={() => setPlayersOf(s.team.id)}>Players</button>
@@ -319,12 +319,12 @@ export function GamesMaster() {
             </div>
             {states.length === 0 && <div style={{ padding: '12px 16px' }} className="muted">No teams yet. Players appear here the moment they join (Join QR above).</div>}
             <div style={{ padding: '12px 16px' }} className="small muted">
-              Flagged after {hunt.scoring.flagAfterMin} minutes at one stop, or when a team asks for help. Every override is logged.
+              Flagged after {hunt.scoring.flagAfterMin} minutes at one checkpoint, or when a team asks for help. Every override is logged.
             </div>
           </section> : <section className="card main" aria-label="Venue map">
-            <div className="spread wrap"><h2 style={{ fontSize: 18, fontWeight: 600 }}>Venue map</h2><span className="small muted">Live team positions and stops</span></div>
+            <div className="spread wrap"><h2 style={{ fontSize: 18, fontWeight: 600 }}>Venue map</h2><span className="small muted">Live team positions and checkpoints</span></div>
             <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height="min(65vh, 650px)" compactStops />
-            <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered stop</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
+            <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered checkpoint</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
             {playing.length === 0 && <span className="small muted">Team positions appear as players make progress.</span>}
           </section>}
 
@@ -382,7 +382,7 @@ export function GamesMaster() {
             {mainView === 'teams' && <section className="card">
               <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2></div>
               <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={230} compactStops />
-              <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered stop</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
+              <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered checkpoint</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
             </section>}
 
             <section className="card">
@@ -458,7 +458,7 @@ function DigitsPanel({ hunt, rows, colorFor }: { hunt: Hunt; rows: E.TeamState[]
             return (
               <div key={r.team.id} className="spread" style={{ gap: 8, borderTop: '1px solid var(--border)', paddingTop: 6 }}>
                 <span className="row small" style={{ gap: 7 }}><TeamDot color={colorFor(r.team.id)} />{r.team.name}</span>
-                <span title="In stop order; a dot is a digit not found yet" style={{ fontFamily: 'var(--display)', fontWeight: 600, letterSpacing: '.2em', color: 'var(--brass-text)' }}>
+                <span title="In checkpoint order; a dot is a digit not found yet" style={{ fontFamily: 'var(--display)', fontWeight: 600, letterSpacing: '.2em', color: 'var(--brass-text)' }}>
                   {digitStops.map((st) => got.get(st.id) ?? '·').join(' ')}
                 </span>
               </div>
@@ -473,5 +473,5 @@ function DigitsPanel({ hunt, rows, colorFor }: { hunt: Hunt; rows: E.TeamState[]
 /** The Games Master's countdown warnings, sent as announcements. */
 const WARNING_TEXT: Record<number, string> = {
   15: '15 minutes left! Keep going, and keep an eye on the clock.',
-  5: '5 minutes left! Finish this stop and get ready to head back.',
+  5: '5 minutes left! Finish this checkpoint and get ready to head back.',
 };

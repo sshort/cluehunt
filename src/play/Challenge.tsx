@@ -77,7 +77,7 @@ export function StopChallenge({ stop }: { stop: Stop }) {
         setTimeout(() => nav(L.play('clue')), 1400);
       }
     } else {
-      setMsg({ ok: false, text: ('reason' in r && r.reason) || 'Scan this stop’s code first.' });
+      setMsg({ ok: false, text: ('reason' in r && r.reason) || 'Scan this checkpoint’s code first.' });
       setAttempt((a) => a + 1);
     }
   };

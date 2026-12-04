@@ -11,7 +11,7 @@ const when = (t: number) => new Date(t).toLocaleString(undefined, { weekday: 'sh
 export function resultsCsv(r: RunResults): string {
   const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   const rows = r.teams.map((t, i) => [i + 1, t.name, t.players.join('; '), t.score, `${t.solved} of ${r.stops}`, t.finished ? 'yes' : 'no', t.finishedAt ? E.fmtClock(t.finishedAt) : '', t.hintsUsed]);
-  return [['Place', 'Team', 'Players', 'Score', 'Stops solved', 'Finished', 'Finished at', 'Hints'], ...rows].map((row) => row.map(cell).join(',')).join('\n') + '\n';
+  return [['Place', 'Team', 'Players', 'Score', 'Checkpoints solved', 'Finished', 'Finished at', 'Hints'], ...rows].map((row) => row.map(cell).join(',')).join('\n') + '\n';
 }
 
 export function PastRuns({ slug, refresh }: { slug: string; refresh: number }) {
@@ -40,7 +40,7 @@ export function PastRuns({ slug, refresh }: { slug: string; refresh: number }) {
             {open === run && (
               <>
                 <table className="small">
-                  <thead><tr><th>#</th><th>Team</th><th>Stops</th><th>Score</th></tr></thead>
+                  <thead><tr><th>#</th><th>Team</th><th>Checkpoints</th><th>Score</th></tr></thead>
                   <tbody>
                     {r.teams.map((t, i) => (
                       <tr key={i}>

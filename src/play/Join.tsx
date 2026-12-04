@@ -71,7 +71,7 @@ export function Join() {
         return setScanNote('That’s the join QR, and you’re already here. Now scan the starter card, or type the 4-letter starter key.');
       case 'tag':
         sessionStorage.setItem(pendingTagKey(L.slug), r.code);
-        return setScanNote(`That’s the card for a stop (${r.code}). Join first and it opens straight after.`);
+        return setScanNote(`That’s the card for a checkpoint (${r.code}). Join first and it opens straight after.`);
       case 'other-hunt':
         return setScanNote('That QR is for a different hunt.');
       case 'unknown':

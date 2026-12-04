@@ -469,6 +469,8 @@ describe('Games Master quick messages', () => {
     expect(E.fillMessage('{team}, look around {Stop}!', { team: 'Team Ivy', stop: 'Snooker Room' })).toBe('Team Ivy, look around Snooker Room!');
     expect(E.fillMessage('Hi {team} at {stop}', { team: 'Team Ivy' })).toBe('Hi Team Ivy at {stop}');
     expect(E.fillMessage('{nope} stays', { team: 'X' })).toBe('{nope} stays');
+    expect(E.fillMessage('Look around {checkpoint}', { stop: 'the Library' })).toBe('Look around the Library'); // the newer name
+    expect(E.unfilledPlaceholders('At {Checkpoint}', {})).toEqual(['checkpoint']);
   });
 
   it('reports placeholders an announcement cannot fill', () => {

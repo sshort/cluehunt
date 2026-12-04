@@ -15,15 +15,15 @@ export const DEFAULT_QUICK_MESSAGES: QuickMessage[] = [
   { id: 'qm-close', for: 'team', label: 'You’re close', text: 'You’re very close! Look carefully around {stop}: high, low and behind things.' },
   { id: 'qm-coming', for: 'team', label: 'Help is coming', text: 'Help is on the way. Stay where you are and we’ll find you.' },
   { id: 'qm-checking', for: 'team', label: 'Checking the tag', text: 'We’re checking the tag at {stop}. If it won’t scan, type the code printed beside it on the Scan screen.' },
-  { id: 'qm-unlocked', for: 'team', label: 'Unlocked for you', text: 'We’ve unlocked that stop for you. Your next clue is ready.' },
+  { id: 'qm-unlocked', for: 'team', label: 'Unlocked for you', text: 'We’ve unlocked that checkpoint for you. Your next clue is ready.' },
   { id: 'qm-pause', for: 'all', label: 'Pausing soon', text: 'The hunt pauses in 10 minutes for an announcement. We’ll tell you when it starts again.' },
   { id: 'qm-last', for: 'all', label: '15 minutes left', text: 'Fifteen minutes left! Head for the finale.' },
-  { id: 'qm-weather', for: 'all', label: 'Rain plan', text: 'Rain on the way: outdoor stops are paused. Stay inside and keep going with the indoor stops.' },
+  { id: 'qm-weather', for: 'all', label: 'Rain plan', text: 'Rain on the way: outdoor checkpoints are paused. Stay inside and keep going with the indoor checkpoints.' },
 ];
 
 export function newStop(fields: Partial<Stop> & Pick<Stop, 'code'>): Stop {
   return {
-    id: rid('stop'), name: '[New stop]', location: '[Location]', zone: '', type: 'QR', clue: '[CLUE TEXT for this stop]',
+    id: rid('stop'), name: '[New checkpoint]', location: '[Location]', zone: '', type: 'QR', clue: '[CLUE TEXT for this checkpoint]',
     hints: ['[HINT 1]', '[HINT 2]', '[HINT 3]'], findMe: '[Short description of the exact spot]', backupSpot: '', estMin: 6,
     hotCold: { enabled: false, unlockMin: 4, radiusM: 30 }, map: { x: 50, y: 35 }, notes: [],
     ...fields,
@@ -33,10 +33,10 @@ export function newStop(fields: Partial<Stop> & Pick<Stop, 'code'>): Stop {
 /** A minimal hunt: one stop and the finale (a cryptex, or an ordinary last stop). */
 export function blankHunt(title: string, features: Features = ALL_ON): Hunt {
   const type = features.qr ? 'QR' : features.nfc ? 'NFC' : features.staff ? 'Live staff' : 'Hidden cache';
-  const first = newStop({ code: 'STP-01', type, name: '[First stop]', ...(features.cryptex ? { digit: 1 } : {}) });
+  const first = newStop({ code: 'STP-01', type, name: '[First checkpoint]', ...(features.cryptex ? { digit: 1 } : {}) });
   const last = features.cryptex
-    ? newStop({ code: 'FIN-02', type: 'Lockbox', name: '[Finale]', clue: '[FINAL CLUE: where the cryptex is]', instruction: 'Set the cryptex to your digits, in stop order.', map: { x: 50, y: 60 } })
-    : newStop({ code: 'FIN-02', type, name: '[Last stop]', clue: '[FINAL CLUE]', map: { x: 50, y: 60 } });
+    ? newStop({ code: 'FIN-02', type: 'Lockbox', name: '[Finale]', clue: '[FINAL CLUE: where the cryptex is]', instruction: 'Set the cryptex to your digits, in checkpoint order.', map: { x: 50, y: 60 } })
+    : newStop({ code: 'FIN-02', type, name: '[Last checkpoint]', clue: '[FINAL CLUE]', map: { x: 50, y: 60 } });
   return {
     title: title.trim() || 'New hunt',
     couple: '',
@@ -63,7 +63,7 @@ export function setupFor(hunt: Hunt): SetupItem[] {
   return hunt.stops.map((s) => ({
     id: `si_${s.id}`,
     item: ITEM[s.type],
-    code: s.type === 'Lockbox' ? 'Combination: digits in stop order' : s.code,
+    code: s.type === 'Lockbox' ? 'Combination: digits in checkpoint order' : s.code,
     stopId: s.id,
     spot: s.findMe,
     route: s.zone || 'Main route',

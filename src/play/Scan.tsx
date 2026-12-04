@@ -16,7 +16,7 @@ type Me = NonNullable<ReturnType<typeof useMe>>;
 export function describe(r: E.CodeResult): { ok: boolean; title: string; text: string } {
   switch (r.kind) {
     case 'solved':
-      return { ok: true, title: `Found: ${r.stop.name}`, text: 'Stop solved. Your next clue is ready.' };
+      return { ok: true, title: `Found: ${r.stop.name}`, text: 'Checkpoint solved. Your next clue is ready.' };
     case 'found':
       return { ok: true, title: `Found: ${r.stop.name}`, text: r.stop.type === 'Lockbox' ? 'Now open the cryptex.' : 'One more step: answer on the clue screen.' };
     case 'challenge':
@@ -26,7 +26,7 @@ export function describe(r: E.CodeResult): { ok: boolean; title: string; text: s
     case 'already':
       return { ok: false, title: 'Already found', text: `You’ve already solved ${r.stop.name}. Follow your current clue.` };
     case 'later':
-      return { ok: false, title: 'Not yet', text: 'That one’s for a later stop. Keep following your current clue.' };
+      return { ok: false, title: 'Not yet', text: 'That one’s for a later checkpoint. Keep following your current clue.' };
     case 'blocked':
       return { ok: false, title: 'Hold on', text: r.reason };
     default:

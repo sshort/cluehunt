@@ -87,7 +87,7 @@ function ClueBody() {
       <div className="spread">
         <div className="col" style={{ gap: 6 }}>
           <div style={{ fontSize: 13, fontWeight: 600 }}>
-            {st.finished ? 'Finished' : `Stop ${E.stopLabel(hunt, st.index)} of ${total}`} · {me.team.name}
+            {st.finished ? 'Finished' : `Checkpoint ${E.stopLabel(hunt, st.index)} of ${total}`} · {me.team.name}
           </div>
           <div className="bar" style={{ width: 150, height: 6 }}><div style={{ width: `${(st.index / total) * 100}%` }} /></div>
         </div>
@@ -123,12 +123,12 @@ function ClueBody() {
 
           {stop.type === 'Mini-game' && !st.challengeDone && stop.challenge ? (
             <>
-              <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Solve this mini-game to unlock the stop and continue.</div>
+              <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Solve this mini-game to unlock the checkpoint and continue.</div>
               <Link to={L.play('challenge')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Play: {stop.challenge.title}</Link>
             </>
           ) : st.found && !st.challengeDone && stop.challenge ? (
             <>
-              <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Found it! This stop’s link has a challenge to solve before you can carry on.</div>
+              <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Found it! This checkpoint’s link has a challenge to solve before you can carry on.</div>
               <Link to={L.play('challenge')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Solve: {stop.challenge.title}</Link>
             </>
           ) : isFinale && stop.challenge && !st.found ? (
@@ -199,7 +199,7 @@ function ClueBody() {
         helpOpen ? (
           <div className="card" style={{ gap: 8 }}>
             <label className="lbl">Message the Games Master
-              <textarea className="fld" rows={2} value={helpText} placeholder="e.g. We can’t find the card at this stop" onChange={(e) => setHelpText(e.target.value)} />
+              <textarea className="fld" rows={2} value={helpText} placeholder="e.g. We can’t find the card at this checkpoint" onChange={(e) => setHelpText(e.target.value)} />
             </label>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="mini" onClick={() => setHelpOpen(false)}>Cancel</button>

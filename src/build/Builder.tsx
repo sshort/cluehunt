@@ -75,7 +75,7 @@ export function BuildHeader() {
         </div>
       </div>
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
-        <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Stops</NavLink>
+        <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Checkpoints</NavLink>
         <NavLink to={O.build('features')}>Features</NavLink>
         <NavLink to={O.build('minigames')}>Mini-games</NavLink>
         {f.phases && <NavLink to={O.build('phases')}>Phases</NavLink>}
@@ -139,7 +139,7 @@ function StopsSection() {
     set((h) => {
       const n = h.stops.length;
       h.stops.splice(n - 1, 0, {
-        id, name: '[New stop]', location: '[Location]', zone: h.stops[n - 2]?.zone ?? '', type: 'QR', clue: '[CLUE TEXT for this stop]', code: `NEW-${String(n).padStart(2, '0')}`,
+        id, name: '[New checkpoint]', location: '[Location]', zone: h.stops[n - 2]?.zone ?? '', type: 'QR', clue: '[CLUE TEXT for this checkpoint]', code: `NEW-${String(n).padStart(2, '0')}`,
         hints: ['[HINT 1]', '[HINT 2]', '[HINT 3]'], findMe: '[Short description of the exact spot]', backupSpot: '', estMin: 6,
         hotCold: { enabled: false, unlockMin: 4, radiusM: 30 }, map: { x: 50, y: 35 }, notes: [],
       });
@@ -167,7 +167,7 @@ function StopsSection() {
       </div>
     )}
     <div className="row wrap" style={{ gap: 28, padding: '24px 28px', maxWidth: 1280, margin: '0 auto', alignItems: 'flex-start' }}>
-      <section aria-label="Stops" className="col" style={{ flex: '1 1 260px', maxWidth: 300, gap: 4 }}>
+      <section aria-label="Checkpoints" className="col" style={{ flex: '1 1 260px', maxWidth: 300, gap: 4 }}>
         {hunt.stops.map((s, i) => (
           <div key={s.id}>
             {(i === 0 || hunt.stops[i - 1].zone !== s.zone) && <div className="small muted" style={{ fontWeight: 600, margin: '10px 0 4px' }}>{s.zone || 'No zone'}</div>}
@@ -180,7 +180,7 @@ function StopsSection() {
             </button>
           </div>
         ))}
-        <button onClick={addStop} style={{ marginTop: 8, height: 40, borderRadius: 10, border: '1px dashed #BDB6A6', background: 'transparent', color: 'var(--body)', fontWeight: 600 }}>+ Add stop</button>
+        <button onClick={addStop} style={{ marginTop: 8, height: 40, borderRadius: 10, border: '1px dashed #BDB6A6', background: 'transparent', color: 'var(--body)', fontWeight: 600 }}>+ Add checkpoint</button>
       </section>
 
       <main className="card r16" style={{ flex: '999 1 560px', minWidth: 0, padding: 0, gap: 0 }}>
@@ -199,7 +199,7 @@ function StopsSection() {
             </span>
           </div>
         </div>
-        <div role="tablist" aria-label="Stop settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
+        <div role="tablist" aria-label="Checkpoint settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
           {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(photoOn ? [['photo', stop.photo?.target ? 'Photo' : 'Photo ⚠'] as const] : []), ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
           ))}
@@ -228,7 +228,7 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
   return (
     <>
       <div className="row wrap" style={{ gap: 16 }}>
-        <Field label="Stop name"><input className="fld sm" value={stop.name} onChange={(e) => edit((s) => { s.name = e.target.value; })} /></Field>
+        <Field label="Checkpoint name"><input className="fld sm" value={stop.name} onChange={(e) => edit((s) => { s.name = e.target.value; })} /></Field>
         <Field label="Location"><input className="fld sm" value={stop.location} onChange={(e) => edit((s) => { s.location = e.target.value; })} /></Field>
       </div>
       <div className="row wrap" style={{ gap: 16 }}>
@@ -242,22 +242,22 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
         </Field>
         <Field label="Estimated minutes" flex="0 1 160px"><input className="fld sm" type="number" min={1} value={stop.estMin} onChange={(e) => edit((s) => { s.estMin = +e.target.value; })} /></Field>
       </div>
-      {f.phases && <Field label="Phase (when this stop’s link and clue are active)">
+      {f.phases && <Field label="Phase (when this checkpoint’s link and clue are active)">
         <select className="fld sm" value={stop.phaseId ?? ''} onChange={(e) => edit((s) => { s.phaseId = e.target.value || undefined; })}>
           <option value="">No phase: always active</option>
           {(hunt.phases ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} · {E.describeSchedule(p)}</option>)}
         </select>
       </Field>}
       {(stop.type === 'Live staff' || stop.type === 'Hidden cache') && (
-        <Field label={stop.type === 'Live staff' ? 'Password the staff member gives' : 'Code inside the cache'} flex="0 1 320px">
-          <input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} />
-          <span className="small muted">Players type this on the clue screen to find the stop. It’s the stop’s code, so it’s also on its QR card.</span>
+        <Field label={stop.type === 'Live staff' ? 'Password the staff member gives' : 'Code inside the cache'}>
+          <input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em', maxWidth: 320 }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} />
+          <span className="small muted">Players type this on the clue screen to find the checkpoint. It’s the checkpoint’s code, so it’s also on its QR card.</span>
         </Field>
       )}
       <Field label="Clue shown to players"><textarea className="fld" rows={5} value={stop.clue} onChange={(e) => edit((s) => { s.clue = e.target.value; })} /></Field>
       <Field label="Instruction after finding (optional)"><input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the card" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} /></Field>
       <div className="row wrap" style={{ gap: 8, fontSize: 13 }}>
-        <span style={{ padding: '7px 12px', borderRadius: 999, background: 'var(--sand)' }}>{stop.type === 'Lockbox' ? 'Cryptex combination: digits in stop order' : 'Clue card'}</span>
+        <span style={{ padding: '7px 12px', borderRadius: 999, background: 'var(--sand)' }}>{stop.type === 'Lockbox' ? 'Cryptex combination: digits in checkpoint order' : 'Clue card'}</span>
         <button onClick={() => alert('Media upload goes to the file store (compressed to ~100–200 KB). Not wired in this model.')} style={{ padding: '7px 12px', borderRadius: 999, border: '1px dashed #BDB6A6', background: 'transparent', fontSize: 13, color: 'var(--body)' }}>+ Add photo, video or audio</button>
       </div>
       {stop.type !== 'Lockbox' && (
@@ -282,7 +282,7 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
             </>
           )}
           {f.cryptex && <div className="row wrap" style={{ gap: 16 }}>
-            <Field label="Lockbox digit this stop gives (blank for none)" flex="0 1 320px">
+            <Field label="Lockbox digit this checkpoint gives (blank for none)" flex="0 1 320px">
               <input className="fld sm" inputMode="numeric" maxLength={1} value={stop.digit ?? ''} onChange={(e) => edit((s) => { const v = e.target.value.replace(/\D/g, ''); s.digit = v === '' ? undefined : +v; })} />
             </Field>
           </div>}
@@ -355,7 +355,7 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
         <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Write it with a free app such as NFC Tools. Use NTAG213; on-metal tags for metal surfaces.</span>
       </div>
       )}
-      {mini && <span className="small muted" style={{ flex: '1 1 100%' }}>A Mini-game stop has no QR code or NFC tag: players open the game from their clue. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback, typed on the Scan screen.</span>}
+      {mini && <span className="small muted" style={{ flex: '1 1 100%' }}>A Mini-game checkpoint has no QR code or NFC tag: players open the game from their clue. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback, typed on the Scan screen.</span>}
       {!f.qr && !f.nfc && !mini && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Code</h2><span className="small muted">Players type <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> on the Scan screen, or open <b style={{ color: 'var(--ink)' }}>{url}</b>. Change the code in Placement.</span></div>}
       {(challengeKinds(f).length > 0 || stop.type === 'Mini-game') && <ChallengeEditor stop={stop} edit={edit} />}
     </div>
@@ -372,8 +372,8 @@ function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
   const num = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(+v || lo)));
   return (
     <div className="col" style={{ flex: '1 1 100%', gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-      <h2 style={{ fontSize: 15, fontWeight: 600 }}>{stop.type === 'Mini-game' ? 'Mini-game to unlock this stop' : 'What the link opens'}</h2>
-      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{stop.type === 'Mini-game' ? 'Players open this game from their clue. Solving it unlocks the stop and' + (stop.answer ? ' lets them answer.' : ' gives them the next clue.') : <>The QR and NFC tag both open <b style={{ color: 'var(--ink)' }}>{url}</b>. Add a challenge and players must solve it on that page before the stop counts{stop.answer ? ' and they can answer' : ''}.</>}</span>
+      <h2 style={{ fontSize: 15, fontWeight: 600 }}>{stop.type === 'Mini-game' ? 'Mini-game to unlock this checkpoint' : 'What the link opens'}</h2>
+      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{stop.type === 'Mini-game' ? 'Players open this game from their clue. Solving it unlocks the stop and' + (stop.answer ? ' lets them answer.' : ' gives them the next clue.') : <>The QR and NFC tag both open <b style={{ color: 'var(--ink)' }}>{url}</b>. Add a challenge and players must solve it on that page before the checkpoint counts{stop.answer ? ' and they can answer' : ''}.</>}</span>
       <div className="row wrap" style={{ gap: 8 }}>
         {stop.type !== 'Mini-game' && <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>Clue only</button>}
         {CHALLENGE_KINDS.filter((k) => challengeKinds(f).includes(k.kind as ChallengeKind) || c?.kind === k.kind).map((k) => (
@@ -426,7 +426,7 @@ function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
           <div className="col" style={{ flex: '0 1 320px', gap: 8, background: 'var(--paper)', borderRadius: 14, padding: 14 }}>
             <div className="spread"><b style={{ fontSize: 13 }}>Try it</b><button className="mini" onClick={() => { setPreview((p) => p + 1); setSolved(false); }}>Reset</button></div>
             <ChallengeWidget key={`${preview}:${JSON.stringify(c)}`} challenge={c} seedKey={stop.code} title={stop.name} onDone={() => setSolved(true)} />
-            {solved && <span className="ok">Solved: this is where the stop would proceed.</span>}
+            {solved && <span className="ok">Solved: this is where the checkpoint would proceed.</span>}
           </div>
         </div>
       )}
@@ -504,18 +504,18 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
       {featuresOf(hunt).hotCold && <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>Hot or cold</h2>
         <div className="row wrap" style={{ gap: 16 }}>
-          <Field label="Hot or cold for this stop" flex="1 1 160px">
+          <Field label="Hot or cold for this checkpoint" flex="1 1 160px">
             <select className="fld sm" value={hc.enabled ? 'on' : 'off'} onChange={(e) => edit((s) => { s.hotCold.enabled = e.target.value === 'on'; })}>
               <option value="on">On (outdoor, GPS)</option>
               <option value="off">Off</option>
             </select>
           </Field>
-          <Field label="Unlocks after (min at this stop)" flex="1 1 160px"><input className="fld sm" type="number" min={0} value={hc.unlockMin} onChange={(e) => edit((s) => { s.hotCold.unlockMin = +e.target.value; })} /></Field>
+          <Field label="Unlocks after (min at this checkpoint)" flex="1 1 160px"><input className="fld sm" type="number" min={0} value={hc.unlockMin} onChange={(e) => edit((s) => { s.hotCold.unlockMin = +e.target.value; })} /></Field>
           <Field label="Target circle (m)" flex="1 1 160px"><input className="fld sm" type="number" min={5} value={hc.radiusM} onChange={(e) => edit((s) => { s.hotCold.radiusM = +e.target.value; })} /></Field>
         </div>
         {hc.enabled && (
           E.plannedGps(stop)
-            ? <span className="ok" style={{ fontWeight: 500 }}>Target: this stop’s GPS location above ({E.GPS_SOURCE[E.plannedGps(stop)!.by].toLowerCase()}).</span>
+            ? <span className="ok" style={{ fontWeight: 500 }}>Target: this checkpoint’s GPS location above ({E.GPS_SOURCE[E.plannedGps(stop)!.by].toLowerCase()}).</span>
             : <div className="err">Hot or cold needs a real GPS location. Set it above or on the route walk{E.stopGps(stop) ? ' (the current one is only an estimate from the site plan)' : ''}.</div>
         )}
         <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Pings are free and don’t cost points. Each shows for {hunt.scoring.pingShowSec} s, then cools down for {hunt.scoring.pingCooldownSec} s. Zones: Cold &gt; {hc.radiusM * 2} m, Warm ≤ {hc.radiusM * 2} m, Hot ≤ {hc.radiusM} m, In the area ≤ {Math.round(hc.radiusM / 2)} m. Pings are counted for the Games Master and can break ties.</span>
@@ -552,7 +552,7 @@ function PhasesSection() {
     h.phases = [...(h.phases ?? []), { id: uid('ph'), name: `Phase ${(h.phases?.length ?? 0) + 1}`, beforeMsg: '', betweenMsg: '', afterMsg: '' }];
   });
   const remove = (p: Phase) => {
-    if (!confirm(`Delete “${p.name}”? Its stops become always active.`)) return;
+    if (!confirm(`Delete “${p.name}”? Its checkpoints become always active.`)) return;
     set((h) => {
       h.phases = h.phases?.filter((x) => x.id !== p.id);
       h.stops.forEach((s) => { if (s.phaseId === p.id) s.phaseId = undefined; });
@@ -572,8 +572,8 @@ function PhasesSection() {
       <div className="col" style={{ gap: 4 }}>
         <h1 className="display" style={{ fontSize: 24 }}>Phases</h1>
         <span className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-          A phase switches a group of stops on and off by time: a start and end date, and optionally one or more windows each day (for example 18:00–19:45 and 20:00–23:00, around a break).
-          While a phase is closed, its QR and NFC links, clues, answers and hints show the message you set here instead of going ahead. Stops with no phase are always active. Dry runs and playtests ignore phase times.
+          A phase switches a group of checkpoints on and off by time: a start and end date, and optionally one or more windows each day (for example 18:00–19:45 and 20:00–23:00, around a break).
+          While a phase is closed, its QR and NFC links, clues, answers and hints show the message you set here instead of going ahead. Checkpoints with no phase are always active. Dry runs and playtests ignore phase times.
         </span>
       </div>
       {phases.map((p) => {
@@ -605,12 +605,12 @@ function PhasesSection() {
               <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setPhase(p.id, (x) => { x.daily = [...(x.daily ?? []), { from: '18:00', to: '22:00' }]; })}>+ Add a daily window</button>
             </div>
             <div className="row wrap" style={{ gap: 16 }}>
-              <Field label="Message before it opens" flex="1 1 240px"><textarea className="fld" rows={2} value={p.beforeMsg} placeholder="e.g. These stops open at 7 pm." onChange={(e) => setPhase(p.id, (x) => { x.beforeMsg = e.target.value; })} /></Field>
+              <Field label="Message before it opens" flex="1 1 240px"><textarea className="fld" rows={2} value={p.beforeMsg} placeholder="e.g. These checkpoints open at 7 pm." onChange={(e) => setPhase(p.id, (x) => { x.beforeMsg = e.target.value; })} /></Field>
               <Field label="Message between daily windows" flex="1 1 240px"><textarea className="fld" rows={2} value={p.betweenMsg} placeholder="e.g. Closed for a break. Back soon!" disabled={!p.daily?.length} onChange={(e) => setPhase(p.id, (x) => { x.betweenMsg = e.target.value; })} /></Field>
-              <Field label="Message after it closes" flex="1 1 240px"><textarea className="fld" rows={2} value={p.afterMsg} placeholder="e.g. These stops have closed for the night." onChange={(e) => setPhase(p.id, (x) => { x.afterMsg = e.target.value; })} /></Field>
+              <Field label="Message after it closes" flex="1 1 240px"><textarea className="fld" rows={2} value={p.afterMsg} placeholder="e.g. These checkpoints have closed for the night." onChange={(e) => setPhase(p.id, (x) => { x.afterMsg = e.target.value; })} /></Field>
             </div>
             <span className="small muted" style={{ lineHeight: 1.45 }}>
-              {E.describeSchedule(p)} · {stops.length ? `Stops: ${stops.map((s) => s.name).join(', ')}` : 'No stops yet: assign them below or in each stop’s Clue tab.'}
+              {E.describeSchedule(p)} · {stops.length ? `Checkpoints: ${stops.map((s) => s.name).join(', ')}` : 'No checkpoints yet: assign them below or in each checkpoint’s Clue tab.'}
               {' '}The time when it opens is added to each message automatically.
             </span>
           </section>
@@ -619,10 +619,10 @@ function PhasesSection() {
       <button onClick={add} style={{ height: 44, borderRadius: 10, border: '1px dashed #BDB6A6', background: 'transparent', color: 'var(--body)', fontWeight: 600 }}>+ Add phase</button>
       {phases.length > 0 && (
         <section className="card flush r16">
-          <h2 style={{ fontSize: 16, fontWeight: 600, padding: '16px 16px 8px' }}>Stops by phase</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 600, padding: '16px 16px 8px' }}>Checkpoints by phase</h2>
           <div className="scroll-x">
             <table>
-              <thead><tr><th>#</th><th>Stop</th><th>Phase</th><th>Now</th></tr></thead>
+              <thead><tr><th>#</th><th>Checkpoint</th><th>Phase</th><th>Now</th></tr></thead>
               <tbody>
                 {hunt.stops.map((s, i) => {
                   const p = E.phaseOf(hunt, s);
@@ -662,9 +662,9 @@ function ScoringSection() {
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Scoring</h2>
         <div className="row wrap" style={{ gap: 16 }}>
-          {num('Points per stop solved', sc.solvePts, (h, n) => { h.scoring.solvePts = n; })}
+          {num('Points per checkpoint solved', sc.solvePts, (h, n) => { h.scoring.solvePts = n; })}
           {num('Wrong answer penalty', sc.wrongPenalty, (h, n) => { h.scoring.wrongPenalty = n; })}
-          {num('Flag a team after (min at one stop)', sc.flagAfterMin, (h, n) => { h.scoring.flagAfterMin = n; })}
+          {num('Flag a team after (min at one checkpoint)', sc.flagAfterMin, (h, n) => { h.scoring.flagAfterMin = n; })}
         </div>
         <span className="small muted">Ranking: points, then fastest time, then fewest hot-or-cold pings.</span>
       </section>
@@ -780,7 +780,7 @@ function MessagesSection() {
                 <button className="mini" style={{ color: 'var(--error)' }} onClick={() => remove(m.id)}>Delete</button>
               </div>
             </div>
-            {f === 'all' && E.unfilledPlaceholders(m.text, {}).length > 0 && <span className="small" style={{ color: 'var(--brass-text)', flexBasis: '100%' }}>{'{team}'} and {'{stop}'} only work in messages to one team.</span>}
+            {f === 'all' && E.unfilledPlaceholders(m.text, {}).length > 0 && <span className="small" style={{ color: 'var(--brass-text)', flexBasis: '100%' }}>{'{team}'} and {'{checkpoint}'} only work in messages to one team.</span>}
           </div>
         ))}
       </section>
@@ -788,7 +788,7 @@ function MessagesSection() {
   };
   return (
     <Section>
-      {group('team', 'Messages to one team', 'Shown in the Games Master’s Message dialog for a team. {team} becomes the team’s name and {stop} its current stop. Picking one fills the message box, so it can still be edited before sending.')}
+      {group('team', 'Messages to one team', 'Shown in the Games Master’s Message dialog for a team. {team} becomes the team’s name and {checkpoint} (or {stop}) its current checkpoint. Picking one fills the message box, so it can still be edited before sending.')}
       {group('all', 'Announcements to everyone', 'Shown above the Games Master’s Announcement box, to send now or schedule.')}
       <div className="spread wrap">
         <span className="small muted">Changes reach the Games Master after you publish.</span>
@@ -815,10 +815,10 @@ function MapSection() {
         <PictureField label="Site plan picture: the venue’s map or a photo of it (only organisers see it)" value={hunt.sitePlan} allowUrl={false} maxSide={2400} onChange={(url) => set((h) => { if (url) h.sitePlan = url; else delete h.sitePlan; })} />
         <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })} />
         <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
-          <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold stops still need one` : ''}</span>
+          <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold checkpoints still need one` : ''}</span>
           <Link to={O.build('walk')} className="primary-sm">Walk the route</Link>
         </div>
-        <span className="small muted">Click the plan to move the selected stop’s pin. Players only ever see found stops and their current zone; the Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
+        <span className="small muted">Click the plan to move the selected checkpoint’s pin. Players only ever see found checkpoints and their current zone; the Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
       </section>
     </Section>
   );
@@ -860,11 +860,11 @@ function SettingsSection() {
       <GameLinkCard />
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Import &amp; export</h2>
-        <span className="small muted" style={{ lineHeight: 1.45 }}>A hunt file (JSON) is the whole game in one file: every stop with its clue, answer, hints, QR / NFC code, challenge, placement and hot-or-cold settings; scoring, phases, messages and features; the site plan and every picture; and, with the setup plan, the setup items (GPS, status and photos), kit list, team names and codes, and scheduled announcements. No players or progress. Use it to back up, share with a co-organiser, or start a new game from it (Games → New game → A hunt file). Importing here replaces the draft, and optionally the setup plan and kit list; publish to make it live.</span>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>A hunt file (JSON) is the whole game in one file: every checkpoint with its clue, answer, hints, QR / NFC code, challenge, placement and hot-or-cold settings; scoring, phases, messages and features; the site plan and every picture; and, with the setup plan, the setup items (GPS, status and photos), kit list, team names and codes, and scheduled announcements. No players or progress. Use it to back up, share with a co-organiser, or start a new game from it (Games → New game → A hunt file). Importing here replaces the draft, and optionally the setup plan and kit list; publish to make it live.</span>
         <div className="row wrap">
           <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson(true)}>Export whole game</button>
           <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson(false)}>Export hunt only</button>
-          <button className="ghost" onClick={files.exportCsv}>Export stops as CSV</button>
+          <button className="ghost" onClick={files.exportCsv}>Export checkpoints as CSV</button>
           <button className="primary-sm" onClick={files.pick}>Import hunt file…</button>
         </div>
         {files.ui}
@@ -872,7 +872,7 @@ function SettingsSection() {
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Published versions</h2>
         {db.versions.slice().reverse().map((v) => (
-          <div key={v.version} className="spread" style={{ fontSize: 14 }}><span>v{v.version} · {v.hunt.stops.length} stops</span><span className="muted">{new Date(v.publishedAt).toLocaleString()}</span></div>
+          <div key={v.version} className="spread" style={{ fontSize: 14 }}><span>v{v.version} · {v.hunt.stops.length} checkpoints</span><span className="muted">{new Date(v.publishedAt).toLocaleString()}</span></div>
         ))}
         <span className="small muted">Live play always runs against the latest published version. Versions never change once published.</span>
       </section>

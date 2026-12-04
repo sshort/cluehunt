@@ -43,7 +43,7 @@ export function FeatureChecklist({ value, onChange, compact = false }: { value: 
         <div key={g.title} className="col" style={{ gap: 0 }}>
           <div className="eyebrow" style={{ marginBottom: 4 }}>{g.title.toUpperCase()}</div>
           {g.items.map((it) => box(value[it.key], () => onChange({ ...value, [it.key]: !value[it.key] }), it.label, it.blurb, it.key))}
-          {gi === 0 && noTrigger(value) && <span className="err small">Pick at least one way to find stops.</span>}
+          {gi === 0 && noTrigger(value) && <span className="err small">Pick at least one way to find checkpoints.</span>}
           {g.title === 'Puzzles' && (
             <>
               <div className="small" style={{ fontWeight: 600, margin: '8px 0 2px' }}>Link mini-games</div>
@@ -163,10 +163,10 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
     nav(buildPath(finalSlug));
   };
   const options: [NewGameFrom, string, string][] = [
-    ['blank', 'Blank', 'One stop and the finale, ready to fill in'],
-    ...(canCopy ? [['copy', `Copy of “${db.draft.title}”`, 'Its stops, settings, messages, team codes and kit list. No players, progress or published versions'] as [NewGameFrom, string, string]] : []),
-    ...(examples?.length ? [['example', 'An example hunt', 'A ready-made hunt from the hunt server: stops, clues, puzzles, setup plan and kit list'] as [NewGameFrom, string, string]] : []),
-    ['file', 'A hunt file', from === 'file' && pkg ? `${pkg.hunt.title}: ${pkg.hunt.stops.length} stops${pkg.setup ? `, setup plan` : ''}${pkg.kit ? ', kit list' : ''}. Add teams in Builder → Teams` : 'A .hunt.json exported from the Builder, or an example hunt'],
+    ['blank', 'Blank', 'One checkpoint and the finale, ready to fill in'],
+    ...(canCopy ? [['copy', `Copy of “${db.draft.title}”`, 'Its checkpoints, settings, messages, team codes and kit list. No players, progress or published versions'] as [NewGameFrom, string, string]] : []),
+    ...(examples?.length ? [['example', 'An example hunt', 'A ready-made hunt from the hunt server: checkpoints, clues, puzzles, setup plan and kit list'] as [NewGameFrom, string, string]] : []),
+    ['file', 'A hunt file', from === 'file' && pkg ? `${pkg.hunt.title}: ${pkg.hunt.stops.length} checkpoints${pkg.setup ? `, setup plan` : ''}${pkg.kit ? ', kit list' : ''}. Add teams in Builder → Teams` : 'A .hunt.json exported from the Builder, or an example hunt'],
   ];
   return (
     <dialog ref={ref} className="install-dialog" style={{ width: 'min(760px, calc(100vw - 32px))', maxWidth: 'none' }} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
@@ -195,7 +195,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
             <div className="col" style={{ gap: 6, paddingLeft: 28 }}>
               <select className="fld sm" value={example} onChange={(e) => void loadExample(e.target.value)} aria-label="Example hunt">
                 <option value="">Choose an example…</option>
-                {examples.map((x) => <option key={x.name} value={x.name}>{x.title} · {x.stops} stops</option>)}
+                {examples.map((x) => <option key={x.name} value={x.name}>{x.title} · {x.stops} checkpoints</option>)}
               </select>
               {example && (() => {
                 const x = examples.find((e) => e.name === example)!;
@@ -246,12 +246,12 @@ export function FeaturesSection() {
             <button className="mini" onClick={() => set(ALL_ON)}>Turn everything on</button>
           </span>
         </div>
-        <span className="small muted" style={{ lineHeight: 1.45 }}>Anything switched off disappears from the Builder’s options and from the player app, and the game ignores it. Stops keep their settings, so switching a feature back on restores them. Changes reach players after you publish.</span>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>Anything switched off disappears from the Builder’s options and from the player app, and the game ignores it. Checkpoints keep their settings, so switching a feature back on restores them. Changes reach players after you publish.</span>
         <FeatureChecklist value={f} onChange={set} />
       </section>
       {warnings.length > 0 && (
         <section className="card r16" style={{ borderColor: '#C9A867', background: '#FBF5E8' }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600, color: 'var(--brass-text)' }}>Stops using something that’s switched off</h2>
+          <h2 style={{ fontSize: 15, fontWeight: 600, color: 'var(--brass-text)' }}>Checkpoints using something that’s switched off</h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6, fontSize: 14 }}>{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
         </section>
       )}
@@ -438,7 +438,7 @@ export function GameLinkCard() {
       <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
         <Qr text={url} size={112} label="QR code for the join link" />
         <div className="col grow" style={{ gap: 8, minWidth: 260 }}>
-          <span className="small muted" style={{ lineHeight: 1.45 }}>Guests join at <a href={url} target="_blank" rel="noreferrer"><b>{url}</b></a>. Put this QR on invitations and team cards. Every stop’s QR code and NFC tag opens <code>/g/{game.slug}/t/&lt;CODE&gt;</code>, so a phone that has never seen the hunt lands in the right game.</span>
+          <span className="small muted" style={{ lineHeight: 1.45 }}>Guests join at <a href={url} target="_blank" rel="noreferrer"><b>{url}</b></a>. Put this QR on invitations and team cards. Every checkpoint’s QR code and NFC tag opens <code>/g/{game.slug}/t/&lt;CODE&gt;</code>, so a phone that has never seen the hunt lands in the right game.</span>
           {locked ? (
             <span className="small muted">The link is fixed because this game is published (its codes may already be printed). Make a copy in Games to use a different link.</span>
           ) : (

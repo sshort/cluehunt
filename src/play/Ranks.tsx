@@ -30,7 +30,7 @@ function RanksBody() {
     key: st.team.id,
     rank,
     name: st.team.name + (st.team.id === me.team.id ? ' (you)' : ''),
-    meta: `${st.finished ? 'Finished' : `Stop ${E.stopLabel(hunt, st.index)}`} · ${st.digits.length} digit${st.digits.length === 1 ? '' : 's'} · ${st.hintsUsed} hint${st.hintsUsed === 1 ? '' : 's'}`,
+    meta: `${st.finished ? 'Finished' : `Checkpoint ${E.stopLabel(hunt, st.index)}`} · ${st.digits.length} digit${st.digits.length === 1 ? '' : 's'} · ${st.hintsUsed} hint${st.hintsUsed === 1 ? '' : 's'}`,
     pts: st.score,
     mine: st.team.id === me.team.id,
   }));

@@ -113,7 +113,7 @@ export function Rehearsal() {
             if (!items.length) return null;
             return (
               <section key={s.id} className="card" style={{ padding: '10px 12px', gap: 2 }}>
-                <h2 style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Stop {E.stopLabel(hunt, i)} · {s.name}</h2>
+                <h2 style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Checkpoint {E.stopLabel(hunt, i)} · {s.name}</h2>
                 {items.map((it) => {
                   const l = LOOK[it.status];
                   const isGps = it.id.endsWith('_gps');

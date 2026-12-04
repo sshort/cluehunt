@@ -893,6 +893,27 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Stop → Checkpoint in the apps (2026-12-04)
+
+From the to-do list: rename Stop to Checkpoint throughout the apps. Only on-screen text changed,
+not code names, hunt-file fields, API paths or URLs (`/build/:slug/stops`, `stops` in hunt files,
+`stopId`). That keeps old hunt files and links working.
+- **Done with a parser, not find-and-replace.** Rolldown's oxc parser was used, because the
+  project's TypeScript is the native compiler, with no JavaScript API. It changed JSX text,
+  quoted phrases, and the user-facing JSX attributes (`aria-label`, `title`, `placeholder`,
+  `label`, `hint`…). Single-word string keys, types, imports, comparisons and comments were left
+  alone. It also skipped `{stop}`, SVG `<stop>`/`stop-color`, `/stops/` paths, `?stop=`, the SQL
+  key `'stops'`, and the verbs ("Stop" on the photo meter, "Safari stops asking"). Every change
+  was reviewed: 162 pieces of text in 34 files, plus the README's prose.
+- The message placeholder **`{checkpoint}`** now works as well as `{stop}`, which existing hunts
+  use.
+- The console's **Unlock stop** became **Unlock**, labelled "Unlock checkpoint for <team>", so
+  the leaderboard's actions still fit.
+- Fixed with it: the Builder's **Password the staff member gives** field left a large gap below
+  it, because its width setting acted as a height in the column.
+- Hunt content (clues, hints, the example hunts' text) is the organiser's own writing and is
+  unchanged.
+
 ### Team pieces on the GM map (2026-12-04)
 
 From the to-do list: let organisers choose a distinct icon for each team dot, like board-game

@@ -46,7 +46,7 @@ export function PackUp() {
             </div>
             <div className="scroll-x">
               <table>
-                <thead><tr><th>Collected</th><th>Item</th><th>Stop</th><th>Where it is</th></tr></thead>
+                <thead><tr><th>Collected</th><th>Item</th><th>Checkpoint</th><th>Where it is</th></tr></thead>
                 <tbody>
                   {items.map((i) => (
                     <tr key={i.id}>

@@ -56,7 +56,7 @@ export async function run(db: Db, args: string[], log: (m: string) => void = con
       if (demo) await q.query('update games set demo = true where id = $1', [made.id]);
       return made;
     });
-    log(`imported “${file.hunt.title}” (${file.hunt.stops.length} stops) as${demo ? ' demo game' : ''} /g/${g.slug}${d.versions.length ? ', published' : ', not published yet'}${owner ? ` (owner ${email})` : ''}`);
+    log(`imported “${file.hunt.title}” (${file.hunt.stops.length} checkpoints) as${demo ? ' demo game' : ''} /g/${g.slug}${d.versions.length ? ', published' : ', not published yet'}${owner ? ` (owner ${email})` : ''}`);
   } else if (cmd === 'grant' && rest[1] === 'setup') {
     return run(db, ['grant', sub, rest[0], 'crew'], log); // the setup role is stored as "crew"
   } else if (cmd === 'grant' && sub && rest[0] && ROLES.includes(rest[1] as Role)) {

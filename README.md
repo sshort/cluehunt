@@ -1,6 +1,6 @@
 # cluehunt
 
-Working model of the treasure hunt from `treasure-hunt-design/` (designs + `HANDOFF.md`). The app has no venue of its own: every hunt (stops, places, clues, site plan, puzzles) is game data on the server, and the example hunts are hunt files in `hunts/`, such as the **Sedgeford Hall Estate** hunt from `sedgeford_hunt.md`.
+Working model of the treasure hunt from `treasure-hunt-design/` (designs + `HANDOFF.md`). The app has no venue of its own: every hunt (checkpoints, places, clues, site plan, puzzles) is game data on the server, and the example hunts are hunt files in `hunts/`, such as the **Sedgeford Hall Estate** hunt from `sedgeford_hunt.md`.
 
 One TypeScript web app (React + Vite) implements the routes from the handoff's tech stack.
 
@@ -20,23 +20,23 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 
 | Route | Screen (design file) |
 |---|---|
-| `/g/:slug/join` | Join: starter key or Starter QR, name, solo/team (`Main`). `?key=NOEL` fills the starter key (the printed starter card, Builder → Settings → Print starter card); the in-game scanner also reads team codes and stop cards. The link behind the QR on invitations and team cards. A phone without the game loads it from the hunt server (published games), joins there, and syncs its team's progress with every other phone |
-| `/g/:slug/play/clue` | Current stop, answer, tiered hints, digits (`Clue`) |
+| `/g/:slug/join` | Join: starter key or Starter QR, name, solo/team (`Main`). `?key=NOEL` fills the starter key (the printed starter card, Builder → Settings → Print starter card); the in-game scanner also reads team codes and checkpoint cards. The link behind the QR on invitations and team cards. A phone without the game loads it from the hunt server (published games), joins there, and syncs its team's progress with every other phone |
+| `/g/:slug/play/clue` | Current checkpoint, answer, tiered hints, digits (`Clue`) |
 | `/g/:slug/play/scan` | QR camera, NFC prompt, manual code (`Scan`) |
 | `/g/:slug/play/hot-cold` | Hot or cold meter (`Radar`) |
 | `/g/:slug/play/ranks` | Leaderboard (`Ranks`) |
 | `/g/:slug/play/finale` | Cryptex (`Finale`) |
-| `/g/:slug/t/:code` | What an NFC tag / printed QR opens: the stop's challenge, if it has one |
-| `/g/:slug/play/challenge` | Current stop's mini-game, opened from the clue or after scanning (`Challenge`) |
+| `/g/:slug/t/:code` | What an NFC tag / printed QR opens: the checkpoint's challenge, if it has one |
+| `/g/:slug/play/challenge` | Current checkpoint's mini-game, opened from the clue or after scanning (`Challenge`) |
 | `/play/join` | "Which hunt?": a game link (typed or scanned) or a team code / starter key sends the guest to that game's join page |
 | `/play`, `/play/:screen` | The game this phone last joined, else "Which hunt?" |
 | `/t/:code` | Links printed before game URLs: redirects to the game with that code (the last joined, the only one on this phone, else the server's lookup) |
 | `/` | Landing page: **Play** (continue or join) and **Organise** (Builder, Games Master, Account) |
 | `/build` | Builder: **Your games** you can edit on the hunt server (sign in), and **+ New game** (blank, a copy, or from a hunt file such as one in `hunts/`) |
-| `/build/:slug`, `/build/:slug/:section` | Writing the hunt (`Builder`): Stops, Features, Mini-games, Phases, Hints & scoring, Teams (codes to print), Messages (the Games Master's ready-made messages), Venue map (site plan and pins), Settings, Games. Owners and editors only |
-| `/build/:slug/playtest`, `/build/:slug/walk` | Tabletop playtest (`Playtest`); GPS route walk to set stop locations (`RouteWalk`) |
+| `/build/:slug`, `/build/:slug/:section` | Writing the hunt (`Builder`): Checkpoints, Features, Mini-games, Phases, Hints & scoring, Teams (codes to print), Messages (the Games Master's ready-made messages), Venue map (site plan and pins), Settings, Games. Owners and editors only |
+| `/build/:slug/playtest`, `/build/:slug/walk` | Tabletop playtest (`Playtest`); GPS route walk to set checkpoint locations (`RouteWalk`) |
 | `/gm` | Games Master: **Your games** on the hunt server (sign in), **Run** or, for the setup role, **Set up** |
-| `/gm/:slug` | **Console**: switch the main view between **Leaderboard** and **Venue map**; the other stays in the side panel as a compact summary. **Start auto-switch** cycles between them every 15, 30 or 60 seconds; **Pause auto-switch** stops it. Manual switching resets the timer. The view, auto-switch setting and interval are remembered on this device. Team colours match between the map dots and both leaderboard layouts; teams needing attention are labelled in the leaderboard. Each leaderboard row has **Players** (remove a player who joined twice); solo teams that share a player's name are marked **Possible duplicate**. Also shows joins and players' messages (**From the phones**, with Reply), waves, pause, end and reveal, per-team messages and announcements (`GamesMaster`). The leaderboard shows how many lockbox digits each team has; the **Lockbox digits** panel reveals them. Each team shows as a playing piece on the map and leaderboard; click it to choose another. After **End hunt**, **Start a new run** keeps the run's standings under **Past runs** (CSV download) and clears the teams for the next group. |
+| `/gm/:slug` | **Console**: switch the main view between **Leaderboard** and **Venue map**; the other stays in the side panel as a compact summary. **Start auto-switch** cycles between them every 15, 30 or 60 seconds; **Pause auto-switch** checkpoints it. Manual switching resets the timer. The view, auto-switch setting and interval are remembered on this device. Team colours match between the map dots and both leaderboard layouts; teams needing attention are labelled in the leaderboard. Each leaderboard row has **Players** (remove a player who joined twice); solo teams that share a player's name are marked **Possible duplicate**. Also shows joins and players' messages (**From the phones**, with Reply), waves, pause, end and reveal, per-team messages and announcements (`GamesMaster`). The leaderboard shows how many lockbox digits each team has; the **Lockbox digits** panel reveals them. Each team shows as a playing piece on the map and leaderboard; click it to choose another. After **End hunt**, **Start a new run** keeps the run's standings under **Past runs** (CSV download) and clears the teams for the next group. |
 | `/gm/:slug/setup`, `/gm/:slug/setup/walk` | **Setup**: what goes where, placement status, GPS confirmation, kit list, printable placement and tag sheets (`SetupPlan`); the phone walkthrough per route (`SetupWalk`) |
 | `/gm/:slug/rehearsal` | **Rehearsal**: tech rehearsal checklist on a phone (`Rehearsal`) |
 | `/gm/:slug/test` | **Test mode** and dry-run report (`DryRun`). Testers join with a test team's code (`TEST-A-…`) and play apart from live play |
@@ -60,11 +60,11 @@ To try the live example game: open `/g/sedgeford/join`, join with key **LOVE** a
 
 `hunts/` holds ready-made hunts as JSON. Each file is a complete, importable hunt game — the clues, locations, answers and settings live in the file, not in app code. The hunt server offers them too: **Builder → Games → + New game → An example hunt** starts a game from one without downloading anything. You can also pick a file with **+ New game → A hunt file**, or import one into the open game with **Builder → Settings → Import hunt file**:
 
-- `hunts/north-pole-banquet.hunt.json` — **The North Pole Banquet Mystery**, an 8-stop Christmas dinner-table hunt (from `cluehunt_xmas_treasure_hunt.txt`; stops 4–8 completed to the same recipe). It uses all five Christmas mini-games, a letter cryptex (STAR) in the Yule-log envelope, a hidden cache, a Live-staff “sommelier” and a cryptex finale (7 · 2 · 9 · 4); starter key **NOEL**. Santa’s Flight Plan is a **Mini-game** stop, played straight from the clue with no card to hide; the rest use QR cards, the cache and live staff, with no GPS, phases, photos or NFC. Add teams in Builder → Teams (e.g. Team Tinsel, Team Mistletoe, Team Nutcracker), print the codes and publish.
-- `hunts/sedgeford.hunt.json` — **The Sedgeford Hunt**, the 12-stop house-and-grounds example (stops below): site plan, phases, messages, setup plan and kit list; add teams in Builder → Teams. Its phases have no times; set them in Builder → Phases.
+- `hunts/north-pole-banquet.hunt.json` — **The North Pole Banquet Mystery**, an 8-checkpoint Christmas dinner-table hunt (from `cluehunt_xmas_treasure_hunt.txt`; checkpoints 4–8 completed to the same recipe). It uses all five Christmas mini-games, a letter cryptex (STAR) in the Yule-log envelope, a hidden cache, a Live-staff “sommelier” and a cryptex finale (7 · 2 · 9 · 4); starter key **NOEL**. Santa’s Flight Plan is a **Mini-game** checkpoint, played straight from the clue with no card to hide; the rest use QR cards, the cache and live staff, with no GPS, phases, photos or NFC. Add teams in Builder → Teams (e.g. Team Tinsel, Team Mistletoe, Team Nutcracker), print the codes and publish.
+- `hunts/sedgeford.hunt.json` — **The Sedgeford Hunt**, the 12-checkpoint house-and-grounds example (checkpoints below): site plan, phases, messages, setup plan and kit list; add teams in Builder → Teams. Its phases have no times; set them in Builder → Phases.
 - `hunts/christmas-table.hunt.json` — **The Christmas Table Hunt**, a 7-stop dinner-table game. It uses place cards, a centrepiece envelope, crackers, napkin rings, the pudding and candles, with four digits opening a gift box. No GPS, phases or photos; import it, add teams in Builder → Teams, and publish.
 
-**What a hunt file holds.** **Export whole game** (Builder → Settings, or **Export** in the header) writes one self-contained file (format `cluehunt.hunt`, version 2) of the game's design: the hunt (stops, clues, answers, hints, codes, challenges, places and pins, zones, GPS, scoring, phases, quick messages, features, site plan), the setup plan (items, spots, routes, GPS readings and photos) and the kit list. Uploaded pictures (site plan, jigsaw pictures) travel inside the file, and the server stores them as the new game's own uploads. **No live data, ever:** no teams (organisers' or players' own solo teams), players, events, scores, scheduled announcements, rehearsal results, or setup and packing progress (every setup item goes out as *Not placed*, every kit item unpacked). Importing leaves the same things behind if an older file has them, and says so. Version 1 files still import.
+**What a hunt file holds.** **Export whole game** (Builder → Settings, or **Export** in the header) writes one self-contained file (format `cluehunt.hunt`, version 2) of the game's design: the hunt (checkpoints, clues, answers, hints, codes, challenges, places and pins, zones, GPS, scoring, phases, quick messages, features, site plan), the setup plan (items, spots, routes, GPS readings and photos) and the kit list. Uploaded pictures (site plan, jigsaw pictures) travel inside the file, and the server stores them as the new game's own uploads. **No live data, ever:** no teams (organisers' or players' own solo teams), players, events, scores, scheduled announcements, rehearsal results, or setup and packing progress (every setup item goes out as *Not placed*, every kit item unpacked). Importing leaves the same things behind if an older file has them, and says so. Version 1 files still import.
 
 Importing into the open game replaces its draft (and, if you tick it, its setup plan and kit list), so make a new game first if you want to keep what is open. Its link and teams are not changed. Teams are set up per event in Builder → Teams.
 
@@ -82,7 +82,7 @@ The player app isn't offered on iPhone/iPad: a home-screen app keeps its own sto
 
 ## Deploy
 
-Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify stop and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. A second image, `ghcr.io/sshort/cluehunt-api`, runs the API (`migrate` then `api` in `compose.production.yaml`) on the `cluehunt` database; Caddy proxies `/api/*` to it. Player links (`/g/<slug>/…`, "Which hunt?", old `/t/` links) use it, and so do the Builder, Games Master, setup and rehearsal screens once an organiser signs in (Builder → Games) and opens a server game. Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1, and Phase 2 for turning the API on in Coolify.
+Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify checkpoint and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. A second image, `ghcr.io/sshort/cluehunt-api`, runs the API (`migrate` then `api` in `compose.production.yaml`) on the `cluehunt` database; Caddy proxies `/api/*` to it. Player links (`/g/<slug>/…`, "Which hunt?", old `/t/` links) use it, and so do the Builder, Games Master, setup and rehearsal screens once an organiser signs in (Builder → Games) and opens a server game. Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1, and Phase 2 for turning the API on in Coolify.
 
 ## API
 
@@ -103,17 +103,17 @@ Organisers sign in at `/build` or `/gm`. That page links to **Forgot your passwo
 
 Password email uses Resend. Set `RESEND_API_KEY` and a Resend-verified `MAIL_FROM` on the Cluehunt API service; these are delivery credentials, not password policy or reset controls. Set `CLUEHUNT_PUBLIC_URL` to the public HTTPS origin so emailed links open the right app. For initial local setup, the same Resend configuration is needed when running `organiser add`.
 
-Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): answers and the finale combination as salted hashes, digits sealed until the stop is solved; clues, hints and codes as usual. Organiser devices get the full hunt. Phase windows are checked on the server at the phone's time (up to 3 hours back, 2 minutes ahead) in the API's timezone (`TZ`, default `Europe/London`). Offline player actions appear on the phone immediately and remain provisional until they sync. The server checks the stop sequence, code, answer and challenge evidence, and uses its receipt time for official progress. A phone cannot prove when it acted offline; an organiser should allow for that when comparing finish times.
+Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): answers and the finale combination as salted hashes, digits sealed until the checkpoint is solved; clues, hints and codes as usual. Organiser devices get the full hunt. Phase windows are checked on the server at the phone's time (up to 3 hours back, 2 minutes ahead) in the API's timezone (`TZ`, default `Europe/London`). Offline player actions appear on the phone immediately and remain provisional until they sync. The server checks the checkpoint sequence, code, answer and challenge evidence, and uses its receipt time for official progress. A phone cannot prove when it acted offline; an organiser should allow for that when comparing finish times.
 
 | Endpoint | |
 |---|---|
 | `GET /api/health` | Liveness and database check |
-| `GET /api/games/:slug` | A published game's title, venue and version (no stops or answers) |
+| `GET /api/games/:slug` | A published game's title, venue and version (no checkpoints or answers) |
 | `POST /api/lookup {code}` | Team code or starter key → `{slug, teamCode \| starterKey}` |
 | `GET /api/tags/:code` | Old `/t/<CODE>` link → `{slug}` when exactly one published game has that code |
-| `GET /api/play/:slug` | Before joining: a preview without stops or codes. With a player bearer token: the published hunt, leaderboard data and that team's private events |
+| `GET /api/play/:slug` | Before joining: a preview without checkpoints or codes. With a player bearer token: the published hunt, leaderboard data and that team's private events |
 | `GET /api/play/:slug/events?after=<cursor>` | With a player bearer token: new team and leaderboard events, plus teams, players and the published version |
-| `POST /api/play/:slug/join {name, mode, teamCode?, starterKey?, newPlayer?}` | Join a team by its code, or solo on a new team → player, team and a player token. `mode: 'rejoin'` carries on with an existing team from a new phone or browser: the team code (or a solo player's `SOLO-…` code) is the proof, so no starter key; a solo player gets their own player back and the old phone's token stops working. A solo join with a name already playing solo gets 409 (“are you the same person? carry on with your SOLO code”) unless `newPlayer: true` |
+| `POST /api/play/:slug/join {name, mode, teamCode?, starterKey?, newPlayer?}` | Join a team by its code, or solo on a new team → player, team and a player token. `mode: 'rejoin'` carries on with an existing team from a new phone or browser: the team code (or a solo player's `SOLO-…` code) is the proof, so no starter key; a solo player gets their own player back and the old phone's token checkpoints working. A solo join with a name already playing solo gets 409 (“are you the same person? carry on with your SOLO code”) unless `newPlayer: true` |
 | `POST /api/play/:slug/events {events}` | The phone's own player events (`Authorization: Bearer <token>`); progress evidence is checked by the server and stored once per event id |
 | `POST /api/play/:slug/leave` | Revoke this phone's player token |
 | `POST /api/auth/login`, `/logout`, `GET /api/auth/me` | Organiser sign-in (HttpOnly session cookie) |
@@ -126,11 +126,11 @@ Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): a
 | `PATCH …/:slug {slug}`, `PUT …/:slug/members {email, role}` | Change the link before publishing; set a member's role (owner, editor, gm, crew = the setup role) |
 | `GET …/:slug/sync?after&version&savedAt&stateAt` | What changed for a device's copy: the draft, the published hunt and setup state only when they changed; teams, players, new events |
 | `PUT …/:slug/state` | Setup, kit and rehearsal items, merged by id (setup role: setup and kit only); rehearsal notes; scheduled announcements |
-| `PUT …/:slug/stops/:stopId/gps` | One stop's location (setup and route walks; owner, editor, crew) |
+| `PUT …/:slug/stops/:stopId/gps` | One checkpoint's location (setup and route walks; owner, editor, crew) |
 | `PUT …/:slug/teams`, `POST …/:slug/events`, `POST …/:slug/clear-test` | Teams; Games Master and dry-run events; clear test data (owner, editor, gm) |
 | `POST …/:slug/players/:playerId/revoke` | Revoke a player's phone token (owner, editor, gm); the player can rejoin with their team code |
 | `POST …/:slug/players/:playerId/remove` | Take a player out, e.g. a duplicate join (owner, editor, gm): their phone goes back to the join screen; a solo team left empty goes too, with its events; a real team keeps its progress |
-| `GET /api/organiser/examples`, `GET …/examples/:name` | The example hunts in `hunts/` (title, stops, puzzles), and one example's hunt file, for **New game → An example hunt** (signed-in organisers) |
+| `GET /api/organiser/examples`, `GET …/examples/:name` | The example hunts in `hunts/` (title, checkpoints, puzzles), and one example's hunt file, for **New game → An example hunt** (signed-in organisers) |
 | `POST /api/organiser/import {slug, game}` | Move a device's game (draft, versions, teams, events, setup) to the server |
 
 CLI (`node dist-server/cli.js` in the image): `migrate`, one-time `organiser add <email>` bootstrap, `import <hunt-file> <slug> [owner-email] [--publish] [--demo]` (example files are in the image under `hunts/`), `grant <slug> <email> <owner|editor|gm|setup>`. Password policy, reset and change happen in the app. Tests (`server/api.test.ts`) run against PGlite, in-process Postgres, as part of `npm test`.
@@ -163,17 +163,17 @@ src/play|build|gm|tools  Screens
 src/components         Scanner (BarcodeDetector → jsQR fallback), styled QR, site-plan map
 ```
 
-- **Progress is events.** Found, solved, hint, wrong, ping, help, GM overrides, waves, pause and announcements are timestamped events. Score, digits, current stop, flags and ranks are all derived by `engine.ts`.
-- **The engine is the server boundary.** Every player and GM action goes through an engine command that validates it (unlock order, answers, pause/wave/end). When the Fastify/Hono API exists, these functions move there unchanged and the client stops receiving answers.
+- **Progress is events.** Found, solved, hint, wrong, ping, help, GM overrides, waves, pause and announcements are timestamped events. Score, digits, current checkpoint, flags and ranks are all derived by `engine.ts`.
+- **The engine is the server boundary.** Every player and GM action goes through an engine command that validates it (unlock order, answers, pause/wave/end). When the Fastify/Hono API exists, these functions move there unchanged and the client checkpoints receiving answers.
 - **Builder drafts vs published versions.** The Builder edits a draft; **Publish** snapshots an immutable version, and live play always uses the latest one.
 - **Realtime.** `store.ts` writes to `localStorage` and listens for `storage` events, so a Games Master tab and player tabs update each other live. This plays the part of SSE + Postgres `LISTEN/NOTIFY`.
 - **Test mode.** Test teams and events carry `session: 'test'`, so they never appear on the live board. **Clear test data** removes them.
 
-## The Sedgeford example: how the clues map to stops
+## The Sedgeford example: how the clues map to checkpoints
 
-`hunts/sedgeford.hunt.json`. Each clue in the sheet becomes a stop. Stop *n* shows clue *n*, and players solve it by scanning or tapping the code hidden at clue *n*'s target. Some stops need an extra step, so all four mechanics from the plan get used:
+`hunts/sedgeford.hunt.json`. Each clue in the sheet becomes a checkpoint. Checkpoint *n* shows clue *n*, and players solve it by scanning or tapping the code hidden at clue *n*'s target. Some checkpoints need an extra step, so all four mechanics from the plan get used:
 
-| Stop | Target | Type | Code | Extra |
+| Checkpoint | Target | Type | Code | Extra |
 |---|---|---|---|---|
 | 1 | Main Hall Kitchen | QR | KIT-01 | |
 | 2 | Snooker Room | NFC | SNK-02 | |
@@ -188,7 +188,7 @@ src/components         Scanner (BarcodeDetector → jsQR fallback), styled QR, s
 | 11 | Lake viewpoint | Hidden cache | LAK-11 | Digit #4 = 9, hot or cold |
 | ★ | Dining Room | Lockbox | CRY-12 | Cryptex 7319 |
 
-The hints, which digits go where, the bar staff's password and the GPS targets are invented example data. The GPS points sit on a placeholder grid near the estate; the setup walkthrough's **Set GPS coordinates** step (required for every hot-or-cold stop, and flagged on the setup plan until done) overwrites them with real readings taken on site.
+The hints, which digits go where, the bar staff's password and the GPS targets are invented example data. The GPS points sit on a placeholder grid near the estate; the setup walkthrough's **Set GPS coordinates** step (required for every hot-or-cold checkpoint, and flagged on the setup plan until done) overwrites them with real readings taken on site.
 
 ## Not in this model yet
 

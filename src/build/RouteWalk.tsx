@@ -20,7 +20,7 @@ export function RouteWalk() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  if (!stop) return <Phone><div className="phone-body">No stops yet. <Link to={O.build()}>Back to the Builder</Link></div></Phone>;
+  if (!stop) return <Phone><div className="phone-body">No checkpoints yet. <Link to={O.build()}>Back to the Builder</Link></div></Phone>;
 
   const g = E.stopGps(stop);
   const planned = E.plannedGps(stop);
@@ -44,7 +44,7 @@ export function RouteWalk() {
         ? { ok: false, text: `Saved, but ±${acc} m is fuzzy${stop.hotCold.enabled ? ` for a ${stop.hotCold.radiusM} m hot-or-cold circle` : ''}. Step into the open and set it again.` }
         : { ok: true, text: `Saved: ${f.lat.toFixed(5)}, ${f.lng.toFixed(5)} (±${acc} m).` });
     } catch (e) {
-      setMsg({ ok: false, text: `${e instanceof Error ? e.message : 'No GPS reading.'}${stop.hotCold.enabled ? '' : ' Indoors that’s normal: you can skip this stop.'}` });
+      setMsg({ ok: false, text: `${e instanceof Error ? e.message : 'No GPS reading.'}${stop.hotCold.enabled ? '' : ' Indoors that’s normal: you can skip this checkpoint.'}` });
     } finally {
       setBusy(false);
     }
@@ -55,12 +55,12 @@ export function RouteWalk() {
       <div className="phone-body" style={{ paddingTop: 14, gap: 12 }}>
         <div className="col" style={{ gap: 6 }}>
           <div className="spread" style={{ fontSize: 13, fontWeight: 600 }}>
-            <span>Stop {E.stopLabel(hunt, idx)} of {hunt.stops.length}</span>
+            <span>Checkpoint {E.stopLabel(hunt, idx)} of {hunt.stops.length}</span>
             <span className="muted">{setCount} of {hunt.stops.length} located</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${hunt.stops.length},minmax(0,1fr))`, gap: 4 }}>
             {hunt.stops.map((s, k) => (
-              <button key={s.id} aria-label={`Stop ${k + 1}: ${s.name}${E.plannedGps(s) ? ', located' : ''}`} onClick={() => go(k)} style={{ height: 6, border: 0, padding: 0, borderRadius: 3, background: k === idx ? 'var(--brass-dark)' : E.plannedGps(s) ? 'var(--green)' : s.hotCold.enabled ? '#E3B3A6' : '#E2DDD1' }} />
+              <button key={s.id} aria-label={`Checkpoint ${k + 1}: ${s.name}${E.plannedGps(s) ? ', located' : ''}`} onClick={() => go(k)} style={{ height: 6, border: 0, padding: 0, borderRadius: 3, background: k === idx ? 'var(--brass-dark)' : E.plannedGps(s) ? 'var(--green)' : s.hotCold.enabled ? '#E3B3A6' : '#E2DDD1' }} />
             ))}
           </div>
         </div>
@@ -94,7 +94,7 @@ export function RouteWalk() {
       <div style={{ padding: '12px 20px 20px', display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 10, flex: 'none' }}>
         <button className="btn outline" style={{ height: 50, borderRadius: 12 }} disabled={idx === 0} onClick={() => go(idx - 1)}>Previous</button>
         {idx < hunt.stops.length - 1
-          ? <button className="btn" style={{ height: 50, borderRadius: 12 }} onClick={() => go(idx + 1)}>{planned || !stop.hotCold.enabled ? 'Next stop' : 'Skip for now'}</button>
+          ? <button className="btn" style={{ height: 50, borderRadius: 12 }} onClick={() => go(idx + 1)}>{planned || !stop.hotCold.enabled ? 'Next checkpoint' : 'Skip for now'}</button>
           : <Link to={O.build('map')} className="btn" style={{ height: 50, borderRadius: 12 }}>Done</Link>}
       </div>
     </Phone>

@@ -21,26 +21,26 @@ export function featuresOf(h: Pick<Hunt, 'features'>): Features {
 type Flag = Exclude<keyof Features, 'challenges'>;
 
 export const FEATURE_GROUPS: { title: string; items: { key: Flag; label: string; blurb: string }[] }[] = [
-  { title: 'How players find stops', items: [
+  { title: 'How players find checkpoints', items: [
     { key: 'qr', label: 'QR codes', blurb: 'Printed codes scanned with the camera' },
     { key: 'nfc', label: 'NFC tags', blurb: 'Tap a phone on a tag hidden in the decor' },
     { key: 'staff', label: 'Live staff', blurb: 'A password given out by briefed staff' },
     { key: 'cache', label: 'Hidden caches', blurb: 'Containers with a code inside' },
-    { key: 'photo', label: 'Photo stops', blurb: 'Point the camera at the correct photo, e.g. one framed photo among several' },
+    { key: 'photo', label: 'Photo checkpoints', blurb: 'Point the camera at the correct photo, e.g. one framed photo among several' },
   ] },
   { title: 'Puzzles', items: [
-    { key: 'answers', label: 'Answers', blurb: 'A question to answer after finding a stop' },
-    { key: 'cryptex', label: 'Cryptex finale', blurb: 'Stops give digits; the last stop is a combination lock' },
+    { key: 'answers', label: 'Answers', blurb: 'A question to answer after finding a checkpoint' },
+    { key: 'cryptex', label: 'Cryptex finale', blurb: 'Checkpoints give digits; the last checkpoint is a combination lock' },
   ] },
   { title: 'Help and competition', items: [
-    { key: 'hints', label: 'Hints', blurb: 'Three tiered hints per stop, with point costs' },
-    { key: 'hotCold', label: 'Hot or cold', blurb: 'GPS meter on outdoor stops' },
+    { key: 'hints', label: 'Hints', blurb: 'Three tiered hints per checkpoint, with point costs' },
+    { key: 'hotCold', label: 'Hot or cold', blurb: 'GPS meter on outdoor checkpoints' },
     { key: 'leaderboard', label: 'Leaderboard', blurb: 'Team and player rankings' },
   ] },
   { title: 'Joining and timing', items: [
     { key: 'teams', label: 'Teams', blurb: 'Join a team with a code (off: everyone plays solo)' },
     { key: 'starterKey', label: 'Starter key', blurb: '4-letter key from the online prelude, needed to join' },
-    { key: 'phases', label: 'Phases', blurb: 'Open and close stops by date and time' },
+    { key: 'phases', label: 'Phases', blurb: 'Open and close checkpoints by date and time' },
     { key: 'ar', label: 'AR toast', blurb: 'Link to the AR photo filter when the hunt is finished' },
   ] },
 ];
@@ -99,15 +99,15 @@ export function featureWarnings(h: Hunt): string[] {
   const f = featuresOf(h);
   const w: string[] = [];
   // `what` picks {one|many} by the count: "1 stop has…", "3 stops have…".
-  const count = (n: number, what: string, then: string) => n && w.push(`${n} stop${n > 1 ? 's' : ''} ${what.replace(/\{([^|}]*)\|([^}]*)\}/g, n > 1 ? '$2' : '$1')}: ${then}`);
+  const count = (n: number, what: string, then: string) => n && w.push(`${n} checkpoint${n > 1 ? 's' : ''} ${what.replace(/\{([^|}]*)\|([^}]*)\}/g, n > 1 ? '$2' : '$1')}: ${then}`);
   count(h.stops.filter((s) => !typeAllowed(s.type, f)).length, '{has|have} a type that’s switched off', 'they still work by typing their code, but change their type');
   count(h.stops.filter((s) => s.challenge && !f.challenges[s.challenge.kind]).length, '{uses|use} a switched-off mini-game', 'their links open straight to the clue');
-  count(h.stops.filter((s) => s.type === 'Mini-game' && !s.challenge).length, '{is|are} a Mini-game stop with no game', 'choose a mini-game in the stop’s Trigger tab');
-  if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the stop solves it');
+  count(h.stops.filter((s) => s.type === 'Mini-game' && !s.challenge).length, '{is|are} a Mini-game checkpoint with no game', 'choose a mini-game in the checkpoint’s Trigger tab');
+  if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the checkpoint solves it');
   if (!f.cryptex) count(h.stops.filter((s) => s.digit !== undefined).length, '{gives|give} a digit', 'digits are hidden and there’s no cryptex');
   if (!f.hotCold) count(h.stops.filter((s) => s.hotCold.enabled).length, '{uses|use} hot or cold', 'the meter is hidden');
   if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time');
-  if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !s.photo?.target).length, '{is a Photo stop|are Photo stops} with no photo yet', 'add the photo in the stop’s Photo tab; until then players type the code');
-  if (f.cryptex && h.stops[h.stops.length - 1]?.type !== 'Lockbox') w.push('The last stop isn’t a Lockbox, so the cryptex finale is skipped.');
+  if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !s.photo?.target).length, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo in the checkpoint’s Photo tab; until then players type the code');
+  if (f.cryptex && h.stops[h.stops.length - 1]?.type !== 'Lockbox') w.push('The last checkpoint isn’t a Lockbox, so the cryptex finale is skipped.');
   return w;
 }
