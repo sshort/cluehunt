@@ -91,7 +91,10 @@ function ScanBody() {
       )}
       {usePhoto && photoStop
         ? <PhotoScanner key={photoStop.id} candidates={photoCandidates(photoStop.photo!)} aspect={photoStop.photo!.target!.aspect} strictness={photoStop.photo!.strictness} hint="Fit the photo inside the frame and hold still" onMatch={(m) => onPhoto(m.id)} paused={!!result?.ok} />
-        : f.qr && <Scanner hint="Point at a QR card, plaque or label" onResult={submit} paused={!!result?.ok} />}
+        : f.qr && <>
+          <Scanner hint="Point at a QR card, plaque or label" onResult={submit} paused={!!result?.ok} />
+          <span className="small muted" style={{ textAlign: 'center' }}>Not reading? Your phone’s own camera app scans the card too: tap the link it shows.</span>
+        </>}
 
       {result && (
         <div className="card" role="status" style={{ gap: 4, borderColor: result.ok ? 'var(--green)' : '#E3B3A6', background: result.ok ? 'var(--tint)' : 'var(--error-bg)' }}>

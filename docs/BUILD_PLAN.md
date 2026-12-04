@@ -893,6 +893,17 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### QR scanning off the main thread (2026-12-04)
+
+On iPhones (no native BarcodeDetector), jsQR decoded every frame on the page's main thread,
+about 8 times a second, which can make the screen stutter. The scanner now draws each frame on
+the page and decodes it in a worker (`src/components/qrWorker.ts`), one frame at a time. If the
+worker can't start, errors, or doesn't answer within 2 s, decoding falls back to the main
+thread. The Scan and Join scanners also say the phone's own camera app reads the cards: stop
+cards and the starter card are links, so iPhone's native reader opens the right page. Checked
+with a fake camera feed in Chromium, dev and production builds: codes read in about 0.6 s, in
+the worker.
+
 ### Running a game again for another group (2026-12-04)
 
 Requested: start a game again after it has finished, for a second run with different teams.

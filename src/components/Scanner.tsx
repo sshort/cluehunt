@@ -34,6 +34,54 @@ async function nativeDetector(): Promise<BarcodeDetectorLike | null> {
 }
 
 /**
+ * jsQR in a background worker, one frame at a time, so decoding (tens of ms a frame
+ * on a phone) doesn't stall the page. Falls back to the main thread if workers fail.
+ */
+type Decode = (data: Uint8ClampedArray, w: number, h: number) => Promise<string>;
+function makeDecoder(): { decode: Decode; close: () => void } {
+  const local: Decode = async (data, w, h) => jsQR(data, w, h, { inversionAttempts: 'dontInvert' })?.data ?? '';
+  let worker: Worker | null = null;
+  try {
+    worker = new Worker(new URL('./qrWorker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    return { decode: local, close: () => {} };
+  }
+  let next = 0;
+  const waiting = new Map<number, (text: string) => void>();
+  let broken = false;
+  worker.onmessage = (e: MessageEvent<{ id: number; text: string }>) => {
+    waiting.get(e.data.id)?.(e.data.text);
+    waiting.delete(e.data.id);
+  };
+  worker.onerror = () => {
+    broken = true; // e.g. a browser that can't start module workers: decode here instead
+    waiting.forEach((done) => done(''));
+    waiting.clear();
+  };
+  return {
+    decode: (data, w, h) => {
+      if (broken || !worker) return local(data, w, h);
+      const id = ++next;
+      return new Promise<string>((done) => {
+        // A worker that never answers (it shouldn't) mustn't stop the scanning: decode here from then on.
+        const late = setTimeout(() => {
+          if (waiting.delete(id)) {
+            broken = true;
+            done('');
+          }
+        }, 2000);
+        waiting.set(id, (text) => {
+          clearTimeout(late);
+          done(text);
+        });
+        worker!.postMessage({ id, buf: data.buffer, w, h }, [data.buffer]);
+      });
+    },
+    close: () => worker?.terminate(),
+  };
+}
+
+/**
  * Where jsQR looks in a w×h frame, in turn: the middle square (where the
  * viewfinder is) at up to 800 px, then the whole frame at up to 1280 px wide.
  */
@@ -109,6 +157,7 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
     const v = video.current;
     if (!v || !stream.current) return;
     const detector = await nativeDetector();
+    const decoder = makeDecoder();
     let n = 0;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -122,7 +171,7 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
       cb.current(text);
     };
     const tick = async () => {
-      if (!stream.current) return;
+      if (!stream.current) return decoder.close();
       if (!pausedRef.current && v.readyState >= 2) {
         try {
           n++;
@@ -134,7 +183,7 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
             canvas.width = r.dw;
             canvas.height = r.dh;
             ctx.drawImage(v, r.sx, r.sy, r.sw, r.sh, 0, 0, r.dw, r.dh);
-            found = jsQR(ctx.getImageData(0, 0, r.dw, r.dh).data, r.dw, r.dh, { inversionAttempts: 'dontInvert' })?.data ?? '';
+            found = await decoder.decode(ctx.getImageData(0, 0, r.dw, r.dh).data, r.dw, r.dh);
           }
           if (found) emit(found);
         } catch {
