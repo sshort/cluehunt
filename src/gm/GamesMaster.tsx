@@ -11,6 +11,7 @@ import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
 import { PlayersDialog } from './PlayersDialog';
 import * as E from '../shared/engine';
+import type { Hunt } from '../shared/types';
 import { featuresOf } from '../shared/features';
 import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, useDB, useNow, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -74,6 +75,7 @@ export function GamesMaster() {
 
   const colors = teamColors(states.map((s) => s.team.id));
   const colorFor = (id: string) => colors.get(id) ?? '#2463A6';
+  const digitTotal = hunt.stops.filter(E.hasDigit).length;
   const dots: MapDot[] = playing.map((s) => ({ key: s.team.id, x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
   const audit = db.events.filter((e) => e.session === 'live' && AUDIT_KINDS.has(e.kind)).slice(-30).reverse();
 
@@ -228,7 +230,7 @@ export function GamesMaster() {
                           </div>
                         </td>
                         <td className="nowrap">{!s.started ? <span className="muted">Waiting</span> : s.finished ? <b style={{ color: 'var(--green-hover)' }}>Finished</b> : `${E.stopLabel(hunt, s.index)} · ${s.stop!.name}`}</td>
-                        <td className="nowrap" style={{ fontFamily: 'var(--display)', fontWeight: 600, letterSpacing: '.15em', color: 'var(--brass-text)' }}>{s.digits.map((d) => d.digit).join(' ') || '—'}</td>
+                        <td className="nowrap" title="How many lockbox digits the team has. The digits themselves are in the Lockbox digits panel.">{digitTotal ? `${s.digits.length} of ${digitTotal}` : '—'}</td>
                         <td className="nowrap"><span style={{ fontWeight: 600, color: flag ? 'var(--error)' : 'var(--ink)' }}>{s.started && !s.finished ? `${Math.floor(E.minutesAtStop(s, now))} min` : '—'}</span></td>
                         <td>{s.hintsUsed}</td>
                         <td>{s.pings}</td>
@@ -270,6 +272,7 @@ export function GamesMaster() {
                 {s.helpAt && <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setMsgTo(s)}>Reply to help request</button>}
               </div>)}
             </section>}
+            {digitTotal > 0 && <DigitsPanel hunt={hunt} rows={rows} colorFor={colorFor} />}
             <section className="card" aria-label="From the phones">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>From the phones</h2>
               {fromPhones.length === 0 ? (
@@ -350,5 +353,45 @@ export function GamesMaster() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Each team's lockbox digits, hidden until the Games Master reveals them, so a
+ * console on a big screen or seen over a shoulder doesn't give the combination away.
+ */
+function DigitsPanel({ hunt, rows, colorFor }: { hunt: Hunt; rows: E.TeamState[]; colorFor: (id: string) => string }) {
+  const [shown, setShown] = useState(false);
+  const digitStops = hunt.stops.filter(E.hasDigit);
+  const combo = digitStops.map((st) => st.digit);
+  const playing = rows.filter((r) => r.started);
+  return (
+    <section className="card" aria-label="Lockbox digits">
+      <div className="spread">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Lockbox digits</h2>
+        <button className="mini" aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Reveal'}</button>
+      </div>
+      {!shown ? (
+        <span className="small muted">Hidden, so nobody reads the combination off this screen. Reveal to help a team at the cryptex.</span>
+      ) : (
+        <>
+          {combo.every((d) => d !== undefined) && (
+            <div className="spread small"><span className="muted">Combination</span><b style={{ fontFamily: 'var(--display)', letterSpacing: '.2em', color: 'var(--brass-text)' }}>{combo.join(' ')}</b></div>
+          )}
+          {playing.length === 0 && <span className="small muted">No team has started yet.</span>}
+          {playing.map((r) => {
+            const got = new Map(r.digits.map((d) => [d.stop.id, d.digit]));
+            return (
+              <div key={r.team.id} className="spread" style={{ gap: 8, borderTop: '1px solid var(--border)', paddingTop: 6 }}>
+                <span className="row small" style={{ gap: 7 }}><TeamDot color={colorFor(r.team.id)} />{r.team.name}</span>
+                <span title="In stop order; a dot is a digit not found yet" style={{ fontFamily: 'var(--display)', fontWeight: 600, letterSpacing: '.2em', color: 'var(--brass-text)' }}>
+                  {digitStops.map((st) => got.get(st.id) ?? '·').join(' ')}
+                </span>
+              </div>
+            );
+          })}
+        </>
+      )}
+    </section>
   );
 }
