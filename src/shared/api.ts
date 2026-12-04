@@ -180,7 +180,7 @@ export const api = {
   orgEvents: (slug: string, events: HuntEvent[]) => call<{ stored: number }>('POST', `${org(slug)}/events`, { events }),
   clearTest: (slug: string) => call<{ ok: true }>('POST', `${org(slug)}/clear-test`, {}),
   removePlayer: (slug: string, playerId: string) => call<{ ok: true; teamRemoved: boolean }>('POST', `${org(slug)}/players/${encodeURIComponent(playerId)}/remove`, {}),
-  resetLive: (slug: string, results?: RunResults) => call<{ ok: true; teams: number; run?: number }>('POST', `${org(slug)}/reset-live`, results ? { results } : {}),
+  resetLive: (slug: string, results?: RunResults, clearedAt = Date.now()) => call<{ ok: true; teams: number; run?: number }>('POST', `${org(slug)}/reset-live`, { ...(results ? { results } : {}), clearedAt }),
   pastRuns: (slug: string) => call<{ runs: PastRun[] }>('GET', `${org(slug)}/runs`),
   importGame: (slug: string, game: DB, demo = false) => call<{ id: string; slug: string; title: string }>('POST', '/organiser/import', { slug, game, demo }, undefined, 60_000),
   copyAsDemo: (slug: string, newSlug: string) => call<{ slug: string; title: string }>('POST', `${org(slug)}/copy-as-demo`, { slug: newSlug }),

@@ -82,17 +82,59 @@ function makeDecoder(): { decode: Decode; close: () => void } {
 }
 
 /**
- * Where jsQR looks in a w×h frame, in turn: the middle square (where the
- * viewfinder is) at up to 800 px, then the whole frame at up to 1280 px wide.
+ * Where jsQR looks in a w×h frame, one region a frame in turn: the middle square
+ * (where the viewfinder is) at up to 800 px; the whole frame at up to 1280 px wide;
+ * a tight middle crop at full resolution, for a small or distant code; and the
+ * whole frame shrunk to 480 px, which reads a big, close or slightly blurred code
+ * that the full-size frames miss.
  */
 export function scanRegions(w: number, h: number): { sx: number; sy: number; sw: number; sh: number; dw: number; dh: number }[] {
   const side = Math.round(Math.min(w, h) * 0.75);
   const cs = Math.min(side, 800);
   const fw = Math.min(w, 1280);
+  const tight = Math.round(Math.min(w, h) * 0.4);
+  const sw = Math.min(w, 480);
   return [
     { sx: Math.round((w - side) / 2), sy: Math.round((h - side) / 2), sw: side, sh: side, dw: cs, dh: cs },
     { sx: 0, sy: 0, sw: w, sh: h, dw: fw, dh: Math.round((h / w) * fw) },
+    { sx: Math.round((w - tight) / 2), sy: Math.round((h - tight) / 2), sw: tight, sh: tight, dw: Math.min(tight, 600), dh: Math.min(tight, 600) },
+    { sx: 0, sy: 0, sw: w, sh: h, dw: sw, dh: Math.round((h / w) * sw) },
   ];
+}
+
+/**
+ * Read a QR code from a photo (the phone's own camera, which focuses properly):
+ * the whole picture at several sizes, then the middle, trying light-on-dark too.
+ */
+export async function decodePhoto(file: Blob): Promise<string> {
+  const img = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const long = Math.max(img.width, img.height);
+  // Small first: shrinking is quick and averages out a photo's grain. Then larger, for a
+  // small code in a big picture, then the middle of the picture. A softened pass (grain) comes early.
+  const tries: [number, number, number, number, number, string][] = []; // sx, sy, sw, sh, target long side, filter
+  const m = Math.round(Math.min(img.width, img.height) * 0.6);
+  const mid: [number, number, number, number] = [Math.round((img.width - m) / 2), Math.round((img.height - m) / 2), m, m];
+  tries.push([0, 0, img.width, img.height, Math.min(800, long), 'none'], [0, 0, img.width, img.height, Math.min(800, long), 'blur(1px)']);
+  for (const size of [500, 1200, 1600]) tries.push([0, 0, img.width, img.height, Math.min(size, long), 'none']);
+  for (const size of [800, 500]) tries.push([...mid, Math.min(size, m), 'none']);
+  tries.push([0, 0, img.width, img.height, Math.min(1200, long), 'blur(1px)']);
+  try {
+    for (const [sx, sy, sw, sh, target, filter] of tries) {
+      const k = target / Math.max(sw, sh);
+      canvas.width = Math.max(1, Math.round(sw * k));
+      canvas.height = Math.max(1, Math.round(sh * k));
+      ctx.filter = filter; // ignored where unsupported: that pass is then just a repeat
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      ctx.filter = 'none';
+      const found = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' })?.data;
+      if (found) return found;
+    }
+  } finally {
+    img.close();
+  }
+  return '';
 }
 
 export function Scanner({ onResult, hint, height = 330, paused = false }: { onResult: (text: string) => void; hint: string; height?: number; paused?: boolean }) {
@@ -101,6 +143,10 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
   const [error, setError] = useState('');
   const [torch, setTorch] = useState(false);
   const [torchAvailable, setTorchAvailable] = useState(false);
+  const [zoomRange, setZoomRange] = useState<{ min: number; max: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [photoNote, setPhotoNote] = useState('');
+  const photoInput = useRef<HTMLInputElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const cb = useRef(onResult);
   cb.current = onResult;
@@ -140,8 +186,9 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
       if (!video.current) return stop(); // closed while the camera opened
       stream.current = s;
       const track = s.getVideoTracks()[0];
-      const caps = (track.getCapabilities?.() ?? {}) as { torch?: boolean };
+      const caps = (track.getCapabilities?.() ?? {}) as { torch?: boolean; zoom?: { min: number; max: number } };
       setTorchAvailable(!!caps.torch);
+      if (caps.zoom && caps.zoom.max >= 2) setZoomRange({ min: caps.zoom.min, max: caps.zoom.max });
       const v = video.current;
       v.srcObject = s;
       await v.play();
@@ -195,6 +242,45 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
     tick();
   }
 
+  /** 1× → 2× → 3× → 1×: a code across the room fills more of the picture, and stays in focus. */
+  async function nextZoom() {
+    const track = stream.current?.getVideoTracks()[0];
+    if (!track || !zoomRange) return;
+    const steps = [1, 2, 3].filter((z) => z >= zoomRange.min && z <= zoomRange.max);
+    const to = steps[(steps.indexOf(zoom) + 1) % steps.length] ?? 1;
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: to } as MediaTrackConstraintSet] });
+      setZoom(to);
+    } catch {
+      setZoomRange(null);
+    }
+  }
+
+  /** A tap on the picture refocuses there, where the camera allows it (Android Chrome). */
+  function focusAt(e: React.PointerEvent<HTMLDivElement>) {
+    const track = stream.current?.getVideoTracks()[0];
+    if (!track) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const point = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    track.applyConstraints({ advanced: [{ pointsOfInterest: [point], focusMode: 'single-shot' } as MediaTrackConstraintSet] })
+      .then(() => setTimeout(() => track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => {}), 1500))
+      .catch(() => {});
+  }
+
+  async function onPhoto(file: File | undefined) {
+    if (!file) return;
+    setPhotoNote('Reading the photo…');
+    try {
+      const text = await decodePhoto(file);
+      if (text) {
+        setPhotoNote('');
+        cb.current(text);
+      } else setPhotoNote('No QR code found in that photo. Fill the picture with the code, keep it sharp, and try again.');
+    } catch {
+      setPhotoNote('Couldn’t open that photo. Try again.');
+    }
+  }
+
   async function toggleTorch() {
     const track = stream.current?.getVideoTracks()[0];
     if (!track) return;
@@ -207,7 +293,8 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
   }
 
   return (
-    <div style={{ position: 'relative', height, borderRadius: 18, background: '#1B211E', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
+    <div className="col" style={{ gap: 8, flex: 'none' }}>
+    <div onPointerUp={state === 'running' ? focusAt : undefined} style={{ position: 'relative', height, borderRadius: 18, background: '#1B211E', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
       <video ref={video} playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: state === 'running' ? 1 : 0 }} />
       {state !== 'running' && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 45%,#36413B 0%,#1B211E 70%)' }} />}
       <div style={{ position: 'relative', width: 200, height: 200 }}>
@@ -224,11 +311,20 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
         )}
       </div>
       <div style={{ position: 'absolute', left: 12, right: 12, bottom: 16, textAlign: 'center', color: state === 'error' ? '#F4C7B8' : '#fff', fontSize: 13 }}>{state === 'error' ? error : hint}</div>
+      {zoomRange && (
+        <button aria-label={`Zoom ${zoom}×: change`} onClick={nextZoom} style={{ position: 'absolute', left: 12, top: 12, height: 44, minWidth: 44, padding: '0 10px', borderRadius: 22, border: 0, background: zoom > 1 ? '#E3B861' : 'rgba(255,255,255,.16)', color: zoom > 1 ? '#2A1E06' : '#fff', fontWeight: 600 }}>
+          {zoom}×
+        </button>
+      )}
       {torchAvailable && (
         <button aria-label="Torch" aria-pressed={torch} onClick={toggleTorch} style={{ position: 'absolute', right: 12, top: 12, width: 44, height: 44, borderRadius: 22, border: 0, background: torch ? '#E3B861' : 'rgba(255,255,255,.16)', color: torch ? '#2A1E06' : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <IconTorch size={20} />
         </button>
       )}
+    </div>
+    <input ref={photoInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void onPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+    <button type="button" className="mini" style={{ alignSelf: 'center' }} onClick={() => photoInput.current?.click()}>Camera struggling? Take a photo of the code</button>
+    {photoNote && <span className="small" role="status" style={{ textAlign: 'center' }}>{photoNote}</span>}
     </div>
   );
 }

@@ -179,6 +179,7 @@ export async function putTeams(q: Queryable, game: Game, input: unknown) {
 export async function orgEvents(q: Queryable, game: Game, input: unknown) {
   if (!Array.isArray(input) || input.length > 500) throw new ApiError(400, 'Send up to 500 events.');
   const teams = new Set((await q.query<{ id: string }>('select id from teams where game_id = $1', [game.id])).rows.map((r) => r.id));
+  const resetAt = Number((await q.query<{ live_reset_at: string }>('select live_reset_at from games where id = $1', [game.id])).rows[0]?.live_reset_at ?? 0);
   let stored = 0;
   for (const raw of input) {
     const e = (isObj(raw) ? raw : {}) as Partial<HuntEvent>;
@@ -186,6 +187,9 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown) {
       throw new ApiError(400, `Event ${String(e.id ?? '?')} is not valid.`);
     }
     if (e.teamId !== undefined && !teams.has(e.teamId)) continue; // its team was cleared away meanwhile
+    // A hunt-wide event from before the live session was cleared (an End hunt that was still on
+    // its way when Start a new run cleared the run) would end or pause the new run: drop it.
+    if (e.session === 'live' && !e.teamId && e.t < resetAt) continue;
     if (e.data !== undefined && (!isObj(e.data) || JSON.stringify(e.data).length > 4096)) throw new ApiError(400, `Event ${e.id}: bad data.`);
     stored += (await q.query(
       `insert into events (game_id, id, t, kind, session, team_id, player_id, stop_id, data)
@@ -208,7 +212,7 @@ export async function clearTest(q: Queryable, game: Game) {
  * phones are signed out) and event goes, including any sample teams the game
  * was made with. The published hunt, setup and test session stay.
  */
-export async function resetLive(q: Queryable, game: Game, results?: unknown) {
+export async function resetLive(q: Queryable, game: Game, results?: unknown, clearedAt?: unknown) {
   let run: number | undefined;
   if (results !== undefined) {
     // A new run: keep this run's standings (what the Games Master saw) before clearing.
@@ -219,7 +223,10 @@ export async function resetLive(q: Queryable, game: Game, results?: unknown) {
   }
   await q.query(`delete from events where game_id = $1 and session = 'live'`, [game.id]);
   const teams = (await q.query(`delete from teams where game_id = $1 and session = 'live' returning id`, [game.id])).rows.length;
-  await q.query('update games set live_epoch = live_epoch + 1 where id = $1', [game.id]);
+  // The clearing device's clock, as its events are stamped with it (within 10 minutes of the server's).
+  const now = Date.now();
+  const at = typeof clearedAt === 'number' && Number.isFinite(clearedAt) && Math.abs(clearedAt - now) < 600_000 ? Math.round(clearedAt) : now;
+  await q.query('update games set live_epoch = live_epoch + 1, live_reset_at = $2 where id = $1', [game.id, at]);
   return { ok: true, teams, run };
 }
 

@@ -961,13 +961,21 @@ export const gm = {
   async resetLive(keepResults = false): Promise<string | null> {
     const meta = openGame();
     if (meta.cloud) {
+      // Send what's queued first (an End hunt pressed a moment ago), and keep background syncs
+      // out until the clear is done, so nothing from this run reaches the server after it.
+      while (cloudBusy.has(meta.id)) await new Promise((r) => setTimeout(r, 100));
+      await syncCloud(meta.id);
+      cloudBusy.add(meta.id);
       try {
         await api.resetLive(meta.slug, keepResults ? runResults(db) : undefined);
       } catch (err) {
         return err instanceof Error ? err.message : 'Couldn’t clear the live game.';
+      } finally {
+        cloudBusy.delete(meta.id);
       }
     }
     update((d) => {
+      d.scheduled = []; // the old run's scheduled announcements mustn't go out in the next one
       const live = new Set(d.teams.filter((t) => t.session === 'live').map((t) => t.id));
       d.teams = d.teams.filter((t) => !live.has(t.id));
       d.players = d.players.filter((p) => !live.has(p.teamId));

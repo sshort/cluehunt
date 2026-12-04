@@ -4,8 +4,8 @@ import { downloadDataUrl, downloadText, joinUrl, printQrCard, Qr, qrPngDataUrl, 
 type ShareFn = (data: { title: string; text: string; url: string }) => Promise<void>;
 
 /** Copy, share, print and download actions for a game's join link. */
-export function JoinQrActions({ slug, title, color = '#2F6B4F' }: { slug: string; title: string; color?: string }) {
-  const url = joinUrl(slug);
+export function JoinQrActions({ slug, title, color = '#2F6B4F', starterKey }: { slug: string; title: string; color?: string; starterKey?: string }) {
+  const url = joinUrl(slug, starterKey);
   const [note, setNote] = useState('');
   const share = (navigator as unknown as { share?: ShareFn }).share;
   const canShare = typeof share === 'function';
@@ -50,12 +50,12 @@ export function JoinQrActions({ slug, title, color = '#2F6B4F' }: { slug: string
 }
 
 /** The join QR on the door: show it, or print/share it. */
-export function JoinQrDialog({ slug, title, onClose }: { slug: string; title: string; onClose: () => void }) {
+export function JoinQrDialog({ slug, title, onClose, starterKey }: { slug: string; title: string; onClose: () => void; starterKey?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  const url = joinUrl(slug);
+  const url = joinUrl(slug, starterKey);
   return (
     <dialog ref={ref} className="install-dialog" style={{ width: 'min(520px, calc(100vw - 32px))', maxWidth: 'none' }} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
       <div className="col" style={{ gap: 14 }}>
@@ -68,10 +68,10 @@ export function JoinQrDialog({ slug, title, onClose }: { slug: string; title: st
           <div className="col" style={{ gap: 6, minWidth: 220, flex: 1 }}>
             <b style={{ fontSize: 15 }}>{title}</b>
             <a href={url} target="_blank" rel="noreferrer" className="small" style={{ overflowWrap: 'anywhere' }}>{url}</a>
-            <span className="small muted">Guests enter their name and team code after scanning.</span>
+            <span className="small muted">{starterKey ? <>Scanning it fills in the starter key <b style={{ color: 'var(--ink)', letterSpacing: '.08em' }}>{starterKey.toUpperCase()}</b>: guests only add their name (and a team code, for a team).</> : 'Guests enter their name and team code after scanning.'}</span>
           </div>
         </div>
-        <JoinQrActions slug={slug} title={title} />
+        <JoinQrActions slug={slug} title={title} starterKey={starterKey} />
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button type="button" className="primary-sm" onClick={() => ref.current?.close()}>Done</button>
         </div>

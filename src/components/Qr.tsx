@@ -81,7 +81,16 @@ export function tagUrl(slug: string, code: string) {
   return `${location.origin}${tagPath(slug, code)}`;
 }
 
-/** The game's join link, behind the QR on invitations and team cards. */
-export function joinUrl(slug: string) {
-  return `${location.origin}${joinPath(slug)}`;
+/**
+ * The game's join link, behind the QR at the door and on invitations and team cards.
+ * With the hunt's starter key it fills the key in (?key=), so scanning it is all a guest needs.
+ */
+export function joinUrl(slug: string, starterKey?: string) {
+  const key = (starterKey ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return `${location.origin}${joinPath(slug)}${key.length === 4 ? `?key=${key}` : ''}`;
+}
+
+/** The key a game's join links should carry: its starter key, when that feature is on. */
+export function doorKey(hunt: { starterKey: string; features?: { starterKey?: boolean } }): string | undefined {
+  return hunt.features?.starterKey === false ? undefined : hunt.starterKey || undefined;
 }

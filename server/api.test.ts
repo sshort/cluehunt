@@ -779,6 +779,19 @@ describe('organiser devices sync', () => {
     expect((await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: owner, body: { results } })).json.run).toBe(2);
   });
 
+  it('an End hunt still on its way when the run is cleared doesn’t end the next run', async () => {
+    const clearedAt = Date.now();
+    const lateEnd = { id: 'e_late_end', t: clearedAt - 2000, kind: 'end', session: 'live' }; // pressed just before Start a new run
+    const results = { title: 'x', stops: 1, startedAt: null, endedAt: clearedAt, teams: [] };
+    expect((await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: owner, body: { results, clearedAt } })).status).toBe(200);
+    expect((await call('POST', '/organiser/games/sedgeford/events', { cookie: owner, body: { events: [lateEnd] } })).json).toEqual({ stored: 0 });
+    // The next run's own hunt-wide events are kept.
+    const wave = { id: 'e_next_wave', t: clearedAt + 1000, kind: 'wave', session: 'live', data: { wave: 1 } };
+    expect((await call('POST', '/organiser/games/sedgeford/events', { cookie: owner, body: { events: [wave] } })).json).toEqual({ stored: 1 });
+    const kinds = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json.events.filter((e: { session: string }) => e.session === 'live').map((e: { kind: string }) => e.kind);
+    expect(kinds).toEqual(['wave']);
+  });
+
   it('moves a device game to the server', async () => {
     const d = seedDB();
     d.draft.title = 'Moved Hunt';

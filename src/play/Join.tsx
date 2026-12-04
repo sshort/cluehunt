@@ -82,7 +82,7 @@ export function Join() {
   const begin = async (newPlayer = false) => {
     setError('');
     setSameName('');
-    if (!keyOk) return setError(keyFull ? 'That starter key isn’t right. Check your Map Tour answers.' : 'Enter the 4-letter starter key from the Map Tour, or scan your Starter QR.');
+    if (!keyOk) return setError(keyFull ? 'That starter key isn’t right. Check it with the Games Master.' : 'Enter the 4-letter starter key, or scan the Join QR or starter card. No key? Ask the Games Master.');
     setBusy(true);
     const r = await joinHunt({ name, mode, teamCode, starterKey: key.join(''), newPlayer });
     setBusy(false);
@@ -156,7 +156,7 @@ export function Join() {
           <section className="card r16">
             <div className="spread" style={{ alignItems: 'baseline' }}>
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Your starter key</h2>
-              <span className="small muted">from the Map Tour</span>
+              <span className="small muted">4 letters · ask the Games Master</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 10 }}>
               {key.map((ch, i) => (

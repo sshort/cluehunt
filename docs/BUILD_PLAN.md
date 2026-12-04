@@ -893,6 +893,38 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### New run still "ended", a weak QR reader, and the starter key (2026-12-04)
+
+Three reports from a real run-through.
+- **"The hunt has ended" after Start a new run.** Not reproducible locally. The likely race:
+  End hunt's event was still being sent when Start a new run cleared the run, and the server
+  stored it afterwards. It only screened out events whose team was gone, and end, wave, pause
+  and announcements have no team. Now:
+  - The console sends everything queued, then blocks background syncs until the clear is done.
+  - The clear records `games.live_reset_at` (migration `010_live_reset_at`) by the clearing
+    device's clock (within 10 minutes of the server's). `orgEvents` drops hunt-wide live events
+    stamped before it.
+  - A new run also clears the old run's scheduled announcements.
+- **Starter key: "I have no idea which one that is".** The console's Join QR was the bare join
+  link, and the join page said "from the Map Tour" (Sedgeford wording). Now:
+  - `joinUrl(slug, key)` adds `?key=`, and the console's Join QR, Builder → Settings' game link
+    and the setup tag sheet all carry the hunt's starter key (`doorKey`), so scanning the door
+    QR fills it in.
+  - The join page says "4 letters · ask the Games Master"; the error explains where to get it.
+  - The Builder label is "Starter key (4 letters)".
+- **"The in-game QR reader is really bad."** jsQR on iPhones struggles with soft, moving video.
+  The scanner now has:
+  - **Take a photo of the code**: the phone's camera app takes a focused still, read at several
+    sizes and crops, with a softened pass for grain. Test photos (3000×2200, rotated 9°,
+    blurred, noisy) read in 0.2–0.7 s.
+  - Two more video regions: a tight full-resolution middle crop for distant codes, and the
+    whole frame shrunk to 480 px for big, close or soft ones.
+  - A **zoom** button (1×/2×/3×) where the camera offers zoom.
+  - Tap-to-focus where supported (Android Chrome).
+- **Not done:** the strongest decoder, ZXing compiled to WebAssembly (`zxing-wasm`), needs a new
+  dependency. Installing it was refused by this session's permission rules, so it waits for the
+  owner's go-ahead.
+
 ### Stop → Checkpoint in the apps (2026-12-04)
 
 From the to-do list: rename Stop to Checkpoint throughout the apps. Only on-screen text changed,
