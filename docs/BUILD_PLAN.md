@@ -52,6 +52,12 @@ working order.
   wheels tick; solved, wrong and scan results chime or buzz. A button on each challenge cycles
   **Sound on → Vibrate only → Silent** (remembered on the phone). Still to judge on real phones:
   volume and how the iPhone clicks feel.
+- [x] Marble run rolls like a marble (2026-12-04): a shaded 3D ball whose surface turns as it
+  rolls, with a contact shadow; it sets off gently, picks up speed, hits the wall with a small
+  squash and bounce, and the board tilts a few degrees toward the roll (not with reduced
+  motion). Moved per frame without re-rendering the board, so it no longer jumps on phones.
+  Every mini-game now ends with a fanfare (trill, rising run, held chord); the cryptex gets a
+  grander one.
 **Builder**
 - [x] `/build/<slug>` and `/gm/<slug>` URLs (old links redirect; page names can't be slugs),
   and **New game → On the hunt server** (Phase 3 leftovers).

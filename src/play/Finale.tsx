@@ -41,7 +41,7 @@ function FinaleBody() {
 
   const tryIt = () => {
     const r = finale(me, wheels.join(''));
-    if (r.ok) fx.success();
+    if (r.ok) fx.grandFanfare();
     else fx.fail();
     setResult({ ok: r.ok, text: r.ok ? '' : r.reason ?? 'Not quite.' });
   };
