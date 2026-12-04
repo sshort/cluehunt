@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { IconBulb, IconScan } from '../components/Icons';
 import * as E from '../shared/engine';
 import { featuresOf, findItText } from '../shared/features';
-import { PhaseClosed } from './Scan';
-import { answer, askForHelp, clock, hint, teamState, useDB, useMe, useNow } from '../shared/store';
+import { describe, PhaseClosed } from './Scan';
+import { fx } from '../shared/feedback';
+import { answer, askForHelp, clock, hint, scanCode, teamState, useDB, useMe, useNow } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { RejoinCode } from './Join';
 import { PlayShell } from './PlayShell';
@@ -35,6 +36,8 @@ function ClueBody() {
   const now = useNow(1000);
   const { hunt, session, st } = teamState(db, me.team);
   const [input, setInput] = useState('');
+  const [code, setCode] = useState('');
+  const nav = useNavigate();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpText, setHelpText] = useState('');
@@ -46,6 +49,24 @@ function ClueBody() {
   const isFinale = st.index === E.finaleIndex(hunt);
   const phase = st.started && !st.finished ? E.phaseBlock(hunt, stop, clock(me.team) === null ? null : now) : null;
   const blocked = E.blockReason(st, session) ?? phase?.message ?? null;
+
+  const enterCode = () => {
+    const r = scanCode(me, code);
+    const d = describe(r);
+    if (!d.ok) {
+      fx.fail();
+      setMsg({ ok: false, text: r.kind === 'unknown' ? 'That isn’t it. Check the word with whoever gave it to you.' : d.text });
+      return;
+    }
+    setCode('');
+    if (r.kind === 'challenge') {
+      fx.step();
+      nav(L.play('challenge'));
+    } else {
+      fx.success();
+      setMsg({ ok: true, text: r.kind === 'found' ? 'That’s it! Now answer below.' : d.text });
+    }
+  };
 
   const check = () => {
     const r = answer(me, input);
@@ -116,13 +137,25 @@ function ClueBody() {
             </>
           ) : st.found && stop.answer ? (
             <>
-              {stop.instruction && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
+              {stop.instruction && stop.type !== 'Live staff' && stop.type !== 'Hidden cache' && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
               <label className="lbl" style={{ color: 'var(--ink)' }}>{stop.answer.prompt}
                 <div className="row">
                   <input className="fld grow" placeholder="Digit or word" value={input} inputMode={stop.answer.match === 'number' ? 'numeric' : 'text'} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && check()} style={{ fontWeight: 400 }} />
                   <button className="btn" onClick={check} disabled={!input.trim() || !!blocked}>Check</button>
                 </div>
               </label>
+            </>
+          ) : stop.type === 'Live staff' || stop.type === 'Hidden cache' ? (
+            // Found by a word or code, not a card to scan: type it right here.
+            <>
+              {stop.instruction && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
+              <label className="lbl" style={{ color: 'var(--ink)' }}>{stop.type === 'Live staff' ? 'Password from the staff member' : 'Code from inside'}
+                <div className="row">
+                  <input className="fld grow" placeholder={stop.type === 'Live staff' ? 'The word they whisper' : 'e.g. the code on the card'} value={code} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && enterCode()} style={{ letterSpacing: '.06em' }} />
+                  <button className="btn" onClick={enterCode} disabled={!code.trim() || !!blocked}>Go</button>
+                </div>
+              </label>
+              {stop.type === 'Hidden cache' && f.qr && <Link to={L.play('scan')} className="mini" style={{ alignSelf: 'center' }}>Or scan its QR code</Link>}
             </>
           ) : (
             <Link to={L.play('scan')} className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f, st.stop)}</Link>
