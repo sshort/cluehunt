@@ -885,6 +885,13 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   the code or use one generated from the stop code. This is separate from the digit-based
   Lockbox finale. A **Mini-game** stop type opens any mini-game from the clue; a valid proof
   records the stop as found and solved, then advances to its optional answer or next clue.
+  Finished 2026-12-04: a Mini-game stop has no QR code or NFC tag. In the Builder its tab is
+  **Mini-game** (no QR or NFC sections; the stop code stays a typed fallback). The setup tag
+  sheet prints no card for it, the setup walk says "no tag here", and its rehearsal check is
+  "the clue opens the game and it can be solved" (ticked by hand). The server replays its
+  `found` → `challenge` → `solved` events through the engine like any other stop. Checked in
+  Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
+  and the right one unlocked the stop.
 
 ### Christmas set (2026-12-04): five seasonal mini-games built
 

@@ -77,6 +77,57 @@ describe('engine', () => {
     expect(E.submitCode(h.hunt, st, ss, 'KIT-01', 'p1').kind).toBe('already');
   });
 
+  it('lets a mini-game stop unlock directly from the clue without scanning a code', () => {
+    const h = harness();
+    h.hunt.stops[0].type = 'Mini-game';
+    h.hunt.stops[0].challenge = { ...C.defaultChallenge('cryptex'), word: 'NOEL' };
+    const { ss, st } = h.state();
+    expect(st.found).toBe(false);
+    expect(st.challengeDone).toBe(false);
+    expect(E.submitChallenge(h.hunt, st, ss, { kind: 'cryptex', code: 'WRONG' }, 'p1').kind).toBe('wrong');
+    const result = E.submitChallenge(h.hunt, st, ss, { kind: 'cryptex', code: 'NOEL' }, 'p1');
+    expect(result.kind).toBe('solved');
+    expect(result.events.map((e) => e.kind)).toEqual(['found', 'challenge', 'solved']);
+    h.push(result.events);
+    expect(h.state().st.index).toBe(1);
+  });
+
+  it('lets a Mini-game final stop finish without opening the separate Lockbox finale', () => {
+    const h = harness();
+    h.hunt.stops = [h.hunt.stops[0]];
+    h.hunt.stops[0].type = 'Mini-game';
+    h.hunt.stops[0].challenge = { ...C.defaultChallenge('cryptex'), word: 'GIFT' };
+    expect(E.finaleIndex(h.hunt)).toBe(-1);
+    const { ss, st } = h.state();
+    const result = E.submitChallenge(h.hunt, st, ss, { kind: 'cryptex', code: 'GIFT' }, 'p1');
+    expect(result.kind).toBe('solved');
+    h.push(result.events);
+    expect(h.state().st.finished).toBe(true);
+  });
+
+  it('uses a configurable cryptex code or a generated code of the chosen length', () => {
+    const custom = { ...C.defaultChallenge('cryptex'), word: 'SLEIGH' };
+    expect(C.cryptexCode(custom, 'ANY')).toBe('SLEIGH');
+    expect(C.verify(custom, 'ANY', { kind: 'cryptex', code: 'sleigh' })).toBe(true);
+    expect(C.verify(custom, 'ANY', { kind: 'cryptex', code: 'OPEN' })).toBe(false);
+    for (const tumblers of [3, 4, 5, 6, 7, 8]) {
+      const c = { ...C.defaultChallenge('cryptex'), tumblers };
+      expect(C.cryptexCode(c, 'CODE-1')).toHaveLength(tumblers);
+      expect(C.verify(c, 'CODE-1', C.solve(c, 'CODE-1'))).toBe(true);
+    }
+  });
+
+  it('keeps Mini-game stop type and its cryptex code through hunt export and import', () => {
+    const hunt = seedHunt();
+    hunt.stops[0].type = 'Mini-game';
+    hunt.stops[0].challenge = { ...C.defaultChallenge('cryptex'), word: 'NORTH' };
+    const imported = parseHuntFile(exportHunt(hunt), hunt);
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+    expect(imported.hunt.stops[0].type).toBe('Mini-game');
+    expect(imported.hunt.stops[0].challenge).toMatchObject({ kind: 'cryptex', word: 'NORTH' });
+  });
+
   it('requires finding a stop before its answer counts, and penalises wrong answers', () => {
     const h = harness();
     // jump to the drawing room (index 2)

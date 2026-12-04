@@ -168,7 +168,13 @@ export function SetupWalk() {
           ) : (
             <div role="img" aria-label="Reference photo of the spot" style={{ height: 130, borderRadius: 12, background: '#E6ECE7', border: '1px dashed #BDB6A6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#4A524D' }}>[Reference photo of the spot]</div>
           )}
-          {scannable && stop && (
+          {stop?.type === 'Mini-game' && stop.challenge && (
+            <div className="note" style={{ flexDirection: 'column', gap: 2 }}>
+              <span>No tag here: players open the mini-game from their clue.</span>
+              <span style={{ color: 'var(--brass-text)', fontWeight: 600 }}>{challengeName(stop.challenge.kind)} · {stop.challenge.title}</span>
+            </div>
+          )}
+          {scannable && stop && stop.type !== 'Mini-game' && (
             <div className="note" style={{ flexDirection: 'column', gap: 2 }}>
               <span>{stop.type.includes('NFC') ? 'Tag and QR open' : 'QR opens'} <b>{tagUrl(game.slug, stop.code)}</b></span>
               {stop.challenge && <span style={{ color: 'var(--brass-text)', fontWeight: 600 }}>Players must solve: {challengeName(stop.challenge.kind)} · {stop.challenge.title}</span>}

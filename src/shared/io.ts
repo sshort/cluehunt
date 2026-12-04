@@ -133,7 +133,7 @@ export type ImportResult =
   | ({ ok: true; warnings: string[] } & HuntPackage)
   | { ok: false; error: string };
 
-const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox', 'Photo'];
+const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox', 'Photo', 'Mini-game'];
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
@@ -227,10 +227,10 @@ function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): C
     ...(cleanPicture(c.image) ? { image: cleanPicture(c.image) } : {}),
     ...(typeof c.allowTilt === 'boolean' ? { allowTilt: c.allowTilt } : {}),
     ...(c.rollSpeed !== undefined ? { rollSpeed: Math.min(5, Math.max(1, num(c.rollSpeed, 3))) } : {}),
-    ...(typeof c.word === 'string' && cleanCipherWord(c.word) ? { word: cleanCipherWord(c.word) } : {}),
+    ...(typeof c.word === 'string' && (c.kind === 'cryptex' ? c.word.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8) : cleanCipherWord(c.word)) ? { word: c.kind === 'cryptex' ? c.word.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8) : cleanCipherWord(c.word) } : {}),
     ...(typeof c.shift === 'number' && Number.isFinite(c.shift) ? { shift: Math.min(25, Math.max(1, Math.round(c.shift))) } : {}),
     ...(typeof c.showKey === 'boolean' ? { showKey: c.showKey } : {}),
-    ...(c.tumblers !== undefined ? { tumblers: Math.min(5, Math.max(2, Math.round(num(c.tumblers, 3)))) } : {}),
+    ...(c.tumblers !== undefined ? { tumblers: c.kind === 'cryptex' ? Math.min(8, Math.max(3, Math.round(num(c.tumblers, 4)))) : Math.min(5, Math.max(2, Math.round(num(c.tumblers, 3)))) } : {}),
     ...(Array.isArray(c.target) && c.target.length >= 2
       ? { target: c.target.slice(0, 5).map((v) => Math.min(DIAL_NUMBERS - 1, Math.max(0, Math.round(num(v, 0))))) }
       : {}),

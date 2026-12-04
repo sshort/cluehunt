@@ -249,6 +249,8 @@ function proofText(proof: C.Proof): string {
       return `Type ${proof.text}.`;
     case 'dial':
       return `Set ${proof.final.join(' · ')}.`;
+    case 'cryptex':
+      return `Set the rings to ${proof.code}.`;
     case 'rhythm':
       return `Tap ${proof.intervals.map((ms) => `${ms} ms`).join(', ')} between knocks.`;
     case 'scratch':

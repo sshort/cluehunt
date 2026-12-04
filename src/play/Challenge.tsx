@@ -12,7 +12,7 @@ import type { Challenge, MarbleDir, Stop } from '../shared/types';
 import { useGameLinks } from './GameRoutes';
 import { PlayShell } from './PlayShell';
 import { CarolChimes, CrackerSnap, FairyLights, SleighRoute, WrappingFold } from './XmasGames';
-import { CompassLock, RhythmKnock, ScratchCard, ShakeCharge, SteadyHand } from './FirstWaveGames';
+import { CompassLock, Cryptex, RhythmKnock, ScratchCard, ShakeCharge, SteadyHand } from './FirstWaveGames';
 
 /** /play/challenge: the current stop's challenge (after scanning in the Scan tab). */
 export function ChallengePage() {
@@ -28,7 +28,7 @@ function ChallengeForCurrentStop() {
   const me = useMe()!;
   const L = useGameLinks();
   const { st } = teamState(db, me.team);
-  if (!st.stop?.challenge || !st.found || st.challengeDone) return <Navigate to={L.play('clue')} replace />;
+  if (!st.stop?.challenge || (!st.found && st.stop.type !== 'Mini-game') || st.challengeDone) return <Navigate to={L.play('clue')} replace />;
   return <div className="phone-body"><StopChallenge stop={st.stop} /></div>;
 }
 
@@ -92,6 +92,8 @@ export function ChallengeWidget({ challenge, seedKey, title, onDone, disabled }:
       return <CipherWheel c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'dial':
       return <SafeDial c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
+    case 'cryptex':
+      return <Cryptex c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'rhythm':
       return <RhythmKnock c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'scratch':

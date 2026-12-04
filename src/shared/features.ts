@@ -48,6 +48,7 @@ export const FEATURE_GROUPS: { title: string; items: { key: Flag; label: string;
 /** Stop types a game can use, given its features. */
 export function stopTypes(f: Features): StopType[] {
   const t: StopType[] = [];
+  if (CHALLENGE_KINDS.some((c) => f.challenges[c.kind])) t.push('Mini-game');
   if (f.qr) t.push('QR');
   if (f.nfc) t.push('NFC');
   if (f.qr && f.nfc) t.push('QR + NFC');
@@ -68,6 +69,7 @@ export function challengeKinds(f: Features): ChallengeKind[] {
 
 /** The player's "I found it" button text, by the triggers in use (and the current stop). */
 export function findItText(f: Features, stop?: Stop | null): string {
+  if (stop?.type === 'Mini-game') return 'Play the mini-game';
   if (stop?.type === 'Photo' && f.photo && stop.photo?.target) return 'Found it? Scan the photo';
   if (f.qr && f.nfc) return 'Found it? Scan the code or tap the tag';
   if (f.qr) return 'Found it? Scan the code';
@@ -81,6 +83,7 @@ export function effectiveHunt(h: Hunt): Hunt {
   const strip = (s: Stop): Stop => {
     const out: Stop = { ...s };
     if (out.challenge && !f.challenges[out.challenge.kind]) delete out.challenge;
+    if (out.type === 'Mini-game' && !out.challenge) out.type = 'QR'; // keep a manual-code path if its game was switched off
     if (!f.answers) delete out.answer;
     if (!f.cryptex) delete out.digit;
     if (!f.phases) delete out.phaseId;
@@ -99,11 +102,12 @@ export function featureWarnings(h: Hunt): string[] {
   const count = (n: number, what: string, then: string) => n && w.push(`${n} stop${n > 1 ? 's' : ''} ${what.replace(/\{([^|}]*)\|([^}]*)\}/g, n > 1 ? '$2' : '$1')}: ${then}`);
   count(h.stops.filter((s) => !typeAllowed(s.type, f)).length, '{has|have} a type that’s switched off', 'they still work by typing their code, but change their type');
   count(h.stops.filter((s) => s.challenge && !f.challenges[s.challenge.kind]).length, '{uses|use} a switched-off mini-game', 'their links open straight to the clue');
+  count(h.stops.filter((s) => s.type === 'Mini-game' && !s.challenge).length, '{is|are} a Mini-game stop with no game', 'choose a mini-game in the stop’s Trigger tab');
   if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the stop solves it');
   if (!f.cryptex) count(h.stops.filter((s) => s.digit !== undefined).length, '{gives|give} a digit', 'digits are hidden and there’s no cryptex');
   if (!f.hotCold) count(h.stops.filter((s) => s.hotCold.enabled).length, '{uses|use} hot or cold', 'the meter is hidden');
   if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time');
   if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !s.photo?.target).length, '{is a Photo stop|are Photo stops} with no photo yet', 'add the photo in the stop’s Photo tab; until then players type the code');
-  if (f.cryptex && h.stops[h.stops.length - 1]?.type !== 'Lockbox') w.push('The last stop isn’t a Lockbox, but the cryptex finale is on: it will ask for the combination there.');
+  if (f.cryptex && h.stops[h.stops.length - 1]?.type !== 'Lockbox') w.push('The last stop isn’t a Lockbox, so the cryptex finale is skipped.');
   return w;
 }
