@@ -893,6 +893,23 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Starting the game by QR (2026-12-04)
+
+Reported: the in-game QR reader "cannot start the game". The join page's **Scan your starter
+QR** only accepted `STARTER-XXXX` or a bare 4-letter key and ignored anything else without a
+word. Scanning the Games Master's Join QR (a link) or a stop's card did nothing, which looks
+like a broken scanner. Builder → Settings also only showed the text `STARTER-NOEL`, with nothing
+to print. Now:
+- `readJoinScan` (`src/shared/joinScan.ts`) reads every QR the app prints. A starter key, as
+  text or in a join link (`?key=`), fills the key. A team or SOLO code (`?team=`) fills the
+  code. The plain join link says "you're already here". A stop's card is kept and opens straight
+  after joining. Another hunt's link and anything else get a message.
+- **Builder → Settings → Print starter card / Download PNG**: a QR of the join link with the
+  key in it (`/g/<slug>/join?key=NOEL`). A phone's own camera opens the hunt with the key
+  filled in; the in-game scanner reads it too. The printed `STARTER-…` form still works.
+- Checked with a fake camera feed in Chromium (jsQR, the iPhone path): the starter card fills
+  NOEL in about 0.6 s, down to an 82 px code in a 1280×720 frame; the join QR explains itself.
+
 ### A better-looking cryptex (2026-12-04)
 
 `src/components/CryptexDevice.tsx`, used by both the letter **Cryptex** mini-game and the

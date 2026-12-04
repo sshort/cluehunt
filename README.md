@@ -20,7 +20,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 
 | Route | Screen (design file) |
 |---|---|
-| `/g/:slug/join` | Join: starter key or Starter QR, name, solo/team (`Main`). The link behind the QR on invitations and team cards. A phone without the game loads it from the hunt server (published games), joins there, and syncs its team's progress with every other phone |
+| `/g/:slug/join` | Join: starter key or Starter QR, name, solo/team (`Main`). `?key=NOEL` fills the starter key (the printed starter card, Builder → Settings → Print starter card); the in-game scanner also reads team codes and stop cards. The link behind the QR on invitations and team cards. A phone without the game loads it from the hunt server (published games), joins there, and syncs its team's progress with every other phone |
 | `/g/:slug/play/clue` | Current stop, answer, tiered hints, digits (`Clue`) |
 | `/g/:slug/play/scan` | QR camera, NFC prompt, manual code (`Scan`) |
 | `/g/:slug/play/hot-cold` | Hot or cold meter (`Radar`) |

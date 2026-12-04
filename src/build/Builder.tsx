@@ -2,7 +2,9 @@ import { InstallButton } from '../components/InstallButton';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
-import { downloadText, Qr, qrSvg, tagUrl } from '../components/Qr';
+import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, tagUrl } from '../components/Qr';
+import { starterPath } from '../shared/joinScan';
+import { joinPath } from '../shared/slug';
 import { PictureField } from './PictureField';
 import { SiteMap } from '../components/SiteMap';
 import { ChallengeWidget } from '../play/Challenge';
@@ -839,7 +841,7 @@ function SettingsSection() {
           {txt('Hide top three after', hunt.hideTopAfter, (h, s) => { h.hideTopAfter = s; }, '0 1 160px')}
         </div>
         {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; })}
-        {featuresOf(hunt).starterKey && <span className="small muted">Starter QR content: <code>STARTER-{hunt.starterKey}</code></span>}
+        {featuresOf(hunt).starterKey && <StarterCard hunt={hunt} />}
       </section>
       <GameLinkCard />
       <section className="card r16">
@@ -862,5 +864,27 @@ function SettingsSection() {
       </section>
       <p className="small muted">Live hunt: {liveHunt(db).title}</p>
     </Section>
+  );
+}
+
+/**
+ * The starter card: a QR of the join link with the key in it, so a phone's own
+ * camera opens the hunt with the key filled in, and the in-game scanner reads it too.
+ */
+function StarterCard({ hunt }: { hunt: Hunt }) {
+  const game = useOpenGame();
+  const [note, setNote] = useState('');
+  const key = hunt.starterKey.toUpperCase();
+  const url = `${location.origin}${starterPath(joinPath(game.slug), key)}`;
+  if (key.length !== 4) return <span className="small muted">Set a 4-letter starter key to print a starter card.</span>;
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <span className="small muted">Starter card: a QR that opens the hunt with the key <b style={{ color: 'var(--ink)', letterSpacing: '.08em' }}>{key}</b> already filled in. The printed key works too, scanned or typed.</span>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <button className="ghost" onClick={() => { if (!printQrCard({ title: hunt.title, url, lead: 'Scan to start the hunt', foot: `Or open the link and type the starter key ${key}.` })) setNote('Allow pop-ups to print the starter card.'); }}>Print starter card</button>
+        <button className="ghost" onClick={() => void qrPngDataUrl(url, '#2F6B4F').then((d) => downloadDataUrl(`${game.slug}-starter-qr.png`, d), () => setNote('Could not make the PNG.'))}>Download PNG</button>
+      </div>
+      {note && <span className="small muted">{note}</span>}
+    </div>
   );
 }
