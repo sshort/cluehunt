@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { fx } from '../shared/feedback';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { IconCheck, IconNfc } from '../components/Icons';
 import { photoCandidates, PhotoScanner } from '../components/PhotoScanner';
@@ -64,6 +65,7 @@ function ScanBody() {
     const r = photoDecoy(me, +id.slice(1));
     if (r.kind === 'wrong') {
       const pen = liveHunt(db).scoring.wrongPenalty;
+      fx.fail();
       setResult({ ok: false, title: 'Not that one', text: `That isn’t the photo the clue means${pen ? ` (−${pen} pts)` : ''}. Keep looking.` });
     }
   };
@@ -73,6 +75,8 @@ function ScanBody() {
     const r = scanCode(me, raw);
     const d = describe(r);
     setResult(d);
+    if (d.ok) (r.kind === 'challenge' ? fx.step() : fx.success());
+    else fx.fail();
     if (d.ok) timer.current = window.setTimeout(() => nav(L.play(r.kind === 'challenge' ? 'challenge' : r.kind === 'found' && r.stop.type === 'Lockbox' ? 'finale' : 'clue')), r.kind === 'challenge' ? 900 : 1400);
   };
 

@@ -44,6 +44,14 @@ working order.
 - [x] Hot or cold: *Demo controls* hidden in published hunts (pings were already stored on
   the server as `ping` events).
 
+- [x] Sounds and haptic clicks (2026-12-04, from `cluehunt_todo.txt`). `src/shared/feedback.ts`:
+  sounds made with Web Audio (no files), clicks via `navigator.vibrate` on Android and the
+  Safari 18+ switch-control Taptic tick on iPhone. Dial and wheel notches tick, the safe dial's
+  right number catches with a heavier click, switches flip, jigsaw tiles pick and swap, sequence
+  panes play notes, the marble rolls and bumps, the hold button hums as it fills, the cryptex
+  wheels tick; solved, wrong and scan results chime or buzz. A button on each challenge cycles
+  **Sound on → Vibrate only → Silent** (remembered on the phone). Still to judge on real phones:
+  volume and how the iPhone clicks feel.
 **Builder**
 - [x] `/build/<slug>` and `/gm/<slug>` URLs (old links redirect; page names can't be slugs),
   and **New game → On the hunt server** (Phase 3 leftovers).

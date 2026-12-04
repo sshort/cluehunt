@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fx } from '../shared/feedback';
 import { Link } from 'react-router-dom';
 import { IconDown, IconUp } from '../components/Icons';
 import * as E from '../shared/engine';
@@ -33,12 +34,15 @@ function FinaleBody() {
   const phase = E.phaseBlock(hunt, st.stop, clock(me.team) === null ? null : now);
 
   const spin = (i: number, d: number) => {
+    fx.tick();
     setWheels((w) => w.map((v, k) => (k === i ? (v + d + 10) % 10 : v)));
     setResult(null);
   };
 
   const tryIt = () => {
     const r = finale(me, wheels.join(''));
+    if (r.ok) fx.success();
+    else fx.fail();
     setResult({ ok: r.ok, text: r.ok ? '' : r.reason ?? 'Not quite.' });
   };
 
