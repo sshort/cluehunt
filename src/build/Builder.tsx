@@ -841,7 +841,7 @@ function SettingsSection() {
           {txt('Venue', hunt.venue, (h, s) => { h.venue = s; })}
         </div>
         <div className="row wrap" style={{ gap: 16 }}>
-          {featuresOf(hunt).starterKey && txt('Starter key (from the Map Tour)', hunt.starterKey, (h, s) => { h.starterKey = s.toUpperCase().slice(0, 4); }, '0 1 220px')}
+          {featuresOf(hunt).starterKey && txt('Starter key (4 letters)', hunt.starterKey, (h, s) => { h.starterKey = s.toUpperCase().slice(0, 4); }, '0 1 220px')}
           {txt('Hunt window starts', hunt.windowStart, (h, s) => { h.windowStart = s; }, '0 1 160px')}
           {txt('Hunt window ends', hunt.windowEnd, (h, s) => { h.windowEnd = s; }, '0 1 160px')}
           {txt('Hide top three after', hunt.hideTopAfter, (h, s) => { h.hideTopAfter = s; }, '0 1 160px')}

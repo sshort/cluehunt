@@ -11,7 +11,7 @@ import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
 import { PlayersDialog } from './PlayersDialog';
 import { PastRuns, resultsCsv } from './PastRuns';
-import { downloadText } from '../components/Qr';
+import { doorKey, downloadText } from '../components/Qr';
 import * as E from '../shared/engine';
 import type { Hunt } from '../shared/types';
 import { featuresOf } from '../shared/features';
@@ -174,7 +174,7 @@ export function GamesMaster() {
   return (
     <div className="desk">
       {pieceFor && db.teams.some((t) => t.id === pieceFor) && <PiecePicker team={db.teams.find((t) => t.id === pieceFor)!} pieces={pieces} onClose={() => setPieceFor(null)} />}
-      {joinQr && <JoinQrDialog slug={game.slug} title={db.draft.title} onClose={() => setJoinQr(false)} />}
+      {joinQr && <JoinQrDialog slug={game.slug} title={db.draft.title} starterKey={doorKey(hunt)} onClose={() => setJoinQr(false)} />}
       {playersOf && db.teams.some((t) => t.id === playersOf) && (
         <PlayersDialog
           key={playersOf}

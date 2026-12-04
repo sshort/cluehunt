@@ -211,6 +211,12 @@ create table past_runs (
     id: '009_team_icon',
     sql: `alter table teams add column icon text;`,
   },
+  {
+    // When the live session was last cleared, by the clock of the device that cleared it:
+    // hunt-wide events stamped before then (an End hunt still in flight) belong to the old run.
+    id: '010_live_reset_at',
+    sql: `alter table games add column live_reset_at bigint not null default 0;`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

@@ -8,11 +8,11 @@ import type { NewGameFrom } from '../shared/games';
 import { parseHuntFile, type ImportResult } from '../shared/io';
 import { blankHunt } from '../shared/games';
 import { JoinQrActions } from '../components/JoinQr';
-import { joinUrl, Qr } from '../components/Qr';
+import { doorKey, joinUrl, Qr } from '../components/Qr';
 import { buildPath, cleanSlugInput, gmPath, joinPath } from '../shared/slug';
 import { api, ApiFailure, type ExampleHunt, type Organiser, type ServerGame } from '../shared/api';
 import { RemoteSignInTv } from '../auth/RemoteSignIn';
-import { changeServerSlug, deleteGame, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
+import { changeServerSlug, deleteGame, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
 import type { ChallengeKind, Features } from '../shared/types';
 
@@ -429,7 +429,7 @@ export function GameLinkCard() {
   const [msg, setMsg] = useState('');
   useEffect(() => setSlug(game.slug), [game.slug]);
   const locked = db.versions.length > 0;
-  const url = joinUrl(game.slug);
+  const url = joinUrl(game.slug, doorKey(liveHunt(db)));
   const err = slug !== game.slug ? slugProblem(slug, game.id) : null;
   const save = async () => setMsg((game.cloud ? await changeServerSlug(game.id, slug) : setGameSlug(game.id, slug)) ?? 'Saved.');
   return (
@@ -449,7 +449,7 @@ export function GameLinkCard() {
               {(err || msg) && <span className={err ? 'err small' : 'small muted'}>{err || msg}</span>}
             </div>
           )}
-          <JoinQrActions slug={game.slug} title={db.draft.title} />
+          <JoinQrActions slug={game.slug} title={db.draft.title} starterKey={doorKey(liveHunt(db))} />
         </div>
       </div>
     </section>
