@@ -10,10 +10,12 @@ import { SiteMap, type MapDot } from '../components/SiteMap';
 import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
 import { PlayersDialog } from './PlayersDialog';
+import { PastRuns, resultsCsv } from './PastRuns';
+import { downloadText } from '../components/Qr';
 import * as E from '../shared/engine';
 import type { Hunt } from '../shared/types';
 import { featuresOf } from '../shared/features';
-import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, useDB, useNow, useOpenGame } from '../shared/store';
+import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, runResults, useDB, useNow, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
 import { teamColors } from './teamColors';
 
@@ -92,6 +94,18 @@ export function GamesMaster() {
   const sampleTeams = game.cloud?.demo || game.sample ? 0 : db.teams.filter((t) => t.session === 'live' && t.bot).length;
   const canReset = !game.cloud || game.cloud.role === 'owner';
   const [resetting, setResetting] = useState(false);
+  const [runsVersion, setRunsVersion] = useState(0);
+  const liveTeams = states.length;
+  const newRun = async () => {
+    const keep = game.cloud ? 'This run’s final standings are kept under Past runs (with a CSV download).' : 'This game is only on this device, so its results are downloaded as a CSV first.';
+    if (!confirm(`Start a new run for the next group?\n\n${keep}\n\nThen all ${liveTeams} team${liveTeams === 1 ? '' : 's'}, their players and progress are cleared, and phones that joined are signed out. The hunt, join QR and starter key stay the same: the next group joins as normal, and you start them with Start wave 1.`)) return;
+    if (!game.cloud) downloadText(`${game.slug}-results.csv`, resultsCsv(runResults(db)), 'text/csv');
+    setResetting(true);
+    const err = await gm.resetLive(true);
+    setResetting(false);
+    if (err) alert(err);
+    else setRunsVersion((v) => v + 1);
+  };
   const [demoMade, setDemoMade] = useState('');
   const copyAsDemo = async () => {
     const slug = prompt('Keep these made-up teams and progress as a separate demo game, for showing how the hunt works. Its link:', `${game.slug}-demo`);
@@ -151,7 +165,10 @@ export function GamesMaster() {
           {!session.ended ? (
             <button className="ghost dark" onClick={() => confirm('End the hunt for everyone?') && gm.end()}>End hunt</button>
           ) : (
-            !session.revealed && <button className="brass-btn" onClick={() => gm.reveal()}>Reveal results</button>
+            <>
+              {!session.revealed && <button className="brass-btn" onClick={() => gm.reveal()}>Reveal results</button>}
+              <button className={session.revealed ? 'brass-btn' : 'ghost dark'} disabled={resetting} onClick={newRun}>{resetting ? 'Starting…' : 'Start a new run'}</button>
+            </>
           )}
         </div>
       </header>
@@ -272,6 +289,7 @@ export function GamesMaster() {
                 {s.helpAt && <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setMsgTo(s)}>Reply to help request</button>}
               </div>)}
             </section>}
+            {game.cloud && <PastRuns slug={game.slug} refresh={runsVersion} />}
             {digitTotal > 0 && <DigitsPanel hunt={hunt} rows={rows} colorFor={colorFor} />}
             <section className="card" aria-label="From the phones">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>From the phones</h2>

@@ -4,7 +4,7 @@
 // hunt server to play (meta.server) also sends this phone's events to the API
 // and fetches everyone else's (see "syncing a server game").
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { api, ApiFailure, orgStreamUrl, type OrgSync, type PlaySnapshot, type PlaySync, type StatePatch } from './api';
+import { api, ApiFailure, orgStreamUrl, type OrgSync, type PlaySnapshot, type PlaySync, type RunResults, type StatePatch } from './api';
 import type { Proof } from './challenges';
 import * as E from './engine';
 import { effectiveHunt, featuresOf } from './features';
@@ -818,6 +818,25 @@ export function teamState(d: DB, team: Team) {
   return { hunt, session, st: E.deriveTeam(hunt, team, d.events, session) };
 }
 
+/** The live run's final standings, best first: what a new run keeps under Past runs. */
+export function runResults(d: DB): RunResults {
+  const { hunt, session, states } = allTeamStates(d, 'live');
+  const starts = [...session.wavesStarted.values()];
+  const teams = states
+    .filter((s) => s.started || d.players.some((p) => p.teamId === s.team.id))
+    .map((s) => ({
+      name: s.team.name,
+      players: d.players.filter((p) => p.teamId === s.team.id).map((p) => p.name),
+      score: s.score,
+      solved: s.solved.length,
+      finished: s.finished,
+      finishedAt: s.finishedAt,
+      hintsUsed: s.hintsUsed,
+    }))
+    .sort((a, b) => b.score - a.score || Number(b.finished) - Number(a.finished) || (a.finishedAt ?? Infinity) - (b.finishedAt ?? Infinity));
+  return { title: hunt.title, stops: hunt.stops.length, startedAt: starts.length ? Math.min(...starts) : null, endedAt: Date.now(), teams };
+}
+
 export function allTeamStates(d: DB, session: SessionKind) {
   const hunt = liveHunt(d);
   const ss = E.sessionState(d.events, session);
@@ -939,11 +958,11 @@ export const gm = {
    * Before the event: remove every live team, player and event (sample teams
    * and practice play), on the server for a server game. Returns an error to show.
    */
-  async resetLive(): Promise<string | null> {
+  async resetLive(keepResults = false): Promise<string | null> {
     const meta = openGame();
     if (meta.cloud) {
       try {
-        await api.resetLive(meta.slug);
+        await api.resetLive(meta.slug, keepResults ? runResults(db) : undefined);
       } catch (err) {
         return err instanceof Error ? err.message : 'Couldn’t clear the live game.';
       }

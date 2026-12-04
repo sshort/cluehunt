@@ -80,6 +80,20 @@ export interface ServerGame {
   demo?: boolean;
 }
 
+/** A finished run's final standings, kept when the game is cleared for the next group. */
+export interface RunResults {
+  title: string;
+  stops: number;
+  startedAt: number | null;
+  endedAt: number;
+  teams: { name: string; players: string[]; score: number; solved: number; finished: boolean; finishedAt: number | null; hintsUsed: number }[];
+}
+export interface PastRun {
+  run: number;
+  endedAt: number;
+  results: RunResults;
+}
+
 /** An example hunt the server offers to start a game from. */
 export interface ExampleHunt {
   name: string;
@@ -166,7 +180,8 @@ export const api = {
   orgEvents: (slug: string, events: HuntEvent[]) => call<{ stored: number }>('POST', `${org(slug)}/events`, { events }),
   clearTest: (slug: string) => call<{ ok: true }>('POST', `${org(slug)}/clear-test`, {}),
   removePlayer: (slug: string, playerId: string) => call<{ ok: true; teamRemoved: boolean }>('POST', `${org(slug)}/players/${encodeURIComponent(playerId)}/remove`, {}),
-  resetLive: (slug: string) => call<{ ok: true; teams: number }>('POST', `${org(slug)}/reset-live`, {}),
+  resetLive: (slug: string, results?: RunResults) => call<{ ok: true; teams: number; run?: number }>('POST', `${org(slug)}/reset-live`, results ? { results } : {}),
+  pastRuns: (slug: string) => call<{ runs: PastRun[] }>('GET', `${org(slug)}/runs`),
   importGame: (slug: string, game: DB, demo = false) => call<{ id: string; slug: string; title: string }>('POST', '/organiser/import', { slug, game, demo }, undefined, 60_000),
   copyAsDemo: (slug: string, newSlug: string) => call<{ slug: string; title: string }>('POST', `${org(slug)}/copy-as-demo`, { slug: newSlug }),
 };

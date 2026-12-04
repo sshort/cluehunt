@@ -193,6 +193,19 @@ create table remote_sign_ins (
 create index remote_sign_ins_expiry on remote_sign_ins (expires_at);
 `,
   },
+  {
+    // A finished run's final standings, kept when the game is cleared for the next group.
+    id: '008_past_runs',
+    sql: `
+create table past_runs (
+  game_id text not null references games(id) on delete cascade,
+  run integer not null,
+  ended_at timestamptz not null default now(),
+  results jsonb not null,
+  primary key (game_id, run)
+);
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */
