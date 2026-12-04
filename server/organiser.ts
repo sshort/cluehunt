@@ -135,7 +135,7 @@ export async function setStopGps(q: Queryable, game: Game, stopId: string, gps: 
   }
   const d = (await q.query<{ hunt: DB['draft']; saved_at: string }>('select hunt, saved_at from hunt_drafts where game_id = $1 for update', [game.id])).rows[0];
   const stop = d.hunt.stops.find((s) => s.id === stopId);
-  if (!stop) throw new ApiError(404, 'No such stop in the draft.');
+  if (!stop) throw new ApiError(404, 'No such checkpoint in the draft.');
   if (gps) stop.gps = gps as unknown as StopGps;
   else delete stop.gps;
   delete stop.hotCold.lat;

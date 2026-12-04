@@ -273,7 +273,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     root.setup = inlineMedia(root.setup, media);
   }
   const h = obj(root.hunt ?? root); // also accept a bare hunt object
-  if (!Array.isArray(h.stops) || h.stops.length === 0) return { ok: false, error: 'No stops found in the file.' };
+  if (!Array.isArray(h.stops) || h.stops.length === 0) return { ok: false, error: 'No checkpoints found in the file.' };
 
   const warnings: string[] = [];
   const warn = (w: string) => warnings.push(w);
@@ -308,11 +308,11 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
   const stops: Stop[] = [];
   for (const [i, raw] of (h.stops as unknown[]).entries()) {
     const s = obj(raw);
-    const where = `Stop ${i + 1}`;
+    const where = `Checkpoint ${i + 1}`;
     const name = str(s.name).trim();
     const code = str(s.code).trim().toUpperCase();
     if (!name || !code) return { ok: false, error: `${where} needs a name and a code.` };
-    if (codes.has(code)) return { ok: false, error: `${where}: code ${code} is used twice. Each stop needs its own code.` };
+    if (codes.has(code)) return { ok: false, error: `${where}: code ${code} is used twice. Each checkpoint needs its own code.` };
     codes.add(code);
     let id = str(s.id).trim() || code.toLowerCase();
     while (ids.has(id)) id = `${id}-${i + 1}`;
@@ -360,9 +360,9 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     });
     if (stops[stops.length - 1].challenge === undefined) delete stops[stops.length - 1].challenge;
     if (hints.length < 3) warn(`${where}: fewer than 3 hints`);
-    if (s.phaseId && !phaseIds.has(s.phaseId)) warn(`${where}: phase “${String(s.phaseId)}” isn’t in the file, so the stop is always active`);
+    if (s.phaseId && !phaseIds.has(s.phaseId)) warn(`${where}: phase “${String(s.phaseId)}” isn’t in the file, so the checkpoint is always active`);
   }
-  if (stops[stops.length - 1].type !== 'Lockbox') warn('The last stop isn’t a Lockbox, so the finale works as an ordinary stop');
+  if (stops[stops.length - 1].type !== 'Lockbox') warn('The last checkpoint isn’t a Lockbox, so the finale works as an ordinary checkpoint');
 
   const sc = obj(h.scoring);
   const costs = Array.isArray(sc.hintCosts) ? sc.hintCosts : [];
@@ -397,7 +397,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     setup = (root.setup as unknown[]).map((raw, i) => {
       const it = obj(raw);
       const stopId = typeof it.stopId === 'string' && ids.has(it.stopId) ? it.stopId : null;
-      if (it.stopId && !stopId) warn(`Setup item ${i + 1} points at a stop that isn’t in the file`);
+      if (it.stopId && !stopId) warn(`Setup item ${i + 1} points at a checkpoint that isn’t in the file`);
       const g = obj(it.gps);
       return {
         id: str(it.id) || `si_imp${i}`,

@@ -1047,7 +1047,7 @@ export function eventText(d: DB, e: HuntEvent): string {
   const team = d.teams.find((t) => t.id === e.teamId)?.name ?? '';
   const hunt = liveHunt(d);
   const idx = hunt.stops.findIndex((s) => s.id === e.stopId);
-  const stop = idx >= 0 ? `Stop ${E.stopLabel(hunt, idx)}` : '';
+  const stop = idx >= 0 ? `Checkpoint ${E.stopLabel(hunt, idx)}` : '';
   const reason = e.data?.reason ? ` (${e.data.reason})` : '';
   switch (e.kind) {
     case 'help':
@@ -1393,7 +1393,7 @@ async function sendCloud(id: string, slug: string) {
     for (const stopId of p.gps) {
       const gps = db.draft.stops.find((s) => s.id === stopId)?.gps ?? null;
       const drop = () => take((x) => ({ ...x, gps: x.gps?.filter((s) => s !== stopId) }));
-      await attempt('Stop location', async () => {
+      await attempt('Checkpoint location', async () => {
         const r = await api.setStopGps(slug, stopId, gps);
         const st = cloudState(id);
         // Only skip downloading the draft if nobody else changed it in between.

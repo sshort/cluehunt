@@ -96,7 +96,7 @@ export function SetupWalk() {
         setMsg({ ok: !fuzzy, text: `Location set: ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} (±${acc} m)${scannable && stop ? ` · saved as ${stop.name}’s location` : ''}.${fuzzy}` });
       }
     } catch (e) {
-      setMsg({ ok: false, text: `${e instanceof Error ? e.message : 'No GPS reading.'}${needGps ? ' This stop needs GPS for hot or cold: try again outside.' : ''}` });
+      setMsg({ ok: false, text: `${e instanceof Error ? e.message : 'No GPS reading.'}${needGps ? ' This checkpoint needs GPS for hot or cold: try again outside.' : ''}` });
     } finally {
       setBusy(false);
     }
@@ -116,7 +116,7 @@ export function SetupWalk() {
 
   const steps = [
     { label: 'Place it', todo: 'Put it in the spot shown above', done: item.placedAt ? `Placed ${E.fmtClock(item.placedAt)}` : 'Placed', action: 'Done', go: () => patch({ placedAt: Date.now(), status: item.status === 'Not placed' || item.status === 'Problem' ? 'Placed' : item.status, problem: undefined }) },
-    { label: scannable ? 'Scan to register' : 'Confirm in place', todo: scannable ? `Links this item to ${stop ? `Stop ${E.stopLabel(hunt, hunt.stops.indexOf(stop))}` : 'its stop'}` : 'Confirms the item is in its spot', done: scannable ? `${item.code} linked` : `${item.code} confirmed`, action: scannable ? 'Scan' : 'Confirm', go: () => (scannable ? setScanning(true) : register()) },
+    { label: scannable ? 'Scan to register' : 'Confirm in place', todo: scannable ? `Links this item to ${stop ? `Checkpoint ${E.stopLabel(hunt, hunt.stops.indexOf(stop))}` : 'its checkpoint'}` : 'Confirms the item is in its spot', done: scannable ? `${item.code} linked` : `${item.code} confirmed`, action: scannable ? 'Scan' : 'Confirm', go: () => (scannable ? setScanning(true) : register()) },
     {
       label: plan ? 'Confirm GPS location' : 'Set GPS location',
       important: needGps,
@@ -150,7 +150,7 @@ export function SetupWalk() {
         <div className="col" style={{ gap: 6 }}>
           <div className="spread" style={{ fontSize: 13, fontWeight: 600 }}>
             <span>Item {idx + 1} of {items.length} on your route</span>
-            <span className="muted">{stop ? `Stop ${E.stopLabel(hunt, hunt.stops.indexOf(stop))} · ${stop.name}` : 'Join'}</span>
+            <span className="muted">{stop ? `Checkpoint ${E.stopLabel(hunt, hunt.stops.indexOf(stop))} · ${stop.name}` : 'Join'}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${items.length},minmax(0,1fr))`, gap: 4 }}>
             {items.map((it, k) => <button key={it.id} aria-label={`Item ${k + 1}: ${it.item}`} onClick={() => setPos(k)} style={{ height: 6, border: 0, padding: 0, borderRadius: 3, background: k === idx ? 'var(--brass-dark)' : it.status === 'Verified' && E.gpsDone(it) ? 'var(--green)' : it.status === 'Problem' ? 'var(--error)' : '#E2DDD1' }} />)}
@@ -216,7 +216,7 @@ export function SetupWalk() {
         {mismatch && item.gps && plan && (
           <div className="card" role="alert" style={{ gap: 8, background: 'var(--warn-bg)', borderColor: '#C9A867' }}>
             <b style={{ color: 'var(--brass-text)' }}>{item.gpsCheck?.distM} m from the planned spot</b>
-            <span style={{ fontSize: 14, lineHeight: 1.45 }}>The route walk put {stop?.name ?? 'this stop'} somewhere else (allowed ±{E.confirmToleranceM(plan, item.gps.acc)} m). Is the item in the right place?</span>
+            <span style={{ fontSize: 14, lineHeight: 1.45 }}>The route walk put {stop?.name ?? 'this checkpoint'} somewhere else (allowed ±{E.confirmToleranceM(plan, item.gps.acc)} m). Is the item in the right place?</span>
             <div className="row wrap">
               <button className="primary-sm" disabled={busy} onClick={acceptHere}>It’s here: use this position</button>
               <button className="ghost" disabled={busy} onClick={setGps}>I moved it: retake</button>

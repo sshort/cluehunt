@@ -53,7 +53,7 @@ describe('migrations and CLI', () => {
     const logs: string[] = [];
     await run(db, ['import', 'hunts/sedgeford.hunt.json', 'example-copy', 'gm@example.com', '--publish'], (m) => logs.push(m));
     try {
-      expect(logs.at(-1)).toMatch(/imported “The Sedgeford Hunt” \(12 stops\) as \/g\/example-copy, published/);
+      expect(logs.at(-1)).toMatch(/imported “The Sedgeford Hunt” \(12 checkpoints\) as \/g\/example-copy, published/);
       await run(db, ['import', 'hunts/sedgeford.hunt.json', 'example-copy'], (m) => logs.push(m));
       expect(logs.at(-1)).toMatch(/already exists/);
       const g = (await db.query<{ id: string; demo: boolean }>("select id, demo from games where slug = 'example-copy'")).rows[0];

@@ -86,7 +86,7 @@ function ImportDialog({ result, onClose }: { result: ImportResult; onClose: () =
         ) : (
           <>
             <p style={{ fontSize: 14, lineHeight: 1.5 }}>
-              <b>{result.hunt.title}</b> · {result.hunt.venue} · {result.hunt.stops.length} stops
+              <b>{result.hunt.title}</b> · {result.hunt.venue} · {result.hunt.stops.length} checkpoints
               {challenges.length > 0 && <> · {challenges.length} with a challenge ({[...new Set(challenges.map((s) => challengeName(s.challenge!.kind)))].join(', ')})</>}
             </p>
             <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.6, maxHeight: 180, overflow: 'auto' }}>
@@ -105,7 +105,7 @@ function ImportDialog({ result, onClose }: { result: ImportResult; onClose: () =
                 Also replace the setup plan ({result.setup?.length ?? 0} items) and kit list ({result.kit?.length ?? 0})
               </label>
             )}
-            <span className="small muted" style={{ lineHeight: 1.45 }}>This replaces the draft ({db.draft.stops.length} stops). Live play keeps running on the published version until you press Publish. Export first if you want a backup.</span>
+            <span className="small muted" style={{ lineHeight: 1.45 }}>This replaces the draft ({db.draft.stops.length} checkpoints). Live play keeps running on the published version until you press Publish. Export first if you want a backup.</span>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="ghost" onClick={onClose}>Cancel</button>
               <button className="primary-sm" autoFocus onClick={apply}>Replace draft</button>

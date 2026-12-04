@@ -79,7 +79,7 @@ function HotColdBody() {
     try {
       let dist: number, acc: number | null = null;
       const target = E.stopGps(stop);
-      if (!demo && !target) throw new Error('This stop’s location hasn’t been set up yet, so there’s no reading. Use the clue, or message the Games Master.');
+      if (!demo && !target) throw new Error('This checkpoint’s location hasn’t been set up yet, so there’s no reading. Use the clue, or message the Games Master.');
       if (demo || !target) {
         await new Promise((r) => setTimeout(r, 900));
         dist = demoDist;
@@ -105,12 +105,12 @@ function HotColdBody() {
     setDemo(!demo);
   };
 
-  const stopName = stop ? `Stop ${E.stopLabel(hunt, st.index)}` : '';
+  const stopName = stop ? `Checkpoint ${E.stopLabel(hunt, st.index)}` : '';
   let word = 'Ready';
   let sub = `Ping to check how close ${stopName} is`;
   if (phase === 'unavailable') {
     word = 'Off';
-    sub = !status.available && status.reason === 'off' ? 'This stop is indoors, so there’s no meter. Use the clue and hints.' : !status.available && status.reason === 'not-started' ? 'Your wave hasn’t started yet.' : 'Nothing left to find!';
+    sub = !status.available && status.reason === 'off' ? 'This checkpoint is indoors, so there’s no meter. Use the clue and hints.' : !status.available && status.reason === 'not-started' ? 'Your wave hasn’t started yet.' : 'Nothing left to find!';
   } else if (phase === 'locked' && !status.available) {
     word = 'Not yet';
     sub = `Unlocks in ${E.fmtDuration(status.unlocksInMs ?? 0)}. Try the clue first.`;
@@ -190,7 +190,7 @@ function HotColdBody() {
         )}
       </section>
 
-      <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>Faster clicks mean closer. Distance only, not direction. Outdoor stops only; stay on paths.</div>
+      <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>Faster clicks mean closer. Distance only, not direction. Outdoor checkpoints only; stay on paths.</div>
 
       {allowDemo && <details className="small muted" open={demo}>
         <summary style={{ cursor: 'pointer' }}>Demo controls</summary>

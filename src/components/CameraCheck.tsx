@@ -29,7 +29,7 @@ export function CameraCheck() {
     <section className="card r16" style={{ gap: 8 }} aria-label="Camera">
       <div className="spread" style={{ gap: 10 }}>
         <span style={{ fontSize: 14, lineHeight: 1.4 }}>
-          {state === 'ready' ? <><b style={{ fontWeight: 600 }}>Camera ready ✓</b> for scanning codes.</> : state === 'declined' ? <><b style={{ fontWeight: 600 }}>Camera not allowed.</b> You can still type the codes.</> : <>Scanning codes uses the camera. Allow it now, so it’s ready at the first stop.</>}
+          {state === 'ready' ? <><b style={{ fontWeight: 600 }}>Camera ready ✓</b> for scanning codes.</> : state === 'declined' ? <><b style={{ fontWeight: 600 }}>Camera not allowed.</b> You can still type the codes.</> : <>Scanning codes uses the camera. Allow it now, so it’s ready at the first checkpoint.</>}
         </span>
         {(state === 'ask' || state === 'asking' || state === 'declined') && (
           <button className="primary-sm nowrap" disabled={state === 'asking'} onClick={allow}>{state === 'asking' ? 'Asking…' : state === 'declined' ? 'Try again' : 'Allow camera'}</button>

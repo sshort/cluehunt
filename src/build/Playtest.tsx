@@ -44,12 +44,12 @@ export function Playtest() {
   const trigger = (how: string) => {
     const r = E.submitCode(hunt, st, session, cur.code, 'pt', null);
     push(r.events);
-    setLog({ ok: r.kind === 'found' || r.kind === 'solved' || r.kind === 'challenge', text: `${how}: ${r.kind === 'solved' ? 'stop solved, next clue unlocked.' : r.kind === 'found' ? `found. Player now sees “${cur.answer?.prompt ?? 'Open the cryptex'}”.` : r.kind === 'challenge' ? `the link opens “${cur.challenge!.title}” (${challengeName(cur.challenge!.kind)}). Simulate solving it.` : r.kind}` });
+    setLog({ ok: r.kind === 'found' || r.kind === 'solved' || r.kind === 'challenge', text: `${how}: ${r.kind === 'solved' ? 'checkpoint solved, next clue unlocked.' : r.kind === 'found' ? `found. Player now sees “${cur.answer?.prompt ?? 'Open the cryptex'}”.` : r.kind === 'challenge' ? `the link opens “${cur.challenge!.title}” (${challengeName(cur.challenge!.kind)}). Simulate solving it.` : r.kind}` });
   };
   const challenge = () => {
     const r = E.submitChallenge(hunt, st, session, solveProof(cur.challenge!, cur.code), 'pt', null);
     push(r.events);
-    setLog({ ok: r.kind === 'solved' || r.kind === 'cleared', text: `Challenge: ${r.kind === 'solved' ? 'solved, stop done, next clue unlocked.' : r.kind === 'cleared' ? `solved. Player now sees “${cur.answer?.prompt ?? 'Open the cryptex'}”.` : r.kind === 'not-found' ? 'simulate a trigger first.' : r.kind}` });
+    setLog({ ok: r.kind === 'solved' || r.kind === 'cleared', text: `Challenge: ${r.kind === 'solved' ? 'solved, checkpoint done, next clue unlocked.' : r.kind === 'cleared' ? `solved. Player now sees “${cur.answer?.prompt ?? 'Open the cryptex'}”.` : r.kind === 'not-found' ? 'simulate a trigger first.' : r.kind}` });
   };
   const check = () => {
     if (isFinale) {
@@ -59,7 +59,7 @@ export function Playtest() {
     } else {
       const r = E.submitAnswer(hunt, st, session, answer, 'pt', null);
       push(r.events);
-      setLog({ ok: r.kind === 'solved', text: r.kind === 'not-found' ? (cur.answer ? 'Find it first (simulate a trigger).' : 'This stop has no answer; a scan solves it.') : `“${answer}” → ${r.kind}` });
+      setLog({ ok: r.kind === 'solved', text: r.kind === 'not-found' ? (cur.answer ? 'Find it first (simulate a trigger).' : 'This checkpoint has no answer; a scan solves it.') : `“${answer}” → ${r.kind}` });
     }
     setAnswer('');
   };
@@ -126,7 +126,7 @@ export function Playtest() {
               <span className="muted" style={{ fontSize: 13 }}>{cur.location}</span>
             </div>
             <p style={{ fontSize: 15, lineHeight: 1.55, background: 'var(--paper)', borderRadius: 10, padding: 12, whiteSpace: 'pre-line', fontStyle: 'italic' }}>{cur.clue}</p>
-            {!isCurrent && <div className="note">{cursor < st.index ? 'Already solved in this run.' : 'Not reached yet in this run.'} <button className="mini" onClick={() => setView(null)}>Back to current stop</button></div>}
+            {!isCurrent && <div className="note">{cursor < st.index ? 'Already solved in this run.' : 'Not reached yet in this run.'} <button className="mini" onClick={() => setView(null)}>Back to current checkpoint</button></div>}
             {isCurrent && !st.finished && (
               <>
                 <div className="col">
@@ -153,13 +153,13 @@ export function Playtest() {
             )}
             {st.finished && <div className="ok">Run complete: {st.score} pts. Restart to go again.</div>}
             <div className="spread wrap" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-              <span className="muted" style={{ fontSize: 13 }}>Unlocks <b style={{ color: 'var(--brass-text)' }}>{cur.type === 'Lockbox' ? 'the prize' : cur.digit !== undefined ? `digit ${cur.digit}` : 'the next clue'}</b> and hands off to the next stop</span>
-              <button className="primary-sm" onClick={next} disabled={st.finished || !isCurrent}>Mark solved, next stop</button>
+              <span className="muted" style={{ fontSize: 13 }}>Unlocks <b style={{ color: 'var(--brass-text)' }}>{cur.type === 'Lockbox' ? 'the prize' : cur.digit !== undefined ? `digit ${cur.digit}` : 'the next clue'}</b> and hands off to the next checkpoint</span>
+              <button className="primary-sm" onClick={next} disabled={st.finished || !isCurrent}>Mark solved, next checkpoint</button>
             </div>
           </div>
 
           <div className="card">
-            <div className="spread" style={{ alignItems: 'baseline' }}><h3 style={{ fontSize: 15, fontWeight: 600 }}>Notes on this stop</h3><span className="small muted">Shown on the stop in the editor</span></div>
+            <div className="spread" style={{ alignItems: 'baseline' }}><h3 style={{ fontSize: 15, fontWeight: 600 }}>Notes on this checkpoint</h3><span className="small muted">Shown on the checkpoint in the editor</span></div>
             <div className="row wrap" style={{ gap: 6 }}>
               {NOTE_CHIPS.map((c) => <button key={c} className={`chip ${chips.includes(c) ? 'on' : ''}`} aria-pressed={chips.includes(c)} onClick={() => setChips(chips.includes(c) ? chips.filter((x) => x !== c) : [...chips, c])}>{c}</button>)}
             </div>
@@ -177,7 +177,7 @@ export function Playtest() {
             <div className="spread" style={{ fontSize: 14 }}><span>Estimated hunt length</span><b>{total} min</b></div>
             <div className="spread" style={{ fontSize: 14 }}><span>Hunt window</span><b>{hunt.windowStart}–{hunt.windowEnd} · {windowMin} min</b></div>
             <div className="bar" style={{ height: 10 }}><div style={{ width: `${Math.min(100, (total / windowMin) * 100)}%`, background: fits ? 'var(--green)' : 'var(--error)' }} /></div>
-            <div className="small" style={{ fontWeight: 600, color: fits ? 'var(--green-hover)' : 'var(--error)' }}>{fits ? `Fits, with ${windowMin - total} min spare for queues` : `${total - windowMin} min over the window: cut a stop or start earlier`}</div>
+            <div className="small" style={{ fontWeight: 600, color: fits ? 'var(--green-hover)' : 'var(--error)' }}>{fits ? `Fits, with ${windowMin - total} min spare for queues` : `${total - windowMin} min over the window: cut a checkpoint or start earlier`}</div>
           </section>
           <section className="card">
             <h3 style={{ fontSize: 15, fontWeight: 600 }}>Score so far</h3>
@@ -192,7 +192,7 @@ export function Playtest() {
           <section className="card" style={{ gap: 8 }}>
             <h3 style={{ fontSize: 15, fontWeight: 600 }}>Phone preview</h3>
             <div className="col" style={{ border: '6px solid var(--ink)', borderRadius: 22, padding: 14, background: 'var(--bg)', gap: 8 }}>
-              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--green-hover)' }}>STOP {E.stopLabel(hunt, cursor)}</span>
+              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--green-hover)' }}>CHECKPOINT {E.stopLabel(hunt, cursor)}</span>
               <b className="display" style={{ fontSize: 17 }}>{isCurrent && st.found ? cur.name : `Clue ${cursor + 1}`}</b>
               <span className="small muted" style={{ whiteSpace: 'pre-line', fontStyle: 'italic' }}>{cur.clue.split('\n').slice(0, 2).join('\n')}…</span>
               <span style={{ height: 30, borderRadius: 7, background: 'var(--green)', color: '#fff', fontSize: 11, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{isCurrent && st.found && cur.answer ? 'Check' : 'Scan or tap'}</span>

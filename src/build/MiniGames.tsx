@@ -82,11 +82,11 @@ export function MiniGamesSection() {
           <div className="eyebrow">BUILDER · MINI-GAMES</div>
           <h1 className="display" style={{ fontSize: 28 }}>Test every link puzzle</h1>
         </div>
-        <Link to={O.build()} className="ghost">Back to stops</Link>
+        <Link to={O.build()} className="ghost">Back to checkpoints</Link>
       </div>
       <p className="muted" style={{ fontSize: 14, lineHeight: 1.5, maxWidth: 820 }}>
         Try each puzzle with the same widget players see. Change the code, size and settings, then
-        save the result to a stop. The preview never changes teams or scores; saving to a stop only
+        save the result to a checkpoint. The preview never changes teams or scores; saving to a checkpoint only
         changes the draft until you publish.
       </p>
 
@@ -107,7 +107,7 @@ export function MiniGamesSection() {
 
           <div className="row wrap" style={{ gap: 14, alignItems: 'flex-start' }}>
             <Field label="Title" flex="1 1 220px"><input className="fld sm" value={challenge.title} onChange={(e) => edit((c) => { c.title = e.target.value; })} /></Field>
-            <Field label="Seed / stop code" flex="0 1 170px" hint="The same code gives the same puzzle."><input className="fld sm" value={seed} onChange={(e) => { setSeed(e.target.value.toUpperCase()); setProof(null); }} /></Field>
+            <Field label="Seed / checkpoint code" flex="0 1 170px" hint="The same code gives the same puzzle."><input className="fld sm" value={seed} onChange={(e) => { setSeed(e.target.value.toUpperCase()); setProof(null); }} /></Field>
           </div>
           <Field label="Instructions shown to players"><textarea className="fld" rows={2} value={challenge.prompt} onChange={(e) => edit((c) => { c.prompt = e.target.value; })} /></Field>
 
@@ -161,15 +161,15 @@ export function MiniGamesSection() {
           )}
 
           <div className="note" style={{ marginTop: 2 }}>
-            <span className="grow">The server replays the player’s moves, so a preview here can’t skip a stop. Leave the picture blank for a generated one.</span>
+            <span className="grow">The server replays the player’s moves, so a preview here can’t skip a checkpoint. Leave the picture blank for a generated one.</span>
           </div>
 
           <div className="row wrap" style={{ gap: 10, borderTop: '1px solid var(--line)', paddingTop: 14 }}>
             <button className="mini" onClick={() => { setChallenge(defaultChallenge(kind)); setProof(null); setShowSolution(false); }}>Reset to defaults</button>
             <button className="mini" onClick={() => setShowSolution((v) => !v)}>{showSolution ? 'Hide solution' : 'Show solution'}</button>
             {configured.length > 0 && (
-              <select className="fld sm" style={{ width: 'auto', minWidth: 220 }} value="" onChange={(e) => loadStop(e.target.value)} aria-label="Load settings from a stop">
-                <option value="">Load settings from a stop…</option>
+              <select className="fld sm" style={{ width: 'auto', minWidth: 220 }} value="" onChange={(e) => loadStop(e.target.value)} aria-label="Load settings from a checkpoint">
+                <option value="">Load settings from a checkpoint…</option>
                 {configured.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.code}</option>)}
               </select>
             )}
@@ -184,16 +184,16 @@ export function MiniGamesSection() {
           )}
 
           <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 14 }}>
-            <b style={{ fontSize: 14 }}>Save these settings to a stop</b>
+            <b style={{ fontSize: 14 }}>Save these settings to a checkpoint</b>
             <div className="row wrap">
-              <select className="fld sm" style={{ width: 'auto', minWidth: 240 }} value={target} onChange={(e) => { setTarget(e.target.value); setApplied(''); }} aria-label="Stop to save the mini-game to">
-                <option value="">Choose a stop…</option>
+              <select className="fld sm" style={{ width: 'auto', minWidth: 240 }} value={target} onChange={(e) => { setTarget(e.target.value); setApplied(''); }} aria-label="Checkpoint to save the mini-game to">
+                <option value="">Choose a checkpoint…</option>
                 {stops.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.code}</option>)}
               </select>
-              <button className="primary-sm" disabled={!target} onClick={saveToStop}>Save to stop</button>
+              <button className="primary-sm" disabled={!target} onClick={saveToStop}>Save to checkpoint</button>
             </div>
             {applied && <span className="ok">{applied}</span>}
-            <span className="small muted">This replaces the stop’s current link puzzle. Edit the draft in Stops for the title, prompt and every other setting.</span>
+            <span className="small muted">This replaces the checkpoint’s current link puzzle. Edit the draft in Checkpoints for the title, prompt and every other setting.</span>
           </div>
         </section>
 
@@ -206,7 +206,7 @@ export function MiniGamesSection() {
           {proof && (
             <div className={proofChecks ? 'ok' : 'err'} style={{ lineHeight: 1.45 }}>
               {proofChecks
-                ? 'Solved — this is where the stop would proceed.'
+                ? 'Solved — this is where the checkpoint would proceed.'
                 : 'That proof did not verify. Try the solution or reset the puzzle.'}
             </div>
           )}
@@ -266,7 +266,7 @@ function proofText(proof: C.Proof): string {
     case 'lights':
       return 'Put the bulbs back round the circle in their own order; no wire then crosses.';
     case 'sleigh':
-      return `Fly ${proof.path.length} roofs; the route is drawn on the board when you load it as a stop.`;
+      return `Fly ${proof.path.length} roofs; the route is drawn on the board when you load it as a checkpoint.`;
     case 'chimes':
       return `Ring ${proof.notes.map((b) => BELL_NOTES[b]).join(' ')}.`;
     case 'wrapping':

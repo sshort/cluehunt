@@ -150,6 +150,6 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
 
 const COUNTDOWN_TEXT: Record<15 | 5 | 'up', string> = {
   15: '15 minutes left! Keep going, and keep an eye on the clock.',
-  5: '5 minutes left! Finish this stop and get ready to head back.',
+  5: '5 minutes left! Finish this checkpoint and get ready to head back.',
   up: 'Time’s up! Head back to the Games Master.',
 };

@@ -62,7 +62,7 @@ export function PhotoTab({ stop, edit }: { stop: Stop; edit: Edit }) {
     <div className="col" style={{ gap: 18 }}>
       <input ref={file} type="file" accept="image/*" multiple={adding === 'decoy'} hidden onChange={(e) => onFiles(e.target.files)} />
       <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>
-        Players find this stop by pointing their camera at the right photo, fitted inside an on-screen frame. Upload the original image file, or a straight-on picture cropped to the photo. Add the other photos nearby as decoys: recognising one counts as a wrong guess. The code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a fallback (put it on the back of the frame).
+        Players find this checkpoint by pointing their camera at the right photo, fitted inside an on-screen frame. Upload the original image file, or a straight-on picture cropped to the photo. Add the other photos nearby as decoys: recognising one counts as a wrong guess. The code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a fallback (put it on the back of the frame).
       </span>
 
       <div className="row wrap" style={{ gap: 24, alignItems: 'flex-start' }}>

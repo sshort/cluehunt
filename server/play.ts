@@ -266,7 +266,7 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
     if (typeof e.t !== 'number' || !Number.isFinite(e.t)) throw bad('needs a time.');
     if (!e.kind || !PLAYER_EVENT_KINDS.has(e.kind)) throw bad('a phone can’t record that.');
     if (e.teamId !== p.team_id || e.playerId !== p.id || e.session !== p.session) throw bad('that’s not your team.');
-    if (e.stopId !== undefined && (typeof e.stopId !== 'string' || e.stopId.length > 64)) throw bad('bad stop.');
+    if (e.stopId !== undefined && (typeof e.stopId !== 'string' || e.stopId.length > 64)) throw bad('bad checkpoint.');
     if (e.data !== undefined && (typeof e.data !== 'object' || e.data === null || Array.isArray(e.data) || JSON.stringify(e.data).length > MAX_DATA_BYTES)) throw bad('bad data.');
     return e as HuntEvent;
   });

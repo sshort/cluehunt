@@ -27,7 +27,7 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, heig
     onPick(clamp(p.x, 100), clamp(p.y, 70));
   };
   return (
-    <svg viewBox="0 0 100 70" role="img" aria-label="Venue site plan with stop pins" onClick={click} style={{ width: '100%', height, display: 'block', borderRadius: 10, background: '#EEF1EC', border: '1px dashed #BDB6A6', cursor: onPick ? 'crosshair' : 'default' }} preserveAspectRatio="xMidYMid meet">
+    <svg viewBox="0 0 100 70" role="img" aria-label="Venue site plan with checkpoint pins" onClick={click} style={{ width: '100%', height, display: 'block', borderRadius: 10, background: '#EEF1EC', border: '1px dashed #BDB6A6', cursor: onPick ? 'crosshair' : 'default' }} preserveAspectRatio="xMidYMid meet">
       {showable(plan) ? (
         <image href={plan} x="0" y="0" width="100" height="70" preserveAspectRatio="xMidYMid meet" />
       ) : (

@@ -31,7 +31,7 @@ export function DryRun() {
       if (r.wrong >= 4) bits.push(`${r.wrong} wrong tries. Make the answer easier to read, or light the spot`);
       return { name: r.stop.name, text: bits.join('; ') + '.' };
     }),
-    ...(avgHunt > est ? [{ name: 'Overall', text: `${Math.round(avgHunt - est)} min over estimate. Cut one stop or start ${Math.ceil((avgHunt - est) / 5) * 5} min earlier.` }] : []),
+    ...(avgHunt > est ? [{ name: 'Overall', text: `${Math.round(avgHunt - est)} min over estimate. Cut one checkpoint or start ${Math.ceil((avgHunt - est) / 5) * 5} min earlier.` }] : []),
   ];
 
   const addTestTeam = () => {
@@ -51,7 +51,7 @@ export function DryRun() {
       `- Average hunt time: ${avgHunt.toFixed(0)} min vs ${est} estimated`,
       `- Hints used: ${hints}`,
       '',
-      '| Stop | Avg min | Est | Hints | Wrong | Verdict |',
+      '| Checkpoint | Avg min | Est | Hints | Wrong | Verdict |',
       '|---|---|---|---|---|---|',
       ...report.map((r) => `| ${E.stopLabel(hunt, r.index)} · ${r.stop.name} | ${r.avgMin.toFixed(1)} | ${r.stop.estMin} | ${r.hints} | ${r.wrong} | ${r.verdict} |`),
       '',
@@ -91,20 +91,20 @@ export function DryRun() {
         )}
         <div className="stats">
           <div className="card stat"><span>Average hunt time</span><span className="num">{avgHunt ? `${avgHunt.toFixed(0)} min` : '—'} <small>vs {est} est.</small></span></div>
-          <div className="card stat"><span>Slowest stop</span><span className="num" style={{ fontSize: 24 }}>{slowest && slowest.teams ? slowest.stop.name : '—'}</span></div>
+          <div className="card stat"><span>Slowest checkpoint</span><span className="num" style={{ fontSize: 24 }}>{slowest && slowest.teams ? slowest.stop.name : '—'}</span></div>
           <div className="card stat"><span>Hints used</span><span className="num">{hints} <small>across {states.length} teams</small></span></div>
-          <div className={`card stat ${review.length ? 'attn' : ''}`}><span>Stops to review</span><span className="num">{review.length}</span></div>
+          <div className={`card stat ${review.length ? 'attn' : ''}`}><span>Checkpoints to review</span><span className="num">{review.length}</span></div>
         </div>
 
         <div className="split">
           <section className="card flush main">
             <div className="spread wrap" style={{ padding: '16px 16px 8px' }}>
-              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Stop by stop</h2>
+              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Checkpoint by checkpoint</h2>
               <span className="small muted">Bar = average time; tick = estimate</span>
             </div>
             <div className="scroll-x">
               <table>
-                <thead><tr><th>Stop</th><th style={{ minWidth: 220 }}>Time taken</th><th>Hints</th><th>Wrong tries</th><th>Verdict</th></tr></thead>
+                <thead><tr><th>Checkpoint</th><th style={{ minWidth: 220 }}>Time taken</th><th>Hints</th><th>Wrong tries</th><th>Verdict</th></tr></thead>
                 <tbody>
                   {report.map((r) => {
                     const look = r.verdict === 'Review' ? ['var(--error-bg)', 'var(--error)'] : r.verdict === 'Watch' ? ['var(--warn-bg)', 'var(--brass-text)'] : ['var(--tint)', 'var(--green-hover)'];

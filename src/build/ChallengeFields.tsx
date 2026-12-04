@@ -19,7 +19,7 @@ export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: 
       return <DialFields c={c} seedKey={seedKey} edit={edit} />;
     case 'cryptex':
       return <>
-        <Field label="Code (3–8 letters)" hint="Blank generates a code from the stop code. Put its letters in the clue or on a prop.">
+        <Field label="Code (3–8 letters)" hint="Blank generates a code from the checkpoint code. Put its letters in the clue or on a prop.">
           <input className="fld sm" value={c.word ?? ''} maxLength={8} placeholder={C.cryptexCode(c, seedKey)} onChange={(e) => edit((x) => { x.word = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8) || undefined; })} />
         </Field>
         {!c.word && <Field label="Number of rings (3–8)"><input className="fld sm" type="number" min={3} max={8} value={C.cryptexLetters(c)} onChange={(e) => edit((x) => { x.tumblers = int(e.target.value, 3, 8); })} /></Field>}
@@ -39,7 +39,7 @@ export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: 
       </>;
     case 'compass':
       return <>
-        <Field label="Target bearing (0–359°)" hint={`Blank generates ${C.compassBearing(c, seedKey)}° from the stop code.`}>
+        <Field label="Target bearing (0–359°)" hint={`Blank generates ${C.compassBearing(c, seedKey)}° from the checkpoint code.`}>
           <input className="fld sm" type="number" min={0} max={359} value={c.bearing ?? ''} onChange={(e) => edit((x) => { x.bearing = e.target.value === '' ? undefined : int(e.target.value, 0, 359); })} />
         </Field>
         <Field label="Hold time (2–5 seconds)"><input className="fld sm" type="number" min={2} max={5} value={C.holdSeconds(c)} onChange={(e) => edit((x) => { x.holdSec = int(e.target.value, 2, 5); })} /></Field>
@@ -142,10 +142,10 @@ function CipherFields({ c, seedKey, edit }: { c: Challenge; seedKey: string; edi
   const shift = C.cipherShift(c, seedKey);
   return (
     <>
-      <Field label="Hidden word (letters and spaces)" hint="Blank picks one from the stop code.">
+      <Field label="Hidden word (letters and spaces)" hint="Blank picks one from the checkpoint code.">
         <input className="fld sm" value={c.word ?? ''} placeholder={word} maxLength={30} onChange={(e) => edit((x) => { x.word = C.cleanCipherWord(e.target.value) ? e.target.value.toUpperCase().replace(/[^A-Z ]/g, '') : undefined; })} />
       </Field>
-      <Field label="Shift (1–25)" hint="Blank picks one from the stop code.">
+      <Field label="Shift (1–25)" hint="Blank picks one from the checkpoint code.">
         <input className="fld sm" type="number" min={1} max={25} value={c.shift ?? ''} placeholder={String(shift)} onChange={(e) => edit((x) => { x.shift = e.target.value === '' ? undefined : Math.min(25, Math.max(1, Math.round(+e.target.value || 1))); })} />
       </Field>
       <Check checked={c.showKey !== false} onChange={(v) => edit((x) => { x.showKey = v; })}>Show the key (A = {C.caesar('A', shift)}) to players</Check>
@@ -170,7 +170,7 @@ function DialFields({ c, seedKey, edit }: { c: Challenge; seedKey: string; edit:
   };
   return (
     <>
-      <Field label={`Combination (2–5 numbers, 0–${C.DIAL_NUMBERS - 1})`} hint="Blank makes one from the stop code.">
+      <Field label={`Combination (2–5 numbers, 0–${C.DIAL_NUMBERS - 1})`} hint="Blank makes one from the checkpoint code.">
         <input className="fld sm" value={text} placeholder={combo.join(' ')} inputMode="numeric" onChange={(e) => onCombo(e.target.value)} />
       </Field>
       {!own && (

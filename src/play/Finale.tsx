@@ -55,7 +55,7 @@ function FinaleBody() {
       <div className="col" style={{ gap: 6 }}>
         <div className="eyebrow" style={{ color: 'var(--brass)' }}>GRAND FINALE</div>
         <h1 className="display" style={{ fontSize: 30, lineHeight: 1.1 }}>Open the Venue Cryptex</h1>
-        <div style={{ fontSize: 14, color: '#C9D0CB', lineHeight: 1.45 }}>Set the wheels to your {digitStops.length} digits, in stop order.</div>
+        <div style={{ fontSize: 14, color: '#C9D0CB', lineHeight: 1.45 }}>Set the wheels to your {digitStops.length} digits, in checkpoint order.</div>
       </div>
 
       <CryptexDevice
@@ -75,7 +75,7 @@ function FinaleBody() {
           const got = st.digits.find((d) => d.index === i);
           return (
             <div key={s.id} className="spread" style={{ fontSize: 14, padding: '8px 0', borderBottom: k < digitStops.length - 1 ? '1px solid #34413A' : 0 }}>
-              <span>#{k + 1} · {got ? s.name : `Stop ${i + 1} (not found yet)`}</span>
+              <span>#{k + 1} · {got ? s.name : `Checkpoint ${i + 1} (not found yet)`}</span>
               <b style={{ color: 'var(--brass)' }}>{got ? got.digit : '?'}</b>
             </div>
           );
@@ -83,7 +83,7 @@ function FinaleBody() {
       </section>
 
       {atFinale && !open && phase && <PhaseClosed block={phase} now={now} compact />}
-      {!atFinale && !open && <div style={{ fontSize: 14, color: '#F4C7B8' }}>Finish the other stops first. You’re on stop {st.index + 1}.</div>}
+      {!atFinale && !open && <div style={{ fontSize: 14, color: '#F4C7B8' }}>Finish the other checkpoints first. You’re on checkpoint {st.index + 1}.</div>}
       {result && !result.ok && <div style={{ fontSize: 14, color: '#F4C7B8' }} role="alert">{result.text}</div>}
 
       <div className="col" style={{ marginTop: 'auto', gap: 10 }}>
