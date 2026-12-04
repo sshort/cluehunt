@@ -5,6 +5,7 @@ import { Playtest } from './build/Playtest';
 import { RouteWalk } from './build/RouteWalk';
 import { SetupPlan } from './gm/SetupPlan';
 import { PackUp } from './gm/PackUp';
+import { GmPhonePage } from './gm/GmShell';
 import { DryRun } from './gm/DryRun';
 import { GamesMaster } from './gm/GamesMaster';
 import { ChallengePage } from './play/Challenge';
@@ -62,8 +63,8 @@ export function App() {
         <Route path="/gm/:slug" element={<OrgGameScope app="gm" />}>
           <Route index element={<GamesMaster />} />
           <Route path="setup" element={<SetupPlan />} />
-          <Route path="setup/walk" element={<SetupWalk />} />
-          <Route path="rehearsal" element={<Rehearsal />} />
+          <Route path="setup/walk" element={<GmPhonePage title="Setup walk"><SetupWalk /></GmPhonePage>} />
+          <Route path="rehearsal" element={<GmPhonePage title="Rehearsal"><Rehearsal /></GmPhonePage>} />
           <Route path="test" element={<DryRun />} />
           <Route path="dry-run" element={<ToGm sub="test" />} />
           <Route path="pack-up" element={<PackUp />} />

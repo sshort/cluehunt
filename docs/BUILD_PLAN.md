@@ -74,6 +74,8 @@ working order.
   mode, pack-up list, clear live teams & progress, switch game; and a *Not published yet*
   warning.
 - [ ] Simulated teams for a rehearsal or demo, kept out of live play.
+- [x] Rehearsal and Setup walk stay in the Games Master (2026-12-04): phone-sized pages under
+  its header and tabs; on a laptop a QR code beside them opens the same page on a phone.
 - [x] QR scanning on iPhone (2026-12-04). The in-app scanner missed codes the phone's own
   camera read: Safari has no BarcodeDetector, so jsQR ran on frames shrunk to 480 px, and
   iPhones open the camera at 640×480 unless asked. Now the camera asks for 1080p with
@@ -674,7 +676,7 @@ Start in parallel with Phases 2–5.
 - API auto-restarts on crash; health endpoint monitored.
 - Database backup taken before the event; restore tested once.
 - Load test with ~150 simulated phones during the dry run.
-- Tech rehearsal (`/test/rehearsal`) on the deployed site, including the per-stop signal check.
+- Tech rehearsal (Games Master → **Rehearsal**, `/gm/<slug>/rehearsal`) on the deployed site, including the per-stop signal check.
 
 ### Wedding-week rules
 - Freeze deploys and server maintenance in the final week. Pin `CLUEHUNT_IMAGE_TAG` (and the
