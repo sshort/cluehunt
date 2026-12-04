@@ -46,8 +46,7 @@ export function CrackerSnap({ c, seedKey, onDone, disabled }: Props) {
     if (ms < 0) return; // the needle hasn't set off yet
     if (!X.crackerHit(pull, ms)) {
       fx.fail();
-      setTaps([]);
-      setNote(taps.length ? 'It slipped! The cracker springs back; start again.' : 'Missed the gold band. Try again.');
+      setNote(taps.length ? 'Missed the gold band. Your earlier pulls still count; try this pull again.' : 'Missed the gold band. Try again.');
       begin(700);
       return;
     }
@@ -107,7 +106,7 @@ export function CrackerSnap({ c, seedKey, onDone, disabled }: Props) {
         {snapped ? 'Snapped!' : running ? 'PULL!' : 'Start pulling'}
       </button>
       <span className="small muted" role="status" style={{ textAlign: 'center' }}>
-        {snapped ? 'Crack! Out falls a paper crown.' : note || `Pull when the red needle is in the gold band, ${plan.length} times in a row.`}
+        {snapped ? 'Crack! Out falls a paper crown.' : note || `Pull when the red needle is in the gold band. Make ${plan.length} successful pulls.`}
       </span>
     </div>
   );
@@ -118,7 +117,8 @@ export function CrackerSnap({ c, seedKey, onDone, disabled }: Props) {
 const BULB_COLOURS = ['#E74C3C', '#F1C40F', '#2ECC71', '#3498DB', '#E67E22', '#B370CF', '#FF7FA8'];
 
 export function FairyLights({ c, seedKey, onDone, disabled }: Props) {
-  const puzzle = useMemo(() => X.lightsPuzzle(c, seedKey), [c, seedKey]);
+  const [variant, setVariant] = useState(0);
+  const puzzle = useMemo(() => X.lightsPuzzle(c, X.layoutKey(seedKey, variant)), [c, seedKey, variant]);
   const [pts, setPts] = useState<X.Pt[]>(puzzle.start);
   const [drag, setDrag] = useState<number | null>(null);
   const [solved, setSolved] = useState(false);
@@ -141,7 +141,7 @@ export function FairyLights({ c, seedKey, onDone, disabled }: Props) {
     prevCrossed.current = n;
     if (n === 0 && X.lightsValid(puzzle, rounded)) {
       setSolved(true);
-      onDone({ kind: 'lights', points: rounded });
+      onDone({ kind: 'lights', points: rounded, variant });
     }
   };
   const move = (i: number, p: X.Pt) => setPts((cur) => cur.map((q, k) => (k === i ? p : q)));
@@ -211,8 +211,20 @@ export function FairyLights({ c, seedKey, onDone, disabled }: Props) {
       <span className="small" role="status" style={{ textAlign: 'center', color: crossed.size ? undefined : 'var(--green)', fontWeight: crossed.size ? undefined : 600 }}>
         {solved ? 'All the lights are glowing!' : crossed.size ? `${crossed.size} wire${crossed.size === 1 ? ' is' : 's are'} still tangled. Drag the bulbs apart.` : 'Untangled!'}
       </span>
-      <div className="row" style={{ justifyContent: 'center' }}>
+      <div className="row wrap" style={{ justifyContent: 'center' }}>
         <button className="mini" disabled={busy} onClick={() => { setPts(puzzle.start); prevCrossed.current = X.lightsCrossings(puzzle.edges, puzzle.start).size; }}>Start again</button>
+        <button className="mini" disabled={busy} onClick={() => {
+          let next = variant;
+          let fresh: X.LightsPuzzle;
+          do {
+            next = (next + 1) % (X.MAX_LAYOUT_VARIANT + 1);
+            fresh = X.lightsPuzzle(c, X.layoutKey(seedKey, next));
+          } while (next !== variant && JSON.stringify([fresh.edges, fresh.start]) === JSON.stringify([puzzle.edges, puzzle.start]));
+          setVariant(next);
+          setPts(fresh.start);
+          setDrag(null);
+          prevCrossed.current = X.lightsCrossings(fresh.edges, fresh.start).size;
+        }}>New layout</button>
       </div>
     </div>
   );
@@ -221,7 +233,8 @@ export function FairyLights({ c, seedKey, onDone, disabled }: Props) {
 /* ---------------- Sleigh Route ---------------- */
 
 export function SleighRoute({ c, seedKey, onDone, disabled }: Props) {
-  const board = useMemo(() => X.sleighBoard(c, seedKey), [c, seedKey]);
+  const [variant, setVariant] = useState(0);
+  const board = useMemo(() => X.sleighBoard(c, X.layoutKey(seedKey, variant)), [c, seedKey, variant]);
   const [path, setPath] = useState<number[]>([board.start]);
   const [note, setNote] = useState('');
   const [solved, setSolved] = useState(false);
@@ -260,7 +273,7 @@ export function SleighRoute({ c, seedKey, onDone, disabled }: Props) {
     }
     setSolved(true);
     setNote('');
-    onDone({ kind: 'sleigh', path: next });
+    onDone({ kind: 'sleigh', path: next, variant });
   };
 
   const cellAt = (e: React.PointerEvent) => {
@@ -312,9 +325,21 @@ export function SleighRoute({ c, seedKey, onDone, disabled }: Props) {
       </div>
       <div className="spread wrap">
         <span className="small" role="status">{solved ? 'Every present delivered!' : note || `${path.length - 1} of ${open - 1} roofs · finish on the chimney 🏠`}</span>
-        <span className="row">
+        <span className="row wrap">
           <button className="mini" disabled={busy || path.length < 2} onClick={() => { setPath(path.slice(0, -1)); setNote(''); }}>Undo</button>
           <button className="mini" disabled={busy || path.length < 2} onClick={() => { setPath([board.start]); setNote(''); }}>Start again</button>
+          <button className="mini" disabled={busy} onClick={() => {
+            let next = variant;
+            let fresh: X.SleighBoard;
+            do {
+              next = (next + 1) % (X.MAX_LAYOUT_VARIANT + 1);
+              fresh = X.sleighBoard(c, X.layoutKey(seedKey, next));
+            } while (next !== variant && fresh.end === board.end && JSON.stringify(fresh.blocked) === JSON.stringify(board.blocked));
+            setVariant(next);
+            setPath([fresh.start]);
+            setNote('');
+            dragging.current = false;
+          }}>New layout</button>
         </span>
       </div>
     </div>

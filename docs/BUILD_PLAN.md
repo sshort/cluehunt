@@ -872,17 +872,19 @@ in `ChallengeFields.tsx`, validation in `io.ts`, tests in `xmas.test.ts`. Each i
 the stop code and checked on the server by replaying the proof:
 - **Cracker Snap** (`cracker`; `pulls` 2–5, `speed` slow/medium/fast). A tension needle swings
   across a bar; PULL! in the gold band. Each pull has its own swing time and band (narrowing by
-  15 % a pull); a miss starts again. Proof: the ms into each pull of each tap; the server
+  5 % a pull); a miss retries that pull without losing earlier successes. Proof: the ms into each pull of each successful tap; the server
   checks the needle was in that pull's band.
 - **Fairy Light Untangler** (`lights`; `bulbs` 6–14, `palette` multicolour/warm). A light
   string (loop) plus cross wires from a triangulated polygon, so the bulbs round a circle in
   the right order cross nowhere; it starts scrambled round the circle. Drag (or arrow keys).
   Proof: every bulb's position; the server checks no crossings, no bulb on another's wire, and
-  bulbs at least 5 apart (any untangled layout counts).
+  bulbs at least 5 apart (any untangled layout counts). Players can request a new layout;
+  the layout number travels with the proof so the server recreates the same wires.
 - **Sleigh Route** (`sleigh`; `size` 4–6, `blocked` 0–4 trees). Fly from the gate (top left) over
   every open roof once, one step at a time, and land on the chimney. Boards come from a seeded
   search (tree placements that break the light/dark square balance are skipped), cached per
-  code. Tap or swipe; tap an earlier roof to fly back. Proof: the path. **Addition to the
+  code and layout number. Tap or swipe; tap an earlier roof to fly back. Players can request
+  a new layout. Proof: the path and layout number. **Addition to the
   spec:** the route must end on the chimney.
 - **Carol Chimes** (`chimes`; `melody` Jingle Bells / Deck the Halls / We Wish You a Merry
   Christmas / random, `notes` 4–10). Eight handbells (G to high G, synthesised); listen, then

@@ -24,13 +24,33 @@ describe('Christmas mini-games: every generated puzzle has a solution the server
     expect(X.sleighBoard(c, 'ABC')).toEqual(X.sleighBoard(c, 'ABC'));
     expect(X.lightsPuzzle(ch('lights'), 'ABC')).toEqual(X.lightsPuzzle(ch('lights'), 'ABC'));
   });
+  it('creates fresh, verifiable layouts while keeping original proofs valid', () => {
+    const lights = ch('lights', { bulbs: 8 });
+    const sleigh = ch('sleigh', { size: 5, blocked: 2 });
+    const lightA = X.lightsPuzzle(lights, X.layoutKey('ABC', 0));
+    const lightB = X.lightsPuzzle(lights, X.layoutKey('ABC', 1));
+    const sleighA = X.sleighBoard(sleigh, X.layoutKey('ABC', 0));
+    const sleighB = X.sleighBoard(sleigh, X.layoutKey('ABC', 1));
+    expect(lightB).not.toEqual(lightA);
+    expect(sleighB).not.toEqual(sleighA);
+    expect(verify(lights, 'ABC', { kind: 'lights', points: lightB.solved, variant: 1 })).toBe(true);
+    expect(verify(sleigh, 'ABC', { kind: 'sleigh', path: sleighB.route, variant: 1 })).toBe(true);
+    expect(verify(lights, 'ABC', { kind: 'lights', points: lightA.solved })).toBe(true);
+    expect(verify(sleigh, 'ABC', { kind: 'sleigh', path: sleighA.route })).toBe(true);
+    expect(verify(sleigh, 'ABC', { kind: 'sleigh', path: sleighB.route, variant: 0 })).toBe(false);
+    for (const variant of [-1, 1.5, 1000, '1']) {
+      expect(verify(lights, 'ABC', { kind: 'lights', points: lightB.solved, variant } as Proof)).toBe(false);
+      expect(verify(sleigh, 'ABC', { kind: 'sleigh', path: sleighB.route, variant } as Proof)).toBe(false);
+    }
+  });
 });
 
 describe('Cracker Snap', () => {
   const c = ch('cracker', { pulls: 3 });
   const plan = X.crackerPlan(c, 'CRACK1');
-  it('narrows the band each pull and keeps it on the bar', () => {
+  it('keeps a generous band on the bar for every pull', () => {
     expect(plan[1].width).toBeLessThan(plan[0].width);
+    expect(plan.at(-1)!.width).toBeGreaterThan(0.25);
     for (const p of plan) expect([p.center - p.width / 2 > 0, p.center + p.width / 2 < 1]).toEqual([true, true]);
   });
   it('refuses a tap outside the band, too few pulls, and nonsense', () => {
