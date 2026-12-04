@@ -14,6 +14,7 @@ export const CHALLENGE_KINDS: { kind: ChallengeKind; name: string; blurb: string
   { kind: 'marble', name: 'Marble run', blurb: 'Tilt the phone or use the arrows to roll a marble through the maze' },
   { kind: 'cipher', name: 'Cipher wheel', blurb: 'Turn a letter wheel to decode a secret word, then type it' },
   { kind: 'dial', name: 'Safe dial', blurb: 'Turn a safe dial and set each number of the combination' },
+  { kind: 'cryptex', name: 'Cryptex', blurb: 'Turn letter rings to set a secret word and open the lock' },
   { kind: 'rhythm', name: 'Rhythm knock', blurb: 'Listen to a knock pattern, then tap it back' },
   { kind: 'scratch', name: 'Scratch card', blurb: 'Rub away the covering to reveal and enter a hidden code' },
   { kind: 'compass', name: 'Compass lock', blurb: 'Face the target bearing and hold steady for three seconds' },
@@ -50,6 +51,8 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
       return { kind, title: 'Cipher wheel', prompt: 'Turn the wheel until the key lines up, read off each letter, then type the hidden word.', showKey: true };
     case 'dial':
       return { kind, title: 'Safe dial', prompt: 'Turn the dial slowly. When it clicks, set that number. Find every number to open the safe.', tumblers: 3, clicks: true };
+    case 'cryptex':
+      return { kind, title: 'Cryptex', prompt: 'Set the letter rings to the code from your clue or prop, then open the lock.', tumblers: 4 };
     case 'rhythm':
       return { kind, title: 'Rhythm knock', prompt: 'Listen to the knock, then tap the same rhythm back.', beats: 5, pace: 2 };
     case 'scratch':
@@ -401,6 +404,29 @@ export function dialCombo(c: Challenge, key: string): number[] {
   return out;
 }
 
+/* ---------- cryptex ---------- */
+
+const CRYPTEX_WORDS: Record<number, string[]> = {
+  3: ['KEY', 'SUN', 'MAP', 'OWL'],
+  4: ['OPEN', 'NOEL', 'STAR', 'GIFT', 'MOON', 'GATE'],
+  5: ['NORTH', 'CROWN', 'LIGHT', 'GLOVE'],
+  6: ['CANDLE', 'WINTER', 'SECRET', 'RIBBON'],
+  7: ['LANTERN', 'MYSTERY', 'COMPASS', 'PRESENT'],
+  8: ['TREASURE', 'SNOWFALL', 'MIDNIGHT', 'FIREWORK'],
+};
+
+export function cryptexLetters(c: Challenge): number {
+  const own = (c.word ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8);
+  return own.length >= 3 ? own.length : Math.min(8, Math.max(3, Math.round(c.tumblers ?? 4)));
+}
+
+export function cryptexCode(c: Challenge, key: string): string {
+  const own = (c.word ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8);
+  if (own.length >= 3) return own;
+  const choices = CRYPTEX_WORDS[cryptexLetters(c)];
+  return choices[Math.floor(rng(`cx:${key}:${cryptexLetters(c)}`)() * choices.length)];
+}
+
 /* ---------- proofs ---------- */
 
 export type Proof =
@@ -411,6 +437,7 @@ export type Proof =
   | { kind: 'marble'; moves: MarbleDir[] }
   | { kind: 'cipher'; text: string }
   | { kind: 'dial'; final: number[] }
+  | { kind: 'cryptex'; code: string }
   | { kind: 'rhythm'; intervals: number[]; variant?: number }
   | { kind: 'scratch'; cells: number[]; code: string; variant?: number }
   | { kind: 'compass'; samples: [number, number][]; variant?: number }
@@ -459,6 +486,8 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       const combo = dialCombo(c, key);
       return Array.isArray(proof.final) && proof.final.length === combo.length && proof.final.every((v, i) => v === combo[i]);
     }
+    case 'cryptex':
+      return typeof proof.code === 'string' && proof.code.trim().toUpperCase() === cryptexCode(c, key);
     case 'rhythm':
       return X.validLayoutVariant(proof.variant ?? 0) && rhythmValid(c, X.layoutKey(key, proof.variant ?? 0), proof.intervals);
     case 'scratch':
@@ -521,6 +550,8 @@ export function solve(c: Challenge, key: string): Proof {
       return { kind: 'cipher', text: cipherWord(c, key) };
     case 'dial':
       return { kind: 'dial', final: dialCombo(c, key) };
+    case 'cryptex':
+      return { kind: 'cryptex', code: cryptexCode(c, key) };
     case 'rhythm':
       return { kind: 'rhythm', intervals: rhythmPattern(c, key) };
     case 'scratch':

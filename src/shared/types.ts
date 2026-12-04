@@ -3,7 +3,7 @@
 
 import type { PhotoSig, Strictness } from './photomatch';
 
-export type StopType = 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidden cache' | 'Lockbox' | 'Photo';
+export type StopType = 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidden cache' | 'Lockbox' | 'Photo' | 'Mini-game';
 
 /** One photo a Photo stop knows: its fingerprint, shape, and a small thumbnail (Builder only). */
 export interface PhotoRef {
@@ -46,7 +46,7 @@ export interface StopGps {
 // stop counts as found. Puzzles are generated from the stop code.
 export type ChallengeKind =
   | 'button' | 'switches' | 'jigsaw' | 'sequence' | 'marble' | 'cipher' | 'dial' | 'rhythm' | 'scratch'
-  | 'compass' | 'steady' | 'shake'
+  | 'compass' | 'steady' | 'shake' | 'cryptex'
   // Christmas set
   | 'cracker' | 'lights' | 'sleigh' | 'chimes' | 'wrapping';
 
@@ -67,10 +67,10 @@ export interface Challenge {
   image?: string; // jigsaw picture URL (defaults to a generated one)
   allowTilt?: boolean; // marble: offer tilt controls when the device supports them
   rollSpeed?: number; // marble: 1 (slowest) to 5 (fastest), default 3
-  word?: string; // cipher: the hidden word (letters and spaces; blank = picked from the stop code)
+  word?: string; // cipher hidden word or cryptex code (blank = picked from the stop code)
   shift?: number; // cipher: Caesar shift 1–25 (blank = picked from the stop code)
   showKey?: boolean; // cipher: show one letter pair (A = D) as the key; default on
-  tumblers?: number; // dial: how many numbers in the combination, 2–5
+  tumblers?: number; // dial: number count 2–5; cryptex: letter count 3–8
   target?: number[]; // dial: the combination, each 0–39 (blank = picked from the stop code)
   clicks?: boolean; // dial: the dial clicks on the right number; default on
   beats?: number; // rhythm: number of knocks, 4–7

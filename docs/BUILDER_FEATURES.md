@@ -15,7 +15,7 @@ The Builder edits a **draft**. Players keep playing the last published version u
 | Game setup | Start blank, copy an existing game, or start from the Sedgeford sample |
 | Where a game lives | Keep it on one device, or on the hunt server so organisers share it |
 | Ways to find stops | QR codes, NFC tags, live staff, hidden caches and photo stops |
-| Link puzzles | Twelve core mini-games and five Christmas games players solve before a stop opens |
+| Mini-games | Thirteen core mini-games and five Christmas games, used as a link puzzle or a whole stop |
 | Stop puzzles | Optional answers, plus an optional cryptex finale with digits |
 | Help | Three tiered hints per stop with point costs |
 | Competition | Team scoring, leaderboard, hot-or-cold GPS meter, waves |
@@ -85,7 +85,7 @@ For every stop you can set:
 
 - **Stop name**
 - **Location** — where in the venue it is
-- **Type** — QR, NFC, QR + NFC, Live staff, Hidden cache, Lockbox or Photo
+- **Type** — QR, NFC, QR + NFC, Live staff, Hidden cache, Lockbox, Photo or Mini-game
 - **Zone** — Main Hall, West Wing or Grounds
 - **Estimated minutes** — used for timing estimates and playtests
 - **Phase** — when the stop is active, if phases are on
@@ -105,6 +105,7 @@ You can:
 
 - **Add stop**, move stops up and down, and delete them.
 - Give a stop its own **link puzzle** (see section 4).
+- Choose **Mini-game** as the stop type to let players solve a game directly from the clue; solving it unlocks the stop and moves to the next clue (or to its optional answer).
 - Put the finale at the end. With **Cryptex finale** on, the finale is a **Lockbox** stop and cannot be moved or deleted.
 
 ---
@@ -153,13 +154,13 @@ Choose any combination in **Builder → Features → How players find stops**.
 
 ---
 
-## 4. Link mini-games
+## 4. Mini-games
 
 **Builder → Stops → the trigger tab → What the link opens**
 
-A stop's QR code or NFC tag can open straight to the clue, or to a puzzle players must solve first. Puzzles are generated from the stop's code, so every team gets the same puzzle for that stop, and the server checks the player's moves so the puzzle cannot be skipped.
+A stop's QR code or NFC tag can open straight to the clue, or to a puzzle players must solve first. Alternatively, choose the **Mini-game** stop type: the player opens the game from the clue, and solving it unlocks that stop. Puzzles are generated from the stop's code, and the server checks the player's proof.
 
-Twelve core mini-games are available, plus five Christmas mini-games:
+Thirteen core mini-games are available, plus five Christmas mini-games:
 
 | Mini-game | What players do | Settings |
 |---|---|---|
@@ -170,6 +171,7 @@ Twelve core mini-games are available, plus five Christmas mini-games:
 | **Marble run** | Tilt the phone or use arrows to roll a marble to the gold ring | 4–7 squares a side; five speeds; tilt controls on/off |
 | **Cipher wheel** | Turn a letter wheel, decode a word, then type it | Hidden word up to 24 letters; shift 1–25; show the key on/off |
 | **Safe dial** | Turn a safe dial and set each number | 2–5 numbers from 0–39; clicks on/off |
+| **Cryptex** | Turn letter rings to set a code | Custom 3–8 letter code, or generated code and ring count |
 | **Rhythm knock** | Listen and watch a knock pattern, then tap it back; request a new pattern | 4–7 knocks; slow, normal or fast pace |
 | **Scratch card** | Clear a frosted card and enter the hidden code; request a new card | 3–6 digits; 20–40 patches to clear |
 | **Compass lock** | Face a bearing and hold it steady; request a new generated bearing | Generated or chosen bearing; hold time and tolerance; motion or on-screen control |
@@ -518,7 +520,7 @@ Camera QR scanning, NFC writing and GPS need a secure context. `localhost` works
 - **Photo stops** allow up to 12 decoys.
 - **QR codes** use three colours; the centre monogram is a fixed **S**.
 - **Link puzzles** are generated from the stop code. You can configure their settings and seed, but not hand-author a custom puzzle layout. Players can request a new generated layout in Fairy Light Untangler and Sleigh Route.
-- **The cryptex** is always the last stop, and its combination uses digits in stop order.
+- **The cryptex finale** is always the last stop, and its combination uses digits in stop order. The separate **Cryptex mini-game** can be used at any Mini-game stop with its own letter code.
 - **Live staff** and **Hidden caches** use the stop code as the trigger. Put staff passwords and cache instructions in the clue, instruction or hints.
 - Challenge ranges: hold 1–15 seconds; 3–8 switches; jigsaw 2–5 tiles a side; sequence 2–8 rounds; marble 4–7 squares a side and five speeds; cipher shift 1–25 and word up to 24 letters; safe dial 2–5 numbers from 0–39.
 - **Setup plan** uses the published hunt, not the draft.

@@ -136,7 +136,7 @@ export function Playtest() {
                     {cur.type.includes('NFC') && <button className="ghost" onClick={() => trigger('Tapped the NFC tag')}><IconNfc size={18} />Tapped the NFC tag</button>}
                     {cur.type === 'Photo' && <button className="ghost" onClick={() => trigger('Scanned the photo')}><IconScan size={18} />Scanned the photo</button>}
                     <button className="ghost" onClick={() => trigger('Typed the code')}>Typed {cur.code}</button>
-                    {cur.challenge && <button className="ghost" disabled={!st.found || st.challengeDone} onClick={challenge}>Solved the {challengeName(cur.challenge.kind).toLowerCase()}</button>}
+                    {cur.challenge && <button className="ghost" disabled={(!st.found && cur.type !== 'Mini-game') || st.challengeDone} onClick={challenge}>Solved the {challengeName(cur.challenge.kind).toLowerCase()}</button>}
                     {cur.type === 'Live staff' && <button className="ghost" onClick={() => trigger('Been given the password by staff')}><IconPerson size={18} />Been given the password by staff</button>}
                     <button className="ghost" onClick={() => setLog({ ok: false, text: 'AR scenes open on the external WebAR platform (still to be chosen).' })}><IconAR size={18} />Opened the AR scene</button>
                   </div>

@@ -65,7 +65,7 @@ export function combination(hunt: Hunt): string {
 
 /** The cryptex stop (the last one), or -1 when the game has no cryptex finale. */
 export function finaleIndex(hunt: Hunt): number {
-  return featuresOf(hunt).cryptex ? hunt.stops.length - 1 : -1;
+  return featuresOf(hunt).cryptex && hunt.stops.at(-1)?.type === 'Lockbox' ? hunt.stops.length - 1 : -1;
 }
 
 /* ---------------- session-wide state ---------------- */
@@ -490,6 +490,10 @@ export function submitCode(hunt: Hunt, st: TeamState, session: SessionState, raw
   const base = { teamId: st.team.id, playerId, stopId: stop.id };
   const isFinale = idx === finaleIndex(hunt);
   const foundEv: NewEvent[] = st.found ? [] : [{ ...base, kind: 'found', data: { code } }];
+  if (stop.type === 'Mini-game') {
+    if (!stop.challenge) return { kind: 'blocked', reason: 'This mini-game stop has no game set up yet.', events: [] };
+    if (!st.challengeDone) return { kind: 'challenge', stop, events: foundEv };
+  }
   if (!st.challengeDone) return { kind: 'challenge', stop, events: foundEv };
   if (stop.answer || isFinale) return { kind: 'found', stop, needsAnswer: true, events: foundEv };
   return { kind: 'solved', stop, events: [...foundEv, { ...base, kind: 'solved' }] };
@@ -504,11 +508,14 @@ export function submitChallenge(hunt: Hunt, st: TeamState, session: SessionState
   const blocked = blockReason(st, session) ?? phaseBlock(hunt, st.stop, now)?.message;
   if (blocked) return { kind: 'blocked', reason: blocked, events: [] };
   const stop = st.stop!;
-  if (!stop.challenge || !st.found) return { kind: 'not-found', events: [] };
+  if (!stop.challenge || (!st.found && stop.type !== 'Mini-game')) return { kind: 'not-found', events: [] };
   if (st.challengeDone) return { kind: 'cleared', stop, events: [] };
   if (!C.verify(stop.challenge, stop.code, proof)) return { kind: 'wrong', reason: 'That didn’t check out. Try again.', events: [] };
   const base = { teamId: st.team.id, playerId, stopId: stop.id };
-  const events: NewEvent[] = [{ ...base, kind: 'challenge', data: { proof } }];
+  const events: NewEvent[] = [
+    ...(!st.found ? [{ ...base, kind: 'found' as const, data: { code: normalizeCode(stop.code) } }] : []),
+    { ...base, kind: 'challenge', data: { proof } },
+  ];
   if (stop.answer || st.index === finaleIndex(hunt)) return { kind: 'cleared', stop, events };
   return { kind: 'solved', stop, events: [...events, { ...base, kind: 'solved' }] };
 }

@@ -9,7 +9,7 @@ import * as X from '../shared/xmas';
 type Edit = (fn: (c: Challenge) => void) => void;
 
 /** Kinds whose settings live here rather than inline in the editor. */
-export const KIND_FIELDS: ChallengeKind[] = ['cipher', 'dial', 'rhythm', 'scratch', 'compass', 'steady', 'shake', 'cracker', 'lights', 'sleigh', 'chimes', 'wrapping'];
+export const KIND_FIELDS: ChallengeKind[] = ['cipher', 'dial', 'cryptex', 'rhythm', 'scratch', 'compass', 'steady', 'shake', 'cracker', 'lights', 'sleigh', 'chimes', 'wrapping'];
 
 export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: string; edit: Edit }) {
   switch (c.kind) {
@@ -17,6 +17,14 @@ export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: 
       return <CipherFields c={c} seedKey={seedKey} edit={edit} />;
     case 'dial':
       return <DialFields c={c} seedKey={seedKey} edit={edit} />;
+    case 'cryptex':
+      return <>
+        <Field label="Code (3–8 letters)" hint="Blank generates a code from the stop code. Put its letters in the clue or on a prop.">
+          <input className="fld sm" value={c.word ?? ''} maxLength={8} placeholder={C.cryptexCode(c, seedKey)} onChange={(e) => edit((x) => { x.word = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8) || undefined; })} />
+        </Field>
+        {!c.word && <Field label="Number of rings (3–8)"><input className="fld sm" type="number" min={3} max={8} value={C.cryptexLetters(c)} onChange={(e) => edit((x) => { x.tumblers = int(e.target.value, 3, 8); })} /></Field>}
+        <span className="small">Current code: <b style={{ letterSpacing: '.12em' }}>{C.cryptexCode(c, seedKey)}</b></span>
+      </>;
     case 'rhythm':
       return <>
         <Field label="Knocks (4–7)"><input className="fld sm" type="number" min={4} max={7} value={C.rhythmBeats(c)} onChange={(e) => edit((x) => { x.beats = int(e.target.value, 4, 7); })} /></Field>

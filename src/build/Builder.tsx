@@ -125,7 +125,7 @@ function StopsSection() {
   };
   const labels = hunt.stops.map((_, i) => E.stopLabel(hunt, i));
   const f = featuresOf(hunt);
-  const triggerTab = f.qr && f.nfc ? 'QR & NFC' : f.qr ? 'QR code' : f.nfc ? 'NFC tag' : 'Link & code';
+  const triggerTab = stop.type === 'Mini-game' ? 'Mini-game' : f.qr && f.nfc ? 'QR & NFC' : f.qr ? 'QR code' : f.nfc ? 'NFC tag' : 'Link & code';
   const photoOn = f.photo && stop.type === 'Photo';
   const tab = (tabPicked === 'photo' && !photoOn) || (tabPicked === 'hints' && !f.hints) ? 'clue' : tabPicked;
   const edit = (fn: (s: Stop) => void) => set((h) => fn(h.stops[idx]));
@@ -230,7 +230,10 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
         <Field label="Location"><input className="fld sm" value={stop.location} onChange={(e) => edit((s) => { s.location = e.target.value; })} /></Field>
       </div>
       <div className="row wrap" style={{ gap: 16 }}>
-        <Field label="Type"><select className="fld sm" value={stop.type} onChange={(e) => edit((s) => { s.type = e.target.value as StopType; })}>{[...new Set([...stopTypes(f), stop.type])].map((t) => <option key={t} value={t}>{stopTypes(f).includes(t) ? t : `${t} (switched off)`}</option>)}</select></Field>
+        <Field label="Type"><select className="fld sm" value={stop.type} onChange={(e) => edit((s) => {
+          s.type = e.target.value as StopType;
+          if (s.type === 'Mini-game' && !s.challenge) s.challenge = defaultChallenge(f.challenges.cryptex ? 'cryptex' : challengeKinds(f)[0] ?? 'button');
+        })}>{[...new Set([...stopTypes(f), stop.type])].map((t) => <option key={t} value={t}>{stopTypes(f).includes(t) ? t : `${t} (switched off)`}</option>)}</select></Field>
         <Field label="Zone (area of the venue)">
           <input className="fld sm" list="hunt-zones" value={stop.zone} placeholder="e.g. Ground floor" onChange={(e) => edit((s) => { s.zone = e.target.value.slice(0, 60); })} />
           <datalist id="hunt-zones">{[...new Set(hunt.stops.map((s) => s.zone).filter(Boolean))].map((z) => <option key={z} value={z} />)}</datalist>
@@ -297,6 +300,7 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
   const url = tagUrl(game.slug, stop.code);
   const canWebNfc = 'NDEFReader' in window;
   const f = featuresOf(useDB().draft);
+  const mini = stop.type === 'Mini-game'; // played from the clue: no QR or tag to print
 
   const writeNfc = async () => {
     try {
@@ -310,7 +314,7 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
 
   return (
     <div className="row wrap" style={{ gap: 24, alignItems: 'flex-start' }}>
-      {f.qr && (
+      {f.qr && !mini && (
       <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>QR code</h2>
         <div className="row" style={{ gap: 16 }}>
@@ -328,7 +332,7 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
         <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => downloadText(`${stop.code}.svg`, printSheet(stop, url, color, mono))}>Download print file</button>
       </div>
       )}
-      {f.nfc && (
+      {f.nfc && !mini && (
       <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>NFC tag {stop.type.includes('NFC') ? '' : <span className="muted" style={{ fontWeight: 400 }}>(backup)</span>}</h2>
         <label className="lbl">Tag link<input className="fld sm" readOnly value={url} onFocus={(e) => e.target.select()} /></label>
@@ -343,8 +347,9 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
         <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Write it with a free app such as NFC Tools. Use NTAG213; on-metal tags for metal surfaces.</span>
       </div>
       )}
-      {!f.qr && !f.nfc && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Code</h2><span className="small muted">Players type <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> on the Scan screen, or open <b style={{ color: 'var(--ink)' }}>{url}</b>. Change the code in Placement.</span></div>}
-      {challengeKinds(f).length > 0 && <ChallengeEditor stop={stop} edit={edit} />}
+      {mini && <span className="small muted" style={{ flex: '1 1 100%' }}>A Mini-game stop has no QR code or NFC tag: players open the game from their clue. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback, typed on the Scan screen.</span>}
+      {!f.qr && !f.nfc && !mini && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Code</h2><span className="small muted">Players type <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> on the Scan screen, or open <b style={{ color: 'var(--ink)' }}>{url}</b>. Change the code in Placement.</span></div>}
+      {(challengeKinds(f).length > 0 || stop.type === 'Mini-game') && <ChallengeEditor stop={stop} edit={edit} />}
     </div>
   );
 }
@@ -359,10 +364,10 @@ function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
   const num = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(+v || lo)));
   return (
     <div className="col" style={{ flex: '1 1 100%', gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-      <h2 style={{ fontSize: 15, fontWeight: 600 }}>What the link opens</h2>
-      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>The QR and NFC tag both open <b style={{ color: 'var(--ink)' }}>{url}</b>. Add a challenge and players must solve it on that page before the stop counts{stop.answer ? ' and they can answer' : ''}.</span>
+      <h2 style={{ fontSize: 15, fontWeight: 600 }}>{stop.type === 'Mini-game' ? 'Mini-game to unlock this stop' : 'What the link opens'}</h2>
+      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{stop.type === 'Mini-game' ? 'Players open this game from their clue. Solving it unlocks the stop and' + (stop.answer ? ' lets them answer.' : ' gives them the next clue.') : <>The QR and NFC tag both open <b style={{ color: 'var(--ink)' }}>{url}</b>. Add a challenge and players must solve it on that page before the stop counts{stop.answer ? ' and they can answer' : ''}.</>}</span>
       <div className="row wrap" style={{ gap: 8 }}>
-        <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>Clue only</button>
+        {stop.type !== 'Mini-game' && <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>Clue only</button>}
         {CHALLENGE_KINDS.filter((k) => challengeKinds(f).includes(k.kind as ChallengeKind) || c?.kind === k.kind).map((k) => (
           <button key={k.kind} className={`chip ${c?.kind === k.kind ? 'on' : ''}`} aria-pressed={c?.kind === k.kind} title={k.blurb} onClick={() => { setSolved(false); edit((s) => { s.challenge = defaultChallenge(k.kind as ChallengeKind); }); }}>{k.name}</button>
         ))}

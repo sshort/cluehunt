@@ -46,7 +46,8 @@ export function SetupPlan() {
   // The link an item's QR / NFC tag carries: only items that are a stop's trigger.
   const linkFor = (i: SetupItem): { stop: Stop; url: string; nfc: boolean; qr: boolean } | null => {
     const stop = hunt.stops.find((s) => s.id === i.stopId);
-    if (!stop || E.normalizeCode(stop.code) !== E.normalizeCode(i.code)) return null;
+    // A Mini-game stop is played from the clue: there's no tag to print.
+    if (!stop || stop.type === 'Mini-game' || E.normalizeCode(stop.code) !== E.normalizeCode(i.code)) return null;
     return { stop, url: tagUrl(game.slug, stop.code), nfc: stop.type.includes('NFC'), qr: stop.type.includes('QR') || stop.type === 'Hidden cache' || stop.type === 'Lockbox' };
   };
   const tagSheet = () => {

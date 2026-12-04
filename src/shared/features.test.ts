@@ -32,10 +32,11 @@ describe('features', () => {
   });
 
   it('offers only the stop types whose triggers are on', () => {
-    expect(stopTypes(ALL_ON)).toEqual(['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Photo', 'Lockbox']);
-    expect(stopTypes(off({ nfc: false, staff: false, photo: false, cryptex: false }))).toEqual(['QR', 'Hidden cache']);
+    expect(stopTypes(ALL_ON)).toEqual(['Mini-game', 'QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Photo', 'Lockbox']);
+    expect(stopTypes(off({ nfc: false, staff: false, photo: false, cryptex: false }))).toEqual(['Mini-game', 'QR', 'Hidden cache']);
     expect(findItText(off({ nfc: false }))).toBe('Found it? Scan the code');
     expect(findItText(off({ qr: false, nfc: false }))).toBe('Found it? Enter the code');
+    expect(findItText(ALL_ON, { type: 'Mini-game' } as never)).toBe('Play the mini-game');
   });
 
   it('strips switched-off features from the hunt players see, leaving the draft alone', () => {
@@ -52,7 +53,7 @@ describe('features', () => {
   });
 
   it('without a cryptex, the last stop is an ordinary stop and finishes the hunt', () => {
-    const hunt = effectiveHunt({ ...seedHunt(0), phases: [], features: off({ cryptex: false, answers: false, challenges: { button: false, switches: false, jigsaw: false, sequence: false, marble: false, cipher: false, dial: false, rhythm: false, scratch: false, compass: false, steady: false, shake: false, cracker: false, lights: false, sleigh: false, chimes: false, wrapping: false } }) });
+    const hunt = effectiveHunt({ ...seedHunt(0), phases: [], features: off({ cryptex: false, answers: false, challenges: { button: false, switches: false, jigsaw: false, sequence: false, marble: false, cipher: false, dial: false, cryptex: false, rhythm: false, scratch: false, compass: false, steady: false, shake: false, cracker: false, lights: false, sleigh: false, chimes: false, wrapping: false } }) });
     expect(E.finaleIndex(hunt)).toBe(-1);
     expect(E.stopLabel(hunt, hunt.stops.length - 1)).toBe(String(hunt.stops.length));
     const g = play(hunt);

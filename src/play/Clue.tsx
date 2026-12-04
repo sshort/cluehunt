@@ -97,7 +97,12 @@ function ClueBody() {
           <h1 className="display" style={{ fontSize: 24 }}>{st.found ? stop.name : isFinale ? 'The final clue' : `Clue ${st.index + 1}`}</h1>
           <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: 'pre-line', fontStyle: 'italic' }}>{stop.clue}</p>
 
-          {st.found && !st.challengeDone && stop.challenge ? (
+          {stop.type === 'Mini-game' && !st.challengeDone && stop.challenge ? (
+            <>
+              <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Solve this mini-game to unlock the stop and continue.</div>
+              <Link to={L.play('challenge')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Play: {stop.challenge.title}</Link>
+            </>
+          ) : st.found && !st.challengeDone && stop.challenge ? (
             <>
               <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Found it! This stop’s link has a challenge to solve before you can carry on.</div>
               <Link to={L.play('challenge')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Solve: {stop.challenge.title}</Link>
