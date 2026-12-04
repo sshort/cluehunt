@@ -178,6 +178,7 @@ export function Join() {
             {scanning ? (
               <>
                 <Scanner height={240} hint="Point at the starter QR on your card or invitation" onResult={onStarterScan} />
+                <span className="small muted" style={{ textAlign: 'center' }}>Not reading? Your phone’s own camera app scans the card too: tap the link it shows.</span>
                 <button className="mini" style={{ alignSelf: 'center' }} onClick={() => setScanning(false)}>Cancel</button>
               </>
             ) : (
