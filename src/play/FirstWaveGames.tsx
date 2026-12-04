@@ -3,6 +3,7 @@ import * as C from '../shared/challenges';
 import { fx } from '../shared/feedback';
 import type { Challenge } from '../shared/types';
 import * as X from '../shared/xmas';
+import { CryptexDevice } from '../components/CryptexDevice';
 
 type Props = { c: Challenge; seedKey: string; onDone: (proof: C.Proof) => void; disabled?: boolean };
 
@@ -10,36 +11,39 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export function Cryptex({ c, seedKey, onDone, disabled }: Props) {
   const count = C.cryptexLetters(c);
-  const [rings, setRings] = useState(() => Array<string>(count).fill('A'));
-  const [note, setNote] = useState('Set the rings to the word from your clue.');
+  const [rings, setRings] = useState<number[]>(() => Array<number>(count).fill(0));
+  const [note, setNote] = useState('Turn the rings until the word from your clue sits on the gold line.');
   const [solved, setSolved] = useState(false);
+  const [shake, setShake] = useState(0);
   const busy = disabled || solved;
-  const turn = (index: number, by: number) => {
-    if (busy) return;
-    setRings((old) => old.map((letter, i) => i === index ? LETTERS[(LETTERS.indexOf(letter) + by + 26) % 26] : letter));
-    fx.tick();
-  };
+  const word = rings.map((v) => LETTERS[v]).join('');
   const check = () => {
     if (busy) return;
-    const proof: C.Proof = { kind: 'cryptex', code: rings.join('') };
-    if (!C.verify(c, seedKey, proof)) { fx.fail(); setNote('The rings did not release. Check the letters and try again.'); return; }
+    const proof: C.Proof = { kind: 'cryptex', code: word };
+    if (!C.verify(c, seedKey, proof)) {
+      fx.fail();
+      setShake((n) => n + 1);
+      setNote('The rings won’t release. Check the letters and try again.');
+      return;
+    }
     setSolved(true);
-    setNote('The cryptex opens!');
+    setNote('');
     onDone(proof);
   };
   return <div className="col" style={{ gap: 14, alignItems: 'center' }}>
-    <div className="row" style={{ maxWidth: '100%', overflowX: 'auto', background: '#6B4A2F', padding: 10, borderRadius: 16, gap: 3, boxShadow: 'inset 0 0 0 3px #B88A4B' }} aria-label="Cryptex letter rings">
-      {rings.map((letter, i) => <div className="col" key={i} style={{ alignItems: 'center', gap: 3 }}>
-        <button className="mini" aria-label={`Ring ${i + 1} next letter`} disabled={busy} onClick={() => turn(i, 1)}>▲</button>
-        <select aria-label={`Ring ${i + 1} letter`} disabled={busy} value={letter} onChange={(e) => setRings((old) => old.map((v, k) => k === i ? e.target.value : v))}
-          style={{ appearance: 'none', width: 40, height: 56, textAlign: 'center', borderRadius: 5, border: '2px solid #98764D', background: 'linear-gradient(#D3BC8E, #F9ECD0 45%, #D3BC8E)', font: '800 25px var(--mono, monospace)', color: '#3C2C1F' }}>
-          {LETTERS.split('').map((v) => <option key={v} value={v}>{v}</option>)}
-        </select>
-        <button className="mini" aria-label={`Ring ${i + 1} previous letter`} disabled={busy} onClick={() => turn(i, -1)}>▼</button>
-      </div>)}
-    </div>
-    <span className="small" role="status">{note}</span>
-    <button className="btn big" disabled={busy} onClick={check}>{solved ? 'Opened' : 'Open cryptex'}</button>
+    <CryptexDevice
+      symbols={LETTERS}
+      values={rings}
+      ringLabel="Letter ring"
+      disabled={disabled}
+      open={solved}
+      shake={shake}
+      onTurn={(i, by) => { fx.tick(); setNote('Turn the rings until the word from your clue sits on the gold line.'); setRings((old) => old.map((v, k) => (k === i ? (((v + by) % 26) + 26) % 26 : v))); }}
+      reveal={<>The cryptex slides open.<br /><b style={{ fontStyle: 'normal', letterSpacing: '.2em' }}>{word}</b></>}
+    />
+    {!solved && <span className="small" role="status" style={{ textAlign: 'center' }}>{note}</span>}
+    {!solved && <span className="small muted" style={{ textAlign: 'center', marginTop: -8 }}>Drag a ring up or down, or tap the letter above or below the line.</span>}
+    {!solved && <button className="btn big" disabled={busy} onClick={check}>Open the cryptex</button>}
   </div>;
 }
 

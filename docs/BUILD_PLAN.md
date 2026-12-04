@@ -893,6 +893,17 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### A better-looking cryptex (2026-12-04)
+
+`src/components/CryptexDevice.tsx`, used by both the letter **Cryptex** mini-game and the
+digit cryptex at the finale. It is a brass barrel of engraved rings between two end caps,
+with a gold reading line. Each ring shows the symbols above and below. Players drag a ring up
+or down, tap the symbol above or below the line, scroll, or use the keyboard. Each ring is a
+`spinbutton`: ↑/↓ turn it, ←/→ move between rings, and typing a letter or digit sets the ring
+and moves on. A wrong try shakes the barrel. When it opens, the caps slide apart and a scroll
+comes out: the word for the mini-game, the prize at the finale (replacing the old "It's
+open!" box). Checked in Chromium on desktop and on a phone-sized touch screen.
+
 ### New layouts for more games (2026-12-04)
 
 **Marble run**, **Switch puzzle**, **Sequence game** and **Wrapping Paper Fold** now have a
