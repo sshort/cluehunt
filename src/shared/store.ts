@@ -7,7 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, ApiFailure, orgStreamUrl, type OrgSync, type PlaySnapshot, type PlaySync, type StatePatch } from './api';
 import type { Proof } from './challenges';
 import * as E from './engine';
-import { seedDB } from './seed';
+import { sampleHuntDB, seedDB } from './seed';
 import { effectiveHunt, featuresOf } from './features';
 import { blankDB, copyDB, type NewGameFrom } from './games';
 import { parseGameLink, SAMPLE_SLUG, slugError, slugify, uniqueSlug } from './slug';
@@ -186,10 +186,16 @@ export function followDeviceGame() {
 }
 
 export const gameBySlug = (slug: string) => index.games.find((g) => g.slug === slug);
+/**
+ * A phone's playing copy of the server game with this link. Player pages use
+ * only these: a game made on this device (an old sample, a draft) is never
+ * played in place of the server's, which is the one the Games Master sees.
+ */
+export const playCopy = (slug: string) => index.games.find((g) => g.slug === slug && g.server);
 
 /** Open the game a player URL names, in this tab only. False if this device doesn't have it. */
 export function openGameBySlug(slug: string): boolean {
-  const meta = gameBySlug(slug);
+  const meta = playCopy(slug);
   if (!meta) return false;
   if (meta.id === tab.openId && tab.pinned) return true;
   open(meta.id, true);
@@ -203,9 +209,8 @@ export function openGameBySlug(slug: string): boolean {
  * itself and hasn't played (the server's copy is the one other phones share).
  */
 export function wantsServerCopy(slug: string): boolean {
-  const meta = gameBySlug(slug);
-  return !meta || (!!meta.sample && !meta.server && !localStorage.getItem(meKey(meta.id))) ||
-    (!!meta.server && !peekGame(meta.id)?.draft.stops.length && !!readJson<Me>(meKey(meta.id))?.token);
+  const meta = playCopy(slug);
+  return !meta || (!peekGame(meta.id)?.draft.stops.length && !!readJson<Me>(meKey(meta.id))?.token);
 }
 
 export type LoadResult = 'ok' | 'missing' | 'offline';
@@ -217,8 +222,8 @@ export type LoadResult = 'ok' | 'missing' | 'offline';
  * locally as before.
  */
 export async function loadServerGame(slug: string): Promise<LoadResult> {
-  const existing = gameBySlug(slug);
-  const token = existing?.server ? readJson<Me>(meKey(existing.id))?.token : undefined;
+  const existing = playCopy(slug);
+  const token = existing ? readJson<Me>(meKey(existing.id))?.token : undefined;
   let snap: PlaySnapshot;
   try {
     snap = await api.snapshot(slug, token);
@@ -231,26 +236,24 @@ export async function loadServerGame(slug: string): Promise<LoadResult> {
         return 'offline';
       }
     } else {
-      const result: LoadResult = err instanceof ApiFailure && err.status === 404 ? 'missing' : 'offline';
-      if (slug === SAMPLE_SLUG && !gameBySlug(slug)) {
-        addGame(seedDB(), SAMPLE_SLUG, false, { sample: true });
-        return 'ok';
-      }
-      return result;
+      // No made-up stand-in: without the server there's no game to play yet.
+      return err instanceof ApiFailure && err.status === 404 ? 'missing' : 'offline';
     }
   }
-  const local = gameBySlug(slug);
-  if (local?.server) {
+  const local = playCopy(slug);
+  if (local) {
     writeJson(gameKey(local.id), dbFromSnapshot(snap));
     if (tab.openId === local.id) db = dbFromSnapshot(snap);
     writeJson(syncKey(local.id), { cursor: snap.cursor, outbox: [] } satisfies SyncState);
     notify();
     return 'ok';
   }
-  if (local && !wantsServerCopy(slug)) return 'ok'; // another tab got here first
-  if (local) {
+  if (playCopy(slug)) return 'ok'; // another tab got here first
+  // A game this device made by itself with the same link (an old sample) moves aside.
+  const clash = gameBySlug(slug);
+  if (clash) {
     const taken = index.games.map((g) => g.slug);
-    saveIndex({ ...index, games: index.games.map((g) => (g.id === local.id ? { ...g, slug: uniqueSlug(slug, taken) } : g)) });
+    saveIndex({ ...index, games: index.games.map((g) => (g.id === clash.id ? { ...g, slug: uniqueSlug(slug, taken) } : g)) });
   }
   const meta = addGame(dbFromSnapshot(snap), snap.slug, false, { server: true });
   writeJson(syncKey(meta.id), { cursor: snap.cursor, outbox: [] } satisfies SyncState);
@@ -461,7 +464,7 @@ function addGame(g: DB, slug: string, makeActive: boolean, flags: Pick<GameMeta,
 /** Create a game (blank, a copy of the open one, or the Sedgeford sample) and open it. */
 export function newGame(opts: { title: string; from: NewGameFrom; features?: Features; slug?: string }): string {
   const now = Date.now();
-  const g = opts.from === 'sample' ? seedDB(now) : opts.from === 'copy' ? copyDB(db, opts.title, opts.features, now) : blankDB(opts.title, opts.features, now);
+  const g = opts.from === 'sample' ? sampleHuntDB(now) : opts.from === 'copy' ? copyDB(db, opts.title, opts.features, now) : blankDB(opts.title, opts.features, now);
   if (opts.from === 'sample' && opts.title.trim()) {
     g.draft.title = opts.title.trim();
     g.versions.forEach((v) => { v.hunt.title = g.draft.title; });
@@ -503,7 +506,7 @@ function peekGame(id: string): DB | null {
 /** The game this phone last joined, if it's still here. */
 export function lastPlayed(): GameMeta | undefined {
   const id = localStorage.getItem(LAST_PLAYED);
-  return index.games.find((g) => g.id === id);
+  return index.games.find((g) => g.id === id && g.server); // only server games are played
 }
 
 export function useLastPlayed(): GameMeta | undefined {
@@ -525,10 +528,9 @@ export function gameForCode(code: string): GameMeta | undefined {
     return !!d && liveHunt(d).stops.some((s) => E.normalizeCode(s.code) === c);
   };
   const last = lastPlayed();
-  if (last && has(last)) return last;
-  const found = index.games.filter(has);
-  if (found.length === 1) return found[0];
-  return found.find((g) => g.slug === SAMPLE_SLUG);
+  if (last?.server && has(last)) return last;
+  const found = index.games.filter((g) => g.server && has(g));
+  return found.length === 1 ? found[0] : undefined;
 }
 
 /**
@@ -538,7 +540,7 @@ export function gameForCode(code: string): GameMeta | undefined {
 export function gameForJoinCode(text: string): { game: GameMeta; teamCode?: string; starterKey?: string } | undefined {
   const c = E.normalizeCode(text);
   if (!c) return undefined;
-  const order = [lastPlayed(), ...index.games].filter((g): g is GameMeta => !!g);
+  const order = [lastPlayed(), ...index.games].filter((g): g is GameMeta => !!g?.server);
   for (const game of order) {
     const team = peekGame(game.id)?.teams.find((t) => !t.bot && E.normalizeCode(t.code) === c);
     if (team) return { game, teamCode: team.code };
@@ -581,7 +583,7 @@ export function useNow(ms = 1000): number {
 export function resetDemo() {
   if (openGame().cloud) return; // a server game is shared: replacing it here would replace it for everyone
   localStorage.removeItem(ME());
-  commit(seedDB());
+  commit(sampleHuntDB());
 }
 
 /** Unique enough across phones: ids from several phones meet on the server. */

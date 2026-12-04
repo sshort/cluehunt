@@ -10,7 +10,8 @@ import { ChallengePage } from './play/Challenge';
 import { Clue } from './play/Clue';
 import { Finale } from './play/Finale';
 import { HotCold } from './play/HotCold';
-import { DeviceScope, GameScope, LegacyPlay, LegacyTag, OrgGameScope, PickGame, ToOpenGame } from './play/GameRoutes';
+import { DeviceScope, GameScope, LegacyPlay, LegacyTag, OrgGameScope, PickGame } from './play/GameRoutes';
+import { GamesHome } from './build/Games';
 import { Join } from './play/Join';
 import { Ranks } from './play/Ranks';
 import { Scan, TagLanding } from './play/Scan';
@@ -61,11 +62,12 @@ export function App() {
           <Route index element={<GamesMaster />} />
           <Route path="dry-run" element={<DryRun />} />
         </Route>
-        <Route path="/build" element={<ToOpenGame app="build" />} />
-        <Route path="/gm" element={<ToOpenGame app="gm" />} />
+        {/* Both apps start from your games on the hunt server. */}
+        <Route path="/build" element={<GamesHome app="build" />} />
+        <Route path="/build/games" element={<GamesHome app="build" />} />
+        <Route path="/gm" element={<GamesHome app="gm" />} />
         {/* Device-wide: the games list, and phone tools that follow the device's open game. */}
         <Route element={<DeviceScope />}>
-          <Route path="/build/games" element={<Builder section="games" />} />
           <Route path="/test/rehearsal" element={<Rehearsal />} />
           <Route path="/setup/walk" element={<SetupWalk />} />
         </Route>

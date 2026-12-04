@@ -7,9 +7,9 @@ import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS } from '../shared/f
 import type { NewGameFrom } from '../shared/games';
 import { JoinQrActions } from '../components/JoinQr';
 import { joinUrl, Qr } from '../components/Qr';
-import { cleanSlugInput, joinPath, choosePractice } from '../shared/slug';
+import { buildPath, cleanSlugInput, gmPath, joinPath } from '../shared/slug';
 import { api, ApiFailure, type Organiser, type ServerGame } from '../shared/api';
-import { changeServerSlug, deleteGame, moveGameToServer, newGame, openServerGame, saveDraft, setGameSlug, slugProblem, suggestSlug, switchGame, useDB, useGames, useOpenGame } from '../shared/store';
+import { changeServerSlug, deleteGame, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
 import type { ChallengeKind, Features } from '../shared/types';
 
@@ -56,22 +56,21 @@ export function FeatureChecklist({ value, onChange, compact = false }: { value: 
 /** Pick a game to edit (and play on this device), or start a new one. */
 export function GameSwitcher() {
   const { games } = useGames();
-  const active = useOpenGame().id;
+  const open = useOpenGame();
   const nav = useNavigate();
   const [creating, setCreating] = useState(false);
+  // The hunt server's games this device has opened; the full list is on Games.
+  const mine = games.filter((g) => g.cloud);
   return (
     <span className="row" style={{ gap: 8 }}>
-      <select className="fld sm game-select" aria-label="Open game" value={active} onChange={(e) => {
+      <select className="fld sm game-select" aria-label="Open game" value={open.cloud ? open.id : ''} onChange={(e) => {
+        if (e.target.value === '*') return nav('/build/games');
         const g = games.find((x) => x.id === e.target.value);
-        if (g?.sample && !g.cloud) choosePractice(g.slug); // picked on purpose: don't ask again
-        switchGame(e.target.value);
-        nav('/build');
+        if (g) nav(buildPath(g.slug));
       }}>
-        {games.filter((g) => !g.server || g.id === active).map((g) => (
-          <option key={g.id} value={g.id}>
-            {g.cloud?.demo ? 'Demo' : g.cloud ? 'Server' : g.server ? 'Playing copy' : 'This device'} · {g.title} · {g.slug}
-          </option>
-        ))}
+        {!open.cloud && <option value="">Pick a game…</option>}
+        {mine.map((g) => <option key={g.id} value={g.id}>{g.title} · {g.slug}</option>)}
+        <option value="*">All your games…</option>
       </select>
       <button className="ghost" onClick={() => setCreating(true)}>+ New game</button>
       {creating && <NewGameDialog onClose={() => setCreating(false)} />}
@@ -89,8 +88,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const [features, setFeatures] = useState<Features>(BLANK_FEATURES);
   const { who } = useOrganiser();
   const signedIn = !!who && who !== 'offline';
-  const [where, setWhere] = useState<'server' | 'device' | null>(null); // null: server when signed in
-  const onServer = (where ?? (signedIn ? 'server' : 'device')) === 'server' && signedIn;
+  const canCopy = !!useOpenGame().cloud; // a copy of the server game open in the Builder
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -104,34 +102,33 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const finalSlug = slug || suggestSlug(finalTitle);
   const slugErr = slugProblem(finalSlug);
   const create = async () => {
-    if (noTrigger(features) || slugErr) return;
+    if (noTrigger(features) || slugErr || !signedIn) return;
     setError('');
-    if (onServer) {
-      // Same as making it here and pressing Move to server, in one step.
-      setBusy(true);
-      const free = await api.slugFree(finalSlug).catch(() => null);
-      if (free && !free.ok) {
-        setBusy(false);
-        return setError(`The link “${finalSlug}” is taken on the server: ${free.problem ?? 'pick another'}.`);
-      }
-      const id = newGame({ title: finalTitle, from, features, slug: finalSlug });
-      const err = await moveGameToServer(id, finalSlug);
+    // Games live on the hunt server: check the link there, then create it there.
+    setBusy(true);
+    const free = await api.slugFree(finalSlug).catch(() => null);
+    if (!free) {
       setBusy(false);
-      if (err) {
-        ref.current?.close();
-        nav('/build');
-        return alert(`Made “${finalTitle}” on this device, but couldn’t put it on the server: ${err} Try Move to server in Builder → Games.`);
-      }
-    } else {
-      newGame({ title: finalTitle, from, features, slug: finalSlug });
+      return setError('The hunt server can’t be reached. Check the connection and try again.');
+    }
+    if (!free.ok) {
+      setBusy(false);
+      return setError(`The link “${finalSlug}” is taken: ${free.problem ?? 'pick another'}.`);
+    }
+    const id = newGame({ title: finalTitle, from, features, slug: finalSlug });
+    const err = await moveGameToServer(id, finalSlug);
+    setBusy(false);
+    if (err) {
+      deleteGame(id);
+      return setError(`Couldn’t create it on the hunt server: ${err}`);
     }
     ref.current?.close();
-    nav('/build');
+    nav(buildPath(finalSlug));
   };
   const options: [NewGameFrom, string, string][] = [
     ['blank', 'Blank', 'One stop and the finale, ready to fill in'],
-    ['copy', `Copy of “${db.draft.title}”`, 'Its stops, settings, messages, team codes and kit list. No players, progress or published versions'],
-    ['sample', 'Sedgeford sample', 'The 12-stop demo hunt with sample teams and progress'],
+    ...(canCopy ? [['copy', `Copy of “${db.draft.title}”`, 'Its stops, settings, messages, team codes and kit list. No players, progress or published versions'] as [NewGameFrom, string, string]] : []),
+    ['sample', 'Sedgeford example', 'The 12-stop example hunt: stops, clues, setup plan and kit list. No teams or progress'],
   ];
   return (
     <dialog ref={ref} className="install-dialog" style={{ width: 'min(760px, calc(100vw - 32px))', maxWidth: 'none' }} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
@@ -160,21 +157,11 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
           <span className="lbl">Features <span className="small muted" style={{ fontWeight: 400 }}>You can change these later in Builder → Features</span></span>
           <FeatureChecklist value={features} onChange={setFeatures} compact />
         </div>
-        {signedIn && (
-          <div className="col" style={{ gap: 6 }} role="radiogroup" aria-label="Where">
-            <span className="lbl">Where</span>
-            {([['server', 'On the hunt server', 'Every organiser’s laptop and phone sees it; publish it for players'], ['device', 'Only this device', 'Try ideas here; Move to server later']] as const).map(([k, label, blurb]) => (
-              <label key={k} className="row" style={{ gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
-                <input type="radio" name="where" checked={(onServer ? 'server' : 'device') === k} onChange={() => setWhere(k)} style={{ marginTop: 3, accentColor: 'var(--green)' }} />
-                <span className="col" style={{ gap: 1 }}><b style={{ fontSize: 14, fontWeight: 600 }}>{label}</b><span className="small muted">{blurb}</span></span>
-              </label>
-            ))}
-          </div>
-        )}
+        {who !== undefined && !signedIn && <div className="err small" role="alert">Sign in on <Link to="/build/games">Games</Link> first: games are created on the hunt server.</div>}
         {error && <div className="err small" role="alert">{error}</div>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button className="ghost" onClick={() => ref.current?.close()}>Cancel</button>
-          <button className="primary-sm" disabled={noTrigger(features) || !!slugErr || busy} onClick={() => void create()}>{busy ? 'Creating…' : 'Create game'}</button>
+          <button className="primary-sm" disabled={noTrigger(features) || !!slugErr || busy || !signedIn} onClick={() => void create()}>{busy ? 'Creating…' : 'Create game'}</button>
         </div>
       </div>
     </dialog>
@@ -227,101 +214,138 @@ export function useOrganiser() {
   return { who, setWho, check };
 }
 
-/** Builder → Games: the organiser's games on the hunt server (sign in first). */
-function ServerGamesCard({ who, setWho }: { who: Organiser | null | 'offline' | undefined; setWho: (o: Organiser | null) => void }) {
+/**
+ * Where the Builder (/build/games) and the Games Master (/gm) start: your games
+ * on the hunt server, to edit or run. Sign in first.
+ */
+export function GamesHome({ app }: { app: 'build' | 'gm' }) {
   const { games: local } = useGames();
+  const { who, setWho } = useOrganiser();
   const nav = useNavigate();
   const [mine, setMine] = useState<ServerGame[] | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
   const signedIn = !!who && who !== 'offline';
   useEffect(() => {
     if (!signedIn) return setMine(null);
     api.myGames().then((r) => setMine(r.games), (err) => setError(err.message));
   }, [signedIn, local.length]);
-
   const login = async () => {
     setError('');
-    setBusy('login');
+    setBusy(true);
     try {
       setWho((await api.login(email.trim(), password)).organiser);
       setPassword('');
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setBusy('');
+      setBusy(false);
     }
   };
-  const open = async (slug: string) => {
-    setError('');
-    setBusy(slug);
-    const err = await openServerGame(slug);
-    setBusy('');
-    if (err) return setError(err);
-    nav('/build');
-  };
-
-  if (who === undefined) return null;
+  // Games made in this browser before games lived on the server (not the trial copy it makes by itself).
+  const older = local.filter((g) => !g.cloud && !g.server && !g.sample);
+  const canEdit = (g: ServerGame) => g.role === 'owner' || g.role === 'editor';
   return (
-    <section className="card r16">
-      <div className="spread wrap">
-        <h2 style={{ fontSize: 16, fontWeight: 600 }}>On the hunt server</h2>
+    <div className="desk">
+      <header className={`desk-header ${app === 'gm' ? 'dark' : ''}`}>
+        <Link to="/" className="desk-title">{app === 'gm' ? 'Games Master' : 'Builder'}</Link>
+        <span style={{ fontSize: 14, color: app === 'gm' ? '#C9D0CB' : 'var(--muted)' }}>{app === 'gm' ? 'Pick a game to run' : 'Your games'}</span>
         {signedIn && (
-          <span className="row small muted" style={{ gap: 8 }}>
+          <span className="row small" style={{ gap: 8, marginLeft: 'auto', color: app === 'gm' ? '#C9D0CB' : undefined }}>
             Signed in as {who.name || who.email}
-            <Link to="/account/security" className="mini">Account security</Link>
+            <Link to="/account/security" className="mini">Account</Link>
             <button className="mini" onClick={async () => { await api.logout().catch(() => {}); setWho(null); }}>Sign out</button>
           </span>
         )}
+      </header>
+      <div className="desk-main" style={{ maxWidth: 960 }}>
+        {who === undefined ? (
+          <span className="muted">Loading…</span>
+        ) : who === 'offline' ? (
+          <section className="card r16"><span>The hunt server can’t be reached from here. Check the connection and reload.</span></section>
+        ) : !signedIn ? (
+          <section className="card r16" style={{ maxWidth: 480, gap: 10 }}>
+            <h1 className="display" style={{ fontSize: 24 }}>Sign in</h1>
+            <span className="small muted" style={{ lineHeight: 1.45 }}>Games live on the hunt server: every organiser’s laptop and phone sees the same game, and players’ phones join it there. Organiser accounts are set up by the server’s admin.</span>
+            <form className="col" style={{ gap: 10 }} onSubmit={(e) => { e.preventDefault(); void login(); }}>
+              <label className="lbl">Email<input className="fld" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+              <label className="lbl">Password<input className="fld" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+              <button className="btn" disabled={!email.trim() || !password || busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+            </form>
+            <Link to="/account/forgot" className="small">Forgot your password?</Link>
+          </section>
+        ) : (
+          <section className="card flush r16">
+            <div className="spread" style={{ padding: '16px 16px 8px' }}>
+              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Your games</h2>
+              {app === 'build' && <button className="primary-sm" onClick={() => setCreating(true)}>+ New game</button>}
+            </div>
+            {mine === null ? (
+              <span className="muted" style={{ padding: '0 16px 16px' }}>Loading…</span>
+            ) : mine.length === 0 ? (
+              <span className="muted" style={{ padding: '0 16px 16px' }}>No games yet. {app === 'build' ? 'Press + New game to make one.' : <Link to="/build/games">Make one in the Builder.</Link>}</span>
+            ) : (
+              <div className="scroll-x">
+                <table>
+                  <thead><tr><th>Game</th><th>Players join at</th><th>Your role</th><th>Published</th><th></th></tr></thead>
+                  <tbody>
+                    {mine.map((g) => (
+                      <tr key={g.id}>
+                        <td><b style={{ fontWeight: 600 }}>{g.title}</b></td>
+                        <td className="muted nowrap">{joinPath(g.slug)}</td>
+                        <td className="muted">{ROLE_NAMES[g.role] ?? g.role}</td>
+                        <td className="muted">{g.version ? `v${g.version}` : 'Not yet'}</td>
+                        <td>
+                          <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                            {app === 'gm' ? (
+                              <>
+                                {g.role !== 'crew' && <button className="primary-sm" onClick={() => nav(gmPath(g.slug))}>Run</button>}
+                                {g.role === 'crew' ? <button className="mini" onClick={() => nav(buildPath(g.slug, 'setup'))}>Set up</button> : canEdit(g) && <button className="mini" onClick={() => nav(buildPath(g.slug))}>Edit</button>}
+                              </>
+                            ) : (
+                              <>
+                                <button className="primary-sm" onClick={() => nav(g.role === 'crew' ? buildPath(g.slug, 'setup') : buildPath(g.slug))}>{g.role === 'crew' ? 'Set up' : canEdit(g) ? 'Edit' : 'Open'}</button>
+                                {g.role !== 'crew' && <button className="mini" onClick={() => nav(gmPath(g.slug))}>Run</button>}
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+        {error && <div className="err small" role="alert">{error}</div>}
+        {signedIn && app === 'build' && older.length > 0 && (
+          <section className="card r16" style={{ gap: 8 }}>
+            <h2 style={{ fontSize: 15, fontWeight: 600 }}>Older games saved only in this browser</h2>
+            <span className="small muted">From before games lived on the hunt server. Move one there to keep working on it, or delete it.</span>
+            {older.map((g) => (
+              <div key={g.id} className="spread wrap" style={{ gap: 8 }}>
+                <span><b style={{ fontWeight: 600 }}>{g.title}</b> <span className="muted small">{g.slug}</span></span>
+                <span className="row" style={{ gap: 6 }}>
+                  <MoveButton game={g} />
+                  <button className="mini" style={{ color: 'var(--error)' }} onClick={() => confirm(`Delete “${g.title}” from this browser? Move it to the server first if you might need it.`) && deleteGame(g.id)}>Delete</button>
+                </span>
+              </div>
+            ))}
+          </section>
+        )}
       </div>
-      {who === 'offline' ? (
-        <span className="small muted">The hunt server can’t be reached from here, so only this device’s games are available.</span>
-      ) : !signedIn ? (
-        <>
-          <span className="small muted" style={{ lineHeight: 1.45 }}>Sign in to build and run games on the server: every organiser’s laptop and phone then sees the same hunt, setup progress and teams. Organiser accounts are set up by the server’s admin.</span>
-          <form className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); void login(); }}>
-            <label className="lbl">Email<input className="fld sm" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-            <label className="lbl">Password<input className="fld sm" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-            <button className="primary-sm" disabled={!email.trim() || !password || busy === 'login'}>Sign in</button>
-          </form>
-          <Link to="/account/forgot" className="small">Forgot your password?</Link>
-        </>
-      ) : mine === null ? (
-        <span className="small muted">Loading…</span>
-      ) : mine.length === 0 ? (
-        <span className="small muted">No games on the server yet. Move one of this device’s games there (below).</span>
-      ) : (
-        <div className="scroll-x">
-          <table>
-            <thead><tr><th>Game</th><th>Link</th><th>Your role</th><th>Published</th><th></th></tr></thead>
-            <tbody>
-              {mine.map((g) => {
-                const here = local.find((x) => x.cloud && x.slug === g.slug);
-                return (
-                  <tr key={g.id}>
-                    <td><b style={{ fontWeight: 600 }}>{g.title}</b>{g.demo && <span className="tag" style={{ marginLeft: 8, background: 'var(--brass)', color: '#2A1E06' }} title="Made-up teams and progress, for showing how the hunt works">Demo</span>}</td>
-                    <td className="muted nowrap">{joinPath(g.slug)}</td>
-                    <td className="muted">{ROLE_NAMES[g.role] ?? g.role}</td>
-                    <td className="muted">{g.version ? `v${g.version}` : 'Not yet'}</td>
-                    <td style={{ textAlign: 'right' }}>
-                      <button className="mini" disabled={busy === g.slug} onClick={() => open(g.slug)}>{here ? 'Open' : busy === g.slug ? 'Loading…' : 'Open on this device'}</button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {error && <div className="err small" role="alert">{error}</div>}
-    </section>
+      {creating && <NewGameDialog onClose={() => setCreating(false)} />}
+    </div>
   );
 }
 
-/** Move one of this device's games to the server: pick its link there. */
+/** Move one of this browser's older games to the server: pick its link there. */
 function MoveButton({ game }: { game: GameMeta }) {
+  const nav = useNavigate();
   const [busy, setBusy] = useState(false);
   const move = async () => {
     const free = await api.slugFree(game.slug).catch(() => null);
@@ -333,53 +357,10 @@ function MoveButton({ game }: { game: GameMeta }) {
     setBusy(true);
     const err = await moveGameToServer(game.id, cleanSlugInput(slug));
     setBusy(false);
-    if (err) alert(err);
+    if (err) return alert(err);
+    nav(buildPath(cleanSlugInput(slug)));
   };
   return <button className="mini" disabled={busy} onClick={move}>{busy ? 'Moving…' : 'Move to server'}</button>;
-}
-
-/** Builder → Games: every game on this device. */
-export function GamesSection() {
-  const { games } = useGames();
-  const active = useOpenGame().id;
-  const nav = useNavigate();
-  const [creating, setCreating] = useState(false);
-  const { who, setWho } = useOrganiser();
-  const signedIn = !!who && who !== 'offline';
-  return (
-    <div className="col" style={{ padding: '24px 28px', maxWidth: 960, margin: '0 auto', gap: 16 }}>
-      <ServerGamesCard who={who} setWho={setWho} />
-      <section className="card flush r16">
-        <div className="spread" style={{ padding: '16px 16px 8px' }}>
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Games on this device</h2>
-          <button className="primary-sm" onClick={() => setCreating(true)}>+ New game</button>
-        </div>
-        <div className="scroll-x">
-          <table>
-            <thead><tr><th>Game</th><th>Link</th><th>Created</th><th></th></tr></thead>
-            <tbody>
-              {games.map((g) => (
-                <tr key={g.id}>
-                  <td><b style={{ fontWeight: 600 }}>{g.title}</b>{g.id === active && <span className="tag green" style={{ marginLeft: 8 }}>Open</span>}</td>
-                  <td className="muted nowrap">{joinPath(g.slug)}{g.server && <span className="tag" style={{ marginLeft: 8 }} title="Loaded from the hunt server to play on this device">Playing</span>}{g.cloud && <span className="tag green" style={{ marginLeft: 8 }} title={`On the hunt server · ${ROLE_NAMES[g.cloud.role] ?? g.cloud.role}`}>Server</span>}</td>
-                  <td className="muted">{new Date(g.createdAt).toLocaleDateString()}</td>
-                  <td>
-                    <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
-                      {signedIn && !g.cloud && !g.server && <MoveButton game={g} />}
-                      {g.id !== active && !g.server && <button className="mini" onClick={() => { switchGame(g.id); nav('/build'); }}>Open</button>}
-                      <button className="mini" style={{ color: 'var(--error)' }} disabled={games.length <= 1} title={games.length <= 1 ? 'The last game can’t be deleted' : undefined} onClick={() => confirm(`Delete “${g.title}” and all its teams, progress and setup from this device? Export it first if you might need it.`) && deleteGame(g.id)}>Delete</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="small muted" style={{ padding: '10px 16px 16px', lineHeight: 1.45 }}>The open game is the one the Builder and Games Master use on this device. Players open a game through its link, so a phone can play one game while you edit another. Rename a game in Settings → Title, and change its link in Settings → Game link until it’s published. Games you build are stored in this browser for now, so use Export to back one up or move it to another computer. A game marked Server lives on the hunt server: this device keeps a copy that syncs both ways, and deleting it here only removes the copy. A game marked Playing was loaded through a player link to play.</div>
-      </section>
-      {creating && <NewGameDialog onClose={() => setCreating(false)} />}
-    </div>
-  );
 }
 
 /** Builder → Settings: the game's link (slug), its join URL and QR. */

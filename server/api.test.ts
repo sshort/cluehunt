@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { seedDB, seedHunt } from '../src/shared/seed';
+import { sampleHuntDB, seedDB, seedHunt } from '../src/shared/seed';
 import { createApp } from './app';
 import { addOrganiser, LoginLimiter } from './auth';
 import { run } from './cli';
@@ -37,7 +37,7 @@ beforeAll(async () => {
   await addOrganiser(db, 'gm@example.com', 'Gemma', PW);
   await addOrganiser(db, 'other@example.com', '', PW);
   await addOrganiser(db, 'testing@example.com', 'Tester', PW);
-  await run(db, ['seed-sample', 'owner@example.com'], quiet);
+  await run(db, ['seed-sample', 'owner@example.com', '--demo'], quiet);
 });
 afterAll(() => db.close());
 
@@ -45,7 +45,7 @@ describe('migrations and CLI', () => {
   it('is idempotent', async () => {
     expect(await migrate(db)).toEqual([]);
   });
-  it('seeds the sample once, with its teams and events', async () => {
+  it('seeds the sample once (--demo: with its made-up teams and events)', async () => {
     const logs: string[] = [];
     await run(db, ['seed-sample'], (m) => logs.push(m));
     expect(logs[0]).toMatch(/already exists/);
@@ -54,6 +54,12 @@ describe('migrations and CLI', () => {
     const events = await db.query<{ n: number }>('select count(*)::int as n from events');
     expect(teams.rows[0].n).toBe(d.teams.length);
     expect(events.rows[0].n).toBe(d.events.length);
+  });
+  it('the plain example hunt has no made-up teams, players or progress', () => {
+    const d = sampleHuntDB();
+    expect([d.teams.length, d.players.length, d.events.length]).toEqual([0, 0, 0]);
+    expect(d.draft.stops.length).toBe(seedDB().draft.stops.length);
+    expect(d.setup.every((i) => i.status === 'Not placed')).toBe(true);
   });
   it('rejects a short password and an unknown command', async () => {
     await expect(addOrganiser(db, 'x@example.com', '', 'short')).rejects.toThrow(/at least 15/);
@@ -603,7 +609,7 @@ describe('organiser devices sync', () => {
     const phone = await call('POST', '/play/sedgeford/join', { body: { name: 'Early Bird', mode: 'solo', starterKey: 'LOVE' } });
     const before = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json;
     expect(before.teams.some((t: { session: string }) => t.session === 'live')).toBe(true);
-    expect(before.game.demo).toBe(true); // seed-sample makes a demo game
+    expect(before.game.demo).toBe(true); // seed-sample --demo makes a demo game
     // Keep the made-up progress as its own demo game first.
     const copy = await call('POST', '/organiser/games/sedgeford/copy-as-demo', { cookie: owner, body: { slug: 'sedgeford-demo' } });
     expect(copy.status).toBe(201);

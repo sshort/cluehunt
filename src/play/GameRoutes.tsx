@@ -5,9 +5,9 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
 import { Scanner } from '../components/Scanner';
-import { BUILD_SECTIONS, buildPath, choosePractice, GM_PAGES, practiceChosen, gmPath, joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
+import { BUILD_SECTIONS, buildPath, GM_PAGES, gmPath, joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
 import { api, ApiFailure } from '../shared/api';
-import { followDeviceGame, gameBySlug, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
+import { followDeviceGame, playCopy, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
 import { Phone } from './PlayShell';
 import { CloudStatusPill } from '../components/CloudStatus';
 
@@ -50,7 +50,7 @@ export function GameScope() {
     if (ready) openGameBySlug(slug);
   }, [slug, games, ready]);
 
-  const meta = gameBySlug(slug);
+  const meta = playCopy(slug);
   useEffect(() => (meta?.server && tab.openId === meta.id ? startSync(meta.id) : undefined), [meta?.id, meta?.server, tab.openId]);
 
   if (!ready) return <Loading />;
@@ -91,8 +91,10 @@ export function useOrgLinks() {
 /** /build and /gm without a game (and older links like /build/teams): the device's open game. */
 export function ToOpenGame({ app, sub }: { app: 'build' | 'gm'; sub?: string }) {
   const { search, hash } = useLocation();
-  const slug = useOpenGame().slug;
-  return <Navigate to={(app === 'build' ? buildPath(slug, sub) : gmPath(slug, sub)) + search + hash} replace />;
+  const open = useOpenGame();
+  // Without a server game open on this device, start from the list of games.
+  if (!open.cloud) return <Navigate to={app === 'build' ? '/build/games' : '/gm'} replace />;
+  return <Navigate to={(app === 'build' ? buildPath(open.slug, sub) : gmPath(open.slug, sub)) + search + hash} replace />;
 }
 
 /**
@@ -104,15 +106,11 @@ export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
   const { slug = '' } = useParams();
   const { games, active } = useGames();
   const [failed, setFailed] = useState<{ slug: string; error: string } | null>(null);
-  const [, setPractice] = useState(''); // re-render once the practice copy is chosen
   const [attempt, setAttempt] = useState(0);
   const { pathname } = useLocation();
-  // An organiser's copy, not a phone's playing copy of a published game. The
-  // sample a device makes by itself gives way to a server game with its link,
-  // and is only opened when asked for (it looks just like the live game).
-  const own = games.find((g) => g.slug === slug && g.cloud) ?? games.find((g) => g.slug === slug && !g.server && !g.sample);
-  const localSample = games.find((g) => g.slug === slug && g.sample && !g.server && !g.cloud);
-  const meta = own ?? (practiceChosen(slug) ? localSample : undefined);
+  // Organiser pages only ever show the hunt server's copy of a game.
+  const meta = games.find((g) => g.slug === slug && g.cloud);
+  const own = meta;
   const reserved = (app === 'build' ? (BUILD_SECTIONS as readonly string[]) : (GM_PAGES as readonly string[])).includes(slug);
 
   useLayoutEffect(() => {
@@ -132,7 +130,7 @@ export function OrgGameScope({ app }: { app: 'build' | 'gm' }) {
   if (reserved) return <ToOpenGame app={app} sub={slug} />;
   if (!meta) {
     if (failed?.slug !== slug) return <Loading />;
-    return <ServerGameGate slug={slug} app={app} error={failed.error} practice={localSample ? () => { choosePractice(slug); setPractice(slug); } : undefined} retry={() => setAttempt((n) => n + 1)} />;
+    return <ServerGameGate slug={slug} app={app} error={failed.error} retry={() => setAttempt((n) => n + 1)} />;
   }
   // Crew place items and set stop locations: the setup plan and route walk only.
   const page = pathname.split('/')[3] ?? '';
@@ -147,7 +145,7 @@ const CREW_PAGES = new Set(['setup', 'walk']);
  * organiser sign in right here. A practice copy on this device is offered as
  * a separate, plainly named choice.
  */
-function ServerGameGate({ slug, app, error, practice, retry }: { slug: string; app: 'build' | 'gm'; error: string; practice?: () => void; retry: () => void }) {
+function ServerGameGate({ slug, app, error, retry }: { slug: string; app: 'build' | 'gm'; error: string; retry: () => void }) {
   const [who, setWho] = useState<'checking' | 'signed-out' | 'signed-in' | 'offline'>('checking');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -193,14 +191,9 @@ function ServerGameGate({ slug, app, error, practice, retry }: { slug: string; a
             </span>
             <div className="row wrap" style={{ gap: 8 }}>
               <button className="btn" onClick={retry}>Try again</button>
-              <Link to="/build/games" className="btn outline">Go to Games</Link>
+              <Link to={app === 'gm' ? '/gm' : '/build/games'} className="btn outline">Your games</Link>
             </div>
           </>
-        )}
-        {practice && who !== 'checking' && (
-          <span className="small muted" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, lineHeight: 1.45 }}>
-            Just trying things out? <button className="mini" onClick={practice}>Open the practice copy on this device</button> It isn’t the live game: phones that join won’t appear in it.
-          </span>
         )}
       </section>
     </div>
