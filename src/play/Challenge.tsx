@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import * as C from '../shared/challenges';
+import * as X from '../shared/xmas';
 import { fx } from '../shared/feedback';
 import { SoundToggle } from '../components/SoundToggle';
 import { solveChallenge, teamState, useDB, useMe } from '../shared/store';
@@ -449,7 +450,8 @@ function HoldButton({ sec, onDone, disabled }: { sec: number; onDone: (p: C.Proo
 /* ---------------- switch puzzle ---------------- */
 
 function Switches({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
-  const start = useMemo(() => C.switchStart(c, seedKey), [c, seedKey]);
+  const [variant, setVariant] = useState(0);
+  const start = useMemo(() => C.switchStart(c, X.layoutKey(seedKey, variant)), [c, seedKey, variant]);
   const [presses, setPresses] = useState<number[]>([]);
   const state = presses.reduce(C.pressSwitch, start);
   const solved = state.every(Boolean);
@@ -457,9 +459,13 @@ function Switches({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
   useEffect(() => {
     if (solved && !sent.current) {
       sent.current = true;
-      onDone({ kind: 'switches', presses });
+      onDone({ kind: 'switches', presses, variant });
     }
-  }, [solved, presses, onDone]);
+  }, [solved, presses, onDone, variant]);
+  const newLayout = () => {
+    setVariant(X.nextLayout(variant, (v) => C.switchStart(c, X.layoutKey(seedKey, v)).join()));
+    setPresses([]);
+  };
 
   return (
     <div className="col" style={{ gap: 10 }}>
@@ -483,7 +489,10 @@ function Switches({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
       </div>
       <div className="spread">
         <span className="small muted">{state.filter(Boolean).length} of {state.length} lit · {presses.length} moves</span>
-        <button className="mini" disabled={disabled || solved || !presses.length} onClick={() => setPresses([])}>Reset</button>
+        <span className="row" style={{ gap: 6 }}>
+          <button className="mini" disabled={disabled || solved || !presses.length} onClick={() => setPresses([])}>Reset</button>
+          <button className="mini" disabled={disabled || solved} onClick={newLayout}>New layout</button>
+        </span>
       </div>
     </div>
   );
@@ -564,7 +573,8 @@ const PAD_LOOK = [
 ];
 
 function Sequence({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
-  const seq = useMemo(() => C.sequenceFor(c, seedKey), [c, seedKey]);
+  const [variant, setVariant] = useState(0);
+  const seq = useMemo(() => C.sequenceFor(c, X.layoutKey(seedKey, variant)), [c, seedKey, variant]);
   const rounds = C.sequenceRounds(c);
   const [round, setRound] = useState(0); // shows the first round + 2 steps
   const [phase, setPhase] = useState<'ready' | 'showing' | 'input' | 'done'>('ready');
@@ -605,7 +615,7 @@ function Sequence({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
     if (round + 1 >= rounds) {
       setPhase('done');
       setNote('');
-      onDone({ kind: 'sequence', input: next });
+      onDone({ kind: 'sequence', input: next, variant });
     } else {
       setNote(`Round ${round + 1} done!`);
       timers.current.push(window.setTimeout(() => fx.step(), 250));
@@ -632,8 +642,22 @@ function Sequence({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
           {phase === 'ready' ? `${rounds} rounds` : phase === 'showing' ? 'Watch…' : phase === 'input' ? `Your turn: ${input.length} of ${len}` : 'All rounds done!'}
           {note && ` · ${note}`}
         </span>
-        {phase === 'ready' && <button className="primary-sm" disabled={disabled} onClick={() => show(0)}>Start</button>}
-        {phase === 'input' && <button className="mini" onClick={() => show(round)}>Show again</button>}
+        <span className="row" style={{ gap: 6 }}>
+          {phase === 'ready' && <button className="primary-sm" disabled={disabled} onClick={() => show(0)}>Start</button>}
+          {phase === 'input' && <button className="mini" onClick={() => show(round)}>Show again</button>}
+          {phase !== 'done' && (
+            <button className="mini" disabled={disabled} onClick={() => {
+              timers.current.forEach(clearTimeout);
+              timers.current = [];
+              setVariant(X.nextLayout(variant, (v) => C.sequenceFor(c, X.layoutKey(seedKey, v)).join()));
+              setRound(0);
+              setInput([]);
+              setLit(null);
+              setNote('');
+              setPhase('ready');
+            }}>New sequence</button>
+          )}
+        </span>
       </div>
       <div className="bar" aria-label={`Round ${Math.min(round + 1, rounds)} of ${rounds}`}><div style={{ width: `${((phase === 'done' ? rounds : round) / rounds) * 100}%` }} /></div>
     </div>
@@ -649,7 +673,8 @@ type ScreenOrientationApi = { angle?: number; lock?: (orientation: string) => Pr
 const KEY_DIRS: Record<string, MarbleDir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: string; onDone: (p: C.Proof) => void; disabled?: boolean }) {
-  const board = useMemo(() => C.marbleBoard(c, seedKey), [c, seedKey]);
+  const [variant, setVariant] = useState(0);
+  const board = useMemo(() => C.marbleBoard(c, X.layoutKey(seedKey, variant)), [c, seedKey, variant]);
   const [moves, setMoves] = useState<MarbleDir[]>([]);
   const [solved, setSolved] = useState(false);
   const [note, setNote] = useState('');
@@ -669,6 +694,8 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
   const blockedRef = useRef('');
   const movesRef = useRef(moves);
   movesRef.current = moves;
+  const variantRef = useRef(variant);
+  variantRef.current = variant;
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
   const touch = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
@@ -786,7 +813,7 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
       if (toGoal && !sent.current) {
         sent.current = true;
         setSolved(true);
-        onDoneRef.current({ kind: 'marble', moves: next });
+        onDoneRef.current({ kind: 'marble', moves: next, variant: variantRef.current });
       }
     };
     raf = requestAnimationFrame(frame);
@@ -1016,6 +1043,10 @@ function Marble({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: strin
           )}
           {touch && upright === 'locked' && <span className="tag green" style={{ textTransform: 'none', letterSpacing: 0 }}>Upright</span>}
           <button className="mini" disabled={disabled || (!moves.length && !solved && !slide)} onClick={reset}>Reset</button>
+          <button className="mini" disabled={disabled || solved} onClick={() => {
+            reset();
+            setVariant(X.nextLayout(variant, (v) => JSON.stringify(C.marbleBoard(c, X.layoutKey(seedKey, v)))));
+          }}>New layout</button>
         </span>
       </div>
       {canTilt && tilt === 'denied' && <span className="small muted">Motion permission was blocked. Use the arrows instead; the puzzle is the same.</span>}

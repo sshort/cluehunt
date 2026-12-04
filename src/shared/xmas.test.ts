@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultChallenge, solve, verify, type Proof } from './challenges';
+import * as C from './challenges';
 import type { Challenge } from './types';
 import * as X from './xmas';
 
@@ -127,5 +128,39 @@ describe('Wrapping Paper Fold', () => {
     expect(verify(c, 'WRAP7', { kind: 'wrapping', order: [...p.stack].reverse() })).toBe(false);
     expect(verify(c, 'WRAP7', { kind: 'wrapping', order: [0, 0, 1, 2] })).toBe(false);
     expect(verify(c, 'WRAP7', { kind: 'wrapping', order: p.stack.slice(1) })).toBe(false);
+  });
+});
+
+describe('new layouts for marble run, switches, sequence and wrapping', () => {
+  const kinds = ['marble', 'switches', 'sequence', 'wrapping'] as const;
+  it.each(kinds)('%s: every layout can be solved, and is checked against the layout it names', (kind) => {
+    const c = C.defaultChallenge(kind);
+    const looks = new Set<string>();
+    for (const code of ['WRAP7', 'MARBLE-1', 'SW-22']) {
+      for (let v = 0; v <= 25; v++) {
+        const proof = { ...C.solve(c, X.layoutKey(code, v)), variant: v } as C.Proof;
+        expect(C.verify(c, code, proof), `${code} layout ${v}`).toBe(true);
+        looks.add(JSON.stringify(C.solve(c, X.layoutKey(code, v))));
+      }
+      // Layout 0 is the original puzzle, so proofs made before layouts existed still count.
+      expect(C.verify(c, code, C.solve(c, code))).toBe(true);
+      expect(C.verify(c, code, { ...C.solve(c, code), variant: X.MAX_LAYOUT_VARIANT + 1 } as C.Proof)).toBe(false);
+      expect(C.verify(c, code, { ...C.solve(c, code), variant: 1.5 } as C.Proof)).toBe(false);
+    }
+    expect(looks.size).toBeGreaterThan(10); // the layouts really differ
+  });
+
+  it('a new layout is a different puzzle', () => {
+    for (const kind of kinds) {
+      const c = C.defaultChallenge(kind);
+      const look = (v: number) => JSON.stringify(C.solve(c, X.layoutKey('NEW-LAYOUT', v)));
+      const next = X.nextLayout(0, look);
+      expect(look(next), kind).not.toBe(look(0));
+      // A proof for the new layout doesn't open the original one. (Wrapping is left out: any fold
+      // order with each overlapping pair the right way up counts, so one order can suit two parcels.)
+      if (kind === 'wrapping') continue;
+      const proof = { ...C.solve(c, X.layoutKey('NEW-LAYOUT', next)), variant: 0 } as C.Proof;
+      expect(C.verify(c, 'NEW-LAYOUT', proof), kind).toBe(false);
+    }
   });
 });
