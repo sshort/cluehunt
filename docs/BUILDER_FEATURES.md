@@ -170,11 +170,11 @@ Twelve core mini-games are available, plus five Christmas mini-games:
 | **Marble run** | Tilt the phone or use arrows to roll a marble to the gold ring | 4–7 squares a side; five speeds; tilt controls on/off |
 | **Cipher wheel** | Turn a letter wheel, decode a word, then type it | Hidden word up to 24 letters; shift 1–25; show the key on/off |
 | **Safe dial** | Turn a safe dial and set each number | 2–5 numbers from 0–39; clicks on/off |
-| **Rhythm knock** | Listen and watch a knock pattern, then tap it back | 4–7 knocks |
-| **Scratch card** | Clear a frosted card and enter the hidden code | Generated four-digit code |
-| **Compass lock** | Face a bearing and hold it steady | Generated or chosen bearing; motion or on-screen control |
-| **Steady hand** | Centre a bubble for three seconds | Motion or on-screen control |
-| **Shake to charge** | Shake the phone or tap to charge | Six separate bursts |
+| **Rhythm knock** | Listen and watch a knock pattern, then tap it back; request a new pattern | 4–7 knocks; slow, normal or fast pace |
+| **Scratch card** | Clear a frosted card and enter the hidden code; request a new card | 3–6 digits; 20–40 patches to clear |
+| **Compass lock** | Face a bearing and hold it steady; request a new generated bearing | Generated or chosen bearing; hold time and tolerance; motion or on-screen control |
+| **Steady hand** | Centre a bubble and hold it there | Hold time and tolerance; motion or on-screen control |
+| **Shake to charge** | Shake the phone or tap to charge | 4–10 separate bursts |
 
 For each one you can edit the **Title** and **Instructions shown to players**, and preview it with **Try it**.
 

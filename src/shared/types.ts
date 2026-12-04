@@ -61,7 +61,7 @@ export interface Challenge {
   kind: ChallengeKind;
   title: string;
   prompt: string;
-  holdSec?: number; // button
+  holdSec?: number; // button, compass, steady
   size?: number; // switches: count · jigsaw: grid side · marble: grid side
   rounds?: number; // sequence
   image?: string; // jigsaw picture URL (defaults to a generated one)
@@ -74,7 +74,12 @@ export interface Challenge {
   target?: number[]; // dial: the combination, each 0–39 (blank = picked from the stop code)
   clicks?: boolean; // dial: the dial clicks on the right number; default on
   beats?: number; // rhythm: number of knocks, 4–7
+  pace?: number; // rhythm: 1 slow, 2 normal, 3 fast
+  digits?: number; // scratch: number of hidden digits, 3–6
+  patches?: number; // scratch: patches to clear, 20–40
   bearing?: number; // compass: target heading in degrees; blank = generated
+  tolerance?: number; // compass or steady: target window in degrees
+  shakes?: number; // shake: bursts needed, 4–10
   pulls?: number; // cracker: pulls in a row, 2–5 (default 3)
   speed?: CrackerSpeed; // cracker: how fast the tension needle swings (default medium)
   bulbs?: number; // lights: bulbs on the string, 6–14 (default 8)

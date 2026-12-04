@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as C from '../shared/challenges';
 import { fx } from '../shared/feedback';
 import type { Challenge } from '../shared/types';
+import * as X from '../shared/xmas';
 
 type Props = { c: Challenge; seedKey: string; onDone: (proof: C.Proof) => void; disabled?: boolean };
 
 export function RhythmKnock({ c, seedKey, onDone, disabled }: Props) {
-  const pattern = useMemo(() => C.rhythmPattern(c, seedKey), [c, seedKey]);
+  const [variant, setVariant] = useState(0);
+  const pattern = useMemo(() => C.rhythmPattern(c, X.layoutKey(seedKey, variant)), [c, seedKey, variant]);
   const [playing, setPlaying] = useState(false);
   const [flash, setFlash] = useState(false);
   const [times, setTimes] = useState<number[]>([]);
@@ -45,10 +47,10 @@ export function RhythmKnock({ c, seedKey, onDone, disabled }: Props) {
       return;
     }
     const intervals = next.slice(1).map((t, i) => Math.round(t - next[i]));
-    if (C.rhythmValid(c, seedKey, intervals)) {
+    if (C.rhythmValid(c, X.layoutKey(seedKey, variant), intervals)) {
       setSolved(true);
       setNote('You matched the rhythm!');
-      onDone({ kind: 'rhythm', intervals });
+      onDone({ kind: 'rhythm', intervals, variant });
     } else {
       fx.fail();
       setTimes([]);
@@ -61,6 +63,13 @@ export function RhythmKnock({ c, seedKey, onDone, disabled }: Props) {
     <span className="small muted" role="status">{note}</span>
     <div className="row wrap" style={{ justifyContent: 'center' }}>
       <button className="mini" disabled={busy || playing} onClick={listen}>Listen again</button>
+      <button className="mini" disabled={busy || playing} onClick={() => {
+        let next = variant;
+        do { next = (next + 1) % (X.MAX_LAYOUT_VARIANT + 1); } while (next !== variant && C.rhythmPattern(c, X.layoutKey(seedKey, next)).join(',') === pattern.join(','));
+        setVariant(next);
+        setTimes([]);
+        setNote('New pattern ready. Listen to it first.');
+      }}>New pattern</button>
       <button className="btn big" disabled={busy || playing} onClick={knock}>Knock · {times.length}/{pattern.length + 1}</button>
     </div>
     <span className="small muted">The door flashes with each knock, so sound is optional.</span>
@@ -68,7 +77,9 @@ export function RhythmKnock({ c, seedKey, onDone, disabled }: Props) {
 }
 
 export function ScratchCard({ c, seedKey, onDone, disabled }: Props) {
-  const code = useMemo(() => C.scratchCode(seedKey), [seedKey]);
+  const [variant, setVariant] = useState(0);
+  const code = useMemo(() => C.scratchCode(c, X.layoutKey(seedKey, variant)), [c, seedKey, variant]);
+  const needed = C.scratchRequired(c);
   const [cells, setCells] = useState<number[]>([]);
   const [text, setText] = useState('');
   const [note, setNote] = useState('Rub or tap the frost away to find the code.');
@@ -85,7 +96,7 @@ export function ScratchCard({ c, seedKey, onDone, disabled }: Props) {
     if (cell) clear(Number(cell.getAttribute('data-scratch-cell')));
   };
   const check = () => {
-    const proof: C.Proof = { kind: 'scratch', cells, code: text.trim() };
+    const proof: C.Proof = { kind: 'scratch', cells, code: text.trim(), variant };
     if (!C.verify(c, seedKey, proof)) {
       fx.fail();
       setNote('That code is not on the card. Look closely and try again.');
@@ -99,17 +110,25 @@ export function ScratchCard({ c, seedKey, onDone, disabled }: Props) {
   return <div className="col" style={{ gap: 12 }}>
     <div style={{ position: 'relative', width: '100%', maxWidth: 320, aspectRatio: '1', margin: '0 auto', borderRadius: 16, overflow: 'hidden', background: 'linear-gradient(135deg, #F8E8B5, #D4AB57)', display: 'grid', placeItems: 'center', touchAction: 'none' }}
       onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); rubbing.current = true; rub(e); }} onPointerMove={rub} onPointerUp={() => { rubbing.current = false; }} onPointerCancel={() => { rubbing.current = false; }} onPointerLeave={() => { rubbing.current = false; }}>
-      <div aria-hidden={cells.length < C.SCRATCH_REQUIRED} aria-label="Hidden four-digit code" style={{ font: '800 46px var(--mono, monospace)', letterSpacing: 8, color: '#4F321B' }}>{code}</div>
+      <div aria-hidden={cells.length < needed} aria-label="Hidden code" style={{ font: `800 ${C.scratchDigits(c) > 4 ? 36 : 46}px var(--mono, monospace)`, letterSpacing: 6, color: '#4F321B' }}>{code}</div>
       <div style={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateColumns: `repeat(${C.SCRATCH_SIDE}, 1fr)`, gridTemplateRows: `repeat(${C.SCRATCH_SIDE}, 1fr)` }}>
         {Array.from({ length: C.SCRATCH_CELLS }, (_, i) => <button key={i} type="button" data-scratch-cell={i} aria-label={`Clear patch ${i + 1}`} aria-pressed={cells.includes(i)} disabled={busy || cells.includes(i)} onClick={() => clear(i)}
           style={{ border: 0, padding: 0, background: cells.includes(i) ? 'transparent' : 'linear-gradient(135deg, #D7E7E8, #9DBFC5)', opacity: cells.includes(i) ? 0 : 1, cursor: 'crosshair' }} />)}
       </div>
     </div>
-    <span className="small muted" role="status" style={{ textAlign: 'center' }}>{note} {Math.min(cells.length, C.SCRATCH_REQUIRED)}/{C.SCRATCH_REQUIRED} patches cleared.</span>
+    <span className="small muted" role="status" style={{ textAlign: 'center' }}>{note} {Math.min(cells.length, needed)}/{needed} patches cleared.</span>
     <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); check(); }}>
-      <input className="fld" aria-label="Code on the card" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" autoComplete="off" value={text} disabled={busy} onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Four-digit code" style={{ flex: 1 }} />
-      <button className="primary-sm" type="submit" disabled={busy || cells.length < C.SCRATCH_REQUIRED || text.length !== 4}>Check</button>
+      <input className="fld" aria-label="Code on the card" inputMode="numeric" maxLength={C.scratchDigits(c)} pattern={`[0-9]{${C.scratchDigits(c)}}`} autoComplete="off" value={text} disabled={busy} onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, C.scratchDigits(c)))} placeholder={`${C.scratchDigits(c)}-digit code`} style={{ flex: 1 }} />
+      <button className="primary-sm" type="submit" disabled={busy || cells.length < needed || text.length !== C.scratchDigits(c)}>Check</button>
     </form>
+    <button className="mini" disabled={busy} onClick={() => {
+      let next = variant;
+      do { next = (next + 1) % (X.MAX_LAYOUT_VARIANT + 1); } while (next !== variant && C.scratchCode(c, X.layoutKey(seedKey, next)) === code);
+      setVariant(next);
+      setCells([]);
+      setText('');
+      setNote('New card ready. Rub or tap the frost away.');
+    }}>New card</button>
   </div>;
 }
 
@@ -145,7 +164,7 @@ function usePhoneOrientation() {
 }
 
 /** Collect a steady three-second stream, resetting whenever the target is lost. */
-function useHoldSamples<T extends [number, ...number[]]>(value: T | null, good: (v: T) => boolean, finish: (samples: T[]) => void, disabled?: boolean) {
+function useHoldSamples<T extends [number, ...number[]]>(value: T | null, seconds: number, resetKey: number, good: (v: T) => boolean, finish: (samples: T[]) => void, disabled?: boolean) {
   const samples = useRef<T[]>([]);
   const start = useRef(0);
   const [progress, setProgress] = useState(0);
@@ -156,6 +175,9 @@ function useHoldSamples<T extends [number, ...number[]]>(value: T | null, good: 
   goodRef.current = good;
   finishRef.current = finish;
   useEffect(() => {
+    samples.current = [];
+    start.current = 0;
+    setProgress(0);
     if (disabled) return;
     const id = setInterval(() => {
       const current = valueRef.current;
@@ -165,8 +187,8 @@ function useHoldSamples<T extends [number, ...number[]]>(value: T | null, good: 
       const t = Math.round(now - start.current);
       if (samples.current.length && t - samples.current.at(-1)![0] > 300) { samples.current = []; start.current = now; }
       samples.current.push([Math.round(performance.now() - start.current), ...current.slice(1)] as T);
-      setProgress(Math.min(100, Math.round(((performance.now() - start.current) / 3000) * 100)));
-      if (samples.current.length >= 20 && performance.now() - start.current >= 3000) {
+      setProgress(Math.min(100, Math.round(((performance.now() - start.current) / (seconds * 1000)) * 100)));
+      if (samples.current.length >= 12 && performance.now() - start.current >= seconds * 1000) {
         const proof = samples.current;
         samples.current = [];
         start.current = 0;
@@ -174,21 +196,22 @@ function useHoldSamples<T extends [number, ...number[]]>(value: T | null, good: 
       }
     }, 100);
     return () => clearInterval(id);
-  }, [disabled]);
+  }, [disabled, seconds, resetKey]);
   return progress;
 }
 
 export function CompassLock({ c, seedKey, onDone, disabled }: Props) {
-  const target = useMemo(() => C.compassBearing(c, seedKey), [c, seedKey]);
+  const [variant, setVariant] = useState(0);
+  const target = useMemo(() => C.compassBearing(c, X.layoutKey(seedKey, variant)), [c, seedKey, variant]);
   const motion = usePhoneOrientation();
   const [manual, setManual] = useState(false);
   const [dial, setDial] = useState(0);
   const [solved, setSolved] = useState(false);
   const heading = manual ? dial : motion.heading;
-  const good = heading !== null && C.headingGap(heading, target) <= 15;
-  const progress = useHoldSamples(heading === null ? null : [0, heading] as [number, number],
-    (v) => C.headingGap(v[1], target) <= 15,
-    (samples) => { if (C.compassValid(c, seedKey, samples)) { setSolved(true); onDone({ kind: 'compass', samples }); } }, disabled || solved);
+  const good = heading !== null && C.headingGap(heading, target) <= C.compassTolerance(c);
+  const progress = useHoldSamples(heading === null ? null : [0, heading] as [number, number], C.holdSeconds(c), variant,
+    (v) => C.headingGap(v[1], target) <= C.compassTolerance(c),
+    (samples) => { if (C.compassValid(c, X.layoutKey(seedKey, variant), samples)) { setSolved(true); onDone({ kind: 'compass', samples, variant }); } }, disabled || solved);
   return <div className="col" style={{ gap: 12, alignItems: 'center' }}>
     <div style={{ width: 220, height: 220, borderRadius: '50%', border: '10px solid var(--brass-dark)', background: 'var(--ink)', display: 'grid', placeItems: 'center', position: 'relative' }}>
       <span style={{ position: 'absolute', top: 12, color: 'var(--brass)' }}>N</span>
@@ -199,21 +222,26 @@ export function CompassLock({ c, seedKey, onDone, disabled }: Props) {
     <div className="row wrap" style={{ justifyContent: 'center' }}>
       <button className="mini" disabled={disabled || solved} onClick={() => { setManual(false); void motion.request(); }}>Use compass</button>
       <button className="mini" disabled={disabled || solved} onClick={() => setManual(true)}>On-screen control</button>
+      {c.bearing === undefined && <button className="mini" disabled={disabled || solved} onClick={() => {
+        let next = variant;
+        do { next = (next + 1) % (X.MAX_LAYOUT_VARIANT + 1); } while (next !== variant && C.compassBearing(c, X.layoutKey(seedKey, next)) === target);
+        setVariant(next);
+      }}>New bearing</button>}
     </div>
     {manual && <label className="lbl" style={{ width: '100%' }}>Bearing: {dial}°<input type="range" min={0} max={359} value={dial} disabled={disabled || solved} onChange={(e) => setDial(Number(e.target.value))} /></label>}
   </div>;
 }
 
-export function SteadyHand({ onDone, disabled }: Props) {
+export function SteadyHand({ c, onDone, disabled }: Props) {
   const motion = usePhoneOrientation();
   const [manual, setManual] = useState(false);
   const [xy, setXy] = useState<[number, number]>([15, 15]);
   const [solved, setSolved] = useState(false);
   const point = manual ? xy : motion.level;
-  const good = point !== null && Math.abs(point[0]) <= 5 && Math.abs(point[1]) <= 5;
-  const progress = useHoldSamples(point === null ? null : [0, ...point] as [number, number, number],
-    (v) => Math.abs(v[1]) <= 5 && Math.abs(v[2]) <= 5,
-    (samples) => { if (C.steadyValid(samples)) { setSolved(true); onDone({ kind: 'steady', samples }); } }, disabled || solved);
+  const good = point !== null && Math.abs(point[0]) <= C.steadyTolerance(c) && Math.abs(point[1]) <= C.steadyTolerance(c);
+  const progress = useHoldSamples(point === null ? null : [0, ...point] as [number, number, number], C.holdSeconds(c), 0,
+    (v) => Math.abs(v[1]) <= C.steadyTolerance(c) && Math.abs(v[2]) <= C.steadyTolerance(c),
+    (samples) => { if (C.steadyValid(c, samples)) { setSolved(true); onDone({ kind: 'steady', samples }); } }, disabled || solved);
   return <div className="col" style={{ gap: 12, alignItems: 'center' }}>
     <div style={{ width: 220, height: 220, borderRadius: '50%', border: '10px solid var(--brass-dark)', background: 'radial-gradient(circle, #F2E7CE 0 21%, #B5C9BC 22% 25%, #2C3832 26%)', position: 'relative' }}>
       <span style={{ position: 'absolute', left: `calc(50% + ${Math.max(-25, Math.min(25, point?.[0] ?? 15)) * 3}px - 12px)`, top: `calc(50% + ${Math.max(-25, Math.min(25, point?.[1] ?? 15)) * 3}px - 12px)`, width: 24, height: 24, borderRadius: '50%', background: good ? 'var(--green)' : 'var(--brass)', boxShadow: '0 2px 5px #0008', transition: 'left .1s, top .1s' }} />
@@ -230,10 +258,10 @@ export function SteadyHand({ onDone, disabled }: Props) {
   </div>;
 }
 
-export function ShakeCharge({ onDone, disabled }: Props) {
+export function ShakeCharge({ c, onDone, disabled }: Props) {
   const [bursts, setBursts] = useState<number[]>([]);
   const [motion, setMotion] = useState(false);
-  const [note, setNote] = useState('Shake the phone or tap Charge six times.');
+  const [note, setNote] = useState(`Shake the phone or tap Charge ${C.shakeCount(c)} times.`);
   const [solved, setSolved] = useState(false);
   const start = useRef(0);
   const last = useRef(-1000);
@@ -251,7 +279,7 @@ export function ShakeCharge({ onDone, disabled }: Props) {
     burstsRef.current = next;
     setBursts(next);
     fx.detent();
-    if (C.shakeValid(next)) { setSolved(true); setNote('Fully charged!'); doneRef.current({ kind: 'shake', bursts: next }); }
+    if (C.shakeValid(c, next)) { setSolved(true); setNote('Fully charged!'); doneRef.current({ kind: 'shake', bursts: next }); }
   };
   useEffect(() => {
     if (!motion || disabled || solved) return;
@@ -272,8 +300,8 @@ export function ShakeCharge({ onDone, disabled }: Props) {
     } catch { setNote('Motion access is unavailable. Use the Charge button.'); }
   };
   return <div className="col" style={{ gap: 12, alignItems: 'center' }}>
-    <div aria-hidden style={{ width: 150, height: 220, borderRadius: 24, border: '10px solid var(--ink)', background: `linear-gradient(to top, var(--green) ${Math.min(100, bursts.length / 6 * 100)}%, #DFE8DF 0)`, display: 'grid', placeItems: 'center', fontSize: 52 }}>⚡</div>
-    <span className="small" role="status">{note} {Math.min(6, bursts.length)}/6</span>
+    <div aria-hidden style={{ width: 150, height: 220, borderRadius: 24, border: '10px solid var(--ink)', background: `linear-gradient(to top, var(--green) ${Math.min(100, bursts.length / C.shakeCount(c) * 100)}%, #DFE8DF 0)`, display: 'grid', placeItems: 'center', fontSize: 52 }}>⚡</div>
+    <span className="small" role="status">{note} {Math.min(C.shakeCount(c), bursts.length)}/{C.shakeCount(c)}</span>
     <div className="row wrap" style={{ justifyContent: 'center' }}>
       <button className="mini" disabled={disabled || solved} onClick={() => void enableMotion()}>Use shaking</button>
       <button className="btn big" disabled={disabled || solved} onClick={register}>Charge</button>

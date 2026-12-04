@@ -236,7 +236,12 @@ function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): C
       : {}),
     ...(typeof c.clicks === 'boolean' ? { clicks: c.clicks } : {}),
     ...(c.beats !== undefined ? { beats: Math.min(7, Math.max(4, Math.round(num(c.beats, 5)))) } : {}),
+    ...(c.pace !== undefined ? { pace: Math.min(3, Math.max(1, Math.round(num(c.pace, 2)))) } : {}),
+    ...(c.digits !== undefined ? { digits: Math.min(6, Math.max(3, Math.round(num(c.digits, 4)))) } : {}),
+    ...(c.patches !== undefined ? { patches: Math.min(40, Math.max(20, Math.round(num(c.patches, 30)))) } : {}),
     ...(typeof c.bearing === 'number' && Number.isFinite(c.bearing) ? { bearing: Math.min(359, Math.max(0, Math.round(c.bearing))) } : {}),
+    ...(c.tolerance !== undefined ? { tolerance: Math.min(25, Math.max(2, Math.round(num(c.tolerance, 5)))) } : {}),
+    ...(c.shakes !== undefined ? { shakes: Math.min(10, Math.max(4, Math.round(num(c.shakes, 6)))) } : {}),
     // Christmas set
     ...(c.pulls !== undefined ? { pulls: Math.min(5, Math.max(2, Math.round(num(c.pulls, 3)))) } : {}),
     ...(['slow', 'medium', 'fast'].includes(c.speed) ? { speed: c.speed } : {}),
