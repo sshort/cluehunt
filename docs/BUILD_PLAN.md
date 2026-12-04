@@ -907,6 +907,10 @@ Follow-up: a player who typed the riddle's answer (BOTTLE) into the password box
 "That isn't it". The box now recognises the stop's answer and says to hold on to it: the
 password comes first, then the answer box opens.
 
+The password is the stop's code, which the Builder only showed as "Manual code" on the
+Placement tab. A Live-staff or Hidden-cache stop now has **Password the staff member gives**
+(or **Code inside the cache**) on its Clue tab, editing that same code.
+
 ### Starting the game by QR (2026-12-04)
 
 Reported: the in-game QR reader "cannot start the game". The join page's **Scan your starter
