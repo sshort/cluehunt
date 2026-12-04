@@ -15,7 +15,7 @@ export interface MapDot {
   flagged?: boolean;
 }
 
-export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, height = 240 }: { plan?: string; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; height?: number | string }) {
+export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, height = 240, compactStops = false }: { plan?: string; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; height?: number | string; compactStops?: boolean }) {
   const click = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!onPick) return;
     const svg = e.currentTarget;
@@ -40,8 +40,8 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, heig
         const sel = s.id === selected;
         return (
           <g key={s.id} transform={`translate(${s.map.x} ${s.map.y})`}>
-            <circle r={sel ? 3.2 : 2.6} fill={finale ? '#B5832A' : sel ? '#2F6B4F' : '#1F2A24'} stroke="#fff" strokeWidth=".5" />
-            <text textAnchor="middle" dominantBaseline="central" fontSize="2.4" fontWeight="600" fill="#fff" fontFamily="Inter, sans-serif">{labels[i]}</text>
+            <circle r={compactStops ? (sel ? 2.5 : 2) : (sel ? 3.2 : 2.6)} fill={finale ? '#B5832A' : sel ? '#2F6B4F' : '#1F2A24'} stroke="#fff" strokeWidth={compactStops ? '.35' : '.5'} />
+            <text textAnchor="middle" dominantBaseline="central" fontSize={compactStops ? '1.8' : '2.4'} fontWeight="600" fill="#fff" fontFamily="Inter, sans-serif">{labels[i]}</text>
           </g>
         );
       })}
