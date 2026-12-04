@@ -893,6 +893,13 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Lockbox digits hidden on the GM console (2026-12-04)
+
+The leaderboard showed every team's lockbox digits, so a console on a big screen (or seen over
+a shoulder) gave the combination away. The Digits column now shows a count ("3 of 4"). A
+**Lockbox digits** panel in the side column is hidden until **Reveal**. It then shows the full
+combination and each started team's digits in stop order, with a dot for one not yet found.
+
 ### The answer under the solved puzzle (2026-12-04)
 
 Reported: "by the time you complete the mini-game the word has disappeared too quickly". Several
