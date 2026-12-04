@@ -170,8 +170,7 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .gm-view-switch { gap: 8px; align-items: center; }
 .gm-view-switch > span { margin-right: 4px; }
 .gm-view-switch .gm-view-divider { width: 1px; height: 24px; margin: 0 4px; background: var(--border); }
-.gm-team-dot { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #B7BDB7; }
-.gm-team-dot.flagged { box-shadow: 0 0 0 2px var(--error); }
+.gm-team-dot { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 50%; }
 /* A phone page inside the Games Master frame: the header and tabs take the top. */
 .gm-phone .phone, .gm-phone .phone-inner { min-height: auto; }
 .gm-phone .phone-inner { min-height: calc(100dvh - 120px); }

@@ -2,4 +2,5 @@
 
 * add sounds / tactile feedback to the player app, especially for the minigames
 * make the code does not know about sedgeford hall or it's locations maps, images - these must be data only
+* GM map - let organisers choose a distinct icon for each team dot, like Monopoly playing pieces
 

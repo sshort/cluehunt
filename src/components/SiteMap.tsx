@@ -51,8 +51,7 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, heig
         const y = d.y - 2 + Math.floor(nearby / 3) * 1.6;
         return <g key={d.key}>
           <title>{d.label}{d.flagged ? ' · needs attention' : ''}</title>
-          {d.flagged && <circle cx={x} cy={y} r="2.3" fill="none" stroke="#C2553F" strokeWidth=".8" />}
-          <circle cx={x} cy={y} r="1.35" fill={d.color} stroke="#fff" strokeWidth=".45" />
+          <circle cx={x} cy={y} r="1.5" fill={d.color} />
         </g>;
       })}
     </svg>
