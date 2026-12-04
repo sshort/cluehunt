@@ -82,6 +82,12 @@
         "marble": false,
         "cipher": false,
         "dial": false,
+        "rhythm": false,
+        "scratch": false,
+        "compass": false,
+        "steady": false,
+        "shake": false,
+        "cryptex": true,
         "cracker": true,
         "lights": true,
         "sleigh": true,
@@ -150,17 +156,12 @@
         "digit": 2,
         "estMin": 6,
         "findMe": "A small festive envelope taped to the underside of the centrepiece dish or cake stand",
-        "instruction": "Open the envelope, enter the code printed inside (HOLLY2), and look at the little gift tag.",
-        "clue": "You found the hidden manifest! On the gift tag inside this envelope is a list of four Christmas songs, each missing its first word. Take the first letter of each missing word, in order, to spell a festive four-letter word:\n1. _____ Night, Holy Night\n2. _____ First Noel\n3. _____ in a Manger\n4. _____ the Red-Nosed Reindeer",
-        "answer": {
-          "value": "STAR",
-          "match": "exact",
-          "prompt": "What four-letter word do the missing initials spell?"
-        },
+        "instruction": "Open the envelope, enter the code printed inside (HOLLY2), then set the word on the cryptex.",
+        "clue": "You found the hidden manifest! On the gift tag inside this envelope is a list of four Christmas songs, each missing its first word. Take the first letter of each missing word, in order, to spell a festive four-letter word, then set it on the cryptex:\n1. _____ Night, Holy Night\n2. _____ First Noel\n3. _____ in a Manger\n4. _____ the Red-Nosed Reindeer",
         "hints": [
           "Fill in the very first word of each of the four carols.",
           "The missing words are Silent, The, Away and Rudolph.",
-          "Take the first letter of each word: STAR."
+          "Take the first letter of each word: set the rings to STAR."
         ],
         "map": {
           "x": 50,
@@ -171,7 +172,13 @@
           "unlockMin": 4,
           "radiusM": 30
         },
-        "notes": []
+        "notes": [],
+        "challenge": {
+          "kind": "cryptex",
+          "title": "The Carol Cryptex",
+          "prompt": "Spell the word from the carols’ missing first letters on the rings, then open the cryptex.",
+          "word": "STAR"
+        }
       },
       {
         "backupSpot": "If the pourer is busy, the host gives the password",
@@ -247,12 +254,12 @@
         "notes": []
       },
       {
-        "backupSpot": "Spare label taped under the sideboard edge",
+        "backupSpot": "If a phone struggles, the host can unlock the stop from the Games Master",
         "id": "flight-plan",
         "name": "Santa’s Flight Plan",
-        "location": "Sideboard · gravy boat",
+        "location": "At the table",
         "zone": "The room",
-        "type": "QR",
+        "type": "Mini-game",
         "code": "SLEIGH5",
         "estMin": 7,
         "challenge": {
@@ -262,15 +269,15 @@
           "size": 5,
           "blocked": 2
         },
-        "findMe": "A QR card standing behind the gravy boat on the sideboard, printed like an airmail luggage label",
-        "clue": "Tinsel up, lights on! Santa’s pilot left his flight plan by the gravy. Plot his route over the rooftops, then answer the question on the luggage label.",
+        "findMe": "Nothing to hide: the sleigh route opens straight from the clue",
+        "clue": "Tinsel up, lights on! Santa’s pilot has lost his flight plan somewhere over the rooftops. Play the sleigh route to plot it again, then answer his question.",
         "answer": {
           "value": "Blitzen",
           "match": "exact",
           "prompt": "Which of Santa’s reindeer has a name meaning “lightning” in German?"
         },
         "hints": [
-          "The label is by the gravy boat on the sideboard.",
+          "Stuck on the route? Start along the edges, or tap New layout for a fresh map.",
           "His partner is Donner, which means “thunder”.",
           "Blitzen."
         ],
@@ -406,7 +413,7 @@
     },
     {
       "id": "si_yule-log",
-      "item": "Envelope with HOLLY2 card and the carol gift tag",
+      "item": "Envelope with the HOLLY2 card and the carol gift tag",
       "code": "HOLLY2",
       "stopId": "yule-log",
       "spot": "Taped under the centrepiece dish",
@@ -428,15 +435,6 @@
       "code": "TREE4",
       "stopId": "tangled-tree",
       "spot": "On the tree, facing the table",
-      "route": "The room",
-      "status": "Not placed"
-    },
-    {
-      "id": "si_flight-plan",
-      "item": "Airmail-style QR label (SLEIGH5)",
-      "code": "SLEIGH5",
-      "stopId": "flight-plan",
-      "spot": "Behind the gravy boat on the sideboard",
       "route": "The room",
       "status": "Not placed"
     },
