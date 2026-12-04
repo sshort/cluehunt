@@ -1,5 +1,6 @@
 // The challenge a stop's QR / NFC link opens: hold button, switch puzzle, jigsaw,
-// sequence game, marble run, cipher wheel or safe dial. Widgets only collect the player's moves (the proof); the
+// sequence game, marble run, cipher wheel, safe dial, or one of the Christmas set
+// (XmasGames.tsx). Widgets only collect the player's moves (the proof); the
 // engine replays them to decide whether the stop proceeds.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
@@ -10,6 +11,7 @@ import { solveChallenge, teamState, useDB, useMe } from '../shared/store';
 import type { Challenge, MarbleDir, Stop } from '../shared/types';
 import { useGameLinks } from './GameRoutes';
 import { PlayShell } from './PlayShell';
+import { CarolChimes, CrackerSnap, FairyLights, SleighRoute, WrappingFold } from './XmasGames';
 
 /** /play/challenge: the current stop's challenge (after scanning in the Scan tab). */
 export function ChallengePage() {
@@ -89,6 +91,16 @@ export function ChallengeWidget({ challenge, seedKey, title, onDone, disabled }:
       return <CipherWheel c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'dial':
       return <SafeDial c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
+    case 'cracker':
+      return <CrackerSnap c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
+    case 'lights':
+      return <FairyLights c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
+    case 'sleigh':
+      return <SleighRoute c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
+    case 'chimes':
+      return <CarolChimes c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
+    case 'wrapping':
+      return <WrappingFold c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
   }
 }
 

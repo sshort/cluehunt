@@ -2,6 +2,8 @@
 // through. Each puzzle is generated from the stop code (same for every team) and
 // the player sends back a "proof" (their moves). The engine replays the proof to
 // check it, so the client is never trusted to just say "solved".
+import { rng } from './random';
+import * as X from './xmas';
 import type { Challenge, ChallengeKind, MarbleDir } from './types';
 
 export const CHALLENGE_KINDS: { kind: ChallengeKind; name: string; blurb: string }[] = [
@@ -12,7 +14,16 @@ export const CHALLENGE_KINDS: { kind: ChallengeKind; name: string; blurb: string
   { kind: 'marble', name: 'Marble run', blurb: 'Tilt the phone or use the arrows to roll a marble through the maze' },
   { kind: 'cipher', name: 'Cipher wheel', blurb: 'Turn a letter wheel to decode a secret word, then type it' },
   { kind: 'dial', name: 'Safe dial', blurb: 'Turn a safe dial and set each number of the combination' },
+  // Christmas set
+  { kind: 'cracker', name: 'Cracker Snap', blurb: 'Pull the cracker while the swinging needle is in the gold band, several times in a row' },
+  { kind: 'lights', name: 'Fairy Light Untangler', blurb: 'Drag the bulbs until none of the wires cross' },
+  { kind: 'sleigh', name: 'Sleigh Route', blurb: 'Fly the sleigh over every roof once, ending on the chimney' },
+  { kind: 'chimes', name: 'Carol Chimes', blurb: 'Listen to the handbells play a carol, then ring it back' },
+  { kind: 'wrapping', name: 'Wrapping Paper Fold', blurb: 'Fold the flaps in the right order to match the finished parcel' },
 ];
+
+/** The Christmas mini-games, for grouping in the Builder. */
+export const XMAS_KINDS: ChallengeKind[] = ['cracker', 'lights', 'sleigh', 'chimes', 'wrapping'];
 
 export function challengeName(kind: ChallengeKind): string {
   return CHALLENGE_KINDS.find((c) => c.kind === kind)?.name ?? kind;
@@ -34,26 +45,22 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
       return { kind, title: 'Cipher wheel', prompt: 'Turn the wheel until the key lines up, read off each letter, then type the hidden word.', showKey: true };
     case 'dial':
       return { kind, title: 'Safe dial', prompt: 'Turn the dial slowly. When it clicks, set that number. Find every number to open the safe.', tumblers: 3, clicks: true };
+    case 'cracker':
+      return { kind, title: 'Cracker Snap', prompt: 'Tap PULL! while the needle is in the gold band. Make every pull in a row; a miss starts again.', pulls: 3, speed: 'medium' };
+    case 'lights':
+      return { kind, title: 'Untangle the lights', prompt: 'Drag the bulbs until no wires cross. Crossed wires flicker; clear ones glow.', bulbs: 8, palette: 'multicolour' };
+    case 'sleigh':
+      return { kind, title: 'Sleigh Route', prompt: 'Fly from the gate over every roof exactly once, one square at a time, and land on the chimney.', size: 5, blocked: 2 };
+    case 'chimes':
+      return { kind, title: 'Carol Chimes', prompt: 'Listen to the handbells, then ring the tune back in the same order.', melody: 'jingle', notes: 6 };
+    case 'wrapping':
+      return { kind, title: 'Wrap the present', prompt: 'Tap the flaps to fold them. Match the picture of the finished parcel: a flap folded later lies on top.', flaps: 4, pattern: 'candy' };
   }
 }
 
 /* ---------- deterministic randomness from the stop code ---------- */
 
-function hash(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
-export function rng(key: string): () => number {
-  let a = hash(key) || 1;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { rng } from './random';
 
 /* ---------- switch puzzle ---------- */
 
@@ -315,7 +322,12 @@ export type Proof =
   | { kind: 'sequence'; input: number[] }
   | { kind: 'marble'; moves: MarbleDir[] }
   | { kind: 'cipher'; text: string }
-  | { kind: 'dial'; final: number[] };
+  | { kind: 'dial'; final: number[] }
+  | { kind: 'cracker'; taps: number[] } // ms into each pull when PULL! was tapped
+  | { kind: 'lights'; points: [number, number][] } // where each bulb ended up (0–100)
+  | { kind: 'sleigh'; path: number[] } // the cells flown over, gate first
+  | { kind: 'chimes'; notes: number[] } // the bells rung, in order
+  | { kind: 'wrapping'; order: number[] }; // the flaps folded, first to last
 
 export function verify(c: Challenge, key: string, proof: Proof): boolean {
   if (proof.kind !== c.kind) return false;
@@ -354,6 +366,20 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       const combo = dialCombo(c, key);
       return Array.isArray(proof.final) && proof.final.length === combo.length && proof.final.every((v, i) => v === combo[i]);
     }
+    case 'cracker': {
+      const plan = X.crackerPlan(c, key);
+      return Array.isArray(proof.taps) && proof.taps.length === plan.length && plan.every((p, i) => X.crackerHit(p, proof.taps[i]));
+    }
+    case 'lights':
+      return X.lightsValid(X.lightsPuzzle(c, key), proof.points);
+    case 'sleigh':
+      return X.sleighProblem(X.sleighBoard(c, key), proof.path) === '';
+    case 'chimes': {
+      const tune = X.chimesTune(c, key);
+      return Array.isArray(proof.notes) && proof.notes.length === tune.length && proof.notes.every((v, i) => v === tune[i]);
+    }
+    case 'wrapping':
+      return X.wrapWrongPair(X.wrapPlan(c, key), proof.order) === null;
   }
 }
 
@@ -392,5 +418,15 @@ export function solve(c: Challenge, key: string): Proof {
       return { kind: 'cipher', text: cipherWord(c, key) };
     case 'dial':
       return { kind: 'dial', final: dialCombo(c, key) };
+    case 'cracker':
+      return { kind: 'cracker', taps: X.crackerSolution(X.crackerPlan(c, key)) };
+    case 'lights':
+      return { kind: 'lights', points: X.lightsPuzzle(c, key).solved };
+    case 'sleigh':
+      return { kind: 'sleigh', path: X.sleighBoard(c, key).route };
+    case 'chimes':
+      return { kind: 'chimes', notes: X.chimesTune(c, key) };
+    case 'wrapping':
+      return { kind: 'wrapping', order: X.wrapPlan(c, key).stack };
   }
 }

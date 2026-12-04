@@ -10,7 +10,7 @@ import { blankHunt } from '../shared/games';
 import { JoinQrActions } from '../components/JoinQr';
 import { joinUrl, Qr } from '../components/Qr';
 import { buildPath, cleanSlugInput, gmPath, joinPath } from '../shared/slug';
-import { api, ApiFailure, type Organiser, type ServerGame } from '../shared/api';
+import { api, ApiFailure, type ExampleHunt, type Organiser, type ServerGame } from '../shared/api';
 import { changeServerSlug, deleteGame, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
 import type { ChallengeKind, Features } from '../shared/types';
@@ -96,9 +96,25 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const [file, setFile] = useState<ImportResult | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const pkg = file?.ok ? file : null;
+  const [examples, setExamples] = useState<ExampleHunt[] | null>(null);
+  const [example, setExample] = useState('');
   useEffect(() => {
     ref.current?.showModal();
+    // The example hunts the server offers (needs signing in; none if it can't be reached).
+    api.examples().then((r) => setExamples(r.examples), () => setExamples([]));
   }, []);
+  const loadExample = async (name: string) => {
+    setExample(name);
+    setFile(null);
+    if (!name) return;
+    try {
+      const r = parseHuntFile(await api.exampleFile(name), blankHunt(''));
+      setFile(r);
+      if (r.ok) setFeatures(featuresOf(r.hunt));
+    } catch (err) {
+      setFile({ ok: false, error: err instanceof Error ? err.message : 'That example couldn’t be loaded.' });
+    }
+  };
   const readFile = async (f?: File) => {
     if (!f) return;
     const r = parseHuntFile(await f.text(), blankHunt(''));
@@ -107,13 +123,18 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
     if (fileInput.current) fileInput.current.value = '';
   };
   const pickFrom = (f: NewGameFrom) => {
+    if ((f === 'file' || f === 'example') && f !== from) {
+      setFile(null);
+      setExample('');
+    }
     setFrom(f);
-    setFeatures(f === 'blank' ? BLANK_FEATURES : f === 'copy' ? featuresOf(db.draft) : pkg ? featuresOf(pkg.hunt) : ALL_ON);
-    if (f === 'file' && !pkg) fileInput.current?.click();
+    setFeatures(f === 'blank' ? BLANK_FEATURES : f === 'copy' ? featuresOf(db.draft) : ALL_ON);
+    if (f === 'file' && (from !== 'file' || !pkg)) fileInput.current?.click();
   };
   const fileTitle = pkg?.hunt.title || 'Imported hunt';
-  const finalTitle = title || (from === 'copy' ? `${db.draft.title} (copy)` : from === 'file' ? fileTitle : 'New hunt');
-  const needsFile = from === 'file' && !pkg;
+  const fromFile = from === 'file' || from === 'example';
+  const finalTitle = title || (from === 'copy' ? `${db.draft.title} (copy)` : fromFile ? fileTitle : 'New hunt');
+  const needsFile = fromFile && !pkg;
   const finalSlug = slug || suggestSlug(finalTitle);
   const slugErr = slugProblem(finalSlug);
   const create = async () => {
@@ -143,14 +164,15 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const options: [NewGameFrom, string, string][] = [
     ['blank', 'Blank', 'One stop and the finale, ready to fill in'],
     ...(canCopy ? [['copy', `Copy of “${db.draft.title}”`, 'Its stops, settings, messages, team codes and kit list. No players, progress or published versions'] as [NewGameFrom, string, string]] : []),
-    ['file', 'A hunt file', pkg ? `${pkg.hunt.title}: ${pkg.hunt.stops.length} stops${pkg.setup ? `, setup plan` : ''}${pkg.kit ? ', kit list' : ''}${pkg.teams?.length ? `, ${pkg.teams.length} team${pkg.teams.length === 1 ? '' : 's'}` : ''}. No players or progress` : 'A .hunt.json exported from the Builder, or an example hunt'],
+    ...(examples?.length ? [['example', 'An example hunt', 'A ready-made hunt from the hunt server: stops, clues, puzzles, setup plan and kit list'] as [NewGameFrom, string, string]] : []),
+    ['file', 'A hunt file', from === 'file' && pkg ? `${pkg.hunt.title}: ${pkg.hunt.stops.length} stops${pkg.setup ? `, setup plan` : ''}${pkg.kit ? ', kit list' : ''}. Add teams in Builder → Teams` : 'A .hunt.json exported from the Builder, or an example hunt'],
   ];
   return (
     <dialog ref={ref} className="install-dialog" style={{ width: 'min(760px, calc(100vw - 32px))', maxWidth: 'none' }} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
       <div className="col" style={{ gap: 16 }}>
         <h2 style={{ fontSize: 19, fontWeight: 600 }}>New game</h2>
         <label className="lbl">Name
-          <input className="fld sm" autoFocus value={title} placeholder={from === 'copy' ? `${db.draft.title} (copy)` : from === 'file' ? fileTitle : 'e.g. The Garden Party Hunt'} onChange={(e) => setTitle(e.target.value)} />
+          <input className="fld sm" autoFocus value={title} placeholder={from === 'copy' ? `${db.draft.title} (copy)` : fromFile ? fileTitle : 'e.g. The Garden Party Hunt'} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="lbl">Link
           <span className="row" style={{ gap: 0 }}>
@@ -168,6 +190,19 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
             </label>
           ))}
           <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => void readFile(e.target.files?.[0])} />
+          {from === 'example' && examples && (
+            <div className="col" style={{ gap: 6, paddingLeft: 28 }}>
+              <select className="fld sm" value={example} onChange={(e) => void loadExample(e.target.value)} aria-label="Example hunt">
+                <option value="">Choose an example…</option>
+                {examples.map((x) => <option key={x.name} value={x.name}>{x.title} · {x.stops} stops</option>)}
+              </select>
+              {example && (() => {
+                const x = examples.find((e) => e.name === example)!;
+                return <span className="small muted">{x.venue}{x.puzzles.length ? ` · puzzles: ${x.puzzles.join(', ')}` : ''}. Add teams in Builder → Teams.</span>;
+              })()}
+              {file && !file.ok && <span className="err small">{file.error}</span>}
+            </div>
+          )}
           {from === 'file' && (
             <span className="row wrap" style={{ gap: 8, paddingLeft: 28 }}>
               <button className="mini" onClick={() => fileInput.current?.click()}>{pkg ? 'Pick another file' : 'Pick a hunt file'}</button>

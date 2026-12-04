@@ -142,6 +142,7 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 @keyframes jitter { 0%,100% { transform: rotate(var(--a)); } 30% { transform: rotate(calc(var(--a) + 3deg)); } 60% { transform: rotate(calc(var(--a) - 2deg)); } }
 @keyframes blink { 0%,100% { opacity: .25; } 10%,30% { opacity: 1; } }
 @keyframes scanline { 0%,100% { top: 12px; } 50% { top: 186px; } }
+@keyframes xmasFlicker { 0%,100% { opacity: .75; } 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* Home index */

@@ -1,19 +1,17 @@
-// Builder import / export. A hunt file is one self-contained JSON package: the
-// draft hunt (stops, clues, challenges, scoring, phases, messages, site plan),
-// the setup plan (with photos), the kit list, the teams and their codes,
-// scheduled announcements, and every picture those use (uploaded pictures are
-// carried inside the file, so it opens on any server). No players or progress.
+// Builder import / export. A hunt file is one self-contained JSON package of the
+// game's design: the draft hunt (stops, clues, challenges, scoring, phases,
+// messages, site plan), the setup plan (items, spots, GPS and photos), the kit
+// list, and every picture those use (uploaded pictures are carried inside the
+// file, so it opens on any server). Never live data: no teams, players, events,
+// scheduled announcements, or setup and packing progress, going out or coming in.
 // Imports are checked and filled with defaults so a hand-edited file can't break play.
 import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
 import { ALL_ON } from './features';
-import { GPS_SOURCE, stopGps } from './engine';
-import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, ScheduledAnnouncement, SetupItem, Stop, StopType, Team } from './types';
+import { GPS_SOURCE, normalizeCode, stopGps } from './engine';
+import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, Stop, StopType, Team } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
 export const FORMAT_VERSION = 2;
-
-/** A team in a hunt file: its name, code and wave. Never its players or progress. */
-export type FileTeam = Pick<Team, 'name' | 'code' | 'wave' | 'session'>;
 
 export interface HuntFile {
   format: typeof FORMAT;
@@ -22,8 +20,6 @@ export interface HuntFile {
   hunt: Hunt;
   setup?: SetupItem[];
   kit?: KitItem[];
-  teams?: FileTeam[];
-  scheduled?: Omit<ScheduledAnnouncement, 'id'>[];
   /** Uploaded pictures the file refers to (e.g. "/api/media/m_…"), as data URLs. */
   media?: Record<string, string>;
 }
@@ -32,8 +28,25 @@ export interface HuntPackage {
   hunt: Hunt;
   setup?: SetupItem[];
   kit?: KitItem[];
-  teams?: Team[];
-  scheduled?: ScheduledAnnouncement[];
+}
+
+/** The setup plan without one day's progress: every item not placed yet. Spots, GPS and photos stay. */
+export function plannedSetup(items: SetupItem[]): SetupItem[] {
+  return items.map(({ id, item, code, stopId, spot, route, gps, photo }) => ({ id, item, code, stopId, spot, route, status: 'Not placed' as const, ...(gps ? { gps } : {}), ...(photo ? { photo } : {}) }));
+}
+
+/** The kit list with nothing packed. */
+export function plannedKit(kit: KitItem[]): KitItem[] {
+  return kit.map((k) => ({ ...k, packed: false }));
+}
+
+/**
+ * Whether a team is one an organiser set up (Builder → Teams), as opposed to a
+ * made-up sample team or a player's own solo team (SOLO-… code, made when
+ * someone joins without a team code). Used when copying a game.
+ */
+export function isPlannedTeam(t: Pick<Team, 'code' | 'bot'>): boolean {
+  return !t.bot && !normalizeCode(t.code).startsWith('SOLO');
 }
 
 const MEDIA_REF = /^\/api\/media\/m_[0-9a-f-]{36}$/;
@@ -73,10 +86,8 @@ export async function exportPackage(pkg: HuntPackage, fetchMedia?: (url: string)
     version: FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     hunt: pkg.hunt,
-    ...(pkg.setup ? { setup: pkg.setup } : {}),
-    ...(pkg.kit ? { kit: pkg.kit } : {}),
-    ...(pkg.teams ? { teams: pkg.teams.filter((t) => !t.bot).map(({ name, code, wave, session }) => ({ name, code, wave, session })) } : {}),
-    ...(pkg.scheduled?.length ? { scheduled: pkg.scheduled.map(({ text, sendAt }) => ({ text, sendAt })) } : {}),
+    ...(pkg.setup ? { setup: plannedSetup(pkg.setup) } : {}),
+    ...(pkg.kit ? { kit: plannedKit(pkg.kit) } : {}),
     ...(Object.keys(media).length ? { media } : {}),
   };
   return JSON.stringify(file, null, 2);
@@ -89,8 +100,8 @@ export function exportHunt(hunt: Hunt, setup?: SetupItem[], kit?: KitItem[]): st
     version: FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     hunt,
-    ...(setup ? { setup } : {}),
-    ...(kit ? { kit } : {}),
+    ...(setup ? { setup: plannedSetup(setup) } : {}),
+    ...(kit ? { kit: plannedKit(kit) } : {}),
   };
   return JSON.stringify(file, null, 2);
 }
@@ -224,6 +235,16 @@ function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): C
       ? { target: c.target.slice(0, 5).map((v) => Math.min(DIAL_NUMBERS - 1, Math.max(0, Math.round(num(v, 0))))) }
       : {}),
     ...(typeof c.clicks === 'boolean' ? { clicks: c.clicks } : {}),
+    // Christmas set
+    ...(c.pulls !== undefined ? { pulls: Math.min(5, Math.max(2, Math.round(num(c.pulls, 3)))) } : {}),
+    ...(['slow', 'medium', 'fast'].includes(c.speed) ? { speed: c.speed } : {}),
+    ...(c.bulbs !== undefined ? { bulbs: Math.min(14, Math.max(6, Math.round(num(c.bulbs, 8)))) } : {}),
+    ...(['multicolour', 'warm'].includes(c.palette) ? { palette: c.palette } : {}),
+    ...(c.blocked !== undefined ? { blocked: Math.min(4, Math.max(0, Math.round(num(c.blocked, 2)))) } : {}),
+    ...(['jingle', 'deck', 'wish', 'random'].includes(c.melody) ? { melody: c.melody } : {}),
+    ...(c.notes !== undefined ? { notes: Math.min(10, Math.max(4, Math.round(num(c.notes, 6)))) } : {}),
+    ...(c.flaps !== undefined ? { flaps: Math.min(6, Math.max(3, Math.round(num(c.flaps, 4)))) } : {}),
+    ...(['candy', 'tartan', 'holly'].includes(c.pattern) ? { pattern: c.pattern } : {}),
   };
 }
 
@@ -394,29 +415,13 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       })
     : undefined;
 
-  const teamCodes = new Set<string>();
-  const teams: Team[] | undefined = Array.isArray(root.teams)
-    ? (root.teams as unknown[]).flatMap((raw, i) => {
-        const t = obj(raw);
-        const code = str(t.code).trim().toUpperCase();
-        if (!code || teamCodes.has(code)) {
-          warn(`Team ${i + 1}: ${code ? `code ${code} is used twice` : 'no code'}, skipped`);
-          return [];
-        }
-        teamCodes.add(code);
-        return [{ id: `t_imp${i}_${code.replace(/[^A-Z0-9]/g, '')}`, name: str(t.name, `Team ${i + 1}`), code, wave: Math.max(1, Math.round(num(t.wave, 1))), session: t.session === 'test' ? 'test' : 'live' } satisfies Team];
-      })
-    : undefined;
-  const scheduled: ScheduledAnnouncement[] | undefined = Array.isArray(root.scheduled)
-    ? (root.scheduled as unknown[]).flatMap((raw, i) => {
-        const a = obj(raw);
-        return str(a.text).trim() && typeof a.sendAt === 'number' ? [{ id: `sa_imp${i}`, text: str(a.text).trim(), sendAt: a.sendAt }] : [];
-      })
-    : undefined;
+  // Live data from an older export is left behind.
+  if (Array.isArray(root.teams) && root.teams.length) warn(`The file’s ${root.teams.length} team${root.teams.length === 1 ? ' was' : 's were'} left out: teams are set up per event in Builder → Teams`);
+  if (Array.isArray(root.scheduled) && root.scheduled.length) warn('Scheduled announcements in the file were left out: schedule them for this event in the Games Master');
   if (Object.keys(obj(root.media)).length > Object.keys(media).length) warn('Some pictures in the file couldn’t be read and were left out');
   // Only for a file: hunts the Builder saves to its own server refer to that server's pictures.
   const left = root.format === FORMAT ? mediaRefs({ hunt, setup }).length : 0;
   if (left) warn(`${left} picture${left === 1 ? ' is' : 's are'} only a link to another server and may not show here; upload ${left === 1 ? 'it' : 'them'} again`);
 
-  return { ok: true, hunt, setup, kit, teams, scheduled, warnings };
+  return { ok: true, hunt, setup: setup && plannedSetup(setup), kit: kit && plannedKit(kit), warnings };
 }

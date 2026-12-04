@@ -1,14 +1,105 @@
-// Builder fields for the cipher wheel and safe dial, shared by the stop editor
-// ("What the link opens") and the Mini-games playground. The solution line is
-// for the host only; players never see it.
+// Builder fields for the cipher wheel, safe dial and the Christmas set, shared
+// by the stop editor ("What the link opens") and the Mini-games playground. The
+// solution line is for the host only; players never see it.
 import { useEffect, useState, type ReactNode } from 'react';
 import * as C from '../shared/challenges';
-import type { Challenge } from '../shared/types';
+import type { Challenge, ChallengeKind, ChimesMelody, CrackerSpeed, WrapPattern } from '../shared/types';
+import * as X from '../shared/xmas';
 
-export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: string; edit: (fn: (c: Challenge) => void) => void }) {
-  if (c.kind === 'cipher') return <CipherFields c={c} seedKey={seedKey} edit={edit} />;
-  if (c.kind === 'dial') return <DialFields c={c} seedKey={seedKey} edit={edit} />;
-  return null;
+type Edit = (fn: (c: Challenge) => void) => void;
+
+/** Kinds whose settings live here rather than inline in the editor. */
+export const KIND_FIELDS: ChallengeKind[] = ['cipher', 'dial', 'cracker', 'lights', 'sleigh', 'chimes', 'wrapping'];
+
+export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: string; edit: Edit }) {
+  switch (c.kind) {
+    case 'cipher':
+      return <CipherFields c={c} seedKey={seedKey} edit={edit} />;
+    case 'dial':
+      return <DialFields c={c} seedKey={seedKey} edit={edit} />;
+    case 'cracker':
+    case 'lights':
+    case 'sleigh':
+    case 'chimes':
+    case 'wrapping':
+      return <XmasFields c={c} seedKey={seedKey} edit={edit} />;
+    default:
+      return null;
+  }
+}
+
+const int = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(+v || lo)));
+
+function XmasFields({ c, seedKey, edit }: { c: Challenge; seedKey: string; edit: Edit }) {
+  switch (c.kind) {
+    case 'cracker':
+      return (
+        <>
+          <Field label="Pulls in a row (2–5)"><input className="fld sm" type="number" min={2} max={5} value={X.crackerPulls(c)} onChange={(e) => edit((x) => { x.pulls = int(e.target.value, 2, 5); })} /></Field>
+          <Field label="Needle speed">
+            <select className="fld sm" value={X.crackerSpeed(c)} onChange={(e) => edit((x) => { x.speed = e.target.value as CrackerSpeed; })}>
+              {X.CRACKER_SPEEDS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            </select>
+          </Field>
+          <span className="small" style={{ lineHeight: 1.45 }}>The gold band narrows with each pull; a miss starts the pulls again.</span>
+        </>
+      );
+    case 'lights':
+      return (
+        <>
+          <Field label="Bulbs (6–14)" hint="More bulbs, more wires to untangle."><input className="fld sm" type="number" min={6} max={14} value={X.lightsBulbs(c)} onChange={(e) => edit((x) => { x.bulbs = int(e.target.value, 6, 14); })} /></Field>
+          <Field label="Bulbs">
+            <select className="fld sm" value={c.palette === 'warm' ? 'warm' : 'multicolour'} onChange={(e) => edit((x) => { x.palette = e.target.value === 'warm' ? 'warm' : 'multicolour'; })}>
+              <option value="multicolour">Multi-colour</option>
+              <option value="warm">Warm white</option>
+            </select>
+          </Field>
+          <span className="small" style={{ lineHeight: 1.45 }}>The string has {X.lightsPuzzle(c, seedKey).edges.length} wires.</span>
+        </>
+      );
+    case 'sleigh': {
+      const b = X.sleighBoard(c, seedKey);
+      return (
+        <>
+          <Field label="Grid (4–6 a side)"><input className="fld sm" type="number" min={4} max={6} value={X.sleighSize(c)} onChange={(e) => edit((x) => { x.size = int(e.target.value, 4, 6); })} /></Field>
+          <Field label="Snowy trees blocking roofs (0–4)"><input className="fld sm" type="number" min={0} max={4} value={X.sleighBlocked(c)} onChange={(e) => edit((x) => { x.blocked = Math.min(4, Math.max(0, Math.round(+e.target.value || 0))); })} /></Field>
+          <span className="small" style={{ lineHeight: 1.45 }}>{b.n * b.n - b.blocked.length} roofs; the chimney is on row {Math.floor(b.end / b.n) + 1}, column {(b.end % b.n) + 1}.</span>
+        </>
+      );
+    }
+    case 'chimes': {
+      const tune = X.chimesTune(c, seedKey);
+      return (
+        <>
+          <Field label="Carol">
+            <select className="fld sm" value={X.chimesMelody(c)} onChange={(e) => edit((x) => { x.melody = e.target.value as ChimesMelody; })}>
+              {X.CHIMES_MELODIES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Notes to ring back (4–10)"><input className="fld sm" type="number" min={4} max={10} value={X.chimesLength(c)} onChange={(e) => edit((x) => { x.notes = int(e.target.value, 4, 10); })} /></Field>
+          <span className="small" style={{ lineHeight: 1.45 }}>Bells: <b style={{ fontFamily: 'var(--mono, monospace)' }}>{tune.map((b) => X.BELL_NOTES[b]).join(' ')}</b></span>
+        </>
+      );
+    }
+    case 'wrapping': {
+      const plan = X.wrapPlan(c, seedKey);
+      return (
+        <>
+          <Field label="Flaps (3–6)"><input className="fld sm" type="number" min={3} max={6} value={X.wrapFlapCount(c)} onChange={(e) => edit((x) => { x.flaps = int(e.target.value, 3, 6); })} /></Field>
+          <Field label="Paper">
+            <select className="fld sm" value={c.pattern ?? 'candy'} onChange={(e) => edit((x) => { x.pattern = e.target.value as WrapPattern; })}>
+              <option value="candy">Candy cane</option>
+              <option value="tartan">Tartan plaid</option>
+              <option value="holly">Holly ribbon</option>
+            </select>
+          </Field>
+          <span className="small" style={{ lineHeight: 1.45 }}>Fold bottom to top: <b>{plan.stack.map((i) => `${X.WRAP_SYMBOLS[i]} ${X.WRAP_NAMES[i]}`).join(', ')}</b> (flaps that don’t touch can swap).</span>
+        </>
+      );
+    }
+    default:
+      return null;
+  }
 }
 
 function CipherFields({ c, seedKey, edit }: { c: Challenge; seedKey: string; edit: (fn: (c: Challenge) => void) => void }) {

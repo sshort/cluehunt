@@ -100,6 +100,22 @@ describe('migrations and CLI', () => {
   });
 });
 
+describe('example hunts', () => {
+  it('lists the hunt files to start from, to organisers only', async () => {
+    expect((await call('GET', '/organiser/examples')).status).toBe(401);
+    const cookie = await login('gm@example.com');
+    const r = await call('GET', '/organiser/examples', { cookie });
+    const names = r.json.examples.map((e: { name: string }) => e.name);
+    expect(names).toEqual(expect.arrayContaining(['north-pole-banquet', 'sedgeford', 'christmas-table']));
+    const np = r.json.examples.find((e: { name: string }) => e.name === 'north-pole-banquet');
+    expect(np).toMatchObject({ title: 'The North Pole Banquet Mystery', stops: 8 });
+    expect(np.puzzles).toEqual(['Cracker Snap', 'Fairy Light Untangler', 'Sleigh Route', 'Carol Chimes', 'Wrapping Paper Fold']);
+    const file = await call('GET', '/organiser/examples/north-pole-banquet', { cookie });
+    expect([file.status, file.json.format, file.json.hunt.starterKey]).toEqual([200, 'cluehunt.hunt', 'NOEL']);
+    expect((await call('GET', '/organiser/examples/..%2Fpackage', { cookie })).status).toBe(404);
+  });
+});
+
 describe('public lookups', () => {
   it('health', async () => {
     expect((await call('GET', '/health')).json).toEqual({ status: 'ok', db: 'ok' });
