@@ -28,7 +28,7 @@ tabletop game can be printed from this device even earlier, as the bundled examp
 
 ### Completion pass (from 2026-12-03)
 
-The first-wave mini-games are built; hardware and location experiments remain later work. The
+The first-wave mini-games are built; hardware and location experiments continue separately. The
 focus is finishing the four apps people actually use. Done items are ticked; the rest is the
 working order.
 
@@ -1102,18 +1102,19 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
 ### New Mini Games
 
 Status: **First wave built** (see Phase 9). Marble run uses tilt where available and
-arrow/keyboard fallbacks. Rhythm knock and Scratch card are playable. The hardware and
-location ideas below remain backlog pending real-phone testing and proof design.
+arrow/keyboard fallbacks. Rhythm knock and Scratch card are playable. Compass lock,
+Steady hand, and Shake to charge use phone sensors with on-screen fallbacks. The camera
+and location ideas below still need real-phone testing and proof design.
 
 | Game | First wave? | Why / why later |
 |---|---|---|
 | Cipher wheel (Caesar / Pigpen) | Yes | Pure logic, tabletop-friendly, no permissions |
 | Safe / Cryptex dial | Yes | Reuses the finale idea; touch and drag only |
 | Audio Morse / Rhythm knock | **Built: rhythm** | One button; no camera or sensor permission |
-| Shake / Rub to Reveal (scratch) | **Built: scratch** | Touch and keyboard; shake part needs motion permission |
+| Shake / Rub to Reveal (scratch) | **Built** | Scratch card uses touch and keyboard; Shake to charge uses motion or a button |
 | Marble run (tilt, touch fallback) | **Built** | Steerable grid puzzle; tilt where available, arrows and keyboard always work |
-| Compass Bearing Lock | Later | Device orientation needs permission and real-device testing |
-| Spirit Level / Steady Hand | Later | Accelerometer drift and accessibility need work |
+| Compass Bearing Lock | **Built** | Orientation sensor or on-screen bearing control; hold target for three seconds |
+| Spirit Level / Steady Hand | **Built** | Orientation sensor or on-screen sliders; hold bubble centred for three seconds |
 | Light / Dark Trigger | Later | Camera brightness varies by phone; needs a fallback |
 | Wire / Pipe Routing | Later | Larger UI; good candidate after the first wave |
 | Frequency Tuner | Later | Hard to make accessible and screen-reader friendly |

@@ -15,7 +15,7 @@ The Builder edits a **draft**. Players keep playing the last published version u
 | Game setup | Start blank, copy an existing game, or start from the Sedgeford sample |
 | Where a game lives | Keep it on one device, or on the hunt server so organisers share it |
 | Ways to find stops | QR codes, NFC tags, live staff, hidden caches and photo stops |
-| Link puzzles | Nine core mini-games and five Christmas games players solve before a stop opens |
+| Link puzzles | Twelve core mini-games and five Christmas games players solve before a stop opens |
 | Stop puzzles | Optional answers, plus an optional cryptex finale with digits |
 | Help | Three tiered hints per stop with point costs |
 | Competition | Team scoring, leaderboard, hot-or-cold GPS meter, waves |
@@ -159,7 +159,7 @@ Choose any combination in **Builder → Features → How players find stops**.
 
 A stop's QR code or NFC tag can open straight to the clue, or to a puzzle players must solve first. Puzzles are generated from the stop's code, so every team gets the same puzzle for that stop, and the server checks the player's moves so the puzzle cannot be skipped.
 
-Nine core mini-games are available, plus five Christmas mini-games:
+Twelve core mini-games are available, plus five Christmas mini-games:
 
 | Mini-game | What players do | Settings |
 |---|---|---|
@@ -172,6 +172,9 @@ Nine core mini-games are available, plus five Christmas mini-games:
 | **Safe dial** | Turn a safe dial and set each number | 2–5 numbers from 0–39; clicks on/off |
 | **Rhythm knock** | Listen and watch a knock pattern, then tap it back | 4–7 knocks |
 | **Scratch card** | Clear a frosted card and enter the hidden code | Generated four-digit code |
+| **Compass lock** | Face a bearing and hold it steady | Generated or chosen bearing; motion or on-screen control |
+| **Steady hand** | Centre a bubble for three seconds | Motion or on-screen control |
+| **Shake to charge** | Shake the phone or tap to charge | Six separate bursts |
 
 For each one you can edit the **Title** and **Instructions shown to players**, and preview it with **Try it**.
 
