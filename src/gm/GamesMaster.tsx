@@ -25,6 +25,11 @@ export function GamesMaster() {
   const [joinQr, setJoinQr] = useState(false);
   const [schedMin, setSchedMin] = useState(10);
   const [sent, setSent] = useState('');
+  const [mainView, setMainView] = useState<'teams' | 'map'>(() => localStorage.getItem('cluehunt.gm.mainView') === 'map' ? 'map' : 'teams');
+  const showView = (view: 'teams' | 'map') => {
+    setMainView(view);
+    localStorage.setItem('cluehunt.gm.mainView', view);
+  };
 
   // Wave 1 can always start, even before anyone has joined: solo players who join later go into
   // the latest started wave and begin at once; teams start when their own wave does.
@@ -142,10 +147,16 @@ export function GamesMaster() {
           <div className={`card stat ${flagged.length ? 'attn' : ''}`}><span>Need attention</span><span className="num">{flagged.length}</span></div>
         </div>
 
+        <div className="row wrap gm-view-switch" role="group" aria-label="Main view">
+          <span className="small muted">Main view</span>
+          <button type="button" aria-pressed={mainView === 'teams'} className={mainView === 'teams' ? 'primary-sm' : 'mini'} onClick={() => showView('teams')}>Leaderboard</button>
+          <button type="button" aria-pressed={mainView === 'map'} className={mainView === 'map' ? 'primary-sm' : 'mini'} onClick={() => showView('map')}>Venue map</button>
+        </div>
+
         <div className="split">
-          <section className="card flush main">
+          {mainView === 'teams' ? <section className="card flush main">
             <div className="spread wrap" style={{ padding: '16px 16px 8px' }}>
-              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Teams</h2>
+              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Leaderboard</h2>
               <span className="small muted">Sorted by time at current stop</span>
             </div>
             <div className="scroll-x">
@@ -189,9 +200,23 @@ export function GamesMaster() {
             <div style={{ padding: '12px 16px' }} className="small muted">
               Flagged after {hunt.scoring.flagAfterMin} minutes at one stop, or when a team asks for help. Every override is logged.
             </div>
-          </section>
+          </section> : <section className="card main" aria-label="Venue map">
+            <div className="spread wrap"><h2 style={{ fontSize: 18, fontWeight: 600 }}>Venue map</h2><span className="small muted">Live team positions and stops</span></div>
+            <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height="min(65vh, 650px)" />
+            <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Stop</span><span style={{ color: 'var(--green)' }}>● Team on track</span><span style={{ color: 'var(--error)' }}>● Team flagged</span></div>
+            {playing.length === 0 && <span className="small muted">Team positions appear as players make progress.</span>}
+          </section>}
 
           <aside className="side">
+            {mainView === 'map' && <section className="card" aria-label="Leaderboard summary">
+              <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Leaderboard</h2><span className="small muted">{states.length} teams</span></div>
+              {rows.length === 0 && <span className="small muted">No teams yet.</span>}
+              {rows.map((s) => <div key={s.team.id} className="col" style={{ gap: 3, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+                <div className="spread" style={{ gap: 8 }}><b>{s.team.name}</b><b>{s.score} pts</b></div>
+                <span className="small muted">{!s.started ? 'Waiting' : s.finished ? 'Finished' : `${E.stopLabel(hunt, s.index)} · ${s.stop!.name} · ${Math.floor(E.minutesAtStop(s, now))} min`}</span>
+                {s.helpAt && <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setMsgTo(s)}>Reply to help request</button>}
+              </div>)}
+            </section>}
             <section className="card" aria-label="From the phones">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>From the phones</h2>
               {fromPhones.length === 0 ? (
@@ -230,11 +255,11 @@ export function GamesMaster() {
                 <span className="small muted">Closed phases show their message on links and clues. Changing times needs a publish.</span>
               </section>
             )}
-            <section className="card">
+            {mainView === 'teams' && <section className="card">
               <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2></div>
               <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={230} />
               <div className="row small" style={{ gap: 14, color: 'var(--body)' }}><span>● Stop</span><span style={{ color: 'var(--green)' }}>● Team on track</span><span style={{ color: 'var(--error)' }}>● Team flagged</span></div>
-            </section>
+            </section>}
 
             <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Announcement</h2>

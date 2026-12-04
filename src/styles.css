@@ -167,6 +167,8 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .gm-tabs a:hover { color: #fff; background: #2C3A33; }
 .gm-tabs a.active { color: var(--ink); background: var(--bg); font-weight: 600; }
 .gm-tabs .gm-switch { margin-left: auto; font-size: 13px; text-decoration: underline; }
+.gm-view-switch { gap: 8px; align-items: center; }
+.gm-view-switch > span { margin-right: 4px; }
 /* A phone page inside the Games Master frame: the header and tabs take the top. */
 .gm-phone .phone, .gm-phone .phone-inner { min-height: auto; }
 .gm-phone .phone-inner { min-height: calc(100dvh - 120px); }
