@@ -39,10 +39,10 @@ export async function orgSync(q: Queryable, game: Game, since: { after: number; 
     [game.id],
   )).rows[0];
   const stateAt = st ? iso(st.updated_at) : '';
-  const teams = (await q.query<{ id: string; name: string; code: string; wave: number; session: Team['session']; bot: boolean }>(
-    'select id, name, code, wave, session, bot from teams where game_id = $1 order by id',
+  const teams = (await q.query<{ id: string; name: string; code: string; wave: number; session: Team['session']; bot: boolean; icon: string | null }>(
+    'select id, name, code, wave, session, bot, icon from teams where game_id = $1 order by id',
     [game.id],
-  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.code, wave: t.wave, session: t.session, ...(t.bot ? { bot: true } : {}) }));
+  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.code, wave: t.wave, session: t.session, ...(t.bot ? { bot: true } : {}), ...(t.icon ? { icon: t.icon } : {}) }));
   const players = (await q.query<{ id: string; name: string; team_id: string }>('select id, name, team_id from players where game_id = $1 order by created_at, id', [game.id])).rows.map((p) => ({ id: p.id, name: p.name, teamId: p.team_id }));
   const rows = (await q.query<{ id: string; t: string; kind: HuntEvent['kind']; session: HuntEvent['session']; team_id: string | null; player_id: string | null; stop_id: string | null; data: Record<string, unknown> | null; seq: string }>(
     'select id, t, kind, session, team_id, player_id, stop_id, data, seq from events where game_id = $1 and seq > $2 order by seq limit 5000',
@@ -148,7 +148,8 @@ function cleanTeam(v: unknown): Team {
   if (!isObj(v) || !str(v.id, 64) || !str(v.name, 80) || !str(v.code, 32) || !normalizeCode(String(v.code)) || typeof v.wave !== 'number' || !['live', 'test'].includes(v.session as string)) {
     throw new ApiError(400, 'Each team needs an id, name, code, wave and session.');
   }
-  return { id: v.id as string, name: v.name as string, code: v.code as string, wave: Math.max(1, Math.round(v.wave)), session: v.session as Team['session'], ...(v.bot ? { bot: true } : {}) };
+  if (v.icon !== undefined && (typeof v.icon !== 'string' || !v.icon || [...v.icon].length > 4)) throw new ApiError(400, 'A team’s map piece is a single emoji.');
+  return { id: v.id as string, name: v.name as string, code: v.code as string, wave: Math.max(1, Math.round(v.wave)), session: v.session as Team['session'], ...(v.bot ? { bot: true } : {}), ...(v.icon ? { icon: v.icon as string } : {}) };
 }
 
 /** Add or change teams (Builder → Teams, dry-run test teams). Team codes stay unique within the game. */
@@ -162,9 +163,9 @@ export async function putTeams(q: Queryable, game: Game, input: unknown) {
     }
     try {
       await q.query(
-        `insert into teams (game_id, id, name, code, wave, session, bot) values ($1, $2, $3, $4, $5, $6, $7)
-         on conflict (game_id, id) do update set name = excluded.name, code = excluded.code, wave = excluded.wave`,
-        [game.id, t.id, t.name, t.code, t.wave, t.session, !!t.bot],
+        `insert into teams (game_id, id, name, code, wave, session, bot, icon) values ($1, $2, $3, $4, $5, $6, $7, $8)
+         on conflict (game_id, id) do update set name = excluded.name, code = excluded.code, wave = excluded.wave, icon = excluded.icon`,
+        [game.id, t.id, t.name, t.code, t.wave, t.session, !!t.bot, t.icon ?? null],
       );
     } catch (err) {
       if ((err as { code?: string }).code === '23505') throw new ApiError(409, `Team code ${t.code} is already used in this game.`);

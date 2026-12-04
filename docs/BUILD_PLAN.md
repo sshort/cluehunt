@@ -893,6 +893,18 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Team pieces on the GM map (2026-12-04)
+
+From the to-do list: let organisers choose a distinct icon for each team dot, like board-game
+playing pieces. Each team now shows as a piece: one of 16 emoji (`TEAM_PIECES` in
+`src/gm/teamColors.ts`), on a white disc ringed in the team's colour. It appears on the map
+(the ring turns red when the team needs attention) and beside its name on the leaderboard.
+`teamPieces` keeps a chosen piece and gives other teams distinct free ones, in ID order, so the
+choice is stable. Click a team's piece on the leaderboard to choose another (pieces other teams
+have are faded) or **Pick for me**. The piece is stored on the team (`teams.icon`, migration
+`009_team_icon`; the API accepts a single emoji). It syncs like other team changes, and a Games
+Master may change it. **Rollback:** the column is additive, and older images ignore it.
+
 ### Countdown warnings (2026-12-04)
 
 From the to-do list: manual and automatic countdown warnings at 15 and 5 minutes.

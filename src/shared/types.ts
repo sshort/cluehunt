@@ -212,6 +212,7 @@ export interface Team {
   wave: number;
   session: SessionKind;
   bot?: boolean; // seeded sample team
+  icon?: string; // its piece on the Games Master's map (an emoji); missing: one is picked for it
 }
 
 export interface Player {

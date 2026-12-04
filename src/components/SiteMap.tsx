@@ -13,6 +13,7 @@ export interface MapDot {
   color: string;
   label: string;
   flagged?: boolean;
+  icon?: string; // a playing piece (emoji) drawn in the team's colour
 }
 
 export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, height = 240, compactStops = false }: { plan?: string; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; height?: number | string; compactStops?: boolean }) {
@@ -47,11 +48,17 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, heig
       })}
       {dots.map((d, i) => {
         const nearby = dots.slice(0, i).filter((other) => other.x === d.x && other.y === d.y).length;
-        const x = d.x + 3.2 + (nearby % 3) * 1.6;
-        const y = d.y - 2 + Math.floor(nearby / 3) * 1.6;
+        const gap = d.icon ? 4.6 : 1.6;
+        const x = d.x + (d.icon ? 4.4 : 3.2) + (nearby % 3) * gap;
+        const y = d.y - 2 + Math.floor(nearby / 3) * gap;
         return <g key={d.key}>
           <title>{d.label}{d.flagged ? ' · needs attention' : ''}</title>
-          <circle cx={x} cy={y} r="1.5" fill={d.color} />
+          {d.icon ? (
+            <>
+              <circle cx={x} cy={y} r="2.2" fill="#fff" stroke={d.flagged ? 'var(--error, #B3261E)' : d.color} strokeWidth={d.flagged ? 0.7 : 0.5} />
+              <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="2.6">{d.icon}</text>
+            </>
+          ) : <circle cx={x} cy={y} r="1.5" fill={d.color} />}
         </g>;
       })}
     </svg>

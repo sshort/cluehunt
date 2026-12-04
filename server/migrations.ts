@@ -206,6 +206,11 @@ create table past_runs (
 );
 `,
   },
+  {
+    // The piece a team shows as on the Games Master's map (an emoji); null: picked automatically.
+    id: '009_team_icon',
+    sql: `alter table teams add column icon text;`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

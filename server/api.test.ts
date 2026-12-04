@@ -743,6 +743,19 @@ describe('organiser devices sync', () => {
     expect((await call('GET', '/organiser/games/sedgeford-demo/sync', { cookie: owner })).json.events.length).toBe(demo.events.length);
   });
 
+  it('keeps a team’s map piece; a Games Master may change it', async () => {
+    const gm = await login('gm@example.com');
+    const team = { id: 't_piece', name: 'Pieces', code: 'PIECE-TEAM-0001', wave: 1, session: 'live' };
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [team] } })).status).toBe(200);
+    const plain = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json.teams.find((t: { id: string }) => t.id === 't_piece');
+    expect(plain).not.toHaveProperty('icon');
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: gm, body: { teams: [{ ...team, icon: '🦖' }] } })).status).toBe(200);
+    expect((await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json.teams.find((t: { id: string }) => t.id === 't_piece').icon).toBe('🦖');
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: gm, body: { teams: [{ ...team, icon: 'not an emoji' }] } })).status).toBe(400);
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: gm, body: { teams: [team] } })).status).toBe(200); // back to picked for it
+    expect((await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json.teams.find((t: { id: string }) => t.id === 't_piece')).not.toHaveProperty('icon');
+  });
+
   it('keeps a run’s results when the next run starts; a Games Master may do it once the hunt has ended', async () => {
     await call('POST', '/play/sedgeford/join', { body: { name: 'Run One Guest', mode: 'solo', starterKey: 'LOVE' } });
     const gm = await login('gm@example.com');
