@@ -109,7 +109,7 @@ describe('example hunts', () => {
     expect(names).toEqual(expect.arrayContaining(['north-pole-banquet', 'sedgeford', 'christmas-table']));
     const np = r.json.examples.find((e: { name: string }) => e.name === 'north-pole-banquet');
     expect(np).toMatchObject({ title: 'The North Pole Banquet Mystery', stops: 8 });
-    expect(np.puzzles).toEqual(['Cracker Snap', 'Fairy Light Untangler', 'Sleigh Route', 'Carol Chimes', 'Wrapping Paper Fold']);
+    expect(np.puzzles).toEqual(['Cracker Snap', 'Cryptex', 'Fairy Light Untangler', 'Sleigh Route', 'Carol Chimes', 'Wrapping Paper Fold']);
     const file = await call('GET', '/organiser/examples/north-pole-banquet', { cookie });
     expect([file.status, file.json.format, file.json.hunt.starterKey]).toEqual([200, 'cluehunt.hunt', 'NOEL']);
     expect((await call('GET', '/organiser/examples/..%2Fpackage', { cookie })).status).toBe(404);
