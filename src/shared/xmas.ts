@@ -1,7 +1,7 @@
 // The Christmas link mini-games: Cracker Snap, Fairy Light Untangler, Sleigh
 // Route, Carol Chimes and Wrapping Paper Fold. Like the other puzzles, each is
-// generated from the stop code (the same for every team and for the server) and
-// checked by replaying the player's proof, never by trusting "solved".
+// generated from the stop code and optional layout number. The server recreates
+// the same board and checks the player's proof rather than trusting "solved".
 import { rng, shuffled } from './random';
 import type { Challenge, ChimesMelody, CrackerSpeed } from './types';
 
@@ -12,7 +12,7 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 
 /**
  * A tension needle swings across a bar; PULL! while it is in the gold band.
- * Each pull has its own swing time and band, and the band narrows pull by pull.
+ * Each pull has its own swing time and band, and the band narrows slightly.
  * The needle starts at the left end (0) when each pull begins.
  */
 export interface CrackerPull {
@@ -21,8 +21,8 @@ export interface CrackerPull {
   width: number; // 0–1
 }
 
-const CRACKER_PERIOD: Record<CrackerSpeed, number> = { slow: 2000, medium: 1450, fast: 1000 };
-const CRACKER_BAND: Record<CrackerSpeed, number> = { slow: 0.26, medium: 0.22, fast: 0.2 };
+const CRACKER_PERIOD: Record<CrackerSpeed, number> = { slow: 2000, medium: 1600, fast: 1100 };
+const CRACKER_BAND: Record<CrackerSpeed, number> = { slow: 0.32, medium: 0.3, fast: 0.27 };
 export const CRACKER_SPEEDS: { value: CrackerSpeed; label: string }[] = [
   { value: 'slow', label: 'Slow' },
   { value: 'medium', label: 'Medium' },
@@ -42,7 +42,7 @@ export function crackerPlan(c: Challenge, key: string): CrackerPull[] {
   const speed = crackerSpeed(c);
   const r = rng(`cr:${key}:${n}:${speed}`);
   return Array.from({ length: n }, (_, i) => {
-    const width = CRACKER_BAND[speed] * 0.85 ** i;
+    const width = CRACKER_BAND[speed] * 0.95 ** i;
     const margin = 0.1;
     return {
       periodMs: Math.round(CRACKER_PERIOD[speed] * (0.9 + 0.2 * r())),
@@ -67,6 +67,17 @@ export function crackerSolution(plan: CrackerPull[]): number[] {
 }
 
 /* ---------------- Fairy Light Untangler ---------------- */
+
+export const MAX_LAYOUT_VARIANT = 999;
+
+/** Layout zero preserves the original stop-code puzzle and existing proofs. */
+export function layoutKey(key: string, variant: number): string {
+  return variant === 0 ? key : `${key}:layout:${variant}`;
+}
+
+export function validLayoutVariant(variant: unknown): variant is number {
+  return Number.isInteger(variant) && (variant as number) >= 0 && (variant as number) <= MAX_LAYOUT_VARIANT;
+}
 
 /**
  * Bulbs joined by wires, drawn on a 0–100 square. The wires are a light string

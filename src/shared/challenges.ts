@@ -15,7 +15,7 @@ export const CHALLENGE_KINDS: { kind: ChallengeKind; name: string; blurb: string
   { kind: 'cipher', name: 'Cipher wheel', blurb: 'Turn a letter wheel to decode a secret word, then type it' },
   { kind: 'dial', name: 'Safe dial', blurb: 'Turn a safe dial and set each number of the combination' },
   // Christmas set
-  { kind: 'cracker', name: 'Cracker Snap', blurb: 'Pull the cracker while the swinging needle is in the gold band, several times in a row' },
+  { kind: 'cracker', name: 'Cracker Snap', blurb: 'Pull the cracker while the swinging needle is in the gold band, one pull at a time' },
   { kind: 'lights', name: 'Fairy Light Untangler', blurb: 'Drag the bulbs until none of the wires cross' },
   { kind: 'sleigh', name: 'Sleigh Route', blurb: 'Fly the sleigh over every roof once, ending on the chimney' },
   { kind: 'chimes', name: 'Carol Chimes', blurb: 'Listen to the handbells play a carol, then ring it back' },
@@ -46,7 +46,7 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
     case 'dial':
       return { kind, title: 'Safe dial', prompt: 'Turn the dial slowly. When it clicks, set that number. Find every number to open the safe.', tumblers: 3, clicks: true };
     case 'cracker':
-      return { kind, title: 'Cracker Snap', prompt: 'Tap PULL! while the needle is in the gold band. Make every pull in a row; a miss starts again.', pulls: 3, speed: 'medium' };
+      return { kind, title: 'Cracker Snap', prompt: 'Tap PULL! while the needle is in the gold band. A miss retries the current pull.', pulls: 3, speed: 'medium' };
     case 'lights':
       return { kind, title: 'Untangle the lights', prompt: 'Drag the bulbs until no wires cross. Crossed wires flicker; clear ones glow.', bulbs: 8, palette: 'multicolour' };
     case 'sleigh':
@@ -313,8 +313,8 @@ export type Proof =
   | { kind: 'cipher'; text: string }
   | { kind: 'dial'; final: number[] }
   | { kind: 'cracker'; taps: number[] } // ms into each pull when PULL! was tapped
-  | { kind: 'lights'; points: [number, number][] } // where each bulb ended up (0–100)
-  | { kind: 'sleigh'; path: number[] } // the cells flown over, gate first
+  | { kind: 'lights'; points: [number, number][]; variant?: number } // bulb positions and layout number
+  | { kind: 'sleigh'; path: number[]; variant?: number } // cells flown over and layout number
   | { kind: 'chimes'; notes: number[] } // the bells rung, in order
   | { kind: 'wrapping'; order: number[] }; // the flaps folded, first to last
 
@@ -360,9 +360,9 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       return Array.isArray(proof.taps) && proof.taps.length === plan.length && plan.every((p, i) => X.crackerHit(p, proof.taps[i]));
     }
     case 'lights':
-      return X.lightsValid(X.lightsPuzzle(c, key), proof.points);
+      return X.validLayoutVariant(proof.variant ?? 0) && X.lightsValid(X.lightsPuzzle(c, X.layoutKey(key, proof.variant ?? 0)), proof.points);
     case 'sleigh':
-      return X.sleighProblem(X.sleighBoard(c, key), proof.path) === '';
+      return X.validLayoutVariant(proof.variant ?? 0) && X.sleighProblem(X.sleighBoard(c, X.layoutKey(key, proof.variant ?? 0)), proof.path) === '';
     case 'chimes': {
       const tune = X.chimesTune(c, key);
       return Array.isArray(proof.notes) && proof.notes.length === tune.length && proof.notes.every((v, i) => v === tune[i]);

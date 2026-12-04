@@ -512,7 +512,7 @@ Camera QR scanning, NFC writing and GPS need a secure context. `localhost` works
 - **Team waves** are 1–4.
 - **Photo stops** allow up to 12 decoys.
 - **QR codes** use three colours; the centre monogram is a fixed **S**.
-- **Link puzzles** are generated from the stop code. You can configure their settings and seed, but not hand-author a custom puzzle layout.
+- **Link puzzles** are generated from the stop code. You can configure their settings and seed, but not hand-author a custom puzzle layout. Players can request a new generated layout in Fairy Light Untangler and Sleigh Route.
 - **The cryptex** is always the last stop, and its combination uses digits in stop order.
 - **Live staff** and **Hidden caches** use the stop code as the trigger. Put staff passwords and cache instructions in the clue, instruction or hints.
 - Challenge ranges: hold 1–15 seconds; 3–8 switches; jigsaw 2–5 tiles a side; sequence 2–8 rounds; marble 4–7 squares a side and five speeds; cipher shift 1–25 and word up to 24 letters; safe dial 2–5 numbers from 0–39.
