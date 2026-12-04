@@ -903,6 +903,10 @@ answer), but the clue showed the riddle up front, and the only way in was the Sc
 found, the answer box appears, and the stop's first-step instruction is no longer shown. In
 the North Pole hunt, the sommelier's riddle moved from the clue into the answer question.
 
+Follow-up: a player who typed the riddle's answer (BOTTLE) into the password box was just told
+"That isn't it". The box now recognises the stop's answer and says to hold on to it: the
+password comes first, then the answer box opens.
+
 ### Starting the game by QR (2026-12-04)
 
 Reported: the in-game QR reader "cannot start the game". The join page's **Scan your starter
