@@ -177,22 +177,11 @@ function canStep(from: number, to: number, dir: MarbleDir, n: number): boolean {
   }
 }
 
-/**
- * Roll from `from` until the next cell is blocked. Returns the cells entered
- * (not the starting cell), so a blocked move returns [].
- */
-export function marbleSlide(board: MarbleBoard, from: number, dir: MarbleDir): number[] {
+/** One steerable cell of movement; a wall or board edge returns null. */
+export function marbleStep(board: MarbleBoard, from: number, dir: MarbleDir): number | null {
   const step = DIR_STEP[dir](board.n);
-  const path: number[] = [];
-  let pos = from;
-  while (true) {
-    const next = pos + step;
-    if (!canStep(pos, next, dir, board.n) || !board.open[next]) break;
-    pos = next;
-    path.push(pos);
-    if (pos === board.goal) break;
-  }
-  return path;
+  const next = from + step;
+  return canStep(from, next, dir, board.n) && board.open[next] ? next : null;
 }
 
 /** Shortest route to the goal, or null if this board is unsolvable. */
@@ -203,9 +192,8 @@ export function marbleSolution(board: MarbleBoard): MarbleDir[] | null {
     const { pos, moves } = queue[head];
     if (pos === board.goal) return moves;
     for (const dir of MARBLE_DIRS) {
-      const path = marbleSlide(board, pos, dir);
-      if (!path.length) continue;
-      const next = path[path.length - 1];
+      const next = marbleStep(board, pos, dir);
+      if (next === null) continue;
       if (seen.has(next)) continue;
       seen.add(next);
       const nextMoves = [...moves, dir];
@@ -217,9 +205,9 @@ export function marbleSolution(board: MarbleBoard): MarbleDir[] | null {
 }
 
 /**
- * Generate a board from the stop code. Random boards must need at least four
- * moves, so "right then down" is not usually the answer. If none passes we use a
- * guaranteed three-move route; the same code and size always give the same board.
+ * Generate a board from the stop code. Require several turns so steering is
+ * part of the puzzle. If none passes we use a guaranteed winding route; the
+ * same code and size always give the same board.
  */
 export function marbleBoard(c: Challenge, key: string): MarbleBoard {
   const n = marbleSize(c);
@@ -233,14 +221,15 @@ export function marbleBoard(c: Challenge, key: string): MarbleBoard {
     for (let i = 1; i < n * n - 1; i++) open[i] = r() < 0.58;
     const board = { n, open, start, goal };
     const route = marbleSolution(board);
-    if (route && route.length >= 4) return board;
+    if (route && route.reduce((turns, dir, i) => turns + (i > 0 && dir !== route[i - 1] ? 1 : 0), 0) >= 3) return board;
   }
-  // Fallback: right one cell, down column 1, then right along the bottom row.
+  // Fallback: right, down, right, down, right through a narrow winding track.
   const open = Array<boolean>(n * n).fill(false);
   open[start] = true;
-  if (n > 1) open[1] = true;
-  for (let y = 0; y < n; y++) open[y * n + 1] = true;
-  for (let x = 1; x < n; x++) open[(n - 1) * n + x] = true;
+  open[1] = true;
+  open[n + 1] = true;
+  for (let y = 1; y < n; y++) open[y * n + 2] = true;
+  for (let x = 2; x < n; x++) open[(n - 1) * n + x] = true;
   open[goal] = true;
   return { n, open, start, goal };
 }
@@ -354,9 +343,9 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       let pos = board.start;
       for (const move of proof.moves) {
         if (!MARBLE_DIRS.includes(move) || pos === board.goal) return false;
-        const path = marbleSlide(board, pos, move);
-        if (!path.length) return false;
-        pos = path[path.length - 1];
+        const next = marbleStep(board, pos, move);
+        if (next === null) return false;
+        pos = next;
       }
       return pos === board.goal;
     }

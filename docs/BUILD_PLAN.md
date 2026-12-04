@@ -927,10 +927,10 @@ unavailable.
 #19–#21, but not yet reviewed as a whole. Cover:
 - Play on real phones (iPhone and Android): tilt granted, denied, no sensor, and arrows or
   keyboard only. The board must be the same and solvable on every path.
-- Feel: roll speed settings, tilt thresholds and the return-to-level latch, and whether the
+- Feel: roll speed settings, continuous tilt steering at junctions, and whether the
   **Lock rotation** / fullscreen flow is clear or gets in the way.
 - Difficulty: board sizes 4–7, how often the guaranteed fallback route is used, and whether
-  four moves is the right minimum.
+  three turns is the right minimum.
 - Builder: the stop editor and Mini-games settings, and the solution text for the host.
 - Code: `src/play/Challenge.tsx` `Marble` (animation, sensor and fullscreen cleanup) and the
   `marble*` helpers in `src/shared/challenges.ts`.
@@ -941,14 +941,13 @@ Record findings and fixes here; drop "needs review" once it passes.
 | **Marble run** | Uses phone tilt where available, with arrow-button and keyboard fallbacks; prints as a table prop | `size` (grid side, 4–7), `allowTilt?: boolean`, `rollSpeed?: number` (1–5) | `{ kind: 'marble', moves: MarbleDir[] }`; engine replays the moves, not the raw sensor stream |
 
 - A small square grid (default 5 × 5, four to seven a side) with a start cell, a goal cell and
-  fixed walls. The marble **slides** in the chosen direction until a wall stops it or it reaches
-  the goal; then the player picks another direction. There are no rotatable ramps and no
-  **Drop** step — a move is the whole slide, so the puzzle is turn-based and touch-friendly.
+  fixed walls. The marble rolls one cell at a time. Keeping the phone tilted continues the roll;
+  changing tilt steers it at the next cell. Arrows and keyboard move one cell per press.
+  There are no rotatable ramps or **Drop** step.
 - **Motion is optional, never required.** Ask for motion permission behind an explicit
   **Enable tilt** button (needed on iOS). If the sensor is missing, permission is denied, or
   no events arrive, fall back to the on-screen arrow buttons and the keyboard and keep the
-  same board. A tilt gesture latches one move and must return near level before moving again,
-  so a held phone does not run away. Arrow buttons always work; keyboard arrows work from
+  same board. Returning the phone near level stops the roll. Arrow buttons always work; keyboard arrows work from
   anywhere on the page but never steal keys from a form field.
 - **Stop the screen flipping mid-game.** **Lock rotation** asks for fullscreen where the
   browser requires it, then locks portrait. The installed player app already declares
@@ -960,14 +959,14 @@ Record findings and fixes here; drop "needs review" once it passes.
   sets the milliseconds per cell. Slower speeds make the movement easier to follow on a
   small screen; the animation stays purely visual and the proof is unchanged.
 - The same stop code and size always generate the same solvable board. Boards must have a
-  route of at least four moves; if random generation cannot find one, a guaranteed fallback
+  route with at least three turns; if random generation cannot find one, a guaranteed fallback
   route is used instead. The Builder shows the solution; the player only sees the board, a
-  move counter and **Reset**.
+  step counter and **Reset**.
 - The proof is the list of directions the marble took, e.g.
   `{ kind: 'marble', moves: ['right', 'down', 'left', 'down', 'right'] }`. The engine replays
-  those slides on the generated board, so a crafted proof cannot skip the puzzle and a flaky
+  those single-cell steps on the generated board, so a crafted proof cannot skip the puzzle and a flaky
   sensor cannot fail a correct route.
-- Provide a clear **Reset** button and a "Blocked — try another way" note for a move that
+- Provide a clear **Reset** button and a "Blocked — steer another way" note for a move that
   cannot start.
 - Printable version: a board with cut-out walls and a marble marker, plus a host card with the
   start/goal and the solution. Reuse the print pack rather than a separate file.
@@ -1105,7 +1104,7 @@ remaining ideas below stay backlog until those are live and tested on real phone
 | Safe / Cryptex dial | Yes | Reuses the finale idea; touch and drag only |
 | Audio Morse / Rhythm knock | Yes | One button; no camera or sensor permission |
 | Shake / Rub to Reveal (scratch) | Yes, scratch part | Touch only; shake part needs motion permission |
-| Marble run (tilt, touch fallback) | **Built** | Sliding-grid puzzle; tilt where available, arrows and keyboard always work |
+| Marble run (tilt, touch fallback) | **Built** | Steerable grid puzzle; tilt where available, arrows and keyboard always work |
 | Compass Bearing Lock | Later | Device orientation needs permission and real-device testing |
 | Spirit Level / Steady Hand | Later | Accelerometer drift and accessibility need work |
 | Light / Dark Trigger | Later | Camera brightness varies by phone; needs a fallback |
@@ -1116,7 +1115,7 @@ Compass Bearing Lock: Using DeviceOrientationEvent, the screen acts as a needle 
 
 Spirit Level / Steady Hand: Using the accelerometer, players tilt their phone to guide a digital marble through a maze or keep a bubble centred inside a ring while walking or standing still. (This is the tilt version; the touch-only Marble run in Phase 9 is the first-wave puzzle.)
 
-Marble Run: A small sliding grid with a start, a goal and walls. Choose a direction — tilt the phone (with permission), tap the on-screen arrows, or use the arrow keys — and the marble slides until a wall stops it or it reaches the goal, then choose another direction. Generated from the stop code and checked by replaying the direction list, so it also prints as a cut-out table puzzle. Motion is an enhancement, never a requirement.
+Marble Run: A small grid with a start, a goal and walls. Keep the phone tilted to roll, and tilt another way to steer at a junction; on-screen or keyboard arrows move one cell at a time. Generated from the stop code and checked by replaying the direction list, so it also prints as a cut-out table puzzle. Motion is an enhancement, never a requirement.
 
 Shake / Rub to Reveal: Players physically shake the phone to "charge" a dead battery, or rub their finger across the touchscreen like a scratchcard to clear away virtual dirt, frost, or tarnish covering a clue.
 
