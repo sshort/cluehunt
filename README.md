@@ -36,7 +36,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/build/:slug`, `/build/:slug/:section` | Writing the hunt (`Builder`): Stops, Features, Mini-games, Phases, Hints & scoring, Teams (codes to print), Messages (the Games Master's ready-made messages), Venue map (site plan and pins), Settings, Games. Owners and editors only |
 | `/build/:slug/playtest`, `/build/:slug/walk` | Tabletop playtest (`Playtest`); GPS route walk to set stop locations (`RouteWalk`) |
 | `/gm` | Games Master: **Your games** on the hunt server (sign in), **Run** or, for the setup role, **Set up** |
-| `/gm/:slug` | **Console**: live teams, joins and players' messages (**From the phones**, with Reply), waves, pause, end and reveal, per-team messages and announcements (`GamesMaster`) |
+| `/gm/:slug` | **Console**: switch the main view between **Leaderboard** and **Venue map**; the other stays in the side panel as a compact summary. Also shows joins and players' messages (**From the phones**, with Reply), waves, pause, end and reveal, per-team messages and announcements (`GamesMaster`). The main view choice is remembered on this device. |
 | `/gm/:slug/setup`, `/gm/:slug/setup/walk` | **Setup**: what goes where, placement status, GPS confirmation, kit list, printable placement and tag sheets (`SetupPlan`); the phone walkthrough per route (`SetupWalk`) |
 | `/gm/:slug/rehearsal` | **Rehearsal**: tech rehearsal checklist on a phone (`Rehearsal`) |
 | `/gm/:slug/test` | **Test mode** and dry-run report (`DryRun`). Testers join with a test team's code (`TEST-A-…`) and play apart from live play |
