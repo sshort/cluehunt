@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { fx } from '../shared/feedback';
+import { CryptexDevice } from '../components/CryptexDevice';
 import { Link } from 'react-router-dom';
-import { IconDown, IconUp } from '../components/Icons';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
 import { clock, finale, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
@@ -33,16 +33,20 @@ function FinaleBody() {
   const now = useNow(5000);
   const phase = E.phaseBlock(hunt, st.stop, clock(me.team) === null ? null : now);
 
+  const [shake, setShake] = useState(0);
   const spin = (i: number, d: number) => {
     fx.tick();
-    setWheels((w) => w.map((v, k) => (k === i ? (v + d + 10) % 10 : v)));
+    setWheels((w) => w.map((v, k) => (k === i ? (((v + d) % 10) + 10) % 10 : v)));
     setResult(null);
   };
 
   const tryIt = () => {
     const r = finale(me, wheels.join(''));
     if (r.ok) fx.grandFanfare();
-    else fx.fail();
+    else {
+      fx.fail();
+      setShake((n) => n + 1);
+    }
     setResult({ ok: r.ok, text: r.ok ? '' : r.reason ?? 'Not quite.' });
   };
 
@@ -54,15 +58,16 @@ function FinaleBody() {
         <div style={{ fontSize: 14, color: '#C9D0CB', lineHeight: 1.45 }}>Set the wheels to your {digitStops.length} digits, in stop order.</div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${digitStops.length},minmax(0,1fr))`, gap: 10, background: '#2A362F', borderRadius: 18, padding: 14 }}>
-        {wheels.map((v, i) => (
-          <div key={i} className="col" style={{ alignItems: 'center', gap: 6 }}>
-            <button aria-label={`Increase digit ${i + 1}`} onClick={() => spin(i, 1)} disabled={open} style={{ width: 44, height: 36, border: 0, borderRadius: 8, background: 'rgba(255,255,255,.08)', color: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconUp size={18} /></button>
-            <div aria-live="polite" aria-label={`Wheel ${i + 1}: ${v}`} style={{ width: '100%', maxWidth: 64, height: 78, borderRadius: 12, background: 'linear-gradient(#E9D9B4,#C9A867)', color: '#3A2A08', font: '600 40px var(--display)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{v}</div>
-            <button aria-label={`Decrease digit ${i + 1}`} onClick={() => spin(i, -1)} disabled={open} style={{ width: 44, height: 36, border: 0, borderRadius: 8, background: 'rgba(255,255,255,.08)', color: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><IconDown size={18} /></button>
-          </div>
-        ))}
-      </div>
+      <CryptexDevice
+        symbols="0123456789"
+        values={wheels}
+        ringLabel="Digit ring"
+        open={open}
+        shake={shake}
+        onTurn={spin}
+        reveal={<><b className="display" style={{ fontStyle: 'normal', fontSize: 19 }}>It’s open!</b><br />{hunt.prize}</>}
+      />
+      {!open && <span style={{ fontSize: 13, color: '#C9D0CB', textAlign: 'center', marginTop: -6 }}>Drag a ring up or down, or tap the number above or below the line.</span>}
 
       <section className="col" style={{ gap: 0 }}>
         <h2 style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 600, color: '#C9D0CB' }}>Your digits</h2>
@@ -77,12 +82,6 @@ function FinaleBody() {
         })}
       </section>
 
-      {open && (
-        <div style={{ background: 'var(--brass-fill)', color: '#3A2A08', borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4 }} role="status">
-          <b className="display" style={{ fontSize: 20 }}>It’s open!</b>
-          <span style={{ fontSize: 14, lineHeight: 1.4 }}>{hunt.prize}</span>
-        </div>
-      )}
       {atFinale && !open && phase && <PhaseClosed block={phase} now={now} compact />}
       {!atFinale && !open && <div style={{ fontSize: 14, color: '#F4C7B8' }}>Finish the other stops first. You’re on stop {st.index + 1}.</div>}
       {result && !result.ok && <div style={{ fontSize: 14, color: '#F4C7B8' }} role="alert">{result.text}</div>}
