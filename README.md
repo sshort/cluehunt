@@ -27,7 +27,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/g/:slug/play/ranks` | Leaderboard (`Ranks`) |
 | `/g/:slug/play/finale` | Cryptex (`Finale`) |
 | `/g/:slug/t/:code` | What an NFC tag / printed QR opens: the stop's challenge, if it has one |
-| `/g/:slug/play/challenge` | Current stop's challenge after scanning in the app (`Challenge`) |
+| `/g/:slug/play/challenge` | Current stop's mini-game, opened from the clue or after scanning (`Challenge`) |
 | `/play/join` | "Which hunt?": a game link (typed or scanned) or a team code / starter key sends the guest to that game's join page |
 | `/play`, `/play/:screen` | The game this phone last joined, else "Which hunt?" |
 | `/t/:code` | Links printed before game URLs: redirects to the game with that code (the last joined, the only one on this phone, else the server's lookup) |
@@ -36,7 +36,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/build/:slug`, `/build/:slug/:section` | Writing the hunt (`Builder`): Stops, Features, Mini-games, Phases, Hints & scoring, Teams (codes to print), Messages (the Games Master's ready-made messages), Venue map (site plan and pins), Settings, Games. Owners and editors only |
 | `/build/:slug/playtest`, `/build/:slug/walk` | Tabletop playtest (`Playtest`); GPS route walk to set stop locations (`RouteWalk`) |
 | `/gm` | Games Master: **Your games** on the hunt server (sign in), **Run** or, for the setup role, **Set up** |
-| `/gm/:slug` | **Console**: switch the main view between **Leaderboard** and **Venue map**; the other stays in the side panel as a compact summary. **Start auto-switch** cycles between them every 15, 30 or 60 seconds; **Pause auto-switch** stops it. Manual switching resets the timer. The view, auto-switch setting and interval are remembered on this device. Team colours match between the map dots and both leaderboard layouts; teams needing attention are labelled in the leaderboard. Also shows joins and players' messages (**From the phones**, with Reply), waves, pause, end and reveal, per-team messages and announcements (`GamesMaster`). |
+| `/gm/:slug` | **Console**: switch the main view between **Leaderboard** and **Venue map**; the other stays in the side panel as a compact summary. **Start auto-switch** cycles between them every 15, 30 or 60 seconds; **Pause auto-switch** stops it. Manual switching resets the timer. The view, auto-switch setting and interval are remembered on this device. Team colours match between the map dots and both leaderboard layouts; teams needing attention are labelled in the leaderboard. Each leaderboard row has **Players** (remove a player who joined twice); solo teams that share a player's name are marked **Possible duplicate**. Also shows joins and players' messages (**From the phones**, with Reply), waves, pause, end and reveal, per-team messages and announcements (`GamesMaster`). |
 | `/gm/:slug/setup`, `/gm/:slug/setup/walk` | **Setup**: what goes where, placement status, GPS confirmation, kit list, printable placement and tag sheets (`SetupPlan`); the phone walkthrough per route (`SetupWalk`) |
 | `/gm/:slug/rehearsal` | **Rehearsal**: tech rehearsal checklist on a phone (`Rehearsal`) |
 | `/gm/:slug/test` | **Test mode** and dry-run report (`DryRun`). Testers join with a test team's code (`TEST-A-…`) and play apart from live play |
@@ -113,7 +113,7 @@ Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): a
 | `GET /api/tags/:code` | Old `/t/<CODE>` link → `{slug}` when exactly one published game has that code |
 | `GET /api/play/:slug` | Before joining: a preview without stops or codes. With a player bearer token: the published hunt, leaderboard data and that team's private events |
 | `GET /api/play/:slug/events?after=<cursor>` | With a player bearer token: new team and leaderboard events, plus teams, players and the published version |
-| `POST /api/play/:slug/join {name, mode, teamCode?, starterKey?}` | Join a team by its code, or solo on a new team → player, team and a player token. `mode: 'rejoin'` carries on with an existing team from a new phone or browser: the team code (or a solo player's `SOLO-…` code) is the proof, so no starter key; a solo player gets their own player back and the old phone's token stops working |
+| `POST /api/play/:slug/join {name, mode, teamCode?, starterKey?, newPlayer?}` | Join a team by its code, or solo on a new team → player, team and a player token. `mode: 'rejoin'` carries on with an existing team from a new phone or browser: the team code (or a solo player's `SOLO-…` code) is the proof, so no starter key; a solo player gets their own player back and the old phone's token stops working. A solo join with a name already playing solo gets 409 (“are you the same person? carry on with your SOLO code”) unless `newPlayer: true` |
 | `POST /api/play/:slug/events {events}` | The phone's own player events (`Authorization: Bearer <token>`); progress evidence is checked by the server and stored once per event id |
 | `POST /api/play/:slug/leave` | Revoke this phone's player token |
 | `POST /api/auth/login`, `/logout`, `GET /api/auth/me` | Organiser sign-in (HttpOnly session cookie) |
@@ -129,6 +129,7 @@ Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): a
 | `PUT …/:slug/stops/:stopId/gps` | One stop's location (setup and route walks; owner, editor, crew) |
 | `PUT …/:slug/teams`, `POST …/:slug/events`, `POST …/:slug/clear-test` | Teams; Games Master and dry-run events; clear test data (owner, editor, gm) |
 | `POST …/:slug/players/:playerId/revoke` | Revoke a player's phone token (owner, editor, gm); the player can rejoin with their team code |
+| `POST …/:slug/players/:playerId/remove` | Take a player out, e.g. a duplicate join (owner, editor, gm): their phone goes back to the join screen; a solo team left empty goes too, with its events; a real team keeps its progress |
 | `GET /api/organiser/examples`, `GET …/examples/:name` | The example hunts in `hunts/` (title, stops, puzzles), and one example's hunt file, for **New game → An example hunt** (signed-in organisers) |
 | `POST /api/organiser/import {slug, game}` | Move a device's game (draft, versions, teams, events, setup) to the server |
 
@@ -142,7 +143,7 @@ src/shared/engine.ts   Pure game logic: derive team state from events; validate 
                        answers, hints, finale; scoring; leaderboard; dry-run report
 src/shared/challenges.ts  Link challenges: hold button, switch puzzle, jigsaw, sequence game,
                        marble run, cipher wheel, safe dial, rhythm knock, scratch card,
-                       compass lock, steady hand, shake to charge;
+                       compass lock, steady hand, shake to charge, cryptex;
                        generated from the stop code,
                        verified by replaying the player's moves
 src/shared/xmas.ts     The Christmas set: Cracker Snap, Fairy Light Untangler, Sleigh Route,

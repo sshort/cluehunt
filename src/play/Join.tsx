@@ -29,6 +29,7 @@ export function Join() {
   const [switching, setSwitching] = useState(false); // already playing here, but joining as someone else
   const [teamCode, setTeamCode] = useState(() => (params.get('team') ?? '').toUpperCase());
   const [error, setError] = useState('');
+  const [sameName, setSameName] = useState(''); // the name someone already plays solo under
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
@@ -53,12 +54,14 @@ export function Join() {
     }
   };
 
-  const begin = async () => {
+  const begin = async (newPlayer = false) => {
     setError('');
+    setSameName('');
     if (!keyOk) return setError(keyFull ? 'That starter key isn’t right. Check your Map Tour answers.' : 'Enter the 4-letter starter key from the Map Tour, or scan your Starter QR.');
     setBusy(true);
-    const r = await joinHunt({ name, mode, teamCode, starterKey: key.join('') });
+    const r = await joinHunt({ name, mode, teamCode, starterKey: key.join(''), newPlayer });
     setBusy(false);
+    if (!r.ok && r.sameName) return setSameName(name.trim());
     if (!r.ok) return setError(r.error);
     const pending = sessionStorage.getItem(pendingTagKey(L.slug));
     sessionStorage.removeItem(pendingTagKey(L.slug));
@@ -184,8 +187,16 @@ export function Join() {
           {mode === 'rejoin' ? 'New here? Join the hunt instead' : 'Played on another phone or browser? Carry on with your code'}
         </button>
         {error && <div className="err" role="alert">{error}</div>}
+        {sameName && (
+          <section className="card r16" role="alert">
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Are you the {sameName} already playing?</h2>
+            <span className="small muted" style={{ lineHeight: 1.45 }}>Someone called {sameName} is already playing solo, maybe you on another phone, or in Safari rather than the home-screen app. Carry on with the SOLO code shown under your clue there, and your progress comes with you.</span>
+            <button className="btn" disabled={busy} onClick={() => { setSameName(''); setTeamCode(''); setMode('rejoin'); }}>Yes, carry on with my code</button>
+            <button className="btn outline" disabled={busy} onClick={() => void begin(true)}>No, I’m a different {sameName}</button>
+          </section>
+        )}
         <span className="small muted" style={{ marginTop: 'auto', lineHeight: 1.45, textAlign: 'center' }}>Join while you have signal or the venue Wi-Fi. The hunt is then saved on this phone, so tags and puzzles still open in spots with no signal. Use this same browser for the whole hunt.</span>
-        <button className="btn big" disabled={busy} onClick={begin}>{busy ? 'Joining…' : mode === 'rejoin' ? 'Carry on' : 'Begin the hunt'}</button>
+        <button className="btn big" disabled={busy} onClick={() => void begin()}>{busy ? 'Joining…' : mode === 'rejoin' ? 'Carry on' : 'Begin the hunt'}</button>
         {offerInstall ? (
           <div className="col" style={{ alignItems: 'center', gap: 6 }}>
             <InstallButton className="ghost" label="Install the hunt app" />

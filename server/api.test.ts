@@ -570,6 +570,40 @@ describe('play', () => {
     expect((await call('POST', `/organiser/games/sedgeford/players/${joined.player.id}/revoke`, { cookie: owner })).status).toBe(200);
     expect((await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${joined.token}` } })).status).toBe(403);
   });
+
+  it('asks before a second solo player with the same name, and carries on with the SOLO code', async () => {
+    const first = (await call('POST', '/play/sedgeford/join', { body: { name: 'Twin Steve', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const again = await call('POST', '/play/sedgeford/join', { body: { name: ' twin steve ', mode: 'solo', starterKey: 'LOVE' } });
+    expect(again.status).toBe(409);
+    expect(again.json.error).toMatch(/already playing/);
+    // A wrong starter key is refused first, so names can't be probed without it.
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'Twin Steve', mode: 'solo', starterKey: 'NOPE' } })).status).toBe(400);
+    const back = (await call('POST', '/play/sedgeford/join', { body: { name: 'Twin Steve', mode: 'rejoin', teamCode: first.team.code } })).json;
+    expect([back.player.id, back.team.id]).toEqual([first.player.id, first.team.id]);
+    const other = await call('POST', '/play/sedgeford/join', { body: { name: 'Twin Steve', mode: 'solo', starterKey: 'LOVE', newPlayer: true } });
+    expect(other.status).toBe(201);
+    expect(other.json.team.id).not.toBe(first.team.id);
+  });
+
+  it('lets a Games Master remove a duplicate player and their empty solo team', async () => {
+    const owner = await login('owner@example.com');
+    const dup = (await call('POST', '/play/sedgeford/join', { body: { name: 'Duplicate', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const headers = { authorization: `Bearer ${dup.token}` };
+    await call('POST', '/play/sedgeford/events', { headers, body: { events: [{ id: 'e_dup_hint', t: Date.now(), kind: 'hint', session: 'live', teamId: dup.team.id, playerId: dup.player.id, stopId: sample.draft.stops[0].id }] } });
+    const r = await call('POST', `/organiser/games/sedgeford/players/${dup.player.id}/remove`, { cookie: owner });
+    expect(r.json).toEqual({ ok: true, teamRemoved: true });
+    expect((await call('GET', '/play/sedgeford', { headers })).status).toBe(403);
+    const sync = (await call('GET', '/organiser/games/sedgeford/sync?after=0', { cookie: owner })).json;
+    expect(sync.teams.some((t: { id: string }) => t.id === dup.team.id)).toBe(false);
+    expect(sync.players.some((p: { id: string }) => p.id === dup.player.id)).toBe(false);
+    expect(sync.events.some((e: { teamId?: string }) => e.teamId === dup.team.id)).toBe(false);
+    expect((await call('POST', `/organiser/games/sedgeford/players/${dup.player.id}/remove`, { cookie: owner })).status).toBe(404);
+    // A real team keeps its progress when one of its players goes.
+    const team = { id: 't_keepers', name: 'Keepers', code: 'KEEPERS-TEAM-01', wave: 1, session: 'live' };
+    expect((await call('PUT', '/organiser/games/sedgeford/teams', { cookie: owner, body: { teams: [team] } })).status).toBe(200);
+    const mate = (await call('POST', '/play/sedgeford/join', { body: { name: 'Mate', mode: 'team', teamCode: team.code, starterKey: 'LOVE' } })).json;
+    expect((await call('POST', `/organiser/games/sedgeford/players/${mate.player.id}/remove`, { cookie: owner })).json).toEqual({ ok: true, teamRemoved: false });
+  });
 });
 
 describe('organiser devices sync', () => {

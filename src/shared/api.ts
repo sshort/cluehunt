@@ -127,7 +127,7 @@ export const orgStreamUrl = (slug: string) => `/api${org(slug)}/stream`;
 export const api = {
   snapshot: (slug: string, token?: string) => call<PlaySnapshot>('GET', `/play/${s(slug)}`, undefined, token),
   events: (slug: string, after: number, token: string) => call<PlaySync>('GET', `/play/${s(slug)}/events?after=${after}`, undefined, token),
-  join: (slug: string, body: { name: string; mode: 'solo' | 'team' | 'rejoin'; teamCode?: string; starterKey?: string }) => call<Joined>('POST', `/play/${s(slug)}/join`, body),
+  join: (slug: string, body: { name: string; mode: 'solo' | 'team' | 'rejoin'; teamCode?: string; starterKey?: string; newPlayer?: boolean }) => call<Joined>('POST', `/play/${s(slug)}/join`, body),
   send: (slug: string, token: string, events: HuntEvent[]) => call<{ stored: number; rejected?: string[] }>('POST', `/play/${s(slug)}/events`, { events }, token),
   leave: (slug: string, token: string) => call<{ ok: true }>('POST', `/play/${s(slug)}/leave`, {}, token),
   lookup: (code: string) => call<{ slug: string; teamCode?: string; starterKey?: string }>('POST', '/lookup', { code }),
@@ -165,6 +165,7 @@ export const api = {
   putTeams: (slug: string, teams: Team[]) => call<{ ok: true }>('PUT', `${org(slug)}/teams`, { teams }),
   orgEvents: (slug: string, events: HuntEvent[]) => call<{ stored: number }>('POST', `${org(slug)}/events`, { events }),
   clearTest: (slug: string) => call<{ ok: true }>('POST', `${org(slug)}/clear-test`, {}),
+  removePlayer: (slug: string, playerId: string) => call<{ ok: true; teamRemoved: boolean }>('POST', `${org(slug)}/players/${encodeURIComponent(playerId)}/remove`, {}),
   resetLive: (slug: string) => call<{ ok: true; teams: number }>('POST', `${org(slug)}/reset-live`, {}),
   importGame: (slug: string, game: DB, demo = false) => call<{ id: string; slug: string; title: string }>('POST', '/organiser/import', { slug, game, demo }, undefined, 60_000),
   copyAsDemo: (slug: string, newSlug: string) => call<{ slug: string; title: string }>('POST', `${org(slug)}/copy-as-demo`, { slug: newSlug }),

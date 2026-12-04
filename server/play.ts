@@ -141,6 +141,17 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
     team = await joinableTeam(q, g.id, normalizeCode(String(input.teamCode ?? '')));
     if (!team) throw new ApiError(400, 'We don’t recognise that team code. It’s on your table card.');
   } else {
+    // The same name already playing solo is most likely this person again, from a
+    // phone or browser that forgot them (Safari vs the home-screen app, a private
+    // tab). Ask first; they carry on with their SOLO code, or say they're someone else.
+    if (input.newPlayer !== true) {
+      const same = (await q.query<{ id: string }>(
+        `select p.id from players p join teams t on t.game_id = p.game_id and t.id = p.team_id
+         where p.game_id = $1 and t.session = 'live' and t.code like 'SOLO-%' and lower(trim(p.name)) = lower($2) limit 1`,
+        [g.id, name],
+      )).rows.length;
+      if (same) throw new ApiError(409, `Someone called ${name} is already playing. If that’s you on another phone or browser, carry on with your SOLO code from your clue screen.`);
+    }
     const wave = (await q.query<{ n: number | null }>(
       `select max((data->>'n')::int) as n from events where game_id = $1 and session = 'live' and kind = 'wave'`,
       [g.id],
@@ -188,6 +199,27 @@ async function rejoin(q: Queryable, gameId: string, name: string, rawCode: strin
   const player: Player = { id: `p_${randomUUID()}`, name, teamId: team.id };
   await q.query('insert into players (game_id, id, team_id, name, token_hash) values ($1, $2, $3, $4, $5)', [gameId, player.id, team.id, name, hashToken(token)]);
   return { player, team, token, event: await addJoinEvent(q, gameId, team, player.id), rejoined: true };
+}
+
+/**
+ * Games Master: take a player out of the game (a duplicate join, say). Their
+ * phone is signed out. A solo team with nobody left goes too, with its events;
+ * a real team keeps its progress.
+ */
+export async function removePlayer(q: Queryable, gameId: string, playerId: string) {
+  const p = (await q.query<{ team_id: string; code: string }>(
+    'select p.team_id, t.code from players p join teams t on t.game_id = p.game_id and t.id = p.team_id where p.game_id = $1 and p.id = $2',
+    [gameId, playerId],
+  )).rows[0];
+  if (!p) throw new ApiError(404, 'No such player.');
+  await q.query('delete from players where game_id = $1 and id = $2', [gameId, playerId]);
+  const left = (await q.query('select 1 from players where game_id = $1 and team_id = $2 limit 1', [gameId, p.team_id])).rows.length;
+  const teamRemoved = !left && normalizeCode(p.code).startsWith('SOLO');
+  if (teamRemoved) {
+    await q.query('delete from events where game_id = $1 and team_id = $2', [gameId, p.team_id]);
+    await q.query('delete from teams where game_id = $1 and id = $2', [gameId, p.team_id]);
+  }
+  return { ok: true, teamRemoved };
 }
 
 /** How far back a phone's clock may date an event recorded without signal. */
