@@ -18,6 +18,7 @@ import * as E from '../shared/engine';
 import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
 import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { DEFAULT_QUICK_MESSAGES, insertStop } from '../shared/games';
+import { huntKml, huntPoints, mapsPointUrl, mapsRouteUrls } from '../shared/gmaps';
 import { QuickAdd } from './QuickAdd';
 import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -479,7 +480,7 @@ function GpsFields({ stop }: { stop: Stop }) {
       </div>
       {bad && <div className="err">Enter a latitude (−90 to 90) and longitude (−180 to 180) in decimal degrees.</div>}
       <span className="small muted" style={{ lineHeight: 1.45 }}>
-        {g ? <>{E.GPS_SOURCE[g.by]}{g.acc !== undefined ? ` · ±${Math.round(g.acc)} m` : ''}{g.at ? ` · ${new Date(g.at).toLocaleString()}` : ''}. </> : 'Not set. '}
+        {g ? <>{E.GPS_SOURCE[g.by]}{g.acc !== undefined ? ` · ±${Math.round(g.acc)} m` : ''}{g.at ? ` · ${new Date(g.at).toLocaleString()}` : ''}. <a href={mapsPointUrl(g)} target="_blank" rel="noreferrer">View in Google Maps</a>. </> : 'Not set. '}
         Walk the route with a phone to set locations at each hiding spot. On the day, the setup walkthrough confirms them, or asks crew to set any that are missing.
       </span>
     </div>
@@ -816,9 +817,40 @@ function MapSection() {
           <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold checkpoints still need one` : ''}</span>
           <Link to={O.build('walk')} className="primary-sm">Walk the route</Link>
         </div>
+        <GoogleMapsPanel hunt={hunt} />
         <span className="small muted">Click the plan to move the selected checkpoint’s pin. Players only ever see found checkpoints and their current zone; the Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
       </section>
     </Section>
+  );
+}
+
+/** The checkpoints' GPS locations in Google Maps: a walking route, and a KML file for Google My Maps. */
+function GoogleMapsPanel({ hunt }: { hunt: Hunt }) {
+  const pts = huntPoints(hunt);
+  const routes = mapsRouteUrls(pts);
+  const file = `${(hunt.title || 'hunt').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'hunt'}-checkpoints.kml`;
+  return (
+    <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 14 }}>
+      <h3 style={{ fontSize: 15, fontWeight: 600 }}>Google Maps</h3>
+      {pts.length < 2 ? (
+        <span className="small muted">Set GPS locations on at least two checkpoints (Walk the route, or Quick add on a phone) to see the route in Google Maps.</span>
+      ) : (
+        <>
+          <div className="row wrap" style={{ gap: 8 }}>
+            {routes.map((u, i) => (
+              <a key={u} href={u} target="_blank" rel="noreferrer" className="ghost" style={{ fontSize: 14 }}>{routes.length > 1 ? `Route part ${i + 1} of ${routes.length}` : 'Open the walking route'}</a>
+            ))}
+            <button className="ghost" style={{ fontSize: 14 }} onClick={() => downloadText(file, huntKml(hunt), 'application/vnd.google-earth.kml+xml')}>Download KML</button>
+          </div>
+          <span className="small muted" style={{ lineHeight: 1.45 }}>
+            {pts.length} of {hunt.stops.length} checkpoints located; the route visits them in hunt order{pts.length < hunt.stops.length ? ', skipping any without GPS' : ''}.
+            {routes.length > 1 ? ' Google’s links take 11 stops at most, so the route comes in parts: each starts where the last ended.' : ''}
+            {' '}To keep it as a map, open <a href="https://www.google.com/maps/d/" target="_blank" rel="noreferrer">Google My Maps</a>, create a map, choose <b>Import</b> and pick the KML file: you get numbered pins and the route line. Google Earth opens the file too.
+            {' '}It shows where every checkpoint is hidden, so keep it among organisers.
+          </span>
+        </>
+      )}
+    </div>
   );
 }
 
