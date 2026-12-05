@@ -73,6 +73,7 @@ export function RouteWalk() {
           <h1 className="display" style={{ fontSize: 22 }}>{stop.name}</h1>
           <span className="muted" style={{ fontSize: 14 }}>{stop.location}</span>
           <p style={{ fontSize: 14, lineHeight: 1.45 }}><b style={{ fontWeight: 600 }}>Hiding spot:</b> {stop.findMe}</p>
+          {stop.spotPhoto && <img src={stop.spotPhoto} alt={`The spot for ${stop.name}`} style={{ width: '100%', maxHeight: 260, objectFit: 'cover', borderRadius: 12 }} />}
           <div className="note" style={{ flexDirection: 'column', gap: 2 }}>
             {g ? (
               <>

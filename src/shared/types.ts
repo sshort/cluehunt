@@ -129,6 +129,7 @@ export interface Stop {
   challenge?: Challenge; // must be solved on the link before the stop proceeds
   photo?: PhotoStop; // Photo stops: the photo to find (and decoys)
   findMe: string; // exact hiding spot
+  spotPhoto?: string; // organisers' photo of the spot (Builder and setup only; never sent to players)
   backupSpot: string;
   estMin: number;
   hotCold: HotColdConfig;

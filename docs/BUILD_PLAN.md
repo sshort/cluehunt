@@ -893,6 +893,21 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Quick add checkpoints on a phone (2026-12-05)
+
+Building a hunt while walking the venue on a phone. Builder → **Quick add**
+(`/build/<slug>/quick`; also linked under the checkpoint list):
+- One big **+ Add checkpoint** button. Each tap adds the next checkpoint before the finale,
+  named "Checkpoint N" (skipping a name already used), with a free manual code (`CP-01`, …),
+  in the zone of the one before. Helpers `insertStop`, `nextStopName`, `freeStopCode` in
+  `src/shared/games.ts`; the Checkpoints list's **+ Add checkpoint** uses `insertStop` too.
+- The newly added checkpoint opens with optional fields: **Name**, **Description of the spot**
+  (the "find me" text), and **Photo of the spot**. Tap any checkpoint in the list to edit it.
+- **The photo is for organisers only** (`Stop.spotPhoto`). It's shown in Quick add, the
+  Place tab and the route walk, and travels in hunt files, but `sealHunt` drops it, so players'
+  phones never receive it. Photos are shrunk to 1280 px and uploaded like other pictures.
+- The Builder header's buttons now wrap on a phone instead of running off the screen.
+
 ### New run still "ended", a weak QR reader, and the starter key (2026-12-04)
 
 Three reports from a real run-through.
