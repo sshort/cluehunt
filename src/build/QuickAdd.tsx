@@ -1,12 +1,15 @@
 // Quick add: build a hunt's checkpoints on a phone while walking the venue. One tap
 // adds the next checkpoint with a ready-made name; naming it, describing the spot and
-// taking a photo are all optional. The photo is for organisers only: players' phones
-// never receive it (sealHunt drops it).
+// taking a photo are all optional. The phone's GPS position is saved with each new
+// checkpoint when it has one (indoors it often doesn't; that's fine). The photo is for
+// organisers only: players' phones never receive it (sealHunt drops it).
 import { useState } from 'react';
+import * as E from '../shared/engine';
+import { sampleGps } from '../shared/hotcold';
 import { Link } from 'react-router-dom';
 import { PictureField } from './PictureField';
 import { insertStop, nextStopName } from '../shared/games';
-import { saveDraft, useCloudStatus, useDB } from '../shared/store';
+import { getDB, saveDraft, setStopGps, useCloudStatus, useDB } from '../shared/store';
 import type { Hunt, Stop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
@@ -19,8 +22,11 @@ export function QuickAdd() {
   const cloud = useCloudStatus();
   const canEdit = !cloud.cloud || cloud.role === 'owner' || cloud.role === 'editor';
   const [openId, setOpenId] = useState<string | null>(null);
+  const [gpsNote, setGpsNote] = useState<Record<string, string>>({});
+  // Edits read the latest draft, not this render's: a photo upload or GPS reading
+  // finishes later, and mustn't undo what was typed meanwhile.
   const set = (fn: (h: Hunt) => void) => {
-    const next = structuredClone(hunt);
+    const next = structuredClone(getDB().draft);
     fn(next);
     saveDraft(next);
   };
@@ -28,6 +34,20 @@ export function QuickAdd() {
     let id = '';
     set((h) => { id = insertStop(h, { name: nextStopName(h), findMe: '' }); });
     setOpenId(id);
+    void readGps(id);
+  };
+  /** Save where the phone is now as the checkpoint's location, if the phone knows. */
+  const readGps = async (id: string) => {
+    const note = (text: string) => setGpsNote((n) => ({ ...n, [id]: text }));
+    note('Reading GPS…');
+    try {
+      const f = await sampleGps(3000);
+      if (!getDB().draft.stops.some((s) => s.id === id)) return;
+      setStopGps(id, { lat: +f.lat.toFixed(6), lng: +f.lng.toFixed(6), acc: f.acc, at: Date.now(), by: 'walk' });
+      note(`GPS saved (±${Math.round(f.acc)} m)`);
+    } catch (e) {
+      note(`No GPS saved: ${e instanceof Error ? e.message : 'no reading'}`);
+    }
   };
   const editStop = (id: string, fn: (s: Stop) => void) => set((h) => { const s = h.stops.find((x) => x.id === id); if (s) fn(s); });
   // Every checkpoint but the finale, newest first.
@@ -58,6 +78,12 @@ export function QuickAdd() {
             <span className="small muted">Description of the spot (optional)</span>
             <textarea className="fld" rows={3} value={PLACEHOLDER.test(open.s.findMe) ? '' : open.s.findMe} placeholder="e.g. Behind the clock on the library mantelpiece" onChange={(e) => editStop(open.s.id, (s) => { s.findMe = e.target.value; })} />
           </label>
+          <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+            <span className="small grow" role="status">
+              {gpsNote[open.s.id] ?? (E.plannedGps(open.s) ? `GPS: ${E.GPS_SOURCE[E.plannedGps(open.s)!.by]}${E.plannedGps(open.s)!.acc !== undefined ? ` (±${Math.round(E.plannedGps(open.s)!.acc!)} m)` : ''}` : 'No GPS location')}
+            </span>
+            <button className="mini" disabled={gpsNote[open.s.id] === 'Reading GPS…'} onClick={() => void readGps(open.s.id)}>{E.plannedGps(open.s) ? 'Set GPS again here' : 'Set GPS here'}</button>
+          </div>
           <PictureField label="Photo of the spot (optional · organisers only)" value={open.s.spotPhoto} allowUrl={false} maxSide={1280} onChange={(url) => editStop(open.s.id, (s) => { if (url) s.spotPhoto = url; else delete s.spotPhoto; })} />
         </section>
       )}
@@ -69,7 +95,7 @@ export function QuickAdd() {
             <button key={s.id} className={`listbtn ${s.id === openId ? 'sel' : ''}`} onClick={() => setOpenId(s.id)}>
               <span className="dot">{n}</span>
               <span className="grow col" style={{ gap: 2, minWidth: 0 }}>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>{s.name}</span>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>{s.name}{E.plannedGps(s) && <span className="small muted" style={{ fontWeight: 400 }}> · 📍</span>}</span>
                 {s.findMe && !PLACEHOLDER.test(s.findMe) && <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.findMe}</span>}
               </span>
               {s.spotPhoto && <img src={s.spotPhoto} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, flex: 'none' }} />}
