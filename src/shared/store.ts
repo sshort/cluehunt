@@ -1302,6 +1302,24 @@ export async function changeServerSlug(id: string, slug: string): Promise<string
   return null;
 }
 
+/**
+ * Delete a server game for everyone (owner only), then this device's copy of it.
+ * Null when done, or why it couldn't.
+ */
+export async function deleteServerGame(slug: string): Promise<string | null> {
+  try {
+    await api.deleteGame(slug);
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Couldn’t delete the game.';
+  }
+  for (const g of index.games.filter((x) => x.slug === slug && (x.cloud || x.server))) {
+    // A device always keeps one game open: give it a fresh draft before removing the last.
+    if (index.games.length <= 1) addGame(blankDB('New hunt'), uniqueSlug('new-hunt', index.games.map((x) => x.slug)), false, { sample: true });
+    deleteGame(g.id);
+  }
+  return null;
+}
+
 /** Stop syncing a server game here and remove this device's copy (the server keeps it). */
 export function forgetServerGame(id: string): boolean {
   return deleteGame(id);

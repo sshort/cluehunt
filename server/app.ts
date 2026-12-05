@@ -386,6 +386,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return c.json({ slug });
   });
 
+  app.delete('/organiser/games/:slug', async (c) => {
+    const b = (c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json') ? await body(c) : {};
+    await db.tx(async (q) => G.deleteGame(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), text(b.confirm, 64)));
+    return c.json({ ok: true });
+  });
+
   app.put('/organiser/games/:slug/members', async (c) => {
     const b = await body(c);
     const role = text(b.role) as A.Role;

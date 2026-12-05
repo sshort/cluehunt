@@ -13,6 +13,7 @@ One TypeScript web app (React + Vite) implements the routes from the handoff's t
 | Player: any game (asks for the game link or a team code) | https://hunt.shortcentral.com/play/join |
 | Builder (opens your current game; each game has its own `/build/<slug>` link) | https://hunt.shortcentral.com/build |
 | Quick add checkpoints on a phone while walking the venue (Builder → **Quick add**) | `https://hunt.shortcentral.com/build/<slug>/quick` |
+| Delete a game you own (for good; type its link to confirm, **Export** first to keep a copy) | Builder → Games → **Delete** |
 | Games Master (`/gm/<slug>` per game) | https://hunt.shortcentral.com/gm |
 
 The apps share one website. Open the relevant URL in a browser; the Player, Builder and Games Master pages also offer installation where supported. See [Install as apps](#install-as-apps) for device details.

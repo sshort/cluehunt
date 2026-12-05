@@ -164,6 +164,16 @@ export async function publish(q: Queryable, game: GameRow, organiserId: string) 
   return { version: r.version, publishedAt: isoOrNull(r.published_at) };
 }
 
+/**
+ * Delete a game for good: its drafts, versions, teams, players, events, past runs,
+ * members and pictures all go with it (every table cascades from games). `confirm`
+ * must be the game's link, so a stray request can't delete the wrong game.
+ */
+export async function deleteGame(q: Queryable, game: GameRow, confirm: string) {
+  if (confirm !== game.slug) throw new ApiError(400, `Type the game’s link (${game.slug}) to delete it.`);
+  await q.query('delete from games where id = $1', [game.id]);
+}
+
 export async function changeSlug(q: Queryable, game: GameRow, slug: string) {
   const published = (await q.query('select 1 from hunt_versions where game_id = $1 limit 1', [game.id])).rows.length > 0;
   if (published) throw new ApiError(409, 'This game is published, so its link stays as it is.');

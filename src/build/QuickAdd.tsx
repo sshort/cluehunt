@@ -49,6 +49,12 @@ export function QuickAdd() {
       note(`No GPS saved: ${e instanceof Error ? e.message : 'no reading'}`);
     }
   };
+  const remove = (id: string) => {
+    const s = getDB().draft.stops.find((x) => x.id === id);
+    if (!s || !confirm(`Delete “${s.name}”? Its name, description, photo and GPS go with it.`)) return;
+    set((h) => { h.stops = h.stops.filter((x) => x.id !== id); });
+    setOpenId(null);
+  };
   const editStop = (id: string, fn: (s: Stop) => void) => set((h) => { const s = h.stops.find((x) => x.id === id); if (s) fn(s); });
   // Every checkpoint but the finale, newest first.
   const stops = hunt.stops.slice(0, -1).map((s, i) => ({ s, n: i + 1 })).reverse();
@@ -85,6 +91,7 @@ export function QuickAdd() {
             <button className="mini" disabled={gpsNote[open.s.id] === 'Reading GPS…'} onClick={() => void readGps(open.s.id)}>{E.plannedGps(open.s) ? 'Set GPS again here' : 'Set GPS here'}</button>
           </div>
           <PictureField label="Photo of the spot (optional · organisers only)" value={open.s.spotPhoto} allowUrl={false} maxSide={1280} onChange={(url) => editStop(open.s.id, (s) => { if (url) s.spotPhoto = url; else delete s.spotPhoto; })} />
+          <button className="mini" style={{ alignSelf: 'flex-start', color: 'var(--error)' }} onClick={() => remove(open.s.id)}>Delete this checkpoint</button>
         </section>
       )}
 

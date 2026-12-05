@@ -12,7 +12,7 @@ import { doorKey, joinUrl, Qr } from '../components/Qr';
 import { buildPath, cleanSlugInput, gmPath, joinPath } from '../shared/slug';
 import { api, ApiFailure, type ExampleHunt, type Organiser, type ServerGame } from '../shared/api';
 import { RemoteSignInTv } from '../auth/RemoteSignIn';
-import { changeServerSlug, deleteGame, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
+import { changeServerSlug, deleteGame, deleteServerGame, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
 import type { ChallengeKind, Features } from '../shared/types';
 
@@ -287,6 +287,7 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<ServerGame | null>(null);
   const signedIn = !!who && who !== 'offline';
   useEffect(() => {
     if (!signedIn) return setMine(null);
@@ -364,7 +365,10 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
                             {app === 'gm' ? (
                               <button className="primary-sm" onClick={() => nav(gmPath(g.slug, g.role === 'crew' ? 'setup' : ''))}>{g.role === 'crew' ? 'Set up' : 'Run'}</button>
                             ) : (
-                              <button className="primary-sm" onClick={() => nav(buildPath(g.slug))}>Edit</button>
+                              <>
+                                <button className="primary-sm" onClick={() => nav(buildPath(g.slug))}>Edit</button>
+                                {g.role === 'owner' && <button className="mini" style={{ color: 'var(--error)' }} onClick={() => setDeleting(g)}>Delete</button>}
+                              </>
                             )}
                           </div>
                         </td>
@@ -397,6 +401,7 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
         )}
       </div>
       {creating && <NewGameDialog onClose={() => setCreating(false)} />}
+      {deleting && <DeleteGameDialog game={deleting} onClose={(done) => { setDeleting(null); if (done) api.myGames().then((r) => setMine(r.games), () => {}); }} />}
     </div>
   );
 }
@@ -453,5 +458,45 @@ export function GameLinkCard() {
         </div>
       </div>
     </section>
+  );
+}
+
+/** Delete a server game for good, after typing its link: every run, team, player and picture goes. */
+function DeleteGameDialog({ game, onClose }: { game: ServerGame; onClose: (deleted: boolean) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const done = useRef(false);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const go = async () => {
+    setBusy(true);
+    setError('');
+    const err = await deleteServerGame(game.slug);
+    setBusy(false);
+    if (err) return setError(err);
+    done.current = true;
+    ref.current?.close();
+  };
+  return (
+    <dialog ref={ref} aria-label={`Delete ${game.title}`} onClose={() => onClose(done.current)} style={{ maxWidth: 440, border: 0, borderRadius: 16, padding: 20 }}>
+      <form className="col" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); if (typed.trim() === game.slug) void go(); }}>
+        <h2 className="display" style={{ fontSize: 20 }}>Delete “{game.title}”?</h2>
+        <span className="small" style={{ lineHeight: 1.45 }}>
+          This deletes the game from the hunt server for everyone: its checkpoints and published versions, teams, players, past runs and results, and pictures. It can’t be undone.
+          {game.version ? ' Players’ join links stop working.' : ''} To keep a copy, <b>Export</b> it from the Builder first.
+        </span>
+        <label className="lbl"><span>Type <b style={{ fontFamily: 'ui-monospace, monospace' }}>{game.slug}</b> to confirm</span>
+          <input className="fld" autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        </label>
+        {error && <span className="err small" role="alert">{error}</span>}
+        <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="ghost" onClick={() => ref.current?.close()}>Cancel</button>
+          <button type="submit" className="primary-sm" style={{ background: 'var(--error)' }} disabled={typed.trim() !== game.slug || busy}>{busy ? 'Deleting…' : 'Delete for good'}</button>
+        </div>
+      </form>
+    </dialog>
   );
 }
