@@ -913,6 +913,9 @@ in, set on site; never site-plan estimates). `src/shared/gmaps.ts`, with tests.
     file; the KML is the equivalent. Import it into Google My Maps (create a map → Import) to keep
     it as a shareable map. Google Earth and most map apps open it too.
 - **View in Google Maps** links for one checkpoint: the Place tab, the route walk and Quick add.
+- **In the Games Master console** too (`src/components/GoogleMapsPanel.tsx`, compact form): under the
+  console's Venue map (map view), under the small sidebar map (teams view), and as a card on the Setup
+  page. All three use the published hunt.
 - Uses Google's public Maps URLs: no API key, nothing sent to Google until someone opens a link.
   The KML and route show every hiding spot, so the panel says to keep them among organisers.
 
