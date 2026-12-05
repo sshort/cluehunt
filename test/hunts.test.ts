@@ -47,7 +47,7 @@ describe.each(files)('hunts/%s', (file) => {
       }
       if (stop.answer && stop.type !== 'Lockbox') {
         ({ ss, st } = state());
-        const a = E.submitAnswer(hunt, st, ss, stop.answer.value.split('|')[0], 'p1', null);
+        const a = E.submitAnswer(hunt, st, ss, stop.answer.value.split(/[,|]/)[0].trim(), 'p1', null);
         expect(a.kind, `${stop.name} answer`).toBe('solved');
         push(a.events);
       }
