@@ -30,6 +30,32 @@ export function newStop(fields: Partial<Stop> & Pick<Stop, 'code'>): Stop {
   };
 }
 
+/** A manual code no checkpoint in the hunt uses yet: CP-01, CP-02, … */
+export function freeStopCode(hunt: Hunt, prefix = 'CP'): string {
+  const used = new Set(hunt.stops.map((s) => s.code.toUpperCase()));
+  for (let n = 1; ; n++) {
+    const code = `${prefix}-${String(n).padStart(2, '0')}`;
+    if (!used.has(code)) return code;
+  }
+}
+
+/** "Checkpoint N" for the next checkpoint, skipping a name already taken. */
+export function nextStopName(hunt: Hunt): string {
+  const names = new Set(hunt.stops.map((s) => s.name.trim().toLowerCase()));
+  for (let n = Math.max(1, hunt.stops.length); ; n++) if (!names.has(`checkpoint ${n}`)) return `Checkpoint ${n}`;
+}
+
+/**
+ * Add a checkpoint before the finale (the last checkpoint stays last), in the same
+ * zone as the one before it. Returns its id.
+ */
+export function insertStop(hunt: Hunt, fields: Partial<Stop> = {}): string {
+  const n = hunt.stops.length;
+  const s = newStop({ code: freeStopCode(hunt), zone: hunt.stops[n - 2]?.zone ?? '', ...fields });
+  hunt.stops.splice(Math.max(0, n - 1), 0, s);
+  return s.id;
+}
+
 /** A minimal hunt: one stop and the finale (a cryptex, or an ordinary last stop). */
 export function blankHunt(title: string, features: Features = ALL_ON): Hunt {
   const type = features.qr ? 'QR' : features.nfc ? 'NFC' : features.staff ? 'Live staff' : 'Hidden cache';

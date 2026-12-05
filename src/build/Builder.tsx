@@ -17,7 +17,8 @@ import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
 import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
-import { DEFAULT_QUICK_MESSAGES } from '../shared/games';
+import { DEFAULT_QUICK_MESSAGES, insertStop } from '../shared/games';
+import { QuickAdd } from './QuickAdd';
 import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
@@ -66,7 +67,7 @@ export function BuildHeader() {
           {flash && <b className="ok"> · {flash}</b>}
           {cloud.cloud && <span title={cloud.lastSync ? `Last synced ${new Date(cloud.lastSync).toLocaleTimeString()}` : undefined}> · {cloud.waiting ? 'saving to the server…' : 'on the server'}</span>}
         </span>
-        <div className="row" style={{ marginLeft: 'auto' }}>
+        <div className="row wrap" style={{ marginLeft: 'auto', gap: 8 }}>
           {canEdit && <button className="ghost" onClick={files.pick} title="Load a hunt file into the draft">Import</button>}
           <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson()} title="Download the whole game (hunt, pictures, setup plan, kit list and teams) as a hunt file">{files.exporting ? 'Exporting…' : 'Export'}</button>
           <Link to={O.build('playtest')} className="ghost">Playtest</Link>
@@ -76,6 +77,7 @@ export function BuildHeader() {
       </div>
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
         <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Checkpoints</NavLink>
+        <NavLink to={O.build('quick')}>Quick add</NavLink>
         <NavLink to={O.build('features')}>Features</NavLink>
         <NavLink to={O.build('minigames')}>Mini-games</NavLink>
         {f.phases && <NavLink to={O.build('phases')}>Phases</NavLink>}
@@ -100,6 +102,7 @@ export function Builder({ section: forced }: { section?: string } = {}) {
     <div className="desk">
       <BuildHeader />
       {section === 'stops' && <StopsSection />}
+      {section === 'quick' && <QuickAdd />}
       {section === 'phases' && <PhasesSection />}
       {section === 'scoring' && <ScoringSection />}
       {section === 'teams' && <TeamsSection />}
@@ -135,15 +138,8 @@ function StopsSection() {
   const out = stop.type === 'Lockbox' ? 'the prize' : stop.digit !== undefined ? `Digit #${digitNo}` : 'the next clue';
 
   const addStop = () => {
-    const id = uid('stop');
-    set((h) => {
-      const n = h.stops.length;
-      h.stops.splice(n - 1, 0, {
-        id, name: '[New checkpoint]', location: '[Location]', zone: h.stops[n - 2]?.zone ?? '', type: 'QR', clue: '[CLUE TEXT for this checkpoint]', code: `NEW-${String(n).padStart(2, '0')}`,
-        hints: ['[HINT 1]', '[HINT 2]', '[HINT 3]'], findMe: '[Short description of the exact spot]', backupSpot: '', estMin: 6,
-        hotCold: { enabled: false, unlockMin: 4, radiusM: 30 }, map: { x: 50, y: 35 }, notes: [],
-      });
-    });
+    let id = '';
+    set((h) => { id = insertStop(h); });
     pick(id);
   };
   const move = (d: number) => set((h) => {
@@ -180,6 +176,7 @@ function StopsSection() {
             </button>
           </div>
         ))}
+        <Link to={O.build('quick')} className="small" style={{ textAlign: 'center', marginTop: 6 }}>On a phone? Quick add checkpoints</Link>
         <button onClick={addStop} style={{ marginTop: 8, height: 40, borderRadius: 10, border: '1px dashed #BDB6A6', background: 'transparent', color: 'var(--body)', fontWeight: 600 }}>+ Add checkpoint</button>
       </section>
 
@@ -494,6 +491,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
   return (
     <>
       <Field label="“Find me” description"><input className="fld sm" value={stop.findMe} onChange={(e) => edit((s) => { s.findMe = e.target.value; })} /></Field>
+      <PictureField label="Photo of the spot (organisers only: players never see it)" value={stop.spotPhoto} allowUrl={false} maxSide={1280} onChange={(url) => edit((s) => { if (url) s.spotPhoto = url; else delete s.spotPhoto; })} />
       <Field label="Backup spot"><input className="fld sm" value={stop.backupSpot} placeholder="If this spot is unavailable" onChange={(e) => edit((s) => { s.backupSpot = e.target.value; })} /></Field>
       <div className="row wrap"><Field label={stop.type === 'Live staff' ? 'Manual code (the staff password)' : 'Manual code'} flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
       <div className="col" style={{ gap: 8 }}>

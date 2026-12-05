@@ -139,6 +139,7 @@ export function unsealDigit(stop: Stop, salt: string, input: string | undefined)
 export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
   const stops = hunt.stops.map((s): Stop => {
     const out: Stop = { ...s };
+    delete out.spotPhoto; // organisers' reference photo: players never need it
     let forms: string[] = [];
     if (s.answer) {
       forms = answerForms(s.answer);

@@ -339,6 +339,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       ...(s.challenge ? { challenge: cleanChallenge(s.challenge, warn, where) } : {}),
       ...(type === 'Photo' && s.photo ? { photo: cleanPhoto(s.photo, warn, where) } : {}),
       findMe: str(s.findMe),
+      ...(cleanPicture(s.spotPhoto) ? { spotPhoto: cleanPicture(s.spotPhoto) } : {}),
       backupSpot: str(s.backupSpot),
       estMin: num(s.estMin, 5),
       hotCold: {
