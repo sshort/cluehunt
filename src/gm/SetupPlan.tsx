@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { doorKey, downloadText, joinUrl, Qr, qrSvg, tagUrl } from '../components/Qr';
 import { challengeName } from '../shared/challenges';
 import * as E from '../shared/engine';
@@ -195,6 +196,10 @@ export function SetupPlan() {
                 ))}
               </div>
               <span className="small muted">{db.kit.filter((k) => k.packed).length} of {db.kit.length} packed</span>
+            </section>
+            <section className="card" aria-label="Google Maps">
+              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Google Maps</h2>
+              <GoogleMapsPanel hunt={hunt} compact label={false} />
             </section>
             <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Setup routes</h2>
