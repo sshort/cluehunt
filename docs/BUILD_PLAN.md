@@ -893,6 +893,14 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Example hunt: The Hartley Wintney Village Trail (2026-12-05)
+
+`hunts/hartley-wintney.hunt.json`: 8 outdoor checkpoints and a cryptex finale around Hartley Wintney.
+- **Places and GPS** come from geotagged Wikimedia Commons photos (Commons geosearch round 51.304, −0.904).
+- **Spot photos** (organisers only, `spotPhoto`): nine Commons photos, all CC BY-SA 2.0/3.0, shrunk to 1024 px and carried in the file's `media` map. They become the game's uploads on import. Each checkpoint's notes credit the photographer, licence and source page, as the licence requires.
+- **Answers** are things visible in those photos: the turret's colour, "TELEPHONE" on the boxes, the curved steps, the willow, the penny-farthing and the duck houses. Confirm them on a walk.
+- **Checked:** generated with the app's own helpers and checked by `parseHuntFile` (no warnings). On a local server: imported, the Google Maps route ran in order, and a solo player completed every answer and opened the cryptex with 1962.
+
 ### Google Maps: view the route, export KML (2026-12-05)
 
 Works for every hunt, from any real GPS location a checkpoint has (route walk, Quick add, typed
