@@ -893,6 +893,21 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Google Maps: view the route, export KML (2026-12-05)
+
+Works for every hunt, from any real GPS location a checkpoint has (route walk, Quick add, typed
+in, set on site; never site-plan estimates). `src/shared/gmaps.ts`, with tests.
+- **Builder → Venue map → Google Maps:**
+  - **Open the walking route**: a Google Maps directions link through the located checkpoints in
+    hunt order. Google's links take 11 points at most, so a longer route comes in parts, each
+    starting where the last ended.
+  - **Download KML**: numbered pins plus the route line. Google has no downloadable "route"
+    file; the KML is the equivalent. Import it into Google My Maps (create a map → Import) to keep
+    it as a shareable map. Google Earth and most map apps open it too.
+- **View in Google Maps** links for one checkpoint: the Place tab, the route walk and Quick add.
+- Uses Google's public Maps URLs: no API key, nothing sent to Google until someone opens a link.
+  The KML and route show every hiding spot, so the panel says to keep them among organisers.
+
 ### Deleting checkpoints in Quick add, and deleting games (2026-12-05)
 
 - **Quick add:** the checkpoint card has **Delete this checkpoint** (after a confirm).

@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import * as E from '../shared/engine';
 import { sampleGps } from '../shared/hotcold';
+import { mapsPointUrl } from '../shared/gmaps';
 import { Link } from 'react-router-dom';
 import { PictureField } from './PictureField';
 import { insertStop, nextStopName } from '../shared/games';
@@ -87,6 +88,7 @@ export function QuickAdd() {
           <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
             <span className="small grow" role="status">
               {gpsNote[open.s.id] ?? (E.plannedGps(open.s) ? `GPS: ${E.GPS_SOURCE[E.plannedGps(open.s)!.by]}${E.plannedGps(open.s)!.acc !== undefined ? ` (±${Math.round(E.plannedGps(open.s)!.acc!)} m)` : ''}` : 'No GPS location')}
+              {E.plannedGps(open.s) && <> · <a href={mapsPointUrl(E.plannedGps(open.s)!)} target="_blank" rel="noreferrer">Google Maps</a></>}
             </span>
             <button className="mini" disabled={gpsNote[open.s.id] === 'Reading GPS…'} onClick={() => void readGps(open.s.id)}>{E.plannedGps(open.s) ? 'Set GPS again here' : 'Set GPS here'}</button>
           </div>

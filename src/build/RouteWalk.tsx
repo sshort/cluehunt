@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import * as E from '../shared/engine';
 import { haversineM, sampleGps } from '../shared/hotcold';
+import { mapsPointUrl } from '../shared/gmaps';
 import { setStopGps, useDB } from '../shared/store';
 import { Phone } from '../play/PlayShell';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -78,7 +79,7 @@ export function RouteWalk() {
             {g ? (
               <>
                 <span><b style={{ fontWeight: 600 }}>{E.GPS_SOURCE[g.by]}</b>{g.acc !== undefined ? ` · ±${Math.round(g.acc)} m` : ''}{g.at ? ` · ${E.fmtClock(g.at)}` : ''}</span>
-                <span className="small muted">{g.lat.toFixed(5)}, {g.lng.toFixed(5)}{g.by === 'estimate' ? ' · placeholder only: set it here' : ''}</span>
+                <span className="small muted">{g.lat.toFixed(5)}, {g.lng.toFixed(5)}{g.by === 'estimate' ? ' · placeholder only: set it here' : <> · <a href={mapsPointUrl(g)} target="_blank" rel="noreferrer">View in Google Maps</a></>}</span>
                 {fromPrev !== null && <span className="small muted">{fromPrev} m from {prev!.name} (about {Math.max(1, Math.round(fromPrev / 70))} min walk)</span>}
               </>
             ) : (
