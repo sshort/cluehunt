@@ -893,6 +893,20 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### ZXing QR decoder (2026-12-05)
+
+The scanner and the photo route now decode with ZXing compiled to WebAssembly (`zxing-wasm`,
+reader build), with jsQR as the fallback where the `.wasm` can't load (`src/components/qrDecode.ts`).
+- The live scanner's worker (`qrWorker.ts`) and **Take a photo of the code** both use it. The
+  native BarcodeDetector still runs on alternate frames where it supports QR.
+- The 946 kB `.wasm` (415 kB gzipped) is a hashed build asset on this site, `/assets/zxing_reader-*.wasm`,
+  served by Caddy as `application/wasm` and immutable. Nothing loads from a third-party server. The
+  service worker caches it like other `/assets/*`, and it's only fetched when a scanner opens.
+- Measured in Chromium on 18 graded test images (blur, grain, glare, tiny codes): jsQR read 6, ZXing 10.
+  Noisy photos read in about 0.19 s, down from 0.6–0.7 s. The production build scans the fake-camera
+  starter feed in 0.33 s.
+- Rollback: reverting the PR returns to jsQR only. There's no data change.
+
 ### Quick add checkpoints on a phone (2026-12-05)
 
 Building a hunt while walking the venue on a phone. Builder → **Quick add**
@@ -941,9 +955,7 @@ Three reports from a real run-through.
     whole frame shrunk to 480 px for big, close or soft ones.
   - A **zoom** button (1×/2×/3×) where the camera offers zoom.
   - Tap-to-focus where supported (Android Chrome).
-- **Not done:** the strongest decoder, ZXing compiled to WebAssembly (`zxing-wasm`), needs a new
-  dependency. Installing it was refused by this session's permission rules, so it waits for the
-  owner's go-ahead.
+- The stronger decoder, ZXing compiled to WebAssembly, followed in the next PR (see above).
 
 ### Stop → Checkpoint in the apps (2026-12-04)
 
