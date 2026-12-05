@@ -9,7 +9,7 @@ export class ApiFailure extends Error {
   }
 }
 
-async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown, token?: string, timeoutMs = 10_000): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, token?: string, timeoutMs = 10_000): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   let res: Response;
@@ -165,6 +165,7 @@ export const api = {
   sync: (slug: string, since: { after: number; version: number; savedAt?: string; stateAt?: string }) =>
     call<OrgSync>('GET', `${org(slug)}/sync?after=${since.after}&version=${since.version}&savedAt=${s(since.savedAt ?? '')}&stateAt=${s(since.stateAt ?? '')}`, undefined, undefined, 30_000),
   saveDraft: (slug: string, hunt: Hunt, baseSavedAt?: string) => call<{ savedAt: string; warnings: string[] }>('PUT', `${org(slug)}/draft`, { hunt, baseSavedAt }, undefined, 30_000),
+  deleteGame: (slug: string) => call<{ ok: true }>('DELETE', `${org(slug)}`, { confirm: slug }),
   changeSlug: (slug: string, to: string) => call<{ slug: string }>('PATCH', `${org(slug)}`, { slug: to }),
   examples: () => call<{ examples: ExampleHunt[] }>('GET', '/organiser/examples'),
   exampleFile: async (name: string): Promise<string> => {

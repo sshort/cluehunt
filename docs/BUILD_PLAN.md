@@ -893,6 +893,19 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Deleting checkpoints in Quick add, and deleting games (2026-12-05)
+
+- **Quick add:** the checkpoint card has **Delete this checkpoint** (after a confirm).
+- **Delete a game:** Builder → Games lists a **Delete** button on games you own. The dialog asks
+  you to type the game's link, then calls `DELETE /api/organiser/games/:slug` with `{ confirm: slug }`
+  (owner only; a wrong or missing confirm is a 400). Removing the `games` row cascades to drafts,
+  versions, members, teams, players, events, game state, past runs and media. The device's own
+  copy goes too; if it was the device's only game, a blank local draft takes its place.
+- Other organisers' devices still holding the game get errors on their next sync. Their copy
+  stays until they remove it.
+- **Rollback:** there's nothing to undo in the schema. A deleted game can only come back from an
+  exported hunt file (and that file has no runs or results), so **Export** first if in doubt.
+
 ### ZXing QR decoder (2026-12-05)
 
 The scanner and the photo route now decode with ZXing compiled to WebAssembly (`zxing-wasm`,
