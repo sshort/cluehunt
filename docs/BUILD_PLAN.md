@@ -907,6 +907,11 @@ Building a hunt while walking the venue on a phone. Builder → **Quick add**
   Place tab and the route walk, and travels in hunt files, but `sealHunt` drops it, so players'
   phones never receive it. Photos are shrunk to 1280 px and uploaded like other pictures.
 - The Builder header's buttons now wrap on a phone instead of running off the screen.
+- **GPS (follow-up PR):** each new checkpoint saves the phone's position as its location
+  (`gps.by: 'walk'`, 3 s smoothed sample) when the phone has one; indoors or with location
+  declined it says "No GPS saved" and carries on. **Set GPS here** in the checkpoint's card
+  takes a fresh reading; a 📍 in the list marks located checkpoints. Quick add edits read the
+  latest draft, so a photo or GPS reading that lands late never undoes what was typed meanwhile.
 
 ### New run still "ended", a weak QR reader, and the starter key (2026-12-04)
 
