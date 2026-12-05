@@ -1,9 +1,9 @@
-// QR camera: the native BarcodeDetector where it really supports QR, and jsQR
-// (iOS Safari, desktop, Androids without the detector's QR module) on every
-// other frame regardless. jsQR looks at the middle of the frame at full
-// resolution, then the whole frame, so a small or distant code still reads.
-// Always paired with a manual-code input by the caller.
-import jsQR from 'jsqr';
+// QR camera: the native BarcodeDetector where it really supports QR, and ZXing
+// (WebAssembly; jsQR if that can't load; see qrDecode.ts) on every other frame
+// regardless, for iOS Safari, desktop and Androids without the detector's QR module.
+// Each frame tries one region in turn (scanRegions), so a small, distant or close
+// code still reads. Always paired with a manual-code input by the caller.
+import { decodeQr } from './qrDecode';
 import { useEffect, useRef, useState } from 'react';
 import { IconTorch } from './Icons';
 import { cameraAllowed, openCamera, releaseCamera } from './camera';
@@ -34,12 +34,12 @@ async function nativeDetector(): Promise<BarcodeDetectorLike | null> {
 }
 
 /**
- * jsQR in a background worker, one frame at a time, so decoding (tens of ms a frame
+ * The decoder in a background worker, one frame at a time, so decoding (tens of ms a frame
  * on a phone) doesn't stall the page. Falls back to the main thread if workers fail.
  */
 type Decode = (data: Uint8ClampedArray, w: number, h: number) => Promise<string>;
 function makeDecoder(): { decode: Decode; close: () => void } {
-  const local: Decode = async (data, w, h) => jsQR(data, w, h, { inversionAttempts: 'dontInvert' })?.data ?? '';
+  const local: Decode = (data, w, h) => decodeQr(data, w, h);
   let worker: Worker | null = null;
   try {
     worker = new Worker(new URL('./qrWorker.ts', import.meta.url), { type: 'module' });
@@ -69,7 +69,7 @@ function makeDecoder(): { decode: Decode; close: () => void } {
             broken = true;
             done('');
           }
-        }, 2000);
+        }, 4000); // the first frame also loads the decoder
         waiting.set(id, (text) => {
           clearTimeout(late);
           done(text);
@@ -82,7 +82,7 @@ function makeDecoder(): { decode: Decode; close: () => void } {
 }
 
 /**
- * Where jsQR looks in a w×h frame, one region a frame in turn: the middle square
+ * Where the decoder looks in a w×h frame, one region a frame in turn: the middle square
  * (where the viewfinder is) at up to 800 px; the whole frame at up to 1280 px wide;
  * a tight middle crop at full resolution, for a small or distant code; and the
  * whole frame shrunk to 480 px, which reads a big, close or slightly blurred code
@@ -128,7 +128,7 @@ export async function decodePhoto(file: Blob): Promise<string> {
       ctx.filter = filter; // ignored where unsupported: that pass is then just a repeat
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
       ctx.filter = 'none';
-      const found = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' })?.data;
+      const found = await decodeQr(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, true);
       if (found) return found;
     }
   } finally {
