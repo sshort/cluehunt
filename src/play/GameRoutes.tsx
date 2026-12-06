@@ -8,7 +8,7 @@ import { InstallButton } from '../components/InstallButton';
 import { Scanner } from '../components/Scanner';
 import { BUILD_SECTIONS, buildPath, GM_PAGES, gmPath, joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
 import { api, ApiFailure } from '../shared/api';
-import { followDeviceGame, playCopy, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, pruneMissingPlayCopies, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
+import { followDeviceGame, playCopy, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, pruneMissingPlayCopies, startSync, useGames, useContinuable, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
 import { Phone } from './PlayShell';
 import { CloudStatusPill } from '../components/CloudStatus';
 
@@ -252,7 +252,7 @@ function GameNotFound({ slug, offline }: { slug: string; offline: boolean }) {
 /** "Which hunt?": a game link (typed or scanned) or a team code / starter key. */
 export function PickGame({ note }: { note?: ReactNode }) {
   const nav = useNavigate();
-  const last = useLastPlayed();
+  const last = useContinuable();
   const { games } = useGames();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
