@@ -248,12 +248,7 @@ export async function loadServerGame(slug: string): Promise<LoadResult> {
     return 'ok';
   }
   if (playCopy(slug)) return 'ok'; // another tab got here first
-  // A game this device made by itself with the same link (an old sample) moves aside.
-  const clash = gameBySlug(slug);
-  if (clash) {
-    const taken = index.games.map((g) => g.slug);
-    saveIndex({ ...index, games: index.games.map((g) => (g.id === clash.id ? { ...g, slug: uniqueSlug(slug, taken) } : g)) });
-  }
+  // Player copies have links of their own: nothing else on this device moves aside.
   const meta = addGame(dbFromSnapshot(snap), snap.slug, false, { server: true });
   writeJson(syncKey(meta.id), { cursor: snap.cursor, outbox: [] } satisfies SyncState);
   notify();
@@ -446,12 +441,22 @@ let kick: () => void = () => {};
 
 /** Whether a slug is free for game `id` (null), or why not. */
 export function slugProblem(slug: string, id?: string): string | null {
-  return slugError(slug, index.games.filter((g) => g.id !== id).map((g) => g.slug));
+  return slugError(slug, takenSlugs(false, id));
 }
 
 /** A free slug suggested by a title. */
 export function suggestSlug(title: string, id?: string): string {
-  return uniqueSlug(slugify(title), index.games.filter((g) => g.id !== id).map((g) => g.slug));
+  return uniqueSlug(slugify(title), takenSlugs(false, id));
+}
+
+/**
+ * The links in use among player copies (`server`) or among this device's other games.
+ * The two are kept apart: an organiser's phone holds its own copy of a server game and,
+ * once it opens a join link, a player copy too, under the same link. Neither may rename
+ * the other (that once turned a real game into "…-2", "…-3" copies cut off from the server).
+ */
+function takenSlugs(server: boolean, id?: string): string[] {
+  return index.games.filter((g) => g.id !== id && !!g.server === server).map((g) => g.slug);
 }
 
 /** Change a game's slug. Refused once it's published (links may be printed) or if taken. */
@@ -466,7 +471,8 @@ export function setGameSlug(id: string, slug: string): string | null {
 }
 
 function addGame(g: DB, slug: string, makeActive: boolean, flags: Pick<GameMeta, 'server' | 'sample' | 'cloud'> = {}): GameMeta {
-  const meta: GameMeta = { id: newGameId(), title: g.draft.title, slug: slugProblem(slug) ? suggestSlug(slug) : slug, createdAt: Date.now(), ...flags };
+  const taken = takenSlugs(!!flags.server);
+  const meta: GameMeta = { id: newGameId(), title: g.draft.title, slug: slugError(slug, taken) ? uniqueSlug(slugify(slug), taken) : slug, createdAt: Date.now(), ...flags };
   writeJson(gameKey(meta.id), g);
   saveIndex({ active: makeActive ? meta.id : index.active, games: [...index.games, meta] });
   return meta;
@@ -1252,9 +1258,10 @@ async function loadServerGameCopy(slug: string): Promise<string | null> {
     switchGame(now.id);
     return null;
   }
-  // A game of this device's with the same link moves aside (links are only unique on the server).
-  const clash = gameBySlug(slug);
-  if (clash) saveIndex({ ...index, games: index.games.map((g) => (g.id === clash.id ? { ...g, slug: uniqueSlug(slug, index.games.map((x) => x.slug)) } : g)) });
+  // A game made on this device alone with the same link moves aside (links are only unique on
+  // the server). Player copies have their own links and stay as they are.
+  const clash = index.games.find((g) => g.slug === slug && !g.server && !g.cloud);
+  if (clash) saveIndex({ ...index, games: index.games.map((g) => (g.id === clash.id ? { ...g, slug: uniqueSlug(slug, takenSlugs(false)) } : g)) });
   const meta = addGame(dbFromOrgSync(r), slug, true, { cloud: { role: r.game.role, ...(r.game.demo ? { demo: true } : {}) } });
   saveCloud(meta.id, { ...blankCloud(), cursor: r.cursor, version: r.latest?.version ?? 0, savedAt: r.savedAt, stateAt: r.stateAt, lastSync: Date.now() });
   switchGame(meta.id);
@@ -1318,6 +1325,40 @@ export async function deleteServerGame(slug: string): Promise<string | null> {
     deleteGame(g.id);
   }
   return null;
+}
+
+/**
+ * Tidy this device's copies of server games against the organiser's games on the server
+ * (Builder/Games Master → Games). An older version renamed copies to "…-2", "…-3" whenever
+ * a join link was opened on an organiser's phone, cutting them off from the server.
+ * - A renamed copy gets its real link back when no copy of the same kind holds it.
+ * - Otherwise it's a duplicate: removed, unless it has changes not yet sent, in which case
+ *   it stays as a game on this device only, so nothing typed is lost.
+ * - An organiser copy of a game that isn't one of this account's is removed the same way.
+ * Returns how many copies it changed.
+ */
+export function reconcileServerGames(serverSlugs: string[]): number {
+  const known = new Set(serverSlugs);
+  const base = (slug: string) => { const m = /^(.+)-\d+$/.exec(slug); return m && known.has(m[1]) ? m[1] : null; };
+  let n = 0;
+  const unsent = (id: string) => Object.values(cloudState(id).pending).some((v) => (Array.isArray(v) ? v.length > 0 : !!v));
+  const setMeta = (id: string, fn: (g: GameMeta) => GameMeta) => saveIndex({ ...index, games: index.games.map((x) => (x.id === id ? fn(x) : x)) });
+  for (const g of [...index.games]) {
+    if (!g.cloud && !g.server) continue;
+    if (g.cloud && known.has(g.slug)) continue;
+    const real = base(g.slug);
+    if (g.server && !real) continue; // a player copy of someone else's game: not ours to judge
+    if (real && !index.games.some((x) => x.id !== g.id && x.slug === real && !!x.server === !!g.server && !!x.cloud === !!g.cloud)) {
+      setMeta(g.id, (x) => ({ ...x, slug: real })); // back to its real link
+      n++;
+    } else if (g.cloud && unsent(g.id)) {
+      setMeta(g.id, (x) => ({ id: x.id, title: `${x.title} (this device)`, slug: x.slug, createdAt: x.createdAt }));
+      localStorage.removeItem(cloudKey(g.id));
+      n++;
+    } else if (deleteGame(g.id)) n++;
+  }
+  if (n) notify();
+  return n;
 }
 
 /** Stop syncing a server game here and remove this device's copy (the server keeps it). */

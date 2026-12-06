@@ -12,7 +12,7 @@ import { doorKey, joinUrl, Qr } from '../components/Qr';
 import { buildPath, cleanSlugInput, gmPath, joinPath } from '../shared/slug';
 import { api, ApiFailure, type ExampleHunt, type Organiser, type ServerGame } from '../shared/api';
 import { RemoteSignInTv } from '../auth/RemoteSignIn';
-import { changeServerSlug, deleteGame, deleteServerGame, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
+import { changeServerSlug, deleteGame, deleteServerGame, reconcileServerGames, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
 import type { ChallengeKind, Features } from '../shared/types';
 
@@ -291,7 +291,7 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
   const signedIn = !!who && who !== 'offline';
   useEffect(() => {
     if (!signedIn) return setMine(null);
-    api.myGames().then((r) => setMine(r.games), (err) => setError(err.message));
+    api.myGames().then((r) => { setMine(r.games); reconcileServerGames(r.games.map((g) => g.slug)); }, (err) => setError(err.message));
   }, [signedIn, local.length]);
   const login = async () => {
     setError('');
