@@ -4,6 +4,7 @@ import { IconQr } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
 import { permOk, PermissionsCheck, usePermissions } from '../components/PermissionsCheck';
 import { Scanner } from '../components/Scanner';
+import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
 import { fx } from '../shared/feedback';
 import { readJoinScan } from '../shared/joinScan';
@@ -36,7 +37,7 @@ export function Join() {
   const [busy, setBusy] = useState(false);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   // Camera and location are required before joining, where the hunt uses them.
-  const perms = usePermissions({ camera: f.qr || f.photo || f.sight, location: f.hotCold || f.sight });
+  const perms = usePermissions(E.deviceNeeds(hunt));
 
   const target = hunt.starterKey.toUpperCase();
   const keyOk = !f.starterKey || mode === 'rejoin' || (openGame().server ? key.every(Boolean) : key.join('') === target);

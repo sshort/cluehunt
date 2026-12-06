@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sampleHuntDB, seedDB, seedHunt } from '../test/fixtures/sedgeford';
+import * as E from '../src/shared/engine';
 import { createApp } from './app';
 import { addOrganiser, LoginLimiter } from './auth';
 import { run } from './cli';
@@ -437,6 +438,7 @@ describe('play', () => {
     expect(r.json.hunt.starterKey).toBe('');
     expect(sample.versions.at(-1)!.hunt.sitePlan).toBeTruthy();
     expect(r.json.hunt.sitePlan).toBeUndefined(); // organisers only
+    expect(r.json.hunt.needs).toEqual(E.deviceNeeds(sample.versions.at(-1)!.hunt)); // what the join page asks the phone to allow
     const joined = await call('POST', '/play/sedgeford/join', { body: { name: 'Reader', mode: 'solo', starterKey: 'LOVE' } });
     const full = await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${joined.json.token}` } });
     expect(full.json.hunt.stops.length).toBe(sample.versions.at(-1)!.hunt.stops.length);

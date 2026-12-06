@@ -214,6 +214,14 @@ export interface Hunt {
   sitePlan?: string; // venue site plan picture: an /api/media/… address, a web address or a data URL
   stops: Stop[]; // last stop is the finale lockbox
   seal?: { salt: string; combo: string }; // players' copy only: answers and digits are sealed (seal.ts)
+  /** Pre-join preview only (no stops): what the phone must allow to play (E.deviceNeeds). */
+  needs?: DeviceNeeds;
+}
+
+/** What a player's phone must allow before joining. */
+export interface DeviceNeeds {
+  camera: boolean;
+  location: boolean;
 }
 
 export interface HuntVersion {
