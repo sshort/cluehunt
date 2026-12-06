@@ -501,7 +501,7 @@ export function deleteGame(id: string): boolean {
 }
 
 /** A game's data without opening it. */
-function peekGame(id: string): DB | null {
+export function peekGame(id: string): DB | null {
   if (id === tab.openId) return db;
   const g = readJson<DB>(gameKey(id));
   return g?.schema === SCHEMA ? g : null;

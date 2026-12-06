@@ -1049,6 +1049,22 @@ tab is gone and `/build/<slug>/quick` redirects).
   - With no reading (declined, indoors), the checkpoint is still added. The card says why, the
     checkpoint has no 📍, Google Maps skips it, and **Set GPS here** retries.
 
+### Join keys always match the published hunt (2026-12-06)
+
+A printed join card filled in the starter key **HUNT** (a new game's default), and the server
+rejected it.
+
+- **The cause:** the Builder's Print page and starter card took the key from the **draft**, but
+  players join the **published** version, which is the one the server checks.
+- **Fixes:**
+  - Join cards now use the published hunt's key. The Print page warns when the draft's key
+    differs, or when the game isn't published yet. The Builder's starter card warns too.
+  - Join cards and scorecards no longer include players' own solo teams (`SOLO-…`).
+  - The guests' **Which hunt?** list shows each game once: an organiser's phone holds both an
+    organiser copy and a player copy. It shows only games players can join (published, or
+    played on this phone).
+  - The server's wrong-key message no longer mentions the removed Map Tour.
+
 ### Hartley Wintney: two Sight checkpoints (2026-12-06)
 
 The War Memorial (`hw-3`) and The Two Red Phone Boxes (`hw-5`) are now **Sight** checkpoints

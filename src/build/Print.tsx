@@ -38,7 +38,10 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const hunt = source === 'draft' ? effectiveHunt(db.draft) : liveHunt(db);
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
-  const key = doorKey(hunt);
+  // Players join the published hunt, so join links carry its key, not the draft's.
+  const key = live ? doorKey(effectiveHunt(live)) : undefined;
+  const draftKey = doorKey(hunt);
+  const keyMismatch = !!live && source === 'draft' && draftKey !== key;
   const html = useMemo(() => packHtml({
     hunt, teams: db.teams, setup: db.setup, kit: db.kit, starterKey: key,
     joinUrl: joinUrl(game.slug, key), tagUrl: (c) => tagUrl(game.slug, c), qr: (t) => qrSvg(t, '#111', '', 300),
@@ -101,7 +104,9 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
           <button className="ghost" onClick={openTab}>Open in a new tab</button>
           {note && <span className="small err">{note}</span>}
           <span className="small muted" style={{ lineHeight: 1.45 }}>Print at 100% scale (“Actual size”) so QR codes stay at least 20 mm. Test one tag with a phone before printing them all. Card stock or laminating helps outdoors.</span>
-          {unpublished && <span className="small" style={{ color: 'var(--brass-text)', lineHeight: 1.45 }}>This prints the draft, which has unpublished changes. Publish before printing tags so the codes match the live game.</span>}
+          {!live && <span className="small err" style={{ lineHeight: 1.45 }}>This game isn’t published yet, so its join link and QR codes won’t let anyone in. Publish it before printing.</span>}
+          {keyMismatch && <span className="small err" style={{ lineHeight: 1.45 }}>The draft’s starter key ({draftKey ?? 'none'}) isn’t the published one ({key ?? 'none'}). Join cards use the published key, which is what players need; publish to switch to the new one.</span>}
+          {live && unpublished && !keyMismatch && <span className="small" style={{ color: 'var(--brass-text)', lineHeight: 1.45 }}>This prints the draft, which has unpublished changes. Publish before printing tags so the codes match the live game.</span>}
           {pack === 'organiser' && <span className="small" style={{ color: 'var(--error)', lineHeight: 1.45 }}>Contains every answer and the final combination. Every page says ORGANISER ONLY.</span>}
         </div>
       </aside>

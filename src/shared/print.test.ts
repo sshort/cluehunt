@@ -31,6 +31,8 @@ describe('print pack', () => {
     for (const t of teams) expect(h).toContain(`team=${t.code}`);
     expect(pages(h).filter((p) => p.includes('aria-label="Scorecard"'))).toHaveLength(teams.length + 3);
     expect(printTeams([{ id: 'b', name: 'Bot', code: 'X', wave: 1, session: 'live', bot: true }])).toEqual([]);
+    // A player's own solo team isn't one of the organiser's teams: no card for it.
+    expect(printTeams([{ id: 's', name: 'Pat', code: 'SOLO-8E119E', wave: 1, session: 'live' }])).toEqual([]);
   });
 
   it('marks every organiser page and includes every answer, code and the combination', () => {
