@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
+import { InstallButton } from '../components/InstallButton';
 import { Scanner } from '../components/Scanner';
 import { BUILD_SECTIONS, buildPath, GM_PAGES, gmPath, joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
 import { api, ApiFailure } from '../shared/api';
@@ -321,6 +322,9 @@ export function PickGame({ note }: { note?: ReactNode }) {
             ))}
           </section>
         )}
+        <div className="col" style={{ alignItems: 'center', gap: 6, marginTop: 'auto' }}>
+          <InstallButton className="ghost" label="Install the hunt app" />
+        </div>
       </div>
     </Phone>
   );
