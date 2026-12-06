@@ -9,7 +9,7 @@
 export const SLUG_MIN = 3;
 export const SLUG_MAX = 32;
 
-export type PlayScreen = 'clue' | 'scan' | 'challenge' | 'hot-cold' | 'ranks' | 'finale';
+export type PlayScreen = 'clue' | 'scan' | 'challenge' | 'hot-cold' | 'ranks' | 'finale' | 'about';
 
 export const gamePath = (slug: string) => `/g/${slug}`;
 export const joinPath = (slug: string) => `/g/${slug}/join`;

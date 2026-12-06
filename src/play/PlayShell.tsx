@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink } from 'react-router-dom';
-import { IconClue, IconMeter, IconRanks, IconScan } from '../components/Icons';
+import { IconClue, IconInfo, IconMeter, IconRanks, IconScan } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
 import { featuresOf } from '../shared/features';
 import * as E from '../shared/engine';
@@ -141,6 +141,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
             <NavLink to={L.play('scan')}><IconScan />{featuresOf(ctx.hunt).qr && featuresOf(ctx.hunt).nfc ? 'Scan / Tap' : featuresOf(ctx.hunt).nfc ? 'Tap' : featuresOf(ctx.hunt).qr ? 'Scan' : 'Code'}</NavLink>
             {featuresOf(ctx.hunt).hotCold && <NavLink to={L.play('hot-cold')}><IconMeter />Hot / Cold</NavLink>}
             {featuresOf(ctx.hunt).leaderboard && <NavLink to={L.play('ranks')}><IconRanks />Ranks</NavLink>}
+            <NavLink to={L.play('about')}><IconInfo />About</NavLink>
           </nav>
         )}
       </div>

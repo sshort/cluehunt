@@ -14,6 +14,7 @@ import { HotCold } from './play/HotCold';
 import { GameScope, LegacyPlay, LegacyTag, OrgGameScope, PickGame, ToGm, ToLastGm } from './play/GameRoutes';
 import { GamesHome } from './build/Games';
 import { Join } from './play/Join';
+import { About } from './play/About';
 import { Ranks } from './play/Ranks';
 import { Scan, TagLanding } from './play/Scan';
 import { appFor, setApp } from './shared/install';
@@ -44,6 +45,7 @@ export function App() {
           <Route path="play/challenge" element={<ChallengePage />} />
           <Route path="play/hot-cold" element={<HotCold />} />
           <Route path="play/ranks" element={<Ranks />} />
+          <Route path="play/about" element={<About />} />
           <Route path="play/finale" element={<Finale />} />
           <Route path="t/:code" element={<TagLanding />} />
           {/* Any other address in a game (a mistyped link): its join page. Relative "join" here would keep adding /join. */}

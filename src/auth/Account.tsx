@@ -140,6 +140,11 @@ export function AccountSecurity() {
           <button className="btn" disabled={busy}>Change password</button>
         </form>
       </section>
+      <section className="card r16">
+        <h2>Sign out</h2>
+        <span className="small muted">Sign out of the Builder and Games Master on this device. Your other devices stay signed in.</span>
+        <button className="btn outline" onClick={() => void api.logout().catch(() => {}).then(() => { setWho(null); setMessage(''); })}>Sign out</button>
+      </section>
       {who.siteAdmin && <section className="card r16">
         <h2>Password rule</h2>
         <p className="small muted">Applies to new and reset passwords. Existing passwords continue to work. A long password matters more than odd characters: the usual minimum is 15 characters, which you can lower for testing.</p>

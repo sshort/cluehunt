@@ -205,7 +205,7 @@ function ServerGameGate({ slug, app, error, retry }: { slug: string; app: 'build
   );
 }
 
-const SCREENS = new Set<string>(['clue', 'scan', 'challenge', 'hot-cold', 'ranks', 'finale']);
+const SCREENS = new Set<string>(['clue', 'scan', 'challenge', 'hot-cold', 'ranks', 'finale', 'about']);
 
 /** /play and /play/<screen>: the game this phone last joined, or ask which game. */
 export function LegacyPlay() {

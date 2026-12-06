@@ -6,12 +6,13 @@ import { Link } from 'react-router-dom';
 import { useOrganiser } from './build/Games';
 import { IconQr } from './components/Icons';
 import { InstallButton } from './components/InstallButton';
+import { api } from './shared/api';
 import { playPath } from './shared/slug';
 import { useLastPlayed } from './shared/store';
 
 export function Home() {
   const last = useLastPlayed();
-  const { who } = useOrganiser();
+  const { who, setWho } = useOrganiser();
   const signedIn = !!who && who !== 'offline';
 
   return (
@@ -43,7 +44,8 @@ export function Home() {
           <h2 style={{ fontSize: 20, fontWeight: 600 }}>Organising</h2>
           {signedIn ? (
             <p className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-              Signed in as <b style={{ color: 'var(--ink)' }}>{who.name || who.email}</b>.
+              Signed in as <b style={{ color: 'var(--ink)' }}>{who.name || who.email}</b>.{' '}
+              <button className="mini" onClick={() => void api.logout().catch(() => {}).then(() => setWho(null))}>Sign out</button>
             </p>
           ) : (
             <p className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
