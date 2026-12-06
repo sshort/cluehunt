@@ -9,7 +9,7 @@ import { featuresOf } from '../shared/features';
 import { fx } from '../shared/feedback';
 import { readJoinScan } from '../shared/joinScan';
 import { useOffersInstall } from '../shared/install';
-import { isSoloCode, joinHunt, leave, liveHunt, openGame, useDB, useMe, type JoinMode } from '../shared/store';
+import { isSoloCode, joinHunt, leave, liveHunt, openGame, signedOutFrom, useDB, useMe, type JoinMode } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { Phone } from './PlayShell';
 
@@ -27,10 +27,12 @@ export function Join() {
   // "Which hunt?" sends a typed team code or starter key on to here.
   const [params] = useSearchParams();
   const [key, setKey] = useState(() => [0, 1, 2, 3].map((i) => (params.get('key') ?? '').toUpperCase()[i] ?? ''));
-  const [name, setName] = useState('');
-  const [mode, setMode] = useState<JoinMode>(() => (isSoloCode(params.get('team') ?? '') ? 'rejoin' : f.teams ? 'team' : 'solo'));
+  // Signed out by the server (carried on elsewhere, removed, a new run): say so, and fill in Carry on.
+  const [signedOut] = useState(() => (params.get('team') ? null : signedOutFrom(L.slug)));
+  const [name, setName] = useState(() => signedOut?.name ?? '');
+  const [mode, setMode] = useState<JoinMode>(() => (signedOut || isSoloCode(params.get('team') ?? '') ? 'rejoin' : f.teams ? 'team' : 'solo'));
   const [switching, setSwitching] = useState(false); // already playing here, but joining as someone else
-  const [teamCode, setTeamCode] = useState(() => (params.get('team') ?? '').toUpperCase());
+  const [teamCode, setTeamCode] = useState(() => (params.get('team') ?? signedOut?.code ?? '').toUpperCase());
   const [error, setError] = useState('');
   const [sameName, setSameName] = useState(''); // the name someone already plays solo under
   const [scanning, setScanning] = useState(false);
@@ -86,6 +88,8 @@ export function Join() {
     setError('');
     setSameName('');
     if (!perms.ok) return setError(`Allow ${[!permOk(perms.camera) && 'the camera', !permOk(perms.location) && 'your location'].filter(Boolean).join(' and ')} first (above): the hunt needs ${!permOk(perms.camera) && !permOk(perms.location) ? 'them' : 'it'}.`);
+    if (mode === 'rejoin' && !teamCode.trim()) return setError('Type your code: the SOLO-… code shown under your clue, or your team code. Starting again? Tap “New here? Join the hunt instead” and use the starter key.');
+    if (mode === 'rejoin' && /^[A-Z0-9]{4}$/.test(teamCode.trim()) && !isSoloCode(teamCode)) return setError('That looks like the starter key. It’s for joining as a new player: tap “New here? Join the hunt instead”. To carry on, use your SOLO-… or team code.');
     if (!keyOk) return setError(keyFull ? 'That starter key isn’t right. Check it with the Games Master.' : 'Enter the 4-letter starter key, or scan the Join QR or starter card. No key? Ask the Games Master.');
     setBusy(true);
     const r = await joinHunt({ name, mode, teamCode, starterKey: key.join(''), newPlayer });
@@ -143,6 +147,12 @@ export function Join() {
           <div className="note" style={{ alignItems: 'center' }}>
             <span className="grow">This phone is playing as <b>{me.player.name}</b>. Joining makes a new player here.</span>
             <button className="mini" onClick={() => setSwitching(false)}>Cancel</button>
+          </div>
+        )}
+
+        {signedOut && !me && (
+          <div className="note" role="status" style={{ lineHeight: 1.45 }}>
+            <span>This phone was signed out of the hunt{signedOut.name ? <> as <b>{signedOut.name}</b></> : null}. That happens when you carry on in another browser or the installed app, or the Games Master removes you. Your code <b style={{ letterSpacing: '.06em' }}>{signedOut.code}</b> is filled in below: tap Carry on. If it isn’t recognised, ask the Games Master.</span>
           </div>
         )}
 
