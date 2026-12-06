@@ -12,7 +12,7 @@ One TypeScript web app (React + Vite) implements the routes from the handoff's t
 | Player: join the Sedgeford example game | https://hunt.shortcentral.com/g/sedgeford/join |
 | Player: any game (asks for the game link or a team code) | https://hunt.shortcentral.com/play/join |
 | Builder (opens your current game; each game has its own `/build/<slug>` link) | https://hunt.shortcentral.com/build |
-| Quick add checkpoints on a phone while walking the venue (Builder → **Quick add**) | `https://hunt.shortcentral.com/build/<slug>/quick` |
+| Add and edit checkpoints, also on a phone while walking the venue (Builder → **Checkpoints**: tap **+ Add checkpoint**; drag ⠿ to reorder) | `https://hunt.shortcentral.com/build/<slug>` (the old `/quick` link redirects here) |
 | Delete a game you own (for good; type its link to confirm, **Export** first to keep a copy) | Builder → Games → **Delete** |
 | Checkpoint route in Google Maps, or a KML file for Google My Maps | Builder → **Venue map** → Google Maps; Games Master console under its map, and the **Setup** page |
 | Games Master (`/gm/<slug>` per game) | https://hunt.shortcentral.com/gm |

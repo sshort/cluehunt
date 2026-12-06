@@ -893,6 +893,26 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### One Checkpoints tab: Quick add merged in, drag to reorder (2026-12-06)
+
+Quick add and the Checkpoints tab are now one tab (`src/build/CheckpointList.tsx`; the Quick add
+tab is gone and `/build/<slug>/quick` redirects).
+- **The list:** hunt order with zone headings, the finale pinned last, a photo thumbnail and 📍 per
+  checkpoint. **+ Add checkpoint** adds the next one before the finale and selects it.
+- **Reordering:** drag ⠿ with a mouse or finger (pointer events, so it works on phones), or ▲ ▼.
+  Shared rule `moveStop`, tested: the finale never moves and nothing goes after it.
+- **Large screens (≥ 900 px):** the list on the left, the full editor on the right. A **Spot** summary
+  (photo, description, GPS, **Edit spot**) sits above the editor's tabs.
+- **Phones:** the list is the page, with **+ Add checkpoint** pinned to the bottom. Tapping a
+  checkpoint opens its quick card: name, description, GPS, photo, ▲ ▼, Delete and **Edit all
+  details**, which opens the full editor with **← Checkpoints** to go back.
+- **GPS when adding:**
+  - Read automatically only on a phone or tablet (`pointer: coarse`). A laptop's Wi-Fi guess would
+    put home as every spot. **Set GPS here** still works anywhere.
+  - Readings vaguer than ±100 m are never saved ("Not saved: ±850 m is too vague…").
+  - With no reading (declined, indoors), the checkpoint is still added. The card says why, the
+    checkpoint has no 📍, Google Maps skips it, and **Set GPS here** retries.
+
 ### Example hunt: The Hartley Wintney Village Trail (2026-12-05)
 
 `hunts/hartley-wintney.hunt.json`: 8 outdoor checkpoints and a cryptex finale around Hartley Wintney.

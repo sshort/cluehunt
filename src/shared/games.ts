@@ -56,6 +56,20 @@ export function insertStop(hunt: Hunt, fields: Partial<Stop> = {}): string {
   return s.id;
 }
 
+/**
+ * Move the checkpoint at `from` to position `to`. The finale stays last: it can't move,
+ * and nothing moves after it. False when nothing changed.
+ */
+export function moveStop(hunt: Hunt, from: number, to: number): boolean {
+  const last = hunt.stops.length - 1;
+  if (from === last || from < 0 || from > last) return false;
+  const target = Math.max(0, Math.min(to, last - 1));
+  if (target === from) return false;
+  const [s] = hunt.stops.splice(from, 1);
+  hunt.stops.splice(target, 0, s);
+  return true;
+}
+
 /** A minimal hunt: one stop and the finale (a cryptex, or an ordinary last stop). */
 export function blankHunt(title: string, features: Features = ALL_ON): Hunt {
   const type = features.qr ? 'QR' : features.nfc ? 'NFC' : features.staff ? 'Live staff' : 'Hidden cache';
