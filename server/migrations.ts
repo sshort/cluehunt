@@ -217,6 +217,16 @@ create table past_runs (
     id: '010_live_reset_at',
     sql: `alter table games add column live_reset_at bigint not null default 0;`,
   },
+  {
+    // The password rule's character classes (all off: length only, as before).
+    id: '011_password_classes',
+    sql: `
+alter table auth_settings add column require_lower boolean not null default false;
+alter table auth_settings add column require_upper boolean not null default false;
+alter table auth_settings add column require_number boolean not null default false;
+alter table auth_settings add column require_symbol boolean not null default false;
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

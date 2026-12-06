@@ -3,6 +3,7 @@
 // its SHA-256, so a database leak doesn't hand out live sessions.
 import { createHash, randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import type { Queryable } from './db';
+import { DEFAULT_RULE, passwordProblem, type PasswordRule } from '../src/shared/password';
 
 export type Role = 'owner' | 'editor' | 'gm' | 'crew';
 export const ROLES: Role[] = ['owner', 'editor', 'gm', 'crew'];
@@ -38,15 +39,25 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return timingSafeEqual(want, got);
 }
 
-export async function passwordMinimum(q: Queryable): Promise<number> {
-  return (await q.query<{ password_min_length: number }>("select password_min_length from auth_settings where id = 'site'")).rows[0]?.password_min_length ?? 15;
+/** The site's password rule (Accounts → Password rule). */
+export async function passwordRule(q: Queryable): Promise<PasswordRule> {
+  const r = (await q.query<Omit<PasswordRule, 'maxLength'>>(
+    `select password_min_length as "minLength", require_lower as "requireLower", require_upper as "requireUpper",
+            require_number as "requireNumber", require_symbol as "requireSymbol"
+     from auth_settings where id = 'site'`,
+  )).rows[0];
+  return r ? { ...DEFAULT_RULE, ...r } : DEFAULT_RULE;
 }
 
-export function passwordProblem(password: string, min = 15): string | null {
-  if (password.length < min) return `Use at least ${min} characters.`;
-  if (password.length > 200) return 'Use at most 200 characters.';
-  return null;
+export async function savePasswordRule(q: Queryable, rule: Omit<PasswordRule, 'maxLength'>): Promise<PasswordRule> {
+  await q.query(
+    "update auth_settings set password_min_length = $1, require_lower = $2, require_upper = $3, require_number = $4, require_symbol = $5 where id = 'site'",
+    [rule.minLength, rule.requireLower, rule.requireUpper, rule.requireNumber, rule.requireSymbol],
+  );
+  return passwordRule(q);
 }
+
+export { passwordProblem };
 
 /** A dummy hash to compare against when the email is unknown, so timing doesn't reveal accounts. */
 let dummy: Promise<string> | null = null;
@@ -61,11 +72,15 @@ export async function checkLogin(q: Queryable, email: string, password: string):
   return { id: row.id, email: row.email, name: row.name, siteAdmin: row.siteAdmin };
 }
 
-export async function addOrganiser(q: Queryable, email: string, name: string, password: string, siteAdmin = false): Promise<Organiser> {
+/**
+ * Add an account. `password` must meet the site's rule, unless it's a placeholder: a random
+ * one nobody knows, for an account whose owner sets their own with an emailed setup link.
+ */
+export async function addOrganiser(q: Queryable, email: string, name: string, password: string, siteAdmin = false, placeholder = false): Promise<Organiser> {
   const e = email.trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new AccountError('That isn’t an email address.');
   if ((await q.query('select 1 from organisers where lower(email) = lower($1)', [e])).rows.length) throw new AccountError('There’s already an account with that email.');
-  const problem = passwordProblem(password, await passwordMinimum(q));
+  const problem = placeholder ? null : passwordProblem(password, await passwordRule(q));
   if (problem) throw new PasswordPolicyError(problem);
   const o: Organiser = { id: `o_${randomUUID()}`, email: e, name: name.trim(), siteAdmin: false };
   const inserted = (await q.query<{ is_site_admin: boolean }>('insert into organisers (id, email, name, password_hash, is_site_admin) values ($1, $2, $3, $4, $5 or not exists (select 1 from organisers)) returning is_site_admin', [o.id, o.email, o.name, await hashPassword(password), siteAdmin])).rows[0];
@@ -168,7 +183,7 @@ export async function resetPassword(q: Queryable, token: string, password: strin
     'select organiser_id from password_resets where token_hash = $1 and used_at is null and expires_at > now() for update', [tokenHash(token)],
   )).rows[0];
   if (!row) return false;
-  const problem = passwordProblem(password, await passwordMinimum(q));
+  const problem = passwordProblem(password, await passwordRule(q));
   if (problem) throw new PasswordPolicyError(problem);
   await q.query('update organisers set password_hash = $2 where id = $1', [row.organiser_id, await hashPassword(password)]);
   await q.query('delete from sessions where organiser_id = $1', [row.organiser_id]);
@@ -180,7 +195,7 @@ export async function resetPassword(q: Queryable, token: string, password: strin
 export async function changePassword(q: Queryable, organiserId: string, current: string, next: string): Promise<string | null> {
   const row = (await q.query<{ password_hash: string }>('select password_hash from organisers where id = $1 for update', [organiserId])).rows[0];
   if (!row || !(await verifyPassword(current, row.password_hash))) return null;
-  const problem = passwordProblem(next, await passwordMinimum(q));
+  const problem = passwordProblem(next, await passwordRule(q));
   if (problem) throw new PasswordPolicyError(problem);
   await q.query('update organisers set password_hash = $2 where id = $1', [organiserId, await hashPassword(next)]);
   await q.query('delete from sessions where organiser_id = $1', [organiserId]);

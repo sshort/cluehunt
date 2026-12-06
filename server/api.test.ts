@@ -264,7 +264,7 @@ describe('organiser password self-service', () => {
   it('lets only the site administrator edit the password rule', async () => {
     const owner = await login('owner@example.com');
     const other = await login('other@example.com');
-    expect((await call('GET', '/auth/password-policy')).json).toEqual({ minLength: 15, maxLength: 200 });
+    expect((await call('GET', '/auth/password-policy')).json).toEqual({ minLength: 15, maxLength: 200, requireLower: false, requireUpper: false, requireNumber: false, requireSymbol: false });
     expect((await call('PUT', '/auth/password-policy', { cookie: other, body: { minLength: 4 } })).status).toBe(403);
     expect((await call('PUT', '/auth/password-policy', { cookie: owner, body: { minLength: 3 } })).status).toBe(400);
     expect((await call('PUT', '/auth/password-policy', { cookie: owner, body: { minLength: 4 } })).json.minLength).toBe(4);
@@ -327,6 +327,29 @@ describe('organiser password self-service', () => {
     expect((await call('GET', '/auth/me', { cookie: changed.setCookie.split(';')[0] })).status).toBe(200);
     const owner = await login('owner@example.com');
     expect((await call('PUT', '/auth/password-policy', { cookie: owner, body: { minLength: 15 } })).status).toBe(200);
+  });
+
+  it('enforces the character classes the administrator switches on', async () => {
+    const owner = await login('owner@example.com');
+    const rule = await call('PUT', '/auth/password-policy', { cookie: owner, body: { minLength: 10, requireUpper: true, requireNumber: true, requireSymbol: true } });
+    expect(rule.json).toEqual({ minLength: 10, maxLength: 200, requireLower: false, requireUpper: true, requireNumber: true, requireSymbol: true });
+    // Left out of a later save, the classes stay as they were.
+    expect((await call('PUT', '/auth/password-policy', { cookie: owner, body: { minLength: 12 } })).json.requireSymbol).toBe(true);
+
+    const session = await login('testing@example.com', 'longer replacement password');
+    const weak = await call('POST', '/auth/change-password', { cookie: session, body: { currentPassword: 'longer replacement password', newPassword: 'all lowercase words' } });
+    expect(weak.status).toBe(400);
+    expect(weak.json.error).toBe('The password needs an uppercase letter and a number.'); // the spaces are its symbols
+    const strong = await call('POST', '/auth/change-password', { cookie: session, body: { currentPassword: 'longer replacement password', newPassword: 'Plenty-of-chars 42' } });
+    expect(strong.status).toBe(200);
+
+    // Accounts an administrator adds still get a setup link: their placeholder isn't checked.
+    expect((await call('POST', '/auth/accounts', { cookie: owner, body: { email: 'strict@example.com' } })).status).toBe(201);
+    const token = new URL(sent.at(-1)!.link).searchParams.get('token')!;
+    expect((await call('POST', '/auth/reset-password', { body: { token, password: 'weakpassword1' } })).json.error).toMatch(/uppercase letter and a symbol/);
+    expect((await call('POST', '/auth/reset-password', { body: { token, password: 'Strong enough 1' } })).status).toBe(200);
+
+    expect((await call('PUT', '/auth/password-policy', { cookie: owner, body: { minLength: 15, requireUpper: false, requireNumber: false, requireSymbol: false } })).status).toBe(200);
   });
 });
 

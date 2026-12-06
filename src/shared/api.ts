@@ -70,10 +70,8 @@ export interface Account extends Organiser {
   games: number;
 }
 
-export interface PasswordPolicy {
-  minLength: number;
-  maxLength: number;
-}
+export type { PasswordRule as PasswordPolicy } from './password';
+import type { PasswordRule as PasswordPolicy } from './password';
 
 export interface ServerGame {
   id: string;
@@ -165,7 +163,7 @@ export const api = {
   addAccount: (email: string, name: string, siteAdmin: boolean) => call<{ organiser: Organiser; emailed: boolean; setupLink?: string }>('POST', '/auth/accounts', { email, name, siteAdmin }),
   setAccountRole: (id: string, siteAdmin: boolean) => call<{ accounts: Account[] }>('PUT', `/auth/accounts/${s(id)}`, { siteAdmin }),
   passwordPolicy: () => call<PasswordPolicy>('GET', '/auth/password-policy'),
-  savePasswordPolicy: (minLength: number) => call<PasswordPolicy>('PUT', '/auth/password-policy', { minLength }),
+  savePasswordPolicy: (rule: Omit<PasswordPolicy, 'maxLength'>) => call<PasswordPolicy>('PUT', '/auth/password-policy', rule),
   forgotPassword: (email: string) => call<{ ok: true; message: string }>('POST', '/auth/forgot-password', { email }),
   resetPassword: (token: string, password: string) => call<{ ok: true }>('POST', '/auth/reset-password', { token, password }),
   changePassword: (currentPassword: string, newPassword: string) => call<{ ok: true }>('POST', '/auth/change-password', { currentPassword, newPassword }),
