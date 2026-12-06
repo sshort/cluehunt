@@ -30,9 +30,9 @@ export function Join() {
   // Signed out by the server (carried on elsewhere, removed, a new run): say so, and fill in Carry on.
   const [signedOut] = useState(() => (params.get('team') ? null : signedOutFrom(L.slug)));
   const [name, setName] = useState(() => signedOut?.name ?? '');
-  const [mode, setMode] = useState<JoinMode>(() => (signedOut || isSoloCode(params.get('team') ?? '') ? 'rejoin' : f.teams ? 'team' : 'solo'));
+  const [mode, setMode] = useState<JoinMode>(() => (isSoloCode(params.get('team') ?? '') ? 'rejoin' : signedOut && isSoloCode(signedOut.code) ? 'solo' : signedOut ? 'rejoin' : f.teams ? 'team' : 'solo'));
   const [switching, setSwitching] = useState(false); // already playing here, but joining as someone else
-  const [teamCode, setTeamCode] = useState(() => (params.get('team') ?? signedOut?.code ?? '').toUpperCase());
+  const [teamCode, setTeamCode] = useState(() => (params.get('team') ?? (signedOut && !isSoloCode(signedOut.code) ? signedOut.code : '')).toUpperCase());
   const [error, setError] = useState('');
   const [sameName, setSameName] = useState(''); // the name someone already plays solo under
   const [scanning, setScanning] = useState(false);
@@ -84,15 +84,15 @@ export function Join() {
     }
   };
 
-  const begin = async (newPlayer = false) => {
+  const begin = async (newPlayer = false, carryOn = false) => {
     setError('');
     setSameName('');
     if (!perms.ok) return setError(`Allow ${[!permOk(perms.camera) && 'the camera', !permOk(perms.location) && 'your location'].filter(Boolean).join(' and ')} first (above): the hunt needs ${!permOk(perms.camera) && !permOk(perms.location) ? 'them' : 'it'}.`);
-    if (mode === 'rejoin' && !teamCode.trim()) return setError('Type your code: the SOLO-… code shown under your clue, or your team code. Starting again? Tap “New here? Join the hunt instead” and use the starter key.');
-    if (mode === 'rejoin' && /^[A-Z0-9]{4}$/.test(teamCode.trim()) && !isSoloCode(teamCode)) return setError('That looks like the starter key. It’s for joining as a new player: tap “New here? Join the hunt instead”. To carry on, use your SOLO-… or team code.');
+    if (mode === 'rejoin' && !teamCode.trim()) return setError('Type your team code from your table card. Playing solo? Tap “New here, or playing solo? Join with the starter key”: your name and the starter key carry you on.');
+    if (mode === 'rejoin' && /^[A-Z0-9]{4}$/.test(teamCode.trim()) && !isSoloCode(teamCode)) return setError('That looks like the starter key. Tap “New here, or playing solo? Join with the starter key” and type it there with your name.');
     if (!keyOk) return setError(keyFull ? 'That starter key isn’t right. Check it with the Games Master.' : 'Enter the 4-letter starter key, or scan the Join QR or starter card. No key? Ask the Games Master.');
     setBusy(true);
-    const r = await joinHunt({ name, mode, teamCode, starterKey: key.join(''), newPlayer });
+    const r = await joinHunt({ name, mode, teamCode, starterKey: key.join(''), newPlayer, carryOn });
     setBusy(false);
     if (!r.ok && r.sameName) return setSameName(name.trim());
     if (!r.ok) return setError(r.error);
@@ -152,14 +152,14 @@ export function Join() {
 
         {signedOut && !me && (
           <div className="note" role="status" style={{ lineHeight: 1.45 }}>
-            <span>This phone was signed out of the hunt{signedOut.name ? <> as <b>{signedOut.name}</b></> : null}. That happens when you carry on in another browser or the installed app, or the Games Master removes you. Your code <b style={{ letterSpacing: '.06em' }}>{signedOut.code}</b> is filled in below: tap Carry on. If it isn’t recognised, ask the Games Master.</span>
+            <span>This phone was signed out of the hunt{signedOut.name ? <> as <b>{signedOut.name}</b></> : null}, maybe because you carried on in another browser or the installed app. {isSoloCode(signedOut.code) ? <>Enter the starter key with the same name and you’ll carry on where you left off.</> : <>Your team code is filled in below: tap Carry on.</>}</span>
           </div>
         )}
 
         {mode === 'rejoin' && (
           <section className="card r16">
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>Carry on where you left off</h2>
-            <span className="small muted" style={{ lineHeight: 1.45 }}>For a new phone or browser. Your team’s progress is kept. Use your team code, or the code shown under your clue if you play solo.</span>
+            <span className="small muted" style={{ lineHeight: 1.45 }}>For a new phone or browser. Your team’s progress is kept. Use your team code from your table card. Playing solo? You don’t need a code: tap “New here, or playing solo?” below and use your name and the starter key.</span>
             <label className="lbl" style={{ color: 'var(--ink)' }}>Your code
               <input className="fld" placeholder="e.g. SOLO-3F9A1C" value={teamCode} autoCapitalize="characters" onChange={(e) => setTeamCode(e.target.value.toUpperCase())} style={{ letterSpacing: '.08em', fontWeight: 400 }} />
             </label>
@@ -224,15 +224,15 @@ export function Join() {
 
         <PermissionsCheck {...perms} />
 
-        <button className="mini" style={{ alignSelf: 'center' }} onClick={() => { setMode(mode === 'rejoin' ? (f.teams ? 'team' : 'solo') : 'rejoin'); setError(''); }}>
-          {mode === 'rejoin' ? 'New here? Join the hunt instead' : 'Played on another phone or browser? Carry on with your code'}
-        </button>
+        {(mode === 'rejoin' || f.teams) && <button className="mini" style={{ alignSelf: 'center' }} onClick={() => { setMode(mode === 'rejoin' ? 'solo' : 'rejoin'); setError(''); }}>
+          {mode === 'rejoin' ? 'New here, or playing solo? Join with the starter key' : 'Changed phone? Carry on with your team code'}
+        </button>}
         {error && <div className="err" role="alert">{error}</div>}
         {sameName && (
           <section className="card r16" role="alert">
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>Are you the {sameName} already playing?</h2>
-            <span className="small muted" style={{ lineHeight: 1.45 }}>Someone called {sameName} is already playing solo, maybe you on another phone, or in Safari rather than the home-screen app. Carry on with the SOLO code shown under your clue there, and your progress comes with you.</span>
-            <button className="btn" disabled={busy} onClick={() => { setSameName(''); setTeamCode(''); setMode('rejoin'); }}>Yes, carry on with my code</button>
+            <span className="small muted" style={{ lineHeight: 1.45 }}>Someone called {sameName} is already playing solo, maybe you on another phone or browser, or in the installed app. If it’s you, carry on here with your progress (your other phone or browser stops playing).</span>
+            <button className="btn" disabled={busy} onClick={() => void begin(false, true)}>Yes, that’s me: carry on</button>
             <button className="btn outline" disabled={busy} onClick={() => void begin(true)}>No, I’m a different {sameName}</button>
           </section>
         )}
@@ -255,8 +255,9 @@ export function Join() {
 export function RejoinCode({ code }: { code: string }) {
   return (
     <span className="small muted" style={{ lineHeight: 1.45 }}>
-      Changing phone or browser? Carry on with code <b style={{ color: 'var(--ink)', letterSpacing: '.06em', userSelect: 'all' }}>{code}</b>{' '}
-      ({isSoloCode(code) ? 'keep a note of it' : 'your team code'}).
+      {isSoloCode(code)
+        ? <>Changing phone or browser? Join again with the same name and the starter key, and you carry on where you left off.</>
+        : <>Changing phone or browser? Carry on with your team code <b style={{ color: 'var(--ink)', letterSpacing: '.06em', userSelect: 'all' }}>{code}</b>.</>}
     </span>
   );
 }

@@ -664,7 +664,7 @@ describe('play', () => {
     expect((await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${joined.token}` } })).status).toBe(403);
   });
 
-  it('asks before a second solo player with the same name, and carries on with the SOLO code', async () => {
+  it('asks before a second solo player with the same name, and carries on by name or SOLO code', async () => {
     const first = (await call('POST', '/play/sedgeford/join', { body: { name: 'Twin Steve', mode: 'solo', starterKey: 'LOVE' } })).json;
     const again = await call('POST', '/play/sedgeford/join', { body: { name: ' twin steve ', mode: 'solo', starterKey: 'LOVE' } });
     expect(again.status).toBe(409);
@@ -673,6 +673,14 @@ describe('play', () => {
     expect((await call('POST', '/play/sedgeford/join', { body: { name: 'Twin Steve', mode: 'solo', starterKey: 'NOPE' } })).status).toBe(400);
     const back = (await call('POST', '/play/sedgeford/join', { body: { name: 'Twin Steve', mode: 'rejoin', teamCode: first.team.code } })).json;
     expect([back.player.id, back.team.id]).toEqual([first.player.id, first.team.id]);
+    // "That's me": the name and starter key carry on as the same player, no SOLO code needed; the old phone is signed out.
+    const me = await call('POST', '/play/sedgeford/join', { body: { name: 'twin steve', mode: 'solo', starterKey: 'LOVE', carryOn: true } });
+    expect(me.status).toBe(201);
+    expect([me.json.player.id, me.json.team.id]).toEqual([first.player.id, first.team.id]);
+    expect((await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${back.token}` } })).status).toBe(403);
+    expect((await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${me.json.token}` } })).status).toBe(200);
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'Twin Steve', mode: 'solo', starterKey: 'NOPE', carryOn: true } })).status).toBe(400);
+    expect((await call('POST', '/play/sedgeford/join', { body: { name: 'Nobody Yet', mode: 'solo', starterKey: 'LOVE', carryOn: true } })).status).toBe(400);
     const other = await call('POST', '/play/sedgeford/join', { body: { name: 'Twin Steve', mode: 'solo', starterKey: 'LOVE', newPlayer: true } });
     expect(other.status).toBe(201);
     expect(other.json.team.id).not.toBe(first.team.id);

@@ -144,13 +144,27 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
     // The same name already playing solo is most likely this person again, from a
     // phone or browser that forgot them (Safari vs the home-screen app, a private
     // tab). Ask first; they carry on with their SOLO code, or say they're someone else.
+    // "That's me": carry on as the solo player with this name. The starter key is the proof, so
+    // nobody needs a SOLO code; the phone they played on before is signed out.
+    if (input.carryOn === true) {
+      const own = (await q.query<{ id: string; name: string; team_id: string; code: string; team_name: string; wave: number; icon: string | null }>(
+        `select p.id, p.name, p.team_id, t.code, t.name as team_name, t.wave, t.icon from players p join teams t on t.game_id = p.game_id and t.id = p.team_id
+         where p.game_id = $1 and t.session = 'live' and t.code like 'SOLO-%' and lower(trim(p.name)) = lower($2) order by p.created_at desc, p.id limit 1`,
+        [g.id, name],
+      )).rows[0];
+      if (!own) throw new ApiError(400, `Nobody called ${name} is playing yet. Check the spelling of your name, or join as a new player.`);
+      const token = randomBytes(24).toString('base64url');
+      await q.query('update players set token_hash = $3 where game_id = $1 and id = $2', [g.id, own.id, hashToken(token)]);
+      const team: Team = { id: own.team_id, name: own.team_name, code: own.code, wave: own.wave, session: 'live', ...(own.icon ? { icon: own.icon } : {}) };
+      return { player: { id: own.id, name: own.name, teamId: own.team_id } satisfies Player, team, token, rejoined: true };
+    }
     if (input.newPlayer !== true) {
       const same = (await q.query<{ id: string }>(
         `select p.id from players p join teams t on t.game_id = p.game_id and t.id = p.team_id
          where p.game_id = $1 and t.session = 'live' and t.code like 'SOLO-%' and lower(trim(p.name)) = lower($2) limit 1`,
         [g.id, name],
       )).rows.length;
-      if (same) throw new ApiError(409, `Someone called ${name} is already playing. If that’s you on another phone or browser, carry on with your SOLO code from your clue screen.`);
+      if (same) throw new ApiError(409, `Someone called ${name} is already playing. Is that you?`);
     }
     const wave = (await q.query<{ n: number | null }>(
       `select max((data->>'n')::int) as n from events where game_id = $1 and session = 'live' and kind = 'wave'`,
