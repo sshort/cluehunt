@@ -49,13 +49,15 @@ describe('print pack', () => {
 
   it('prints a tag for every code-bearing checkpoint and the setup checklist', () => {
     const h = html('crew');
-    for (const s of db.draft.stops.filter((x) => !['Mini-game', 'Sight', 'Live staff'].includes(x.type))) {
+    const fin = db.draft.stops.at(-1)!; // the finale opens from its clue: no tag
+    for (const s of db.draft.stops.filter((x) => x !== fin && !['Mini-game', 'Sight', 'Live staff'].includes(x.type))) {
       expect(h).toContain(`<p class="tagcode">${s.code}</p>`);
       // NFC-only checkpoints get a tag box and the URL to write, not a QR.
       if (s.type === 'NFC') expect(h).toContain(`write <span class="code">https://hunt.example/g/test/t/${s.code}</span>`);
       else expect(h).toContain(`data-qr="https://hunt.example/g/test/t/${s.code}"`);
     }
     expect(h).not.toContain('<p class="tagcode">BAR-09</p>'); // a live staff password has no tag
+    expect(h).not.toContain(`<p class="tagcode">${fin.code}</p>`);
     for (const i of db.setup) expect(h).toContain(i.code);
   });
 

@@ -52,8 +52,9 @@ const nl = (s: string) => esc(s).replace(/\n/g, '<br>');
 /** A code, kept on one line when it's short (a long "code" is a sentence: let it wrap). */
 const codeSpan = (c: string) => `<span class="${c.length <= 14 ? 'key' : 'muted'}">${esc(c)}</span>`;
 
-/** Whether a checkpoint has something to print a tag for (a QR or a code to find). */
-export function hasTag(s: Stop): boolean {
+/** Whether a checkpoint has something to print a tag for (a QR or a code to find). The finale opens from its clue. */
+export function hasTag(s: Stop, hunt?: Hunt): boolean {
+  if (hunt && hunt.stops.indexOf(s) === finaleIndex(hunt)) return false;
   return !['Mini-game', 'Sight', 'Live staff'].includes(s.type);
 }
 
@@ -166,8 +167,8 @@ const digits = (hunt: Hunt) => hunt.stops.some((s) => s.digit !== undefined);
 
 function tags(p: PackInput): string {
   const { hunt } = p;
-  const stops = hunt.stops.filter(hasTag);
-  if (!stops.length) return sheet('Checkpoint tags', '<p>No checkpoint here needs a printed tag (mini-games, Sight and live staff checkpoints have none).</p>', 'crew');
+  const stops = hunt.stops.filter((s) => hasTag(s, hunt));
+  if (!stops.length) return sheet('Checkpoint tags', '<p>No checkpoint here needs a printed tag (mini-games, Sight, live staff and the finale have none).</p>', 'crew');
   const cards = stops.map((s) => {
     const url = p.tagUrl(s.code);
     const nfc = s.type.includes('NFC');
