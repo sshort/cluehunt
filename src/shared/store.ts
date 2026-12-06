@@ -228,6 +228,7 @@ export async function loadServerGame(slug: string): Promise<LoadResult> {
     snap = await api.snapshot(slug, token);
   } catch (err) {
     if (token && err instanceof ApiFailure && err.status === 403 && existing) {
+      rememberSignedOut(existing.id, slug);
       localStorage.removeItem(meKey(existing.id));
       try {
         snap = await api.snapshot(slug);
@@ -366,7 +367,10 @@ async function pull(id: string) {
       r = await api.events(meta.slug, after, token);
     } catch (err) {
       // The Games Master removed this player (or their token was revoked): back to joining.
-      if (err instanceof ApiFailure && err.status === 403 && id === tab.openId && getMe()?.token === token) forgetPlayerHere();
+      if (err instanceof ApiFailure && err.status === 403 && id === tab.openId && getMe()?.token === token) {
+        rememberSignedOut(id, meta.slug);
+        forgetPlayerHere();
+      }
       throw err;
     }
     if (id !== tab.openId) return;
@@ -748,6 +752,35 @@ export async function leave(): Promise<string | null> {
   return null;
 }
 
+/**
+ * The server signed this phone out of a game (its player carried on in another
+ * browser or app, the Games Master removed them, or a new run started). Keep
+ * the name and code it played under, so the join page can say what happened
+ * and fill in "Carry on" (the code still works in the first case).
+ */
+export interface SignedOut {
+  name: string;
+  code: string;
+  at: number;
+}
+const signedOutKey = (slug: string) => `cluehunt.signedOut.${slug}`;
+
+function rememberSignedOut(gameId: string, slug: string) {
+  const me = readJson<Me>(meKey(gameId));
+  const copy = gameId === tab.openId ? db : peekGame(gameId);
+  const team = copy?.teams.find((t) => t.id === me?.teamId);
+  const player = copy?.players.find((p) => p.id === me?.playerId);
+  if (team?.code) writeJson(signedOutKey(slug), { name: player?.name ?? '', code: team.code, at: Date.now() } satisfies SignedOut);
+}
+
+export function signedOutFrom(slug: string): SignedOut | null {
+  return readJson<SignedOut>(signedOutKey(slug));
+}
+
+export function clearSignedOut(slug: string) {
+  localStorage.removeItem(signedOutKey(slug));
+}
+
 /** This phone no longer plays the open server game: keep only its public preview. */
 function forgetPlayerHere() {
   if (openGame().server) {
@@ -810,6 +843,7 @@ export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: 
     writeJson(syncKey(id), { cursor: snap.cursor, outbox: [] } satisfies SyncState);
     notify();
     localStorage.setItem(LAST_PLAYED, id);
+    clearSignedOut(slug);
     kick();
     return { ok: true };
   } catch (err) {
