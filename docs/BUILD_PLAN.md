@@ -1049,6 +1049,32 @@ tab is gone and `/build/<slug>/quick` redirects).
   - With no reading (declined, indoors), the checkpoint is still added. The card says why, the
     checkpoint has no 📍, Google Maps skips it, and **Set GPS here** retries.
 
+### Copies renamed to "…-2" on organisers' phones (2026-12-06)
+
+**The bug:** on a phone that organises a game, opening its player join link renamed the
+organiser copy to `<slug>-2`, so the player copy could take the link (in `loadServerGame`).
+- The next Builder or Games Master visit couldn't find a copy called `<slug>`, so it downloaded
+  another. `addGame` then called that one `<slug>-3`, because the player copy held the link.
+- Every join-link visit added two copies, all listed under **Which hunt?**.
+- The renamed copies talk to the server under links that don't exist, so whatever was done in
+  them (prints with the wrong key, blank-looking drafts) never reached the real game.
+- Reproduced on the old code: 2 rounds gave `-2` to `-5`.
+
+**The fix:**
+- Player copies (`server`) and this device's other games keep separate sets of links
+  (`takenSlugs`), so an organiser copy and a player copy of the same game share the link and
+  neither renames the other.
+- `loadServerGameCopy` still moves aside a device-only game with the same link, but never a
+  player copy.
+
+**The repair:** `reconcileServerGames`, run when Builder/Games Master → Games loads the
+organiser's server games.
+- A renamed copy gets its real link back if no copy of the same kind holds it.
+- Otherwise it's removed, or kept as a device-only "(this device)" game if it has unsent changes.
+- Organiser copies of games no longer on this account are removed the same way.
+- Checked: the old code's mess (6 copies) came back to one organiser and one player copy, with
+  9 checkpoints and no new copies on later visits.
+
 ### Join keys always match the published hunt (2026-12-06)
 
 A printed join card filled in the starter key **HUNT** (a new game's default), and the server
