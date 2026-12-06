@@ -3,7 +3,9 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useOrgLinks } from '../play/GameRoutes';
 import { SetupWalk, type WalkMode } from '../tools/SetupWalk';
-import { GmPhonePage } from './GmShell';
+import { GmPage, GmPhonePage } from './GmShell';
+import { PrintStudio } from '../build/Print';
+import { useOpenGame } from '../shared/store';
 import { PackUp } from './PackUp';
 import { SetupPlan } from './SetupPlan';
 
@@ -11,6 +13,12 @@ export function CrewDay({ mode }: { mode: WalkMode }) {
   const [params] = useSearchParams();
   if (params.get('view') === 'list') return mode === 'packup' ? <PackUp /> : <SetupPlan />;
   return <GmPhonePage title={mode === 'packup' ? 'Pack up' : 'Setup'}><SetupWalk mode={mode} /></GmPhonePage>;
+}
+
+/** Games Master → Print: the packs from the published hunt. The crew role gets no organiser pack. */
+export function GmPrint() {
+  const crew = useOpenGame().cloud?.role === 'crew';
+  return <GmPage title="Print"><PrintStudio source="live" organiser={!crew} /></GmPage>;
 }
 
 /** The switch between the walk and the list with its tools. */

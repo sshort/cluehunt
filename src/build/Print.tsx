@@ -1,0 +1,113 @@
+// The print studio: the player, organiser and crew packs (src/shared/print.ts), a live
+// preview of exactly what prints, and the browser's Print (or Save as PDF). The Builder
+// prints the draft; the Games Master prints the published hunt. Settings are kept per
+// game on this device, never in the hunt.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
+import { effectiveHunt } from '../shared/features';
+import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
+import { liveHunt, useDB, useOpenGame } from '../shared/store';
+
+const PACKS: { kind: PackKind; label: string; who: string }[] = [
+  { kind: 'player', label: 'Player pack', who: 'For players: no answers' },
+  { kind: 'crew', label: 'Crew pack', who: 'For whoever sets up and packs up' },
+  { kind: 'organiser', label: 'Organiser pack', who: 'Answers and the combination: keep it hidden' },
+];
+
+function loadOptions(slug: string): PrintOptions {
+  try {
+    return { ...DEFAULT_OPTIONS, ...JSON.parse(localStorage.getItem(`cluehunt.print.${slug}`) ?? '{}') };
+  } catch {
+    return DEFAULT_OPTIONS;
+  }
+}
+
+export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'live'; organiser?: boolean }) {
+  const db = useDB();
+  const game = useOpenGame();
+  const [params, setParams] = useSearchParams();
+  const [opt, setOpt] = useState<PrintOptions>(() => loadOptions(game.slug));
+  const asked = params.get('pack') as PackKind | null;
+  const pack: PackKind = asked && SHEETS[asked] && (asked !== 'organiser' || organiser) ? asked : opt.pack === 'organiser' && !organiser ? 'player' : opt.pack;
+  const o = { ...opt, pack };
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [note, setNote] = useState('');
+  useEffect(() => localStorage.setItem(`cluehunt.print.${game.slug}`, JSON.stringify(o)), [JSON.stringify(o), game.slug]);
+
+  const hunt = source === 'draft' ? effectiveHunt(db.draft) : liveHunt(db);
+  const live = db.versions.at(-1)?.hunt;
+  const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
+  const key = doorKey(hunt);
+  const html = useMemo(() => packHtml({
+    hunt, teams: db.teams, setup: db.setup, kit: db.kit, starterKey: key,
+    joinUrl: joinUrl(game.slug, key), tagUrl: (c) => tagUrl(game.slug, c), qr: (t) => qrSvg(t, '#111', '', 300),
+  }, o), [hunt, db.teams, db.setup, db.kit, game.slug, JSON.stringify(o)]);
+
+  const set = (p: Partial<PrintOptions>) => setOpt((x) => ({ ...x, ...p }));
+  const choosePack = (k: PackKind) => {
+    set({ pack: k });
+    setParams((p) => { p.set('pack', k); return p; }, { replace: true });
+  };
+  const print = () => {
+    const w = frame.current?.contentWindow;
+    if (!w) return;
+    w.focus();
+    w.print();
+  };
+  const openTab = () => {
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    if (!window.open(url, '_blank')) setNote('Allow pop-ups to open the pack in a new tab.');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
+  return (
+    <div className="split" style={{ alignItems: 'flex-start' }}>
+      <aside className="side col" style={{ gap: 14, flex: '0 1 340px' }}>
+        <section className="card col" style={{ gap: 8 }} aria-label="Pack">
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Which pack</h2>
+          {PACKS.filter((p) => organiser || p.kind !== 'organiser').map((p) => (
+            <label key={p.kind} className="row" style={{ gap: 10, alignItems: 'flex-start', padding: '8px 10px', borderRadius: 10, background: pack === p.kind ? 'var(--tint)' : 'transparent', cursor: 'pointer' }}>
+              <input type="radio" name="pack" checked={pack === p.kind} onChange={() => choosePack(p.kind)} style={{ marginTop: 3 }} />
+              <span className="col" style={{ gap: 1 }}><b style={{ fontWeight: 600, fontSize: 14 }}>{p.label}</b><span className="small muted">{p.who}</span></span>
+            </label>
+          ))}
+        </section>
+        <section className="card col" style={{ gap: 8 }} aria-label="Sheets">
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Sheets</h2>
+          {SHEETS[pack].map((s) => (
+            <label key={s.kind} className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
+              <input type="checkbox" checked={o.sheets[s.kind] !== false} onChange={(e) => set({ sheets: { ...o.sheets, [s.kind]: e.target.checked } })} style={{ marginTop: 3 }} />
+              <span className="col" style={{ gap: 1 }}><span style={{ fontWeight: 600 }}>{s.label}</span><span className="small muted">{s.about}</span></span>
+            </label>
+          ))}
+          {pack === 'player' && o.sheets.scorecards !== false && (
+            <label className="row" style={{ gap: 8, fontSize: 14 }}>
+              <span className="grow">Blank scorecards (besides one per team)</span>
+              <input className="fld sm" type="number" min={0} max={50} value={o.blankScorecards} onChange={(e) => set({ blankScorecards: Math.max(0, Math.min(50, Math.round(+e.target.value || 0))) })} style={{ width: 72 }} />
+            </label>
+          )}
+        </section>
+        <section className="card col" style={{ gap: 8 }} aria-label="Paper">
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Paper</h2>
+          <div className="row" style={{ gap: 14, fontSize: 14 }}>
+            {(['A4', 'Letter'] as const).map((p) => <label key={p} className="row" style={{ gap: 6 }}><input type="radio" name="paper" checked={o.paper === p} onChange={() => set({ paper: p })} />{p}</label>)}
+          </div>
+          <label className="row" style={{ gap: 8, fontSize: 14 }}><input type="checkbox" checked={o.inkSaver} onChange={(e) => set({ inkSaver: e.target.checked })} />Ink saver (black only, no tints)</label>
+          <label className="row" style={{ gap: 8, fontSize: 14 }}><input type="checkbox" checked={o.largePrint} onChange={(e) => set({ largePrint: e.target.checked })} />Large print (16 pt, one clue per page)</label>
+        </section>
+        <div className="col" style={{ gap: 8 }}>
+          <button className="primary-sm" style={{ height: 44 }} onClick={print}>Print or save as PDF</button>
+          <button className="ghost" onClick={openTab}>Open in a new tab</button>
+          {note && <span className="small err">{note}</span>}
+          <span className="small muted" style={{ lineHeight: 1.45 }}>Print at 100% scale (“Actual size”) so QR codes stay at least 20 mm. Test one tag with a phone before printing them all. Card stock or laminating helps outdoors.</span>
+          {unpublished && <span className="small" style={{ color: 'var(--brass-text)', lineHeight: 1.45 }}>This prints the draft, which has unpublished changes. Publish before printing tags so the codes match the live game.</span>}
+          {pack === 'organiser' && <span className="small" style={{ color: 'var(--error)', lineHeight: 1.45 }}>Contains every answer and the final combination. Every page says ORGANISER ONLY.</span>}
+        </div>
+      </aside>
+      <section className="main card flush" aria-label="Preview" style={{ overflow: 'hidden' }}>
+        <iframe ref={frame} title="Print preview" srcDoc={html} style={{ width: '100%', height: 'min(80vh, 1100px)', border: 0, display: 'block', background: '#E8E4DA' }} />
+      </section>
+    </div>
+  );
+}

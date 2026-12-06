@@ -13,6 +13,7 @@ import { FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { PhotoTab } from './PhotoTab';
 import { SightTab } from './SightTab';
+import { PrintStudio } from './Print';
 import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
 import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
@@ -88,6 +89,7 @@ export function BuildHeader() {
         <NavLink to={O.build('teams')}>Teams</NavLink>
         <NavLink to={O.build('messages')}>Messages</NavLink>
         <NavLink to={O.build('map')}>Venue map</NavLink>
+        <NavLink to={O.build('print')}>Print</NavLink>
         <NavLink to={O.build('settings')}>Settings</NavLink>
         <NavLink to="/build/games">Games</NavLink>
       </nav>
@@ -115,6 +117,7 @@ export function Builder({ section: forced }: { section?: string } = {}) {
       {section === 'settings' && <SettingsSection />}
       {section === 'features' && <FeaturesSection />}
       {section === 'minigames' && <MiniGamesSection />}
+      {section === 'print' && <div style={{ padding: '24px 28px', maxWidth: 1400, margin: '0 auto' }}><PrintStudio source="draft" /></div>}
     </div>
   );
 }
