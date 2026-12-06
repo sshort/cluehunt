@@ -1049,6 +1049,33 @@ tab is gone and `/build/<slug>/quick` redirects).
   - With no reading (declined, indoors), the checkpoint is still added. The card says why, the
     checkpoint has no 📍, Google Maps skips it, and **Set GPS here** retries.
 
+### Hartley Wintney: two Sight checkpoints (2026-12-06)
+
+The War Memorial (`hw-3`) and The Two Red Phone Boxes (`hw-5`) are now **Sight** checkpoints
+in `hunts/hartley-wintney.hunt.json`. Their codes remain as backup codes, and nothing is
+hidden at either.
+
+- **Fingerprints and outlines:** made with the app's own embedder in Chromium, exactly as the
+  Sight tab makes them. They're stored in the file's `media` map like the spot photos.
+- **War memorial:**
+  - Two reference views: the existing spot photo, plus a second Commons photo from another
+    angle ("War memorial near St John, Hartley Wintney", geograph 3625223, Basher Eyre,
+    CC BY-SA 2.0).
+  - How strict 0.42; the camera opens within 40 m.
+  - Measured before adding view 2: it scored 0.48 against view 1, and every other location
+    0.31 or less.
+- **Phone boxes:**
+  - One view (Commons has no other photo). How strict 0.52; within 40 m.
+  - Crops of the boxes scored 0.65–0.84; the red postboxes on the same High Street 0.28–0.37;
+    other locations 0.09 or less.
+- **Checked end to end** with a fake camera:
+  - The memorial's Try it recognised its second photo (0.84).
+  - The phone boxes' Try it rejected a postbox photo (0.41 against 0.52: closer than the
+    stills, so it needs checking on site).
+  - A player unlocked on to checkpoint 3, standing at the memorial's GPS, found it in 2.6 s.
+- **On site:** add reference views from where players stand, confirm GPS, and use Try it to
+  set How strict, especially for the phone boxes against the postboxes.
+
 ### Example hunt: The Hartley Wintney Village Trail (2026-12-05)
 
 `hunts/hartley-wintney.hunt.json`: 8 outdoor checkpoints and a cryptex finale around Hartley Wintney.
