@@ -131,6 +131,8 @@ export function useInstall(): { state: InstallState; install: () => Promise<bool
 export function manualSteps(p: Platform = platform()): string[] {
   switch (p) {
     case 'ios':
+      if (/CriOS/.test(navigator.userAgent)) return ['Tap the Share button (the square with an arrow) at the right of Chrome’s address bar.', 'Tap “Add to Home Screen” (scroll down or tap “More” if it isn’t shown).', 'Tap “Add”. Open the hunt from your home screen from now on.'];
+      if (/FxiOS|EdgiOS/.test(navigator.userAgent)) return ['Open the browser’s menu and tap Share.', 'Tap “Add to Home Screen”.', 'Tap “Add”. Open the hunt from your home screen from now on.'];
       return ['Tap the Share button (the square with an arrow) in Safari’s toolbar.', 'Scroll down and tap “Add to Home Screen”.', 'Tap “Add”. Open the hunt from your home screen from now on.'];
     case 'mac-safari':
       return ['In Safari’s menu bar, choose File → Add to Dock.', 'Click “Add”.'];
@@ -144,15 +146,18 @@ export function manualSteps(p: Platform = platform()): string[] {
 export const appTitle = (app: AppId) => APPS[app].title;
 
 /**
- * Whether to offer installing this app at all. Not the player app on iPhone/iPad:
- * iOS keeps home-screen apps' storage separate from Safari, and a tapped NFC tag
- * always opens in Safari, so an installed player would land on tags un-joined.
- * iPhone players play in Safari (HANDOFF "Poor signal" → Browser).
+ * Whether to offer installing this app: everywhere it isn't already installed.
+ * On iPhone/iPad the home-screen app keeps its own storage, apart from the
+ * browser, and codes scanned with the Camera app or tapped NFC tags open in the
+ * browser, so the install steps tell players to scan from inside the app
+ * (`IOS_PLAY_NOTE`).
  */
-export function offersInstall(app: AppId, state: InstallState): boolean {
-  if (state === 'installed') return false;
-  return !(app === 'play' && platform() === 'ios');
+export function offersInstall(_app: AppId, state: InstallState): boolean {
+  return state !== 'installed';
 }
+
+/** For iPhone players: what the separate home-screen app means for scanning. */
+export const IOS_PLAY_NOTE = 'On iPhone the installed app is separate from your browser: join the hunt in the app, and scan checkpoint codes with its Scan tab. Codes scanned with the Camera app, and tapped tags, open in the browser, where you haven’t joined.';
 
 /** `offersInstall` for the app the current page belongs to, kept up to date. */
 export function useOffersInstall(app: AppId): boolean {

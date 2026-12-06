@@ -1361,6 +1361,23 @@ export function reconcileServerGames(serverSlugs: string[]): number {
   return n;
 }
 
+/**
+ * Remove player copies of hunts the server no longer has (deleted, or moved to
+ * a new link). Copies the server still has, or that can't be checked right now
+ * (no signal), stay. Returns how many were removed.
+ */
+export async function pruneMissingPlayCopies(): Promise<number> {
+  let n = 0;
+  for (const g of index.games.filter((x) => x.server)) {
+    try {
+      await api.snapshot(g.slug);
+    } catch (err) {
+      if (err instanceof ApiFailure && err.status === 404 && deleteGame(g.id)) n++;
+    }
+  }
+  return n;
+}
+
 /** Stop syncing a server game here and remove this device's copy (the server keeps it). */
 export function forgetServerGame(id: string): boolean {
   return deleteGame(id);

@@ -92,11 +92,9 @@ function InstallCard() {
       <span style={{ fontSize: 15, fontWeight: 600 }}>Hunt app</span>
       {state === 'installed' ? (
         <span className="row small" style={{ gap: 6, color: 'var(--green)' }}><IconCheck size={18} /> Installed on this device.</span>
-      ) : ios ? (
-        <span className="small muted" style={{ lineHeight: 1.45 }}>On iPhone and iPad, play in Safari: scanned codes and tapped tags open there, so keep this tab open rather than adding it to your home screen.</span>
       ) : (
         <>
-          <span className="small muted" style={{ lineHeight: 1.45 }}>Install for one-tap access from your home screen. It keeps working in poor signal.</span>
+          <span className="small muted" style={{ lineHeight: 1.45 }}>Install for one-tap access from your home screen. It keeps working in poor signal.{ios && <> You’d carry on in the app with your code above.</>}</span>
           <InstallButton className="btn outline" label="Install the hunt app" />
         </>
       )}

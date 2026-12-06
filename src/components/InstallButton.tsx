@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { appFor, appTitle, manualSteps, offersInstall, platform, useInstall } from '../shared/install';
+import { appFor, appTitle, IOS_PLAY_NOTE, manualSteps, offersInstall, platform, useInstall } from '../shared/install';
 import { IconInstall } from './Icons';
 
 /**
@@ -38,7 +38,8 @@ export function InstallButton({ className = 'ghost', label }: { className?: stri
           <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6, fontSize: 14 }}>
             {manualSteps(p).map((s) => <li key={s}>{s}</li>)}
           </ol>
-          {p === 'ios' && <p className="small muted">On iPhone and iPad this works in Safari (and in Chrome on iOS 16.4 or later, from its Share button).</p>}
+          {p === 'ios' && app === 'play' && <p className="small" style={{ lineHeight: 1.45 }}>{IOS_PLAY_NOTE}</p>}
+          {p === 'ios' && <p className="small muted">Works in Safari, and in Chrome on iOS 16.4 or later.</p>}
           <form method="dialog" className="row" style={{ justifyContent: 'flex-end' }}>
             <button className="primary-sm">OK</button>
           </form>
