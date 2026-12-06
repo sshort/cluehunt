@@ -816,7 +816,7 @@ export function isSoloCode(code: string): boolean {
  * a solo player's own code) from a new phone or browser: no starter key, and a
  * solo player gets their own player back.
  */
-export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: string; starterKey?: string; newPlayer?: boolean }): Promise<JoinResult> {
+export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: string; starterKey?: string; newPlayer?: boolean; carryOn?: boolean }): Promise<JoinResult> {
   const blocked = await sendBeforeSwitching();
   if (blocked) return { ok: false, error: blocked };
   if (!openGame().server) return joinLocal(opts);
@@ -834,7 +834,7 @@ export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: 
   const id = tab.openId;
   const slug = openGame().slug;
   try {
-    const r = await api.join(slug, { name: opts.name.trim(), mode: opts.mode, teamCode: opts.teamCode, starterKey: opts.starterKey, ...(opts.newPlayer ? { newPlayer: true } : {}) });
+    const r = await api.join(slug, { name: opts.name.trim(), mode: opts.mode, teamCode: opts.teamCode, starterKey: opts.starterKey, ...(opts.newPlayer ? { newPlayer: true } : {}), ...(opts.carryOn ? { carryOn: true } : {}) });
     if (tab.openId !== id) return { ok: false, error: 'You switched hunts while joining. Try again.' };
     setMe({ playerId: r.player.id, teamId: r.team.id, token: r.token });
     const snap = await api.snapshot(slug, r.token);
