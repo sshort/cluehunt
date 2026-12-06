@@ -6,7 +6,7 @@ import { IconCheck } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
 import { SoundToggle } from '../components/SoundToggle';
 import { platform, useInstall } from '../shared/install';
-import { leave, teamState, useDB, useMe } from '../shared/store';
+import { isSoloCode, leave, teamState, useDB, useMe } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { RejoinCode } from './Join';
 import { PlayShell } from './PlayShell';
@@ -70,7 +70,7 @@ function AboutBody() {
         ) : (
           <>
             <span className="small" style={{ lineHeight: 1.45 }}>
-              {me.team.code ? <>To carry on later, you’ll need code <b style={{ letterSpacing: '.06em' }}>{me.team.code}</b>. </> : null}Leave the hunt on this phone?
+              {me.team.code && !isSoloCode(me.team.code) ? <>To carry on later, you’ll need your team code <b style={{ letterSpacing: '.06em' }}>{me.team.code}</b>. </> : <>To carry on later, join again with the same name and the starter key. </>}Leave the hunt on this phone?
             </span>
             <div className="row" style={{ gap: 8 }}>
               <button className="btn outline grow" disabled={busy} onClick={() => setConfirming(false)}>Stay</button>
@@ -94,7 +94,7 @@ function InstallCard() {
         <span className="row small" style={{ gap: 6, color: 'var(--green)' }}><IconCheck size={18} /> Installed on this device.</span>
       ) : (
         <>
-          <span className="small muted" style={{ lineHeight: 1.45 }}>Install for one-tap access from your home screen. It keeps working in poor signal.{ios && <> You’d carry on in the app with your code above.</>}</span>
+          <span className="small muted" style={{ lineHeight: 1.45 }}>Install for one-tap access from your home screen. It keeps working in poor signal.{ios && <> In the app, join again with the same name and the starter key to carry on.</>}</span>
           <InstallButton className="btn outline" label="Install the hunt app" />
         </>
       )}
