@@ -307,8 +307,10 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
   const game = useOpenGame();
   const url = tagUrl(game.slug, stop.code);
   const canWebNfc = 'NDEFReader' in window;
-  const f = featuresOf(useDB().draft);
+  const draft = useDB().draft;
+  const f = featuresOf(draft);
   const mini = stop.type === 'Mini-game'; // played from the clue: no QR or tag to print
+  const isFinale = draft.stops[E.finaleIndex(draft)]?.id === stop.id;
 
   const writeNfc = async () => {
     try {
@@ -357,7 +359,13 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
       )}
       {mini && <span className="small muted" style={{ flex: '1 1 100%' }}>A Mini-game checkpoint has no QR code or NFC tag: players open the game from their clue. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback, typed on the Scan screen.</span>}
       {!f.qr && !f.nfc && !mini && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Code</h2><span className="small muted">Players type <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> on the Scan screen, or open <b style={{ color: 'var(--ink)' }}>{url}</b>. Change the code in Placement.</span></div>}
-      {(challengeKinds(f).length > 0 || stop.type === 'Mini-game') && <ChallengeEditor stop={stop} edit={edit} />}
+      {isFinale && stop.challenge ? (
+        <div className="col" style={{ flex: '1 1 100%', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+          <h2 style={{ fontSize: 15, fontWeight: 600 }}>What the link opens</h2>
+          <span className="small muted">The finale goes straight to the number cryptex, so its link can’t open a mini-game. The {stop.challenge.title} set here is ignored.</span>
+          <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => edit((s) => { s.challenge = undefined; })}>Remove the mini-game</button>
+        </div>
+      ) : !isFinale && (challengeKinds(f).length > 0 || stop.type === 'Mini-game') && <ChallengeEditor stop={stop} edit={edit} />}
     </div>
   );
 }

@@ -95,7 +95,11 @@ export function effectiveHunt(h: Hunt): Hunt {
     if (!f.sight || out.type !== 'Sight') delete out.sight;
     return out;
   };
-  return { ...h, stops: h.stops.map(strip), ...(f.phases ? {} : { phases: undefined }) };
+  const stops = h.stops.map(strip);
+  // The finale opens the number cryptex directly: a link mini-game there is ignored (E.linkChallenge).
+  const last = stops.at(-1);
+  if (f.cryptex && last?.type === 'Lockbox' && last.challenge) stops[stops.length - 1] = { ...last, challenge: undefined };
+  return { ...h, stops, ...(f.phases ? {} : { phases: undefined }) };
 }
 
 /** Things in the draft that use a switched-off feature, for the Builder to point out. */
@@ -113,6 +117,8 @@ export function featureWarnings(h: Hunt): string[] {
   if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time');
   if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !s.photo?.target).length, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo in the checkpoint’s Photo tab; until then players type the code');
   if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && !s.sight?.refs.length).length, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one in the checkpoint’s Sight tab; until then players type its code');
-  if (f.cryptex && h.stops[h.stops.length - 1]?.type !== 'Lockbox') w.push('The last checkpoint isn’t a Lockbox, so the cryptex finale is skipped.');
+  const last = h.stops[h.stops.length - 1];
+  if (f.cryptex && last?.type === 'Lockbox' && last.challenge) w.push('The final Lockbox has a link mini-game. It’s ignored: players go straight to the number cryptex. Set its link to “Clue only”.');
+  if (f.cryptex && last?.type !== 'Lockbox') w.push('The last checkpoint isn’t a Lockbox, so the cryptex finale is skipped.');
   return w;
 }

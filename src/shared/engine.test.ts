@@ -554,3 +554,21 @@ describe('deviceNeeds', () => {
     expect(E.deviceNeeds({ ...seedHunt(), stops: [], needs: { camera: true, location: false } })).toEqual({ camera: true, location: false });
   });
 });
+
+describe('a link mini-game on the finale Lockbox', () => {
+  it('is ignored: the finale goes straight to the number cryptex', () => {
+    const hunt = seedHunt();
+    hunt.phases = [];
+    const fin = E.finaleIndex(hunt);
+    hunt.stops[fin] = { ...hunt.stops[fin], challenge: C.defaultChallenge('cryptex') };
+    expect(E.linkChallenge(hunt, fin)).toBeUndefined();
+    const events: HuntEvent[] = [{ id: 'w', t: T0, kind: 'wave', session: 'live', data: { n: 1 } }];
+    const session = E.sessionState(events, 'live');
+    // Walk to the finale with GM unlocks, then open the cryptex without any mini-game.
+    for (let i = 0; i < fin; i++) events.push({ id: `u${i}`, t: T0 + 1 + i, kind: 'gm_unlock', session: 'live', teamId: team.id, stopId: hunt.stops[i].id });
+    const st = E.deriveTeam(hunt, team, events, E.sessionState(events, 'live'));
+    expect(st.index).toBe(fin);
+    expect(st.challengeDone).toBe(true);
+    expect(E.tryFinale(hunt, st, session, E.combination(hunt), 'p1', null).ok).toBe(true);
+  });
+});

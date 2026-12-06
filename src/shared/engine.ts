@@ -68,6 +68,11 @@ export function finaleIndex(hunt: Hunt): number {
   return featuresOf(hunt).cryptex && hunt.stops.at(-1)?.type === 'Lockbox' ? hunt.stops.length - 1 : -1;
 }
 
+/** The mini-game a checkpoint's link opens. Never the finale's: players go straight to the number cryptex. */
+export function linkChallenge(hunt: Hunt, index: number) {
+  return index === finaleIndex(hunt) ? undefined : hunt.stops[index]?.challenge;
+}
+
 /* ---------------- session-wide state ---------------- */
 
 export interface SessionState {
@@ -149,7 +154,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     finishedAt: null,
     arrivedAt: waveStart,
     found: false,
-    challengeDone: !hunt.stops[0]?.challenge,
+    challengeDone: !linkChallenge(hunt, 0),
     hintsShown: 0,
     solved: [],
     digits: [],
@@ -178,7 +183,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     st.stop = hunt.stops[st.index] ?? null;
     st.arrivedAt = e.t;
     st.found = false;
-    st.challengeDone = !st.stop?.challenge;
+    st.challengeDone = !linkChallenge(hunt, st.index);
     st.hintsShown = 0;
     st.hotColdUnlockedByGm = false;
     st.helpAt = null;
@@ -525,7 +530,7 @@ export function submitChallenge(hunt: Hunt, st: TeamState, session: SessionState
   const blocked = blockReason(st, session) ?? phaseBlock(hunt, st.stop, now)?.message;
   if (blocked) return { kind: 'blocked', reason: blocked, events: [] };
   const stop = st.stop!;
-  if (!stop.challenge || (!st.found && stop.type !== 'Mini-game')) return { kind: 'not-found', events: [] };
+  if (!linkChallenge(hunt, st.index) || !stop.challenge || (!st.found && stop.type !== 'Mini-game')) return { kind: 'not-found', events: [] };
   if (st.challengeDone) return { kind: 'cleared', stop, events: [] };
   if (!C.verify(stop.challenge, stop.code, proof)) return { kind: 'wrong', reason: 'That didn’t check out. Try again.', events: [] };
   const base = { teamId: st.team.id, playerId, stopId: stop.id };
