@@ -7,6 +7,7 @@ import { decodeQr } from './qrDecode';
 import { useEffect, useRef, useState } from 'react';
 import { IconTorch } from './Icons';
 import { cameraAllowed, openCamera, releaseCamera } from './camera';
+import { cameraFixText } from '../shared/permissionHelp';
 
 interface BarcodeDetectorLike {
   detect(src: CanvasImageSource): Promise<{ rawValue: string }[]>;
@@ -196,7 +197,7 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
       void loop();
     } catch (e) {
       setState('error');
-      setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Camera permission was declined. Type the code instead.' : e instanceof Error ? e.message : 'Camera unavailable.');
+      setError(e instanceof Error && e.name === 'NotAllowedError' ? `Camera is blocked. ${cameraFixText()} Or type the code instead.` : e instanceof Error ? e.message : 'Camera unavailable.');
     }
   }
 

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { describe, guideRect, PhotoMatcher, scoreFrame, type MatchEvent, type PhotoSig, type Strictness } from '../shared/photomatch';
 import type { PhotoRef } from '../shared/types';
+import { cameraFixText } from '../shared/permissionHelp';
 
 export interface Candidate {
   id: string;
@@ -63,7 +64,7 @@ export function PhotoScanner({ candidates, aspect, strictness, onMatch, onScores
       loop();
     } catch (e) {
       setState('error');
-      setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Camera permission was declined. Type the code instead.' : e instanceof Error ? e.message : 'Camera unavailable.');
+      setError(e instanceof Error && e.name === 'NotAllowedError' ? `Camera is blocked. ${cameraFixText()} Or type the code instead.` : e instanceof Error ? e.message : 'Camera unavailable.');
     }
   }
 
