@@ -142,7 +142,7 @@ function StopsSection() {
     sessionStorage.setItem('cluehunt.build.sel', id);
   };
   const f = featuresOf(hunt);
-  const triggerTab = stop.type === 'Mini-game' ? 'Mini-game' : stop.type === 'Sight' ? 'Backup code' : f.qr && f.nfc ? 'QR & NFC' : f.qr ? 'QR code' : f.nfc ? 'NFC tag' : 'Link & code';
+  const triggerTab = stop.type === 'Mini-game' ? 'Mini-game' : stop.type === 'Sight' ? 'Backup code' : stop.type === 'Live staff' ? 'Password' : idx === E.finaleIndex(hunt) ? 'Finale' : stop.type === 'Hidden cache' ? 'Cache card' : f.qr && f.nfc ? 'QR & NFC' : f.qr ? 'QR code' : f.nfc ? 'NFC tag' : 'Link & code';
   const photoOn = f.photo && stop.type === 'Photo';
   const sightOn = f.sight && stop.type === 'Sight';
   const tab = (tabPicked === 'photo' && !photoOn) || (tabPicked === 'sight' && !sightOn) || (tabPicked === 'hints' && !f.hints) ? 'clue' : tabPicked;
@@ -309,8 +309,12 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
   const canWebNfc = 'NDEFReader' in window;
   const draft = useDB().draft;
   const f = featuresOf(draft);
-  const mini = stop.type === 'Mini-game'; // played from the clue: no QR or tag to print
   const isFinale = draft.stops[E.finaleIndex(draft)]?.id === stop.id;
+  // Nothing to scan: a mini-game is played from the clue, a staff password is typed, the finale opens from its clue.
+  const mini = stop.type === 'Mini-game';
+  const staff = stop.type === 'Live staff';
+  const cache = stop.type === 'Hidden cache';
+  const noTag = mini || staff || isFinale;
 
   const writeNfc = async () => {
     try {
@@ -324,9 +328,12 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
 
   return (
     <div className="row wrap" style={{ gap: 24, alignItems: 'flex-start' }}>
-      {f.qr && !mini && (
+      {staff && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Password</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Brief the staff member with the password <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b>. Players type it on their clue screen. There’s no QR code or tag to print. Change the password in Placement.</span></div>}
+      {isFinale && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Finale</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Players open the number cryptex from the final clue, once they’ve finished the other checkpoints: there’s nothing to scan and no tag to print. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback.</span></div>}
+      {f.qr && !noTag && (
       <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>QR code</h2>
+        <h2 style={{ fontSize: 15, fontWeight: 600 }}>{cache ? 'Card for inside the cache' : 'QR code'}</h2>
+        {cache && <span className="small muted" style={{ lineHeight: 1.45 }}>Players type the code on their clue screen, or scan the QR on this card. Either works.</span>}
         <div className="row" style={{ gap: 16 }}>
           <Qr text={url} color={color} monogram={mono ? 'S' : ''} label={`QR for ${stop.code}`} />
           <div className="col" style={{ gap: 10 }}>
@@ -342,7 +349,7 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
         <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => downloadText(`${stop.code}.svg`, printSheet(stop, url, color, mono))}>Download print file</button>
       </div>
       )}
-      {f.nfc && !mini && (
+      {f.nfc && !noTag && !cache && (
       <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>NFC tag {stop.type.includes('NFC') ? '' : <span className="muted" style={{ fontWeight: 400 }}>(backup)</span>}</h2>
         <label className="lbl">Tag link<input className="fld sm" readOnly value={url} onFocus={(e) => e.target.select()} /></label>
@@ -358,7 +365,7 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
       </div>
       )}
       {mini && <span className="small muted" style={{ flex: '1 1 100%' }}>A Mini-game checkpoint has no QR code or NFC tag: players open the game from their clue. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback, typed on the Scan screen.</span>}
-      {!f.qr && !f.nfc && !mini && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Code</h2><span className="small muted">Players type <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> on the Scan screen, or open <b style={{ color: 'var(--ink)' }}>{url}</b>. Change the code in Placement.</span></div>}
+      {!f.qr && !f.nfc && !noTag && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Code</h2><span className="small muted">Players type <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> on the Scan screen, or open <b style={{ color: 'var(--ink)' }}>{url}</b>. Change the code in Placement.</span></div>}
       {isFinale && stop.challenge ? (
         <div className="col" style={{ flex: '1 1 100%', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
           <h2 style={{ fontSize: 15, fontWeight: 600 }}>What the link opens</h2>
