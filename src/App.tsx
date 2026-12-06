@@ -70,6 +70,7 @@ export function App() {
           <Route path="test" element={<DryRun />} />
           <Route path="dry-run" element={<ToGm sub="test" />} />
           <Route path="pack-up" element={<PackUp />} />
+          <Route path="pack-up/walk" element={<GmPhonePage title="Pack-up walk"><SetupWalk mode="packup" /></GmPhonePage>} />
           <Route path="*" element={<ToGm />} />
         </Route>
         {/* Both apps start from your games on the hunt server. */}
