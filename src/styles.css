@@ -233,3 +233,8 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .cx-scroll-paper::before { top: -6px; }
 .cx-scroll-paper::after { bottom: -6px; }
 @keyframes cxScroll { from { opacity: 0; transform: translateY(-16px) scaleY(.2); } to { opacity: 1; transform: none; } }
+
+/* The scanners' live camera picture: not something to tap. Stops iPhone's
+   callout / Live Text "edit" pop-up and the media controls appearing over it
+   (taps still reach the scanner around it). */
+.cam-video { pointer-events: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

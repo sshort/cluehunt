@@ -115,7 +115,7 @@ export function SightScanner({ hunt, stop, onMatch, onHelp, test = false, height
   return (
     <div className="col" style={{ gap: 8 }}>
       <div style={{ position: 'relative', height, borderRadius: 18, overflow: 'hidden', background: '#1B1E1C' }}>
-        <video ref={video} playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: state === 'running' || state === 'matched' ? 'block' : 'none' }} />
+        <video ref={video} className="cam-video" playsInline muted disablePictureInPicture disableRemotePlayback controls={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: state === 'running' || state === 'matched' ? 'block' : 'none' }} />
         {ghostOn && sight.ghost && (state === 'running' || state === 'loading') && (
           <img src={sight.ghost} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.38, pointerEvents: 'none' }} />
         )}

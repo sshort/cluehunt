@@ -7,6 +7,7 @@ import { decodeQr } from './qrDecode';
 import { useEffect, useRef, useState } from 'react';
 import { IconTorch } from './Icons';
 import { cameraAllowed, openCamera, releaseCamera } from './camera';
+import { cameraFixText } from '../shared/permissionHelp';
 
 interface BarcodeDetectorLike {
   detect(src: CanvasImageSource): Promise<{ rawValue: string }[]>;
@@ -196,7 +197,7 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
       void loop();
     } catch (e) {
       setState('error');
-      setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Camera permission was declined. Type the code instead.' : e instanceof Error ? e.message : 'Camera unavailable.');
+      setError(e instanceof Error && e.name === 'NotAllowedError' ? `Camera is blocked. ${cameraFixText()} Or type the code instead.` : e instanceof Error ? e.message : 'Camera unavailable.');
     }
   }
 
@@ -295,7 +296,7 @@ export function Scanner({ onResult, hint, height = 330, paused = false }: { onRe
   return (
     <div className="col" style={{ gap: 8, flex: 'none' }}>
     <div onPointerUp={state === 'running' ? focusAt : undefined} style={{ position: 'relative', height, borderRadius: 18, background: '#1B211E', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>
-      <video ref={video} playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: state === 'running' ? 1 : 0 }} />
+      <video ref={video} className="cam-video" playsInline muted disablePictureInPicture disableRemotePlayback controls={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: state === 'running' ? 1 : 0 }} />
       {state !== 'running' && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 45%,#36413B 0%,#1B211E 70%)' }} />}
       <div style={{ position: 'relative', width: 200, height: 200 }}>
         {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { describe, guideRect, PhotoMatcher, scoreFrame, type MatchEvent, type PhotoSig, type Strictness } from '../shared/photomatch';
 import type { PhotoRef } from '../shared/types';
+import { cameraFixText } from '../shared/permissionHelp';
 
 export interface Candidate {
   id: string;
@@ -63,7 +64,7 @@ export function PhotoScanner({ candidates, aspect, strictness, onMatch, onScores
       loop();
     } catch (e) {
       setState('error');
-      setError(e instanceof Error && e.name === 'NotAllowedError' ? 'Camera permission was declined. Type the code instead.' : e instanceof Error ? e.message : 'Camera unavailable.');
+      setError(e instanceof Error && e.name === 'NotAllowedError' ? `Camera is blocked. ${cameraFixText()} Or type the code instead.` : e instanceof Error ? e.message : 'Camera unavailable.');
     }
   }
 
@@ -99,7 +100,7 @@ export function PhotoScanner({ candidates, aspect, strictness, onMatch, onScores
   const g = guideRect(size.w || 1, size.h || 1, aspect);
   return (
     <div ref={box} style={{ position: 'relative', height, borderRadius: 18, background: '#1B211E', overflow: 'hidden', flex: 'none' }}>
-      <video ref={video} playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: state === 'running' ? 1 : 0 }} />
+      <video ref={video} className="cam-video" playsInline muted disablePictureInPicture disableRemotePlayback controls={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: state === 'running' ? 1 : 0 }} />
       {state !== 'running' && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 45%,#36413B 0%,#1B211E 70%)' }} />}
       {size.w > 0 && (
         <div aria-hidden style={{ position: 'absolute', left: g.x, top: g.y, width: g.w, height: g.h, border: '3px solid #fff', borderRadius: 10, boxShadow: '0 0 0 9999px rgba(0,0,0,.35)' }} />

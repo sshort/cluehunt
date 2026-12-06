@@ -2,7 +2,7 @@
 // joining rather than at the first checkpoint. Joining waits until each one is
 // allowed, or the phone can't offer it at all (no camera, no location).
 import { useEffect, useState } from 'react';
-import { platform } from '../shared/install';
+import { browser, permissionFixSteps, type Perm } from '../shared/permissionHelp';
 import { cameraAllowed, openCamera, releaseCamera } from './camera';
 
 /** unknown: still checking · ask: not allowed yet · ready: allowed · declined: refused · missing: this phone can't */
@@ -98,8 +98,8 @@ export function usePermissions(needs: Needs) {
 export function PermissionsCheck({ camera, location, allow }: ReturnType<typeof usePermissions>) {
   if (camera === undefined && location === undefined) return null;
   if (camera === 'unknown' || location === 'unknown') return null;
-  const ios = platform() === 'ios';
-  const declined = camera === 'declined' || location === 'declined';
+  const blocked: Perm[] = [...(camera === 'declined' ? ['camera' as const] : []), ...(location === 'declined' ? ['location' as const] : [])];
+  const declined = blocked.length > 0;
   return (
     <section className="card r16" style={{ gap: 10 }} aria-label="Camera and location">
       <span style={{ fontSize: 15, fontWeight: 600 }}>Before you join</span>
@@ -126,13 +126,14 @@ export function PermissionsCheck({ camera, location, allow }: ReturnType<typeof 
         />
       )}
       {declined && (
-        <span className="small muted" style={{ lineHeight: 1.45 }}>
-          {ios
-            ? <>To allow it: tap <b>aA</b> in Safari’s address bar → <b>Website Settings</b> → set <b>Camera</b> and <b>Location</b> to <b>Allow</b>. If Location stays blocked, check <b>Settings → Privacy &amp; Security → Location Services → Safari Websites</b>. Then tap Try again.</>
-            : <>To allow it: tap the icon at the left of the address bar → <b>Permissions</b> (or <b>Site settings</b>) → allow <b>Camera</b> and <b>Location</b>. Then tap Try again.</>}
-        </span>
+        <div className="col" style={{ gap: 4 }}>
+          <span className="small" style={{ fontWeight: 600 }}>To allow {blocked.length > 1 ? 'them' : 'it'}:</span>
+          <ol className="small muted" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.5 }}>
+            {permissionFixSteps(blocked).map((step) => <li key={step}>{step}</li>)}
+          </ol>
+        </div>
       )}
-      {!declined && ios && (camera === 'ask' || location === 'ask') && (
+      {!declined && browser() === 'ios-safari' && (camera === 'ask' || location === 'ask') && (
         <span className="small muted" style={{ lineHeight: 1.45 }}>
           iPhone: so Safari stops asking during the hunt, tap <b>aA</b> in the address bar → <b>Website Settings</b> → <b>Allow</b> for each.
         </span>
