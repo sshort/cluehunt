@@ -38,9 +38,11 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const hunt = source === 'draft' ? effectiveHunt(db.draft) : liveHunt(db);
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
-  // Players join the published hunt, so join links carry its key, not the draft's.
-  const key = live ? doorKey(effectiveHunt(live)) : undefined;
+  // Players join the published hunt, so join links carry its key, not the draft's. With
+  // nothing published yet the draft's key prints (the warning below says to publish first),
+  // so the key never silently drops off the cards.
   const draftKey = doorKey(hunt);
+  const key = live ? doorKey(effectiveHunt(live)) : draftKey;
   const keyMismatch = !!live && source === 'draft' && draftKey !== key;
   const html = useMemo(() => packHtml({
     hunt, teams: db.teams, setup: db.setup, kit: db.kit, starterKey: key,
