@@ -893,6 +893,40 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Setup and pack up walk like the route walk (2026-12-06)
+
+Setup and pack up go through the same list of items, route by route. They now share one
+phone walk in the Builder's route-walk style (`src/tools/SetupWalk.tsx`, `mode` is `setup` or
+`packup`).
+
+- **Each item shows:**
+  - the checkpoint and its location;
+  - the hiding spot;
+  - a picture: the photo taken at setup, else the Builder's spot photo;
+  - where it is: the setup reading, else the planned location, with **View in Google Maps**
+    and the distance and walking time from the previous item.
+- **Moving between items:** **Previous** and **Next item** (or **Skip for now**), a progress bar,
+  and a route picker with counts. **Done** on the last item goes back to the overview.
+- **Setup mode** keeps the four steps (place, scan, GPS, photo), the plan-mismatch choice and
+  **Can't place it here…**.
+- **Pack-up mode:** **Collected it** (tap again to undo). The walk is at `/gm/<slug>/pack-up/walk`.
+- **The walk stays on its item** (the item is named in the link), so finishing one doesn't jump
+  ahead.
+- **On phones** (under 760 px), the Setup and Pack up overviews show the same list
+  (`src/gm/RouteItems.tsx`) instead of the tables:
+  - Items are grouped by route, each with a thumbnail, its spot and its status, and a
+    **Walk this route** button.
+  - Tapping an item opens the walk at it. Pack up ticks items off right in the list.
+  - Setup's counts become one compact card.
+  - Desktop keeps the tables.
+- The Builder's **Walk the route** is unchanged: it sets checkpoint locations while building.
+  The Games Master's setup walk confirms them on the day.
+- **Checked** in Chromium at 390 px:
+  - From the list: opened the walk at an item, went back with Previous, then placed, scanned,
+    confirmed the GPS (0 m from plan) and added a photo.
+  - In the pack-up walk: collected an item, and the list showed it ticked.
+  - The desktop table still shows all 9 rows.
+
 ### Sight checkpoints: find a landmark with the camera (2026-12-06)
 
 From `treasure-hunt-pwa-plan-v2.md` (phases 1–2; phase 3 calibration is the Try it meter; the

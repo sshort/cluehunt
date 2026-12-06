@@ -3,9 +3,15 @@
 import { useState } from 'react';
 import { downloadText } from '../components/Qr';
 import { gm, liveHunt, update, useDB, useOpenGame } from '../shared/store';
+import { Link } from 'react-router-dom';
 import { GmPage } from './GmShell';
+import { RouteItems } from './RouteItems';
+import { useWide } from '../components/useWide';
+import { useOrgLinks } from '../play/GameRoutes';
 
 export function PackUp() {
+  const O = useOrgLinks();
+  const wide = useWide(760);
   const db = useDB();
   const game = useOpenGame();
   const hunt = liveHunt(db);
@@ -36,7 +42,12 @@ export function PackUp() {
         <div className="card stat"><span>Collected</span><span className="num">{collected} <small>of {db.setup.length}</small></span></div>
         <div className="card stat"><span>Still out</span><span className="num">{db.setup.length - collected}</span></div>
       </div>
-      {routes.map((r) => {
+      <div className="row wrap" style={{ gap: 8 }}>
+        <Link to={O.gm('pack-up/walk')} className="primary-sm">Open the pack-up walk</Link>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>Item by item, route by route: the spot, its photo and a map link, then tick it off.</span>
+      </div>
+      {!wide && <RouteItems mode="packup" />}
+      {wide && routes.map((r) => {
         const items = db.setup.filter((i) => i.route === r);
         return (
           <section key={r} className="card flush r16">

@@ -1,15 +1,21 @@
-// Setup walkthrough (crew phone): place → scan to register → set GPS coordinates → photo.
-import { useRef, useState } from 'react';
+// The crew's walk round the venue, one item at a time, in the Builder's route-walk style.
+// The same list serves both ends of the day:
+//   setup:   place → scan to register → set GPS → photo
+//   pack up: find it (its photo, spot and map link) → collected
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { tagUrl } from '../components/Qr';
 import { Scanner } from '../components/Scanner';
 import { challengeName } from '../shared/challenges';
 import * as E from '../shared/engine';
-import { sampleGps } from '../shared/hotcold';
+import { mapsPointUrl } from '../shared/gmaps';
+import { haversineM, sampleGps } from '../shared/hotcold';
 import { liveHunt, setStopGps, update, useDB, useOpenGame } from '../shared/store';
-import type { SetupItem } from '../shared/types';
+import type { DB, SetupItem } from '../shared/types';
 import { Phone } from '../play/PlayShell';
 import { useOrgLinks } from '../play/GameRoutes';
+
+export type WalkMode = 'setup' | 'packup';
 
 async function compress(file: File, maxPx = 640): Promise<string> {
   const bmp = await createImageBitmap(file);
@@ -21,39 +27,80 @@ async function compress(file: File, maxPx = 640): Promise<string> {
   return c.toDataURL('image/jpeg', 0.7);
 }
 
-export function SetupWalk() {
+/** Whether an item's part of the day is finished. */
+export function itemDone(i: SetupItem, mode: WalkMode): boolean {
+  return mode === 'packup' ? !!i.collectedAt : i.status === 'Verified' && E.gpsDone(i) && !!i.photo;
+}
+
+/** Where an item is: the reading taken at setup, else its checkpoint's planned location. */
+export function itemPlace(db: DB, i: SetupItem): { lat: number; lng: number; acc?: number; label: string } | undefined {
+  if (i.gps) return { ...i.gps, label: 'Set at setup' };
+  const p = E.plannedGps(db.draft.stops.find((s) => s.id === i.stopId));
+  return p ? { ...p, label: `Planned (${E.GPS_SOURCE[p.by].toLowerCase()})` } : undefined;
+}
+
+/** The best picture of an item's spot: the photo taken at setup, else the Builder's spot photo. */
+export function itemPicture(db: DB, i: SetupItem): { src: string; label: string } | undefined {
+  if (i.photo) return { src: i.photo, label: 'Photo taken at setup' };
+  const sp = db.draft.stops.find((s) => s.id === i.stopId)?.spotPhoto;
+  return sp ? { src: sp, label: 'Spot photo from the Builder' } : undefined;
+}
+
+export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
   const O = useOrgLinks();
   const db = useDB();
   const game = useOpenGame();
   const hunt = liveHunt(db);
+  const packup = mode === 'packup';
+  const home = O.gm(packup ? 'pack-up' : 'setup');
   const [params, setParams] = useSearchParams();
   const routes = [...new Set(db.setup.map((i) => i.route))];
-  const route = params.get('route') ?? routes[0];
+  const asked = db.setup.find((i) => i.id === params.get('item'));
+  const route = params.get('route') ?? asked?.route ?? routes[0];
   const items = db.setup.filter((i) => i.route === route);
-  const firstOpen = Math.max(0, items.findIndex((i) => i.status !== 'Verified' || !E.gpsDone(i) || !i.photo));
-  const [pos, setPos] = useState<number | null>(null);
-  const idx = Math.min(pos ?? firstOpen, items.length - 1);
+  const wanted = items.findIndex((i) => i.id === asked?.id);
+  const idx = wanted >= 0 ? wanted : Math.max(0, items.findIndex((i) => !itemDone(i, mode)));
   const item = items[idx];
   const [scanning, setScanning] = useState(false);
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  // Name the item in the link, so finishing it doesn't jump to the next open one.
+  useEffect(() => {
+    if (item && params.get('item') !== item.id) setParams({ route, item: item.id }, { replace: true });
+  }, [item?.id, route]);
 
-  if (!item) return <Phone><div className="phone-body">No items on this route. <Link to={O.gm('setup')}>Back</Link></div></Phone>;
+  if (!item) return <Phone><div className="phone-body">No items on this route. <Link to={home}>Back</Link></div></Phone>;
 
   const stop = hunt.stops.find((s) => s.id === item.stopId);
+  const draftStop = db.draft.stops.find((s) => s.id === item.stopId);
   const scannable = !!stop && E.normalizeCode(item.code) === E.normalizeCode(stop.code);
   const patch = (p: Partial<SetupItem>) => update((d) => Object.assign(d.setup.find((x) => x.id === item.id)!, p));
+  const go = (k: number) => {
+    const next = items[Math.max(0, Math.min(items.length - 1, k))];
+    setParams({ route, item: next.id });
+    setMsg(null);
+    setScanning(false);
+  };
 
+  const place = itemPlace(db, item);
+  const prev = items.slice(0, idx).reverse().map((i) => ({ i, p: itemPlace(db, i) })).find((x) => x.p);
+  const fromPrev = place && prev ? Math.round(haversineM(prev.p!, place)) : null;
+  const picture = itemPicture(db, item);
+  const doneCount = items.filter((i) => itemDone(i, mode)).length;
+
+  /* ---------- setup steps ---------- */
   const placed = !!item.placedAt || item.status === 'Placed' || item.status === 'Verified';
   const registered = item.status === 'Verified';
   const needGps = E.gpsRequired(hunt, item);
   const gpsSet = E.gpsDone(item);
-  const photographed = !!item.photo;
-  const step = !placed ? 0 : !registered ? 1 : !gpsSet ? 2 : !photographed ? 3 : 4;
+  const step = !placed ? 0 : !registered ? 1 : !gpsSet ? 2 : !item.photo ? 3 : 4;
+  // The stop's location from the build phase; only the stop's own trigger item is checked against it.
+  const plan = scannable ? E.plannedGps(draftStop) : undefined;
+  const mismatch = item.gpsCheck?.outcome === 'mismatch';
 
-  const register = async (raw?: string) => {
+  const register = (raw?: string) => {
     if (scannable && raw !== undefined && E.normalizeCode(raw) !== E.normalizeCode(item.code)) {
       setMsg({ ok: false, text: `That’s ${raw}. This item should be ${item.code}.` });
       return;
@@ -63,12 +110,6 @@ export function SetupWalk() {
     setMsg({ ok: true, text: `${item.code} linked to ${stop?.name ?? 'the hunt'}. Now ${plan ? 'confirm' : 'set'} its GPS location.` });
     setCode('');
   };
-
-  // The stop's location from the build phase (route walk or typed in), if any. Only the
-  // stop's own trigger item is checked against it and may update it.
-  const draftStop = db.draft.stops.find((s) => s.id === item.stopId);
-  const plan = scannable ? E.plannedGps(draftStop) : undefined;
-  const mismatch = item.gpsCheck?.outcome === 'mismatch';
 
   // Stand at the hiding spot and take a smoothed reading. With a plan: confirm it
   // (close enough) or flag the difference for crew to decide. Without: set it.
@@ -107,11 +148,10 @@ export function SetupWalk() {
     patch({ gpsCheck: { outcome: 'updated', distM: item.gpsCheck?.distM } });
     setMsg({ ok: true, text: `${stop.name}’s location updated to where the item is now.` });
   };
-
   const photo = async (f?: File) => {
     if (!f) return;
     patch({ photo: await compress(f) });
-    setMsg({ ok: true, text: 'Photo saved for the “find me” hint and pack-down.' });
+    setMsg({ ok: true, text: 'Photo saved for the “find me” hint and pack up.' });
   };
 
   const steps = [
@@ -126,7 +166,7 @@ export function SetupWalk() {
           ? `Planned on the ${E.GPS_SOURCE[plan.by].toLowerCase()}${plan.acc !== undefined ? ` (±${Math.round(plan.acc)} m)` : ''}. Stand at the spot to confirm it`
           : needGps
             ? 'Required, and not set while building: stand at the hiding spot to set it (hot-or-cold target)'
-            : scannable ? 'Not set while building: stand at the spot to set it. Used for pack-down' : 'Stand at the spot. Used to find it again at pack-down',
+            : scannable ? 'Not set while building: stand at the spot to set it. Used for pack up' : 'Stand at the spot. Used to find it again at pack up',
       done: !item.gps ? 'Skipped (indoors)'
         : item.gpsCheck?.outcome === 'confirmed' ? `Confirmed · ${item.gpsCheck.distM} m from plan · ±${Math.round(item.gps.acc)} m`
         : item.gpsCheck?.outcome === 'updated' ? `Location moved ${item.gpsCheck.distM} m to here · ±${Math.round(item.gps.acc)} m`
@@ -135,99 +175,133 @@ export function SetupWalk() {
       go: setGps,
       skip: needGps ? undefined : () => { patch({ gpsSkipped: true, gpsCheck: undefined }); setMsg({ ok: true, text: 'GPS skipped for this indoor item.' }); },
     },
-    { label: 'Photo in place', todo: 'Used for the “find me” hint and pack-down', done: 'Photo saved', action: 'Take photo', go: () => file.current?.click() },
+    { label: 'Photo in place', todo: 'Used for the “find me” hint and pack up', done: 'Photo saved', action: 'Take photo', go: () => file.current?.click() },
   ] as { label: string; todo: string; done: string; action: string; go: () => void; important?: boolean; skip?: () => void }[];
 
-  const go = (d: number) => {
-    setPos(Math.max(0, Math.min(items.length - 1, idx + d)));
-    setMsg(null);
-    setScanning(false);
-  };
+  const barColour = (it: SetupItem, k: number) => k === idx ? 'var(--brass-dark)'
+    : itemDone(it, mode) ? 'var(--green)'
+    : !packup && it.status === 'Problem' ? 'var(--error)'
+    : !packup && it.status !== 'Not placed' ? '#B9CDBF' : '#E2DDD1';
+  const last = idx === items.length - 1;
+  const finished = packup ? !!item.collectedAt : step >= 4;
 
   return (
-    <Phone banner={<div className="mode-banner" style={{ background: '#DCE8E0', color: 'var(--green-hover)' }}>SETUP MODE · {route.toUpperCase()} ROUTE</div>}>
+    <Phone banner={<div className="mode-banner" style={{ background: packup ? '#EFE6D2' : '#DCE8E0', color: packup ? 'var(--brass-text)' : 'var(--green-hover)' }}>{packup ? 'PACK UP' : 'SETUP'} · {route.toUpperCase()} ROUTE</div>}>
       <div className="phone-body" style={{ paddingTop: 14, gap: 12 }}>
         <div className="col" style={{ gap: 6 }}>
           <div className="spread" style={{ fontSize: 13, fontWeight: 600 }}>
-            <span>Item {idx + 1} of {items.length} on your route</span>
-            <span className="muted">{stop ? `Checkpoint ${E.stopLabel(hunt, hunt.stops.indexOf(stop))} · ${stop.name}` : 'Join'}</span>
+            <span>Item {idx + 1} of {items.length}</span>
+            <span className="muted">{doneCount} of {items.length} {packup ? 'collected' : 'set up'}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${items.length},minmax(0,1fr))`, gap: 4 }}>
-            {items.map((it, k) => <button key={it.id} aria-label={`Item ${k + 1}: ${it.item}`} onClick={() => setPos(k)} style={{ height: 6, border: 0, padding: 0, borderRadius: 3, background: k === idx ? 'var(--brass-dark)' : it.status === 'Verified' && E.gpsDone(it) ? 'var(--green)' : it.status === 'Problem' ? 'var(--error)' : '#E2DDD1' }} />)}
+            {items.map((it, k) => <button key={it.id} aria-label={`Item ${k + 1}: ${it.item}${itemDone(it, mode) ? packup ? ', collected' : ', done' : ''}`} onClick={() => go(k)} style={{ height: 6, border: 0, padding: 0, borderRadius: 3, background: barColour(it, k) }} />)}
           </div>
-          <select className="fld sm" aria-label="Route" value={route} onChange={(e) => { setParams({ route: e.target.value }); setPos(null); setMsg(null); }}>
-            {routes.map((r) => <option key={r}>{r}</option>)}
-          </select>
+          {routes.length > 1 && (
+            <select className="fld sm" aria-label="Route" value={route} onChange={(e) => { const next = db.setup.filter((i) => i.route === e.target.value); setParams({ route: e.target.value, item: (next.find((i) => !itemDone(i, mode)) ?? next[0]).id }); setMsg(null); setScanning(false); }}>
+              {routes.map((r) => <option key={r} value={r}>{r} route · {db.setup.filter((i) => i.route === r && itemDone(i, mode)).length}/{db.setup.filter((i) => i.route === r).length}</option>)}
+            </select>
+          )}
         </div>
 
         <section className="card r16" style={{ padding: 14, gap: 10 }}>
-          <div className="row" style={{ gap: 6 }}><span className="tag green">{item.item}</span><span className="tag">{item.code}</span></div>
+          <div className="row wrap" style={{ gap: 6 }}>
+            <span className="tag green">{item.item}</span>
+            <span className="tag">{item.code}</span>
+            {!packup && needGps && <span className="tag" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>Hot or cold: GPS required</span>}
+            {packup && item.collectedAt && <span className="tag green">Collected {E.fmtClock(item.collectedAt)}</span>}
+          </div>
           <h1 className="display" style={{ fontSize: 22 }}>{stop?.name ?? item.item}</h1>
-          {item.photo ? (
-            <img src={item.photo} alt={`Photo of ${item.item} in place`} style={{ height: 130, width: '100%', objectFit: 'cover', borderRadius: 12 }} />
-          ) : (
-            <div role="img" aria-label="Reference photo of the spot" style={{ height: 130, borderRadius: 12, background: '#E6ECE7', border: '1px dashed #BDB6A6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, color: '#4A524D' }}>[Reference photo of the spot]</div>
+          {stop && <span className="muted" style={{ fontSize: 14 }}>{stop ? `Checkpoint ${E.stopLabel(hunt, hunt.stops.indexOf(stop))}` : ''}{draftStop?.location ? ` · ${draftStop.location}` : ''}</span>}
+          <p style={{ fontSize: 14, lineHeight: 1.45 }}><b style={{ fontWeight: 600 }}>{packup ? 'Where it is:' : 'Hiding spot:'}</b> {item.spot}{stop?.backupSpot ? <span className="muted"> · Backup: {stop.backupSpot}</span> : null}</p>
+          {picture ? (
+            <figure className="col" style={{ gap: 4, margin: 0 }}>
+              <img src={picture.src} alt={`The spot for ${item.item}`} style={{ width: '100%', maxHeight: 260, objectFit: 'cover', borderRadius: 12 }} />
+              <figcaption className="small muted">{picture.label}</figcaption>
+            </figure>
+          ) : !packup && (
+            <div className="small muted" style={{ padding: '14px 12px', borderRadius: 12, border: '1px dashed #BDB6A6', textAlign: 'center' }}>No photo of the spot yet: take one below once it’s placed.</div>
           )}
-          {stop?.type === 'Mini-game' && stop.challenge && (
+          {!packup && stop?.type === 'Mini-game' && stop.challenge && (
             <div className="note" style={{ flexDirection: 'column', gap: 2 }}>
               <span>No tag here: players open the mini-game from their clue.</span>
               <span style={{ color: 'var(--brass-text)', fontWeight: 600 }}>{challengeName(stop.challenge.kind)} · {stop.challenge.title}</span>
             </div>
           )}
-          {scannable && stop && stop.type !== 'Mini-game' && (
+          {!packup && scannable && stop && stop.type !== 'Mini-game' && (
             <div className="note" style={{ flexDirection: 'column', gap: 2 }}>
-              <span>{stop.type.includes('NFC') ? 'Tag and QR open' : 'QR opens'} <b>{tagUrl(game.slug, stop.code)}</b></span>
+              <span>{stop.type.includes('NFC') ? 'Tag and QR open' : 'QR opens'} <b style={{ wordBreak: 'break-all' }}>{tagUrl(game.slug, stop.code)}</b></span>
               {stop.challenge && <span style={{ color: 'var(--brass-text)', fontWeight: 600 }}>Players must solve: {challengeName(stop.challenge.kind)} · {stop.challenge.title}</span>}
             </div>
           )}
-          <p style={{ fontSize: 14, lineHeight: 1.45 }}>{item.spot}{stop?.backupSpot ? <span className="muted"> · Backup: {stop.backupSpot}</span> : null}</p>
+          <div className="note" style={{ flexDirection: 'column', gap: 2 }}>
+            {place ? (
+              <>
+                <span><b style={{ fontWeight: 600 }}>{place.label}</b>{place.acc !== undefined ? ` · ±${Math.round(place.acc)} m` : ''}</span>
+                <span className="small muted">{place.lat.toFixed(5)}, {place.lng.toFixed(5)} · <a href={mapsPointUrl(place)} target="_blank" rel="noreferrer">View in Google Maps</a></span>
+                {fromPrev !== null && <span className="small muted">{fromPrev} m from {prev!.i.item} at {hunt.stops.find((s) => s.id === prev!.i.stopId)?.name ?? 'the start'} (about {Math.max(1, Math.round(fromPrev / 70))} min walk)</span>}
+              </>
+            ) : (
+              <span>No location yet.{packup ? ' Use the spot and photo to find it.' : ' Set it at the spot below.'}</span>
+            )}
+          </div>
           {item.problem && <div className="err">Problem: {item.problem}</div>}
         </section>
 
-        {scanning && (
-          <div className="card" style={{ padding: 12, gap: 10 }}>
-            <Scanner height={220} hint={`Scan ${item.code}`} onResult={(t) => register(t)} />
-            <div className="row">
-              <input className="fld sm grow" placeholder="Or type the code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
-              <button className="primary-sm" style={{ height: 42 }} disabled={!code} onClick={() => register(code)}>OK</button>
-              <button className="mini" style={{ height: 42 }} onClick={() => setScanning(false)}>Close</button>
-            </div>
-          </div>
-        )}
-        <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => photo(e.target.files?.[0])} />
-
-        <section className="col">
-          {steps.map((s, i) => {
-            const done = i < step;
-            const current = i === step;
-            return (
-              <div key={i} className="row" style={{ gap: 12, background: '#fff', border: `1px solid ${current ? (s.important ? 'var(--brass-dark)' : 'var(--green)') : 'var(--border)'}`, borderRadius: 12, padding: '10px 12px' }}>
-                <span className={`dot ${done ? 'on' : ''}`} style={{ fontSize: 13 }}>{done ? '✓' : i + 1}</span>
-                <span className="grow col" style={{ gap: 1 }}>
-                  <span className="row" style={{ gap: 6, fontSize: 14, fontWeight: 600 }}>{s.label}{s.important && <span className="tag" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 10, padding: '2px 6px' }}>Important</span>}</span>
-                  <span className="small muted">{done ? s.done : s.todo}</span>
-                </span>
-                {current && s.skip && <button className="mini" style={{ height: 36, fontSize: 12 }} disabled={busy} onClick={s.skip}>Indoors: skip</button>}
-                {(current || (done && i >= 2)) && <button className="primary-sm" style={{ height: 36, padding: '0 12px', fontSize: 13 }} disabled={busy} onClick={s.go}>{done ? 'Retake' : s.action}</button>}
+        {packup ? (
+          <>
+            <button className={`btn big ${item.collectedAt ? 'outline' : ''}`} onClick={() => patch({ collectedAt: item.collectedAt ? undefined : Date.now() })}>{item.collectedAt ? 'Collected ✓ (tap to undo)' : 'Collected it'}</button>
+            <span className="small muted" style={{ lineHeight: 1.45 }}>Pick it up and check it off. Items still out are listed under Pack up, and the pack-up list downloads for the record.</span>
+          </>
+        ) : (
+          <>
+            {scanning && (
+              <div className="card" style={{ padding: 12, gap: 10 }}>
+                <Scanner height={220} hint={`Scan ${item.code}`} onResult={(t) => register(t)} />
+                <div className="row">
+                  <input className="fld sm grow" placeholder="Or type the code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+                  <button className="primary-sm" style={{ height: 42 }} disabled={!code} onClick={() => register(code)}>OK</button>
+                  <button className="mini" style={{ height: 42 }} onClick={() => setScanning(false)}>Close</button>
+                </div>
               </div>
-            );
-          })}
-        </section>
-        {mismatch && item.gps && plan && (
-          <div className="card" role="alert" style={{ gap: 8, background: 'var(--warn-bg)', borderColor: '#C9A867' }}>
-            <b style={{ color: 'var(--brass-text)' }}>{item.gpsCheck?.distM} m from the planned spot</b>
-            <span style={{ fontSize: 14, lineHeight: 1.45 }}>The route walk put {stop?.name ?? 'this checkpoint'} somewhere else (allowed ±{E.confirmToleranceM(plan, item.gps.acc)} m). Is the item in the right place?</span>
-            <div className="row wrap">
-              <button className="primary-sm" disabled={busy} onClick={acceptHere}>It’s here: use this position</button>
-              <button className="ghost" disabled={busy} onClick={setGps}>I moved it: retake</button>
-            </div>
-          </div>
+            )}
+            <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void photo(e.target.files?.[0])} />
+            <section className="col">
+              {steps.map((s, i) => {
+                const done = i < step;
+                const current = i === step;
+                return (
+                  <div key={i} className="row" style={{ gap: 12, background: '#fff', border: `1px solid ${current ? (s.important ? 'var(--brass-dark)' : 'var(--green)') : 'var(--border)'}`, borderRadius: 12, padding: '10px 12px' }}>
+                    <span className={`dot ${done ? 'on' : ''}`} style={{ fontSize: 13 }}>{done ? '✓' : i + 1}</span>
+                    <span className="grow col" style={{ gap: 1, minWidth: 0 }}>
+                      <span className="row" style={{ gap: 6, fontSize: 14, fontWeight: 600 }}>{s.label}{s.important && <span className="tag" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 10, padding: '2px 6px' }}>Important</span>}</span>
+                      <span className="small muted">{done ? s.done : s.todo}</span>
+                    </span>
+                    {current && s.skip && <button className="mini" style={{ height: 36, fontSize: 12 }} disabled={busy} onClick={s.skip}>Indoors: skip</button>}
+                    {(current || (done && i >= 2)) && <button className="primary-sm" style={{ height: 36, padding: '0 12px', fontSize: 13 }} disabled={busy} onClick={s.go}>{done ? 'Retake' : s.action}</button>}
+                  </div>
+                );
+              })}
+            </section>
+            {mismatch && item.gps && plan && (
+              <div className="card" role="alert" style={{ gap: 8, background: 'var(--warn-bg)', borderColor: '#C9A867' }}>
+                <b style={{ color: 'var(--brass-text)' }}>{item.gpsCheck?.distM} m from the planned spot</b>
+                <span style={{ fontSize: 14, lineHeight: 1.45 }}>The route walk put {stop?.name ?? 'this checkpoint'} somewhere else (allowed ±{E.confirmToleranceM(plan, item.gps.acc)} m). Is the item in the right place?</span>
+                <div className="row wrap">
+                  <button className="primary-sm" disabled={busy} onClick={acceptHere}>It’s here: use this position</button>
+                  <button className="ghost" disabled={busy} onClick={setGps}>I moved it: retake</button>
+                </div>
+              </div>
+            )}
+            <button className="mini" style={{ alignSelf: 'center', color: 'var(--error)' }} onClick={() => { const r = prompt('What’s wrong with this spot?'); if (r) { patch({ status: 'Problem', problem: r }); if (!last) go(idx + 1); } }}>Can’t place it here…</button>
+          </>
         )}
         {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
       </div>
       <div style={{ padding: '12px 20px 20px', display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 10, flex: 'none' }}>
-        <button className="btn outline" style={{ height: 50, borderRadius: 12, border: '1px solid var(--ink)', background: '#fff', fontSize: 14 }} onClick={() => { const r = prompt('What’s wrong with this spot?'); if (r) { patch({ status: 'Problem', problem: r }); go(1); } }}>Can’t place here</button>
-        <button className="btn" style={{ height: 50, borderRadius: 12, background: step >= 4 ? 'var(--green)' : '#E2DDD1', color: step >= 4 ? '#fff' : '#4A524D' }} onClick={() => (idx < items.length - 1 ? go(1) : setMsg({ ok: true, text: 'Route complete. Thank you!' }))}>{idx < items.length - 1 ? 'Next item' : 'Finish route'}</button>
+        <button className="btn outline" style={{ height: 50, borderRadius: 12 }} disabled={idx === 0} onClick={() => go(idx - 1)}>Previous</button>
+        {!last
+          ? <button className="btn" style={{ height: 50, borderRadius: 12 }} onClick={() => go(idx + 1)}>{finished ? 'Next item' : 'Skip for now'}</button>
+          : <Link to={home} className="btn" style={{ height: 50, borderRadius: 12 }}>Done</Link>}
       </div>
     </Phone>
   );

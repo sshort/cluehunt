@@ -7,17 +7,15 @@ import { tagPath } from '../shared/slug';
 import { liveHunt, update, useDB, useOpenGame } from '../shared/store';
 import type { SetupItem, SetupStatus, Stop } from '../shared/types';
 import { GmPage } from './GmShell';
+import { RouteItems, STATUS_LOOK } from './RouteItems';
+import { useWide } from '../components/useWide';
 import { useOrgLinks } from '../play/GameRoutes';
 
-export const STATUS_LOOK: Record<SetupStatus, [string, string]> = {
-  Verified: ['#E4EFE8', '#1F4A36'],
-  Placed: ['#F3E6C6', '#5E4210'],
-  'Not placed': ['#EFEBE2', '#4A524D'],
-  Problem: ['#FBF1EE', '#A3402D'],
-};
+export { STATUS_LOOK };
 
 export function SetupPlan() {
   const O = useOrgLinks();
+  const wide = useWide(760);
   const db = useDB();
   const game = useOpenGame();
   const hunt = liveHunt(db);
@@ -110,6 +108,13 @@ export function SetupPlan() {
             <span>{moved.length} checkpoint location{moved.length > 1 ? 's have' : ' has'} changed since the last publish ({moved.map((s) => s.name).join(', ')}). Hot or cold uses {moved.length > 1 ? 'them' : 'it'} once the hunt is published again in the Builder.</span>
           </div>
         )}
+        {!wide ? (
+          <section className="card r16" aria-label="Progress" style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '10px 14px', padding: 14 }}>
+            {([['Verified', `${count('Verified')} of ${db.setup.length}`, ''], ['Placed, not scanned', count('Placed'), ''], ['Not placed', count('Not placed'), ''], ['Problems', count('Problem'), count('Problem') ? 'var(--error)' : ''], ['Hot-or-cold GPS', `${gpsConfirmed.length} of ${gpsNeeded.length}`, gpsMissing.length || gpsFuzzy.length || gpsMismatch.length ? 'var(--brass-text)' : '']] as const).map(([l, n, c]) => (
+              <span key={l} className="col" style={{ gap: 0 }}><span className="small muted">{l}</span><b style={{ fontSize: 20, color: c || 'var(--ink)' }}>{n}</b></span>
+            ))}
+          </section>
+        ) : (
         <div className="stats">
           <div className="card stat"><span>Verified in place</span><span className="num" style={{ color: 'var(--green-hover)' }}>{count('Verified')} <small>of {db.setup.length}</small></span></div>
           <div className="card stat"><span>Placed, not yet scanned</span><span className="num">{count('Placed')}</span></div>
@@ -117,9 +122,11 @@ export function SetupPlan() {
           <div className={`card stat ${gpsMissing.length || gpsFuzzy.length || gpsMismatch.length ? 'attn' : ''}`}><span>Hot-or-cold GPS confirmed on site</span><span className="num">{gpsConfirmed.length} <small>of {gpsNeeded.length}</small></span><span className="small muted">{gpsAwaiting.length} planned, to confirm · {gpsMissing.length} not set{gpsFuzzy.length ? ` · ${gpsFuzzy.length} fuzzy` : ''}</span></div>
           <div className={`card stat ${count('Problem') ? 'bad' : ''}`}><span>Problems</span><span className="num">{count('Problem')}</span></div>
         </div>
+        )}
 
+        {!wide && <RouteItems mode="setup" />}
         <div className="split">
-          <section className="card flush main">
+          {wide && <section className="card flush main">
             <div className="spread wrap" style={{ padding: '16px 16px 8px' }}>
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>What goes where</h2>
               <span className="small muted">Every item has a spot, an owner and a backup</span>
@@ -182,7 +189,7 @@ export function SetupPlan() {
                 </tbody>
               </table>
             </div>
-          </section>
+          </section>}
 
           <aside className="side">
             <section className="card">
@@ -201,7 +208,7 @@ export function SetupPlan() {
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Google Maps</h2>
               <GoogleMapsPanel hunt={hunt} compact label={false} />
             </section>
-            <section className="card">
+            {wide && <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Setup routes</h2>
               <div className="col" style={{ fontSize: 14 }}>
                 {routes.map((r) => {
@@ -215,7 +222,7 @@ export function SetupPlan() {
                 })}
               </div>
               <div className="small muted" style={{ lineHeight: 1.45 }}>Each route opens the setup walk on the phone of whoever places it. Pack up follows the same routes.</div>
-            </section>
+            </section>}
           </aside>
         </div>
     </GmPage>
