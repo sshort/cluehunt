@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { Builder } from './build/Builder';
 import { Playtest } from './build/Playtest';
 import { RouteWalk } from './build/RouteWalk';
-import { CrewDay } from './gm/CrewDay';
+import { CrewDay, GmPrint } from './gm/CrewDay';
 import { GmPhonePage } from './gm/GmShell';
 import { DryRun } from './gm/DryRun';
 import { GamesMaster } from './gm/GamesMaster';
@@ -75,6 +75,7 @@ export function App() {
           <Route path="test" element={<DryRun />} />
           <Route path="dry-run" element={<ToGm sub="test" />} />
           <Route path="pack-up" element={<CrewDay mode="packup" />} />
+          <Route path="print" element={<GmPrint />} />
           <Route path="pack-up/walk" element={<KeepQuery to=".." />} />
           <Route path="*" element={<ToGm />} />
         </Route>

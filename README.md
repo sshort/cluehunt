@@ -16,6 +16,7 @@ One TypeScript web app (React + Vite) implements the routes from the handoff's t
 | Delete a game you own (for good; type its link to confirm, **Export** first to keep a copy) | Builder → Games → **Delete** |
 | Sight checkpoint: players find a landmark by pointing their camera at it (set the checkpoint's type to **Sight**, add reference photos, then **Try it with the camera** on site) | Builder → **Checkpoints** → a checkpoint → **Sight** tab |
 | Checkpoint route in Google Maps, or a KML file for Google My Maps | Builder → **Venue map** → Google Maps; Games Master console under its map, and the **Setup** page |
+| Print pack: **Player** (join cards, clue cards, scorecards), **Crew** (QR tags, setup checklist, labels) or **Organiser** (host script with answers). Preview, then Print or Save as PDF | Builder → **Print** (`/build/<slug>/print`); Games Master → Setup → List & tools → **Print the crew pack** (`/gm/<slug>/print`) |
 | Games Master (`/gm/<slug>` per game) | https://hunt.shortcentral.com/gm |
 | Setup and pack up on a phone: walk every item (or one route) in checkpoint order: spot, photo, Google Maps link; place, scan, GPS, photo, or tick it collected. **List & tools** has the counts, print sheets, kit list and Google Maps | Games Master → **Setup** / **Pack up** (`https://hunt.shortcentral.com/gm/<slug>/setup`, `…/pack-up`) |
 

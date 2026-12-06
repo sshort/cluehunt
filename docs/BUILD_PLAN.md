@@ -893,6 +893,48 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Print pack (2026-12-06): Phase 8, first pass
+
+**Builder → Print** (`/build/<slug>/print`, prints the draft) and **Games Master → Print**
+(`/gm/<slug>/print`, prints the published hunt; opened from Setup → List & tools). Both use
+`src/build/Print.tsx` over the pure pack model in `src/shared/print.ts`.
+
+- **Player pack:**
+  - Join cards: QR, link and starter key; one per team with its team code, or a page of
+    four when there are no teams.
+  - Clue cards: number, riddle, instruction, an answer line, and a "gives a digit" note.
+  - Scorecards: one per team plus blank ones, with found, answer, hints-used and digit boxes
+    and the final-lock boxes.
+  - No answers, hints, codes or combination.
+- **Crew pack:**
+  - Checkpoint tags: a QR and big code for each checkpoint, with cut lines. NFC-only
+    checkpoints get a tag box and the URL to write. Mini-game, Sight and Live staff
+    checkpoints get no tag.
+  - The setup checklist, route by route, with Placed and Collected boxes and the kit list.
+  - Kit and item labels.
+- **Organiser pack:** the host script.
+  - Run of show, join link, starter key, final combination, prize, phases and team codes,
+    and what to do when a team is stuck.
+  - Every checkpoint's clue, hiding spot, code or password, mini-game, answer (list answers
+    as "a / b"), digit and hints.
+  - Every printed page says **ORGANISER ONLY**: a repeating table header, black on white so
+    it prints without background graphics.
+- **Options:** pack, sheets, extra blank scorecards, A4 or Letter, ink saver, large print
+  (16 pt, one clue per page). Saved per game on this device, never in the hunt.
+- **Output:** the preview is the printed document itself, in an iframe. **Print or save as PDF**
+  prints it; **Open in a new tab** is the fallback. The crew role gets no organiser pack.
+- **Replaced:** Setup's **Print placement sheets** (Markdown) and **Print QR & NFC tag sheet**
+  (HTML download) became links to the crew and player packs. The per-checkpoint SVG print
+  file and the join QR's **Print card** stay.
+- **Checked:**
+  - Unit tests in `src/shared/print.test.ts`: no secrets in the player pack, every organiser
+    page marked, tags and checklist complete, options, escaping.
+  - Chromium PDFs of the Hartley Wintney hunt (A4): player 5 pages, crew 3, organiser 6,
+    with ORGANISER ONLY found on all 6 by `pdftotext`.
+- **Still to do from Phase 8:** puzzle props (cipher wheel, marble-run board, cracker inserts,
+  napkin bands), place cards, a theme option and card sizes (A6/A7/table tent). The QR
+  scale also needs a real-phone test at 100%.
+
 ### Setup and Pack up open on the walk; All routes (2026-12-06)
 
 - **Games Master → Setup and Pack up** now open on the walk (`src/gm/CrewDay.tsx`).

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
-import { doorKey, downloadText, joinUrl, Qr, qrSvg, tagUrl } from '../components/Qr';
+import { Qr, tagUrl } from '../components/Qr';
 import { challengeName } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { tagPath } from '../shared/slug';
@@ -50,35 +50,14 @@ export function SetupPlan() {
     if (!stop || stop.type === 'Mini-game' || E.normalizeCode(stop.code) !== E.normalizeCode(i.code)) return null;
     return { stop, url: tagUrl(game.slug, stop.code), nfc: stop.type.includes('NFC'), qr: stop.type.includes('QR') || stop.type === 'Hidden cache' || stop.type === 'Lockbox' };
   };
-  const tagSheet = () => {
-    const cards = db.setup.map((i) => ({ i, l: linkFor(i) })).filter((x) => x.l).map(({ i, l }) => {
-      const c = l!.stop.challenge;
-      return `<div class="c">${l!.qr ? qrSvg(l!.url, '#1F2A24', '', 160) : '<div class="nq">NFC only</div>'}<b>${i.code}</b><span>${l!.stop.name}</span><code>${l!.url}</code>${l!.nfc ? '<em>NFC: write this URL as a URL record (NTAG213)</em>' : ''}${c ? `<em>Opens: ${challengeName(c.kind)} · ${c.title}</em>` : ''}</div>`;
-    });
-    const join = joinUrl(game.slug, doorKey(hunt));
-    cards.unshift(`<div class="c">${qrSvg(join, '#1F2A24', '', 160)}<b>Join the hunt</b><span>For invitations and team cards</span><code>${join}</code></div>`);
-    downloadText('tag-sheet.html', `<!doctype html><meta charset="utf-8"><title>${hunt.title}: QR and NFC tags</title><style>body{font:13px Inter,system-ui,sans-serif;margin:20px}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.c{border:1px dashed #999;padding:10px;display:flex;flex-direction:column;align-items:center;gap:4px;break-inside:avoid;text-align:center}.c svg{width:120px;height:120px}code{font-size:10px;word-break:break-all}em{font-size:11px;color:#555}.nq{width:120px;height:120px;display:flex;align-items:center;justify-content:center;background:#eee}</style><h1>${hunt.title}: QR and NFC tags</h1><div class="g">${cards.join('')}</div>`, 'text/html');
-  };
-  const gpsCell = (i: (typeof db.setup)[number]) => {
-    if (i.gps) return `GPS ${i.gps.lat.toFixed(5)},${i.gps.lng.toFixed(5)}`;
-    const p = planFor(i);
-    if (p) return `GPS [ ] confirm at the spot (planned ${p.lat.toFixed(5)},${p.lng.toFixed(5)})`;
-    if (E.gpsRequired(hunt, i)) return 'GPS [ ] REQUIRED: not set while building, set at the spot';
-    return i.gpsSkipped ? 'GPS skipped (indoors)' : 'GPS [ ]';
-  };
-
-  const sheet = () => {
-    const lines = routes.flatMap((r) => [`## ${r} route`, ...db.setup.filter((i) => i.route === r).map((i) => `- [ ] ${i.item} (${i.code}) · ${stopName(i.stopId)} · ${i.spot} · ${gpsCell(i)}${linkFor(i) ? ` · link ${linkFor(i)!.url}${linkFor(i)!.nfc ? ' (write to NFC)' : ''}${linkFor(i)!.stop.challenge ? ` · opens ${challengeName(linkFor(i)!.stop.challenge!.kind)}` : ''}` : ''}`), '']);
-    downloadText('placement-sheets.md', `# ${hunt.title}: placement sheets\n\n${lines.join('\n')}`, 'text/markdown');
-  };
   return (
     <GmPage title="Setup">
         <DayViews mode="setup" view="list" />
         <div className="spread wrap">
           <div className="muted" style={{ fontSize: 14 }}>Setup plan · install window <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{hunt.date} 10:00–13:00</span></div>
           <div className="row wrap">
-            <button className="ghost" onClick={sheet}>Print placement sheets</button>
-            <button className="ghost" onClick={tagSheet}>Print QR &amp; NFC tag sheet</button>
+            <Link to={`${O.gm('print')}?pack=crew`} className="ghost">Print the crew pack (tags, checklist, labels)</Link>
+            <Link to={`${O.gm('print')}?pack=player`} className="ghost">Print the player pack</Link>
           </div>
         </div>
         {gpsMissing.length > 0 && (
