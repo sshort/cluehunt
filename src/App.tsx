@@ -3,8 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { Builder } from './build/Builder';
 import { Playtest } from './build/Playtest';
 import { RouteWalk } from './build/RouteWalk';
-import { SetupPlan } from './gm/SetupPlan';
-import { PackUp } from './gm/PackUp';
+import { CrewDay } from './gm/CrewDay';
 import { GmPhonePage } from './gm/GmShell';
 import { DryRun } from './gm/DryRun';
 import { GamesMaster } from './gm/GamesMaster';
@@ -19,10 +18,16 @@ import { Ranks } from './play/Ranks';
 import { Scan, TagLanding } from './play/Scan';
 import { appFor, setApp } from './shared/install';
 import { Rehearsal } from './tools/Rehearsal';
-import { SetupWalk } from './tools/SetupWalk';
 import { Home } from './Home';
 import { AccountSecurity, ForgotPassword, ResetPassword } from './auth/Account';
 import { RemoteSignInPhone } from './auth/RemoteSignIn';
+
+
+/** Redirect to a path relative to this page's URL, keeping the query (old /setup/walk links). */
+function KeepQuery({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: to, search }} relative="path" replace />;
+}
 
 export function App() {
   return (
@@ -64,13 +69,13 @@ export function App() {
         </Route>
         <Route path="/gm/:slug" element={<OrgGameScope app="gm" />}>
           <Route index element={<GamesMaster />} />
-          <Route path="setup" element={<SetupPlan />} />
-          <Route path="setup/walk" element={<GmPhonePage title="Setup walk"><SetupWalk /></GmPhonePage>} />
+          <Route path="setup" element={<CrewDay mode="setup" />} />
+          <Route path="setup/walk" element={<KeepQuery to=".." />} />
           <Route path="rehearsal" element={<GmPhonePage title="Rehearsal"><Rehearsal /></GmPhonePage>} />
           <Route path="test" element={<DryRun />} />
           <Route path="dry-run" element={<ToGm sub="test" />} />
-          <Route path="pack-up" element={<PackUp />} />
-          <Route path="pack-up/walk" element={<GmPhonePage title="Pack-up walk"><SetupWalk mode="packup" /></GmPhonePage>} />
+          <Route path="pack-up" element={<CrewDay mode="packup" />} />
+          <Route path="pack-up/walk" element={<KeepQuery to=".." />} />
           <Route path="*" element={<ToGm />} />
         </Route>
         {/* Both apps start from your games on the hunt server. */}

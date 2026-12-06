@@ -14,8 +14,11 @@ import { liveHunt, setStopGps, update, useDB, useOpenGame } from '../shared/stor
 import type { DB, SetupItem } from '../shared/types';
 import { Phone } from '../play/PlayShell';
 import { useOrgLinks } from '../play/GameRoutes';
+import { DayViews } from '../gm/CrewDay';
 
 export type WalkMode = 'setup' | 'packup';
+/** The route picker's "All routes": every item in checkpoint order. */
+export const ALL_ROUTES = '*';
 
 async function compress(file: File, maxPx = 640): Promise<string> {
   const bmp = await createImageBitmap(file);
@@ -56,8 +59,10 @@ export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
   const [params, setParams] = useSearchParams();
   const routes = [...new Set(db.setup.map((i) => i.route))];
   const asked = db.setup.find((i) => i.id === params.get('item'));
-  const route = params.get('route') ?? asked?.route ?? routes[0];
-  const items = db.setup.filter((i) => i.route === route);
+  const route = params.get('route') ?? ALL_ROUTES;
+  const all = route === ALL_ROUTES || !routes.includes(route);
+  const order = (i: SetupItem) => (i.stopId ? hunt.stops.findIndex((s) => s.id === i.stopId) : -1);
+  const items = all ? [...db.setup].sort((a, b) => order(a) - order(b)) : db.setup.filter((i) => i.route === route);
   const wanted = items.findIndex((i) => i.id === asked?.id);
   const idx = wanted >= 0 ? wanted : Math.max(0, items.findIndex((i) => !itemDone(i, mode)));
   const item = items[idx];
@@ -71,7 +76,7 @@ export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
     if (item && params.get('item') !== item.id) setParams({ route, item: item.id }, { replace: true });
   }, [item?.id, route]);
 
-  if (!item) return <Phone><div className="phone-body">No items on this route. <Link to={home}>Back</Link></div></Phone>;
+  if (!item) return <Phone><div className="phone-body"><DayViews mode={mode} view="walk" />No items to {packup ? 'collect' : 'place'} yet. They come from the published hunt’s checkpoints.</div></Phone>;
 
   const stop = hunt.stops.find((s) => s.id === item.stopId);
   const draftStop = db.draft.stops.find((s) => s.id === item.stopId);
@@ -183,11 +188,14 @@ export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
     : !packup && it.status === 'Problem' ? 'var(--error)'
     : !packup && it.status !== 'Not placed' ? '#B9CDBF' : '#E2DDD1';
   const last = idx === items.length - 1;
+  // Across every route: what the list shows warnings for.
+  const attention = packup ? 0 : db.setup.filter((i) => i.status === 'Problem' || i.gpsCheck?.outcome === 'mismatch').length;
   const finished = packup ? !!item.collectedAt : step >= 4;
 
   return (
-    <Phone banner={<div className="mode-banner" style={{ background: packup ? '#EFE6D2' : '#DCE8E0', color: packup ? 'var(--brass-text)' : 'var(--green-hover)' }}>{packup ? 'PACK UP' : 'SETUP'} · {route.toUpperCase()} ROUTE</div>}>
+    <Phone banner={<div className="mode-banner" style={{ background: packup ? '#EFE6D2' : '#DCE8E0', color: packup ? 'var(--brass-text)' : 'var(--green-hover)' }}>{packup ? 'PACK UP' : 'SETUP'} · {all ? 'ALL ROUTES' : `${route.toUpperCase()} ROUTE`}</div>}>
       <div className="phone-body" style={{ paddingTop: 14, gap: 12 }}>
+        <DayViews mode={mode} view="walk" note={attention ? `${attention} ⚠` : undefined} />
         <div className="col" style={{ gap: 6 }}>
           <div className="spread" style={{ fontSize: 13, fontWeight: 600 }}>
             <span>Item {idx + 1} of {items.length}</span>
@@ -197,7 +205,8 @@ export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
             {items.map((it, k) => <button key={it.id} aria-label={`Item ${k + 1}: ${it.item}${itemDone(it, mode) ? packup ? ', collected' : ', done' : ''}`} onClick={() => go(k)} style={{ height: 6, border: 0, padding: 0, borderRadius: 3, background: barColour(it, k) }} />)}
           </div>
           {routes.length > 1 && (
-            <select className="fld sm" aria-label="Route" value={route} onChange={(e) => { const next = db.setup.filter((i) => i.route === e.target.value); setParams({ route: e.target.value, item: (next.find((i) => !itemDone(i, mode)) ?? next[0]).id }); setMsg(null); setScanning(false); }}>
+            <select className="fld sm" aria-label="Route" value={all ? ALL_ROUTES : route} onChange={(e) => { const v = e.target.value; const next = v === ALL_ROUTES ? [...db.setup].sort((a, b) => order(a) - order(b)) : db.setup.filter((i) => i.route === v); setParams({ route: v, item: (next.find((i) => !itemDone(i, mode)) ?? next[0]).id }); setMsg(null); setScanning(false); }}>
+              <option value={ALL_ROUTES}>All routes · {db.setup.filter((i) => itemDone(i, mode)).length}/{db.setup.length}</option>
               {routes.map((r) => <option key={r} value={r}>{r} route · {db.setup.filter((i) => i.route === r && itemDone(i, mode)).length}/{db.setup.filter((i) => i.route === r).length}</option>)}
             </select>
           )}
@@ -207,6 +216,7 @@ export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
           <div className="row wrap" style={{ gap: 6 }}>
             <span className="tag green">{item.item}</span>
             <span className="tag">{item.code}</span>
+            {all && routes.length > 1 && <span className="tag">{item.route} route</span>}
             {!packup && needGps && <span className="tag" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>Hot or cold: GPS required</span>}
             {packup && item.collectedAt && <span className="tag green">Collected {E.fmtClock(item.collectedAt)}</span>}
           </div>

@@ -7,6 +7,7 @@ import { tagPath } from '../shared/slug';
 import { liveHunt, update, useDB, useOpenGame } from '../shared/store';
 import type { SetupItem, SetupStatus, Stop } from '../shared/types';
 import { GmPage } from './GmShell';
+import { DayViews } from './CrewDay';
 import { RouteItems, STATUS_LOOK } from './RouteItems';
 import { useWide } from '../components/useWide';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -72,12 +73,12 @@ export function SetupPlan() {
   };
   return (
     <GmPage title="Setup">
+        <DayViews mode="setup" view="list" />
         <div className="spread wrap">
           <div className="muted" style={{ fontSize: 14 }}>Setup plan · install window <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{hunt.date} 10:00–13:00</span></div>
           <div className="row wrap">
             <button className="ghost" onClick={sheet}>Print placement sheets</button>
             <button className="ghost" onClick={tagSheet}>Print QR &amp; NFC tag sheet</button>
-            <Link to={O.gm('setup/walk')} className="primary-sm">Open the setup walk</Link>
           </div>
         </div>
         {gpsMissing.length > 0 && (
@@ -86,7 +87,7 @@ export function SetupPlan() {
             <span style={{ fontSize: 14, color: 'var(--body)', lineHeight: 1.45 }}>
               These weren’t set on the route walk, so the meter has no real target yet:{' '}
               {gpsMissing.map((i, k) => (
-                <span key={i.id}>{k > 0 && ', '}<Link to={`${O.gm('setup/walk')}?route=${encodeURIComponent(i.route)}`}>{stopName(i.stopId)}</Link></span>
+                <span key={i.id}>{k > 0 && ', '}<Link to={`${O.gm('setup')}?route=${encodeURIComponent(i.route)}`}>{stopName(i.stopId)}</Link></span>
               ))}
               . The setup walk asks for each one at its spot.
             </span>
@@ -97,7 +98,7 @@ export function SetupPlan() {
             <span>GPS doesn’t match the plan</span>
             <span style={{ fontSize: 14, color: 'var(--body)', lineHeight: 1.45 }}>
               {gpsMismatch.map((i, k) => (
-                <span key={i.id}>{k > 0 && ' · '}<Link to={`${O.gm('setup/walk')}?route=${encodeURIComponent(i.route)}`}>{stopName(i.stopId)}</Link> is {i.gpsCheck?.distM} m from its planned spot</span>
+                <span key={i.id}>{k > 0 && ' · '}<Link to={`${O.gm('setup')}?route=${encodeURIComponent(i.route)}`}>{stopName(i.stopId)}</Link> is {i.gpsCheck?.distM} m from its planned spot</span>
               ))}
               . Choose in the setup walk: keep the new position or move the item and retake.
             </span>
@@ -214,7 +215,7 @@ export function SetupPlan() {
                 {routes.map((r) => {
                   const items = db.setup.filter((i) => i.route === r);
                   return (
-                    <Link key={r} to={`${O.gm('setup/walk')}?route=${encodeURIComponent(r)}`} className="spread" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px', textDecoration: 'none', color: 'var(--ink)' }}>
+                    <Link key={r} to={`${O.gm('setup')}?route=${encodeURIComponent(r)}`} className="spread" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px', textDecoration: 'none', color: 'var(--ink)' }}>
                       <span><b style={{ fontWeight: 600 }}>{r} route</b></span>
                       <span>{items.filter((i) => i.status === 'Verified').length} / {items.length}</span>
                     </Link>

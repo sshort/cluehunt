@@ -3,14 +3,12 @@
 import { useState } from 'react';
 import { downloadText } from '../components/Qr';
 import { gm, liveHunt, update, useDB, useOpenGame } from '../shared/store';
-import { Link } from 'react-router-dom';
 import { GmPage } from './GmShell';
 import { RouteItems } from './RouteItems';
 import { useWide } from '../components/useWide';
-import { useOrgLinks } from '../play/GameRoutes';
+import { DayViews } from './CrewDay';
 
 export function PackUp() {
-  const O = useOrgLinks();
   const wide = useWide(760);
   const db = useDB();
   const game = useOpenGame();
@@ -38,13 +36,10 @@ export function PackUp() {
   };
   return (
     <GmPage title="Pack up" actions={<button className="ghost dark" onClick={list}>Download pack-up list</button>}>
+      <DayViews mode="packup" view="list" />
       <div className="stats">
         <div className="card stat"><span>Collected</span><span className="num">{collected} <small>of {db.setup.length}</small></span></div>
         <div className="card stat"><span>Still out</span><span className="num">{db.setup.length - collected}</span></div>
-      </div>
-      <div className="row wrap" style={{ gap: 8 }}>
-        <Link to={O.gm('pack-up/walk')} className="primary-sm">Open the pack-up walk</Link>
-        <span className="small muted" style={{ lineHeight: 1.45 }}>Item by item, route by route: the spot, its photo and a map link, then tick it off.</span>
       </div>
       {!wide && <RouteItems mode="packup" />}
       {wide && routes.map((r) => {
