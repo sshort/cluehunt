@@ -8,10 +8,10 @@ import { IconQr } from './components/Icons';
 import { InstallButton } from './components/InstallButton';
 import { api } from './shared/api';
 import { playPath } from './shared/slug';
-import { useLastPlayed } from './shared/store';
+import { useContinuable } from './shared/store';
 
 export function Home() {
-  const last = useLastPlayed();
+  const last = useContinuable();
   const { who, setWho } = useOrganiser();
   const signedIn = !!who && who !== 'offline';
 

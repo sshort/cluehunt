@@ -526,6 +526,42 @@ export function useLastPlayed(): GameMeta | undefined {
 }
 
 /**
+ * The hunt to offer "Continue" for: the one this phone last joined, while it
+ * still plays there (not left, not removed by a new run) and that run hasn't
+ * ended. Checks with the server when there's signal (a new run revokes the
+ * phone's player), then answers from the copy on the phone.
+ */
+export function useContinuable(): GameMeta | undefined {
+  const d = useDB();
+  useGames();
+  const g = lastPlayed();
+  const me = g ? readJson<Me>(meKey(g.id)) : null;
+  // What the server says now (the copy here may be behind): null until it answers, or with no signal.
+  const [server, setServer] = useState<{ id: string; over: boolean } | null>(null);
+  useEffect(() => {
+    if (!g || !me?.token) return;
+    let live = true;
+    api.snapshot(g.slug, me.token).then(
+      (snap) => live && setServer({ id: g.id, over: E.sessionState(snap.events, snap.teams.find((t) => t.id === me.teamId)?.session ?? 'live').ended }),
+      (err) => {
+        if (!live || !(err instanceof ApiFailure)) return;
+        // 403: a new run removed this player; 404: the hunt is gone.
+        if (err.status === 403 || err.status === 404) setServer({ id: g.id, over: true });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [g?.id, me?.token]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!g || !me) return undefined;
+  if (server?.id === g.id) return server.over ? undefined : g;
+  const copy = g.id === tab.openId ? d : peekGame(g.id);
+  const team = copy?.teams.find((t) => t.id === me.teamId);
+  if (copy && team && E.sessionState(copy.events, team.session).ended) return undefined;
+  return g;
+}
+
+/**
  * Which game an old-style tag link (/t/<CODE>, printed during the prototype)
  * belongs to: the game this phone last joined if it has the code, else the only
  * server game on this device with that code.
