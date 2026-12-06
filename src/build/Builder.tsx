@@ -890,11 +890,14 @@ function SettingsSection() {
 function StarterCard({ hunt }: { hunt: Hunt }) {
   const game = useOpenGame();
   const [note, setNote] = useState('');
+  const db = useDB();
   const key = hunt.starterKey.toUpperCase();
   const url = `${location.origin}${starterPath(joinPath(game.slug), key)}`;
+  const liveKey = db.versions.at(-1)?.hunt.starterKey.toUpperCase();
   if (key.length !== 4) return <span className="small muted">Set a 4-letter starter key to print a starter card.</span>;
   return (
     <div className="col" style={{ gap: 6 }}>
+      {liveKey !== undefined && liveKey !== key && <span className="small err" role="alert">Players still need the published key <b>{liveKey || '(none)'}</b>. Publish to make {key} the key, before printing this card.</span>}
       <span className="small muted">Starter card: a QR that opens the hunt with the key <b style={{ color: 'var(--ink)', letterSpacing: '.08em' }}>{key}</b> already filled in. The printed key works too, scanned or typed.</span>
       <div className="row wrap" style={{ gap: 8 }}>
         <button className="ghost" onClick={() => { if (!printQrCard({ title: hunt.title, url, lead: 'Scan to start the hunt', foot: `Or open the link and type the starter key ${key}.` })) setNote('Allow pop-ups to print the starter card.'); }}>Print starter card</button>

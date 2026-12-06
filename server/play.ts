@@ -133,7 +133,7 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
   if (!name) throw new ApiError(400, 'Add your name so the Games Master knows who you are.');
   if (input.mode === 'rejoin') return rejoin(q, g.id, name, String(input.teamCode ?? ''));
   if (f.starterKey && normalizeCode(String(input.starterKey ?? '')) !== normalizeCode(g.hunt.starterKey)) {
-    throw new ApiError(400, 'That starter key isn’t right. Check your Map Tour answers.');
+    throw new ApiError(400, 'That starter key isn’t right. Check it with the Games Master, or type the 4 letters from your invitation.');
   }
   let team: Team | undefined;
   if (input.mode === 'team') {

@@ -7,7 +7,7 @@ import { IconQr } from '../components/Icons';
 import { Scanner } from '../components/Scanner';
 import { BUILD_SECTIONS, buildPath, GM_PAGES, gmPath, joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
 import { api, ApiFailure } from '../shared/api';
-import { followDeviceGame, playCopy, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
+import { followDeviceGame, playCopy, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, peekGame, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
 import { Phone } from './PlayShell';
 import { CloudStatusPill } from '../components/CloudStatus';
 
@@ -258,6 +258,10 @@ export function PickGame({ note }: { note?: ReactNode }) {
   const [scanning, setScanning] = useState(false);
 
   const [busy, setBusy] = useState(false);
+  // Each game once (an organiser's phone has its own copy and a player copy of the same game),
+  // and only games players can join: published, or ones this phone has played.
+  const canJoin = games.filter((g) => g.server || !!peekGame(g.id)?.versions.length);
+  const joinable = canJoin.filter((g, i) => canJoin.findIndex((x) => x.slug === g.slug) === i);
   const go = async (input: string) => {
     setError('');
     const link = parseGameLink(input);
@@ -309,10 +313,10 @@ export function PickGame({ note }: { note?: ReactNode }) {
           )}
         </section>
         {error && <div className="err" role="alert">{error}</div>}
-        {games.length > 0 && (
+        {joinable.length > 0 && (
           <section className="col" style={{ gap: 6 }}>
             <span className="small muted">Hunts on this phone</span>
-            {games.map((g) => (
+            {joinable.map((g) => (
               <Link key={g.id} to={joinPath(g.slug)} className="screen"><b style={{ fontWeight: 600 }}>{g.title}</b><span className="muted small">/g/{g.slug}</span></Link>
             ))}
           </section>

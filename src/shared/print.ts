@@ -57,9 +57,9 @@ export function hasTag(s: Stop): boolean {
   return !['Mini-game', 'Sight', 'Live staff'].includes(s.type);
 }
 
-/** The teams that print a card: real ones, not the sample bots, in play order. */
+/** The teams that print a card: the organiser's teams, not sample bots, test teams or players' own solo teams. */
 export function printTeams(teams: Team[]): Team[] {
-  return teams.filter((t) => !t.bot && t.session !== 'test');
+  return teams.filter((t) => !t.bot && t.session !== 'test' && !/^SOLO-/i.test(t.code));
 }
 
 function teamJoin(url: string, code: string) {
