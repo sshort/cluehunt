@@ -1,6 +1,16 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, type Account, type Organiser, type PasswordPolicy } from '../shared/api';
+import { passwordProblem, ruleChecks } from '../shared/password';
+
+/** The password rule as a checklist that ticks off while someone types a new password. */
+function RuleChecklist({ policy, password }: { policy: PasswordPolicy; password: string }) {
+  return <ul className="small" aria-label="Password rule" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 2 }}>
+    {ruleChecks(password, policy).map((c) => (
+      <li key={c.label} style={{ color: c.ok ? 'var(--green)' : 'var(--muted, #6b6b6b)' }}>{c.ok ? '✓' : '○'} {c.label}</li>
+    ))}
+  </ul>;
+}
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return <main className="desk-main" style={{ maxWidth: 600, margin: '0 auto', padding: '40px 20px' }}>
@@ -56,6 +66,8 @@ export function ResetPassword() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (password !== confirm) return setMessage('The passwords do not match.');
+    const weak = policy && passwordProblem(password, policy);
+    if (weak) return setMessage(weak);
     setBusy(true);
     try {
       await api.resetPassword(token, password);
@@ -70,7 +82,7 @@ export function ResetPassword() {
         <p className="muted">The link expires 30 minutes after it was requested and works once.</p>
         <label className="lbl">New password<input className="fld" type="password" autoComplete="new-password" required minLength={policy?.minLength} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
         <label className="lbl">Confirm new password<input className="fld" type="password" autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} /></label>
-        {policy && <span className="small muted">Use at least {policy.minLength} characters.</span>}
+        {policy && <RuleChecklist policy={policy} password={password} />}
         <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save password'}</button>
       </form>}
       {message && <div className={saved ? 'note' : 'err'} role="status">{message}</div>}
@@ -82,17 +94,19 @@ export function ResetPassword() {
 export function AccountSecurity() {
   const [who, setWho] = useState<Organiser | null>(null);
   const policy = usePolicy();
-  const [minimum, setMinimum] = useState<number | null>(null);
+  const [rule, setRule] = useState<PasswordPolicy | null>(null);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { void api.me().then((r) => setWho(r.organiser), () => setWho(null)); }, []);
-  useEffect(() => { if (policy) setMinimum(policy.minLength); }, [policy]);
+  useEffect(() => { if (policy) setRule(policy); }, [policy]);
   const change = async (event: FormEvent) => {
     event.preventDefault();
     if (next !== confirm) return setMessage('The new passwords do not match.');
+    const weak = policy && passwordProblem(next, policy);
+    if (weak) return setMessage(weak);
     setBusy(true); setMessage('');
     try {
       await api.changePassword(current, next);
@@ -103,10 +117,11 @@ export function AccountSecurity() {
   };
   const savePolicy = async (event: FormEvent) => {
     event.preventDefault();
-    if (minimum === null) return;
+    if (!rule) return;
     setBusy(true); setMessage('');
     try {
-      await api.savePasswordPolicy(minimum);
+      const { maxLength: _max, ...wanted } = rule;
+      setRule(await api.savePasswordPolicy(wanted));
       setMessage('Password rule saved. It applies when someone next sets a password.');
     } catch (err) { setMessage((err as Error).message); }
     finally { setBusy(false); }
@@ -121,16 +136,29 @@ export function AccountSecurity() {
           <label className="lbl">Current password<input className="fld" type="password" autoComplete="current-password" required value={current} onChange={(event) => setCurrent(event.target.value)} /></label>
           <label className="lbl">New password<input className="fld" type="password" autoComplete="new-password" required minLength={policy?.minLength} value={next} onChange={(event) => setNext(event.target.value)} /></label>
           <label className="lbl">Confirm new password<input className="fld" type="password" autoComplete="new-password" required value={confirm} onChange={(event) => setConfirm(event.target.value)} /></label>
-          {policy && <span className="small muted">Use at least {policy.minLength} characters.</span>}
+          {policy && <RuleChecklist policy={policy} password={next} />}
           <button className="btn" disabled={busy}>Change password</button>
         </form>
       </section>
       {who.siteAdmin && <section className="card r16">
         <h2>Password rule</h2>
-        <p className="small muted">Applies to new and reset passwords. Existing passwords continue to work. The usual minimum is 15 characters; you can lower it for testing.</p>
+        <p className="small muted">Applies to new and reset passwords. Existing passwords continue to work. A long password matters more than odd characters: the usual minimum is 15 characters, which you can lower for testing.</p>
         <form className="col" onSubmit={(event) => void savePolicy(event)}>
-          <label className="lbl">Minimum length<input className="fld" type="number" min={4} max={128} step={1} required value={minimum ?? ''} onChange={(event) => setMinimum(Number(event.target.value))} /></label>
-          <button className="btn" disabled={busy || minimum === null}>Save rule</button>
+          <label className="lbl">Minimum length<input className="fld" type="number" min={4} max={128} step={1} required value={rule?.minLength ?? ''} onChange={(event) => rule && setRule({ ...rule, minLength: Number(event.target.value) })} /></label>
+          <fieldset className="col" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
+            <legend className="lbl" style={{ marginBottom: 6 }}>Must also contain</legend>
+            {([
+              ['requireLower', 'A lowercase letter (a–z)'],
+              ['requireUpper', 'An uppercase letter (A–Z)'],
+              ['requireNumber', 'A number (0–9)'],
+              ['requireSymbol', 'A symbol or space (such as ! ? # -)'],
+            ] as const).map(([k, label]) => (
+              <label key={k} className="row" style={{ gap: 8, fontSize: 14 }}>
+                <input type="checkbox" checked={!!rule?.[k]} disabled={!rule} onChange={(event) => rule && setRule({ ...rule, [k]: event.target.checked })} />{label}
+              </label>
+            ))}
+          </fieldset>
+          <button className="btn" disabled={busy || !rule}>Save rule</button>
         </form>
       </section>}
       {message && <div className="note" role="status">{message}</div>}

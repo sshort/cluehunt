@@ -30,7 +30,7 @@ export async function run(db: Db, args: string[], log: (m: string) => void = con
     await migrate(db, log);
   } else if (cmd === 'organiser' && sub === 'add' && rest[0]) {
     const created = await db.tx(async (q) => {
-      const o = await addOrganiser(q, rest[0], rest.slice(1).join(' '), randomBytes(32).toString('base64url'));
+      const o = await addOrganiser(q, rest[0], rest.slice(1).join(' '), randomBytes(32).toString('base64url'), false, true);
       return { organiser: o, reset: await createPasswordReset(q, o.email) };
     });
     if (!created.reset) throw new Error('Could not create a password setup link.');

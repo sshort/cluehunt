@@ -453,8 +453,12 @@ Done in code (`server/`, see README "API"):
     add one (email, optional name, role), and change roles.
   - A new account has no usable password and is emailed a one-use, 30-minute setup link. If the
     email can't be sent, the administrator is shown the link to pass on.
-  - Administrators also set the password minimum length (15 by default). Everyone can change
-    their own password there.
+  - Administrators also set the password rule: a minimum length (15 by default) plus optional
+    lowercase, uppercase, number and symbol requirements (migration `011_password_classes`; all
+    off by default). The rule lives in `src/shared/password.ts`: the server enforces it and the
+    forms show it as a live checklist. Everyone can change their own password there.
+  - Placeholder passwords (CLI `organiser add`, Accounts → Add) skip the rule; their owners set a
+    real one through the setup link.
   - Access to someone else's game is still given with `cli grant` (or `PUT …/members`, owners
     only). There's no screen for it yet. Forgot-password emails use single-use, 30-minute links sent through Resend.
 - **Endpoints**: health; public game by slug, team code / starter key lookup, old-tag lookup

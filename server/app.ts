@@ -13,6 +13,7 @@
 //   POST /api/auth/login    {email,password} organiser sign-in (session cookie)
 //   POST /api/auth/logout
 //   GET  /api/auth/me
+//   GET/PUT /api/auth/password-policy {minLength, requireLower?, requireUpper?, requireNumber?, requireSymbol?}
 //   GET  /api/auth/accounts                  site administrators: every account
 //   POST /api/auth/accounts {email,name,siteAdmin}   site administrators: add one; emails a setup link
 //   PUT  /api/auth/accounts/:id {siteAdmin}  site administrators: change an account's role
@@ -265,15 +266,17 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return c.json({ status: result.status });
   });
 
-  app.get('/auth/password-policy', async (c) => c.json({ minLength: await A.passwordMinimum(db), maxLength: 200 }));
+  app.get('/auth/password-policy', async (c) => c.json(await A.passwordRule(db)));
 
   app.put('/auth/password-policy', async (c) => {
     const organiser = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
     if (!organiser?.siteAdmin) return c.json({ error: 'Only the site administrator can change password rules.' }, 403);
     const b = await body(c);
     if (!Number.isInteger(b.minLength) || (b.minLength as number) < 4 || (b.minLength as number) > 128) throw new G.ApiError(400, 'Choose a minimum from 4 to 128 characters.');
-    await db.query("update auth_settings set password_min_length = $1 where id = 'site'", [b.minLength]);
-    return c.json({ minLength: b.minLength, maxLength: 200 });
+    // Each character class is optional in the request: left out, it stays as it is.
+    const cur = await A.passwordRule(db);
+    const flag = (k: 'requireLower' | 'requireUpper' | 'requireNumber' | 'requireSymbol') => (typeof b[k] === 'boolean' ? (b[k] as boolean) : cur[k]);
+    return c.json(await A.savePasswordRule(db, { minLength: b.minLength as number, requireLower: flag('requireLower'), requireUpper: flag('requireUpper'), requireNumber: flag('requireNumber'), requireSymbol: flag('requireSymbol') }));
   });
 
   /* ---------------- site administrators: accounts ---------------- */
@@ -296,7 +299,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     await admin(c);
     const b = await body(c);
     const created = await db.tx(async (q) => {
-      const o = await A.addOrganiser(q, text(b.email, 200), text(b.name, 100), randomBytes(32).toString('base64url'), b.siteAdmin === true);
+      const o = await A.addOrganiser(q, text(b.email, 200), text(b.name, 100), randomBytes(32).toString('base64url'), b.siteAdmin === true, true);
       return { organiser: o, reset: (await A.createPasswordReset(q, o.email))! };
     });
     const link = new URL(`/account/reset?token=${encodeURIComponent(created.reset.token)}`, opts.publicUrl ?? new URL(c.req.url).origin).toString();
