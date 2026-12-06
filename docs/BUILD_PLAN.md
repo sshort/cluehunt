@@ -893,6 +893,18 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Setup and Pack up open on the walk; All routes (2026-12-06)
+
+- **Games Master → Setup and Pack up** now open on the walk (`src/gm/CrewDay.tsx`).
+  - A **Walk | List & tools** switch leads to the overview (`?view=list`). It keeps everything
+    the old page had: counts, GPS warnings, the print sheets, the kit list, Google Maps, the
+    desktop table with per-item status, and the pack-up list download and clearing live teams.
+  - When a problem or GPS mismatch is waiting, the switch shows a count.
+- **All routes** is the walk's default: every item in checkpoint order, like the Builder's Walk
+  the route, with each item's route shown as a tag. Pick a route to walk only that one, which
+  suits several helpers working at once.
+- Old `/setup/walk` and `/pack-up/walk` links redirect to the new page, keeping `?route=` and `&item=`.
+
 ### Setup and pack up walk like the route walk (2026-12-06)
 
 Setup and pack up go through the same list of items, route by route. They now share one

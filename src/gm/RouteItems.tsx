@@ -19,7 +19,7 @@ export function RouteItems({ mode }: { mode: WalkMode }) {
   const db = useDB();
   const hunt = liveHunt(db);
   const packup = mode === 'packup';
-  const walk = O.gm(packup ? 'pack-up/walk' : 'setup/walk');
+  const walk = O.gm(packup ? 'pack-up' : 'setup');
   const routes = [...new Set(db.setup.map((i) => i.route))];
   const toggle = (id: string) => update((d) => {
     const it = d.setup.find((x) => x.id === id);
