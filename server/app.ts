@@ -13,6 +13,9 @@
 //   POST /api/auth/login    {email,password} organiser sign-in (session cookie)
 //   POST /api/auth/logout
 //   GET  /api/auth/me
+//   GET  /api/auth/accounts                  site administrators: every account
+//   POST /api/auth/accounts {email,name,siteAdmin}   site administrators: add one; emails a setup link
+//   PUT  /api/auth/accounts/:id {siteAdmin}  site administrators: change an account's role
 //   GET  /api/organiser/games                my games, with my role
 //   GET  /api/organiser/examples             example hunts to start a game from (hunts/*.hunt.json)
 //   GET  /api/organiser/examples/:name       one example's hunt file
@@ -36,6 +39,7 @@
 //   POST /api/organiser/import {slug, game}   move a device's game to the server
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { randomBytes } from 'node:crypto';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { HTTPException } from 'hono/http-exception';
@@ -80,7 +84,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.onError((err, c) => {
     if (err instanceof G.ApiError) return c.json({ error: err.message }, err.status);
-    if (err instanceof A.PasswordPolicyError) return c.json({ error: err.message }, 400);
+    if (err instanceof A.PasswordPolicyError || err instanceof A.AccountError) return c.json({ error: err.message }, 400);
     if (err instanceof HTTPException) return c.json({ error: err.message || 'Request refused.' }, err.status);
     console.error(err);
     return c.json({ error: 'Something went wrong on the server.' }, 500);
@@ -270,6 +274,47 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     if (!Number.isInteger(b.minLength) || (b.minLength as number) < 4 || (b.minLength as number) > 128) throw new G.ApiError(400, 'Choose a minimum from 4 to 128 characters.');
     await db.query("update auth_settings set password_min_length = $1 where id = 'site'", [b.minLength]);
     return c.json({ minLength: b.minLength, maxLength: 200 });
+  });
+
+  /* ---------------- site administrators: accounts ---------------- */
+
+  const admin = async (c: Context) => {
+    const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
+    if (!o) throw new G.ApiError(401, 'Sign in first.');
+    if (!o.siteAdmin) throw new G.ApiError(403, 'Only site administrators can manage accounts.');
+    return o;
+  };
+
+  app.get('/auth/accounts', async (c) => {
+    await admin(c);
+    return c.json({ accounts: await A.listAccounts(db) });
+  });
+
+  // A new account has no password: its owner gets a one-use setup link by email. If the email
+  // can't be sent, the administrator is given the link to pass on themselves.
+  app.post('/auth/accounts', async (c) => {
+    await admin(c);
+    const b = await body(c);
+    const created = await db.tx(async (q) => {
+      const o = await A.addOrganiser(q, text(b.email, 200), text(b.name, 100), randomBytes(32).toString('base64url'), b.siteAdmin === true);
+      return { organiser: o, reset: (await A.createPasswordReset(q, o.email))! };
+    });
+    const link = new URL(`/account/reset?token=${encodeURIComponent(created.reset.token)}`, opts.publicUrl ?? new URL(c.req.url).origin).toString();
+    try {
+      await (opts.sendPasswordResetEmail ?? sendPasswordResetEmail)(created.organiser.email, link);
+      return c.json({ organiser: created.organiser, emailed: true }, 201);
+    } catch (err) {
+      console.error('Could not deliver account setup email', err);
+      return c.json({ organiser: created.organiser, emailed: false, setupLink: link }, 201);
+    }
+  });
+
+  app.put('/auth/accounts/:id', async (c) => {
+    await admin(c);
+    const b = await body(c);
+    if (typeof b.siteAdmin !== 'boolean') throw new G.ApiError(400, 'Say whether the account is an administrator.');
+    await db.tx((q) => A.setSiteAdmin(q, c.req.param('id'), b.siteAdmin as boolean));
+    return c.json({ accounts: await A.listAccounts(db) });
   });
 
   app.post('/auth/forgot-password', async (c) => {
