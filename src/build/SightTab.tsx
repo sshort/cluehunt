@@ -1,0 +1,164 @@
+// Builder → checkpoint → Sight: the reference views the camera must recognise (1–4,
+// ideally from different sides, taken where players will stand), the ghost outline, how
+// strict the match is, how near players must be, and a live "Try it" meter for tuning on
+// site. Reference photos stay with organisers; players' phones get only the fingerprints.
+import { useRef, useState } from 'react';
+import { getEmbedder, loadImage } from '../components/embedder';
+import { SightScanner } from '../components/SightScanner';
+import { plannedGps } from '../shared/engine';
+import { storePicture } from '../shared/pictures';
+import { encodeEmbedding, ghostOutline, SIGHT_DEFAULTS, ZOOMS } from '../shared/sight';
+import { getDB, saveDraft } from '../shared/store';
+import type { Hunt, SightStop, Stop } from '../shared/types';
+
+const MAX_REFS = 4;
+const EMPTY: SightStop = { refs: [], showGhost: true, threshold: SIGHT_DEFAULTS.threshold, radiusM: SIGHT_DEFAULTS.radiusM };
+
+/** The middle `k` of a picture (as if zoomed in), on a canvas. */
+function middle(img: HTMLImageElement, k: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+  c.width = w;
+  c.height = h;
+  c.getContext('2d')!.drawImage(img, (img.naturalWidth - w) / 2, (img.naturalHeight - h) / 2, w, h, 0, 0, w, h);
+  return c;
+}
+
+/** An outline of the picture as a transparent PNG (white edges), about 480 px across. */
+function traceGhost(img: HTMLImageElement): string {
+  const k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * k);
+  c.height = Math.round(img.naturalHeight * k);
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  const out = ghostOutline(ctx.getImageData(0, 0, c.width, c.height));
+  ctx.putImageData(new ImageData(out, c.width, c.height), 0, 0);
+  return c.toDataURL('image/png');
+}
+
+export function SightTab({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
+  const sight = stop.sight ?? EMPTY;
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const [trying, setTrying] = useState(false);
+  const [seen, setSeen] = useState(0);
+  // Read the latest draft: an upload or fingerprint lands later and mustn't undo other edits.
+  const setSight = (fn: (s: SightStop) => void) => {
+    const next = structuredClone(getDB().draft);
+    const s = next.stops.find((x) => x.id === stop.id);
+    if (!s) return;
+    s.sight = structuredClone(s.sight ?? EMPTY);
+    fn(s.sight);
+    saveDraft(next);
+  };
+
+  /** Add a view from a picture: store the photo (organisers only), fingerprint it, and trace the ghost from the first. */
+  const addFrom = async (photoUrl: string) => {
+    setBusy('Recognising the picture… (the first time loads about 8 MB)');
+    try {
+      const [img, embedder] = await Promise.all([loadImage(photoUrl), getEmbedder()]);
+      const emb = encodeEmbedding(embedder.embed(img));
+      const zoom = ZOOMS.map((k) => encodeEmbedding(embedder.embed(middle(img, k))));
+      const first = !(getDB().draft.stops.find((x) => x.id === stop.id)?.sight?.ghost);
+      const ghost = first ? traceGhost(img) : undefined;
+      setSight((s) => {
+        if (s.refs.length >= MAX_REFS) return;
+        s.refs.push({ emb, zoom, photo: photoUrl });
+        if (ghost) s.ghost = ghost;
+      });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Couldn’t use that picture.');
+    } finally {
+      setBusy('');
+    }
+  };
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setErr('');
+    setBusy('Saving the photo…');
+    try {
+      await addFrom(await storePicture(f, 1280));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Couldn’t add that photo.');
+      setBusy('');
+    } finally {
+      if (file.current) file.current.value = '';
+    }
+  };
+  const remove = (i: number) => setSight((s) => {
+    s.refs.splice(i, 1);
+    if (i === 0) delete s.ghost; // the outline was traced from this one
+  });
+  const retrace = async () => {
+    const first = sight.refs[0]?.photo;
+    if (!first) return;
+    try {
+      const ghost = traceGhost(await loadImage(first));
+      setSight((s) => { s.ghost = ghost; });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Couldn’t trace the outline.');
+    }
+  };
+  const spotUsed = !!stop.spotPhoto && sight.refs.some((r) => r.photo === stop.spotPhoto);
+
+  return (
+    <>
+      <span className="small muted" style={{ lineHeight: 1.5 }}>
+        Players find this checkpoint by pointing their camera at it: a sculpture, building, tree or sign. Take 1–4 reference photos <b>from where players will stand</b>, ideally from different sides. The photos stay with organisers; players’ phones get only a fingerprint of each, and an outline of the first to line their view up with.
+      </span>
+
+      <div className="row wrap" style={{ gap: 12 }}>
+        {sight.refs.map((r, i) => (
+          <figure key={i} className="col" style={{ gap: 6, margin: 0, width: 150 }}>
+            {r.photo ? <img src={r.photo} alt={`Reference view ${i + 1}`} style={{ width: 150, height: 112, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }} />
+              : <div style={{ width: 150, height: 112, borderRadius: 10, background: 'var(--paper)' }} />}
+            <figcaption className="small muted">View {i + 1}{i === 0 && sight.ghost ? ' · outline' : ''}</figcaption>
+            <button className="mini" style={{ color: 'var(--error)', alignSelf: 'flex-start' }} onClick={() => remove(i)}>Remove</button>
+          </figure>
+        ))}
+        {sight.ghost && (
+          <figure className="col" style={{ gap: 6, margin: 0, width: 150 }}>
+            <img src={sight.ghost} alt="Outline players see" style={{ width: 150, height: 112, objectFit: 'cover', borderRadius: 10, background: '#2B302D' }} />
+            <figcaption className="small muted">The outline players see</figcaption>
+            <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => void retrace()}>Trace again</button>
+          </figure>
+        )}
+      </div>
+
+      <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFile(e.target.files?.[0])} />
+      <div className="row wrap" style={{ gap: 8 }}>
+        <button className="ghost" disabled={!!busy || sight.refs.length >= MAX_REFS} onClick={() => file.current?.click()}>{sight.refs.length ? '+ Take another view' : '+ Take a reference photo'}</button>
+        {stop.spotPhoto && !spotUsed && sight.refs.length < MAX_REFS && <button className="ghost" disabled={!!busy} onClick={() => { setErr(''); void addFrom(stop.spotPhoto!); }}>Use the spot photo</button>}
+        {sight.refs.length > 0 && <button className="ghost" onClick={() => setTrying((t) => !t)}>{trying ? 'Stop trying it' : 'Try it with the camera'}</button>}
+      </div>
+      {busy && <span className="small" role="status">{busy}</span>}
+      {err && <span className="small err" role="alert">{err}</span>}
+
+      {trying && sight.refs.length > 0 && (
+        <div className="col" style={{ gap: 6, maxWidth: 480 }}>
+          <SightScanner test hunt={hunt} stop={{ ...stop, sight }} onMatch={() => setSeen((n) => n + 1)} height={280} />
+          {seen > 0 && <span className="small ok">Recognised ✓ (players would have found it here)</span>}
+          <span className="small muted">Point it at the real thing from where players stand, and at things nearby that it shouldn’t accept. Set “How strict” between the two scores.</span>
+        </div>
+      )}
+
+      <div className="row wrap" style={{ gap: 18, alignItems: 'flex-end' }}>
+        <label className="col" style={{ gap: 6, flex: '1 1 220px' }}>
+          <span className="lbl">How strict: {sight.threshold.toFixed(2)} <span className="small muted" style={{ fontWeight: 400 }}>(lower for trees and changing scenes; higher for buildings)</span></span>
+          <input type="range" min={0.35} max={0.85} step={0.01} value={sight.threshold} onChange={(e) => setSight((s) => { s.threshold = +e.target.value; })} />
+        </label>
+        <label className="col" style={{ gap: 6, flex: '0 1 200px' }}>
+          <span className="lbl">Camera opens within (m)</span>
+          <input className="fld sm" type="number" min={5} max={500} value={sight.radiusM} onChange={(e) => setSight((s) => { s.radiusM = Math.max(5, Math.min(500, Math.round(+e.target.value || SIGHT_DEFAULTS.radiusM))); })} />
+        </label>
+        <label className="row" style={{ gap: 8, fontSize: 14 }}>
+          <input type="checkbox" checked={sight.showGhost} onChange={(e) => setSight((s) => { s.showGhost = e.target.checked; })} />
+          Show players the outline
+        </label>
+      </div>
+      {!plannedGps(stop) && <span className="small muted">This checkpoint has no GPS location, so the camera opens anywhere. Set one in Placement (or with Set GPS here on a phone) to open it only nearby.</span>}
+    </>
+  );
+}

@@ -3,9 +3,10 @@ import { fx } from '../shared/feedback';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { IconCheck, IconNfc } from '../components/Icons';
 import { photoCandidates, PhotoScanner } from '../components/PhotoScanner';
+import { SightScanner } from '../components/SightScanner';
 import { Scanner } from '../components/Scanner';
 import * as E from '../shared/engine';
-import { liveHunt, photoDecoy, scanCode, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
+import { askForHelp, liveHunt, photoDecoy, scanCode, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
 import { StopChallenge } from './Challenge';
 import { useGameLinks } from './GameRoutes';
 import { pendingTagKey } from './Join';
@@ -54,6 +55,9 @@ function ScanBody() {
   const timer = useRef<number>(undefined);
   // A Photo stop with its photo set: scan the photo (QR stays available as a fallback).
   const photoStop = f.photo && st.stop?.type === 'Photo' && st.stop.photo?.target && !st.found ? st.stop : null;
+  // A Sight stop with its reference views: the camera recognises the thing itself.
+  const sightStop = f.sight && st.stop?.type === 'Sight' && st.stop.sight?.refs.length && !st.found ? st.stop : null;
+  const [helpAsked, setHelpAsked] = useState(false);
   const [mode, setMode] = useState<'photo' | 'qr'>('photo');
   const usePhoto = !!photoStop && (mode === 'photo' || !f.qr);
   const decoysSeen = useRef(new Set<string>()); // each decoy counts once while this screen is open
@@ -82,14 +86,20 @@ function ScanBody() {
 
   return (
     <div className="phone-body">
-      <h1 className="display" style={{ fontSize: 26 }}>{photoStop ? 'Scan the photo' : f.qr && f.nfc ? 'Scan or tap' : f.qr ? 'Scan' : f.nfc ? 'Tap a tag' : 'Enter a code'}</h1>
+      <h1 className="display" style={{ fontSize: 26 }}>{sightStop ? 'Point your camera at it' : photoStop ? 'Scan the photo' : f.qr && f.nfc ? 'Scan or tap' : f.qr ? 'Scan' : f.nfc ? 'Tap a tag' : 'Enter a code'}</h1>
       {photoStop && f.qr && (
         <div className="segmented" role="group" aria-label="Scan mode">
           <button aria-pressed={mode === 'photo'} onClick={() => setMode('photo')}>Photo</button>
           <button aria-pressed={mode === 'qr'} onClick={() => setMode('qr')}>QR code</button>
         </div>
       )}
-      {usePhoto && photoStop
+      {sightStop ? (
+        <>
+          <SightScanner key={sightStop.id} hunt={liveHunt(db)} stop={sightStop} onMatch={() => submit(sightStop.code)}
+            onHelp={helpAsked ? undefined : () => { askForHelp(me, sightStop.id, `Can’t get the camera to recognise ${sightStop.name}`); setHelpAsked(true); }} />
+          {helpAsked && <span className="small ok" role="status" style={{ textAlign: 'center' }}>Help is on its way: the Games Master has your message.</span>}
+        </>
+      ) : usePhoto && photoStop
         ? <PhotoScanner key={photoStop.id} candidates={photoCandidates(photoStop.photo!)} aspect={photoStop.photo!.target!.aspect} strictness={photoStop.photo!.strictness} hint="Fit the photo inside the frame and hold still" onMatch={(m) => onPhoto(m.id)} paused={!!result?.ok} />
         : f.qr && <>
           <Scanner hint="Point at a QR card, plaque or label" onResult={submit} paused={!!result?.ok} />
@@ -103,7 +113,7 @@ function ScanBody() {
         </div>
       )}
 
-      {f.nfc && !photoStop && (
+      {f.nfc && !photoStop && !sightStop && (
       <section className="card r16" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: '14px 16px' }}>
         <div style={{ width: 48, height: 48, borderRadius: 24, background: 'var(--tint)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none', color: 'var(--green)' }}><IconNfc size={24} /></div>
         <div className="col" style={{ gap: 3 }}>
@@ -120,7 +130,7 @@ function ScanBody() {
         </div>
       )}
 
-      <label className="lbl" style={{ color: 'var(--ink)' }}>{photoStop ? 'Photo won’t scan? Type the code on the back of the frame' : f.qr ? 'Code won’t scan? Type the one printed beside it' : 'Type the code printed at the spot'}
+      <label className="lbl" style={{ color: 'var(--ink)' }}>{sightStop ? 'Camera won’t recognise it? Type the backup code, if the Games Master gives you one' : photoStop ? 'Photo won’t scan? Type the code on the back of the frame' : f.qr ? 'Code won’t scan? Type the one printed beside it' : 'Type the code printed at the spot'}
         <div className="row">
           <input className="fld grow" placeholder="e.g. KIT-01" value={code} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && code && submit(code)} style={{ letterSpacing: '.06em', fontWeight: 400 }} />
           <button className="btn" disabled={!code.trim()} onClick={() => submit(code)}>Go</button>

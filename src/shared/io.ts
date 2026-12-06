@@ -8,7 +8,8 @@
 import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
 import { ALL_ON } from './features';
 import { GPS_SOURCE, normalizeCode, stopGps } from './engine';
-import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, Stop, StopType, Team } from './types';
+import { SIGHT_DEFAULTS, validEmbedding } from './sight';
+import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType, Team } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
 export const FORMAT_VERSION = 2;
@@ -133,7 +134,7 @@ export type ImportResult =
   | ({ ok: true; warnings: string[] } & HuntPackage)
   | { ok: false; error: string };
 
-const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox', 'Photo', 'Mini-game'];
+const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox', 'Photo', 'Mini-game', 'Sight'];
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
@@ -157,6 +158,25 @@ const nums = (v: unknown, n: number): number[] | null =>
   Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= 1.0001) ? (v as number[]) : null;
 
 /** A photo fingerprint from a file: right lengths, finite numbers, or dropped. */
+function cleanSight(v: unknown): SightStop {
+  const o = obj(v);
+  const refs: SightRef[] = (Array.isArray(o.refs) ? o.refs : []).slice(0, 6).flatMap((r: unknown) => {
+    const x = obj(r);
+    if (!validEmbedding(x.emb)) return [];
+    const zoom = (Array.isArray(x.zoom) ? x.zoom : []).filter(validEmbedding).slice(0, 4);
+    return [{ emb: x.emb, ...(zoom.length ? { zoom } : {}), ...(typeof x.heading === 'number' && x.heading >= 0 && x.heading < 360 ? { heading: Math.round(x.heading) } : {}), ...(cleanPicture(x.photo) ? { photo: cleanPicture(x.photo) } : {}) }];
+  });
+  const t = num(o.threshold, SIGHT_DEFAULTS.threshold);
+  const r = num(o.radiusM, SIGHT_DEFAULTS.radiusM);
+  return {
+    refs,
+    ...(cleanPicture(o.ghost) ? { ghost: cleanPicture(o.ghost) } : {}),
+    showGhost: o.showGhost !== false,
+    threshold: Math.min(0.95, Math.max(0.3, t)),
+    radiusM: Math.min(500, Math.max(5, r)),
+  };
+}
+
 function cleanPhotoRef(v: unknown): PhotoRef | null {
   const r = obj(v);
   const sig = obj(r.sig);
@@ -338,6 +358,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       ...(typeof s.phaseId === 'string' && phaseIds.has(s.phaseId) ? { phaseId: s.phaseId } : {}),
       ...(s.challenge ? { challenge: cleanChallenge(s.challenge, warn, where) } : {}),
       ...(type === 'Photo' && s.photo ? { photo: cleanPhoto(s.photo, warn, where) } : {}),
+      ...(type === 'Sight' && s.sight ? { sight: cleanSight(s.sight) } : {}),
       findMe: str(s.findMe),
       ...(cleanPicture(s.spotPhoto) ? { spotPhoto: cleanPicture(s.spotPhoto) } : {}),
       backupSpot: str(s.backupSpot),

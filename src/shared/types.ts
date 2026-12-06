@@ -3,7 +3,23 @@
 
 import type { PhotoSig, Strictness } from './photomatch';
 
-export type StopType = 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidden cache' | 'Lockbox' | 'Photo' | 'Mini-game';
+export type StopType = 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidden cache' | 'Lockbox' | 'Photo' | 'Mini-game' | 'Sight';
+
+/** One reference view of a Sight checkpoint's subject. */
+export interface SightRef {
+  emb: string; // image fingerprint: a MobileNet embedding, int8 base64 (src/shared/sight.ts)
+  zoom?: string[]; // fingerprints of the photo's middle, zoomed in (players frame things tighter)
+  heading?: number; // compass heading the photo was taken facing, 0–359
+  photo?: string; // the reference photo (organisers only: players' copy drops it)
+}
+/** A Sight checkpoint is found by pointing the camera at a real thing: a sculpture, building, tree or sign. */
+export interface SightStop {
+  refs: SightRef[]; // 1–4 views, ideally from different sides
+  ghost?: string; // outline of the first view, laid over the camera to line it up
+  showGhost: boolean;
+  threshold: number; // similarity needed, about 0.6–0.85
+  radiusM: number; // the scanner opens within this distance of the checkpoint's GPS
+}
 
 /** One photo a Photo stop knows: its fingerprint, shape, and a small thumbnail (Builder only). */
 export interface PhotoRef {
@@ -128,6 +144,7 @@ export interface Stop {
   gps?: StopGps;
   challenge?: Challenge; // must be solved on the link before the stop proceeds
   photo?: PhotoStop; // Photo stops: the photo to find (and decoys)
+  sight?: SightStop; // Sight stops: what the camera must recognise
   findMe: string; // exact hiding spot
   spotPhoto?: string; // organisers' photo of the spot (Builder and setup only; never sent to players)
   backupSpot: string;
@@ -165,6 +182,7 @@ export interface Features {
   staff: boolean; // Live staff stops
   cache: boolean; // Hidden cache stops
   photo: boolean; // Photo stops: scan the correct photo
+  sight: boolean; // Sight stops: recognise a real thing (sculpture, building, sign) in the camera
   challenges: Record<ChallengeKind, boolean>; // link mini-games
   answers: boolean; // a question after finding a stop
   hints: boolean;

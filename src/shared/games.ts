@@ -95,7 +95,7 @@ export function blankHunt(title: string, features: Features = ALL_ON): Hunt {
 }
 
 const ITEM: Record<Stop['type'], string> = {
-  QR: 'QR card', NFC: 'NFC tag', 'QR + NFC': 'QR plaque + NFC tag', 'Live staff': 'Staff cheat sheet', 'Hidden cache': 'Cache container', Lockbox: 'Cryptex', Photo: 'Framed photo', 'Mini-game': 'Mini-game card or prop',
+  QR: 'QR card', NFC: 'NFC tag', 'QR + NFC': 'QR plaque + NFC tag', 'Live staff': 'Staff cheat sheet', 'Hidden cache': 'Cache container', Lockbox: 'Cryptex', Photo: 'Framed photo', Sight: 'Nothing to place: the landmark itself (check it’s visible)', 'Mini-game': 'Mini-game card or prop',
 };
 
 /** One setup item per stop, none placed yet. */
@@ -125,6 +125,7 @@ export function rehearsalFor(hunt: Hunt): RehearsalCheck[] {
     if (f.nfc && s.type.includes('NFC')) c.push({ id: `r_${s.id}_nfc`, stopId: s.id, label: 'NFC tag reads on iPhone and Android', how: 'tick', status: 'todo' });
     if (f.cryptex && s.digit !== undefined) c.push({ id: `r_${s.id}_digit`, stopId: s.id, label: `Digit card readable (${s.digit})`, how: 'tick', status: 'todo' });
     if (f.photo && s.type === 'Photo') c.push({ id: `r_${s.id}_photo`, stopId: s.id, label: 'Photo is recognised by the camera (and decoys aren’t)', how: 'tick', status: 'todo' });
+    if (f.sight && s.type === 'Sight') c.push({ id: `r_${s.id}_sight`, stopId: s.id, label: 'Sight is recognised in today’s light, from where players stand (try each side)', how: 'tick', status: 'todo' });
     if (f.staff && s.type === 'Live staff') c.push({ id: `r_${s.id}_staff`, stopId: s.id, label: 'Staff know the password', how: 'tick', status: 'todo' });
     if (!game && s.challenge && f.challenges[s.challenge.kind]) c.push({ id: `r_${s.id}_challenge`, stopId: s.id, label: `Link opens the ${s.challenge.title} challenge and it can be solved`, how: 'tick', status: 'todo' });
     if (f.hotCold && s.hotCold.enabled) c.push({ id: `r_${s.id}_gps`, stopId: s.id, label: 'GPS reading usable', how: 'auto', status: 'todo' });
