@@ -445,10 +445,18 @@ Done in code (`server/`, see README "API"):
   are JSON per game until Phase 3.
 - **Organiser auth**: email + password (scrypt), server-side sessions (only the token's
   SHA-256 is stored), HttpOnly `Secure` `SameSite=Lax` cookie on `/api`, sign-in throttling.
-  Roles per game: owner, editor, games master, crew. Organisers are added with the CLI; there
-  is no public sign-up. The first organiser becomes site administrator. Account security lets
-  organisers change their own passwords and lets the site administrator set the minimum length
-  (15 by default). Forgot-password emails use single-use, 30-minute links sent through Resend.
+  Roles per game: owner, editor, games master, crew. There is no public sign-up. The first
+  organiser (added with the CLI) becomes a site administrator.
+  - Site roles: Administrator or Organiser (`organisers.is_site_admin`). There can be several
+    administrators; the last one can't be demoted.
+  - Administrators see **Accounts** (`/account/security`). From there they list every account,
+    add one (email, optional name, role), and change roles.
+  - A new account has no usable password and is emailed a one-use, 30-minute setup link. If the
+    email can't be sent, the administrator is shown the link to pass on.
+  - Administrators also set the password minimum length (15 by default). Everyone can change
+    their own password there.
+  - Access to someone else's game is still given with `cli grant` (or `PUT …/members`, owners
+    only). There's no screen for it yet. Forgot-password emails use single-use, 30-minute links sent through Resend.
 - **Endpoints**: health; public game by slug, team code / starter key lookup, old-tag lookup
   (all published games only); organiser games, create, draft save (validated like a hunt
   import, with a "changed since you opened it" check), publish, slug change (refused once

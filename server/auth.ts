@@ -17,6 +17,8 @@ export interface Organiser {
 export const SESSION_COOKIE = 'cluehunt_session';
 export const SESSION_DAYS = 30;
 export class PasswordPolicyError extends Error {}
+/** A request about accounts that can't be done as asked (shown to the administrator). */
+export class AccountError extends Error {}
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 const scrypt = (pw: string, salt: Buffer, len: number, o: ScryptOptions) =>
@@ -59,15 +61,39 @@ export async function checkLogin(q: Queryable, email: string, password: string):
   return { id: row.id, email: row.email, name: row.name, siteAdmin: row.siteAdmin };
 }
 
-export async function addOrganiser(q: Queryable, email: string, name: string, password: string): Promise<Organiser> {
+export async function addOrganiser(q: Queryable, email: string, name: string, password: string, siteAdmin = false): Promise<Organiser> {
   const e = email.trim();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new Error('That isn’t an email address.');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new AccountError('That isn’t an email address.');
+  if ((await q.query('select 1 from organisers where lower(email) = lower($1)', [e])).rows.length) throw new AccountError('There’s already an account with that email.');
   const problem = passwordProblem(password, await passwordMinimum(q));
   if (problem) throw new PasswordPolicyError(problem);
   const o: Organiser = { id: `o_${randomUUID()}`, email: e, name: name.trim(), siteAdmin: false };
-  const inserted = (await q.query<{ is_site_admin: boolean }>('insert into organisers (id, email, name, password_hash, is_site_admin) values ($1, $2, $3, $4, not exists (select 1 from organisers)) returning is_site_admin', [o.id, o.email, o.name, await hashPassword(password)])).rows[0];
+  const inserted = (await q.query<{ is_site_admin: boolean }>('insert into organisers (id, email, name, password_hash, is_site_admin) values ($1, $2, $3, $4, $5 or not exists (select 1 from organisers)) returning is_site_admin', [o.id, o.email, o.name, await hashPassword(password), siteAdmin])).rows[0];
   o.siteAdmin = inserted.is_site_admin;
   return o;
+}
+
+export interface Account extends Organiser {
+  createdAt: string;
+  /** How many games the account belongs to. */
+  games: number;
+}
+
+/** Every organiser account, for the site administrators' Accounts list. */
+export async function listAccounts(q: Queryable): Promise<Account[]> {
+  return (await q.query<Account>(
+    `select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", o.created_at as "createdAt",
+            (select count(*)::int from game_members m where m.organiser_id = o.id) as games
+     from organisers o order by o.created_at, o.email`,
+  )).rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString() }));
+}
+
+/** Make an account an administrator or an organiser. The site always keeps one administrator. */
+export async function setSiteAdmin(q: Queryable, id: string, siteAdmin: boolean): Promise<void> {
+  const admins = (await q.query<{ id: string }>('select id from organisers where is_site_admin for update')).rows.map((r) => r.id);
+  if (!siteAdmin && admins.length === 1 && admins[0] === id) throw new AccountError('The site needs at least one administrator. Make someone else an administrator first.');
+  const done = await q.query('update organisers set is_site_admin = $2 where id = $1 returning id', [id, siteAdmin]);
+  if (!done.rows.length) throw new AccountError('That account no longer exists.');
 }
 
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');

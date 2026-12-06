@@ -206,6 +206,60 @@ describe('organiser sign-in', () => {
   });
 });
 
+describe('accounts (site administrators)', () => {
+  it('lets an administrator add accounts, emailed a setup link, and set their role', async () => {
+    const owner = await login('owner@example.com'); // the first account: the site administrator
+    const other = await login('other@example.com');
+    expect((await call('GET', '/auth/accounts', { cookie: other })).status).toBe(403);
+    expect((await call('POST', '/auth/accounts', { cookie: other, body: { email: 'x@example.com' } })).status).toBe(403);
+    expect((await call('GET', '/auth/accounts')).status).toBe(401);
+
+    const list = (await call('GET', '/auth/accounts', { cookie: owner })).json.accounts as { email: string; siteAdmin: boolean }[];
+    expect(list.find((a) => a.email === 'owner@example.com')?.siteAdmin).toBe(true);
+
+    expect((await call('POST', '/auth/accounts', { cookie: owner, body: { email: 'not an email' } })).status).toBe(400);
+    expect((await call('POST', '/auth/accounts', { cookie: owner, body: { email: 'GM@example.com' } })).json.error).toMatch(/already an account/);
+
+    const made = await call('POST', '/auth/accounts', { cookie: owner, body: { email: 'second-admin@example.com', name: 'Sam', siteAdmin: true } });
+    expect(made.status).toBe(201);
+    expect(made.json).toMatchObject({ emailed: true, organiser: { email: 'second-admin@example.com', name: 'Sam', siteAdmin: true } });
+    expect(made.json.setupLink).toBeUndefined();
+    const link = sent.at(-1)!;
+    expect(link.to).toBe('second-admin@example.com');
+    const token = new URL(link.link).searchParams.get('token')!;
+    expect((await call('POST', '/auth/reset-password', { body: { token, password: PW } })).status).toBe(200);
+    const sam = await login('second-admin@example.com');
+    expect((await call('GET', '/auth/accounts', { cookie: sam })).status).toBe(200);
+
+    // Roles: Sam steps down; the last administrator can't.
+    const all = (await call('GET', '/auth/accounts', { cookie: owner })).json.accounts as { email: string; id: string }[];
+    const id = (email: string) => all.find((a) => a.email === email)!.id;
+    const down = await call('PUT', `/auth/accounts/${id('second-admin@example.com')}`, { cookie: owner, body: { siteAdmin: false } });
+    expect(down.status).toBe(200);
+    expect((await call('GET', '/auth/accounts', { cookie: sam })).status).toBe(403);
+    const last = await call('PUT', `/auth/accounts/${id('owner@example.com')}`, { cookie: owner, body: { siteAdmin: false } });
+    expect(last.status).toBe(400);
+    expect(last.json.error).toMatch(/at least one administrator/);
+    expect((await call('PUT', `/auth/accounts/${id('other@example.com')}`, { cookie: owner, body: { siteAdmin: 'yes' } })).status).toBe(400);
+  });
+
+  it('hands the administrator the setup link when the email can’t be sent', async () => {
+    const failing = createApp(db, { publicUrl: 'https://hunt.example', sendPasswordResetEmail: async () => { throw new Error('no mail'); } });
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const owner = await login('owner@example.com');
+      const r = await failing.request('/api/auth/accounts', { method: 'POST', headers: { 'content-type': 'application/json', cookie: owner }, body: JSON.stringify({ email: 'nomail@example.com' }) });
+      expect(r.status).toBe(201);
+      const out = await r.json();
+      expect(out.emailed).toBe(false);
+      expect(out.setupLink).toMatch(/^https:\/\/hunt\.example\/account\/reset\?token=/);
+      expect(out.organiser.siteAdmin).toBe(false);
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+});
+
 describe('organiser password self-service', () => {
   it('lets only the site administrator edit the password rule', async () => {
     const owner = await login('owner@example.com');

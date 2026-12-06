@@ -64,6 +64,12 @@ export interface Organiser {
   siteAdmin: boolean;
 }
 
+/** An account as site administrators see it in the Accounts list. */
+export interface Account extends Organiser {
+  createdAt: string;
+  games: number;
+}
+
 export interface PasswordPolicy {
   minLength: number;
   maxLength: number;
@@ -155,6 +161,9 @@ export const api = {
   remoteSignInInfo: (id: string) => call<{ displayCode: string; approved: boolean }>('GET', `/auth/remote/${s(id)}`),
   approveRemoteSignIn: (id: string) => call<{ ok: true }>('POST', `/auth/remote/${s(id)}/approve`, {}),
   claimRemoteSignIn: (id: string, verifier: string) => call<{ status: 'pending' | 'expired' | 'approved' }>('POST', `/auth/remote/${s(id)}/claim`, { verifier }),
+  accounts: () => call<{ accounts: Account[] }>('GET', '/auth/accounts'),
+  addAccount: (email: string, name: string, siteAdmin: boolean) => call<{ organiser: Organiser; emailed: boolean; setupLink?: string }>('POST', '/auth/accounts', { email, name, siteAdmin }),
+  setAccountRole: (id: string, siteAdmin: boolean) => call<{ accounts: Account[] }>('PUT', `/auth/accounts/${s(id)}`, { siteAdmin }),
   passwordPolicy: () => call<PasswordPolicy>('GET', '/auth/password-policy'),
   savePasswordPolicy: (minLength: number) => call<PasswordPolicy>('PUT', '/auth/password-policy', { minLength }),
   forgotPassword: (email: string) => call<{ ok: true; message: string }>('POST', '/auth/forgot-password', { email }),
