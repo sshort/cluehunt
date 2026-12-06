@@ -234,7 +234,7 @@ export function Join() {
             <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>Optional. Install first, then join in the app: it opens full screen from your home screen. Or just play in this browser.</div>
           </div>
         ) : (
-          <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>Nothing to install. Tap tags and scan codes with this page open.</div>
+          <div className="small muted" style={{ textAlign: 'center', lineHeight: 1.45 }}>You’re in the installed hunt app. Scan checkpoint codes from its Scan tab.</div>
         )}
       </div>
     </Phone>
