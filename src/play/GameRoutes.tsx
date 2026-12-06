@@ -8,7 +8,7 @@ import { InstallButton } from '../components/InstallButton';
 import { Scanner } from '../components/Scanner';
 import { BUILD_SECTIONS, buildPath, GM_PAGES, gmPath, joinPath, parseGameLink, playPath, tagPath, type PlayScreen } from '../shared/slug';
 import { api, ApiFailure } from '../shared/api';
-import { followDeviceGame, playCopy, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, peekGame, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
+import { followDeviceGame, playCopy, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, pruneMissingPlayCopies, startSync, useGames, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
 import { Phone } from './PlayShell';
 import { CloudStatusPill } from '../components/CloudStatus';
 
@@ -259,10 +259,11 @@ export function PickGame({ note }: { note?: ReactNode }) {
   const [scanning, setScanning] = useState(false);
 
   const [busy, setBusy] = useState(false);
-  // Each game once (an organiser's phone has its own copy and a player copy of the same game),
-  // and only games players can join: published, or ones this phone has played.
-  const canJoin = games.filter((g) => g.server || !!peekGame(g.id)?.versions.length);
-  const joinable = canJoin.filter((g, i) => canJoin.findIndex((x) => x.slug === g.slug) === i);
+  // Only hunts players play here: player copies of server games (not an organiser's
+  // own copies or old samples), each once, and none the server has since removed.
+  const copies = games.filter((g) => g.server);
+  const joinable = copies.filter((g, i) => copies.findIndex((x) => x.slug === g.slug) === i);
+  useEffect(() => void pruneMissingPlayCopies(), []);
   const go = async (input: string) => {
     setError('');
     const link = parseGameLink(input);
