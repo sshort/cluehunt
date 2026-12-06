@@ -1,7 +1,7 @@
 import { InstallButton } from '../components/InstallButton';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, NavLink, useParams } from 'react-router-dom';
+import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
 import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, tagUrl } from '../components/Qr';
 import { starterPath } from '../shared/joinScan';
 import { joinPath } from '../shared/slug';
@@ -17,10 +17,11 @@ import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
 import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
-import { DEFAULT_QUICK_MESSAGES, insertStop } from '../shared/games';
+import { DEFAULT_QUICK_MESSAGES, moveStop } from '../shared/games';
 import { mapsPointUrl } from '../shared/gmaps';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
-import { QuickAdd } from './QuickAdd';
+import { CheckpointList, SpotSummary } from './CheckpointList';
+import { useWide } from '../components/useWide';
 import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
@@ -79,7 +80,6 @@ export function BuildHeader() {
       </div>
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
         <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Checkpoints</NavLink>
-        <NavLink to={O.build('quick')}>Quick add</NavLink>
         <NavLink to={O.build('features')}>Features</NavLink>
         <NavLink to={O.build('minigames')}>Mini-games</NavLink>
         {f.phases && <NavLink to={O.build('phases')}>Phases</NavLink>}
@@ -99,12 +99,13 @@ export function BuildHeader() {
 
 export function Builder({ section: forced }: { section?: string } = {}) {
   const params = useParams();
+  const O = useOrgLinks();
   const section = forced ?? params.section ?? 'stops';
   return (
     <div className="desk">
       <BuildHeader />
       {section === 'stops' && <StopsSection />}
-      {section === 'quick' && <QuickAdd />}
+      {section === 'quick' && <Navigate to={O.build()} replace />}
       {section === 'phases' && <PhasesSection />}
       {section === 'scoring' && <ScoringSection />}
       {section === 'teams' && <TeamsSection />}
@@ -124,13 +125,18 @@ function StopsSection() {
   const { hunt, set } = useDraft();
   const [selId, setSelId] = useState(() => sessionStorage.getItem('cluehunt.build.sel') ?? hunt.stops[2]?.id ?? hunt.stops[0].id);
   const [tabPicked, setTab] = useState<'clue' | 'trigger' | 'photo' | 'hints' | 'place'>('clue');
+  const wide = useWide();
+  const cloud = useCloudStatus();
+  const canEdit = !cloud.cloud || cloud.role === 'owner' || cloud.role === 'editor';
+  // On a phone: the list (with its quick card) until "Edit all details" opens the full editor.
+  const [phoneEditor, setPhoneEditor] = useState(false);
+  const [listSel, setListSel] = useState<string | null>(null);
   const idx = Math.max(0, hunt.stops.findIndex((s) => s.id === selId));
   const stop = hunt.stops[idx];
   const pick = (id: string) => {
     setSelId(id);
     sessionStorage.setItem('cluehunt.build.sel', id);
   };
-  const labels = hunt.stops.map((_, i) => E.stopLabel(hunt, i));
   const f = featuresOf(hunt);
   const triggerTab = stop.type === 'Mini-game' ? 'Mini-game' : f.qr && f.nfc ? 'QR & NFC' : f.qr ? 'QR code' : f.nfc ? 'NFC tag' : 'Link & code';
   const photoOn = f.photo && stop.type === 'Photo';
@@ -139,21 +145,22 @@ function StopsSection() {
   const digitNo = hunt.stops.slice(0, idx + 1).filter((s) => s.digit !== undefined).length;
   const out = stop.type === 'Lockbox' ? 'the prize' : stop.digit !== undefined ? `Digit #${digitNo}` : 'the next clue';
 
-  const addStop = () => {
-    let id = '';
-    set((h) => { id = insertStop(h); });
-    pick(id);
-  };
-  const move = (d: number) => set((h) => {
-    const j = idx + d;
-    if (j < 0 || j >= h.stops.length - 1 || idx === h.stops.length - 1) return;
-    [h.stops[idx], h.stops[j]] = [h.stops[j], h.stops[idx]];
-  });
+  const move = (d: number) => set((h) => { moveStop(h, idx, idx + d); });
   const remove = () => {
     if (!confirm(`Delete “${stop.name}”?`)) return;
     set((h) => h.stops.splice(idx, 1));
     pick(hunt.stops[Math.max(0, idx - 1)].id);
+    setPhoneEditor(false);
   };
+  const list = (
+    <CheckpointList
+      hunt={hunt} wide={wide} canEdit={canEdit}
+      selectedId={wide ? stop.id : listSel}
+      onSelect={(id) => { if (wide) { if (id) pick(id); } else setListSel(id); }}
+      onEditAll={(id) => { pick(id); setTab('clue'); setPhoneEditor(true); window.scrollTo(0, 0); }}
+    />
+  );
+  if (!wide && !phoneEditor) return <div style={{ padding: '14px 14px 0' }}>{list}</div>;
 
   const warnings = featureWarnings(hunt);
   return (
@@ -164,23 +171,10 @@ function StopsSection() {
         <Link to={O.build('features')} style={{ fontWeight: 600 }}>Review features</Link>
       </div>
     )}
-    <div className="row wrap" style={{ gap: 28, padding: '24px 28px', maxWidth: 1280, margin: '0 auto', alignItems: 'flex-start' }}>
-      <section aria-label="Checkpoints" className="col" style={{ flex: '1 1 260px', maxWidth: 300, gap: 4 }}>
-        {hunt.stops.map((s, i) => (
-          <div key={s.id}>
-            {(i === 0 || hunt.stops[i - 1].zone !== s.zone) && <div className="small muted" style={{ fontWeight: 600, margin: '10px 0 4px' }}>{s.zone || 'No zone'}</div>}
-            <button className={`listbtn ${s.id === stop.id ? 'sel' : ''}`} onClick={() => pick(s.id)}>
-              <span className="dot">{labels[i]}</span>
-              <span className="grow col" style={{ gap: 2 }}>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>{s.name}</span>
-                <span className="small muted">{s.type}{s.digit !== undefined ? ` · digit ${s.digit}` : ''}{s.notes.length ? ` · ${s.notes.length} note${s.notes.length > 1 ? 's' : ''}` : ''}</span>
-              </span>
-            </button>
-          </div>
-        ))}
-        <Link to={O.build('quick')} className="small" style={{ textAlign: 'center', marginTop: 6 }}>On a phone? Quick add checkpoints</Link>
-        <button onClick={addStop} style={{ marginTop: 8, height: 40, borderRadius: 10, border: '1px dashed #BDB6A6', background: 'transparent', color: 'var(--body)', fontWeight: 600 }}>+ Add checkpoint</button>
-      </section>
+    <div className="row wrap" style={{ gap: wide ? 28 : 12, padding: wide ? '24px 28px' : '14px 10px', maxWidth: 1280, margin: '0 auto', alignItems: 'flex-start' }}>
+      {wide ? <div style={{ flex: '1 1 280px', maxWidth: 340 }}>{list}</div> : (
+        <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => { setPhoneEditor(false); setListSel(stop.id); }}>← Checkpoints</button>
+      )}
 
       <main className="card r16" style={{ flex: '999 1 560px', minWidth: 0, padding: 0, gap: 0 }}>
         <div className="col" style={{ padding: '22px 24px 0', gap: 6 }}>
@@ -198,6 +192,7 @@ function StopsSection() {
             </span>
           </div>
         </div>
+        <div style={{ padding: '10px 24px 0' }}><SpotSummary stop={stop} onPlace={() => setTab('place')} /></div>
         <div role="tablist" aria-label="Checkpoint settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
           {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(photoOn ? [['photo', stop.photo?.target ? 'Photo' : 'Photo ⚠'] as const] : []), ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
