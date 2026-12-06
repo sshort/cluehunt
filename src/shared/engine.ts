@@ -1,10 +1,10 @@
 // Game engine: pure functions. All scoring, unlock order and answer checks live
 // here so they can move to the API server unchanged ("never trust the client").
 import * as C from './challenges';
-import { featuresOf } from './features';
+import { effectiveHunt, featuresOf } from './features';
 import { haversineM } from './hotcold';
 import { sealedAnswerMatches, sealedComboMatches, unsealDigit } from './seal';
-import type { EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team } from './types';
+import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team } from './types';
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
@@ -654,6 +654,22 @@ export function stopGps(stop: Stop | null | undefined): StopGps | undefined {
   if (stop.gps) return stop.gps;
   const { lat, lng } = stop.hotCold;
   return lat !== undefined && lng !== undefined ? { lat, lng, by: 'estimate' } : undefined;
+}
+
+const CAMERA_TYPES = new Set<Stop['type']>(['QR', 'QR + NFC', 'Lockbox', 'Photo', 'Sight']);
+
+/**
+ * What a player's phone must allow to play this hunt: the camera where a
+ * checkpoint is scanned or recognised, location where hot or cold has a target
+ * or a sight checkpoint has a geofence. A preview without stops carries its answer.
+ */
+export function deviceNeeds(hunt: Hunt): DeviceNeeds {
+  if (!hunt.stops.length) return hunt.needs ?? { camera: false, location: false };
+  const stops = effectiveHunt(hunt).stops;
+  return {
+    camera: stops.some((s) => CAMERA_TYPES.has(s.type)),
+    location: stops.some((s) => (s.hotCold.enabled && !!stopGps(s)) || (!!s.sight && !!plannedGps(s))),
+  };
 }
 
 /** A real planned location (walked, typed in or set on site), not a site-plan estimate. */

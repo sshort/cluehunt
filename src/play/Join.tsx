@@ -2,8 +2,9 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
-import { CameraCheck } from '../components/CameraCheck';
+import { permOk, PermissionsCheck, usePermissions } from '../components/PermissionsCheck';
 import { Scanner } from '../components/Scanner';
+import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
 import { fx } from '../shared/feedback';
 import { readJoinScan } from '../shared/joinScan';
@@ -35,6 +36,8 @@ export function Join() {
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  // Camera and location are required before joining, where the hunt uses them.
+  const perms = usePermissions(E.deviceNeeds(hunt));
 
   const target = hunt.starterKey.toUpperCase();
   const keyOk = !f.starterKey || mode === 'rejoin' || (openGame().server ? key.every(Boolean) : key.join('') === target);
@@ -82,6 +85,7 @@ export function Join() {
   const begin = async (newPlayer = false) => {
     setError('');
     setSameName('');
+    if (!perms.ok) return setError(`Allow ${[!permOk(perms.camera) && 'the camera', !permOk(perms.location) && 'your location'].filter(Boolean).join(' and ')} first (above): the hunt needs ${!permOk(perms.camera) && !permOk(perms.location) ? 'them' : 'it'}.`);
     if (!keyOk) return setError(keyFull ? 'That starter key isn’t right. Check it with the Games Master.' : 'Enter the 4-letter starter key, or scan the Join QR or starter card. No key? Ask the Games Master.');
     setBusy(true);
     const r = await joinHunt({ name, mode, teamCode, starterKey: key.join(''), newPlayer });
@@ -208,7 +212,7 @@ export function Join() {
           )}
         </section>
 
-        {f.qr && <CameraCheck />}
+        <PermissionsCheck {...perms} />
 
         <button className="mini" style={{ alignSelf: 'center' }} onClick={() => { setMode(mode === 'rejoin' ? (f.teams ? 'team' : 'solo') : 'rejoin'); setError(''); }}>
           {mode === 'rejoin' ? 'New here? Join the hunt instead' : 'Played on another phone or browser? Carry on with your code'}

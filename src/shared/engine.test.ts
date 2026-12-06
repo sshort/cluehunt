@@ -4,7 +4,7 @@ import * as E from './engine';
 import { exportHunt, parseHuntFile } from './io';
 import { bandFor } from './hotcold';
 import { seedDB, seedHunt } from '../../test/fixtures/sedgeford';
-import type { HuntEvent, Team } from './types';
+import type { Hunt, HuntEvent, Stop, Team } from './types';
 
 const team: Team = { id: 't1', name: 'Team Test', code: 'TT-1', wave: 1, session: 'live' };
 const T0 = 1_000_000;
@@ -530,5 +530,27 @@ describe('the hunt’s time limit', () => {
     if (!withLimit.ok || !without.ok) return;
     expect(withLimit.hunt.timeLimitMin).toBe(75);
     expect(without.hunt.timeLimitMin).toBeUndefined();
+  });
+});
+
+describe('deviceNeeds', () => {
+  const stop = (over: Partial<Stop>): Stop => ({ ...seedHunt().stops[0], type: 'Live staff', gps: undefined, sight: undefined, hotCold: { enabled: false, unlockMin: 0, radiusM: 20 }, ...over });
+  const hunt = (stops: Stop[], features?: Hunt['features']) => ({ ...seedHunt(), stops, features });
+  const gps = { lat: 52.9, lng: 0.6, by: 'walk' as const };
+
+  it('asks for nothing when no checkpoint scans or has a GPS target', () => {
+    expect(E.deviceNeeds(hunt([stop({}), stop({ type: 'Hidden cache', gps })]))).toEqual({ camera: false, location: false });
+  });
+  it('asks for the camera for scanned or recognised checkpoints', () => {
+    expect(E.deviceNeeds(hunt([stop({ type: 'QR' })])).camera).toBe(true);
+    expect(E.deviceNeeds(hunt([stop({ type: 'Photo' })])).camera).toBe(true);
+  });
+  it('asks for location only where hot or cold has a target', () => {
+    expect(E.deviceNeeds(hunt([stop({ hotCold: { enabled: true, unlockMin: 0, radiusM: 20 } })])).location).toBe(false);
+    expect(E.deviceNeeds(hunt([stop({ gps, hotCold: { enabled: true, unlockMin: 0, radiusM: 20 } })])).location).toBe(true);
+    expect(E.deviceNeeds(hunt([stop({ gps, hotCold: { enabled: true, unlockMin: 0, radiusM: 20 } })], { hotCold: false })).location).toBe(false);
+  });
+  it('a preview without stops carries its answer', () => {
+    expect(E.deviceNeeds({ ...seedHunt(), stops: [], needs: { camera: true, location: false } })).toEqual({ camera: true, location: false });
   });
 });

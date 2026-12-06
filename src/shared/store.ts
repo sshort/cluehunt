@@ -715,7 +715,7 @@ export async function leave(): Promise<string | null> {
 /** This phone no longer plays the open server game: keep only its public preview. */
 function forgetPlayerHere() {
   if (openGame().server) {
-    const preview = { ...db.draft, starterKey: '', stops: [] };
+    const preview = { ...db.draft, starterKey: '', stops: [], needs: E.deviceNeeds(db.draft) };
     db = { ...db, draft: preview, versions: [{ version: db.versions.at(-1)?.version ?? 1, publishedAt: Date.now(), hunt: preview }], teams: [], players: [], events: [] };
     writeJson(gameKey(tab.openId), db);
     writeJson(syncKey(tab.openId), { cursor: 0, outbox: [] } satisfies SyncState);
