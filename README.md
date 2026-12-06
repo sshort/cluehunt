@@ -14,6 +14,7 @@ One TypeScript web app (React + Vite) implements the routes from the handoff's t
 | Builder (opens your current game; each game has its own `/build/<slug>` link) | https://hunt.shortcentral.com/build |
 | Add and edit checkpoints, also on a phone while walking the venue (Builder → **Checkpoints**: tap **+ Add checkpoint**; drag ⠿ to reorder) | `https://hunt.shortcentral.com/build/<slug>` (the old `/quick` link redirects here) |
 | Delete a game you own (for good; type its link to confirm, **Export** first to keep a copy) | Builder → Games → **Delete** |
+| Sight checkpoint: players find a landmark by pointing their camera at it (set the checkpoint's type to **Sight**, add reference photos, then **Try it with the camera** on site) | Builder → **Checkpoints** → a checkpoint → **Sight** tab |
 | Checkpoint route in Google Maps, or a KML file for Google My Maps | Builder → **Venue map** → Google Maps; Games Master console under its map, and the **Setup** page |
 | Games Master (`/gm/<slug>` per game) | https://hunt.shortcentral.com/gm |
 

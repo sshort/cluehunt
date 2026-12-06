@@ -12,6 +12,7 @@ import { useHuntFiles } from './ImportExport';
 import { FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { PhotoTab } from './PhotoTab';
+import { SightTab } from './SightTab';
 import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
 import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
@@ -124,7 +125,7 @@ function StopsSection() {
   const O = useOrgLinks();
   const { hunt, set } = useDraft();
   const [selId, setSelId] = useState(() => sessionStorage.getItem('cluehunt.build.sel') ?? hunt.stops[2]?.id ?? hunt.stops[0].id);
-  const [tabPicked, setTab] = useState<'clue' | 'trigger' | 'photo' | 'hints' | 'place'>('clue');
+  const [tabPicked, setTab] = useState<'clue' | 'trigger' | 'photo' | 'sight' | 'hints' | 'place'>('clue');
   const wide = useWide();
   const cloud = useCloudStatus();
   const canEdit = !cloud.cloud || cloud.role === 'owner' || cloud.role === 'editor';
@@ -138,9 +139,10 @@ function StopsSection() {
     sessionStorage.setItem('cluehunt.build.sel', id);
   };
   const f = featuresOf(hunt);
-  const triggerTab = stop.type === 'Mini-game' ? 'Mini-game' : f.qr && f.nfc ? 'QR & NFC' : f.qr ? 'QR code' : f.nfc ? 'NFC tag' : 'Link & code';
+  const triggerTab = stop.type === 'Mini-game' ? 'Mini-game' : stop.type === 'Sight' ? 'Backup code' : f.qr && f.nfc ? 'QR & NFC' : f.qr ? 'QR code' : f.nfc ? 'NFC tag' : 'Link & code';
   const photoOn = f.photo && stop.type === 'Photo';
-  const tab = (tabPicked === 'photo' && !photoOn) || (tabPicked === 'hints' && !f.hints) ? 'clue' : tabPicked;
+  const sightOn = f.sight && stop.type === 'Sight';
+  const tab = (tabPicked === 'photo' && !photoOn) || (tabPicked === 'sight' && !sightOn) || (tabPicked === 'hints' && !f.hints) ? 'clue' : tabPicked;
   const edit = (fn: (s: Stop) => void) => set((h) => fn(h.stops[idx]));
   const digitNo = hunt.stops.slice(0, idx + 1).filter((s) => s.digit !== undefined).length;
   const out = stop.type === 'Lockbox' ? 'the prize' : stop.digit !== undefined ? `Digit #${digitNo}` : 'the next clue';
@@ -194,7 +196,7 @@ function StopsSection() {
         </div>
         <div style={{ padding: '10px 24px 0' }}><SpotSummary stop={stop} onPlace={() => setTab('place')} /></div>
         <div role="tablist" aria-label="Checkpoint settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
-          {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(photoOn ? [['photo', stop.photo?.target ? 'Photo' : 'Photo ⚠'] as const] : []), ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
+          {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(photoOn ? [['photo', stop.photo?.target ? 'Photo' : 'Photo ⚠'] as const] : []), ...(sightOn ? [['sight', stop.sight?.refs.length ? 'Sight' : 'Sight ⚠'] as const] : []), ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
           ))}
         </div>
@@ -202,6 +204,7 @@ function StopsSection() {
           {tab === 'clue' && <ClueTab stop={stop} edit={edit} hunt={hunt} />}
           {tab === 'trigger' && <TriggerTab stop={stop} edit={edit} />}
           {tab === 'photo' && <PhotoTab stop={stop} edit={edit} />}
+          {tab === 'sight' && <SightTab stop={stop} hunt={hunt} />}
           {tab === 'hints' && f.hints && <HintsTab stop={stop} edit={edit} hunt={hunt} />}
           {tab === 'place' && <PlaceTab stop={stop} edit={edit} hunt={hunt} />}
         </div>

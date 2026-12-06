@@ -8,7 +8,7 @@ import type { ChallengeKind, Features, Hunt, Stop, StopType } from './types';
 const ALL_CHALLENGES = Object.fromEntries(CHALLENGE_KINDS.map((c) => [c.kind, true])) as Record<ChallengeKind, boolean>;
 
 export const ALL_ON: Features = {
-  qr: true, nfc: true, staff: true, cache: true, photo: true, challenges: ALL_CHALLENGES, answers: true, hints: true,
+  qr: true, nfc: true, staff: true, cache: true, photo: true, sight: true, challenges: ALL_CHALLENGES, answers: true, hints: true,
   hotCold: true, leaderboard: true, teams: true, phases: true, starterKey: true, cryptex: true, ar: true,
 };
 
@@ -27,6 +27,7 @@ export const FEATURE_GROUPS: { title: string; items: { key: Flag; label: string;
     { key: 'staff', label: 'Live staff', blurb: 'A password given out by briefed staff' },
     { key: 'cache', label: 'Hidden caches', blurb: 'Containers with a code inside' },
     { key: 'photo', label: 'Photo checkpoints', blurb: 'Point the camera at the correct photo, e.g. one framed photo among several' },
+    { key: 'sight', label: 'Sight checkpoints', blurb: 'Point the camera at a real thing (a sculpture, building, tree or sign) to find the checkpoint' },
   ] },
   { title: 'Puzzles', items: [
     { key: 'answers', label: 'Answers', blurb: 'A question to answer after finding a checkpoint' },
@@ -55,6 +56,7 @@ export function stopTypes(f: Features): StopType[] {
   if (f.staff) t.push('Live staff');
   if (f.cache) t.push('Hidden cache');
   if (f.photo) t.push('Photo');
+  if (f.sight) t.push('Sight');
   if (f.cryptex) t.push('Lockbox');
   return t;
 }
@@ -71,6 +73,7 @@ export function challengeKinds(f: Features): ChallengeKind[] {
 export function findItText(f: Features, stop?: Stop | null): string {
   if (stop?.type === 'Mini-game') return 'Play the mini-game';
   if (stop?.type === 'Photo' && f.photo && stop.photo?.target) return 'Found it? Scan the photo';
+  if (stop?.type === 'Sight' && f.sight && stop.sight?.refs.length) return 'Found it? Point your camera at it';
   if (f.qr && f.nfc) return 'Found it? Scan the code or tap the tag';
   if (f.qr) return 'Found it? Scan the code';
   if (f.nfc) return 'Found it? Tap the tag';
@@ -89,6 +92,7 @@ export function effectiveHunt(h: Hunt): Hunt {
     if (!f.phases) delete out.phaseId;
     if (!f.hotCold && out.hotCold.enabled) out.hotCold = { ...out.hotCold, enabled: false };
     if (!f.photo || out.type !== 'Photo') delete out.photo;
+    if (!f.sight || out.type !== 'Sight') delete out.sight;
     return out;
   };
   return { ...h, stops: h.stops.map(strip), ...(f.phases ? {} : { phases: undefined }) };
@@ -108,6 +112,7 @@ export function featureWarnings(h: Hunt): string[] {
   if (!f.hotCold) count(h.stops.filter((s) => s.hotCold.enabled).length, '{uses|use} hot or cold', 'the meter is hidden');
   if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time');
   if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !s.photo?.target).length, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo in the checkpoint’s Photo tab; until then players type the code');
+  if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && !s.sight?.refs.length).length, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one in the checkpoint’s Sight tab; until then players type its code');
   if (f.cryptex && h.stops[h.stops.length - 1]?.type !== 'Lockbox') w.push('The last checkpoint isn’t a Lockbox, so the cryptex finale is skipped.');
   return w;
 }

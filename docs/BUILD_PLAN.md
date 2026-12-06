@@ -893,6 +893,54 @@ Done in code (`src/shared/challenges.ts`, `src/play/Challenge.tsx`, `src/build/C
   Chromium against the API: a phone opened a cryptex from the clue, a wrong code was refused,
   and the right one unlocked the stop.
 
+### Sight checkpoints: find a landmark with the camera (2026-12-06)
+
+From `treasure-hunt-pwa-plan-v2.md` (phases 1–2; phase 3 calibration is the Try it meter; the
+sign engine is deferred). A **Sight** checkpoint is found by pointing the camera at the real
+thing (a sculpture, building, tree or sign) instead of scanning a code.
+
+- **Recognition:** MediaPipe Image Embedder (`@mediapipe/tasks-vision`) running MobileNet-V3 small
+  (`src/assets/models/`, Apache 2.0) on the main thread, about two frames a second.
+  - The engine (14.9 MB, 4.2 MB gzipped) and the model (4.1 MB) are hashed build assets.
+  - They load only when a Sight camera opens, and the service worker caches them for offline play.
+  - Pictures never leave the phone.
+- **Matching** (`src/shared/sight.ts`): cosine similarity against the checkpoint's reference
+  fingerprints. Each reference also stores two zoomed-in fingerprints (the middle 75% and 55%).
+  - A match must clear the checkpoint's threshold (default 0.50) and lead every other Sight
+    checkpoint by 0.10, for three frames in a row.
+  - The match then submits the checkpoint's code, so the engine, scoring and Games Master
+    console need no changes.
+- **Measured** on the nine Hartley Wintney photos against cropped, tilted, darker, blurred copies:
+  - The right place always ranked first, by at least 0.17.
+  - Same-place scores ran 0.42–0.78; different places scored up to 0.46.
+  - The large model (10.9 MB) was no better, so it isn't shipped.
+- **Builder → checkpoint → Sight tab:**
+  - Add 1–4 reference photos (or **Use the spot photo**). They're fingerprinted on the
+    organiser's phone.
+  - The first photo is traced into a **ghost outline** (Sobel edges) that players line their
+    view up with.
+  - **Try it with the camera** shows live scores against the threshold and the nearest other
+    Sight checkpoint. Use it on site to set **How strict**.
+  - Also set the geofence radius (default 25 m) and whether players see the outline.
+  - The trigger tab is labelled **Backup code** for Sight checkpoints.
+- **Player Scan page:** a geofence ("About 150 m away"), opened when GPS error allows, so it never
+  locks anyone out when there is no GPS or the checkpoint has no location.
+  - Then the camera, the ghost overlay and a meter.
+  - After 30 s, a "Having trouble?" card offers **Ask the Games Master for help** (a `help`
+    event). The Games Master can unlock the checkpoint, or give the backup code to type.
+- **Privacy:** reference photos are for organisers only. `sealHunt` sends players the
+  fingerprints (about 1.4 KB each, int8 base64) and the outline, not the photos.
+- **Feature switch:** Features → **Sight checkpoints**. Off, the type isn't offered and the
+  sight data is stripped from the players' copy.
+- **Checked:** unit tests in `src/shared/sight.test.ts` (fingerprints, matcher, geofence, outline,
+  import and seal). End to end in Chromium with a fake camera fed from the Hartley Wintney photos:
+  - In the Builder, Try it recognised Victoria Hall at 0.73.
+  - A player at the hall found it in 2.9 s.
+  - A player pointing at the phone boxes stayed at 0 for 9 s.
+  - A player 150 m away saw "About 150 m away" and no camera.
+- **Not yet:** score logging during rehearsal (phase 3) and the sign/text engine (phase 4).
+  Needs a real venue test on phones in daylight and at dusk.
+
 ### One Checkpoints tab: Quick add merged in, drag to reorder (2026-12-06)
 
 Quick add and the Checkpoints tab are now one tab (`src/build/CheckpointList.tsx`; the Quick add

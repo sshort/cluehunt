@@ -12,6 +12,7 @@
 // Clues, hints and codes stay on the phone: offline play needs them, and codes
 // are printed around the venue anyway. A short answer (a single digit) can be
 // guessed from its hash; for a party game that is accepted (HANDOFF).
+import { playerRef } from './sight';
 import type { Hunt, Stop } from './types';
 
 /* ---------- SHA-256 (synchronous, so the engine's checks stay synchronous) ---------- */
@@ -140,6 +141,7 @@ export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
   const stops = hunt.stops.map((s): Stop => {
     const out: Stop = { ...s };
     delete out.spotPhoto; // organisers' reference photo: players never need it
+    if (s.sight) out.sight = { ...s.sight, refs: s.sight.refs.map(playerRef) }; // fingerprints only, not the photos
     let forms: string[] = [];
     if (s.answer) {
       forms = answerForms(s.answer);
