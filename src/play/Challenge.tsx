@@ -45,15 +45,14 @@ export function StopChallenge({ stop }: { stop: Stop }) {
   const [attempt, setAttempt] = useState(0);
   const [asking, setAsking] = useState(false); // solved, and the stop's answer comes next: ask it here
   const [input, setInput] = useState('');
-  const [done, setDone] = useState(false); // solved, with an instruction to read before moving on
   const c = stop.challenge!;
 
   const check = () => {
     const r = answer(me, input);
     if (r.kind === 'solved') {
       fx.success();
-      setMsg({ ok: true, text: 'Correct! Your next clue is ready.' });
-      setTimeout(() => nav(L.play('clue')), 1200);
+      setMsg({ ok: true, text: 'Correct!' });
+      setTimeout(() => nav(L.play('done')), 900);
     } else {
       fx.fail();
       setMsg({ ok: false, text: r.kind === 'wrong' ? 'Not quite. Look at the puzzle again and try again.' : (r.reason ?? 'Not quite. Try again.') });
@@ -64,10 +63,8 @@ export function StopChallenge({ stop }: { stop: Stop }) {
     const r = solveChallenge(me, proof);
     if (r.kind !== 'solved' && r.kind !== 'cleared') fx.fail(); // the puzzle already played its fanfare
     if (r.kind === 'solved') {
-      setMsg({ ok: true, text: `Solved! ${stop.name} done.${stop.instruction ? '' : ' Your next clue is ready.'}` });
-      // Solving it finishes the checkpoint, so its instruction shows here or nowhere: wait for them.
-      if (stop.instruction) setDone(true);
-      else setTimeout(() => nav(L.play('clue')), 1400);
+      setMsg({ ok: true, text: `Solved! ${stop.name} done.` });
+      setTimeout(() => nav(L.play('done')), 1400);
     } else if (r.kind === 'cleared') {
       if (stop.type === 'Lockbox') {
         setMsg({ ok: true, text: 'Unlocked! Now open the cryptex.' });
@@ -92,7 +89,7 @@ export function StopChallenge({ stop }: { stop: Stop }) {
       <h1 className="display" style={{ fontSize: 24 }}>{c.title}</h1>
       <p style={{ fontSize: 15, lineHeight: 1.5 }}>{c.prompt}</p>
       <ChallengeWidget key={attempt} challenge={c} seedKey={stop.code} title={stop.name} onDone={submit} disabled={!!msg?.ok} />
-      {(asking || done) && stop.instruction && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
+      {asking && stop.instruction && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
       {asking && stop.answer && (
         <label className="lbl" style={{ color: 'var(--ink)' }}>{stop.answer.prompt}
           <div className="row">
@@ -102,9 +99,7 @@ export function StopChallenge({ stop }: { stop: Stop }) {
         </label>
       )}
       {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
-      {done
-        ? <Link to={L.play('clue')} className="btn">Done: on to my next clue</Link>
-        : <Link to={L.play('clue')} className="small" style={{ alignSelf: 'center' }}>{asking ? 'Back to my clue (the puzzle won’t open again)' : 'Back to my clue'}</Link>}
+      <Link to={L.play('clue')} className="small" style={{ alignSelf: 'center' }}>{asking ? 'Back to my clue (the puzzle won’t open again)' : 'Back to my clue'}</Link>
     </section>
   );
 }

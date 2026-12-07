@@ -139,7 +139,7 @@ export interface TeamState {
   solved: SolvedStop[];
   digits: { stop: Stop; index: number; digit: number }[];
   score: number;
-  breakdown: { label: string; pts: number }[];
+  breakdown: { label: string; pts: number; stopId?: string }[]; // stopId: the checkpoint the points were won or lost at
   hintsUsed: number;
   wrongTotal: number;
   pings: number;
@@ -186,7 +186,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     if (!cur || e.stopId !== cur.id) return;
     st.solved.push({ stopId: cur.id, index: st.index, t: e.t, by: e.playerId, viaGm, timeTakenMs: e.t - (st.arrivedAt ?? e.t) });
     st.score += scoring.solvePts;
-    st.breakdown.push({ label: `${cur.name} solved${viaGm ? ' (GM unlock)' : ''}`, pts: scoring.solvePts });
+    st.breakdown.push({ label: `${cur.name} solved${viaGm ? ' (GM unlock)' : ''}`, pts: scoring.solvePts, stopId: cur.id });
     const digit = hasDigit(cur) ? earnedDigit(hunt, cur, e) : null;
     if (digit !== null) st.digits.push({ stop: cur, index: st.index, digit });
     st.index += 1;
@@ -233,7 +233,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
         const cost = e.kind === 'gm_hint' ? 0 : scoring.hintCosts[tier];
         if (cost) {
           st.score -= cost;
-          st.breakdown.push({ label: `Hint ${tier + 1} at ${cur.name}`, pts: -cost });
+          st.breakdown.push({ label: `Hint ${tier + 1} at ${cur.name}`, pts: -cost, stopId: cur.id });
         }
         break;
       }
@@ -242,7 +242,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
         if (e.stopId && st.perStop[e.stopId]) st.perStop[e.stopId].wrong += 1;
         if (scoring.wrongPenalty) {
           st.score -= scoring.wrongPenalty;
-          st.breakdown.push({ label: `${e.data?.photo !== undefined ? 'Wrong photo' : 'Wrong answer'} at ${stopById.get(e.stopId ?? '')?.s.name ?? '?'}`, pts: -scoring.wrongPenalty });
+          st.breakdown.push({ label: `${e.data?.photo !== undefined ? 'Wrong photo' : 'Wrong answer'} at ${stopById.get(e.stopId ?? '')?.s.name ?? '?'}`, pts: -scoring.wrongPenalty, ...(e.stopId ? { stopId: e.stopId } : {}) });
         }
         break;
       case 'finale_wrong':

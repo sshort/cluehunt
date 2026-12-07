@@ -66,6 +66,28 @@ describe('engine', () => {
     expect(end.score).toBe(12 * 50);
   });
 
+  it('ties each point won or lost to its checkpoint, for the checkpoint-done page', () => {
+    const h = harness();
+    const stop = h.hunt.stops[0];
+    let { ss, st } = h.state();
+    h.push(E.revealHint(h.hunt, st, ss, 'p1').events);
+    h.push(E.revealHint(h.hunt, h.state().st, h.state().ss, 'p1').events);
+    ({ ss, st } = h.state());
+    h.push(E.submitCode(h.hunt, st, ss, stop.code, 'p1').events);
+    if (stop.challenge) {
+      ({ ss, st } = h.state());
+      h.push(E.submitChallenge(h.hunt, st, ss, C.solve(stop.challenge, stop.code), 'p1').events);
+    }
+    if (stop.answer) {
+      ({ ss, st } = h.state());
+      h.push(E.submitAnswer(h.hunt, st, ss, 'surely not this', 'p1').events);
+    }
+    const end = h.state().st;
+    const lines = end.breakdown.filter((b) => b.stopId === stop.id);
+    expect(lines.length).toBe(end.breakdown.length);
+    expect(lines.reduce((a, b) => a + b.pts, 0)).toBe(end.score);
+  });
+
   it('rejects codes for later stops and reports earlier ones as already found', () => {
     const h = harness();
     let { ss, st } = h.state();

@@ -9,6 +9,7 @@ import { DryRun } from './gm/DryRun';
 import { GamesMaster } from './gm/GamesMaster';
 import { ChallengePage } from './play/Challenge';
 import { Clue } from './play/Clue';
+import { Done } from './play/Done';
 import { Finale } from './play/Finale';
 import { HotCold } from './play/HotCold';
 import { GameScope, LegacyPlay, LegacyTag, OrgGameScope, PickGame, ToGm, ToLastGm } from './play/GameRoutes';
@@ -41,6 +42,7 @@ export function App() {
           <Route path="join" element={<Join />} />
           <Route path="play" element={<Navigate to="clue" replace />} />
           <Route path="play/clue" element={<Clue />} />
+          <Route path="play/done" element={<Done />} />
           <Route path="play/scan" element={<Scan />} />
           <Route path="play/challenge" element={<ChallengePage />} />
           <Route path="play/hot-cold" element={<HotCold />} />

@@ -74,17 +74,20 @@ function ClueBody() {
     if (r.kind === 'challenge') {
       fx.step();
       nav(L.play('challenge'));
+    } else if (r.kind === 'solved') {
+      fx.success();
+      nav(L.play('done'));
     } else {
       fx.success();
-      setMsg({ ok: true, text: r.kind === 'found' ? 'That’s it! Now answer below.' : d.text });
+      setMsg({ ok: true, text: 'That’s it! Now answer below.' });
     }
   };
 
   const check = () => {
     const r = answer(me, input);
     if (r.kind === 'solved') {
-      setMsg({ ok: true, text: `Correct! +${hunt.scoring.solvePts} pts. Here’s your next clue.` });
       setInput('');
+      nav(L.play('done'));
     } else if (r.kind === 'wrong') setMsg({ ok: false, text: hunt.scoring.wrongPenalty ? `Not quite (−${hunt.scoring.wrongPenalty} pts). Try again.` : 'Not quite. Try again.' });
     else setMsg({ ok: false, text: r.reason ?? 'Find the spot first: scan its code or tap its tag.' });
   };
