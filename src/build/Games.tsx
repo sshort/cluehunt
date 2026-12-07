@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHALLENGE_KINDS } from '../shared/challenges';
-import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS } from '../shared/features';
+import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS, noTrigger } from '../shared/features';
 import type { NewGameFrom } from '../shared/games';
 import { parseHuntFile, type ImportResult } from '../shared/io';
 import { blankHunt } from '../shared/games';
@@ -16,14 +16,8 @@ import { changeServerSlug, deleteGame, deleteServerGame, reconcileServerGames, l
 import type { GameMeta } from '../shared/types';
 import type { ChallengeKind, Features } from '../shared/types';
 
-const TRIGGERS = ['qr', 'nfc', 'staff', 'cache', 'photo'] as const;
-
 /** Defaults for a blank game: the core mechanics on; the extras that need more setup off. */
 export const BLANK_FEATURES: Features = { ...ALL_ON, phases: false, starterKey: false, ar: false, challenges: { ...ALL_ON.challenges } };
-
-export function noTrigger(f: Features): boolean {
-  return !TRIGGERS.some((k) => f[k]);
-}
 
 /** On/off switches for every feature, grouped. */
 export function FeatureChecklist({ value, onChange, compact = false }: { value: Features; onChange: (f: Features) => void; compact?: boolean }) {

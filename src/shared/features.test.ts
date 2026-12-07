@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as E from './engine';
-import { ALL_ON, effectiveHunt, featuresOf, featureWarnings, findItText, stopTypes } from './features';
+import { ALL_ON, effectiveHunt, featuresOf, featureWarnings, findItText, noTrigger, stopTypes } from './features';
 import { blankDB, blankHunt, copyDB } from './games';
 import { exportHunt, parseHuntFile } from './io';
 import { describe as fingerprint } from './photomatch';
@@ -22,6 +22,11 @@ function play(hunt: ReturnType<typeof seedHunt>) {
 }
 
 describe('features', () => {
+  it('accepts Sight as the only finding method', () => {
+    const none = off({ qr: false, nfc: false, staff: false, cache: false, photo: false, sight: false });
+    expect(noTrigger(none)).toBe(true);
+    expect(noTrigger({ ...none, sight: true })).toBe(false);
+  });
   it('treats anything unset as on', () => {
     expect(featuresOf({})).toEqual(ALL_ON);
     const f = featuresOf({ features: { nfc: false, challenges: { jigsaw: false } } });
@@ -103,6 +108,11 @@ describe('new games', () => {
     expect(hunt.stops.map((s) => s.type)).toEqual(['NFC', 'NFC']);
     expect(hunt.stops.some((s) => s.digit !== undefined)).toBe(false);
     expect(featureWarnings(hunt)).toEqual([]);
+  });
+
+  it('a blank Sight-only game starts with Sight checkpoints', () => {
+    const hunt = blankHunt('', off({ qr: false, nfc: false, staff: false, cache: false, photo: false, sight: true, cryptex: false }));
+    expect(hunt.stops.map((s) => s.type)).toEqual(['Sight', 'Sight']);
   });
 
   it('a copy keeps the hunt, real teams and kit, but no players, progress or versions', () => {

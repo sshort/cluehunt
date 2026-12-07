@@ -12,6 +12,13 @@ export const ALL_ON: Features = {
   hotCold: true, leaderboard: true, teams: true, phases: true, starterKey: true, cryptex: true, ar: true,
 };
 
+const FINDING_METHODS = ['qr', 'nfc', 'staff', 'cache', 'photo', 'sight'] as const;
+
+/** Whether a game has no enabled checkpoint finding method. */
+export function noTrigger(f: Features): boolean {
+  return !FINDING_METHODS.some((key) => f[key]);
+}
+
 /** The hunt's features with anything unset treated as on. */
 export function featuresOf(h: Pick<Hunt, 'features'>): Features {
   const f = h.features ?? {};

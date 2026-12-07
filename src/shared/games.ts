@@ -72,7 +72,7 @@ export function moveStop(hunt: Hunt, from: number, to: number): boolean {
 
 /** A minimal hunt: one stop and the finale (a cryptex, or an ordinary last stop). */
 export function blankHunt(title: string, features: Features = ALL_ON): Hunt {
-  const type = features.qr ? 'QR' : features.nfc ? 'NFC' : features.staff ? 'Live staff' : 'Hidden cache';
+  const type = features.qr ? 'QR' : features.nfc ? 'NFC' : features.staff ? 'Live staff' : features.cache ? 'Hidden cache' : features.photo ? 'Photo' : features.sight ? 'Sight' : 'Clue';
   const first = newStop({ code: 'STP-01', type, name: '[First checkpoint]', ...(features.cryptex ? { digit: 1 } : {}) });
   const last = features.cryptex
     ? newStop({ code: 'FIN-02', type: 'Lockbox', name: '[Finale]', clue: '[FINAL CLUE: where the cryptex is]', instruction: 'Set the cryptex to your digits, in checkpoint order.', map: { x: 50, y: 60 } })
