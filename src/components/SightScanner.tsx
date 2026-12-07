@@ -117,7 +117,7 @@ export function SightScanner({ hunt, stop, onMatch, onHelp, test = false, height
       <div style={{ position: 'relative', height, borderRadius: 18, overflow: 'hidden', background: '#1B1E1C' }}>
         <video ref={video} className="cam-video" playsInline muted disablePictureInPicture disableRemotePlayback controls={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: state === 'running' || state === 'matched' ? 'block' : 'none' }} />
         {ghostOn && sight.ghost && (state === 'running' || state === 'loading') && (
-          <img src={sight.ghost} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.38, pointerEvents: 'none' }} />
+          <GhostOutline src={sight.ghost} />
         )}
         {state !== 'running' && state !== 'matched' && (
           <div className="col" style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 20, color: '#fff', textAlign: 'center' }}>
@@ -159,6 +159,20 @@ export function SightScanner({ hunt, stop, onMatch, onHelp, test = false, height
           {onHelp && <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={onHelp}>Ask the Games Master for help</button>}
         </section>
       )}
+    </div>
+  );
+}
+
+/**
+ * The ghost outline, bold enough for daylight: the traced edges (a white-on-clear
+ * picture) used as a mask over bright yellow, thickened by a yellow spread and edged
+ * in dark, so the lines show over a bright sky and a dark doorway alike.
+ */
+function GhostOutline({ src }: { src: string }) {
+  const mask = `url(${JSON.stringify(src)})`;
+  return (
+    <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: 0.9, filter: 'drop-shadow(1px 0 0 #FFE14D) drop-shadow(-1px 0 0 #FFE14D) drop-shadow(0 1px 0 #FFE14D) drop-shadow(0 -1px 0 #FFE14D) drop-shadow(0 0 1.5px rgba(0,0,0,.9))' }}>
+      <div style={{ position: 'absolute', inset: 0, background: '#FFE14D', maskImage: mask, WebkitMaskImage: mask, maskSize: 'cover', WebkitMaskSize: 'cover', maskPosition: 'center', WebkitMaskPosition: 'center', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }} />
     </div>
   );
 }
