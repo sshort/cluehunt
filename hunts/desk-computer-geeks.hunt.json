@@ -338,6 +338,70 @@
         "notes": [
           "Source and answer: https://computerhistory.org/sri-mouse-mn052024/"
         ]
+      },
+      {
+        "id": "colossus",
+        "name": "Glowing Valves",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "The Bombe was not the only codebreaking machine at Bletchley Park. A later one, full of glowing valves, attacked the messages between Hitler and his generals. Find the museum page for its rebuild and name the cipher it was built to beat.",
+        "code": "DESK-09",
+        "answer": {
+          "value": "lorenz|tunny|lorenz sz42",
+          "match": "list",
+          "prompt": "Which cipher machine’s messages was it built to help decipher?"
+        },
+        "hints": [
+          "The machine is Colossus, designed by Tommy Flowers.",
+          "The National Museum of Computing at Bletchley Park runs a rebuilt one.",
+          "It was the Lorenz cipher, codenamed Tunny. See https://www.tnmoc.org/colossus ."
+        ],
+        "findMe": "https://www.tnmoc.org/colossus",
+        "backupSpot": "https://www.tnmoc.org/colossus",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 70,
+          "y": 25
+        },
+        "notes": []
+      },
+      {
+        "id": "baby",
+        "name": "A Program in Memory",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "In June 1948, a small machine in Manchester became the first to run a program held in its own memory. Find the Manchester museum’s story of it and count the instructions in that first program.",
+        "code": "DESK-10",
+        "answer": {
+          "value": "17",
+          "match": "number",
+          "prompt": "How many instructions did the first program have?"
+        },
+        "hints": [
+          "The machine was nicknamed Baby.",
+          "The Science and Industry Museum in Manchester tells its story.",
+          "It had 17 instructions, written by Tom Kilburn. See https://www.scienceandindustrymuseum.org.uk/objects-and-stories/baby-and-modern-computing ."
+        ],
+        "findMe": "https://www.scienceandindustrymuseum.org.uk/objects-and-stories/baby-and-modern-computing",
+        "backupSpot": "https://www.scienceandindustrymuseum.org.uk/objects-and-stories/baby-and-modern-computing",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 35,
+          "y": 75
+        },
+        "notes": []
       }
     ]
   }
