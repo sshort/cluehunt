@@ -95,7 +95,7 @@
         "type": "QR",
         "clue": "Before the first course and the first glass is poured,\nFind where your name sits at the Christmas board.\nNot under the table, not up on the tree —\nStart with the card that is waiting for thee.",
         "code": "TBL-01",
-        "instruction": "Open the place card and scan the QR inside. If the camera will not read it, type TBL-01.",
+        "instruction": "Look inside your place card again: the greeting is printed just above your name.",
         "answer": {
           "value": "merry christmas|merry xmas",
           "match": "list",
@@ -154,7 +154,7 @@
         "type": "QR + NFC",
         "clue": "Pull with your neighbour and make the table roar,\nA paper crown and a joke — but there is more.\nInside the gold cracker that sits by your plate,\nA tiny tag hides, and it is worth the wait.",
         "code": "CRK-03",
-        "instruction": "The paper slip inside the cracker carries Digit #2 (2). Tap the NFC sticker on the barrel, or scan the QR on the slip.",
+        "instruction": "Keep the paper slip from inside the cracker: it carries Digit #2 (2).",
         "answer": {
           "value": "crown|crowns|paper crown",
           "match": "list",
@@ -187,7 +187,7 @@
         "type": "NFC",
         "clue": "Folded and pressed, then tied with a ring,\nA small Christmas secret is tied to this thing.\nCheck where your cutlery sleeps on the right,\nAnd tap where the holly is holding it tight.",
         "code": "NAP-04",
-        "instruction": "Digit #3 (8) is on the paper band inside the napkin ring. Tap the tag or type NAP-04.",
+        "instruction": "Digit #3 (8) is on the paper band inside the napkin ring.",
         "answer": {
           "value": "holly",
           "match": "list",
@@ -247,7 +247,7 @@
         "type": "QR",
         "clue": "Six little flames make the table feel warm,\nBut one of them hides a clue in its charm.\nCount every candle, then read the green runner,\nThe last stop before the box is a stunner.",
         "code": "CND-06",
-        "instruction": "The code is under the brass base of the middle candle. The answer is printed at the end of the table runner.",
+        "instruction": "The answer is printed at the end of the table runner.",
         "answer": {
           "value": "mistletoe",
           "match": "list",
