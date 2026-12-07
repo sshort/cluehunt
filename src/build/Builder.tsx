@@ -19,7 +19,8 @@ import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresForStopType, featuresOf, featureWarnings } from '../shared/features';
 import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame } from '../shared/store';
-import { DEFAULT_QUICK_MESSAGES, moveStop } from '../shared/games';
+import { moveStop } from '../shared/games';
+import { gameMessages, standardMessagesFor } from '../shared/messages';
 import { mapsPointUrl } from '../shared/gmaps';
 import { loopIndices, routeLengths } from '../shared/routes';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
@@ -778,16 +779,17 @@ function FeatureOff({ what, note }: { what: string; note?: string }) {
 /** Ready-made messages the Games Master can send with one tap (and still edit first). */
 function MessagesSection() {
   const { hunt, set } = useDraft();
-  const list = hunt.quickMessages ?? [];
+  const list = gameMessages(hunt.quickMessages);
   const change = (id: string, fn: (m: QuickMessage) => void) => set((h) => { const m = h.quickMessages?.find((x) => x.id === id); if (m) fn(m); });
   const add = (f: QuickMessageFor) => set((h) => { h.quickMessages = [...(h.quickMessages ?? []), { id: uid('qm'), for: f, label: '', text: '' }]; });
   const remove = (id: string) => set((h) => { h.quickMessages = (h.quickMessages ?? []).filter((m) => m.id !== id); });
   const move = (id: string, d: -1 | 1) => set((h) => {
-    const l = h.quickMessages ?? [];
+    const l = gameMessages(h.quickMessages);
     const i = l.findIndex((m) => m.id === id);
     const j = i + d;
     if (i < 0 || j < 0 || j >= l.length) return;
     [l[i], l[j]] = [l[j], l[i]];
+    h.quickMessages = [...(h.quickMessages ?? []).filter((m) => !l.some((x) => x.id === m.id)), ...l];
   });
   const group = (f: QuickMessageFor, title: string, blurb: string) => {
     const items = list.filter((m) => m.for === f);
@@ -819,12 +821,16 @@ function MessagesSection() {
   };
   return (
     <Section>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Standard messages</h2>
+        <span className="small muted">Every game has these in Games Master. They can be edited before sending or scheduling.</span>
+        <div className="col small" style={{ gap: 6 }}>
+          {(['team', 'all'] as const).map((f) => <div key={f}><b>{f === 'team' ? 'To one team' : 'Announcements'}</b>: {standardMessagesFor(f).map((m) => m.label).join(' · ')}</div>)}
+        </div>
+      </section>
       {group('team', 'Messages to one team', 'Shown in the Games Master’s Message dialog for a team. {team} becomes the team’s name and {checkpoint} (or {stop}) its current checkpoint. Picking one fills the message box, so it can still be edited before sending.')}
       {group('all', 'Announcements to everyone', 'Shown above the Games Master’s Announcement box, to send now or schedule.')}
-      <div className="spread wrap">
-        <span className="small muted">Changes reach the Games Master after you publish.</span>
-        {list.length === 0 && <button className="ghost" onClick={() => set((h) => { h.quickMessages = structuredClone(DEFAULT_QUICK_MESSAGES); })}>Load suggested messages</button>}
-      </div>
+      <span className="small muted">Game-specific changes reach the Games Master after you publish.</span>
     </Section>
   );
 }

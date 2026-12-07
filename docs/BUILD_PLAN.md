@@ -79,7 +79,7 @@ working order.
   device's first run makes a blank *New hunt*, not the sample; **New game** offers Blank, a
   copy, or **A hunt file** (the Sedgeford option and *Reset to sample* are gone). Default GM
   messages, placeholders and help text no longer mention rooms, bars, speeches or weddings
-  (`DEFAULT_QUICK_MESSAGES` in `games.ts`); the Settings field *Couple* is now *Hosts*
+  (now shared standard presets in `messages.ts`); the Settings field *Couple* is now *Hosts*
   (stored as `couple`). Tests build their game from the same file plus made-up teams
   (`test/fixtures/sedgeford.ts`). The CLI's `seed-sample` became
   `import <hunt-file> <slug> [owner-email] [--publish] [--demo]`; the API image carries `hunts/`.

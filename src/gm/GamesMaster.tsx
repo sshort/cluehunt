@@ -10,6 +10,7 @@ import { SiteMap, type MapDot } from '../components/SiteMap';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
+import { gameMessages, standardMessagesFor } from '../shared/messages';
 import { PlayersDialog } from './PlayersDialog';
 import { PastRuns, resultsCsv } from './PastRuns';
 import { doorKey, downloadText } from '../components/Qr';
@@ -142,7 +143,7 @@ export function GamesMaster() {
   const dots: MapDot[] = playing.map((s) => ({ key: s.team.id, x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
   const audit = db.events.filter((e) => e.session === 'live' && AUDIT_KINDS.has(e.kind)).slice(-30).reverse();
 
-  const quick = hunt.quickMessages ?? [];
+  const quick = gameMessages(hunt.quickMessages);
   const f = featuresOf(hunt);
   const lastHelp = (teamId: string) => [...db.events].reverse().find((e) => e.kind === 'help' && e.teamId === teamId && e.session === 'live');
   const status = session.ended ? ['ENDED', '#56645B'] : session.paused ? ['PAUSED', '#B5832A'] : ['LIVE', '#2F6B4F'];
@@ -335,7 +336,8 @@ export function GamesMaster() {
             </section>
             <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Announcement</h2>
-              <QuickPicks messages={quick.filter((m) => m.for === 'all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
+              <QuickPicks title="Standard announcements" messages={standardMessagesFor('all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
+              <QuickPicks title="This game" messages={quick.filter((m) => m.for === 'all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
               <div className="row wrap" style={{ gap: 6 }}>
                 {[15, 5].map((m) => (
                   <button key={m} className="mini" onClick={() => { if (confirm(`Send the ${m}-minute warning to every phone now?`)) { gm.announce(WARNING_TEXT[m]); setSent(`${m}-minute warning sent to every phone`); } }}>{m}-minute warning</button>

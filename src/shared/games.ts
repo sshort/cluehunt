@@ -3,23 +3,11 @@
 // venue: example hunts are hunt files (hunts/), imported like any other.
 import { ALL_ON, featuresOf } from './features';
 import type { HuntPackage } from './io';
-import type { DB, Features, Hunt, QuickMessage, RehearsalCheck, SetupItem, Stop } from './types';
+import type { DB, Features, Hunt, RehearsalCheck, SetupItem, Stop } from './types';
 
 const rid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export type NewGameFrom = 'blank' | 'copy' | 'file' | 'example';
-
-/** Ready-made Games Master messages a new game starts with ({team} and {stop} are filled in). */
-export const DEFAULT_QUICK_MESSAGES: QuickMessage[] = [
-  { id: 'qm-hint', for: 'team', label: 'Try a hint', text: '{team}, you’ve been at {stop} a while. Tap “Hint” on your clue screen for a nudge.' },
-  { id: 'qm-close', for: 'team', label: 'You’re close', text: 'You’re very close! Look carefully around {stop}: high, low and behind things.' },
-  { id: 'qm-coming', for: 'team', label: 'Help is coming', text: 'Help is on the way. Stay where you are and we’ll find you.' },
-  { id: 'qm-checking', for: 'team', label: 'Checking the tag', text: 'We’re checking the tag at {stop}. If it won’t scan, type the code printed beside it on the Scan screen.' },
-  { id: 'qm-unlocked', for: 'team', label: 'Unlocked for you', text: 'We’ve unlocked that checkpoint for you. Your next clue is ready.' },
-  { id: 'qm-pause', for: 'all', label: 'Pausing soon', text: 'The hunt pauses in 10 minutes for an announcement. We’ll tell you when it starts again.' },
-  { id: 'qm-last', for: 'all', label: '15 minutes left', text: 'Fifteen minutes left! Head for the finale.' },
-  { id: 'qm-weather', for: 'all', label: 'Rain plan', text: 'Rain on the way: outdoor checkpoints are paused. Stay inside and keep going with the indoor checkpoints.' },
-];
 
 export function newStop(fields: Partial<Stop> & Pick<Stop, 'code'>): Stop {
   return {
@@ -89,7 +77,7 @@ export function blankHunt(title: string, features: Features = ALL_ON): Hunt {
     prize: '[Prize message shown at the end]',
     hotColdView: 'radar', // new games use the radar; older ones keep the meter until switched
     scoring: { solvePts: 50, hintCosts: [0, 10, 25], wrongPenalty: 5, flagAfterMin: 12, pingShowSec: 20, pingCooldownSec: 15 },
-    quickMessages: structuredClone(DEFAULT_QUICK_MESSAGES),
+    quickMessages: [],
     features: structuredClone(features),
     stops: [first, last],
   };

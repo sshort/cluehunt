@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import * as E from '../shared/engine';
 import type { QuickMessage } from '../shared/types';
+import { standardMessagesFor } from '../shared/messages';
 
 /** Ready-made messages as buttons. Picking one fills the text box, where it can still be edited. */
-export function QuickPicks({ messages, ctx, onPick }: { messages: QuickMessage[]; ctx: { team?: string; stop?: string }; onPick: (text: string) => void }) {
-  if (messages.length === 0) {
-    return <span className="small muted">No ready-made messages yet. They’re written in the Builder, under Messages.</span>;
-  }
+export function QuickPicks({ title, messages, ctx, onPick }: { title: string; messages: QuickMessage[]; ctx: { team?: string; stop?: string }; onPick: (text: string) => void }) {
+  if (messages.length === 0) return null;
   return (
-    <div className="row wrap" style={{ gap: 6 }} role="group" aria-label="Ready-made messages">
+    <div className="row wrap" style={{ gap: 6 }} role="group" aria-label={title}>
+      <span className="small muted" style={{ width: '100%' }}>{title}</span>
       {messages.map((m) => (
         <button key={m.id} type="button" className="chip" title={E.fillMessage(m.text, ctx)} onClick={() => onPick(E.fillMessage(m.text, ctx))}>{m.label}</button>
       ))}
@@ -39,7 +39,8 @@ export function MessageDialog({ team, stop, helpText, messages, onSend, onClose 
           <span className="small muted">{stop ? `At ${stop}. ` : ''}Every phone in the team sees it as a pop-up.</span>
         </div>
         {helpText && <div className="note" style={{ background: 'var(--error-bg)', color: 'var(--error)' }}>They asked: “{helpText}”</div>}
-        <QuickPicks messages={messages} ctx={ctx} onPick={(t) => { setText(t); box.current?.focus(); }} />
+        <QuickPicks title="Standard replies" messages={standardMessagesFor('team')} ctx={ctx} onPick={(t) => { setText(t); box.current?.focus(); }} />
+        <QuickPicks title="This game" messages={messages} ctx={ctx} onPick={(t) => { setText(t); box.current?.focus(); }} />
         <label className="lbl small">Message
           <textarea ref={box} className="fld" rows={3} value={text} placeholder="Pick a message above or write your own" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && send()} style={{ fontWeight: 400, fontSize: 14, height: 'auto', padding: '10px 12px' }} />
         </label>
