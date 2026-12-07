@@ -1,6 +1,10 @@
-# Cluehunt - player app
 
-* add sounds / tactile feedback to the player app, especially for the minigames
-* make the code does not know about sedgeford hall or it's locations maps, images - these must be data only
-* GM map - let organisers choose a distinct icon for each team dot, like Monopoly playing pieces
+* rename Stop to Checkpoint throughout the app(s) — DONE (PR #73)
+* QR scanner: decode in a background worker (OffscreenCanvas) so jsQR doesn't block the page on iPhones — DONE (PR #70)
+* QR scanner: add "or point your phone's camera app at the card" on the scan screens (iPhone's own reader opens stop and starter links directly) — DONE (PR #70)
 
+* manual / automatic countdown warnings - 15 minutes, 5 minutes — DONE (PR #71)
+* GM map - let organisers choose a distinct icon for each team dot, like Monopoly playing pieces — DONE (PR #72)
+
+* select - change icon for a team/person
+* improve duplicate / rejoining players: same person on two phones or browsers (Chrome vs installed app), carrying on without codes, GM merging duplicates

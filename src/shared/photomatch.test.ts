@@ -124,7 +124,7 @@ suite('photo match', () => {
     console.info(`photo match: target min ${min.toFixed(3)} · median ${pos.sort()[pos.length >> 1].toFixed(3)} | decoy max ${Math.max(...neg).toFixed(3)} | wall max ${Math.max(...wall).toFixed(3)} | normal threshold ${t}`);
     expect(pos.filter((p) => p >= t).length / pos.length).toBeGreaterThanOrEqual(0.9);
     expect(maxNeg).toBeLessThan(t);
-  }, 30_000); // heavy image maths: well over the 5 s default on a busy CI runner
+  }, 30_000); // heavy image maths (~2.3 s alone): can pass the 5 s default on a busy CI runner
 
   it('picks the right photo when the target and a decoy are both registered', () => {
     const t = photo('target-x'), d = photo('decoy-x');
