@@ -27,6 +27,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | Route | Screen (design file) |
 |---|---|
 | `/g/:slug/join` | Join: starter key or Starter QR, name, solo/team (`Main`). `?key=NOEL` fills the starter key (the printed starter card, Builder → Settings → Print starter card); the in-game scanner also reads team codes and checkpoint cards. The link behind the QR on invitations and team cards. A phone without the game loads it from the hunt server (published games), joins there, and syncs its team's progress with every other phone |
+| `/g/:slug/play/clue` | Players can message the Games Master from their clue. Common help reasons cover joining, clues, scans, camera matching, answers, missing items and staff where relevant; players may edit the selected reason or type their own message before sending. |
 | `/g/:slug/play/clue` | Current checkpoint, answer, tiered hints, digits (`Clue`) |
 | `/g/:slug/play/scan` | QR camera, NFC prompt, manual code (`Scan`) |
 | `/g/:slug/play/hot-cold` | Hot or cold meter, or the radar (distance and direction), as the game chooses (`HotCold`, `Radar`) |
@@ -39,11 +40,11 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/t/:code` | Links printed before game URLs: redirects to the game with that code (the last joined, the only one on this phone, else the server's lookup) |
 | `/` | Landing page: **Play** (continue or join) and **Organise** (Builder, Games Master, Account) |
 | `/build` | Builder: **Your games** you can edit on the hunt server (sign in), and **+ New game** (blank, a copy, or from a hunt file such as one in `hunts/`) |
-| `/build/:slug`, `/build/:slug/:section` | Writing the hunt (`Builder`): Checkpoints, Features, Mini-games, Phases, Hints & scoring, Messages (the Games Master's ready-made messages), Venue map (site plan and pins), Settings, Games. Owners and editors only; no live teams or players |
+| `/build/:slug`, `/build/:slug/:section` | Writing the hunt (`Builder`): Checkpoints, Features, Mini-games, Phases, Hints & scoring, Messages (game-specific replies and announcements), Venue map (site plan and pins), Settings, Games. Owners and editors only; no live teams or players |
 | `/gm/:slug/teams` | **Teams**: create team codes, choose waves, see joined players and open the player pack to print team cards |
 | `/build/:slug/playtest`, `/build/:slug/walk` | Tabletop playtest (`Playtest`); GPS route walk to set checkpoint locations (`RouteWalk`) |
 | `/gm` | Games Master: **Your games** on the hunt server (sign in), **Run** or, for the setup role, **Set up** |
-| `/gm/:slug` | **Console**: a full-width leaderboard above a two-column grid of the venue map, Announcement, Lockbox digits, From the phones, Phases, Past runs and Audit log panels; the panels stack on narrow screens. The leaderboard defaults to rank order, shows elapsed time, and has **Score details** for each team. Switch to **Time at checkpoint** for operational monitoring. Each row also has player management, hints, messages and overrides. After **End hunt**, **Start a new run** keeps standings and score details under **Past runs** (CSV download). |
+| `/gm/:slug` | **Console**: a full-width leaderboard above a two-column grid of the venue map, Announcement, Lockbox digits, From the phones, Phases, Past runs and Audit log panels; the panels stack on narrow screens. The leaderboard defaults to rank order, shows elapsed time, and has **Score details** for each team. Switch to **Time at checkpoint** for operational monitoring. Each row also has player management, hints, messages and overrides. Standard replies and announcements are always available alongside published game-specific presets; choose one, edit it, then send or schedule it. After **End hunt**, **Start a new run** keeps standings and score details under **Past runs** (CSV download). |
 | `/gm/:slug/setup`, `/gm/:slug/setup/walk` | **Setup**: what goes where, placement status, GPS confirmation, kit list, printable placement and tag sheets (`SetupPlan`); the phone walkthrough per route (`SetupWalk`) |
 | `/gm/:slug/rehearsal` | **Rehearsal**: tech rehearsal checklist on a phone (`Rehearsal`) |
 | `/gm/:slug/test` | **Test mode** and dry-run report (`DryRun`). Testers join with a test team's code (`TEST-A-…`) and play apart from live play |

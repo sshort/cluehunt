@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { IconBulb, IconScan } from '../components/Icons';
 import * as E from '../shared/engine';
 import { featuresOf, findItText } from '../shared/features';
+import { playerHelpChoices } from '../shared/messages';
 import { describe, PhaseClosed } from './Scan';
 import { fx } from '../shared/feedback';
 import { answer, askForHelp, clock, hint, scanCode, teamState, useDB, useMe, useNow } from '../shared/store';
@@ -210,12 +211,15 @@ function ClueBody() {
       {!st.finished && (
         helpOpen ? (
           <div className="card" style={{ gap: 8 }}>
+            <div className="row wrap" role="group" aria-label="Common reasons for help" style={{ gap: 6 }}>
+              {playerHelpChoices(st.started, stop?.type).map((choice) => <button key={choice} type="button" className="chip" onClick={() => setHelpText(choice)}>{choice}</button>)}
+            </div>
             <label className="lbl">Message the Games Master
-              <textarea className="fld" rows={2} value={helpText} placeholder="e.g. We can’t find the card at this checkpoint" onChange={(e) => setHelpText(e.target.value)} />
+              <textarea className="fld" rows={2} value={helpText} placeholder="Pick a reason above or describe what happened" onChange={(e) => setHelpText(e.target.value)} />
             </label>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="mini" onClick={() => setHelpOpen(false)}>Cancel</button>
-              <button className="primary-sm" onClick={() => { askForHelp(me, st.started ? stop?.id : undefined, helpText.trim()); setHelpOpen(false); setHelpText(''); setMsg({ ok: true, text: 'Sent. The Games Master will reply here.' }); }}>Send</button>
+              <button className="primary-sm" disabled={!helpText.trim()} onClick={() => { askForHelp(me, st.started ? stop?.id : undefined, helpText.trim()); setHelpOpen(false); setHelpText(''); setMsg({ ok: true, text: 'Sent. The Games Master will reply here.' }); }}>Send</button>
             </div>
           </div>
         ) : (
