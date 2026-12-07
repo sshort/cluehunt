@@ -223,6 +223,15 @@ function Field({ label, children, flex }: { label: string; children: ReactNode; 
   return <label className="lbl" style={flex ? { flex } : undefined}>{label}{children}</label>;
 }
 
+/** When players see a checkpoint's instruction, so organisers write it for that moment. */
+function instructionWhen(stop: Stop): string {
+  if (stop.type === 'Lockbox') return 'Shown above the Open the cryptex button.';
+  const before = stop.type === 'Live staff' ? 'Shown with the clue, so say how to get the password, and again ' : stop.type === 'Hidden cache' ? 'Shown with the clue, so say how to get at the code, and again ' : 'Shown ';
+  return stop.answer || stop.challenge
+    ? `${before}once they’ve found it${stop.challenge ? ' and solved the puzzle' : ''}${stop.answer ? ', above the answer box' : ''}.`
+    : `${before}on the Found message: finding this checkpoint solves it.`;
+}
+
 function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
   const f = featuresOf(hunt);
   return (
@@ -255,7 +264,10 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
         </Field>
       )}
       <Field label="Clue shown to players"><textarea className="fld" rows={5} value={stop.clue} onChange={(e) => edit((s) => { s.clue = e.target.value; })} /></Field>
-      <Field label="Instruction after finding (optional)"><input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the card" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} /></Field>
+      <Field label="Instruction for players (optional)">
+        <input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the card" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} />
+        <span className="small muted">{instructionWhen(stop)}</span>
+      </Field>
       <div className="row wrap" style={{ gap: 8, fontSize: 13 }}>
         <span style={{ padding: '7px 12px', borderRadius: 999, background: 'var(--sand)' }}>{stop.type === 'Lockbox' ? 'Cryptex combination: digits in checkpoint order' : 'Clue card'}</span>
         <button onClick={() => alert('Media upload goes to the file store (compressed to ~100–200 KB). Not wired in this model.')} style={{ padding: '7px 12px', borderRadius: 999, border: '1px dashed #BDB6A6', background: 'transparent', fontSize: 13, color: 'var(--body)' }}>+ Add photo, video or audio</button>
