@@ -242,7 +242,9 @@ Turn on **Cryptex finale** to make the last stop a combination lock.
 - **Wrong answer penalty**
 - **Flag a team after (min at one stop)** — shows the team as needing attention in the Games Master console.
 
-Ranking runs on **points, then fastest time, then fewest hot-or-cold pings**, with the engine also breaking ties by finish status, stops solved and team name.
+Teams rank by **points, finished status, checkpoints solved, fastest elapsed time, fewest hot-or-cold pings, then team name**.
+
+The Games Master console defaults to rank order and shows each team's elapsed time. **Score details** lists every point change and names the field used to break an equal-score ranking. **Time at checkpoint** switches back to the monitoring order. New archived runs keep score details and tie breakers under **Past runs**; older archived runs retain their original totals only.
 
 ### Leaderboard
 

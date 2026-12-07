@@ -19,6 +19,7 @@ import { featuresOf } from '../shared/features';
 import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, runResults, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
 import { TEAM_PIECES, teamColors, teamPieces } from './teamColors';
+import { liveStandings, rankTieSummary } from '../shared/standings';
 
 function TeamDot({ color, piece, onPick, name }: { color: string; piece?: string; onPick?: () => void; name?: string }) {
   if (!piece) return <span aria-hidden style={{ width: 10, height: 10, borderRadius: 5, background: color, flex: 'none' }} />;
@@ -67,6 +68,29 @@ function PiecePicker({ team, pieces, onClose }: { team: { id: string; name: stri
   );
 }
 
+function ScoreDetails({ state: s, rank, tie, now, onClose }: { state: E.TeamState; rank: number | null; tie: string; now: number; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const chargedHints = s.breakdown.filter((b) => b.label.startsWith('Hint ')).length;
+  const freeHints = s.hintsUsed - chargedHints;
+  return (
+    <dialog ref={ref} className="install-dialog" aria-label={`Score details for ${s.team.name}`} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()} style={{ width: 'min(560px, calc(100vw - 32px))', maxWidth: 'none', maxHeight: '85vh', overflowY: 'auto' }}>
+      <div className="col" style={{ gap: 14 }}>
+        <div className="spread" style={{ gap: 12 }}><h2 style={{ fontSize: 20, fontWeight: 600 }}>{s.team.name} · score details</h2><button className="mini" onClick={() => ref.current?.close()}>Close</button></div>
+        <div className="small muted">{rank ? `Rank #${rank}` : 'Waiting for wave'} · {s.finished ? 'Finished' : s.started ? `${s.index} checkpoints solved` : 'Not started'} · {s.started ? `${E.fmtDuration(E.elapsedMs(s, now))} elapsed${s.finished ? '' : ' so far'}` : 'No elapsed time'}</div>
+        <div className="col" style={{ gap: 6 }}>
+          {s.breakdown.length === 0 && <span className="small muted">No points earned or lost yet.</span>}
+          {s.breakdown.map((b, i) => <div key={i} className="spread small" style={{ gap: 12, borderBottom: '1px solid var(--border)', paddingBottom: 5 }}><span>{b.label}</span><b style={{ color: b.pts < 0 ? 'var(--error)' : undefined, whiteSpace: 'nowrap' }}>{b.pts > 0 ? '+' : ''}{b.pts}</b></div>)}
+          {freeHints > 0 && <div className="spread small"><span>Free hints (including Games Master grants)</span><b>0 × {freeHints}</b></div>}
+          <div className="spread" style={{ fontWeight: 600, paddingTop: 6 }}><span>Total</span><span>{s.score} pts</span></div>
+        </div>
+        <div className="small muted">{s.hintsUsed} hints · {s.wrongTotal} wrong answers · {s.pings} hot-or-cold pings</div>
+        {rank && <div className="note" style={{ fontSize: 13 }}><div><b>Tie breaker</b><br />{tie}<br />Order: points, finished, checkpoints solved, elapsed time, fewest pings, team name.</div></div>}
+      </div>
+    </dialog>
+  );
+}
+
 export function GamesMaster() {
   const O = useOrgLinks();
   const db = useDB();
@@ -76,6 +100,8 @@ export function GamesMaster() {
   const [text, setText] = useState('');
   const [msgTo, setMsgTo] = useState<E.TeamState | null>(null);
   const [playersOf, setPlayersOf] = useState<string | null>(null); // team id
+  const [scoreOf, setScoreOf] = useState<string | null>(null);
+  const [teamSort, setTeamSort] = useState<'standings' | 'attention'>('standings');
   // Names playing solo more than once: most likely one person on two phones or browsers.
   const soloNames = new Map<string, number>();
   for (const p of db.players) {
@@ -114,10 +140,15 @@ export function GamesMaster() {
   const hintsUsed = states.reduce((a, s) => a + s.hintsUsed, 0);
   const flagged = states.filter((s) => E.isFlagged(hunt, s, now));
 
-  const rows = [...states].sort((a, b) => {
+  const ranked = liveStandings(states, now);
+  const rankById = new Map(ranked.map(({ st, rank }, i) => [st.team.id, { rank, tie: rankTieSummary(ranked, i, now) }]));
+  const attentionRows = [...states].sort((a, b) => {
     const rank = (s: E.TeamState) => (s.finished ? 2 : s.started ? 0 : 1);
     return rank(a) - rank(b) || E.minutesAtStop(b, now) - E.minutesAtStop(a, now);
   });
+  const standingsRows = [...ranked.map((r) => r.st), ...states.filter((s) => !s.started).sort((a, b) => a.team.name.localeCompare(b.team.name))];
+  const rows = teamSort === 'standings' ? standingsRows : attentionRows;
+  const scoreState = states.find((s) => s.team.id === scoreOf);
 
   const colors = teamColors(states.map((s) => s.team.id));
   const colorFor = (id: string) => colors.get(id) ?? '#2463A6';
@@ -175,6 +206,7 @@ export function GamesMaster() {
   return (
     <div className="desk">
       {pieceFor && db.teams.some((t) => t.id === pieceFor) && <PiecePicker team={db.teams.find((t) => t.id === pieceFor)!} pieces={pieces} onClose={() => setPieceFor(null)} />}
+      {scoreState && <ScoreDetails state={scoreState} rank={rankById.get(scoreState.team.id)?.rank ?? null} tie={rankById.get(scoreState.team.id)?.tie ?? ''} now={now} onClose={() => setScoreOf(null)} />}
       {joinQr && <JoinQrDialog slug={game.slug} title={db.draft.title} starterKey={doorKey(hunt)} onClose={() => setJoinQr(false)} />}
       {playersOf && db.teams.some((t) => t.id === playersOf) && (
         <PlayersDialog
@@ -276,11 +308,15 @@ export function GamesMaster() {
           {mainView === 'teams' ? <section className="card flush main">
             <div className="spread wrap" style={{ padding: '16px 16px 8px' }}>
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Leaderboard</h2>
-              <span className="small muted">Sorted by time at current checkpoint</span>
+              <div className="row wrap" style={{ gap: 6 }} role="group" aria-label="Leaderboard sort">
+                <button type="button" className={teamSort === 'standings' ? 'primary-sm' : 'mini'} aria-pressed={teamSort === 'standings'} onClick={() => setTeamSort('standings')}>Standings</button>
+                <button type="button" className={teamSort === 'attention' ? 'primary-sm' : 'mini'} aria-pressed={teamSort === 'attention'} onClick={() => setTeamSort('attention')}>Time at checkpoint</button>
+              </div>
             </div>
+            <div className="small muted" style={{ padding: '0 16px 10px' }}>Standings: points → finished → checkpoints solved → fastest elapsed time → fewest pings → team name. Open Score details to see each point change and tie breaker.</div>
             <div className="scroll-x">
               <table>
-                <thead><tr><th>Team</th><th>Checkpoint</th><th>Digits</th><th>At checkpoint</th><th>Hints</th><th>Pings</th><th>Score</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Rank</th><th>Team</th><th>Checkpoint</th><th>Digits</th><th>At checkpoint</th><th>Elapsed</th><th>Hints</th><th>Pings</th><th>Score</th><th>Actions</th></tr></thead>
                 <tbody>
                   {rows.map((s) => {
                     const flag = E.isFlagged(hunt, s, now);
@@ -288,6 +324,7 @@ export function GamesMaster() {
                     const players = db.players.filter((p) => p.teamId === s.team.id);
                     return (
                       <tr key={s.team.id} style={{ background: flag ? 'var(--error-bg)' : '#fff' }}>
+                        <td>{rankById.get(s.team.id)?.rank ?? '—'}</td>
                         <td className="nowrap">
                           <div className="col" style={{ gap: 2 }}>
                             <span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} piece={pieces.get(s.team.id)} name={s.team.name} onPick={() => setPieceFor(s.team.id)} /><b style={{ fontWeight: 600 }}>{s.team.name}</b></span>
@@ -300,11 +337,13 @@ export function GamesMaster() {
                         <td className="nowrap">{!s.started ? <span className="muted">Waiting</span> : s.finished ? <b style={{ color: 'var(--green-hover)' }}>Finished</b> : `${E.stopLabel(hunt, s.index)} · ${s.stop!.name}`}</td>
                         <td className="nowrap" title="How many lockbox digits the team has. The digits themselves are in the Lockbox digits panel.">{digitTotal ? `${s.digits.length} of ${digitTotal}` : '—'}</td>
                         <td className="nowrap"><span style={{ fontWeight: 600, color: flag ? 'var(--error)' : 'var(--ink)' }}>{s.started && !s.finished ? `${Math.floor(E.minutesAtStop(s, now))} min` : '—'}</span></td>
+                        <td className="nowrap">{s.started ? E.fmtDuration(E.elapsedMs(s, now)) : '—'}</td>
                         <td>{s.hintsUsed}</td>
                         <td>{s.pings}</td>
                         <td style={{ fontWeight: 600 }}>{s.score}</td>
                         <td>
                           <div className="row" style={{ gap: 6 }}>
+                            <button className="mini" onClick={() => setScoreOf(s.team.id)}>Score details</button>
                             <button className="mini" title={`Unlock ${s.stop?.name ?? 'this checkpoint'} for ${s.team.name}`} aria-label={`Unlock checkpoint for ${s.team.name}`} disabled={!s.started || s.finished} onClick={() => { const r = prompt(`Unlock ${s.stop?.name} for ${s.team.name}? Reason for the log:`, ''); if (r !== null) gm.unlock(s.team, r); }}>Unlock</button>
                             {f.hints && <button className="mini" disabled={!s.started || s.finished || s.hintsShown >= 3} onClick={() => gm.grantHint(s.team)}>Grant hint</button>}
                             <button className="mini" onClick={() => setMsgTo(s)}>Message</button>
@@ -333,10 +372,11 @@ export function GamesMaster() {
           <aside className="side">
             {mainView === 'map' && <section className="card" aria-label="Leaderboard summary">
               <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Leaderboard</h2><span className="small muted">{states.length} teams</span></div>
-              {rows.length === 0 && <span className="small muted">No teams yet.</span>}
-              {rows.map((s) => <div key={s.team.id} className="col" style={{ gap: 3, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                <div className="spread" style={{ gap: 8 }}><span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} piece={pieces.get(s.team.id)} name={s.team.name} onPick={() => setPieceFor(s.team.id)} /><b>{s.team.name}</b></span><b>{s.score} pts</b></div>
+              {standingsRows.length === 0 && <span className="small muted">No teams yet.</span>}
+              {standingsRows.map((s) => <div key={s.team.id} className="col" style={{ gap: 3, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+                <div className="spread" style={{ gap: 8 }}><span className="row" style={{ gap: 7 }}><span className="small muted">{rankById.get(s.team.id)?.rank ? `#${rankById.get(s.team.id)!.rank}` : '—'}</span><TeamDot color={colorFor(s.team.id)} piece={pieces.get(s.team.id)} name={s.team.name} onPick={() => setPieceFor(s.team.id)} /><b>{s.team.name}</b></span><b>{s.score} pts</b></div>
                 <span className="small muted">{!s.started ? 'Waiting' : s.finished ? 'Finished' : `${E.stopLabel(hunt, s.index)} · ${s.stop!.name} · ${Math.floor(E.minutesAtStop(s, now))} min`}</span>
+                <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setScoreOf(s.team.id)}>Score details</button>
                 {E.isFlagged(hunt, s, now) && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Needs attention</span>}
                 {s.helpAt && <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setMsgTo(s)}>Reply to help request</button>}
               </div>)}

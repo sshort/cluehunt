@@ -90,7 +90,8 @@ export interface RunResults {
   stops: number;
   startedAt: number | null;
   endedAt: number;
-  teams: { name: string; players: string[]; score: number; solved: number; finished: boolean; finishedAt: number | null; hintsUsed: number }[];
+  teams: { name: string; players: string[]; score: number; solved: number; finished: boolean; finishedAt: number | null; hintsUsed: number;
+    elapsedMs?: number | null; pings?: number; wrongTotal?: number; breakdown?: { label: string; pts: number }[]; tieBreak?: string }[];
 }
 export interface PastRun {
   run: number;
