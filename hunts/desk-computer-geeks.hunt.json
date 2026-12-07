@@ -49,7 +49,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "At Bletchley Park, Turing and Welchman’s electromechanical Bombe helped break Enigma. Find the National Museum of Computing’s close-up of the machine and show it on a second screen.\n\nOpen: https://www.tnmoc.org/bombe\n\nShow the page image on a second screen, then point your webcam at it. If that is not possible, use backup code DESK-01 on the Scan screen.",
+        "clue": "At a wartime codebreaking site, rows of rotating drums helped attack a cipher. Find the National Museum of Computing’s image of this machine and show it to the Sight camera from another screen.",
         "code": "DESK-01",
         "answer": {
           "value": "enigma",
@@ -57,9 +57,9 @@
           "prompt": "Which cipher machine’s messages did the Bombe help break?"
         },
         "hints": [
-          "Read the first paragraph below the exhibit heading.",
-          "It was a German rotor cipher machine.",
-          "The museum calls it Enigma."
+          "The site is Bletchley Park; the machine is the Bombe.",
+          "Search the National Museum of Computing for its Bombe exhibit.",
+          "The exhibit is at https://www.tnmoc.org/bombe . If Sight cannot recognise the image, enter backup code DESK-01 on the Scan screen."
         ],
         "findMe": "https://www.tnmoc.org/bombe",
         "backupSpot": "https://www.tnmoc.org/bombe",
@@ -70,7 +70,7 @@
           "radiusM": 30
         },
         "map": {
-          "x": 15,
+          "x": 12,
           "y": 45
         },
         "notes": [
@@ -98,7 +98,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Clue",
-        "clue": "Find the Computer History Museum’s page about Difference Engine No. 2. It was built long after its designer died.\n\nOpen: https://www.computerhistory.org/babbage/charles-babbage-and-the-analytical-engine/",
+        "clue": "A nineteenth-century mechanical calculating engine was finally built long after its designer died. Find the Computer History Museum’s account of the completed machine and count its parts.",
         "code": "DESK-02",
         "answer": {
           "value": "8000",
@@ -106,9 +106,9 @@
           "prompt": "How many parts does the completed engine have?"
         },
         "hints": [
-          "The figure appears in the opening paragraph.",
-          "It has thousands of parts.",
-          "The museum says 8,000 parts."
+          "The designer was Charles Babbage.",
+          "Search the Computer History Museum for Difference Engine No. 2.",
+          "It has 8,000 parts. See https://www.computerhistory.org/babbage/charles-babbage-and-the-analytical-engine/ ."
         ],
         "findMe": "https://www.computerhistory.org/babbage/charles-babbage-and-the-analytical-engine/",
         "backupSpot": "https://www.computerhistory.org/babbage/charles-babbage-and-the-analytical-engine/",
@@ -119,7 +119,7 @@
           "radiusM": 30
         },
         "map": {
-          "x": 32,
+          "x": 23,
           "y": 45
         },
         "notes": []
@@ -130,7 +130,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Clue",
-        "clue": "CERN recalls the earliest website, hosted on Tim Berners-Lee’s own computer. Find the computer brand in the story.\n\nOpen: https://home.cern/science/computing/the-birth-of-the-web/",
+        "clue": "The first website ran on its creator’s own workstation. Find CERN’s account of the Web’s birth and identify the workstation maker.",
         "code": "DESK-03",
         "answer": {
           "value": "next",
@@ -138,9 +138,9 @@
           "prompt": "What brand of computer hosted the first website?"
         },
         "hints": [
-          "Look below the screenshot of the recreated page.",
-          "The brand has unusual capitalisation.",
-          "CERN says NeXT."
+          "The creator was Tim Berners-Lee.",
+          "CERN describes the workstation in its history of the Web.",
+          "The maker was NeXT. See https://home.cern/science/computing/the-birth-of-the-web/ ."
         ],
         "findMe": "https://home.cern/science/computing/the-birth-of-the-web/",
         "backupSpot": "https://home.cern/science/computing/the-birth-of-the-web/",
@@ -151,7 +151,7 @@
           "radiusM": 30
         },
         "map": {
-          "x": 49,
+          "x": 34,
           "y": 45
         },
         "notes": []
@@ -162,7 +162,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "Find the picture captioned “Model 350 RAMAC actuator and disk stack” on the Computer History Museum page. Show the stacked disks to the Sight camera.\n\nOpen: https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/\n\nShow the page image on a second screen, then point your webcam at it. If that is not possible, use backup code DESK-04 on the Scan screen.",
+        "clue": "An early commercial disk drive needed a cabinet to store a few megabytes. Find the Computer History Museum’s picture of its disk stack and show it to the Sight camera from another screen.",
         "code": "DESK-04",
         "answer": {
           "value": "50",
@@ -170,9 +170,9 @@
           "prompt": "How many large disks were stacked in the Model 350?"
         },
         "hints": [
-          "The answer is in the page heading.",
-          "It held only a few megabytes despite its size.",
-          "The museum says 50 disks."
+          "Search for the IBM 350 RAMAC drive.",
+          "The museum’s Storage Engine page shows the actuator and disk stack.",
+          "The image is at https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/ . If Sight cannot recognise it, enter backup code DESK-04 on the Scan screen."
         ],
         "findMe": "https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/",
         "backupSpot": "https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/",
@@ -183,7 +183,7 @@
           "radiusM": 30
         },
         "map": {
-          "x": 66,
+          "x": 45,
           "y": 45
         },
         "notes": [
@@ -211,7 +211,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Clue",
-        "clue": "Ray Tomlinson chose a keyboard symbol for the user@host convention. Find it in the Computer History Museum’s 1970s timeline.\n\nOpen: https://www.computerhistory.org/internethistory/1970s/",
+        "clue": "In the early 1970s, an engineer needed one character to separate a mailbox name from its host. Find the Computer History Museum’s timeline and name his choice.",
         "code": "DESK-05",
         "answer": {
           "value": "at sign|at symbol",
@@ -219,9 +219,9 @@
           "prompt": "What is the name of the symbol Tomlinson chose?"
         },
         "hints": [
-          "Look in the 1971 entry.",
-          "It separates a user name from a host name.",
-          "The symbol is @."
+          "The engineer was Ray Tomlinson.",
+          "Look at the museum’s 1971 entry about network mail.",
+          "The character is the at sign (@). See https://www.computerhistory.org/internethistory/1970s/ ."
         ],
         "findMe": "https://www.computerhistory.org/internethistory/1970s/",
         "backupSpot": "https://www.computerhistory.org/internethistory/1970s/",
@@ -232,10 +232,112 @@
           "radiusM": 30
         },
         "map": {
-          "x": 83,
+          "x": 56,
           "y": 45
         },
         "notes": []
+      },
+      {
+        "id": "moth-bug",
+        "name": "A Bug in the Logbook",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "An actual creature stopped a Harvard computer in 1947. Find the Computer History Museum’s account and identify what the team taped into its logbook.",
+        "code": "DESK-06",
+        "answer": {
+          "value": "moth",
+          "match": "list",
+          "prompt": "What creature was taped into the logbook?"
+        },
+        "hints": [
+          "Search the museum’s “This Day in History” for 9 September 1947.",
+          "It was caught between relay contacts in the Harvard Mark II.",
+          "It was a moth. See https://www.computerhistory.org/tdih/september/9/ ."
+        ],
+        "findMe": "https://www.computerhistory.org/tdih/september/9/",
+        "backupSpot": "https://www.computerhistory.org/tdih/september/9/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 67,
+          "y": 45
+        },
+        "notes": [
+          "Source and answer: https://www.computerhistory.org/tdih/september/9/"
+        ]
+      },
+      {
+        "id": "qr-history",
+        "name": "Squares Before Smartphones",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "A square code began as a way to track automotive parts. Find its developer’s history page and identify the year this code appeared.",
+        "code": "DESK-07",
+        "answer": {
+          "value": "1994",
+          "match": "number",
+          "prompt": "In what year did the QR Code appear?"
+        },
+        "hints": [
+          "Search DENSO WAVE for its QR Code anniversary timeline.",
+          "The code predates camera phones.",
+          "The year was 1994. See https://www.denso-wave.com/en/system/qr/qr30th/ ."
+        ],
+        "findMe": "https://www.denso-wave.com/en/system/qr/qr30th/",
+        "backupSpot": "https://www.denso-wave.com/en/system/qr/qr30th/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 78,
+          "y": 45
+        },
+        "notes": [
+          "Source and answer: https://www.denso-wave.com/en/system/qr/qr30th/"
+        ]
+      },
+      {
+        "id": "original-mouse",
+        "name": "A Wooden Pointer",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "A pointing device built at Stanford Research Institute was made from an unlikely material. Find the Computer History Museum’s account of the original prototype.",
+        "code": "DESK-08",
+        "answer": {
+          "value": "redwood",
+          "match": "list",
+          "prompt": "What kind of wood was the first mouse prototype made from?"
+        },
+        "hints": [
+          "Search the Computer History Museum for the SRI original mouse.",
+          "Bill English designed the prototype in 1964.",
+          "It was made from redwood. See https://computerhistory.org/sri-mouse-mn052024/ ."
+        ],
+        "findMe": "https://computerhistory.org/sri-mouse-mn052024/",
+        "backupSpot": "https://computerhistory.org/sri-mouse-mn052024/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 89,
+          "y": 45
+        },
+        "notes": [
+          "Source and answer: https://computerhistory.org/sri-mouse-mn052024/"
+        ]
       }
     ]
   }
