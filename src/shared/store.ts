@@ -990,8 +990,10 @@ export function askForHelp(me: { player: Player; team: Team }, stopId: string | 
   append(me.team.session, [{ kind: 'help', teamId: me.team.id, playerId: me.player.id, stopId, data: { text } }]);
 }
 
-export function recordPing(me: { player: Player; team: Team }, stopId: string, band: string, acc: number | null) {
-  append(me.team.session, [{ kind: 'ping', teamId: me.team.id, playerId: me.player.id, stopId, data: { band, acc } }]);
+/** A radar ping: its band (for the Games Master), and the distance and bearing (shown on this team's phones). */
+export function recordPing(me: { player: Player; team: Team }, stopId: string, band: string, acc: number | null, dist?: number, bearing?: number) {
+  const where = dist === undefined ? {} : { dist: Math.round(dist), ...(bearing === undefined ? {} : { bearing: Math.round(bearing) }) };
+  append(me.team.session, [{ kind: 'ping', teamId: me.team.id, playerId: me.player.id, stopId, data: { band, acc, ...where } }]);
 }
 
 /* ---------------- Games Master commands (all logged) ---------------- */

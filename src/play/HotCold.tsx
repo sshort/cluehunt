@@ -6,6 +6,7 @@ import { BAND_INFO, bandFor, bandSub, Clicker, compare, haversineM, sampleGps, t
 import { openGame, recordPing, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { FeatureGate, PlayShell } from './PlayShell';
+import { RadarBody } from './Radar';
 
 const DEMO_KEY = 'cluehunt.hotcold.demo';
 
@@ -13,10 +14,17 @@ export function HotCold() {
   return (
     <FeatureGate on={useFeatures().hotCold}>
       <PlayShell>
-        <HotColdBody />
+        <MeterOrRadar />
       </PlayShell>
     </FeatureGate>
   );
+}
+
+/** The game's choice (Builder → Scoring): the hot-or-cold meter, or the radar. */
+function MeterOrRadar() {
+  const db = useDB();
+  const me = useMe()!;
+  return teamState(db, me.team).hunt.hotColdView === 'radar' ? <RadarBody /> : <HotColdBody />;
 }
 
 function HotColdBody() {

@@ -18,7 +18,7 @@
       "wrongPenalty": 5,
       "flagAfterMin": 10,
       "pingShowSec": 20,
-      "pingCooldownSec": 60
+      "pingCooldownSec": 15
     },
     "quickMessages": [
       {

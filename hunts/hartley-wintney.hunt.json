@@ -12,6 +12,7 @@
     "windowEnd": "12:00",
     "hideTopAfter": "11:30",
     "prize": "The cryptex is open! You’ve walked the whole village. Your prize waits inside The Cricketers: well done!",
+    "hotColdView": "radar",
     "scoring": {
       "solvePts": 50,
       "hintCosts": [
@@ -22,7 +23,7 @@
       "wrongPenalty": 5,
       "flagAfterMin": 12,
       "pingShowSec": 20,
-      "pingCooldownSec": 60
+      "pingCooldownSec": 15
     },
     "quickMessages": [
       {

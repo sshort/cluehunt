@@ -139,7 +139,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
           <nav aria-label="Hunt" className="tabbar">
             <NavLink to={L.play('clue')}><IconClue />Clue</NavLink>
             <NavLink to={L.play('scan')}><IconScan />{featuresOf(ctx.hunt).qr && featuresOf(ctx.hunt).nfc ? 'Scan / Tap' : featuresOf(ctx.hunt).nfc ? 'Tap' : featuresOf(ctx.hunt).qr ? 'Scan' : 'Code'}</NavLink>
-            {featuresOf(ctx.hunt).hotCold && <NavLink to={L.play('hot-cold')}><IconMeter />Hot / Cold</NavLink>}
+            {featuresOf(ctx.hunt).hotCold && <NavLink to={L.play('hot-cold')}><IconMeter />{ctx.hunt.hotColdView === 'radar' ? 'Radar' : 'Hot / Cold'}</NavLink>}
             {featuresOf(ctx.hunt).leaderboard && <NavLink to={L.play('ranks')}><IconRanks />Ranks</NavLink>}
             <NavLink to={L.play('about')}><IconInfo />About</NavLink>
           </nav>

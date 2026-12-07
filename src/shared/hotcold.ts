@@ -1,4 +1,5 @@
-// Hot or cold meter maths: distance only, never direction.
+// Radar maths: distance and direction from a GPS fix to the checkpoint, plus the
+// hot-or-cold bands the Games Master sees (and that set the clicks and needle).
 
 export type Band = 'Cold' | 'Warm' | 'Hot' | 'In the area';
 export const BANDS: Band[] = ['Cold', 'Warm', 'Hot', 'In the area'];
@@ -56,6 +57,45 @@ export function haversineM(a: { lat: number; lng: number }, b: { lat: number; ln
   const dLng = toRad(b.lng - a.lng);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/** Compass bearing from a to b, in degrees clockwise from north. */
+export function bearingDeg(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const toRad = (x: number) => (x * Math.PI) / 180;
+  const φ1 = toRad(a.lat), φ2 = toRad(b.lat), Δλ = toRad(b.lng - a.lng);
+  const y = Math.sin(Δλ) * Math.cos(φ2);
+  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+/** "north-east" for 45°. */
+export function compassPoint(deg: number): string {
+  return POINTS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+}
+
+/** Where a bearing is from the way the phone points: "straight ahead", "to your left"… */
+export function relativeWords(bearing: number, heading: number): string {
+  const rel = ((bearing - heading + 540) % 360) - 180; // −180…180, negative = left
+  const side = rel < 0 ? 'left' : 'right';
+  const a = Math.abs(rel);
+  if (a <= 20) return 'straight ahead';
+  if (a <= 70) return `ahead, to your ${side}`;
+  if (a <= 110) return `to your ${side}`;
+  if (a <= 160) return `behind you, to your ${side}`;
+  return 'behind you';
+}
+
+/** A GPS distance, rounded to what GPS can honestly tell: "35 m", "1.2 km". */
+export function fmtDistance(m: number): string {
+  if (m >= 1000) return `${(m / 1000).toFixed(m >= 10_000 ? 0 : 1)} km`;
+  if (m < 10) return 'under 10 m';
+  return `${Math.round(m / (m < 100 ? 5 : 10)) * (m < 100 ? 5 : 10)} m`;
+}
+
+/** The radar's outer ring: a round number comfortably beyond the distance. */
+export function radarScale(m: number): number {
+  return [25, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000].find((r) => r >= m * 1.15) ?? Math.ceil((m * 1.15) / 10_000) * 10_000;
 }
 
 export interface Fix {

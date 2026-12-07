@@ -252,14 +252,14 @@ The Games Master console defaults to rank order and shows each team's elapsed ti
 - It shows **team and player rankings**.
 - **Hide top three after** a set time, so the finish stays a surprise.
 
-### Hot-or-cold timing
+### Hot or cold: meter or radar
 
-When **Hot or cold** is on:
+When **Hot or cold** is on, **Builder → Scoring → Hot or cold** picks how players hunt outdoor checkpoints:
 
-- **Reading shows for (s)**
-- **Cooldown between pings (s)**
+- **Hot or cold meter** — each ping shows only a band (Cold, Warm, Hot, In the area), never distance or direction. Set **Reading shows for (s)** and **Cooldown between pings (s)**.
+- **Radar** — each ping shows the **real distance** at any range and the **direction**: heading-up from the phone's compass, like a sat nav, or north-up when the phone has none (iPhones ask permission on the first ping). GPS accuracy shows as a ring round the blip. The reading stays until the next ping; set **Time between pings (s)** (15 by default), and players can tick **Keep pinging** to ping again as soon as it's allowed.
 
-Pings are free and do not cost points, but they are counted for the Games Master and can break ties.
+New games start on the radar; older games keep the meter until you switch. Pings are free and do not cost points, but they are counted for the Games Master and can break ties. Either way the Games Master sees each ping's band.
 
 ---
 
@@ -403,7 +403,7 @@ Messages and announcements can be sent as ready-made or typed by the Games Maste
 
 - Turn it on for outdoor stops.
 - Set **Unlocks after (min at this stop)** and **Target circle (m)**.
-- Distance bands: **Cold**, **Warm**, **Hot**, **In the area**.
+- Distance bands: **Cold**, **Warm**, **Hot**, **In the area** (the meter shows these; the radar shows the distance and direction).
 - Needs a real GPS reading. A site-plan estimate is not enough.
 - Setup later confirms the location on site.
 

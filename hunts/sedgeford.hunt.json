@@ -13,6 +13,7 @@
     "windowEnd": "20:00",
     "hideTopAfter": "21:00",
     "prize": "Collect your prize under the dining table and join the toast.",
+    "hotColdView": "radar",
     "scoring": {
       "solvePts": 50,
       "hintCosts": [
@@ -23,7 +24,7 @@
       "wrongPenalty": 5,
       "flagAfterMin": 12,
       "pingShowSec": 20,
-      "pingCooldownSec": 60
+      "pingCooldownSec": 15
     },
     "phases": [
       {

@@ -573,7 +573,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
             ? <span className="ok" style={{ fontWeight: 500 }}>Target: this checkpoint’s GPS location above ({E.GPS_SOURCE[E.plannedGps(stop)!.by].toLowerCase()}).</span>
             : <div className="err">Hot or cold needs a real GPS location. Set it above or on the route walk{E.stopGps(stop) ? ' (the current one is only an estimate from the site plan)' : ''}.</div>
         )}
-        <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Pings are free and don’t cost points. Each shows for {hunt.scoring.pingShowSec} s, then cools down for {hunt.scoring.pingCooldownSec} s. Zones: Cold &gt; {hc.radiusM * 2} m, Warm ≤ {hc.radiusM * 2} m, Hot ≤ {hc.radiusM} m, In the area ≤ {Math.round(hc.radiusM / 2)} m. Pings are counted for the Games Master and can break ties.</span>
+        <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Pings are free and don’t cost points. {hunt.hotColdView === 'radar' ? `This game uses the radar: each ping shows the distance and direction, one every ${hunt.scoring.pingCooldownSec} s. The Games Master sees the zones:` : `Each shows for ${hunt.scoring.pingShowSec} s, then cools down for ${hunt.scoring.pingCooldownSec} s. Zones:`} Cold &gt; {hc.radiusM * 2} m, Warm ≤ {hc.radiusM * 2} m, Hot ≤ {hc.radiusM} m, In the area ≤ {Math.round(hc.radiusM / 2)} m. Pings are counted for the Games Master and can break ties.</span>
       </div>}
     </>
   );
@@ -731,10 +731,19 @@ function ScoringSection() {
         <span className="small muted">Hints are shared by the team and revealed in order. A Games Master grant is free.</span>
       </section>}
       {f.hotCold && <section className="card r16">
-        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Hot or cold timing</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Hot or cold</h2>
+        <div className="segmented" role="group" aria-label="How players hunt outdoor checkpoints" style={{ alignSelf: 'flex-start' }}>
+          <button aria-pressed={hunt.hotColdView !== 'radar'} onClick={() => set((h) => { delete h.hotColdView; })}>Hot or cold meter</button>
+          <button aria-pressed={hunt.hotColdView === 'radar'} onClick={() => set((h) => { h.hotColdView = 'radar'; })}>Radar</button>
+        </div>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>
+          {hunt.hotColdView === 'radar'
+            ? 'Radar: each ping shows the real distance and the direction to the checkpoint, heading-up with the phone’s compass, like a sat nav. The reading stays until the next ping, and players can keep pinging automatically.'
+            : 'Hot or cold meter: each ping shows only a band (cold, warm, hot, in the area), never the distance or direction. The reading fades, then the meter rests.'}
+        </span>
         <div className="row wrap" style={{ gap: 16 }}>
-          {num('Reading shows for (s)', sc.pingShowSec, (h, n) => { h.scoring.pingShowSec = n; })}
-          {num('Cooldown between pings (s)', sc.pingCooldownSec, (h, n) => { h.scoring.pingCooldownSec = n; })}
+          {hunt.hotColdView !== 'radar' && num('Reading shows for (s)', sc.pingShowSec, (h, n) => { h.scoring.pingShowSec = n; })}
+          {num(hunt.hotColdView === 'radar' ? 'Time between pings (s)' : 'Cooldown between pings (s)', sc.pingCooldownSec, (h, n) => { h.scoring.pingCooldownSec = n; })}
         </div>
       </section>}
     </Section>
