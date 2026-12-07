@@ -111,22 +111,6 @@ export function GamesMaster() {
   const [joinQr, setJoinQr] = useState(false);
   const [schedMin, setSchedMin] = useState(10);
   const [sent, setSent] = useState('');
-  const [mainView, setMainView] = useState<'teams' | 'map'>(() => localStorage.getItem('cluehunt.gm.mainView') === 'map' ? 'map' : 'teams');
-  const [autoSwitch, setAutoSwitch] = useState(() => localStorage.getItem('cluehunt.gm.autoSwitch') === 'on');
-  const [switchEvery, setSwitchEvery] = useState(() => {
-    const saved = Number(localStorage.getItem('cluehunt.gm.switchEvery'));
-    return [15, 30, 60].includes(saved) ? saved : 30;
-  });
-  const showView = (view: 'teams' | 'map') => {
-    setMainView(view);
-    localStorage.setItem('cluehunt.gm.mainView', view);
-  };
-  useEffect(() => {
-    if (!autoSwitch) return;
-    const timer = window.setTimeout(() => showView(mainView === 'teams' ? 'map' : 'teams'), switchEvery * 1000);
-    return () => window.clearTimeout(timer);
-  }, [autoSwitch, switchEvery, mainView]);
-
   // Wave 1 can always start, even before anyone has joined: solo players who join later go into
   // the latest started wave and begin at once; teams start when their own wave does.
   const waves = [...new Set([...(session.wavesStarted.size ? [] : [1]), ...db.teams.filter((t) => t.session === 'live').map((t) => t.wave)])].sort((a, b) => a - b);
@@ -283,29 +267,8 @@ export function GamesMaster() {
           <div className={`card stat ${flagged.length ? 'attn' : ''}`}><span>Need attention</span><span className="num">{flagged.length}</span></div>
         </div>
 
-        <div className="row wrap gm-view-switch" role="group" aria-label="Main view">
-          <span className="small muted">Main view</span>
-          <button type="button" aria-pressed={mainView === 'teams'} className={mainView === 'teams' ? 'primary-sm' : 'mini'} onClick={() => showView('teams')}>Leaderboard</button>
-          <button type="button" aria-pressed={mainView === 'map'} className={mainView === 'map' ? 'primary-sm' : 'mini'} onClick={() => showView('map')}>Venue map</button>
-          <span className="gm-view-divider" aria-hidden="true" />
-          <button type="button" aria-pressed={autoSwitch} className={autoSwitch ? 'primary-sm' : 'mini'} onClick={() => {
-            const next = !autoSwitch;
-            setAutoSwitch(next);
-            localStorage.setItem('cluehunt.gm.autoSwitch', next ? 'on' : 'off');
-          }}>{autoSwitch ? 'Pause auto-switch' : 'Start auto-switch'}</button>
-          <label className="row small muted" style={{ gap: 6 }}>Every
-            <select className="fld sm" aria-label="Auto-switch interval" value={switchEvery} onChange={(event) => {
-              const seconds = Number(event.target.value);
-              setSwitchEvery(seconds);
-              localStorage.setItem('cluehunt.gm.switchEvery', String(seconds));
-            }} style={{ width: 72 }}>
-              <option value={15}>15s</option><option value={30}>30s</option><option value={60}>60s</option>
-            </select>
-          </label>
-        </div>
-
-        <div className="split">
-          {mainView === 'teams' ? <section className="card flush main">
+        <div className="gm-console-layout">
+          <section className="card flush">
             <div className="spread wrap" style={{ padding: '16px 16px 8px' }}>
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Leaderboard</h2>
               <div className="row wrap" style={{ gap: 6 }} role="group" aria-label="Leaderboard sort">
@@ -361,26 +324,15 @@ export function GamesMaster() {
             <div style={{ padding: '12px 16px' }} className="small muted">
               Flagged after {hunt.scoring.flagAfterMin} minutes at one checkpoint, or when a team asks for help. Every override is logged.
             </div>
-          </section> : <section className="card main" aria-label="Venue map">
-            <div className="spread wrap"><h2 style={{ fontSize: 18, fontWeight: 600 }}>Venue map</h2><span className="small muted">Live team positions and checkpoints</span></div>
-            <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height="min(65vh, 650px)" compactStops />
-            <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered checkpoint</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
-            {playing.length === 0 && <span className="small muted">Team positions appear as players make progress.</span>}
-            <GoogleMapsPanel hunt={hunt} compact />
-          </section>}
+          </section>
 
-          <aside className="side">
-            {mainView === 'map' && <section className="card" aria-label="Leaderboard summary">
-              <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Leaderboard</h2><span className="small muted">{states.length} teams</span></div>
-              {standingsRows.length === 0 && <span className="small muted">No teams yet.</span>}
-              {standingsRows.map((s) => <div key={s.team.id} className="col" style={{ gap: 3, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                <div className="spread" style={{ gap: 8 }}><span className="row" style={{ gap: 7 }}><span className="small muted">{rankById.get(s.team.id)?.rank ? `#${rankById.get(s.team.id)!.rank}` : '—'}</span><TeamDot color={colorFor(s.team.id)} piece={pieces.get(s.team.id)} name={s.team.name} onPick={() => setPieceFor(s.team.id)} /><b>{s.team.name}</b></span><b>{s.score} pts</b></div>
-                <span className="small muted">{!s.started ? 'Waiting' : s.finished ? 'Finished' : `${E.stopLabel(hunt, s.index)} · ${s.stop!.name} · ${Math.floor(E.minutesAtStop(s, now))} min`}</span>
-                <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setScoreOf(s.team.id)}>Score details</button>
-                {E.isFlagged(hunt, s, now) && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Needs attention</span>}
-                {s.helpAt && <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setMsgTo(s)}>Reply to help request</button>}
-              </div>)}
-            </section>}
+          <div className="gm-panel-grid">
+            <section className="card" aria-label="Venue map">
+              <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2></div>
+              <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={300} compactStops />
+              <GoogleMapsPanel hunt={hunt} compact />
+              <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered checkpoint</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
+            </section>
             {game.cloud && <PastRuns slug={game.slug} refresh={runsVersion} />}
             {digitTotal > 0 && <DigitsPanel hunt={hunt} rows={rows} colorFor={colorFor} />}
             <section className="card" aria-label="From the phones">
@@ -421,13 +373,6 @@ export function GamesMaster() {
                 <span className="small muted">Closed phases show their message on links and clues. Changing times needs a publish.</span>
               </section>
             )}
-            {mainView === 'teams' && <section className="card">
-              <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2></div>
-              <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={230} compactStops />
-              <GoogleMapsPanel hunt={hunt} compact />
-              <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered checkpoint</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
-            </section>}
-
             <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Announcement</h2>
               <QuickPicks messages={quick.filter((m) => m.for === 'all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
@@ -466,7 +411,7 @@ export function GamesMaster() {
                 ))}
               </div>
             </section>
-          </aside>
+          </div>
         </div>
       </div>
     </div>
