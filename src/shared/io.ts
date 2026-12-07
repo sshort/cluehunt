@@ -365,7 +365,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       estMin: num(s.estMin, 5),
       hotCold: {
         enabled: !!hc.enabled,
-        unlockMin: num(hc.unlockMin, 4),
+        unlockMin: Math.max(0, num(hc.unlockMin, 0.5)),
         radiusM: num(hc.radiusM, 30),
       },
       ...(() => {

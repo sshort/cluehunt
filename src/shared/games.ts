@@ -25,7 +25,7 @@ export function newStop(fields: Partial<Stop> & Pick<Stop, 'code'>): Stop {
   return {
     id: rid('stop'), name: '[New checkpoint]', location: '[Location]', zone: '', type: 'QR', clue: '[CLUE TEXT for this checkpoint]',
     hints: ['[HINT 1]', '[HINT 2]', '[HINT 3]'], findMe: '[Short description of the exact spot]', backupSpot: '', estMin: 6,
-    hotCold: { enabled: false, unlockMin: 4, radiusM: 30 }, map: { x: 50, y: 35 }, notes: [],
+    hotCold: { enabled: false, unlockMin: 0.5, radiusM: 30 }, map: { x: 50, y: 35 }, notes: [],
     ...fields,
   };
 }

@@ -115,7 +115,7 @@
         "findMe": "Printed inside the fold of every place card, under the guest’s name",
         "backupSpot": "Spare place cards in the host’s napkin",
         "estMin": 5,
-        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
         "map": { "x": 82, "y": 38 },
         "notes": []
       },
@@ -142,7 +142,7 @@
         "findMe": "Taped under the base of the green centrepiece, in a sealed envelope",
         "backupSpot": "Spare envelope in the kitchen, labelled “Table 1”",
         "estMin": 6,
-        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
         "map": { "x": 50, "y": 34 },
         "notes": []
       },
@@ -175,7 +175,7 @@
         "findMe": "On the paper slip inside each gold cracker; an NFC sticker on the barrel",
         "backupSpot": "Spare crackers in the box at the end of the table",
         "estMin": 5,
-        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
         "map": { "x": 72, "y": 52 },
         "notes": []
       },
@@ -208,7 +208,7 @@
         "findMe": "Inside the holly napkin ring, on the paper band",
         "backupSpot": "Spare napkin rings in the sideboard drawer",
         "estMin": 6,
-        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
         "map": { "x": 28, "y": 52 },
         "notes": []
       },
@@ -235,7 +235,7 @@
         "findMe": "On the back of the host’s pudding card, handed over after the password",
         "backupSpot": "Spare pudding card in the cracker box",
         "estMin": 7,
-        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
         "map": { "x": 50, "y": 12 },
         "notes": []
       },
@@ -267,7 +267,7 @@
         "findMe": "Under the brass base of the middle red candle; the code is on a folded slip",
         "backupSpot": "Host has a spare slip in the kitchen",
         "estMin": 5,
-        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
         "map": { "x": 18, "y": 26 },
         "notes": []
       },
@@ -288,7 +288,7 @@
         "findMe": "The gold gift box in the centre of the table, behind a four-digit lock",
         "backupSpot": "Host keeps the combination card and a manual release",
         "estMin": 6,
-        "hotCold": { "enabled": false, "unlockMin": 4, "radiusM": 30 },
+        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
         "map": { "x": 50, "y": 34 },
         "notes": []
       }
