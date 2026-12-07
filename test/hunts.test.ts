@@ -23,11 +23,14 @@ describe.each(['desk-general-knowledge', 'desk-computer-geeks'])('%s desk hunt',
     expect(hunt.stops.map((s: { code: string }) => s.code)).toEqual(
       Array.from({ length: 13 }, (_, i) => `DESK-${String(i + 1).padStart(2, '0')}`),
     );
-    expect(hunt.stops.slice(-3).map((s: { type: string; challenge?: { kind: string } }) => [s.type, s.challenge?.kind])).toEqual([
-      ['Mini-game', 'dial'], ['Mini-game', 'cracker'], ['Mini-game', 'cryptex'],
+    expect(hunt.stops.flatMap((s: { type: string; challenge?: { kind: string } }, i: number) => s.type === 'Mini-game' ? [[i + 1, s.challenge?.kind]] : [])).toEqual([
+      [4, 'dial'], [8, 'cryptex'], [12, 'cracker'],
     ]);
-    expect(hunt.stops[10].challenge.target).toHaveLength(3);
-    expect(hunt.stops[12].challenge.word).toMatch(/^[A-Z]{8}$/);
+    expect(hunt.stops[3].challenge.target).toHaveLength(3);
+    expect(hunt.stops[7].challenge.word).toMatch(/^[A-Z]{8}$/);
+    for (const item of raw.setup ?? []) {
+      expect(item.code).toBe(hunt.stops.find((s: { id: string }) => s.id === item.stopId)?.code);
+    }
     for (const stop of hunt.stops) {
       expect(['Clue', 'Sight', 'Mini-game']).toContain(stop.type);
       expect(stop.clue).not.toMatch(/https?:\/\/|DESK-\d\d|Open:/);
