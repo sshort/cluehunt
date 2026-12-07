@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, ApiFailure, orgStreamUrl, type OrgSync, type PlaySnapshot, type PlaySync, type RunResults, type StatePatch } from './api';
 import type { Proof } from './challenges';
 import * as E from './engine';
+import { liveStandings, rankTieSummary } from './standings';
 import { effectiveHunt, featuresOf } from './features';
 import { blankDB, copyDB, dbFromPackage, type NewGameFrom } from './games';
 import type { HuntPackage } from './io';
@@ -899,10 +900,12 @@ export function teamState(d: DB, team: Team) {
 /** The live run's final standings, best first: what a new run keeps under Past runs. */
 export function runResults(d: DB): RunResults {
   const { hunt, session, states } = allTeamStates(d, 'live');
+  const now = Date.now();
   const starts = [...session.wavesStarted.values()];
-  const teams = states
-    .filter((s) => s.started || d.players.some((p) => p.teamId === s.team.id))
-    .map((s) => ({
+  const ranked = liveStandings(states, now);
+  const waiting = states.filter((s) => !s.started && d.players.some((p) => p.teamId === s.team.id)).sort((a, b) => a.team.name.localeCompare(b.team.name));
+  const teams = [...ranked.map(({ st }, i) => ({ s: st, tieBreak: rankTieSummary(ranked, i, now) })), ...waiting.map((s) => ({ s, tieBreak: 'Wave did not start.' }))]
+    .map(({ s, tieBreak }) => ({
       name: s.team.name,
       players: d.players.filter((p) => p.teamId === s.team.id).map((p) => p.name),
       score: s.score,
@@ -910,9 +913,13 @@ export function runResults(d: DB): RunResults {
       finished: s.finished,
       finishedAt: s.finishedAt,
       hintsUsed: s.hintsUsed,
-    }))
-    .sort((a, b) => b.score - a.score || Number(b.finished) - Number(a.finished) || (a.finishedAt ?? Infinity) - (b.finishedAt ?? Infinity));
-  return { title: hunt.title, stops: hunt.stops.length, startedAt: starts.length ? Math.min(...starts) : null, endedAt: Date.now(), teams };
+      elapsedMs: s.started ? E.elapsedMs(s, now) : null,
+      pings: s.pings,
+      wrongTotal: s.wrongTotal,
+      breakdown: s.breakdown,
+      tieBreak,
+    }));
+  return { title: hunt.title, stops: hunt.stops.length, startedAt: starts.length ? Math.min(...starts) : null, endedAt: now, teams };
 }
 
 export function allTeamStates(d: DB, session: SessionKind) {
