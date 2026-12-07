@@ -7,9 +7,9 @@
 // Imports are checked and filled with defaults so a hand-edited file can't break play.
 import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
 import { ALL_ON } from './features';
-import { GPS_SOURCE, normalizeCode, stopGps } from './engine';
+import { GPS_SOURCE, stopGps } from './engine';
 import { SIGHT_DEFAULTS, validEmbedding } from './sight';
-import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType, Team } from './types';
+import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
 export const FORMAT_VERSION = 2;
@@ -39,15 +39,6 @@ export function plannedSetup(items: SetupItem[]): SetupItem[] {
 /** The kit list with nothing packed. */
 export function plannedKit(kit: KitItem[]): KitItem[] {
   return kit.map((k) => ({ ...k, packed: false }));
-}
-
-/**
- * Whether a team is one an organiser set up (Builder → Teams), as opposed to a
- * made-up sample team or a player's own solo team (SOLO-… code, made when
- * someone joins without a team code). Used when copying a game.
- */
-export function isPlannedTeam(t: Pick<Team, 'code' | 'bot'>): boolean {
-  return !t.bot && !normalizeCode(t.code).startsWith('SOLO');
 }
 
 const MEDIA_REF = /^\/api\/media\/m_[0-9a-f-]{36}$/;
@@ -448,7 +439,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     : undefined;
 
   // Live data from an older export is left behind.
-  if (Array.isArray(root.teams) && root.teams.length) warn(`The file’s ${root.teams.length} team${root.teams.length === 1 ? ' was' : 's were'} left out: teams are set up per event in Builder → Teams`);
+  if (Array.isArray(root.teams) && root.teams.length) warn(`The file’s ${root.teams.length} team${root.teams.length === 1 ? ' was' : 's were'} left out: teams are set up per event in Games Master → Teams`);
   if (Array.isArray(root.scheduled) && root.scheduled.length) warn('Scheduled announcements in the file were left out: schedule them for this event in the Games Master');
   if (Object.keys(obj(root.media)).length > Object.keys(media).length) warn('Some pictures in the file couldn’t be read and were left out');
   // Only for a file: hunts the Builder saves to its own server refer to that server's pictures.

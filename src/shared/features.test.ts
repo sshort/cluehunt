@@ -124,15 +124,14 @@ describe('new games', () => {
     expect(hunt.stops.map((s) => s.type)).toEqual(['Sight', 'Sight']);
   });
 
-  it('a copy keeps the hunt, real teams and kit, but no players, progress or versions', () => {
+  it('a copy keeps the hunt and kit, but no live run data or versions', () => {
     const src = seedDB(0);
     src.teams.push({ id: 'real', name: 'Team Real', code: 'REAL-01', wave: 1, session: 'live' });
     const db = copyDB(src, 'Second venue', off({ ar: false }), 0);
     expect(db.draft.title).toBe('Second venue');
     expect(db.draft.stops).toHaveLength(src.draft.stops.length);
     expect(db.draft.features?.ar).toBe(false);
-    expect(db.teams.map((t) => t.code)).toContain('REAL-01');
-    expect(db.teams.some((t) => t.bot || t.session === 'test')).toBe(false);
+    expect(db.teams).toEqual([]);
     expect(db.players).toEqual([]);
     expect(db.events).toEqual([]);
     expect(db.versions).toEqual([]);

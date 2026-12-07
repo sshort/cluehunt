@@ -7,6 +7,7 @@ import { CrewDay, GmPrint } from './gm/CrewDay';
 import { GmPhonePage } from './gm/GmShell';
 import { DryRun } from './gm/DryRun';
 import { GamesMaster } from './gm/GamesMaster';
+import { Teams } from './gm/Teams';
 import { ChallengePage } from './play/Challenge';
 import { Clue } from './play/Clue';
 import { Done } from './play/Done';
@@ -68,11 +69,13 @@ export function App() {
           <Route index element={<Builder />} />
           <Route path="playtest" element={<Playtest />} />
           <Route path="setup" element={<ToGm sub="setup" />} />
+          <Route path="teams" element={<ToGm sub="teams" />} />
           <Route path="walk" element={<RouteWalk />} />
           <Route path=":section" element={<Builder />} />
         </Route>
         <Route path="/gm/:slug" element={<OrgGameScope app="gm" />}>
           <Route index element={<GamesMaster />} />
+          <Route path="teams" element={<Teams />} />
           <Route path="setup" element={<CrewDay mode="setup" />} />
           <Route path="setup/walk" element={<KeepQuery to=".." />} />
           <Route path="rehearsal" element={<GmPhonePage title="Rehearsal"><Rehearsal /></GmPhonePage>} />

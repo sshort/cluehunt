@@ -2,7 +2,7 @@
 // hunt file. Pure functions; store.ts saves the result. Nothing here knows any
 // venue: example hunts are hunt files (hunts/), imported like any other.
 import { ALL_ON, featuresOf } from './features';
-import { isPlannedTeam, type HuntPackage } from './io';
+import type { HuntPackage } from './io';
 import type { DB, Features, Hunt, QuickMessage, RehearsalCheck, SetupItem, Stop } from './types';
 
 const rid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -144,14 +144,13 @@ export function blankDB(title: string, features: Features = ALL_ON, now = Date.n
 
 /**
  * A new game from an existing one: its draft (with a new title and the chosen
- * features), team names and codes, and kit list. No players, events or
+ * features) and kit list. No teams, players, events or
  * published versions; the setup plan and rehearsal start again.
  */
 export function copyDB(src: DB, title: string, features: Features = featuresOf(src.draft), now = Date.now()): DB {
   const hunt: Hunt = { ...structuredClone(src.draft), title: title.trim() || `${src.draft.title} (copy)`, features: structuredClone(features) };
   hunt.stops.forEach((s) => { s.notes = []; });
   const db = emptyDB(hunt, now);
-  db.teams = src.teams.filter((t) => t.session === 'live' && isPlannedTeam(t)).map((t) => ({ ...t }));
   db.kit = src.kit.map((k) => ({ ...k, packed: false }));
   return db;
 }
