@@ -333,7 +333,31 @@ export function GamesMaster() {
               <GoogleMapsPanel hunt={hunt} compact />
               <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered checkpoint</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
             </section>
-            {game.cloud && <PastRuns slug={game.slug} refresh={runsVersion} />}
+            <section className="card">
+              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Announcement</h2>
+              <QuickPicks messages={quick.filter((m) => m.for === 'all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
+              <div className="row wrap" style={{ gap: 6 }}>
+                {[15, 5].map((m) => (
+                  <button key={m} className="mini" onClick={() => { if (confirm(`Send the ${m}-minute warning to every phone now?`)) { gm.announce(WARNING_TEXT[m]); setSent(`${m}-minute warning sent to every phone`); } }}>{m}-minute warning</button>
+                ))}
+                {hunt.timeLimitMin ? <span className="small muted" style={{ alignSelf: 'center' }}>Phones also warn by themselves ({hunt.timeLimitMin} min hunt).</span> : null}
+              </div>
+              <label className="lbl small">Send to every phone
+                <textarea className="fld" rows={2} value={text} placeholder="Pick a message above or write your own" onChange={(e) => { setText(e.target.value); setSent(''); }} style={{ fontWeight: 400, fontSize: 14 }} />
+              </label>
+              {E.unfilledPlaceholders(text, {}).length > 0 && <span className="small" style={{ color: 'var(--brass-text)' }}>{E.unfilledPlaceholders(text, {}).map((k) => `{${k}}`).join(' and ')} only works in a message to one team; edit it before sending.</span>}
+              <div className="row wrap" style={{ justifyContent: 'flex-end' }}>
+                <label className="row small muted">in <input className="fld sm" type="number" min={1} value={schedMin} onChange={(e) => setSchedMin(+e.target.value)} style={{ width: 64, height: 38 }} /> min</label>
+                <button className="mini" style={{ height: 38 }} disabled={!text.trim()} onClick={() => { gm.schedule(text.trim(), now + schedMin * 60000); setSent(`Scheduled for ${E.fmtClock(now + schedMin * 60000)}`); }}>Schedule</button>
+                <button className="primary-sm" disabled={!text.trim()} onClick={() => { gm.announce(text.trim()); setSent('Sent to every phone'); }}>Send now</button>
+              </div>
+              {sent && <span className="ok">{sent}</span>}
+              {db.scheduled.length > 0 && (
+                <div className="col small muted" style={{ gap: 4 }}>
+                  {db.scheduled.map((s) => <span key={s.id}>{E.fmtClock(s.sendAt)} · “{s.text}”</span>)}
+                </div>
+              )}
+            </section>
             {digitTotal > 0 && <DigitsPanel hunt={hunt} rows={rows} colorFor={colorFor} />}
             <section className="card" aria-label="From the phones">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>From the phones</h2>
@@ -373,31 +397,7 @@ export function GamesMaster() {
                 <span className="small muted">Closed phases show their message on links and clues. Changing times needs a publish.</span>
               </section>
             )}
-            <section className="card">
-              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Announcement</h2>
-              <QuickPicks messages={quick.filter((m) => m.for === 'all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
-              <div className="row wrap" style={{ gap: 6 }}>
-                {[15, 5].map((m) => (
-                  <button key={m} className="mini" onClick={() => { if (confirm(`Send the ${m}-minute warning to every phone now?`)) { gm.announce(WARNING_TEXT[m]); setSent(`${m}-minute warning sent to every phone`); } }}>{m}-minute warning</button>
-                ))}
-                {hunt.timeLimitMin ? <span className="small muted" style={{ alignSelf: 'center' }}>Phones also warn by themselves ({hunt.timeLimitMin} min hunt).</span> : null}
-              </div>
-              <label className="lbl small">Send to every phone
-                <textarea className="fld" rows={2} value={text} placeholder="Pick a message above or write your own" onChange={(e) => { setText(e.target.value); setSent(''); }} style={{ fontWeight: 400, fontSize: 14 }} />
-              </label>
-              {E.unfilledPlaceholders(text, {}).length > 0 && <span className="small" style={{ color: 'var(--brass-text)' }}>{E.unfilledPlaceholders(text, {}).map((k) => `{${k}}`).join(' and ')} only works in a message to one team; edit it before sending.</span>}
-              <div className="row wrap" style={{ justifyContent: 'flex-end' }}>
-                <label className="row small muted">in <input className="fld sm" type="number" min={1} value={schedMin} onChange={(e) => setSchedMin(+e.target.value)} style={{ width: 64, height: 38 }} /> min</label>
-                <button className="mini" style={{ height: 38 }} disabled={!text.trim()} onClick={() => { gm.schedule(text.trim(), now + schedMin * 60000); setSent(`Scheduled for ${E.fmtClock(now + schedMin * 60000)}`); }}>Schedule</button>
-                <button className="primary-sm" disabled={!text.trim()} onClick={() => { gm.announce(text.trim()); setSent('Sent to every phone'); }}>Send now</button>
-              </div>
-              {sent && <span className="ok">{sent}</span>}
-              {db.scheduled.length > 0 && (
-                <div className="col small muted" style={{ gap: 4 }}>
-                  {db.scheduled.map((s) => <span key={s.id}>{E.fmtClock(s.sendAt)} · “{s.text}”</span>)}
-                </div>
-              )}
-            </section>
+            {game.cloud && <PastRuns slug={game.slug} refresh={runsVersion} />}
 
             <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Audit log</h2>
