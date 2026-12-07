@@ -173,237 +173,13 @@
         ]
       },
       {
-        "id": "meridian",
-        "name": "Where the World Starts",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
-        "clue": "Delegates from many nations met to agree one line from which the whole world would measure longitude, and they chose one running through a London observatory. Find the observatory’s own story and work out when they voted.",
-        "code": "DESK-04",
-        "answer": {
-          "value": "1884",
-          "match": "number",
-          "prompt": "In what year did the delegates vote?"
-        },
-        "hints": [
-          "The line is the Prime Meridian at Greenwich.",
-          "Royal Museums Greenwich explains why the line runs through Greenwich.",
-          "It was 1884. See https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich ."
-        ],
-        "findMe": "https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich",
-        "backupSpot": "https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 70,
-          "y": 20
-        },
-        "notes": []
-      },
-      {
-        "id": "bluestones",
-        "name": "Stones That Travelled",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
-        "clue": "The smaller stones of a famous Wiltshire circle were brought more than 150 miles to stand there. Find the circle’s guardians’ account of how it was built and name the hills they came from.",
-        "code": "DESK-05",
-        "answer": {
-          "value": "preseli|preseli hills|mynydd preseli|preseli mountains",
-          "match": "list",
-          "prompt": "From which hills in Wales did the smaller stones come?"
-        },
-        "hints": [
-          "The circle is Stonehenge, looked after by English Heritage.",
-          "Read about the smaller stones, known as bluestones.",
-          "The Preseli Hills in south-west Wales. See https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/ ."
-        ],
-        "findMe": "https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/",
-        "backupSpot": "https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 30,
-          "y": 70
-        },
-        "notes": []
-      },
-      {
-        "id": "whale",
-        "name": "A Giant in the Hall",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
-        "clue": "The largest animal that has ever lived now dives from the ceiling of a London museum’s great hall, renamed to mark its species’ recovery. Find the museum’s page about the display and take its measurements.",
-        "code": "DESK-06",
-        "answer": {
-          "value": "25.2",
-          "match": "number",
-          "prompt": "How long is the skeleton, in metres?"
-        },
-        "hints": [
-          "It is the blue whale skeleton at the Natural History Museum.",
-          "The museum calls her Hope; she hangs in Hintze Hall.",
-          "She is 25.2 metres long. See https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html ."
-        ],
-        "findMe": "https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html",
-        "backupSpot": "https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 55,
-          "y": 60
-        },
-        "notes": []
-      },
-      {
-        "id": "globe",
-        "name": "Fire on Bankside",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
-        "clue": "On a summer afternoon in 1613, a stage effect went wrong and a Bankside playhouse burned to the ground. Find the rebuilt theatre’s history and name the play that was on.",
-        "code": "DESK-07",
-        "answer": {
-          "value": "henry viii|henry 8|henry the eighth|all is true",
-          "match": "list",
-          "prompt": "Which play was being performed when it burned?"
-        },
-        "hints": [
-          "The playhouse was Shakespeare’s Globe.",
-          "Small cannons were fired during the performance and burning wadding caught the thatch.",
-          "It was Henry VIII. See https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/ ."
-        ],
-        "findMe": "https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/",
-        "backupSpot": "https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 80,
-          "y": 45
-        },
-        "notes": []
-      },
-      {
-        "id": "penicillin",
-        "name": "A Lucky Mould",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
-        "clue": "A London scientist came back from holiday to a mouldy dish and an unexpected discovery. Years later, a piece of fruit from a market helped turn it into a medicine. Find a London science museum’s account and name the fruit.",
-        "code": "DESK-08",
-        "answer": {
-          "value": "cantaloupe|cantaloupe melon|melon",
-          "match": "list",
-          "prompt": "Which fruit carried the mould that made six times more of the drug?"
-        },
-        "hints": [
-          "The scientist was Alexander Fleming, and the discovery was penicillin.",
-          "Search the Science Museum for how penicillin was developed.",
-          "It was a cantaloupe melon. See https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed ."
-        ],
-        "findMe": "https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed",
-        "backupSpot": "https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 40,
-          "y": 25
-        },
-        "notes": []
-      },
-      {
-        "id": "scotsman",
-        "name": "Full Steam Ahead",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
-        "clue": "A famous steam locomotive, now in the national collection in York, passed a speed milestone on a special test run. Find the museum’s history of the engine and say when it happened.",
-        "code": "DESK-09",
-        "answer": {
-          "value": "1934",
-          "match": "number",
-          "prompt": "In what year was it officially clocked at 100 mph?"
-        },
-        "hints": [
-          "The locomotive is Flying Scotsman.",
-          "The National Railway Museum tells its history.",
-          "It was 1934. See https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman ."
-        ],
-        "findMe": "https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman",
-        "backupSpot": "https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 65,
-          "y": 80
-        },
-        "notes": []
-      },
-      {
-        "id": "wimbledon",
-        "name": "Anyone for Tennis?",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
-        "clue": "A London croquet club took up a new lawn game and, in 1877, held a championship for it. Find the tournament’s own history of its first decade and name the first champion.",
-        "code": "DESK-10",
-        "answer": {
-          "value": "spencer gore|gore|spencer w gore",
-          "match": "list",
-          "prompt": "Who won the first championship?"
-        },
-        "hints": [
-          "The championship is Wimbledon.",
-          "Look at the 1870s on Wimbledon’s history pages.",
-          "It was Spencer Gore. See https://www.wimbledon.com/en_GB/about/history/1870s ."
-        ],
-        "findMe": "https://www.wimbledon.com/en_GB/about/history/1870s",
-        "backupSpot": "https://www.wimbledon.com/en_GB/about/history/1870s",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 15,
-          "y": 40
-        },
-        "notes": []
-      },
-      {
         "id": "apollo-safe",
         "name": "Three Days in July",
         "location": "Online",
         "zone": "At your desk",
         "type": "Mini-game",
         "clue": "The first crewed Moon landing followed a launch and ended with a splashdown, all in one July. Find NASA’s Apollo 11 dates for launch, lunar landing and return to Earth. Use the day of the month from each, in that order, to open the safe.",
-        "code": "DESK-11",
+        "code": "DESK-04",
         "hints": [
           "The mission is Apollo 11; all three events happened in July 1969.",
           "NASA’s mission summary lists the three dates together. Read just the day numbers, not the month or year.",
@@ -435,6 +211,233 @@
           ],
           "clicks": true
         }
+      },
+      {
+        "id": "meridian",
+        "name": "Where the World Starts",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "Delegates from many nations met to agree one line from which the whole world would measure longitude, and they chose one running through a London observatory. Find the observatory’s own story and work out when they voted.",
+        "code": "DESK-05",
+        "answer": {
+          "value": "1884",
+          "match": "number",
+          "prompt": "In what year did the delegates vote?"
+        },
+        "hints": [
+          "The line is the Prime Meridian at Greenwich.",
+          "Royal Museums Greenwich explains why the line runs through Greenwich.",
+          "It was 1884. See https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich ."
+        ],
+        "findMe": "https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich",
+        "backupSpot": "https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 70,
+          "y": 20
+        },
+        "notes": []
+      },
+      {
+        "id": "bluestones",
+        "name": "Stones That Travelled",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "The smaller stones of a famous Wiltshire circle were brought more than 150 miles to stand there. Find the circle’s guardians’ account of how it was built and name the hills they came from.",
+        "code": "DESK-06",
+        "answer": {
+          "value": "preseli|preseli hills|mynydd preseli|preseli mountains",
+          "match": "list",
+          "prompt": "From which hills in Wales did the smaller stones come?"
+        },
+        "hints": [
+          "The circle is Stonehenge, looked after by English Heritage.",
+          "Read about the smaller stones, known as bluestones.",
+          "The Preseli Hills in south-west Wales. See https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/ ."
+        ],
+        "findMe": "https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/",
+        "backupSpot": "https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 30,
+          "y": 70
+        },
+        "notes": []
+      },
+      {
+        "id": "whale",
+        "name": "A Giant in the Hall",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "The largest animal that has ever lived now dives from the ceiling of a London museum’s great hall, renamed to mark its species’ recovery. Find the museum’s page about the display and take its measurements.",
+        "code": "DESK-07",
+        "answer": {
+          "value": "25.2",
+          "match": "number",
+          "prompt": "How long is the skeleton, in metres?"
+        },
+        "hints": [
+          "It is the blue whale skeleton at the Natural History Museum.",
+          "The museum calls her Hope; she hangs in Hintze Hall.",
+          "She is 25.2 metres long. See https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html ."
+        ],
+        "findMe": "https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html",
+        "backupSpot": "https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 55,
+          "y": 60
+        },
+        "notes": []
+      },
+      {
+        "id": "voyage-cryptex",
+        "name": "The Ship That Came Home",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Mini-game",
+        "clue": "Five ships left Spain on a voyage that became the first circumnavigation of the globe. Only one of the original fleet completed the circuit. Find an online history of Magellan’s expedition and set the surviving ship’s eight-letter name on the cryptex.",
+        "code": "DESK-08",
+        "hints": [
+          "Magellan did not command the ship when it returned; Juan Sebastián Elcano did.",
+          "The opening summary of World History Encyclopedia’s Magellan article names the only ship to finish.",
+          "The ship was VICTORIA. Source: https://www.worldhistory.org/Ferdinand_Magellan/ ."
+        ],
+        "findMe": "https://www.worldhistory.org/Ferdinand_Magellan/",
+        "backupSpot": "https://www.worldhistory.org/Ferdinand_Magellan/",
+        "estMin": 6,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 85,
+          "y": 35
+        },
+        "notes": [
+          "Source for the lock code: https://www.worldhistory.org/Ferdinand_Magellan/"
+        ],
+        "challenge": {
+          "kind": "cryptex",
+          "title": "The Explorer’s Cryptex",
+          "prompt": "Set the eight letters of the ship that completed the first circumnavigation.",
+          "word": "VICTORIA"
+        }
+      },
+      {
+        "id": "globe",
+        "name": "Fire on Bankside",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "On a summer afternoon in 1613, a stage effect went wrong and a Bankside playhouse burned to the ground. Find the rebuilt theatre’s history and name the play that was on.",
+        "code": "DESK-09",
+        "answer": {
+          "value": "henry viii|henry 8|henry the eighth|all is true",
+          "match": "list",
+          "prompt": "Which play was being performed when it burned?"
+        },
+        "hints": [
+          "The playhouse was Shakespeare’s Globe.",
+          "Small cannons were fired during the performance and burning wadding caught the thatch.",
+          "It was Henry VIII. See https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/ ."
+        ],
+        "findMe": "https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/",
+        "backupSpot": "https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 80,
+          "y": 45
+        },
+        "notes": []
+      },
+      {
+        "id": "penicillin",
+        "name": "A Lucky Mould",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "A London scientist came back from holiday to a mouldy dish and an unexpected discovery. Years later, a piece of fruit from a market helped turn it into a medicine. Find a London science museum’s account and name the fruit.",
+        "code": "DESK-10",
+        "answer": {
+          "value": "cantaloupe|cantaloupe melon|melon",
+          "match": "list",
+          "prompt": "Which fruit carried the mould that made six times more of the drug?"
+        },
+        "hints": [
+          "The scientist was Alexander Fleming, and the discovery was penicillin.",
+          "Search the Science Museum for how penicillin was developed.",
+          "It was a cantaloupe melon. See https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed ."
+        ],
+        "findMe": "https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed",
+        "backupSpot": "https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 40,
+          "y": 25
+        },
+        "notes": []
+      },
+      {
+        "id": "scotsman",
+        "name": "Full Steam Ahead",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "A famous steam locomotive, now in the national collection in York, passed a speed milestone on a special test run. Find the museum’s history of the engine and say when it happened.",
+        "code": "DESK-11",
+        "answer": {
+          "value": "1934",
+          "match": "number",
+          "prompt": "In what year was it officially clocked at 100 mph?"
+        },
+        "hints": [
+          "The locomotive is Flying Scotsman.",
+          "The National Railway Museum tells its history.",
+          "It was 1934. See https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman ."
+        ],
+        "findMe": "https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman",
+        "backupSpot": "https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 65,
+          "y": 80
+        },
+        "notes": []
       },
       {
         "id": "curiosity-cracker",
@@ -471,39 +474,36 @@
         }
       },
       {
-        "id": "voyage-cryptex",
-        "name": "The Ship That Came Home",
+        "id": "wimbledon",
+        "name": "Anyone for Tennis?",
         "location": "Online",
         "zone": "At your desk",
-        "type": "Mini-game",
-        "clue": "Five ships left Spain on a voyage that became the first circumnavigation of the globe. Only one of the original fleet completed the circuit. Find an online history of Magellan’s expedition and set the surviving ship’s eight-letter name on the cryptex.",
+        "type": "Clue",
+        "clue": "A London croquet club took up a new lawn game and, in 1877, held a championship for it. Find the tournament’s own history of its first decade and name the first champion.",
         "code": "DESK-13",
+        "answer": {
+          "value": "spencer gore|gore|spencer w gore",
+          "match": "list",
+          "prompt": "Who won the first championship?"
+        },
         "hints": [
-          "Magellan did not command the ship when it returned; Juan Sebastián Elcano did.",
-          "The opening summary of World History Encyclopedia’s Magellan article names the only ship to finish.",
-          "The ship was VICTORIA. Source: https://www.worldhistory.org/Ferdinand_Magellan/ ."
+          "The championship is Wimbledon.",
+          "Look at the 1870s on Wimbledon’s history pages.",
+          "It was Spencer Gore. See https://www.wimbledon.com/en_GB/about/history/1870s ."
         ],
-        "findMe": "https://www.worldhistory.org/Ferdinand_Magellan/",
-        "backupSpot": "https://www.worldhistory.org/Ferdinand_Magellan/",
-        "estMin": 6,
+        "findMe": "https://www.wimbledon.com/en_GB/about/history/1870s",
+        "backupSpot": "https://www.wimbledon.com/en_GB/about/history/1870s",
+        "estMin": 4,
         "hotCold": {
           "enabled": false,
           "unlockMin": 0.5,
           "radiusM": 30
         },
         "map": {
-          "x": 85,
-          "y": 35
+          "x": 15,
+          "y": 40
         },
-        "notes": [
-          "Source for the lock code: https://www.worldhistory.org/Ferdinand_Magellan/"
-        ],
-        "challenge": {
-          "kind": "cryptex",
-          "title": "The Explorer’s Cryptex",
-          "prompt": "Set the eight letters of the ship that completed the first circumnavigation.",
-          "word": "VICTORIA"
-        }
+        "notes": []
       }
     ]
   },

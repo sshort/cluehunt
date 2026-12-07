@@ -165,13 +165,53 @@
         "notes": []
       },
       {
+        "id": "pdp-safe",
+        "name": "The PDP-1 Safe",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Mini-game",
+        "clue": "Find the Computer History Museum’s PDP-1 specifications. The safe needs three numbers, in this order: its original memory size in K words, its word length in bits, and the number of instructions in its instruction set.",
+        "code": "DESK-04",
+        "hints": [
+          "Search the museum’s PDP-1 Restoration Project for “Specifications”.",
+          "Use the listed 4K memory size, not the larger optional maximum.",
+          "Set the dial to 4, 18, 28. Source: https://www.computerhistory.org/pdp-1/specifications/ ."
+        ],
+        "findMe": "https://www.computerhistory.org/pdp-1/specifications/",
+        "backupSpot": "https://www.computerhistory.org/pdp-1/specifications/",
+        "estMin": 6,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 55,
+          "y": 75
+        },
+        "notes": [
+          "Source for the lock code: https://www.computerhistory.org/pdp-1/specifications/"
+        ],
+        "challenge": {
+          "kind": "dial",
+          "title": "The PDP-1 Safe",
+          "prompt": "Set memory size in K words, word length in bits, then instruction-set size.",
+          "target": [
+            4,
+            18,
+            28
+          ],
+          "clicks": true
+        }
+      },
+      {
         "id": "ramac",
         "name": "A Giant Little Drive",
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
         "clue": "An early commercial disk drive needed a cabinet to store a few megabytes. Find the Computer History Museum’s picture of its disk stack and show it to the Sight camera from another screen.",
-        "code": "DESK-04",
+        "code": "DESK-05",
         "answer": {
           "value": "50",
           "match": "number",
@@ -180,7 +220,7 @@
         "hints": [
           "Search for the IBM 350 RAMAC drive.",
           "The museum’s Storage Engine page shows the actuator and disk stack.",
-          "The image is at https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/ . If Sight cannot recognise it, enter backup code DESK-04 on the Scan screen."
+          "The image is at https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/ . If Sight cannot recognise it, enter backup code DESK-05 on the Scan screen."
         ],
         "sight": {
           "refs": [
@@ -220,7 +260,7 @@
         "zone": "At your desk",
         "type": "Clue",
         "clue": "In the early 1970s, an engineer needed one character to separate a mailbox name from its host. Find the Computer History Museum’s timeline and name his choice.",
-        "code": "DESK-05",
+        "code": "DESK-06",
         "answer": {
           "value": "at sign|at symbol|the at sign|@",
           "match": "list",
@@ -252,7 +292,7 @@
         "zone": "At your desk",
         "type": "Clue",
         "clue": "An actual creature stopped a Harvard computer in 1947. Find the Computer History Museum’s account and identify what the team taped into its logbook.",
-        "code": "DESK-06",
+        "code": "DESK-07",
         "answer": {
           "value": "moth",
           "match": "list",
@@ -280,13 +320,48 @@
         ]
       },
       {
+        "id": "spacewar-cryptex",
+        "name": "The Game That Made a Machine Famous",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Mini-game",
+        "clue": "The PDP-1 became famous for an early two-player space battle. Find the Computer History Museum’s exhibit about that game. Set its eight-letter title on the cryptex, leaving off punctuation.",
+        "code": "DESK-08",
+        "hints": [
+          "The game was conceived at MIT in 1961 and first ran on the PDP-1.",
+          "Search the Computer History Museum’s PDP-1 Restoration Project for its games exhibit.",
+          "The title is SPACEWAR! Set SPACEWAR. Source: https://www.computerhistory.org/pdp-1/spacewar/ ."
+        ],
+        "findMe": "https://www.computerhistory.org/pdp-1/spacewar/",
+        "backupSpot": "https://www.computerhistory.org/pdp-1/spacewar/",
+        "estMin": 6,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 85,
+          "y": 75
+        },
+        "notes": [
+          "Source for the lock code: https://www.computerhistory.org/pdp-1/spacewar/"
+        ],
+        "challenge": {
+          "kind": "cryptex",
+          "title": "The Space Battle Cryptex",
+          "prompt": "Set the eight-letter title of the PDP-1 space battle game; omit punctuation.",
+          "word": "SPACEWAR"
+        }
+      },
+      {
         "id": "qr-history",
         "name": "Squares Before Smartphones",
         "location": "Online",
         "zone": "At your desk",
         "type": "Clue",
         "clue": "A square code began as a way to track automotive parts. Find its developer’s history page and identify the year this code appeared.",
-        "code": "DESK-07",
+        "code": "DESK-09",
         "answer": {
           "value": "1994",
           "match": "number",
@@ -320,7 +395,7 @@
         "zone": "At your desk",
         "type": "Clue",
         "clue": "A pointing device built at Stanford Research Institute was made from an unlikely material. Find the Computer History Museum’s account of the original prototype.",
-        "code": "DESK-08",
+        "code": "DESK-10",
         "answer": {
           "value": "redwood",
           "match": "list",
@@ -354,7 +429,7 @@
         "zone": "At your desk",
         "type": "Clue",
         "clue": "The Bombe was not the only codebreaking machine at Bletchley Park. A later one, full of glowing valves, attacked the messages between Hitler and his generals. Find the museum page for its rebuild and name the cipher it was built to beat.",
-        "code": "DESK-09",
+        "code": "DESK-11",
         "answer": {
           "value": "lorenz|tunny|lorenz sz42",
           "match": "list",
@@ -378,78 +453,6 @@
           "y": 25
         },
         "notes": []
-      },
-      {
-        "id": "baby",
-        "name": "A Program in Memory",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
-        "clue": "In June 1948, a small machine in Manchester became the first to run a program held in its own memory. Find the Manchester museum’s story of it and count the instructions in that first program.",
-        "code": "DESK-10",
-        "answer": {
-          "value": "17",
-          "match": "number",
-          "prompt": "How many instructions did the first program have?"
-        },
-        "hints": [
-          "The machine was nicknamed Baby.",
-          "The Science and Industry Museum in Manchester tells its story.",
-          "It had 17 instructions, written by Tom Kilburn. See https://www.scienceandindustrymuseum.org.uk/objects-and-stories/baby-and-modern-computing ."
-        ],
-        "findMe": "https://www.scienceandindustrymuseum.org.uk/objects-and-stories/baby-and-modern-computing",
-        "backupSpot": "https://www.scienceandindustrymuseum.org.uk/objects-and-stories/baby-and-modern-computing",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 35,
-          "y": 75
-        },
-        "notes": []
-      },
-      {
-        "id": "pdp-safe",
-        "name": "The PDP-1 Safe",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Mini-game",
-        "clue": "Find the Computer History Museum’s PDP-1 specifications. The safe needs three numbers, in this order: its original memory size in K words, its word length in bits, and the number of instructions in its instruction set.",
-        "code": "DESK-11",
-        "hints": [
-          "Search the museum’s PDP-1 Restoration Project for “Specifications”.",
-          "Use the listed 4K memory size, not the larger optional maximum.",
-          "Set the dial to 4, 18, 28. Source: https://www.computerhistory.org/pdp-1/specifications/ ."
-        ],
-        "findMe": "https://www.computerhistory.org/pdp-1/specifications/",
-        "backupSpot": "https://www.computerhistory.org/pdp-1/specifications/",
-        "estMin": 6,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 55,
-          "y": 75
-        },
-        "notes": [
-          "Source for the lock code: https://www.computerhistory.org/pdp-1/specifications/"
-        ],
-        "challenge": {
-          "kind": "dial",
-          "title": "The PDP-1 Safe",
-          "prompt": "Set memory size in K words, word length in bits, then instruction-set size.",
-          "target": [
-            4,
-            18,
-            28
-          ],
-          "clicks": true
-        }
       },
       {
         "id": "geek-cracker",
@@ -486,39 +489,36 @@
         }
       },
       {
-        "id": "spacewar-cryptex",
-        "name": "The Game That Made a Machine Famous",
+        "id": "baby",
+        "name": "A Program in Memory",
         "location": "Online",
         "zone": "At your desk",
-        "type": "Mini-game",
-        "clue": "The PDP-1 became famous for an early two-player space battle. Find the Computer History Museum’s exhibit about that game. Set its eight-letter title on the cryptex, leaving off punctuation.",
+        "type": "Clue",
+        "clue": "In June 1948, a small machine in Manchester became the first to run a program held in its own memory. Find the Manchester museum’s story of it and count the instructions in that first program.",
         "code": "DESK-13",
+        "answer": {
+          "value": "17",
+          "match": "number",
+          "prompt": "How many instructions did the first program have?"
+        },
         "hints": [
-          "The game was conceived at MIT in 1961 and first ran on the PDP-1.",
-          "Search the Computer History Museum’s PDP-1 Restoration Project for its games exhibit.",
-          "The title is SPACEWAR! Set SPACEWAR. Source: https://www.computerhistory.org/pdp-1/spacewar/ ."
+          "The machine was nicknamed Baby.",
+          "The Science and Industry Museum in Manchester tells its story.",
+          "It had 17 instructions, written by Tom Kilburn. See https://www.scienceandindustrymuseum.org.uk/objects-and-stories/baby-and-modern-computing ."
         ],
-        "findMe": "https://www.computerhistory.org/pdp-1/spacewar/",
-        "backupSpot": "https://www.computerhistory.org/pdp-1/spacewar/",
-        "estMin": 6,
+        "findMe": "https://www.scienceandindustrymuseum.org.uk/objects-and-stories/baby-and-modern-computing",
+        "backupSpot": "https://www.scienceandindustrymuseum.org.uk/objects-and-stories/baby-and-modern-computing",
+        "estMin": 4,
         "hotCold": {
           "enabled": false,
           "unlockMin": 0.5,
           "radiusM": 30
         },
         "map": {
-          "x": 85,
+          "x": 35,
           "y": 75
         },
-        "notes": [
-          "Source for the lock code: https://www.computerhistory.org/pdp-1/spacewar/"
-        ],
-        "challenge": {
-          "kind": "cryptex",
-          "title": "The Space Battle Cryptex",
-          "prompt": "Set the eight-letter title of the PDP-1 space battle game; omit punctuation.",
-          "word": "SPACEWAR"
-        }
+        "notes": []
       }
     ]
   },
@@ -553,7 +553,7 @@
     {
       "id": "si_ramac",
       "item": "Nothing to place: the landmark itself (check it’s visible)",
-      "code": "DESK-04",
+      "code": "DESK-05",
       "stopId": "ramac",
       "spot": "https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/",
       "route": "At your desk",
@@ -562,7 +562,7 @@
     {
       "id": "si_email-at",
       "item": "Nothing to place: the clue is on the phone",
-      "code": "DESK-05",
+      "code": "DESK-06",
       "stopId": "email-at",
       "spot": "https://www.computerhistory.org/internethistory/1970s/",
       "route": "At your desk",
@@ -571,7 +571,7 @@
     {
       "id": "si_moth-bug",
       "item": "Nothing to place: the clue is on the phone",
-      "code": "DESK-06",
+      "code": "DESK-07",
       "stopId": "moth-bug",
       "spot": "https://www.computerhistory.org/tdih/september/9/",
       "route": "At your desk",
@@ -580,7 +580,7 @@
     {
       "id": "si_qr-history",
       "item": "Nothing to place: the clue is on the phone",
-      "code": "DESK-07",
+      "code": "DESK-09",
       "stopId": "qr-history",
       "spot": "https://www.denso-wave.com/en/system/qr/qr30th/",
       "route": "At your desk",
@@ -589,7 +589,7 @@
     {
       "id": "si_original-mouse",
       "item": "Nothing to place: the clue is on the phone",
-      "code": "DESK-08",
+      "code": "DESK-10",
       "stopId": "original-mouse",
       "spot": "https://computerhistory.org/sri-mouse-mn052024/",
       "route": "At your desk",
