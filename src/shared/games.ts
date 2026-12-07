@@ -87,7 +87,8 @@ export function blankHunt(title: string, features: Features = ALL_ON): Hunt {
     windowEnd: '20:00',
     hideTopAfter: '21:00',
     prize: '[Prize message shown at the end]',
-    scoring: { solvePts: 50, hintCosts: [0, 10, 25], wrongPenalty: 5, flagAfterMin: 12, pingShowSec: 20, pingCooldownSec: 60 },
+    hotColdView: 'radar', // new games use the radar; older ones keep the meter until switched
+    scoring: { solvePts: 50, hintCosts: [0, 10, 25], wrongPenalty: 5, flagAfterMin: 12, pingShowSec: 20, pingCooldownSec: 15 },
     quickMessages: structuredClone(DEFAULT_QUICK_MESSAGES),
     features: structuredClone(features),
     stops: [first, last],

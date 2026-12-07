@@ -29,7 +29,7 @@ The apps share one website. Open the relevant URL in a browser; the Player, Buil
 | `/g/:slug/join` | Join: starter key or Starter QR, name, solo/team (`Main`). `?key=NOEL` fills the starter key (the printed starter card, Builder → Settings → Print starter card); the in-game scanner also reads team codes and checkpoint cards. The link behind the QR on invitations and team cards. A phone without the game loads it from the hunt server (published games), joins there, and syncs its team's progress with every other phone |
 | `/g/:slug/play/clue` | Current checkpoint, answer, tiered hints, digits (`Clue`) |
 | `/g/:slug/play/scan` | QR camera, NFC prompt, manual code (`Scan`) |
-| `/g/:slug/play/hot-cold` | Hot or cold meter (`Radar`) |
+| `/g/:slug/play/hot-cold` | Hot or cold meter, or the radar (distance and direction), as the game chooses (`HotCold`, `Radar`) |
 | `/g/:slug/play/ranks` | Leaderboard (`Ranks`) |
 | `/g/:slug/play/finale` | Cryptex (`Finale`) |
 | `/g/:slug/t/:code` | What an NFC tag / printed QR opens: the checkpoint's challenge, if it has one |

@@ -207,6 +207,8 @@ export interface Hunt {
   prize: string;
   /** Minutes each wave has from its start; phones warn at 15 and 5 minutes left. Missing or 0: no limit. */
   timeLimitMin?: number;
+  /** How outdoor checkpoints are hunted: the hot-or-cold meter (distance bands only) or the radar (distance and direction). Missing: meter. */
+  hotColdView?: 'meter' | 'radar';
   scoring: Scoring;
   phases?: Phase[];
   quickMessages?: QuickMessage[];

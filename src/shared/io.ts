@@ -398,6 +398,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     windowEnd: str(h.windowEnd, base.windowEnd),
     hideTopAfter: str(h.hideTopAfter, base.hideTopAfter),
     prize: str(h.prize, base.prize),
+    ...(h.hotColdView === 'radar' ? { hotColdView: 'radar' as const } : {}),
     ...(num(h.timeLimitMin, 0) > 0 ? { timeLimitMin: Math.round(Math.min(num(h.timeLimitMin, 0), 24 * 60)) } : {}),
     scoring: {
       solvePts: num(sc.solvePts, base.scoring.solvePts),
