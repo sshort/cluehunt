@@ -197,8 +197,9 @@ describe('engine', () => {
     h.push(h.hunt.stops.slice(0, pool).map((s) => ({ kind: 'solved' as const, teamId: 't1', stopId: s.id })));
     const { st } = h.state();
     const arrived = st.arrivedAt!;
-    expect(E.hotColdStatus(st, arrived + 60_000)).toMatchObject({ available: false, reason: 'locked' });
-    expect(E.hotColdStatus(st, arrived + 4 * 60_000).available).toBe(true);
+    expect(h.hunt.stops[pool].hotCold.unlockMin * 60).toBe(30); // 30 seconds
+    expect(E.hotColdStatus(st, arrived + 20_000)).toMatchObject({ available: false, reason: 'locked', unlocksInMs: 10_000 });
+    expect(E.hotColdStatus(st, arrived + 30_000).available).toBe(true);
     h.push([{ kind: 'gm_hotcold', teamId: 't1', stopId: 'pool' }], 1000);
     expect(E.hotColdStatus(h.state().st, arrived + 2000).available).toBe(true);
     const indoor = E.deriveTeam(h.hunt, team, h.events.slice(0, 1), E.sessionState(h.events.slice(0, 1), 'live'));

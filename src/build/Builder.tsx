@@ -565,7 +565,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
               <option value="off">Off</option>
             </select>
           </Field>
-          <Field label="Unlocks after (min at this checkpoint)" flex="1 1 160px"><input className="fld sm" type="number" min={0} value={hc.unlockMin} onChange={(e) => edit((s) => { s.hotCold.unlockMin = +e.target.value; })} /></Field>
+          <Field label="Unlocks after (seconds at this checkpoint)" flex="1 1 160px"><input className="fld sm" type="number" min={0} step={5} value={Math.round(hc.unlockMin * 60)} onChange={(e) => edit((s) => { s.hotCold.unlockMin = Math.max(0, +e.target.value || 0) / 60; })} /></Field>
           <Field label="Target circle (m)" flex="1 1 160px"><input className="fld sm" type="number" min={5} value={hc.radiusM} onChange={(e) => edit((s) => { s.hotCold.radiusM = +e.target.value; })} /></Field>
         </div>
         {hc.enabled && (
@@ -742,11 +742,27 @@ function ScoringSection() {
             : 'Hot or cold meter: each ping shows only a band (cold, warm, hot, in the area), never the distance or direction. The reading fades, then the meter rests.'}
         </span>
         <div className="row wrap" style={{ gap: 16 }}>
+          <UnlockAll hunt={hunt} set={set} />
           {hunt.hotColdView !== 'radar' && num('Reading shows for (s)', sc.pingShowSec, (h, n) => { h.scoring.pingShowSec = n; })}
           {num(hunt.hotColdView === 'radar' ? 'Time between pings (s)' : 'Cooldown between pings (s)', sc.pingCooldownSec, (h, n) => { h.scoring.pingCooldownSec = n; })}
         </div>
       </section>}
     </Section>
+  );
+}
+
+/**
+ * How long a team must be at a checkpoint before its meter or radar unlocks, set for
+ * every checkpoint at once (each checkpoint's Placement tab can still change its own).
+ */
+function UnlockAll({ hunt, set }: { hunt: Hunt; set: (fn: (h: Hunt) => void) => void }) {
+  const secs = [...new Set(hunt.stops.map((s) => Math.round(s.hotCold.unlockMin * 60)))];
+  return (
+    <Field label="Unlocks after (s at a checkpoint)" flex="0 1 220px">
+      <input className="fld sm" type="number" min={0} step={5} value={secs.length === 1 ? secs[0] : ''} placeholder={secs.length > 1 ? 'Varies: type to set all' : undefined}
+        onChange={(e) => set((h) => { const m = Math.max(0, +e.target.value || 0) / 60; h.stops.forEach((s) => { s.hotCold.unlockMin = m; }); })} />
+      <span className="small muted">For every checkpoint. Change one on its Placement tab.</span>
+    </Field>
   );
 }
 

@@ -111,7 +111,7 @@
         "estMin": 7,
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 40
         },
         "map": {
@@ -152,7 +152,7 @@
         "estMin": 7,
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 40
         },
         "map": {
@@ -194,7 +194,7 @@
         "estMin": 7,
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 40
         },
         "map": {
@@ -261,7 +261,7 @@
         "estMin": 7,
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 40
         },
         "map": {
@@ -302,7 +302,7 @@
         "estMin": 7,
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 40
         },
         "map": {
@@ -361,7 +361,7 @@
         "estMin": 7,
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 40
         },
         "map": {
@@ -403,7 +403,7 @@
         "estMin": 7,
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 40
         },
         "map": {
@@ -444,7 +444,7 @@
         "estMin": 7,
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 40
         },
         "map": {
@@ -486,7 +486,7 @@
         "estMin": 5,
         "hotCold": {
           "enabled": false,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 40
         },
         "map": {

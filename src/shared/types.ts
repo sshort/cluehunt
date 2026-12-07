@@ -39,7 +39,7 @@ export type MatchRule = 'exact' | 'list' | 'number';
 
 export interface HotColdConfig {
   enabled: boolean;
-  unlockMin: number; // minutes at the stop before the meter unlocks
+  unlockMin: number; // minutes at the stop before the meter or radar unlocks (fractions allowed: the Builder sets it in seconds)
   radiusM: number; // target circle ("In the area")
   /** @deprecated legacy target; the stop's `gps` is the target now (read via E.stopGps). */
   lat?: number;

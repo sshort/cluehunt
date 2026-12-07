@@ -130,7 +130,7 @@
         "notes": [],
         "hotCold": {
           "enabled": false,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -164,7 +164,7 @@
         "notes": [],
         "hotCold": {
           "enabled": false,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -199,7 +199,7 @@
         "notes": [],
         "hotCold": {
           "enabled": false,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -233,7 +233,7 @@
         "notes": [],
         "hotCold": {
           "enabled": false,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -267,7 +267,7 @@
         "notes": [],
         "hotCold": {
           "enabled": false,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -302,7 +302,7 @@
         "notes": [],
         "hotCold": {
           "enabled": false,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -336,7 +336,7 @@
         "notes": [],
         "hotCold": {
           "enabled": false,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -369,7 +369,7 @@
         },
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -409,7 +409,7 @@
         },
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -442,7 +442,7 @@
         },
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -482,7 +482,7 @@
         },
         "hotCold": {
           "enabled": true,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       },
@@ -511,7 +511,7 @@
         "notes": [],
         "hotCold": {
           "enabled": false,
-          "unlockMin": 4,
+          "unlockMin": 0.5,
           "radiusM": 30
         }
       }

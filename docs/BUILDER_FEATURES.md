@@ -402,7 +402,7 @@ Messages and announcements can be sent as ready-made or typed by the Games Maste
 **Stop → Placement → Hot or cold**
 
 - Turn it on for outdoor stops.
-- Set **Unlocks after (min at this stop)** and **Target circle (m)**.
+- Set **Unlocks after (seconds at this checkpoint)** (30 by default; **Scoring → Hot or cold → Unlocks after** sets every checkpoint at once) and **Target circle (m)**.
 - Distance bands: **Cold**, **Warm**, **Hot**, **In the area** (the meter shows these; the radar shows the distance and direction).
 - Needs a real GPS reading. A site-plan estimate is not enough.
 - Setup later confirms the location on site.
