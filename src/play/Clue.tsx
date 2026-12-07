@@ -10,6 +10,13 @@ import { useGameLinks } from './GameRoutes';
 import { RejoinCode } from './Join';
 import { PlayShell } from './PlayShell';
 
+/** Keep clue text readable while making HTTPS research pages easy to open. */
+function ClueText({ text }: { text: string }) {
+  return <>{text.split(/(https:\/\/[^\s]+)/g).map((part, i) => part.startsWith('https://')
+    ? <a key={i} href={part} target="_blank" rel="noopener noreferrer">{part}</a>
+    : part)}</>;
+}
+
 /** The digits found so far, each in its own place in the combination (missing ones blank). */
 export function DigitsRow({ have, total }: { have: (number | undefined)[]; total: number }) {
   return (
@@ -121,7 +128,7 @@ function ClueBody() {
             {stop.hotCold.enabled && <span className="tag">Outdoors</span>}
           </div>
           <h1 className="display" style={{ fontSize: 24 }}>{st.found ? stop.name : isFinale ? 'The final clue' : `Clue ${st.index + 1}`}</h1>
-          <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: 'pre-line', fontStyle: 'italic' }}>{stop.clue}</p>
+          <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: 'pre-line', fontStyle: 'italic' }}><ClueText text={stop.clue} /></p>
 
           {stop.type === 'Mini-game' && !st.challengeDone && stop.challenge ? (
             <>
@@ -140,7 +147,7 @@ function ClueBody() {
               <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>
               <Link to={L.play('finale')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Open the cryptex</Link>
             </>
-          ) : st.found && stop.answer ? (
+          ) : (st.found || stop.type === 'Clue') && stop.answer ? (
             <>
               {stop.instruction && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
               <label className="lbl" style={{ color: 'var(--ink)' }}>{stop.answer.prompt}

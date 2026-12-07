@@ -48,7 +48,7 @@ export const FEATURE_GROUPS: { title: string; items: { key: Flag; label: string;
 
 /** Stop types a game can use, given its features. */
 export function stopTypes(f: Features): StopType[] {
-  const t: StopType[] = [];
+  const t: StopType[] = ['Clue'];
   if (CHALLENGE_KINDS.some((c) => f.challenges[c.kind])) t.push('Mini-game');
   if (f.qr) t.push('QR');
   if (f.nfc) t.push('NFC');

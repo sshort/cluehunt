@@ -36,9 +36,11 @@ describe.each(files)('hunts/%s', (file) => {
     const digits: number[] = [];
     for (const stop of hunt.stops) {
       let { ss, st } = state();
-      const found = E.submitCode(hunt, st, ss, stop.code, 'p1', null);
-      expect(['found', 'challenge', 'solved'], stop.name).toContain(found.kind);
-      push(found.events);
+      if (stop.type !== 'Clue') {
+        const found = E.submitCode(hunt, st, ss, stop.code, 'p1', null);
+        expect(['found', 'challenge', 'solved'], stop.name).toContain(found.kind);
+        push(found.events);
+      }
       if (stop.challenge) {
         ({ ss, st } = state());
         const c = E.submitChallenge(hunt, st, ss, solve(stop.challenge, stop.code), 'p1', null);

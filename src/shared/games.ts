@@ -95,7 +95,7 @@ export function blankHunt(title: string, features: Features = ALL_ON): Hunt {
 }
 
 const ITEM: Record<Stop['type'], string> = {
-  QR: 'QR card', NFC: 'NFC tag', 'QR + NFC': 'QR plaque + NFC tag', 'Live staff': 'Staff cheat sheet', 'Hidden cache': 'Cache container', Lockbox: 'Cryptex', Photo: 'Framed photo', Sight: 'Nothing to place: the landmark itself (check it’s visible)', 'Mini-game': 'Mini-game card or prop',
+  Clue: 'Nothing to place: the clue is on the phone', QR: 'QR card', NFC: 'NFC tag', 'QR + NFC': 'QR plaque + NFC tag', 'Live staff': 'Staff cheat sheet', 'Hidden cache': 'Cache container', Lockbox: 'Cryptex', Photo: 'Framed photo', Sight: 'Nothing to place: the landmark itself (check it’s visible)', 'Mini-game': 'Mini-game card or prop',
 };
 
 /** One setup item per stop, none placed yet. */

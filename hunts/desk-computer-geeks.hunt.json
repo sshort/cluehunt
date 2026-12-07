@@ -1,0 +1,242 @@
+{
+  "format": "cluehunt.hunt",
+  "version": 2,
+  "exportedAt": "2026-12-07T00:00:00.000Z",
+  "hunt": {
+    "title": "The Computer Geek Web Quest",
+    "couple": "",
+    "date": "",
+    "venue": "Online · play at your desk",
+    "starterKey": "DESK",
+    "windowStart": "00:00",
+    "windowEnd": "23:59",
+    "hideTopAfter": "23:59",
+    "prize": "You found every online treasure. Well played!",
+    "scoring": {
+      "solvePts": 50,
+      "hintCosts": [
+        0,
+        10,
+        25
+      ],
+      "wrongPenalty": 5,
+      "flagAfterMin": 12,
+      "pingShowSec": 20,
+      "pingCooldownSec": 60
+    },
+    "features": {
+      "qr": false,
+      "nfc": false,
+      "staff": false,
+      "cache": false,
+      "photo": false,
+      "sight": true,
+      "challenges": {},
+      "answers": true,
+      "hints": true,
+      "hotCold": false,
+      "leaderboard": true,
+      "teams": true,
+      "phases": false,
+      "starterKey": false,
+      "cryptex": false,
+      "ar": false
+    },
+    "stops": [
+      {
+        "id": "bombe",
+        "name": "The Bombe at Bletchley Park",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Sight",
+        "clue": "At Bletchley Park, Turing and Welchman’s electromechanical Bombe helped break Enigma. Find the National Museum of Computing’s close-up of the machine and show it on a second screen.\n\nOpen: https://www.tnmoc.org/bombe\n\nShow the page image on a second screen, then point your webcam at it. If that is not possible, use backup code DESK-01 on the Scan screen.",
+        "code": "DESK-01",
+        "answer": {
+          "value": "enigma",
+          "match": "list",
+          "prompt": "Which cipher machine’s messages did the Bombe help break?"
+        },
+        "hints": [
+          "Read the first paragraph below the exhibit heading.",
+          "It was a German rotor cipher machine.",
+          "The museum calls it Enigma."
+        ],
+        "findMe": "https://www.tnmoc.org/bombe",
+        "backupSpot": "https://www.tnmoc.org/bombe",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 15,
+          "y": 45
+        },
+        "notes": [
+          "The National Museum of Computing, Bletchley Park exhibit: https://www.tnmoc.org/bombe"
+        ],
+        "sight": {
+          "refs": [
+            {
+              "emb": "//4CBgD+/QD+AAAAAv7+/w3+/v7+AQAAB//+BwD9Af8D/v3+AgIG/gAB/v7+/gAA/v4DAQP+/gAAAAT//gEA//8C/gD+/wAAA/4CAAEA/gL+/QEABwAE/gH+Bf4DAP4B/v7/AAAC/gX+Af7////+Bf//AAAGAwkB//4ABgP+/gL+//4A/v7+AA8AAP7+/gIE/QQD///9AAAAAP7//v/+//4AAP7//gP9Af4E/gP+/gEABQAABAAG/gwAAQf+Av0AAAICAf4E/v0AAP7+AP4GAQn+DP4BAAAE/v4A/wD//f8EAP7+/v4A/v4AAP8ACf7/Cv////0AAAD/BAD/AP7/AAAACgb+/f7/Bf7+CAf+/v//Af/+AQYAAP/+//7//gEAAQD/BQH//v0BAgIACf7//v7/AQIA/gD+BwD/////BgELHP4A/v8DAP8NAP/+/wAB/gb+/v7+/wAA/v7+/gYAAAYA/gECBgD+/gACBAQBCwH+Av4EAP8O/hX//v4C/QIDAAIA/gD/BP3+/v7///4DAf8R/gv//v/+Af8A/wD+B/3+BQD+AAH/Af4ABgIDAP7/AgAACP//AgMMAP8C/gAJ//4FAP4ACP7///4ABP/+/QP+A/4A/v4ECAUE/v4D/v4A/v4AAv8B//8EAf/+//4JBgD+Av4C/v7+/v7+/gACBf8M/wMDAAD+/gD+///9AAAQBQABBP79/v7//f///wkBAgAFBhH/BgD+AP79//4BBf7//gAAAf8AAAAA/gAB/v7+BwL+Df79AQD+AP4A/v/+BQD+/gsG/wQA//4CC/4AAgb+B/7/CQT+ARH+AP7+AAr+DAX+AP4EAP4B/gH+/gP//gQEAwD/Cv4BAAAIAwH+AAP+/wD+/wAAAv4EAwj//v39/wAB/gAH/v8CBv/+/wX+AQT+AAD+BAAAAQD+/gD+C/8ABv7+/v7/CgD/AAAA/gD+BwAA/gD+/v4C/v8AAP8C/RcAAAAAAP/+//4JAP3+/goBAP8C/wAKBgUAAAH/BgL+AP4D/wX+/hMD/f4E/v/+BAL//gABA/79FP//AwgD/wAD/v8B///+/wAEAP7+/v8D/wH9AgEDBQABCgD9/v8F/gIDAAD+DQL/Bf4DAwb+///+Af7+BwAG/f7+BQL+/wAC/gH+FAD+BQYA//0ACwcI//7+AP0GCP4F/f8DBAP+AQMC/gX+AP/+/v4A/gD+AP///v4A/gAD/v3+AAb/B/7/AP8EAAD+/gX/AQABAf///v4DBf7+AP8K/gD+Av4CAA0G/gQC//7+CP4FCQD+AQD+EQAA/hT+/gj+A/7//v4A/v4P/v/9Af4FAP8UBAD+/v8E/wgB/f4B/gD+AAIA/v4HAQ==",
+              "zoom": [
+                "/gAABAD//gH+/v4A//4A/gwA/v7+////CP/+Cf7+AgACAP/+/gT//v7+/v7+/gD+Af4H//7+/v4A/v//AQEA/v/+/v7//gAAB/4B///+/gL+/gb+Bf4B/wH+DP4IAP4E/v7+AAAG/gcAAf/+/wH+AP7+AAAFAQgGAf7/Awr+AAj+/gD+/v//AQ8AAP7+/wAA/wX//gH//v8AAP4D/v/+Cf4AAP8A/wX+AgEE/v7+/gL+//8AAgAE/gYDAwgA/v4AAAEAAAMC//7+//7/Af4E/g3+Af4AAP4H/v4C/v7+/v4GAP/+//7+/gAA/v8HDv4IBgcDAAH+/gAAAgAAAP7/AP7+BgP+//7+D//+Agn+AQD/Bf4A/wYAAP4BAAD+///+DgADBgP+/v7/A/8ABP4BAP4B/wYA/gADCAX+Af7+AP4JEwH//gIF//8IAP7//wABAQL+/v7+/gEA//7+/gH+/gcB//8FBQD+AP7+AgD/AgT+AP4F/v8H/hQA/v4D/v8C/gT+/v8BBf/+/v4A/v4BAgAM/w4D/wD+/gAA/v4AA/7+CAP+AAT/AwACA/4OAAH/AP//DQD+CgcLAP7+/wAF/gEC/v8ABP7+//4AAP/+/gL+Af4A/v7/C/8E/v4B/wAB/v4E/v4H/gEGAf4AAP8BBgD+Af4CAP7+//7+/v7//v4JAAIAAP/+AQAB/gP+AAAGDQABDP4A/v4A/////wUFAP8CCwwB//4AAAb+/v7/Av7/AP/+A/7+/v4A/wD+/v7/Agf+Af7+/wAA/gAAAP7/BP/+/xUA/wj+/v4AAP4A/wX+//7+EgD+AwH+/v7//wf+BwP+/wAAAP8A/gT+/gH//gL/AwAEEP7+AP4D/wv/AAv/AgD+/v//Bf4L/gX//v4ACAb+/gL//wADAwj//gz+/v8DAAD+BP8ABAAA/wAABP7/Bf7+/v4JEQD+/gIA/v/+Cf8A/v4FAAAA/gAAAP8A/hX+AAAAAAH//wAKAP7+/gUC/v8DBgIF//4JAAMAAP4BAAH/AQUA/g7+/gIC/wAAAgcA/v8IAf7/EP7+AAsA/gEE/v7//gf+AP8J/v7+/v/+/gP+Av4B/v4CDf7+/v4CAQYC//4FCAf+C/7/AgL/BAj+BQD+AgAB/v7/CwgC/v////7/Dv/+AgUA/v7+AAQE/v7+AP4FBgADAP4AB/7+AwIH/gP+Dv/+AP8A/v7+/v7+/v4A/gAH/v7+/goBAQD+//8E/wD//gP+//4M////AAEA/wD+AAQI/gD/AP4A/goK/wL////+Cf8CDQD/Bf7+C/4K/hT+AQT+//4A/v8A//8C/wD+/v8F/gAR/wD+AAIH/gf//v4F/gD+AP4A/gABBQ==",
+                "/v//CQD+/gH//f3+////ABAGB/7+AgAEAf4C/gH+AAEH/f/+//0A/f79/v79/f39/v0DAv3+/gL9/QD//QX+/v0B//7///4AAgIA/wAAAQT9/v/+CP7//v7+AP4HAP0B/v3/AAAE/wP//gEA/QcAAv7+/gD+/wr9AP/+/QQA/gb//v3+AAP/BA0A/f0C/v8HAAT//QH/Af0AAP///v4CAQD+/f0KAgr9BP4C/wL+Av4C/v0A/QAF/Q4BB//9A/39AP8ABP4F/v///v0F/v4G/wj9AP7//wX+//4K/QgA/f0B/gEA/QD+Av3/AP0FBP8HCgkB/QH9AAD+A/8AAAAAAP8ACAL9/QD/CP/+/wD/CQb9Cv3//wb/AP7/B/0B///+CQACAQAB/f39/wkABP////7+/gX+/f4IDP7+/f3+/f0DA/8ACP3/AP4C/f4D/f7/BP8A/f///f4A/v0AAAT+/QIB//0ABgABBf/9A/3+AgP9Af0C/gIIAf4AAf4C/gb/Af0A/v8BAv7///4AAP4CA/8JCQP/AP8A/v3+/v4A/v0A/v3+/gD+/QH+/f0H/f7+//39/v/+DAoF/f0A/v3//gAA/wAABP39//39AP79/QEAAv7+AgIBAP0E/v4A/f4F/v7//v4A/v8HAP0FAf0C/wD9/v8I/f79/v3//gD9/v0J/g4F/v39AQ///f8A/v39Ef3+C/0ABf8EAP///QIFBQEMAwAD/gEB/gP9AAL9//3/AAD+/QH9//7+/gACAP7+AwcAAP7+/v8A/f39/QH+//8EAhj+/gj9/f0BAf7+Af8A/v4KDAIABAAAAP39AP8ACAH+/v4A/QT+/Q79/QIA/gH9Fv0CCf79AP3//v7/AAn9/wD+/v7+BAEF/QAC/f39AQn+AQj9//8ACAEA/QH/AP8AAAACAf4AAf0A/gAA//7/Bf3+/v0HFv4B/v0A/gb+AAoAAgAE/v0L/v4A/QAA/gUAAP39/QEA/f4AAP8A/gL+/v/+AQkAAAAJAP0GAAT9AAMAAQEC/Q8L/v8F/wIHBBUA/wAH/f4DCf79/gcH/gP+/v/+AAD9//8E//4B/v/+/gX+BgX///4AA/7+AAAHAv8B/QEFAQL9F/4BBQH9BgP9Df79AgAI/f8AAAID/wH9AP7/BgD9/Qn+///9Bgj+/f/+AP4GBAAD/wb+Bf4DEf8B/f79AQABBf39/f39//3+/QwAAP0C/f7+/gYDAQL+/v8PCQX9/Q79BgEP/f4C/gP9/QD+AAUHAv0C/v4A/wAF/gYB//0CBv0ABwD//f8A//4J/QkC/gkBAP4E/v4AAv7+/f4AAf4J/wkH/f3+A/4D/RD//v/+/v/9/v4A/QT/Ag=="
+              ],
+              "photo": "https://images.squarespace-cdn.com/content/v1/5bf28ad6b98a7888bf3cdce5/1556009852490-DHR1LIRH681SOAHF3WER/PR%2BPhoto%2B%252815%2529.jpg"
+            }
+          ],
+          "showGhost": false,
+          "threshold": 0.45,
+          "radiusM": 25
+        }
+      },
+      {
+        "id": "babbage",
+        "name": "An Engine Before Electronics",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "Find the Computer History Museum’s page about Difference Engine No. 2. It was built long after its designer died.\n\nOpen: https://www.computerhistory.org/babbage/charles-babbage-and-the-analytical-engine/",
+        "code": "DESK-02",
+        "answer": {
+          "value": "8000",
+          "match": "number",
+          "prompt": "How many parts does the completed engine have?"
+        },
+        "hints": [
+          "The figure appears in the opening paragraph.",
+          "It has thousands of parts.",
+          "The museum says 8,000 parts."
+        ],
+        "findMe": "https://www.computerhistory.org/babbage/charles-babbage-and-the-analytical-engine/",
+        "backupSpot": "https://www.computerhistory.org/babbage/charles-babbage-and-the-analytical-engine/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 32,
+          "y": 45
+        },
+        "notes": []
+      },
+      {
+        "id": "first-web",
+        "name": "The Web’s First Home",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "CERN recalls the earliest website, hosted on Tim Berners-Lee’s own computer. Find the computer brand in the story.\n\nOpen: https://home.cern/science/computing/the-birth-of-the-web/",
+        "code": "DESK-03",
+        "answer": {
+          "value": "next",
+          "match": "list",
+          "prompt": "What brand of computer hosted the first website?"
+        },
+        "hints": [
+          "Look below the screenshot of the recreated page.",
+          "The brand has unusual capitalisation.",
+          "CERN says NeXT."
+        ],
+        "findMe": "https://home.cern/science/computing/the-birth-of-the-web/",
+        "backupSpot": "https://home.cern/science/computing/the-birth-of-the-web/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 49,
+          "y": 45
+        },
+        "notes": []
+      },
+      {
+        "id": "ramac",
+        "name": "A Giant Little Drive",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Sight",
+        "clue": "Find the picture captioned “Model 350 RAMAC actuator and disk stack” on the Computer History Museum page. Show the stacked disks to the Sight camera.\n\nOpen: https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/\n\nShow the page image on a second screen, then point your webcam at it. If that is not possible, use backup code DESK-04 on the Scan screen.",
+        "code": "DESK-04",
+        "answer": {
+          "value": "50",
+          "match": "number",
+          "prompt": "How many large disks were stacked in the Model 350?"
+        },
+        "hints": [
+          "The answer is in the page heading.",
+          "It held only a few megabytes despite its size.",
+          "The museum says 50 disks."
+        ],
+        "findMe": "https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/",
+        "backupSpot": "https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 66,
+          "y": 45
+        },
+        "notes": [
+          "Computer History Museum image and specifications: https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/"
+        ],
+        "sight": {
+          "refs": [
+            {
+              "emb": "AP7+BwgA/v/+/QAD/gD/AAD//v8JB/4A//8D/v79AgAADgD+/v7+BQD+AP8ABwIA/gP+AP4G//79/gP9/v4B/f7+AP4E/v//AgUB/v7+/wABBP7/BgADAgD+/v39AAAA/RcA/QAL/f0A/v7//gD+CAP+//4O/gAA/wAABgMH/f3+//0ACf4IAwb+/wD+///+AAn+AP7//f3//gsD/gEFAP8GAP/+A/39Av3//gH+BAIABP4ABf0C/f4A/v0A/f79/Qb/Bv79/wP/AgAAA/7+AP7+/v4A/QABAP3/AAAAAQAGAP0A/gD//v0GAQIA/QD/BP3+/v7//f8AAQL//QUABP3+AgT+/QD+AP7+AP7+///+/f7+/gX+/QAABQIAA/7/AgD9AAEC/f0DCf79/f4A/v8B/f8AAP39//8B/f4B/wUI/gD+AAIAAv7+Af0E/gX+/f4AAgAMDP0ABf/+Af8GA/7//v7+/v4CAQcI/wT/Af4AAP3/AP8Q//4FAAz9AAkA/QD+////AP0B/v8D/v/+Cf3+//0E/gD/AQIAAP/9/goDAP7+AP39C/7//wX//f0A/v/9////Bv3+/hEEBQL+//7+/f4AC//+AQAE/gEC/v4D/v/+/f4GAAD+AAP9A/7//f///gQO/wAADgH9AAAA/xAA/RoABAAABAH+/QIAAf0IC/8B/f79AQH+/QQA//0AAv0A//4A/v4C/gD9HP/+Bf7//gABAAj9Bf4A/f4B/f3+AP0J/v/9/RD//v79AP8C/gD9/v79/f7//QL+/v3+/v7//gAOBv79AP/+/v0A/f7+CQz+/Q/9/v///v3/AP4A/gAE/f0BC//+/f4I//3+/gT9AP0D/v/+/QD//v79/gAP//4AAP4AAAQB/gD+//4A/gcE/f7+AAP+//8A/v79/f7+Bv4AAP8A//4E/f0NAP7+AAAAAP8A/f8AB/4ACP4IAQD+Bf4AAf8E//0G/wP/Cf///gAEAf8AAf7+AQT9CP8B/f0A/QP+CP8FAAACAwf+/v4BDP3+AP/9AAAA/gD+/f7+/v3+/v8A/gABF/8F/f7+AP8AAAD9/QMPBf4C/f/+AP4B/QAA/QAEAv4H/hP//v39/v3+AP0AAgD/CP4A/v4ADQP+BAAAAP79AP8G//0A/wMA/v8HCAD//v7//v79//0C/ggA//4JAv7+/wP+/QT+AP4EAf4CBAn+E/3+AAQB//7+/gD+/gcAAQT9/f3+/f7+AP4A/v4B/gL9//7//gAABP4AAP79/v4A/QP/AAEA/wMAAf/+/v7+A/4HAP4AAAD9AAwCAAD+GwEE/v0A/v4ABP8CCv8LAv7+Av8OBP4B/QD+/gEBAAD+/f4B/v3+Aw==",
+              "zoom": [
+                "AP4CAAr//f0A/QAA/QD9/QEA/v8HAgD//wAD//7+Af/9Cf//Af7+AwACAP4AA////QL+AP4K/f3//Qr9/v7+/f39AAUH/gD+AQD////+/QAFAP3+DP8EAQABA/79AAD9ABj+/QAN//0A/v79/gP9Cf/9/QAG/gD9/QAACAAK/f79Af0AAf7+CQT+/gT9/QD/Awn//gH+//0A/wYF//8BAP4C/f3+Af7+A/39/QD9AgIABAAAB/0C/f8A/wEA/f3+/QUCAf3+/Qb+/wUAAwH/AAb9/v0CAAD+AP0C/gQAAP4DAP4AAwD///0D/wD9/gD/Ev3+/v7///4D/gH//gcABv39AAT9A//+AP7+AP4B/gD9/f39AAT9AAAAAQIAAv8AAgD//gX+/v4ID/7//v8A/f7+/f7+//7+AAD9/f0AAgMBAP79AAMABQD9Af8B/gH9/v4ACf8LD/7/B/39//0O/wP9/f39//7+/QUE/wT/Bv4BAP0DAP8P/f0DABD9ABb9/gP9AP3+/v3+/v4AAAD9BP3+AP0DAP/+/wkA//7+/QoCAP/////9BgIAAQP/AP0A/v/9/v7/B/3//gf/BQP//f/9/v//Dv79AAAE/v8B//4G/////f4KAP39/QT9Bv0A/QH+AAAS/f//CwD9/wD9ARUA/xf//v8AAgAB/f0A//4CCP4A/v39/wL+/wsF//0GBv0A/gD9AQAJ/gX9DQH+/wD//QAH/QH+A/4A/f3//f39AP4P/f7+/REC/gH///3//QL//f39/f/+/f/+AP39/v7+/QAEBQD9Bv/+/f0A/f79BgoB/Rb9//3+/f0AAP4D/f4A//0IA/0D/QAI/f/9/v7+Av4D/v7//v0A/f79/v0DAP79AP4AAwUI/gAA/v4A/QEH/v7+AAv9//4A/f79/v39AP79AAAAAP4DAP4G/v79AP/9AAAB//0AAP3/C/0ABP/9Cf3//QIL/v4ECgD+B/7+/QD+/v4AAP0A/QT9DAD//f8A/v8ABP0CAAT+BP8AAf0AA/79/gP+AAAA/gH9/f7//v4B/v0C/wAAB/8F/f39AP4AAP79/f4OA/8D/f/9AP8A/QAE/v4A//0BCRD+A/79/gD///8AAwAEA/4AAP4ABgcABv0AAP39/f4AAAD//wID/gIPAwD9/QD9AAP9//4E/f8AA/4FA/7+/gYA/QL9AP4G/QMFAgT9FP3+AP//Af3//v3+/gT//wT9/v0C/f7/AAAAAP0C/gP+Av7+/QAACwD9AP4B/QD+/gj9AAMA/wL+Af0C/QD9BwAPAAD+//7+AAgEAP39EQsG/v8A/f0AAv8CBP4KBf3+//0UAgQA/wD9/gP//v/+/f8A/v4AAg==",
+                "AP8E/Qr+/QEA/QAE/QD+/QEDAP0EAf3+AP8D/wAAAP/9DP4AAgH+/wD/AAMABAMA/gkA/f8SAP8E/gX+//3+/f7+AP4BBgH9Bv7+B/7+/QACAP39CQEKBAD/AP7+AP39/Rv+/QAK/f4A/v39/v/9BwD+/f0F/v3+/gAABv0I/QAAAP3/AP0C/v////39Af79/gMD/QT9AP8A/gEH/wT/AP3//f39/gD+A/39/v0B/wX+CP0AA/0A/QAAAwAA/f3+/QUDBP3+BgX//QMAAwD/AP8A/f0A/v4AAP3//QIAA/0BAP4A/gD9/v0B//8AAP7/BP79/gf+/f4E/f79AAMAC/3+Av/+Av///v/9/f8B/QD+/f79/gf9/v3/CQIA/v/9AP79/QEA/v0IFf39/f0A/v3//v/+/QD+A/79/v/+BgABAAL9AP8A/f79Av0B/Qf9/QAAAv4PD////v/+/v0GAv79/QD9/f0CAAH+/QcAAQX/AP0C//8P/f4DAAf9/hD+/Q7//v3+/v3+//7+AAH///3+Bf4AAQADBwr9AP7+/QcGAP79AP8AAQUA/f///f0A/QD//f39Bv/9/wj+BgkB/QD9/QD9DgD+/gAH/v0D/QAI/f4G/f0DAP3//Qb9B/39/v7+A/0J/v8AAQL9/QD9AxYA/Q7+AP3//gED/f4AAgIEAAH//f39/QP+/gcGAf0DC/4A//7//wAD/g/9E/39Av8A/QAA/f8ACP4A/f3//f3+AP0M/v8C/QoC/QX9/f0B/QEA/f//AgD9/v3+AP/9AP/+/QACAAL/AgD9/QT9//39AwwA/gz9/QD9/v3/AP8B/f/+/f4FBP0A/QAC/f7//QD9AP0A/f3//wAA/v3+AP4HAv0A/v3+AQEN/gAE/f4A/QEE/v79AAX//wEA/QP9AP7/BP39/wD9//0P/f0M/f3+AP7+AP4G/f0GBP0AAv4A/gD9B/8A/QEJ/f8DBQD9Cf///f8A//3+//39/Qf9Af0A/f7//f8B/v0KAAr/AP39CP0A//39AAEHAP8AAAD9/f39/v0B/f4BAP4BDP8C/f/9AAEA/QD9/QIGB/0B/f8AAAD+/QACAP3/C/0AAgUDAAH9Af0B//3/CgABAf8A//0AAAv+Bf4A///9/v3+AQX9AAsC/QQOAAD9AAH9/v7+AP0O/v/+Bv8LAP3+/wEA/QMA//4C/QAF/wEIEf79AP39Af7+/f0B/gL+/f/9AP3//v79/wb9/f0IAAX9Af39/gAACAD+/f8B/f/+/QL+/QT9BwT9B/0C////BgANAQD9/f39AAYAAP39GAIM/v8A/v4A//0GBAYHBf39BP0LAQkB/v4AAAL///4A//4A/f0G/w=="
+              ],
+              "photo": "https://images.computerhistory.org/storageengine/1956_RAMAC_P1.jpg?w=1000"
+            }
+          ],
+          "showGhost": false,
+          "threshold": 0.45,
+          "radiusM": 25
+        }
+      },
+      {
+        "id": "email-at",
+        "name": "The Symbol That Routed Mail",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "Ray Tomlinson chose a keyboard symbol for the user@host convention. Find it in the Computer History Museum’s 1970s timeline.\n\nOpen: https://www.computerhistory.org/internethistory/1970s/",
+        "code": "DESK-05",
+        "answer": {
+          "value": "at sign|at symbol",
+          "match": "list",
+          "prompt": "What is the name of the symbol Tomlinson chose?"
+        },
+        "hints": [
+          "Look in the 1971 entry.",
+          "It separates a user name from a host name.",
+          "The symbol is @."
+        ],
+        "findMe": "https://www.computerhistory.org/internethistory/1970s/",
+        "backupSpot": "https://www.computerhistory.org/internethistory/1970s/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 83,
+          "y": 45
+        },
+        "notes": []
+      }
+    ]
+  }
+}

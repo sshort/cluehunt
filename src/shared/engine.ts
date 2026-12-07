@@ -574,7 +574,7 @@ export function submitAnswer(hunt: Hunt, st: TeamState, session: SessionState, i
   if (blocked) return { kind: 'blocked', reason: blocked, events: [] };
   const stop = st.stop!;
   if (!stop.answer) return { kind: 'not-found', events: [] };
-  if (!st.found) return { kind: 'not-found', events: [] };
+  if (!st.found && stop.type !== 'Clue') return { kind: 'not-found', events: [] };
   if (!st.challengeDone) return { kind: 'not-found', reason: `Solve the ${C.challengeName(stop.challenge!.kind).toLowerCase()} first.`, events: [] };
   const base = { teamId: st.team.id, playerId, stopId: stop.id };
   if (checkAnswer(stop.answer, input, hunt.seal?.salt)) return { kind: 'solved', events: [{ ...base, kind: 'solved', data: { input } }] };
