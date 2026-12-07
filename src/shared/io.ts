@@ -134,7 +134,7 @@ export type ImportResult =
   | ({ ok: true; warnings: string[] } & HuntPackage)
   | { ok: false; error: string };
 
-const TYPES: StopType[] = ['QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox', 'Photo', 'Mini-game', 'Sight'];
+const TYPES: StopType[] = ['Clue', 'QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Lockbox', 'Photo', 'Mini-game', 'Sight'];
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
 const num = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, any>) : {});
@@ -384,7 +384,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     if (hints.length < 3) warn(`${where}: fewer than 3 hints`);
     if (s.phaseId && !phaseIds.has(s.phaseId)) warn(`${where}: phase “${String(s.phaseId)}” isn’t in the file, so the checkpoint is always active`);
   }
-  if (stops[stops.length - 1].type !== 'Lockbox') warn('The last checkpoint isn’t a Lockbox, so the finale works as an ordinary checkpoint');
+  if (h.features?.cryptex !== false && stops[stops.length - 1].type !== 'Lockbox') warn('The last checkpoint isn’t a Lockbox, so the finale works as an ordinary checkpoint');
 
   const sc = obj(h.scoring);
   const costs = Array.isArray(sc.hintCosts) ? sc.hintCosts : [];

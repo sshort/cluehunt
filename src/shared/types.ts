@@ -3,7 +3,7 @@
 
 import type { PhotoSig, Strictness } from './photomatch';
 
-export type StopType = 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidden cache' | 'Lockbox' | 'Photo' | 'Mini-game' | 'Sight';
+export type StopType = 'Clue' | 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidden cache' | 'Lockbox' | 'Photo' | 'Mini-game' | 'Sight';
 
 /** One reference view of a Sight checkpoint's subject. */
 export interface SightRef {

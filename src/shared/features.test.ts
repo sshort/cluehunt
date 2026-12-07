@@ -32,8 +32,8 @@ describe('features', () => {
   });
 
   it('offers only the stop types whose triggers are on', () => {
-    expect(stopTypes(ALL_ON)).toEqual(['Mini-game', 'QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Photo', 'Sight', 'Lockbox']);
-    expect(stopTypes(off({ nfc: false, staff: false, photo: false, sight: false, cryptex: false }))).toEqual(['Mini-game', 'QR', 'Hidden cache']);
+    expect(stopTypes(ALL_ON)).toEqual(['Clue', 'Mini-game', 'QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Photo', 'Sight', 'Lockbox']);
+    expect(stopTypes(off({ nfc: false, staff: false, photo: false, sight: false, cryptex: false }))).toEqual(['Clue', 'Mini-game', 'QR', 'Hidden cache']);
     expect(findItText(off({ nfc: false }))).toBe('Found it? Scan the code');
     expect(findItText(off({ qr: false, nfc: false }))).toBe('Found it? Enter the code');
     expect(findItText(ALL_ON, { type: 'Mini-game' } as never)).toBe('Play the mini-game');

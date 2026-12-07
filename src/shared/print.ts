@@ -55,7 +55,7 @@ const codeSpan = (c: string) => `<span class="${c.length <= 14 ? 'key' : 'muted'
 /** Whether a checkpoint has something to print a tag for (a QR or a code to find). The finale opens from its clue. */
 export function hasTag(s: Stop, hunt?: Hunt): boolean {
   if (hunt && hunt.stops.indexOf(s) === finaleIndex(hunt)) return false;
-  return !['Mini-game', 'Sight', 'Live staff'].includes(s.type);
+  return !['Clue', 'Mini-game', 'Sight', 'Live staff'].includes(s.type);
 }
 
 /** The teams that print a card: the organiser's teams, not sample bots, test teams or players' own solo teams. */
