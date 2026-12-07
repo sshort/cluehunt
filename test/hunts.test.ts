@@ -16,12 +16,12 @@ describe.each(['desk-general-knowledge', 'desk-computer-geeks'])('%s desk hunt',
   const raw = JSON.parse(readFileSync(`hunts/${name}.hunt.json`, 'utf8'));
   const hunt = raw.hunt;
 
-  it('has eight online checkpoints with discoverable clues and optional source links', () => {
-    expect(hunt.stops).toHaveLength(8);
+  it('has ten online checkpoints with discoverable clues and optional source links', () => {
+    expect(hunt.stops).toHaveLength(10);
     expect(hunt.features.qr).toBe(false);
     expect(hunt.features.hotCold).toBe(false);
     expect(hunt.stops.map((s: { code: string }) => s.code)).toEqual(
-      Array.from({ length: 8 }, (_, i) => `DESK-${String(i + 1).padStart(2, '0')}`),
+      Array.from({ length: 10 }, (_, i) => `DESK-${String(i + 1).padStart(2, '0')}`),
     );
     for (const stop of hunt.stops) {
       expect(['Clue', 'Sight']).toContain(stop.type);
