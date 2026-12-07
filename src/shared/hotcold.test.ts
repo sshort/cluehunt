@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bearingDeg, compassPoint, fmtDistance, haversineM, radarScale, relativeWords } from './hotcold';
+import { bearingDeg, bearingSpreadDeg, compassPoint, fmtDistance, GpsFilter, haversineM, radarScale, relativeWords } from './hotcold';
 
 const here = { lat: 51.2804, lng: -0.9095 }; // a village green
 
@@ -41,5 +41,39 @@ describe('radar maths', () => {
     expect(radarScale(130)).toBe(200);
     expect(radarScale(800)).toBe(1000);
     expect(radarScale(900)).toBe(2000);
+  });
+});
+
+describe('live radar tracking', () => {
+  it('the filter settles jumpy readings near the true spot', () => {
+    const f = new GpsFilter();
+    let est = f.update({ ...here, acc: 10 }, 0);
+    // ±10 m of noise round a standing player, one reading a second
+    const noise = [[8, -6], [-9, 4], [5, 9], [-7, -8], [10, 2], [-4, -10], [6, 7], [-8, 5], [3, -9], [-6, 6]];
+    noise.forEach(([n, e], i) => { est = f.update({ lat: here.lat + n / 111_000, lng: here.lng + e / 69_500, acc: 10 }, (i + 1) * 1000); });
+    expect(haversineM(est, here)).toBeLessThan(4); // much closer than any one reading
+    expect(est.acc).toBeLessThan(10);
+  });
+
+  it('follows a player who walks away, without lagging far behind', () => {
+    const f = new GpsFilter();
+    let est = f.update({ ...here, acc: 5 }, 0);
+    for (let s = 1; s <= 30; s++) est = f.update({ lat: here.lat + (1.4 * s) / 111_000, lng: here.lng, acc: 5 }, s * 1000); // north at 1.4 m/s
+    const walked = { lat: here.lat + 42 / 111_000, lng: here.lng };
+    expect(haversineM(est, walked)).toBeLessThan(5);
+  });
+
+  it('trusts a sharp reading more than a fuzzy one', () => {
+    const f = new GpsFilter();
+    f.update({ ...here, acc: 50 }, 0);
+    const est = f.update({ lat: here.lat + 30 / 111_000, lng: here.lng, acc: 4 }, 1000);
+    expect(haversineM(est, { lat: here.lat + 30 / 111_000, lng: here.lng })).toBeLessThan(3);
+  });
+
+  it('widens the arrow close in, and gives up on direction inside the error', () => {
+    expect(bearingSpreadDeg(200, 5, 5)).toBeLessThan(3);
+    expect(bearingSpreadDeg(30, 8, 8)).toBeGreaterThan(20);
+    expect(bearingSpreadDeg(30, 8, 8)).toBeLessThan(25);
+    expect(bearingSpreadDeg(8, 8, 8)).toBe(180);
   });
 });

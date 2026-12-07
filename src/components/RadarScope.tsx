@@ -6,7 +6,8 @@ import { bandFor, compassPoint, fmtDistance, radarScale } from '../shared/hotcol
 export interface Reading { dist: number; bearing: number | null; acc: number | null; t: number }
 
 /** The scope: you at the centre, rings to scale, the checkpoint as a blip and an arrow to it. */
-export function RadarScope({ reading, heading, measuring, radiusM }: { reading: Reading | null; heading: number | null; measuring: boolean; radiusM: number }) {
+/** `spreadDeg`: how far either side of the arrow the checkpoint may really be (180: any direction). */
+export function RadarScope({ reading, heading, measuring, radiusM, spreadDeg = 0 }: { reading: Reading | null; heading: number | null; measuring: boolean; radiusM: number; spreadDeg?: number }) {
   const R = 130;
   const scale = radarScale(reading?.dist ?? 100);
   const up = heading ?? 0; // heading-up with a compass, else north-up
@@ -41,6 +42,7 @@ export function RadarScope({ reading, heading, measuring, radiusM }: { reading: 
           </g>
         )}
         {reading && accR > 2 && rot !== null && <circle cx={bx} cy={by} r={accR} fill={blip} fillOpacity=".12" stroke={blip} strokeOpacity=".35" strokeDasharray="3 3" />}
+        {reading && rot !== null && spreadDeg >= 2 && <path d={wedge(150, 150, R, rot, spreadDeg)} fill={blip} fillOpacity=".16" stroke={blip} strokeOpacity=".4" strokeWidth="1" />}
         {reading && rot !== null && (
           <>
             <line x1="150" y1="150" x2={bx} y2={by} stroke={blip} strokeWidth="2.5" strokeLinecap="round" strokeDasharray="2 6" />
@@ -55,3 +57,9 @@ export function RadarScope({ reading, heading, measuring, radiusM }: { reading: 
   );
 }
 
+/** A pie slice from the centre, `half` degrees either side of `dir` (clockwise from up); a full disc from 180. */
+function wedge(cx: number, cy: number, r: number, dir: number, half: number): string {
+  if (half >= 179) return `M${cx - r} ${cy} A${r} ${r} 0 1 0 ${cx + r} ${cy} A${r} ${r} 0 1 0 ${cx - r} ${cy} Z`;
+  const pt = (deg: number) => { const a = (deg * Math.PI) / 180; return `${(cx + r * Math.sin(a)).toFixed(1)} ${(cy - r * Math.cos(a)).toFixed(1)}`; };
+  return `M${cx} ${cy} L${pt(dir - half)} A${r} ${r} 0 ${half > 90 ? 1 : 0} 1 ${pt(dir + half)} Z`;
+}

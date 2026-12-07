@@ -118,6 +118,50 @@ export function smooth(fixes: Fix[]): Fix | null {
   return { lat: lat / wSum, lng: lng / wSum, acc: acc / fixes.length / Math.sqrt(fixes.length) };
 }
 
+/**
+ * A light Kalman filter for a walking player's GPS, as navigation apps use: each new
+ * reading pulls the estimate towards it by how trustworthy it is (its accuracy) against
+ * how far the player could have walked since (`walkMps`). Readings settle a jumpy
+ * position without lagging far behind someone on the move.
+ */
+export class GpsFilter {
+  private est: Fix | null = null;
+  private varM2 = 0;
+  private t = 0;
+  constructor(private walkMps = 1.5) {}
+
+  update(f: Fix, t: number): Fix {
+    const r2 = Math.max(1, f.acc) ** 2;
+    if (!this.est) {
+      this.est = { ...f };
+      this.varM2 = r2;
+    } else {
+      const dt = Math.max(0, (t - this.t) / 1000);
+      this.varM2 += (this.walkMps * dt) ** 2 + 0.5 * dt; // could have walked this far
+      const k = this.varM2 / (this.varM2 + r2);
+      this.est = { lat: this.est.lat + k * (f.lat - this.est.lat), lng: this.est.lng + k * (f.lng - this.est.lng), acc: 0 };
+      this.varM2 *= 1 - k;
+    }
+    this.t = t;
+    this.est.acc = Math.sqrt(this.varM2);
+    return { ...this.est };
+  }
+
+  reset() {
+    this.est = null;
+  }
+}
+
+/**
+ * How far the arrow may be off, in degrees either side: the player's and the
+ * checkpoint's GPS error together, seen from this distance. 180 means "any direction".
+ */
+export function bearingSpreadDeg(distM: number, playerAccM: number, targetAccM: number): number {
+  const err = Math.hypot(playerAccM, targetAccM);
+  if (distM <= err) return 180;
+  return Math.min(180, (Math.asin(Math.min(1, err / distM)) * 180) / Math.PI);
+}
+
 /** Sample GPS for `ms` and return a smoothed fix. */
 export function sampleGps(ms = 3000): Promise<Fix> {
   return new Promise((resolve, reject) => {
