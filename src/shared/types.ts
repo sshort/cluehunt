@@ -212,10 +212,30 @@ export interface Hunt {
   quickMessages?: QuickMessage[];
   features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   sitePlan?: string; // venue site plan picture: an /api/media/… address, a web address or a data URL
+  /** Optional: teams start at different points on the checkpoint loop (routes.ts). Missing: everyone follows the list in order. */
+  routes?: RouteSettings;
   stops: Stop[]; // last stop is the finale lockbox
+  /** One team's copy only (routes.ts huntForTeam): each stop's position in the organiser's list. Never saved. */
+  order?: number[];
   seal?: { salt: string; combo: string }; // players' copy only: answers and digits are sealed (seal.ts)
   /** Pre-join preview only (no stops): what the phone must allow to play (E.deviceNeeds). */
   needs?: DeviceNeeds;
+}
+
+/**
+ * Rotated routes: every team walks the same loop of checkpoints, each starting at a
+ * different point, so teams don't follow each other or crowd one checkpoint.
+ */
+export interface RouteSettings {
+  rotate: boolean;
+  fixedFirst?: boolean; // everyone starts at the first checkpoint, then goes round the loop
+  alternate?: boolean; // every other team goes round the loop the other way
+}
+
+/** Where one team joins the loop: set when its wave starts (the wave event's data.routes). */
+export interface TeamRoute {
+  start: number; // position in the loop
+  reverse?: boolean;
 }
 
 /** What a player's phone must allow before joining. */

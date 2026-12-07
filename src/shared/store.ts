@@ -11,6 +11,7 @@ import { effectiveHunt, featuresOf } from './features';
 import { blankDB, copyDB, dbFromPackage, type NewGameFrom } from './games';
 import type { HuntPackage } from './io';
 import { parseGameLink, slugError, slugify, uniqueSlug } from './slug';
+import { assignRoutes, huntForTeam } from './routes';
 import type { DB, Features, GameMeta, Hunt, HuntEvent, Player, SessionKind, StopGps, Team } from './types';
 
 // Several games per device. An index lists them (each with its URL slug) and
@@ -888,8 +889,9 @@ function joinLocal(opts: { name: string; mode: JoinMode; teamCode?: string }): J
 
 /* ---------------- derived views ---------------- */
 
+/** One team's view: the hunt in the order it visits the checkpoints (routes.ts), its session and progress. */
 export function teamState(d: DB, team: Team) {
-  const hunt = liveHunt(d);
+  const hunt = huntForTeam(liveHunt(d), team, d.events);
   const session = E.sessionState(d.events, team.session);
   return { hunt, session, st: E.deriveTeam(hunt, team, d.events, session) };
 }
@@ -916,7 +918,8 @@ export function runResults(d: DB): RunResults {
 export function allTeamStates(d: DB, session: SessionKind) {
   const hunt = liveHunt(d);
   const ss = E.sessionState(d.events, session);
-  return { hunt, session: ss, states: d.teams.filter((t) => t.session === session).map((t) => E.deriveTeam(hunt, t, d.events, ss)) };
+  // Each team in its own order; `hunt` stays the organiser's list.
+  return { hunt, session: ss, states: d.teams.filter((t) => t.session === session).map((t) => E.deriveTeam(huntForTeam(hunt, t, d.events), t, d.events, ss)) };
 }
 
 /* ---------------- player commands ---------------- */
@@ -1015,8 +1018,9 @@ export const gm = {
     update((d) => d.scheduled.push({ id: uid('s'), text, sendAt }));
   },
   startWave(n: number, session: SessionKind = 'live') {
-    const teams = db.teams.filter((t) => t.session === session && t.wave === n).length;
-    append(session, [{ kind: 'wave', data: { n, teams } }]);
+    const ids = db.teams.filter((t) => t.session === session && t.wave === n).map((t) => t.id);
+    const routes = assignRoutes(liveHunt(), ids, n);
+    append(session, [{ kind: 'wave', data: { n, teams: ids.length, ...(Object.keys(routes).length ? { routes } : {}) } }]);
   },
   pause(session: SessionKind = 'live') {
     append(session, [{ kind: 'pause' }]);

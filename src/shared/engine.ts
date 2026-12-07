@@ -59,8 +59,18 @@ function earnedDigit(hunt: Hunt, s: Stop, e: HuntEvent): number | null {
   return hunt.seal ? unsealDigit(s, hunt.seal.salt, typeof e.data?.input === 'string' ? e.data.input : undefined) : null;
 }
 
+/**
+ * The checkpoints that give digits, in the organiser's order (Digit #1, #2, …), with
+ * each one's place in this hunt's list. A team on a rotated route (routes.ts) finds
+ * them in another order, but the cryptex always takes them in this one.
+ */
+export function digitSlots(hunt: Hunt): { s: Stop; i: number }[] {
+  const at = (i: number) => hunt.order?.[i] ?? i;
+  return hunt.stops.map((s, i) => ({ s, i })).filter(({ s }) => hasDigit(s)).sort((a, b) => at(a.i) - at(b.i));
+}
+
 export function combination(hunt: Hunt): string {
-  return hunt.stops.filter((s) => s.digit !== undefined).map((s) => String(s.digit)).join('');
+  return digitSlots(hunt).filter(({ s }) => s.digit !== undefined).map(({ s }) => String(s.digit)).join('');
 }
 
 /** The cryptex stop (the last one), or -1 when the game has no cryptex finale. */
@@ -604,7 +614,7 @@ export interface StopReport {
 
 export function stopReport(hunt: Hunt, states: TeamState[]): StopReport[] {
   return hunt.stops.map((stop, index) => {
-    const times = states.flatMap((s) => s.solved.filter((x) => x.index === index).map((x) => x.timeTakenMs / MIN));
+    const times = states.flatMap((s) => s.solved.filter((x) => x.stopId === stop.id).map((x) => x.timeTakenMs / MIN));
     const avgMin = times.length ? times.reduce((a, b) => a + b, 0) / times.length : 0;
     const hints = states.reduce((a, s) => a + s.perStop[stop.id].hints, 0);
     const wrong = states.reduce((a, s) => a + s.perStop[stop.id].wrong, 0);

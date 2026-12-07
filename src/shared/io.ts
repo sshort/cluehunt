@@ -411,6 +411,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     ...(cleanPicture(h.sitePlan, true) ? { sitePlan: cleanPicture(h.sitePlan, true) } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
     ...(h.features && typeof h.features === 'object' ? { features: cleanFeatures(h.features) } : {}),
+    ...(obj(h.routes).rotate === true ? { routes: { rotate: true, ...(obj(h.routes).fixedFirst === true ? { fixedFirst: true } : {}), ...(obj(h.routes).alternate === true ? { alternate: true } : {}) } } : {}),
     stops,
   };
 

@@ -25,7 +25,7 @@ function FinaleBody() {
   const me = useMe()!;
   const { hunt, st } = teamState(db, me.team);
   const f = featuresOf(hunt);
-  const digitStops = hunt.stops.map((s, i) => ({ s, i })).filter(({ s }) => E.hasDigit(s));
+  const digitStops = E.digitSlots(hunt);
   const [wheels, setWheels] = useState<number[]>(() => digitStops.map(() => 0));
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const atFinale = st.index === E.finaleIndex(hunt);
@@ -55,7 +55,7 @@ function FinaleBody() {
       <div className="col" style={{ gap: 6 }}>
         <div className="eyebrow" style={{ color: 'var(--brass)' }}>GRAND FINALE</div>
         <h1 className="display" style={{ fontSize: 30, lineHeight: 1.1 }}>Open the Venue Cryptex</h1>
-        <div style={{ fontSize: 14, color: '#C9D0CB', lineHeight: 1.45 }}>Set the wheels to your {digitStops.length} digits, in checkpoint order.</div>
+        <div style={{ fontSize: 14, color: '#C9D0CB', lineHeight: 1.45 }}>Set the wheels to your {digitStops.length} digits, in the order listed below.</div>
       </div>
 
       <CryptexDevice
@@ -72,7 +72,7 @@ function FinaleBody() {
       <section className="col" style={{ gap: 0 }}>
         <h2 style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 600, color: '#C9D0CB' }}>Your digits</h2>
         {digitStops.map(({ s, i }, k) => {
-          const got = st.digits.find((d) => d.index === i);
+          const got = st.digits.find((d) => d.stop.id === s.id);
           return (
             <div key={s.id} className="spread" style={{ fontSize: 14, padding: '8px 0', borderBottom: k < digitStops.length - 1 ? '1px solid #34413A' : 0 }}>
               <span>#{k + 1} · {got ? s.name : `Checkpoint ${i + 1} (not found yet)`}</span>
