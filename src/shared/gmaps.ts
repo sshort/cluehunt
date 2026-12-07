@@ -3,11 +3,12 @@
 // Links use Google's documented "Maps URLs" (no API key): they open the Maps app on
 // a phone and maps.google.com elsewhere.
 import { plannedGps, stopLabel } from './engine';
-import type { Hunt } from './types';
+import type { Hunt, Stop } from './types';
 
 export interface MapPoint {
   label: string; // the checkpoint's number in the hunt ("1", …, or the finale's label)
   name: string;
+  description: string; // where it is and how it's found: for organisers, so hiding spots included
   lat: number;
   lng: number;
 }
@@ -16,8 +17,19 @@ export interface MapPoint {
 export function huntPoints(hunt: Hunt): MapPoint[] {
   return hunt.stops.flatMap((s, i) => {
     const g = plannedGps(s);
-    return g ? [{ label: stopLabel(hunt, i), name: s.name, lat: g.lat, lng: g.lng }] : [];
+    return g ? [{ label: stopLabel(hunt, i), name: s.name, description: describeStop(s), lat: g.lat, lng: g.lng }] : [];
   });
+}
+
+/** A checkpoint's pin text, one fact a line; blank fields are left out. */
+export function describeStop(s: Stop): string {
+  const where = [s.location, s.zone && !s.location.includes(s.zone) ? `(${s.zone})` : ''].filter(Boolean).join(' ');
+  return [
+    where,
+    s.findMe && `Hiding spot: ${s.findMe}`,
+    s.backupSpot && `Backup spot: ${s.backupSpot}`,
+    `${s.type}${s.code ? ` · code ${s.code}` : ''}`,
+  ].filter(Boolean).join('\n');
 }
 
 const ll = (p: { lat: number; lng: number }) => `${+p.lat.toFixed(6)},${+p.lng.toFixed(6)}`;
@@ -56,6 +68,7 @@ export function huntKml(hunt: Hunt): string {
   const coords = (p: MapPoint) => `${+p.lng.toFixed(6)},${+p.lat.toFixed(6)},0`;
   const pins = pts.map((p) => `    <Placemark>
       <name>${esc(`${p.label}. ${p.name}`)}</name>
+      <description>${esc(p.description)}</description>
       <styleUrl>#checkpoint</styleUrl>
       <Point><coordinates>${coords(p)}</coordinates></Point>
     </Placemark>`);

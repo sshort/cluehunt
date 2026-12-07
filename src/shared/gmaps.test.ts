@@ -32,11 +32,12 @@ describe('Google Maps', () => {
     const h = blankHunt('Fish & Chips <Hunt>');
     insertStop(h, { name: 'Pier', gps: { ...at(1), by: 'walk' } });
     insertStop(h, { name: 'Estimate only', gps: { ...at(2), by: 'estimate' } });
-    insertStop(h, { name: 'Bandstand', gps: { ...at(3), by: 'manual' } });
+    insertStop(h, { name: 'Bandstand', location: 'Seafront', zone: 'Prom', findMe: 'Under the <third> bench', type: 'QR', code: 'BAND-03', gps: { ...at(3), by: 'manual' } });
     expect(huntPoints(h).map((p) => p.name)).toEqual(['Pier', 'Bandstand']);
     const kml = huntKml(h);
     expect(kml).toContain('<name>Fish &amp; Chips &lt;Hunt&gt;</name>');
     expect(kml.match(/<Point>/g)).toHaveLength(2);
     expect(kml).toContain('<coordinates>0.551,52.901,0 0.553,52.903,0</coordinates>');
+    expect(kml).toContain('<description>Seafront (Prom)\nHiding spot: Under the &lt;third&gt; bench\nQR · code BAND-03</description>');
   });
 });

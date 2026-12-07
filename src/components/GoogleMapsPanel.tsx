@@ -30,7 +30,7 @@ export function GoogleMapsPanel({ hunt, compact = false, label = true }: { hunt:
             <span className="small muted" style={{ lineHeight: 1.45 }}>
               {pts.length} of {hunt.stops.length} checkpoints located; the route visits them in hunt order{pts.length < hunt.stops.length ? ', skipping any without GPS' : ''}.
               {routes.length > 1 ? ' Google’s links take 11 stops at most, so the route comes in parts: each starts where the last ended.' : ''}
-              {' '}To keep it as a map, open <a href="https://www.google.com/maps/d/" target="_blank" rel="noreferrer">Google My Maps</a>, create a map, choose <b>Import</b> and pick the KML file: you get numbered pins and the route line. Google Earth opens the file too.
+              {' '}To keep it as a map, open <a href="https://www.google.com/maps/d/" target="_blank" rel="noreferrer">Google My Maps</a>, create a map, choose <b>Import</b> and pick the KML file: you get numbered pins, each named for its checkpoint with its hiding spot and code, and the route line. Google Earth opens the file too.
               {' '}It shows where every checkpoint is hidden, so keep it among organisers.
             </span>
           )}
