@@ -17,11 +17,12 @@ type Me = NonNullable<ReturnType<typeof useMe>>;
 export function describe(r: E.CodeResult): { ok: boolean; title: string; text: string } {
   switch (r.kind) {
     case 'solved':
-      return { ok: true, title: `Found: ${r.stop.name}`, text: 'Checkpoint solved. Your next clue is ready.' };
+      // Finding it solves it, so this is the only place players see its instruction.
+      return { ok: true, title: `Found: ${r.stop.name}`, text: r.stop.instruction ? `Checkpoint solved. ${r.stop.instruction}` : 'Checkpoint solved. Your next clue is ready.' };
     case 'found':
       return { ok: true, title: `Found: ${r.stop.name}`, text: r.stop.type === 'Lockbox' ? 'Now open the cryptex.' : 'One more step: answer on the clue screen.' };
     case 'challenge':
-      return { ok: true, title: `Found: ${r.stop.name}`, text: `This link has a challenge: ${r.stop.challenge!.title}. Solve it to carry on.` };
+      return { ok: true, title: `Found: ${r.stop.name}`, text: `One more step: solve the puzzle (${r.stop.challenge!.title}) to carry on.` };
     case 'closed':
       return { ok: false, title: r.block.title, text: r.block.message };
     case 'already':
@@ -58,6 +59,7 @@ function ScanBody() {
   // A Sight stop with its reference views: the camera recognises the thing itself.
   const sightStop = f.sight && st.stop?.type === 'Sight' && st.stop.sight?.refs.length && !st.found ? st.stop : null;
   const [helpAsked, setHelpAsked] = useState(false);
+  const [stay, setStay] = useState(false); // solved, with an instruction to read before moving on
   const [mode, setMode] = useState<'photo' | 'qr'>('photo');
   const usePhoto = !!photoStop && (mode === 'photo' || !f.qr);
   const decoysSeen = useRef(new Set<string>()); // each decoy counts once while this screen is open
@@ -81,7 +83,9 @@ function ScanBody() {
     setResult(d);
     if (d.ok) (r.kind === 'challenge' ? fx.step() : fx.success());
     else fx.fail();
-    if (d.ok) timer.current = window.setTimeout(() => nav(L.play(r.kind === 'challenge' ? 'challenge' : r.kind === 'found' && r.stop.type === 'Lockbox' ? 'finale' : 'clue')), r.kind === 'challenge' ? 900 : 1400);
+    // A solved checkpoint with an instruction stays up until they've read it.
+    if (d.ok && !(r.kind === 'solved' && r.stop.instruction)) timer.current = window.setTimeout(() => nav(L.play(r.kind === 'challenge' ? 'challenge' : r.kind === 'found' && r.stop.type === 'Lockbox' ? 'finale' : 'clue')), r.kind === 'challenge' ? 900 : 1400);
+    setStay(d.ok && r.kind === 'solved' && !!r.stop.instruction);
   };
 
   return (
@@ -110,6 +114,7 @@ function ScanBody() {
         <div className="card" role="status" style={{ gap: 4, borderColor: result.ok ? 'var(--green)' : '#E3B3A6', background: result.ok ? 'var(--tint)' : 'var(--error-bg)' }}>
           <b style={{ color: result.ok ? 'var(--green-hover)' : 'var(--error)' }}>{result.title}</b>
           <span style={{ fontSize: 14 }}>{result.text}</span>
+          {stay && <Link to={L.play('clue')} className="btn" style={{ marginTop: 8 }}>Done: on to my next clue</Link>}
         </div>
       )}
 

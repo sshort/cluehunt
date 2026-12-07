@@ -128,7 +128,7 @@ function ClueBody() {
             </>
           ) : st.found && !st.challengeDone && stop.challenge ? (
             <>
-              <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Found it! This checkpoint’s link has a challenge to solve before you can carry on.</div>
+              <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Found it! Solve this puzzle to carry on.</div>
               <Link to={L.play('challenge')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Solve: {stop.challenge.title}</Link>
             </>
           ) : isFinale && stop.challenge && !st.found ? (
@@ -140,7 +140,7 @@ function ClueBody() {
             </>
           ) : st.found && stop.answer ? (
             <>
-              {stop.instruction && stop.type !== 'Live staff' && stop.type !== 'Hidden cache' && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
+              {stop.instruction && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
               <label className="lbl" style={{ color: 'var(--ink)' }}>{stop.answer.prompt}
                 <div className="row">
                   <input className="fld grow" placeholder="Digit or word" value={input} inputMode={stop.answer.match === 'number' ? 'numeric' : 'text'} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && check()} style={{ fontWeight: 400 }} />
