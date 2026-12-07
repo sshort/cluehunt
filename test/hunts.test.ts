@@ -12,6 +12,29 @@ import type { HuntEvent, Team } from '../src/shared/types';
 const files = readdirSync('hunts').filter((f) => f.endsWith('.hunt.json'));
 const team: Team = { id: 't1', name: 'Team Test', code: 'TEST-TEAM-0001', wave: 1, session: 'live' };
 
+describe.each(['desk-general-knowledge', 'desk-computer-geeks'])('%s desk hunt', (name) => {
+  const raw = JSON.parse(readFileSync(`hunts/${name}.hunt.json`, 'utf8'));
+  const hunt = raw.hunt;
+
+  it('has eight online checkpoints with discoverable clues and optional source links', () => {
+    expect(hunt.stops).toHaveLength(8);
+    expect(hunt.features.qr).toBe(false);
+    expect(hunt.features.hotCold).toBe(false);
+    expect(hunt.stops.map((s: { code: string }) => s.code)).toEqual(
+      Array.from({ length: 8 }, (_, i) => `DESK-${String(i + 1).padStart(2, '0')}`),
+    );
+    for (const stop of hunt.stops) {
+      expect(['Clue', 'Sight']).toContain(stop.type);
+      expect(stop.clue).not.toMatch(/https?:\/\/|DESK-\d\d|Open:/);
+      expect(stop.hints).toHaveLength(3);
+      expect(stop.hints[2]).toMatch(/https?:\/\//);
+      expect(stop.hotCold.enabled).toBe(false);
+      expect(stop.gps).toBeUndefined();
+      if (stop.type === 'Sight') expect(stop.hints[2]).toContain(stop.code);
+    }
+  });
+});
+
 describe.each(files)('hunts/%s', (file) => {
   const text = readFileSync(`hunts/${file}`, 'utf8');
   const r = parseHuntFile(text, blankHunt('x'));

@@ -49,7 +49,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "A tiny blue home, seen on a journey to the Moon. Find NASA’s Apollo 17 photograph and show the full round image.\n\nOpen: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/\n\nShow the page image on a second screen, then point your webcam at it. If that is not possible, use backup code DESK-01 on the Scan screen.",
+        "clue": "A crew travelling to the Moon photographed their whole home world in 1972. Find the famous round image in NASA’s collection. Show the image to the Sight camera from another screen.",
         "code": "DESK-01",
         "answer": {
           "value": "madagascar",
@@ -57,9 +57,9 @@
           "prompt": "Which large island lies east of Africa in this view?"
         },
         "hints": [
-          "Look to the right of Africa.",
-          "It is an island nation in the Indian Ocean.",
-          "NASA names it in the caption: Madagascar."
+          "Search NASA for the Apollo 17 image nicknamed “The Blue Marble”.",
+          "The NASA Science page has a large printable image; display it on another screen.",
+          "The image is at https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If Sight cannot recognise it, enter backup code DESK-01 on the Scan screen."
         ],
         "findMe": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
         "backupSpot": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
@@ -70,7 +70,7 @@
           "radiusM": 30
         },
         "map": {
-          "x": 15,
+          "x": 12,
           "y": 45
         },
         "notes": [
@@ -98,7 +98,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Clue",
-        "clue": "Three scripts share one decree. In the British Museum guide, find the script described as cursive Egyptian.\n\nOpen: https://www.britishmuseum.org/sites/default/files/2023-11/Room-4-Touch-Tour-Guide.pdf#page=17",
+        "clue": "A stone carries the same decree in three writing systems. In a British Museum guide, identify the one described as cursive Egyptian.",
         "code": "DESK-02",
         "answer": {
           "value": "demotic",
@@ -106,9 +106,9 @@
           "prompt": "What is that script called?"
         },
         "hints": [
-          "The page names three scripts.",
-          "It sits between hieroglyphs and Greek in the description.",
-          "The answer is Demotic."
+          "Search the British Museum for a Rosetta Stone guide.",
+          "The Room 4 Touch Tour Guide lists all three scripts.",
+          "The answer is Demotic. The guide is at https://www.britishmuseum.org/sites/default/files/2023-11/Room-4-Touch-Tour-Guide.pdf#page=17 ."
         ],
         "findMe": "https://www.britishmuseum.org/sites/default/files/2023-11/Room-4-Touch-Tour-Guide.pdf#page=17",
         "backupSpot": "https://www.britishmuseum.org/sites/default/files/2023-11/Room-4-Touch-Tour-Guide.pdf#page=17",
@@ -119,7 +119,7 @@
           "radiusM": 30
         },
         "map": {
-          "x": 32,
+          "x": 23,
           "y": 45
         },
         "notes": []
@@ -130,7 +130,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "A blue claw of water towers over boats. Find The Met’s image of Hokusai’s Great Wave and show the artwork.\n\nOpen: https://www.metmuseum.org/art/collection/search/45434\n\nShow the page image on a second screen, then point your webcam at it. If that is not possible, use backup code DESK-03 on the Scan screen.",
+        "clue": "Find the woodblock print in The Met’s collection where a claw of water looms over small boats. Show the artwork to the Sight camera from another screen.",
         "code": "DESK-03",
         "answer": {
           "value": "mount fuji|fuji",
@@ -138,9 +138,9 @@
           "prompt": "Which mountain appears small beneath the wave?"
         },
         "hints": [
-          "Look for a white triangle near the horizon.",
-          "It is Japan’s best-known mountain.",
-          "The Met identifies it as Mount Fuji."
+          "The artist is Hokusai, and the work is known as The Great Wave.",
+          "Look beneath the wave for a small white triangle.",
+          "The artwork is at https://www.metmuseum.org/art/collection/search/45434 . If Sight cannot recognise it, enter backup code DESK-03 on the Scan screen."
         ],
         "findMe": "https://www.metmuseum.org/art/collection/search/45434",
         "backupSpot": "https://www.metmuseum.org/art/collection/search/45434",
@@ -151,7 +151,7 @@
           "radiusM": 30
         },
         "map": {
-          "x": 49,
+          "x": 34,
           "y": 45
         },
         "notes": [
@@ -179,7 +179,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Clue",
-        "clue": "A famous blue gem crossed the United States in an unexpectedly ordinary package. Find the Smithsonian’s gallery caption for that parcel.\n\nOpen: https://naturalhistory.si.edu/explore/collections/hope-diamond",
+        "clue": "A celebrated blue gem reached a museum in a surprisingly ordinary parcel. Find the parcel in the Smithsonian’s online gallery and discover how it travelled.",
         "code": "DESK-04",
         "answer": {
           "value": "registered mail",
@@ -187,9 +187,9 @@
           "prompt": "How was the Hope Diamond sent to the Smithsonian?"
         },
         "hints": [
-          "Look in the gallery near the top of the page.",
-          "The image shows a plain brown parcel with stamps.",
-          "The caption says registered mail."
+          "Search the Smithsonian National Museum of Natural History for the Hope Diamond.",
+          "The gallery includes a photo of the brown parcel with stamps.",
+          "It was sent by registered mail. See https://naturalhistory.si.edu/explore/collections/hope-diamond ."
         ],
         "findMe": "https://naturalhistory.si.edu/explore/collections/hope-diamond",
         "backupSpot": "https://naturalhistory.si.edu/explore/collections/hope-diamond",
@@ -200,7 +200,7 @@
           "radiusM": 30
         },
         "map": {
-          "x": 66,
+          "x": 45,
           "y": 45
         },
         "notes": []
@@ -211,7 +211,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Clue",
-        "clue": "One last look at the same gem: find the gallery photograph taken under ultraviolet light.\n\nOpen: https://naturalhistory.si.edu/explore/collections/hope-diamond",
+        "clue": "Stay with that Smithsonian gem. Its appearance changes under ultraviolet light. Find the gallery image that reveals the colour of its glow.",
         "code": "DESK-05",
         "answer": {
           "value": "red",
@@ -219,9 +219,9 @@
           "prompt": "What colour does the Hope Diamond glow under ultraviolet light?"
         },
         "hints": [
-          "Look for the gallery caption mentioning UV light.",
-          "Its glow is different from the gem’s usual blue.",
-          "The caption says it glows red."
+          "The same Hope Diamond gallery has a photograph taken under ultraviolet light.",
+          "Its glow differs from the blue colour you normally see.",
+          "It glows red. See https://naturalhistory.si.edu/explore/collections/hope-diamond ."
         ],
         "findMe": "https://naturalhistory.si.edu/explore/collections/hope-diamond",
         "backupSpot": "https://naturalhistory.si.edu/explore/collections/hope-diamond",
@@ -232,10 +232,112 @@
           "radiusM": 30
         },
         "map": {
-          "x": 83,
+          "x": 56,
           "y": 45
         },
         "notes": []
+      },
+      {
+        "id": "wright-flyer",
+        "name": "The First Powered Flight",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "Two brothers launched a powered aircraft from a North Carolina beach in 1903. Find the Smithsonian’s record of their first flight and work out how far it travelled.",
+        "code": "DESK-06",
+        "answer": {
+          "value": "120",
+          "match": "number",
+          "prompt": "How many feet did the first flight travel?"
+        },
+        "hints": [
+          "Search the National Air and Space Museum for the 1903 Wright Flyer.",
+          "Look for Orville’s 12-second flight.",
+          "The distance was 120 feet. See https://airandspace.si.edu/collection-objects/1903-wrightflyer/nasm_A19610048000 ."
+        ],
+        "findMe": "https://airandspace.si.edu/collection-objects/1903-wrightflyer/nasm_A19610048000",
+        "backupSpot": "https://airandspace.si.edu/collection-objects/1903-wrightflyer/nasm_A19610048000",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 67,
+          "y": 45
+        },
+        "notes": [
+          "Source and answer: https://airandspace.si.edu/collection-objects/1903-wrightflyer/nasm_A19610048000"
+        ]
+      },
+      {
+        "id": "golden-record",
+        "name": "Greetings Beyond Earth",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "Two spacecraft carry a message intended for distant listeners. Find NASA’s account of the gold-coloured record and count the languages represented in its greetings.",
+        "code": "DESK-07",
+        "answer": {
+          "value": "55",
+          "match": "number",
+          "prompt": "How many languages are heard in the greetings?"
+        },
+        "hints": [
+          "Search NASA Science for the Voyager Golden Record.",
+          "Its overview has a section on what is on the record.",
+          "NASA says 55 languages. See https://science.nasa.gov/mission/voyager/voyager-golden-record-overview/ ."
+        ],
+        "findMe": "https://science.nasa.gov/mission/voyager/voyager-golden-record-overview/",
+        "backupSpot": "https://science.nasa.gov/mission/voyager/voyager-golden-record-overview/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 78,
+          "y": 45
+        },
+        "notes": [
+          "Source and answer: https://science.nasa.gov/mission/voyager/voyager-golden-record-overview/"
+        ]
+      },
+      {
+        "id": "cypress-painting",
+        "name": "A Tree Like a Monument",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Clue",
+        "clue": "A Dutch painter filled a summer landscape with dark trees and a restless sky. Find The Met’s account of his wheat field painting and read what shape he compared the trees to.",
+        "code": "DESK-08",
+        "answer": {
+          "value": "egyptian obelisk|obelisk",
+          "match": "list",
+          "prompt": "What did the artist compare the cypresses to?"
+        },
+        "hints": [
+          "Search The Met for Van Gogh’s Wheat Field with Cypresses.",
+          "Read the artwork description or its audio transcript.",
+          "He compared them to an Egyptian obelisk. See https://www.metmuseum.org/art/collection/search/436535 ."
+        ],
+        "findMe": "https://www.metmuseum.org/art/collection/search/436535",
+        "backupSpot": "https://www.metmuseum.org/art/collection/search/436535",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 4,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 89,
+          "y": 45
+        },
+        "notes": [
+          "Source and answer: https://www.metmuseum.org/art/collection/search/436535"
+        ]
       }
     ]
   }
