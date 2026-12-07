@@ -43,7 +43,7 @@ The Builder edits a **draft**. Players keep playing the last published version u
   - **On the hunt server** — every organiser's laptop and phone sees it; publish it for players.
   - **Only this device** — good for trying ideas; you can **Move to server** later.
 
-At least one trigger must stay on: **QR codes**, **NFC tags**, **Live staff**, **Hidden caches** or **Photo stops**.
+At least one trigger must stay on: **QR codes**, **NFC tags**, **Live staff**, **Hidden caches**, **Photo stops** or **Sight checkpoints**.
 
 ### Games and game switching
 
@@ -85,7 +85,7 @@ For every stop you can set:
 
 - **Stop name**
 - **Location** — where in the venue it is
-- **Type** — QR, NFC, QR + NFC, Live staff, Hidden cache, Lockbox, Photo or Mini-game
+- **Type** — Clue, QR, NFC, QR + NFC, Live staff, Hidden cache, Lockbox, Photo, Sight or Mini-game. The picker shows every type and a short comparison; choosing a switched-off type enables its feature.
 - **Zone** — Main Hall, West Wing or Grounds
 - **Estimated minutes** — used for timing estimates and playtests
 - **Phase** — when the stop is active, if phases are on
@@ -110,7 +110,7 @@ You can:
 
 ---
 
-## 3. Five ways players find a stop
+## 3. Ways players find a stop
 
 Choose any combination in **Builder → Features → How players find stops**.
 
@@ -149,6 +149,12 @@ Choose any combination in **Builder → Features → How players find stops**.
 - **Try it with the camera** includes a live score meter and last match, so you can calibrate at the venue.
 - Recognising a decoy counts as a wrong guess.
 - The stop code always works as a fallback; put it on the back of the frame.
+
+### Sight checkpoints
+
+- Players point the camera at an object or image; the game recognises one of up to four reference views.
+- An optional outline helps align the camera. A GPS range can be added, but is not required.
+- Unlike Photo, Sight does not have an explicit decoy list or a wrong-guess penalty for a decoy.
 
 **Manual code fallback:** every stop has a code, so players can always type it on the Scan screen. A game with QR and NFC off becomes a link-and-code game.
 

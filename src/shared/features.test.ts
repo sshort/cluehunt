@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as E from './engine';
-import { ALL_ON, effectiveHunt, featuresOf, featureWarnings, findItText, noTrigger, stopTypes } from './features';
+import { ALL_ON, effectiveHunt, featuresForStopType, featuresOf, featureWarnings, findItText, noTrigger, stopTypes } from './features';
 import { blankDB, blankHunt, copyDB } from './games';
 import { exportHunt, parseHuntFile } from './io';
 import { describe as fingerprint } from './photomatch';
@@ -26,6 +26,15 @@ describe('features', () => {
     const none = off({ qr: false, nfc: false, staff: false, cache: false, photo: false, sight: false });
     expect(noTrigger(none)).toBe(true);
     expect(noTrigger({ ...none, sight: true })).toBe(false);
+  });
+  it('enables a selected checkpoint type without changing unrelated features', () => {
+    const base = off({ qr: false, staff: false, photo: false, sight: false, answers: false });
+    expect(featuresForStopType(base, 'Photo')).toMatchObject({ photo: true, staff: false, qr: false });
+    expect(featuresForStopType(base, 'Live staff')).toMatchObject({ staff: true, photo: false, qr: false });
+    expect(featuresForStopType(base, 'Sight')).toMatchObject({ sight: true, photo: false, qr: false });
+    expect(featuresForStopType(base, 'Clue')).toMatchObject({ answers: true, qr: false });
+    expect(featuresForStopType(base, 'QR + NFC')).toMatchObject({ qr: true, nfc: true, photo: false });
+    expect(base.photo).toBe(false);
   });
   it('treats anything unset as on', () => {
     expect(featuresOf({})).toEqual(ALL_ON);

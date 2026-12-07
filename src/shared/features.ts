@@ -72,6 +72,22 @@ export function typeAllowed(type: StopType, f: Features): boolean {
   return stopTypes(f).includes(type);
 }
 
+/** Selecting a checkpoint type makes its required game feature available. */
+export function featuresForStopType(f: Features, type: StopType): Features {
+  switch (type) {
+    case 'QR': return { ...f, qr: true };
+    case 'NFC': return { ...f, nfc: true };
+    case 'QR + NFC': return { ...f, qr: true, nfc: true };
+    case 'Live staff': return { ...f, staff: true };
+    case 'Hidden cache': return { ...f, cache: true };
+    case 'Photo': return { ...f, photo: true };
+    case 'Sight': return { ...f, sight: true };
+    case 'Lockbox': return { ...f, cryptex: true };
+    case 'Clue': return { ...f, answers: true };
+    case 'Mini-game': return Object.values(f.challenges).some(Boolean) ? f : { ...f, challenges: { ...f.challenges, button: true } };
+  }
+}
+
 export function challengeKinds(f: Features): ChallengeKind[] {
   return CHALLENGE_KINDS.map((c) => c.kind).filter((k) => f.challenges[k]);
 }
