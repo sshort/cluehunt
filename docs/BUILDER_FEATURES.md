@@ -210,7 +210,7 @@ Wrong answers can cost points (set in **Hints & scoring**).
 Turn on **Cryptex finale** to make the last stop a combination lock.
 
 - Give stops a **Lockbox digit**. The digit is revealed when that stop is solved.
-- The combination is the digits **in stop order**.
+- The combination is the digits **in stop order** (Digit #1, #2, …), even when teams find them in another order on rotated routes.
 - The last stop becomes a **Lockbox** where players enter the combination.
 - The Lockbox itself does not give a digit.
 - The digital cryptex opens the prize message and, if enabled, the AR toast link.
@@ -269,6 +269,18 @@ When teams are on, **Builder → Teams** lets you:
 - Change a team's wave.
 
 Team codes are made to go on table cards. With Teams off, everyone joins solo.
+
+### Routes (optional)
+
+**Builder → Settings → Routes → Start each team at a different checkpoint** stops teams following each other or crowding one checkpoint. It's off unless you switch it on.
+
+- Every team walks the **same loop**: the checkpoints in your list order, joined at a different point. Each route is the same loop, so none is much longer than another. Order the list as a tidy loop.
+- The **finale stays last**. **Everyone starts at checkpoint 1** keeps the first checkpoint first (e.g. a briefing point) before teams join the loop.
+- **Send every other team round the loop the other way** gives more variety for the same distance.
+- Starts are shared out evenly when the Games Master **starts each wave**, and later waves are shifted round. A team that joins after its wave started takes the least-used start. A wave started before routes were switched on keeps the list order.
+- The card shows the **shortest and longest route**, by GPS when every checkpoint has a location, otherwise by the site-plan pins.
+- Clues must **stand alone**: teams reach checkpoints in different orders. The card warns about checkpoints with phase opening times.
+- Players' "Checkpoint 3 of 12" counts their own route. The Games Master console shows each team's current checkpoint by name.
 
 ### Joining
 

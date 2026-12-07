@@ -10,9 +10,10 @@ import { useGameLinks } from './GameRoutes';
 import { RejoinCode } from './Join';
 import { PlayShell } from './PlayShell';
 
-export function DigitsRow({ have, total }: { have: number[]; total: number }) {
+/** The digits found so far, each in its own place in the combination (missing ones blank). */
+export function DigitsRow({ have, total }: { have: (number | undefined)[]; total: number }) {
   return (
-    <div className="row" aria-label={`Lockbox digits: ${have.length} of ${total}`}>
+    <div className="row" aria-label={`Lockbox digits: ${have.filter((d) => d !== undefined).length} of ${total}`}>
       <span className="small muted" style={{ marginRight: 4 }}>Lockbox digits</span>
       {Array.from({ length: total }, (_, i) => (
         <span key={i} className={`digit ${have[i] !== undefined ? 'got' : 'empty'}`}>{have[i] ?? '?'}</span>
@@ -44,7 +45,8 @@ function ClueBody() {
 
   const f = featuresOf(hunt);
   const total = hunt.stops.length;
-  const digitTotal = hunt.stops.filter(E.hasDigit).length;
+  const slots = E.digitSlots(hunt);
+  const digitTotal = slots.length;
   const stop = st.stop;
   const isFinale = st.index === E.finaleIndex(hunt);
   const phase = st.started && !st.finished ? E.phaseBlock(hunt, stop, clock(me.team) === null ? null : now) : null;
@@ -96,7 +98,7 @@ function ClueBody() {
         </div>
       </div>
 
-      {f.cryptex && digitTotal > 0 && <DigitsRow have={st.digits.map((d) => d.digit)} total={digitTotal} />}
+      {f.cryptex && digitTotal > 0 && <DigitsRow have={slots.map(({ s }) => st.digits.find((d) => d.stop.id === s.id)?.digit)} total={digitTotal} />}
 
       {!st.started ? (
         <section className="card r16">

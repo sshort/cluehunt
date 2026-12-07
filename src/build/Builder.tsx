@@ -21,6 +21,7 @@ import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../share
 import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { DEFAULT_QUICK_MESSAGES, moveStop } from '../shared/games';
 import { mapsPointUrl } from '../shared/gmaps';
+import { loopIndices, routeLengths } from '../shared/routes';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { CheckpointList, SpotSummary } from './CheckpointList';
 import { useWide } from '../components/useWide';
@@ -853,6 +854,58 @@ function MapSection() {
   );
 }
 
+/** Optional rotated routes (routes.ts): each team starts at a different checkpoint on the same loop. */
+function RoutesCard({ hunt, set }: { hunt: Hunt; set: (fn: (h: Hunt) => void) => void }) {
+  const r = hunt.routes;
+  const on = !!r?.rotate;
+  const box = { width: 18, height: 18, accentColor: 'var(--green)' };
+  const opt = (key: 'fixedFirst' | 'alternate', checked: boolean) => set((h) => {
+    const next = { ...(h.routes ?? { rotate: true }) };
+    if (checked) next[key] = true;
+    else delete next[key];
+    h.routes = next;
+  });
+  const loop = loopIndices(hunt);
+  const lengths = on ? routeLengths(hunt) : null;
+  const phased = on ? loop.filter((i) => hunt.stops[i].phaseId).map((i) => hunt.stops[i].name) : [];
+  const fmt = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+  return (
+    <section className="card r16">
+      <h2 style={{ fontSize: 16, fontWeight: 600 }}>Routes</h2>
+      <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>
+        <input type="checkbox" checked={on} onChange={(e) => set((h) => { if (e.target.checked) h.routes = { ...(h.routes ?? {}), rotate: true }; else delete h.routes; })} style={box} />
+        Start each team at a different checkpoint
+      </label>
+      <span className="small muted" style={{ lineHeight: 1.45 }}>
+        Every team walks the same loop of checkpoints, in your list order, but joins it at a different point, so teams don’t follow each other or crowd one checkpoint. Each route is the same loop, so none is much longer than another.
+        {' '}The finale stays last. Starts are shared out when the Games Master starts each wave; a team that joins later takes the least-used start.
+      </span>
+      {on && (
+        <>
+          <label className="row" style={{ fontSize: 14 }}>
+            <input type="checkbox" checked={!!r?.fixedFirst} onChange={(e) => opt('fixedFirst', e.target.checked)} style={box} />
+            Everyone starts at checkpoint 1 (e.g. a briefing point), then joins the loop
+          </label>
+          <label className="row" style={{ fontSize: 14 }}>
+            <input type="checkbox" checked={!!r?.alternate} onChange={(e) => opt('alternate', e.target.checked)} style={box} />
+            Send every other team round the loop the other way
+          </label>
+          <span className="small muted" style={{ lineHeight: 1.45 }}>
+            {loop.length < 2 ? 'Add at least two checkpoints to the loop for routes to differ.'
+              : !lengths ? `${loop.length} checkpoints in the loop. Set GPS on every checkpoint, or pins on a site plan, to compare route lengths.`
+              : lengths.by === 'gps' ? `${loop.length} checkpoints in the loop. Routes run from ${fmt(lengths.shortest)} to ${fmt(lengths.longest)} as the crow flies${lengths.shortest ? ` (the longest is ${Math.round((lengths.longest / lengths.shortest - 1) * 100)}% longer)` : ''}. Order the list as a tidy loop to keep them close.`
+              : `${loop.length} checkpoints in the loop. By the site-plan pins, the longest route is ${lengths.shortest ? Math.round((lengths.longest / lengths.shortest - 1) * 100) : 0}% longer than the shortest. Order the list as a tidy loop to keep them close.`}
+          </span>
+          <span className="small muted" style={{ lineHeight: 1.45 }}>
+            Write each clue so it stands alone: teams reach the checkpoints in different orders, so no “after the last one”. Cryptex digits go on the wheels in your list order (Digit #1, #2, …), whichever order a team finds them in.
+          </span>
+          {phased.length > 0 && <span className="small" style={{ color: 'var(--brass-text)' }}>Check the phases: {phased.join(', ')} {phased.length === 1 ? 'has' : 'have'} opening times, and teams reach {phased.length === 1 ? 'it' : 'them'} at different times on a rotated route.</span>}
+        </>
+      )}
+    </section>
+  );
+}
+
 function SettingsSection() {
   const { db, hunt, set } = useDraft();
   const files = useHuntFiles();
@@ -886,6 +939,7 @@ function SettingsSection() {
         {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; })}
         {featuresOf(hunt).starterKey && <StarterCard hunt={hunt} />}
       </section>
+      <RoutesCard hunt={hunt} set={set} />
       <GameLinkCard />
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Import &amp; export</h2>

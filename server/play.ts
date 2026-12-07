@@ -8,6 +8,7 @@ import * as E from '../src/shared/engine';
 import { normalizeCode, PLAYER_EVENT_KINDS } from '../src/shared/engine';
 import type { Proof } from '../src/shared/challenges';
 import { featuresOf } from '../src/shared/features';
+import { huntForTeam } from '../src/shared/routes';
 import type { EventKind, Hunt, HuntEvent, Player, SessionKind, Team } from '../src/shared/types';
 import type { Queryable } from './db';
 import { ApiError } from './games';
@@ -296,7 +297,8 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
   for (const e of clean) {
     if (have.has(e.id)) continue;
     const session = E.sessionState(prior, p.session);
-    const st = E.deriveTeam(g.hunt, team, prior, session);
+    const hunt = huntForTeam(g.hunt, team, prior); // the team's own order on a rotated route
+    const st = E.deriveTeam(hunt, team, prior, session);
     const stop = st.stop;
     const now = Date.now();
     // Phase windows are checked at the time the phone recorded the event, so a
@@ -305,18 +307,18 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
     // A dry run (test session, usually another day) ignores phase times, as the phone does.
     const when = p.session === 'test' ? null : Math.min(now + CLOCK_DRIFT_MS, Math.max(now - OFFLINE_GRACE_MS, e.t));
     let valid = true;
-    if (e.kind === 'found') valid = typeof e.data?.code === 'string' && E.submitCode(g.hunt, st, session, e.data.code, p.id, when).events.some((x) => x.kind === 'found' && x.stopId === e.stopId);
+    if (e.kind === 'found') valid = typeof e.data?.code === 'string' && E.submitCode(hunt, st, session, e.data.code, p.id, when).events.some((x) => x.kind === 'found' && x.stopId === e.stopId);
     if (e.kind === 'challenge') {
       try {
-        valid = !!e.data?.proof && E.submitChallenge(g.hunt, st, session, e.data.proof as Proof, p.id, when).events.some((x) => x.kind === 'challenge' && x.stopId === e.stopId);
+        valid = !!e.data?.proof && E.submitChallenge(hunt, st, session, e.data.proof as Proof, p.id, when).events.some((x) => x.kind === 'challenge' && x.stopId === e.stopId);
       } catch { valid = false; }
     }
     if (e.kind === 'solved') {
       valid = !!stop && e.stopId === stop.id && (stop.answer
-        ? typeof e.data?.input === 'string' && E.submitAnswer(g.hunt, st, session, e.data.input, p.id, when).events.some((x) => x.kind === 'solved')
-        : st.found && E.submitCode(g.hunt, st, session, stop.code, p.id, when).events.some((x) => x.kind === 'solved'));
+        ? typeof e.data?.input === 'string' && E.submitAnswer(hunt, st, session, e.data.input, p.id, when).events.some((x) => x.kind === 'solved')
+        : st.found && E.submitCode(hunt, st, session, stop.code, p.id, when).events.some((x) => x.kind === 'solved'));
     }
-    if (e.kind === 'finale_open') valid = !!stop && e.stopId === stop.id && typeof e.data?.combo === 'string' && E.tryFinale(g.hunt, st, session, e.data.combo, p.id, when).ok;
+    if (e.kind === 'finale_open') valid = !!stop && e.stopId === stop.id && typeof e.data?.combo === 'string' && E.tryFinale(hunt, st, session, e.data.combo, p.id, when).ok;
     if (!valid) {
       rejected.push(e.id);
       continue;
