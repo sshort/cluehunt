@@ -17,7 +17,7 @@ import { PrintStudio } from './Print';
 import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
 import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
-import { challengeKinds, featuresOf, featureWarnings, stopTypes } from '../shared/features';
+import { challengeKinds, featuresForStopType, featuresOf, featureWarnings } from '../shared/features';
 import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { DEFAULT_QUICK_MESSAGES, moveStop } from '../shared/games';
 import { mapsPointUrl } from '../shared/gmaps';
@@ -29,6 +29,20 @@ import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageF
 import { useOrgLinks } from '../play/GameRoutes';
 
 const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']] as const;
+
+const TYPE_GUIDE: Record<StopType, string> = {
+  Clue: 'Answer a question from the clue. No camera, tag or hidden code needed.',
+  'Mini-game': 'Solve an on-screen puzzle to unlock the checkpoint.',
+  QR: 'Scan a printed QR code at the checkpoint.',
+  NFC: 'Tap a physical NFC tag at the checkpoint.',
+  'QR + NFC': 'Find either a printed QR code or an NFC tag.',
+  'Live staff': 'Ask a briefed person for a password, then type it.',
+  'Hidden cache': 'Find a container and enter the code hidden inside.',
+  Photo: 'Match one chosen picture with the camera. Optional decoy pictures count as wrong guesses.',
+  Sight: 'Recognise an object or image with the camera using reference views; optional outline and GPS range.',
+  Lockbox: 'Finish the hunt by entering digits earned at earlier checkpoints.',
+};
+const TYPE_CHOICES = Object.keys(TYPE_GUIDE) as StopType[];
 
 function useDraft() {
   const db = useDB();
@@ -205,7 +219,16 @@ function StopsSection() {
           ))}
         </div>
         <div className="col" style={{ padding: '22px 24px 26px', gap: 18 }}>
-          {tab === 'clue' && <ClueTab stop={stop} edit={edit} hunt={hunt} />}
+          {tab === 'clue' && <ClueTab stop={stop} edit={edit} hunt={hunt} changeType={(type) => set((h) => {
+            h.features = featuresForStopType(featuresOf(h), type);
+            const s = h.stops[idx];
+            s.type = type;
+            if (type === 'Clue') s.answer ??= { value: '', match: 'exact', prompt: 'What did you find?' };
+            if (type === 'Mini-game' && !s.challenge) {
+              const next = featuresOf(h);
+              s.challenge = defaultChallenge(next.challenges.cryptex ? 'cryptex' : challengeKinds(next)[0] ?? 'button');
+            }
+          })} />}
           {tab === 'trigger' && <TriggerTab stop={stop} edit={edit} />}
           {tab === 'photo' && <PhotoTab stop={stop} edit={edit} />}
           {tab === 'sight' && <SightTab stop={stop} hunt={hunt} />}
@@ -233,7 +256,7 @@ function instructionWhen(stop: Stop): string {
     : `${before}on the Found message: finding this checkpoint solves it.`;
 }
 
-function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
+function ClueTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; hunt: Hunt; changeType: (type: StopType) => void }) {
   const f = featuresOf(hunt);
   return (
     <>
@@ -242,15 +265,18 @@ function ClueTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
         <Field label="Location"><input className="fld sm" value={stop.location} onChange={(e) => edit((s) => { s.location = e.target.value; })} /></Field>
       </div>
       <div className="row wrap" style={{ gap: 16 }}>
-        <Field label="Type"><select className="fld sm" value={stop.type} onChange={(e) => edit((s) => {
-          s.type = e.target.value as StopType;
-          if (s.type === 'Mini-game' && !s.challenge) s.challenge = defaultChallenge(f.challenges.cryptex ? 'cryptex' : challengeKinds(f)[0] ?? 'button');
-        })}>{[...new Set([...stopTypes(f), stop.type])].map((t) => <option key={t} value={t}>{stopTypes(f).includes(t) ? t : `${t} (switched off)`}</option>)}</select></Field>
+        <Field label="Type"><select className="fld sm" value={stop.type} onChange={(e) => changeType(e.target.value as StopType)}>{TYPE_CHOICES.map((t) => <option key={t} value={t}>{t}</option>)}</select></Field>
         <Field label="Zone (area of the venue)">
           <input className="fld sm" list="hunt-zones" value={stop.zone} placeholder="e.g. Ground floor" onChange={(e) => edit((s) => { s.zone = e.target.value.slice(0, 60); })} />
           <datalist id="hunt-zones">{[...new Set(hunt.stops.map((s) => s.zone).filter(Boolean))].map((z) => <option key={z} value={z} />)}</datalist>
         </Field>
         <Field label="Estimated minutes" flex="0 1 160px"><input className="fld sm" type="number" min={1} value={stop.estMin} onChange={(e) => edit((s) => { s.estMin = +e.target.value; })} /></Field>
+      </div>
+      <div className="small muted" style={{ lineHeight: 1.45 }}>
+        <b>{stop.type}:</b> {TYPE_GUIDE[stop.type]} Selecting a type also turns on its feature for this hunt.
+        <details style={{ marginTop: 6 }}><summary style={{ cursor: 'pointer' }}>Compare all checkpoint types</summary>
+          <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>{TYPE_CHOICES.map((t) => <li key={t}><b>{t}:</b> {TYPE_GUIDE[t]}</li>)}</ul>
+        </details>
       </div>
       {f.phases && <Field label="Phase (when this checkpoint’s link and clue are active)">
         <select className="fld sm" value={stop.phaseId ?? ''} onChange={(e) => edit((s) => { s.phaseId = e.target.value || undefined; })}>
