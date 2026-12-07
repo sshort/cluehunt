@@ -18,7 +18,7 @@ import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from
 import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresForStopType, featuresOf, featureWarnings } from '../shared/features';
-import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
+import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame } from '../shared/store';
 import { DEFAULT_QUICK_MESSAGES, moveStop } from '../shared/games';
 import { mapsPointUrl } from '../shared/gmaps';
 import { loopIndices, routeLengths } from '../shared/routes';
@@ -89,7 +89,7 @@ export function BuildHeader() {
         </span>
         <div className="row wrap" style={{ marginLeft: 'auto', gap: 8 }}>
           {canEdit && <button className="ghost" onClick={files.pick} title="Load a hunt file into the draft">Import</button>}
-          <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson()} title="Download the whole game (hunt, pictures, setup plan, kit list and teams) as a hunt file">{files.exporting ? 'Exporting…' : 'Export'}</button>
+          <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson()} title="Download the hunt design, pictures, setup plan and kit list as a hunt file">{files.exporting ? 'Exporting…' : 'Export'}</button>
           <Link to={O.build('playtest')} className="ghost">Playtest</Link>
           <InstallButton />
           {canEdit && <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>}
@@ -101,7 +101,6 @@ export function BuildHeader() {
         <NavLink to={O.build('minigames')}>Mini-games</NavLink>
         {f.phases && <NavLink to={O.build('phases')}>Phases</NavLink>}
         <NavLink to={O.build('scoring')}>{f.hints ? <>Hints &amp; scoring</> : 'Scoring'}</NavLink>
-        <NavLink to={O.build('teams')}>Teams</NavLink>
         <NavLink to={O.build('messages')}>Messages</NavLink>
         <NavLink to={O.build('map')}>Venue map</NavLink>
         <NavLink to={O.build('print')}>Print</NavLink>
@@ -126,7 +125,6 @@ export function Builder({ section: forced }: { section?: string } = {}) {
       {section === 'quick' && <Navigate to={O.build()} replace />}
       {section === 'phases' && <PhasesSection />}
       {section === 'scoring' && <ScoringSection />}
-      {section === 'teams' && <TeamsSection />}
       {section === 'messages' && <MessagesSection />}
       {section === 'map' && <MapSection />}
       {section === 'settings' && <SettingsSection />}
@@ -777,53 +775,6 @@ function FeatureOff({ what, note }: { what: string; note?: string }) {
   );
 }
 
-function TeamsSection() {
-  const db = useDB();
-  const teamsOn = featuresOf(db.draft).teams;
-  const [name, setName] = useState('');
-  const [wave, setWave] = useState(3);
-  const live = db.teams.filter((t) => t.session === 'live');
-  const add = () => {
-    if (!name.trim()) return;
-    const prefix = name.replace(/^team\s+/i, '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase().padEnd(4, 'X');
-    const random = Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
-    update((d) => d.teams.push({ id: uid('t'), name: name.trim(), code: `${prefix}-${random}`, wave, session: 'live' }));
-    setName('');
-  };
-  return (
-    <Section>
-      {!teamsOn && <FeatureOff what="Teams" note="Everyone joins solo; the teams below aren’t offered to players." />}
-      <section className="card flush r16">
-        <div className="spread" style={{ padding: '16px 16px 8px' }}><h2 style={{ fontSize: 16, fontWeight: 600 }}>Teams</h2><span className="small muted">Codes go on the table cards</span></div>
-        <div className="scroll-x">
-          <table>
-            <thead><tr><th>Team</th><th>Code</th><th>Wave</th><th>Players</th></tr></thead>
-            <tbody>
-              {live.map((t) => (
-                <tr key={t.id}>
-                  <td><b style={{ fontWeight: 600 }}>{t.name}</b></td>
-                  <td style={{ letterSpacing: '.06em' }}>{t.code}</td>
-                  <td>
-                    <select className="fld sm" style={{ width: 80, height: 34 }} value={t.wave} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.wave = +e.target.value; })}>
-                      {[1, 2, 3, 4].map((w) => <option key={w}>{w}</option>)}
-                    </select>
-                  </td>
-                  <td className="muted">{db.players.filter((p) => p.teamId === t.id).map((p) => p.name).join(', ') || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="row wrap" style={{ padding: 16, gap: 10 }}>
-          <input className="fld sm" style={{ flex: '1 1 220px' }} placeholder="Team name, e.g. Team Hawthorn" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-          <select className="fld sm" style={{ width: 110 }} value={wave} onChange={(e) => setWave(+e.target.value)}>{[1, 2, 3, 4].map((w) => <option key={w} value={w}>Wave {w}</option>)}</select>
-          <button className="primary-sm" onClick={add}>Add team</button>
-        </div>
-      </section>
-    </Section>
-  );
-}
-
 /** Ready-made messages the Games Master can send with one tap (and still edit first). */
 function MessagesSection() {
   const { hunt, set } = useDraft();
@@ -994,7 +945,7 @@ function SettingsSection() {
       <GameLinkCard />
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Import &amp; export</h2>
-        <span className="small muted" style={{ lineHeight: 1.45 }}>A hunt file (JSON) is the whole game in one file: every checkpoint with its clue, answer, hints, QR / NFC code, challenge, placement and hot-or-cold settings; scoring, phases, messages and features; the site plan and every picture; and, with the setup plan, the setup items (GPS, status and photos), kit list, team names and codes, and scheduled announcements. No players or progress. Use it to back up, share with a co-organiser, or start a new game from it (Games → New game → A hunt file). Importing here replaces the draft, and optionally the setup plan and kit list; publish to make it live.</span>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>A hunt file (JSON) contains the hunt design: checkpoints, clues, answers, hints, codes, challenges, scoring, phases, messages, site plan, pictures, setup plan and kit list. It never includes teams, players, scores, progress or scheduled announcements. Use it to back up, share with a co-organiser, or start a new game from it (Games → New game → A hunt file). Importing here replaces the draft, and optionally the setup plan and kit list; publish to make it live.</span>
         <div className="row wrap">
           <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson(true)}>Export whole game</button>
           <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson(false)}>Export hunt only</button>

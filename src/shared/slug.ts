@@ -24,7 +24,7 @@ export const gmPath = (slug: string, sub = '') => `/gm/${slug}${sub ? `/${sub}` 
  * links (redirected to the open game), so no game may use one as its slug.
  */
 export const BUILD_SECTIONS = ['games', 'quick', 'features', 'minigames', 'phases', 'scoring', 'teams', 'messages', 'map', 'settings', 'playtest', 'setup', 'walk'] as const;
-export const GM_PAGES = ['dry-run', 'test', 'setup', 'rehearsal', 'pack-up'] as const;
+export const GM_PAGES = ['dry-run', 'test', 'setup', 'rehearsal', 'pack-up', 'teams', 'print'] as const;
 const RESERVED = new Set<string>([...BUILD_SECTIONS, ...GM_PAGES, 'stops']);
 
 /**

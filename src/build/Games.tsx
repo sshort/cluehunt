@@ -158,9 +158,9 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   };
   const options: [NewGameFrom, string, string][] = [
     ['blank', 'Blank', 'One checkpoint and the finale, ready to fill in'],
-    ...(canCopy ? [['copy', `Copy of “${db.draft.title}”`, 'Its checkpoints, settings, messages, team codes and kit list. No players, progress or published versions'] as [NewGameFrom, string, string]] : []),
+    ...(canCopy ? [['copy', `Copy of “${db.draft.title}”`, 'Its checkpoints, settings, messages and kit list. No teams, players, progress or published versions'] as [NewGameFrom, string, string]] : []),
     ...(examples?.length ? [['example', 'An example hunt', 'A ready-made hunt from the hunt server: checkpoints, clues, puzzles, setup plan and kit list'] as [NewGameFrom, string, string]] : []),
-    ['file', 'A hunt file', from === 'file' && pkg ? `${pkg.hunt.title}: ${pkg.hunt.stops.length} checkpoints${pkg.setup ? `, setup plan` : ''}${pkg.kit ? ', kit list' : ''}. Add teams in Builder → Teams` : 'A .hunt.json exported from the Builder, or an example hunt'],
+    ['file', 'A hunt file', from === 'file' && pkg ? `${pkg.hunt.title}: ${pkg.hunt.stops.length} checkpoints${pkg.setup ? `, setup plan` : ''}${pkg.kit ? ', kit list' : ''}. Add teams in Games Master → Teams` : 'A .hunt.json exported from the Builder, or an example hunt'],
   ];
   return (
     <dialog ref={ref} className="install-dialog" style={{ width: 'min(760px, calc(100vw - 32px))', maxWidth: 'none' }} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()}>
@@ -193,7 +193,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
               </select>
               {example && (() => {
                 const x = examples.find((e) => e.name === example)!;
-                return <span className="small muted">{x.venue}{x.puzzles.length ? ` · puzzles: ${x.puzzles.join(', ')}` : ''}. Add teams in Builder → Teams.</span>;
+                return <span className="small muted">{x.venue}{x.puzzles.length ? ` · puzzles: ${x.puzzles.join(', ')}` : ''}. Add teams in Games Master → Teams.</span>;
               })()}
               {file && !file.ok && <span className="err small">{file.error}</span>}
             </div>

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
+import { plannedKit, plannedSetup } from '../shared/io';
 import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
 import { liveHunt, useDB, useOpenGame } from '../shared/store';
 
@@ -44,10 +45,13 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const draftKey = doorKey(hunt);
   const key = live ? doorKey(effectiveHunt(live)) : draftKey;
   const keyMismatch = !!live && source === 'draft' && draftKey !== key;
+  const teams = source === 'live' ? db.teams : [];
+  const setup = source === 'live' ? db.setup : plannedSetup(db.setup);
+  const kit = source === 'live' ? db.kit : plannedKit(db.kit);
   const html = useMemo(() => packHtml({
-    hunt, teams: db.teams, setup: db.setup, kit: db.kit, starterKey: key,
+    hunt, teams, setup, kit, starterKey: key,
     joinUrl: joinUrl(game.slug, key), tagUrl: (c) => tagUrl(game.slug, c), qr: (t) => qrSvg(t, '#111', '', 300),
-  }, o), [hunt, db.teams, db.setup, db.kit, game.slug, JSON.stringify(o)]);
+  }, o), [hunt, teams, setup, kit, game.slug, JSON.stringify(o)]);
 
   const set = (p: Partial<PrintOptions>) => setOpt((x) => ({ ...x, ...p }));
   const choosePack = (k: PackKind) => {

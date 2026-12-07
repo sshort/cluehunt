@@ -83,10 +83,10 @@ working order.
   (stored as `couple`). Tests build their game from the same file plus made-up teams
   (`test/fixtures/sedgeford.ts`). The CLI's `seed-sample` became
   `import <hunt-file> <slug> [owner-email] [--publish] [--demo]`; the API image carries `hunts/`.
-- [x] The hunt file is the whole game (format version 2; version 1 still imports): hunt (incl.
+- [x] The hunt file carries the hunt design (format version 2; version 1 still imports): hunt (incl.
   site plan, phases, messages, features, challenges), setup plan **with photos**, kit list,
-  team names and codes (no made-up teams), scheduled announcements, and every uploaded picture
-  inside the file (`media`: `/api/media/…` → data URL). No players, progress or rehearsal.
+  and every uploaded picture inside the file (`media`: `/api/media/…` → data URL).
+  No teams, players, scheduled announcements, progress or rehearsal.
   On import the server stores carried pictures as the new game's uploads (`importDeviceGame`),
   so hunts keep referring to `/api/media/…`. A picture that couldn't be fetched stays a link,
   with a warning. Importing into an existing game still replaces the draft (and optionally
@@ -139,7 +139,7 @@ working order.
   it's allowed; one shared camera stays open a minute after the last scanner closes, so moving
   between screens doesn't open it again. Closed at once when the page is hidden or left.
 - [x] Three apps with separate jobs (2026-12-04). The **Builder** writes the hunt (owners and
-  editors only). The **Games Master** has its own tabs: Console, Setup (setup plan, setup walk,
+  editors only). The **Games Master** has its own tabs: Console, Teams (codes, waves, joined players), Setup (setup plan, setup walk,
   kit), Rehearsal, Test mode, Pack up (collect items route by route, clear live teams), Switch
   game, and no links into the Builder. The crew role is now the **Setup** role (still stored as
   `crew`; `grant <slug> <email> setup`): only the Setup and Pack up tabs, and it may pack the kit.
@@ -542,8 +542,8 @@ is stored in `auth_settings` and edited in Account security, not an environment 
 **Auth rollback note:** the hardened player API requires a bearer token for sync and requires
 code/challenge evidence on progress events. Roll back the web and API images together using
 the same `CLUEHUNT_IMAGE_TAG`; an old web image cannot submit compatible events to the new API.
-New Builder team codes are 12 characters after normalization. Rotate any previously issued
-short live team codes in Builder and reprint their cards before relying on them as invitations.
+New Games Master team codes are 12 characters after normalization. Rotate any previously issued
+short live team codes in Games Master and reprint their cards before relying on them as invitations.
 
 ### 2.1 Infrastructure (same server, same compose file)
 - **Postgres:** database `cluehunt`, login `cluehunt` and schema `cluehunt` on the shared
