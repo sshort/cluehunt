@@ -738,7 +738,7 @@ function ScoringSection() {
         </div>
         <span className="small muted" style={{ lineHeight: 1.45 }}>
           {hunt.hotColdView === 'radar'
-            ? 'Radar: each ping shows the real distance and the direction to the checkpoint, heading-up with the phone’s compass, like a sat nav. The reading stays until the next ping, and players can keep pinging automatically.'
+            ? 'Radar: once started, it follows the player like a sat nav, showing the real distance and the direction to the checkpoint, heading-up with the phone’s compass. A wedge shows how sure the direction is. A reading is logged as a ping every “Time between pings”.'
             : 'Hot or cold meter: each ping shows only a band (cold, warm, hot, in the area), never the distance or direction. The reading fades, then the meter rests.'}
         </span>
         <div className="row wrap" style={{ gap: 16 }}>
