@@ -17,8 +17,7 @@ type Me = NonNullable<ReturnType<typeof useMe>>;
 export function describe(r: E.CodeResult): { ok: boolean; title: string; text: string } {
   switch (r.kind) {
     case 'solved':
-      // Finding it solves it, so this is the only place players see its instruction.
-      return { ok: true, title: `Found: ${r.stop.name}`, text: r.stop.instruction ? `Checkpoint solved. ${r.stop.instruction}` : 'Checkpoint solved. Your next clue is ready.' };
+      return { ok: true, title: `Found: ${r.stop.name}`, text: 'Checkpoint solved!' };
     case 'found':
       return { ok: true, title: `Found: ${r.stop.name}`, text: r.stop.type === 'Lockbox' ? 'Now open the cryptex.' : 'One more step: answer on the clue screen.' };
     case 'challenge':
@@ -59,7 +58,6 @@ function ScanBody() {
   // A Sight stop with its reference views: the camera recognises the thing itself.
   const sightStop = f.sight && st.stop?.type === 'Sight' && st.stop.sight?.refs.length && !st.found ? st.stop : null;
   const [helpAsked, setHelpAsked] = useState(false);
-  const [stay, setStay] = useState(false); // solved, with an instruction to read before moving on
   const [mode, setMode] = useState<'photo' | 'qr'>('photo');
   const usePhoto = !!photoStop && (mode === 'photo' || !f.qr);
   const decoysSeen = useRef(new Set<string>()); // each decoy counts once while this screen is open
@@ -83,9 +81,7 @@ function ScanBody() {
     setResult(d);
     if (d.ok) (r.kind === 'challenge' ? fx.step() : fx.success());
     else fx.fail();
-    // A solved checkpoint with an instruction stays up until they've read it.
-    if (d.ok && !(r.kind === 'solved' && r.stop.instruction)) timer.current = window.setTimeout(() => nav(L.play(r.kind === 'challenge' ? 'challenge' : r.kind === 'found' && r.stop.type === 'Lockbox' ? 'finale' : 'clue')), r.kind === 'challenge' ? 900 : 1400);
-    setStay(d.ok && r.kind === 'solved' && !!r.stop.instruction);
+    if (d.ok) timer.current = window.setTimeout(() => nav(L.play(r.kind === 'challenge' ? 'challenge' : r.kind === 'solved' ? 'done' : r.kind === 'found' && r.stop.type === 'Lockbox' ? 'finale' : 'clue')), r.kind === 'challenge' ? 900 : 1400);
   };
 
   return (
@@ -114,7 +110,6 @@ function ScanBody() {
         <div className="card" role="status" style={{ gap: 4, borderColor: result.ok ? 'var(--green)' : '#E3B3A6', background: result.ok ? 'var(--tint)' : 'var(--error-bg)' }}>
           <b style={{ color: result.ok ? 'var(--green-hover)' : 'var(--error)' }}>{result.title}</b>
           <span style={{ fontSize: 14 }}>{result.text}</span>
-          {stay && <Link to={L.play('clue')} className="btn" style={{ marginTop: 8 }}>Done: on to my next clue</Link>}
         </div>
       )}
 
@@ -163,7 +158,7 @@ export function TagLanding() {
     if (!me || block || done.current) return; // once the phase opens, this runs and the scan goes through
     done.current = true;
     const r = scanCode(me as Me, code);
-    if (r.kind === 'challenge') setChallenge(r);
+    if (r.kind === 'challenge' || r.kind === 'solved') setChallenge(r);
     else setRes(describe(r));
   }, [me, code, block]);
 
@@ -183,6 +178,7 @@ export function TagLanding() {
     sessionStorage.setItem(pendingTagKey(L.slug), code);
     return <Navigate to={L.join} replace />;
   }
+  if (challenge?.kind === 'solved') return <Navigate to={L.play('done')} replace />;
   // The link opens the stop's challenge right here.
   if (challenge?.kind === 'challenge') {
     return (

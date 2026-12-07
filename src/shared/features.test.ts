@@ -161,7 +161,7 @@ describe('photo stops', () => {
     g.push(r.events);
     ({ ss, st } = g.state());
     expect(st.wrongTotal).toBe(1);
-    expect(st.breakdown.at(-1)).toEqual({ label: `Wrong photo at ${hunt.stops[0].name}`, pts: -hunt.scoring.wrongPenalty });
+    expect(st.breakdown.at(-1)).toEqual({ label: `Wrong photo at ${hunt.stops[0].name}`, pts: -hunt.scoring.wrongPenalty, stopId: hunt.stops[0].id });
     expect(E.submitPhotoDecoy(hunt, st, ss, 9, 'p1', null).kind).toBe('ignored'); // no such decoy
     const found = E.submitCode(hunt, st, ss, hunt.stops[0].code, 'p1', null);
     expect(found.kind).toBe('solved');

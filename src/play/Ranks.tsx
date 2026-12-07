@@ -18,11 +18,13 @@ function hhmm(t: number) {
   return E.fmtClock(t);
 }
 
-function RanksBody() {
+export interface StandingRow { key: string; rank: number; name: string; meta: string; pts: number; mine: boolean }
+
+/** The leaderboard's rows for this player's session, and whether the top three are hidden for now. */
+export function useStandings(view: 'teams' | 'players') {
   const db = useDB();
   const me = useMe()!;
   const now = useNow(5000);
-  const [view, setView] = useState<'teams' | 'players'>('teams');
   const { hunt, session, states } = allTeamStates(db, me.team.session);
   const hidden = !session.revealed && hhmm(now) >= hunt.hideTopAfter;
 
@@ -42,7 +44,34 @@ function RanksBody() {
     pts: r.pts,
     mine: r.player.id === me.player.id,
   }));
-  const rows = view === 'teams' ? teamRows : playerRows;
+  return { hunt, session, hidden, rows: view === 'teams' ? teamRows : playerRows };
+}
+
+/** Leaderboard rows; with `limit`, the top few plus this player's own row if it's further down. */
+export function StandingsList({ rows, hidden, limit }: { rows: StandingRow[]; hidden: boolean; limit?: number }) {
+  const shown = limit === undefined ? rows : rows.filter((r, i) => i < limit || r.mine);
+  return (
+    <ol className="col" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {shown.map((r) => {
+        const masked = hidden && r.rank <= 3 && !r.mine;
+        return (
+          <li key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 12, padding: '10px 12px', background: r.mine ? 'var(--tint)' : '#fff', border: `1px solid ${r.mine ? 'var(--green)' : 'var(--border)'}` }}>
+            <span className="display" style={{ width: 28, fontSize: 18, textAlign: 'center' }}>{r.rank}</span>
+            <div className="grow col" style={{ gap: 2 }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>{masked ? 'Hidden until the toast' : r.name}</span>
+              <span className="small muted">{masked ? '—' : r.meta}</span>
+            </div>
+            <span style={{ fontSize: 15, fontWeight: 600 }}>{masked ? '•••' : r.pts}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function RanksBody() {
+  const [view, setView] = useState<'teams' | 'players'>('teams');
+  const { hunt, session, hidden, rows } = useStandings(view);
 
   return (
     <div className="phone-body">
@@ -52,21 +81,7 @@ function RanksBody() {
         <button aria-pressed={view === 'players'} onClick={() => setView('players')}>Players</button>
       </div>
       <div className="small muted">Ranked by points. Fastest time breaks a tie, then fewest hot-or-cold pings. Hints cost points.</div>
-      <ol className="col" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-        {rows.map((r) => {
-          const masked = hidden && r.rank <= 3 && !r.mine;
-          return (
-            <li key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 12, padding: '10px 12px', background: r.mine ? 'var(--tint)' : '#fff', border: `1px solid ${r.mine ? 'var(--green)' : 'var(--border)'}` }}>
-              <span className="display" style={{ width: 28, fontSize: 18, textAlign: 'center' }}>{r.rank}</span>
-              <div className="grow col" style={{ gap: 2 }}>
-                <span style={{ fontSize: 15, fontWeight: 600 }}>{masked ? 'Hidden until the toast' : r.name}</span>
-                <span className="small muted">{masked ? '—' : r.meta}</span>
-              </div>
-              <span style={{ fontSize: 15, fontWeight: 600 }}>{masked ? '•••' : r.pts}</span>
-            </li>
-          );
-        })}
-      </ol>
+      <StandingsList rows={rows} hidden={hidden} />
       <div className="note" style={{ alignItems: 'center' }}>
         <IconLock size={18} />
         {session.revealed ? 'Results revealed. Congratulations to the winners!' : `Top three are hidden after ${hunt.hideTopAfter} and revealed at the toast.`}
