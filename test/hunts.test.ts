@@ -16,18 +16,23 @@ describe.each(['desk-general-knowledge', 'desk-computer-geeks'])('%s desk hunt',
   const raw = JSON.parse(readFileSync(`hunts/${name}.hunt.json`, 'utf8'));
   const hunt = raw.hunt;
 
-  it('has ten online checkpoints with discoverable clues and optional source links', () => {
-    expect(hunt.stops).toHaveLength(10);
+  it('has thirteen online checkpoints with web-sourced locks and a cracker near the end', () => {
+    expect(hunt.stops).toHaveLength(13);
     expect(hunt.features.qr).toBe(false);
     expect(hunt.features.hotCold).toBe(false);
     expect(hunt.stops.map((s: { code: string }) => s.code)).toEqual(
-      Array.from({ length: 10 }, (_, i) => `DESK-${String(i + 1).padStart(2, '0')}`),
+      Array.from({ length: 13 }, (_, i) => `DESK-${String(i + 1).padStart(2, '0')}`),
     );
+    expect(hunt.stops.slice(-3).map((s: { type: string; challenge?: { kind: string } }) => [s.type, s.challenge?.kind])).toEqual([
+      ['Mini-game', 'dial'], ['Mini-game', 'cracker'], ['Mini-game', 'cryptex'],
+    ]);
+    expect(hunt.stops[10].challenge.target).toHaveLength(3);
+    expect(hunt.stops[12].challenge.word).toMatch(/^[A-Z]{8}$/);
     for (const stop of hunt.stops) {
-      expect(['Clue', 'Sight']).toContain(stop.type);
+      expect(['Clue', 'Sight', 'Mini-game']).toContain(stop.type);
       expect(stop.clue).not.toMatch(/https?:\/\/|DESK-\d\d|Open:/);
       expect(stop.hints).toHaveLength(3);
-      expect(stop.hints[2]).toMatch(/https?:\/\//);
+      if (stop.challenge?.kind !== 'cracker') expect(stop.hints[2]).toMatch(/https?:\/\//);
       expect(stop.hotCold.enabled).toBe(false);
       expect(stop.gps).toBeUndefined();
       if (stop.type === 'Sight') expect(stop.hints[2]).toContain(stop.code);

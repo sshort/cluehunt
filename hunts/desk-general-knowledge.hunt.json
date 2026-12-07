@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-07T00:00:00.000Z",
+  "exportedAt": "2026-12-07T17:57:32.091Z",
   "hunt": {
     "title": "The Online Curiosity Trail",
     "couple": "",
@@ -31,7 +31,6 @@
       "cache": false,
       "photo": false,
       "sight": true,
-      "challenges": {},
       "answers": true,
       "hints": true,
       "hotCold": false,
@@ -61,21 +60,6 @@
           "The NASA Science page has a large printable image; display it on another screen.",
           "The image is at https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If Sight cannot recognise it, enter backup code DESK-01 on the Scan screen."
         ],
-        "findMe": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
-        "backupSpot": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 12,
-          "y": 45
-        },
-        "notes": [
-          "NASA image and caption: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/"
-        ],
         "sight": {
           "refs": [
             {
@@ -90,7 +74,22 @@
           "showGhost": false,
           "threshold": 0.45,
           "radiusM": 25
-        }
+        },
+        "findMe": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
+        "backupSpot": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 12,
+          "y": 45
+        },
+        "notes": [
+          "NASA image and caption: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/"
+        ]
       },
       {
         "id": "rosetta",
@@ -142,21 +141,6 @@
           "Look beneath the wave for a small white triangle.",
           "The artwork is at https://www.metmuseum.org/art/collection/search/45434 . If Sight cannot recognise it, enter backup code DESK-03 on the Scan screen."
         ],
-        "findMe": "https://www.metmuseum.org/art/collection/search/45434",
-        "backupSpot": "https://www.metmuseum.org/art/collection/search/45434",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 34,
-          "y": 45
-        },
-        "notes": [
-          "Public-domain artwork, The Met: https://www.metmuseum.org/art/collection/search/45434"
-        ],
         "sight": {
           "refs": [
             {
@@ -171,7 +155,22 @@
           "showGhost": false,
           "threshold": 0.45,
           "radiusM": 25
-        }
+        },
+        "findMe": "https://www.metmuseum.org/art/collection/search/45434",
+        "backupSpot": "https://www.metmuseum.org/art/collection/search/45434",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 34,
+          "y": 45
+        },
+        "notes": [
+          "Public-domain artwork, The Met: https://www.metmuseum.org/art/collection/search/45434"
+        ]
       },
       {
         "id": "meridian",
@@ -396,7 +395,146 @@
           "y": 40
         },
         "notes": []
+      },
+      {
+        "id": "apollo-safe",
+        "name": "Three Days in July",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Mini-game",
+        "clue": "The first crewed Moon landing followed a launch and ended with a splashdown, all in one July. Find NASA’s Apollo 11 dates for launch, lunar landing and return to Earth. Use the day of the month from each, in that order, to open the safe.",
+        "code": "DESK-11",
+        "hints": [
+          "The mission is Apollo 11; all three events happened in July 1969.",
+          "NASA’s mission summary lists the three dates together. Read just the day numbers, not the month or year.",
+          "Set the dial to 16, 20, 24. Source: https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html ."
+        ],
+        "findMe": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html",
+        "backupSpot": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html",
+        "estMin": 6,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 85,
+          "y": 75
+        },
+        "notes": [
+          "Source for the lock code: https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html"
+        ],
+        "challenge": {
+          "kind": "dial",
+          "title": "The Apollo Safe",
+          "prompt": "Set the three July day numbers for launch, Moon landing and return, in that order.",
+          "target": [
+            16,
+            20,
+            24
+          ],
+          "clicks": true
+        }
+      },
+      {
+        "id": "curiosity-cracker",
+        "name": "A Snap Before the Finish",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Mini-game",
+        "clue": "A small celebration before the final lock: open the on-screen cracker and time each pull while the needle crosses the gold band.",
+        "code": "DESK-12",
+        "hints": [
+          "Watch the needle before tapping PULL!",
+          "Tap while the needle is inside the gold band; a miss lets you retry that pull.",
+          "Complete all three pulls in the on-screen Cracker Snap game to continue."
+        ],
+        "findMe": "Open the mini-game from this clue",
+        "backupSpot": "Open the mini-game from this clue",
+        "estMin": 3,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 85,
+          "y": 55
+        },
+        "notes": [],
+        "challenge": {
+          "kind": "cracker",
+          "title": "Cracker Snap",
+          "prompt": "Tap PULL! while the swinging needle is in the gold band. Complete three pulls.",
+          "pulls": 3,
+          "speed": "medium"
+        }
+      },
+      {
+        "id": "voyage-cryptex",
+        "name": "The Ship That Came Home",
+        "location": "Online",
+        "zone": "At your desk",
+        "type": "Mini-game",
+        "clue": "Five ships left Spain on a voyage that became the first circumnavigation of the globe. Only one of the original fleet completed the circuit. Find an online history of Magellan’s expedition and set the surviving ship’s eight-letter name on the cryptex.",
+        "code": "DESK-13",
+        "hints": [
+          "Magellan did not command the ship when it returned; Juan Sebastián Elcano did.",
+          "The opening summary of World History Encyclopedia’s Magellan article names the only ship to finish.",
+          "The ship was VICTORIA. Source: https://www.worldhistory.org/Ferdinand_Magellan/ ."
+        ],
+        "findMe": "https://www.worldhistory.org/Ferdinand_Magellan/",
+        "backupSpot": "https://www.worldhistory.org/Ferdinand_Magellan/",
+        "estMin": 6,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 85,
+          "y": 35
+        },
+        "notes": [
+          "Source for the lock code: https://www.worldhistory.org/Ferdinand_Magellan/"
+        ],
+        "challenge": {
+          "kind": "cryptex",
+          "title": "The Explorer’s Cryptex",
+          "prompt": "Set the eight letters of the ship that completed the first circumnavigation.",
+          "word": "VICTORIA"
+        }
       }
     ]
-  }
+  },
+  "setup": [
+    {
+      "id": "si_blue-marble",
+      "item": "Nothing to place: the landmark itself (check it’s visible)",
+      "code": "DESK-01",
+      "stopId": "blue-marble",
+      "spot": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
+      "route": "At your desk",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_rosetta",
+      "item": "Nothing to place: the clue is on the phone",
+      "code": "DESK-02",
+      "stopId": "rosetta",
+      "spot": "https://www.britishmuseum.org/sites/default/files/2023-11/Room-4-Touch-Tour-Guide.pdf#page=17",
+      "route": "At your desk",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_great-wave",
+      "item": "Nothing to place: the landmark itself (check it’s visible)",
+      "code": "DESK-03",
+      "stopId": "great-wave",
+      "spot": "https://www.metmuseum.org/art/collection/search/45434",
+      "route": "At your desk",
+      "status": "Not placed"
+    }
+  ],
+  "kit": []
 }
