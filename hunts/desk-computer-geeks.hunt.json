@@ -48,7 +48,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "At a wartime codebreaking site, rows of rotating drums helped attack a cipher. Find the National Museum of Computing’s image of this machine and display it on another screen. Tap the camera button below this clue on your game device, then point its camera at the image.",
+        "clue": "At a wartime codebreaking site, rows of rotating drums helped attack a cipher. Use another PC, tablet or phone to find the National Museum of Computing’s image of this machine. Scan the picture that you find using the camera on this device, then tell me which cipher machine’s messages it helped break.",
         "code": "DESK-01",
         "answer": {
           "value": "enigma",
@@ -210,7 +210,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "An early commercial disk drive needed a cabinet to store a few megabytes. Find the Computer History Museum’s picture of its disk stack and display it on another screen. Tap the camera button below this clue on your game device, then point its camera at the image.",
+        "clue": "An early commercial disk drive needed a cabinet to store a few megabytes. Use another PC, tablet or phone to find the Computer History Museum’s picture of its disk stack. Scan the picture that you find using the camera on this device, then tell me how many large disks were stacked in the drive.",
         "code": "DESK-05",
         "answer": {
           "value": "50",
