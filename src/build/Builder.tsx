@@ -753,7 +753,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
       <div className="row wrap"><Field label={stop.type === 'Live staff' ? 'Manual code (the staff password)' : 'Manual code'} flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
       <div className="col" style={{ gap: 8 }}>
         <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>Click to move it</span></span>
-        <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} />
+        <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} onMovePin={(_, x, y) => edit((s) => { s.map = { x, y }; })} draggable={[stop.id]} />
       </div>
       <GpsFields stop={stop} />
       {featuresOf(hunt).hotCold && <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
@@ -1051,13 +1051,14 @@ function MapSection() {
           </select>
         </div>
         <PictureField label="Site plan picture: the venue’s map or a photo of it (only organisers see it)" value={hunt.sitePlan} allowUrl={false} maxSide={2400} onChange={(url) => set((h) => { if (url) h.sitePlan = url; else delete h.sitePlan; })} />
-        <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })} />
+        <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })}
+          onMovePin={(id, x, y) => { setSel(id); set((h) => { const s = h.stops.find((x) => x.id === id); if (s) s.map = { x, y }; }); }} onSelect={setSel} />
         <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
           <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold checkpoints still need one` : ''}</span>
           <Link to={O.build('walk')} className="primary-sm">Walk the route</Link>
         </div>
         <GoogleMapsPanel hunt={hunt} />
-        <span className="small muted">Click the plan to move the selected checkpoint’s pin. Players only ever see found checkpoints and their current zone; the Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
+        <span className="small muted">Drag a pin to move it, or click a pin to select it and then click the plan where it goes. Players only ever see found checkpoints and their current zone; the Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
       </section>
     </Section>
   );

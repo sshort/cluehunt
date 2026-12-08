@@ -1,6 +1,7 @@
 // Venue site plan with stop pins: the hunt's own plan picture (data, like
 // everything about a venue), or a blank grid. Pins are in a 100 × 70 space
 // laid over the plan.
+import { useRef, useState } from 'react';
 import type { Stop } from '../shared/types';
 
 /** A plan picture this map can show (an upload, a web address or a data URL). */
@@ -16,18 +17,53 @@ export interface MapDot {
   icon?: string; // a playing piece (emoji) drawn in the team's colour
 }
 
-export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, height = 240, compactStops = false }: { plan?: string; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; height?: number | string; compactStops?: boolean }) {
+/**
+ * `onPick`: a click on the plan (moves the selected pin). `onMovePin`: a pin dragged to a new place,
+ * saved once on release; `draggable` limits which pins can be dragged (default: all). `onSelect`: a pin clicked.
+ */
+export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, onMovePin, onSelect, draggable, height = 240, compactStops = false }: { plan?: string; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; onMovePin?: (stopId: string, x: number, y: number) => void; onSelect?: (stopId: string) => void; draggable?: string[]; height?: number | string; compactStops?: boolean }) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [drag, setDrag] = useState<{ id: string; x: number; y: number; moved: boolean } | null>(null);
+  const skipClick = useRef(false); // the click that ends a drag mustn't also move the selected pin
+  /** A screen point on the plan, in its 100 × 70 space (half-unit steps). */
+  const toPlan = (clientX: number, clientY: number) => {
+    const ctm = svgRef.current?.getScreenCTM();
+    if (!ctm) return null;
+    const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+    const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v * 2) / 2));
+    return { x: clamp(p.x, 100), y: clamp(p.y, 70) };
+  };
   const click = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (skipClick.current) {
+      skipClick.current = false;
+      return;
+    }
     if (!onPick) return;
-    const svg = e.currentTarget;
-    const ctm = svg.getScreenCTM();
-    if (!ctm) return;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-    const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v)));
-    onPick(clamp(p.x, 100), clamp(p.y, 70));
+    const p = toPlan(e.clientX, e.clientY);
+    if (p) onPick(p.x, p.y);
+  };
+  const canDrag = (id: string) => !!onMovePin && (!draggable || draggable.includes(id));
+  const startDrag = (e: React.PointerEvent, s: Stop) => {
+    if (!canDrag(s.id) && !onSelect) return;
+    e.stopPropagation();
+    if (!canDrag(s.id)) return;
+    svgRef.current?.setPointerCapture(e.pointerId);
+    setDrag({ id: s.id, x: s.map.x, y: s.map.y, moved: false });
+  };
+  const moveDrag = (e: React.PointerEvent) => {
+    if (!drag) return;
+    const p = toPlan(e.clientX, e.clientY);
+    if (p && (p.x !== drag.x || p.y !== drag.y)) setDrag({ ...drag, ...p, moved: true });
+  };
+  const endDrag = () => {
+    if (!drag) return;
+    if (drag.moved) onMovePin?.(drag.id, drag.x, drag.y);
+    else onSelect?.(drag.id); // a click on the pin, not a drag
+    skipClick.current = true;
+    setDrag(null);
   };
   return (
-    <svg viewBox="0 0 100 70" role="img" aria-label="Venue site plan with checkpoint pins" onClick={click} style={{ width: '100%', height, display: 'block', borderRadius: 10, background: '#EEF1EC', border: '1px dashed #BDB6A6', cursor: onPick ? 'crosshair' : 'default' }} preserveAspectRatio="xMidYMid meet">
+    <svg ref={svgRef} viewBox="0 0 100 70" role="img" aria-label="Venue site plan with checkpoint pins" onClick={click} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => setDrag(null)} style={{ width: '100%', height, display: 'block', borderRadius: 10, background: '#EEF1EC', border: '1px dashed #BDB6A6', cursor: drag ? 'grabbing' : onPick ? 'crosshair' : 'default' }} preserveAspectRatio="xMidYMid meet">
       {showable(plan) ? (
         <image href={plan} x="0" y="0" width="100" height="70" preserveAspectRatio="xMidYMid meet" />
       ) : (
@@ -39,8 +75,12 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, heig
       {stops.map((s, i) => {
         const finale = s.type === 'Lockbox';
         const sel = s.id === selected;
+        const at = drag?.id === s.id ? drag : s.map;
+        const grab = canDrag(s.id);
         return (
-          <g key={s.id} transform={`translate(${s.map.x} ${s.map.y})`}>
+          <g key={s.id} transform={`translate(${at.x} ${at.y})`} style={{ cursor: grab ? (drag?.id === s.id ? 'grabbing' : 'grab') : onSelect ? 'pointer' : undefined, touchAction: grab ? 'none' : undefined }}
+            onPointerDown={(e) => startDrag(e, s)} onClick={(e) => { if (!onSelect || grab) return; e.stopPropagation(); onSelect(s.id); }}>
+            {(grab || onSelect) && <circle r="4.2" fill="transparent" />}
             <circle r={compactStops ? (sel ? 2.5 : 2) : (sel ? 3.2 : 2.6)} fill={finale ? '#B5832A' : sel ? '#2F6B4F' : '#1F2A24'} stroke="#fff" strokeWidth={compactStops ? '.35' : '.5'} />
             <text textAnchor="middle" dominantBaseline="central" fontSize={compactStops ? '1.8' : '2.4'} fontWeight="600" fill="#fff" fontFamily="Inter, sans-serif">{labels[i]}</text>
           </g>
