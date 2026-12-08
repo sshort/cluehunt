@@ -248,7 +248,7 @@
         "location": "At your table or online",
         "zone": "Christmas trail",
         "type": "Mini-game",
-        "clue": "Four carols have lost their first words. Take the first letter of each missing word, in order, and set the cryptex: 1. _____ Night, Holy Night; 2. _____ First Noel; 3. _____ in a Manger; 4. _____ the Red-Nosed Reindeer.",
+        "clue": "Four carols have lost their first words. Take the first letter of each missing word, in order, and set the cryptex: 1. _____ Night, Holy Night; 2. _____ First Noel; 3. _____ in a Manger; 4. _____ the Red-Nosed Reindeer. If you are at a table, your host may give you a cut-out mask and letter grid instead: line up their top triangles and read the four windows from top to bottom.",
         "code": "XMS-05",
         "hints": [
           "Think of familiar carol titles.",
@@ -267,14 +267,17 @@
           "x": 66,
           "y": 45
         },
-        "notes": [],
+        "notes": [
+          "Optional Cricut table prop: christmas-carol-grid.svg and christmas-carol-mask.svg, with cutting instructions in christmas-carol-mask.md. The windows reveal the cryptex answer STAR."
+        ],
         "challenge": {
           "kind": "cryptex",
           "title": "The Carol Cryptex",
           "prompt": "Set the rings to the first letters of the four missing words.",
           "word": "STAR"
         },
-        "digit": 6
+        "digit": 6,
+        "instruction": "At a table, align the cardstock mask on the letter grid to reveal the cryptex word. Online, use the carol titles in the clue."
       },
       {
         "id": "twelve-days",

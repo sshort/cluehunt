@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
+  <rect width="100" height="100" fill="#fffdf5"/>
+  <rect x="0.5" y="0.5" width="99" height="99" fill="none" stroke="#152d26" stroke-width="1"/>
+  <path d="M47 3 L53 3 L50 8 Z" fill="#152d26"/>
+  <g stroke="#c6d3cb" stroke-width="0.4">
+    <path d="M10 10H90 M10 30H90 M10 50H90 M10 70H90 M10 90H90"/>
+    <path d="M10 10V90 M30 10V90 M50 10V90 M70 10V90 M90 10V90"/>
+  </g>
+  <g fill="#152d26" font-family="Arial,sans-serif" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle">
+    <text x="20" y="20">N</text><text x="40" y="20">S</text><text x="60" y="20">O</text><text x="80" y="20">E</text>
+    <text x="20" y="40">C</text><text x="40" y="40">A</text><text x="60" y="40">L</text><text x="80" y="40">T</text>
+    <text x="20" y="60">A</text><text x="40" y="60">R</text><text x="60" y="60">E</text><text x="80" y="60">Y</text>
+    <text x="20" y="80">I</text><text x="40" y="80">N</text><text x="60" y="80">R</text><text x="80" y="80">D</text>
+  </g>
+</svg>
