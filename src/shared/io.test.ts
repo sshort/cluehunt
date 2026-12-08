@@ -82,4 +82,17 @@ describe('hunt file package', () => {
     const r = parseHuntFile(JSON.stringify({ format: 'cluehunt.hunt', version: 1, hunt: blankHunt('Old') }), blankHunt('x'));
     expect(r.ok && r.hunt.title).toBe('Old');
   });
+
+  it('preserves safe downloadable print files and drops unsafe paths', async () => {
+    const hunt = blankHunt('Printable hunt');
+    hunt.printables = [
+      { label: 'Cut template', path: '/printables/christmas-present/christmas-present-net.svg' },
+      { label: 'Unsafe link', path: 'javascript:alert(1)' },
+      { label: 'Outside printables', path: '/admin/secrets.pdf' },
+    ];
+    const text = await exportPackage({ hunt }, async () => '');
+    const parsed = parseHuntFile(text, blankHunt('x'));
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.hunt.printables).toEqual([{ label: 'Cut template', path: '/printables/christmas-present/christmas-present-net.svg' }]);
+  });
 });

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="100mm" viewBox="0 0 60 100">
+  <rect width="60" height="100" fill="#fffdf5"/>
+  <rect x="0.5" y="0.5" width="59" height="99" fill="none" stroke="#152d26" stroke-width="0.5"/>
+  <g fill="#152d26" font-family="Arial,sans-serif" font-size="2.3" text-anchor="middle">
+    <text x="10" y="21">HOLLY</text>
+    <text x="23" y="21">BELL</text>
+    <text x="37" y="21">MITTEN</text>
+    <text x="50" y="21">SNOW</text>
+  </g>
+  <g transform="translate(7 5)">
+    <path d="M0 2Q1 -1 3 1Q5 -1 6 2Q4 3 3 2Q2 3 0 2Z" fill="#24563d"/>
+    <circle cx="3" cy="4" r="1" fill="#a93232"/>
+  </g>
+  <g transform="translate(20 4)">
+    <path d="M0 5V3Q0 0 3 0Q6 0 6 3V5L7 6H-1Z" fill="#6b4d23"/>
+    <circle cx="3" cy="7" r="1" fill="#6b4d23"/>
+  </g>
+  <g transform="translate(29 0)">
+    <path d="M5 10V5Q5 3 7 3Q9 3 9 5V6Q10 4 11 5Q12 6 10 9L9 10Z" fill="#8a3544"/>
+  </g>
+  <g transform="translate(50 8)" fill="none" stroke="#315c78" stroke-width="0.7">
+    <path d="M0 -4V4 M-4 0H4 M-3 -3L3 3 M3 -3L-3 3"/>
+  </g>
+</svg>

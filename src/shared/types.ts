@@ -212,6 +212,8 @@ export interface Hunt {
   scoring: Scoring;
   phases?: Phase[];
   quickMessages?: QuickMessage[];
+  /** Optional downloadable cut/print assets shown in Printables. Paths are served by this app. */
+  printables?: { label: string; path: string }[];
   features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   sitePlan?: string; // venue site plan picture: an /api/media/… address, a web address or a data URL
   /** Optional: teams start at different points on the checkpoint loop (routes.ts). Missing: everyone follows the list in order. */
