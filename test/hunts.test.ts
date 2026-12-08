@@ -119,7 +119,7 @@ describe('Christmas fold-and-reveal present', () => {
     const windows = Array.from(net.matchAll(/M(\d+) (\d+)H(\d+)V(\d+)H\d+Z/g))
       .filter(([, left, , right]) => Number(right) - Number(left) === 12);
     expect(windows.map(([, x, y]) => [Number(x) + 6, Number(y) + 6])).toEqual([
-      [75, 120], [75, 140], [75, 160], [75, 180],
+      [72, 120], [80, 140], [70, 160], [78, 180],
     ]);
     const seals = new Map(Array.from(back.matchAll(/<text x="(\d+)" y="21">([A-Z]+)<\/text>/g),
       ([, x, name]) => [name, Number(x)]));
@@ -129,10 +129,12 @@ describe('Christmas fold-and-reveal present', () => {
       expect(front).toContain('width="60mm" height="100mm"');
       const pairs = new Map(Array.from(front.matchAll(/<text x="(\d+)" y="(\d+)">([A-Z]{2})<\/text>/g),
         ([, x, y, pair]) => [`${x},${y}`, pair]));
-      const revealed = (seal: string) => windows.map(([, , y]) => {
+      expect(pairs.size).toBe(40); // four playable pairs plus six decoy pairs on each lower intervening row
+      const revealed = (seal: string) => windows.map(([, x, y]) => {
         const frontX = 60 - seals.get(seal)!; // the two printed faces are glued back-to-back
+        const cardX = frontX + Number(x) + 6 - 75; // each cut window has its own horizontal offset
         const cardY = Number(y) + 6 - 100; // the insert starts at the top score line
-        return pairs.get(`${frontX},${cardY}`);
+        return pairs.get(`${cardX},${cardY}`);
       }).join('');
       expect(revealed(teamSeal)).toBe('ENVELOPE');
       expect(new Set(Object.keys(teamFaces).map(revealed))).toEqual(new Set(['ENVELOPE', 'STOCKING', 'SNOWBALL', 'REINDEER']));

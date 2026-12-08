@@ -21,9 +21,9 @@ export const CHRISTMAS_PRINTABLES: PrintableFile[] = [
     carol(`grid-${seal}`, `Team ${letter} · ${seal} grid`, '100 × 100 mm printed letter grid. Pair it with this team’s mask.'),
     carol(`mask-${seal}`, `Team ${letter} · ${seal} mask`, '100 × 100 mm Cricut cut file with four answer windows and a top alignment hole.'),
   ]),
-  present('net', 'Parcel net', '150 × 225 mm Cricut file. Set the red SCORE lines to Score, then Attach to CUT.'),
+  present('net', 'Parcel net', '150 × 225 mm Cricut file with staggered windows. Set red SCORE lines to Score, then Attach to CUT. Use with the current letter faces.'),
   present('insert-back', 'Common symbol face', '60 × 100 mm print. Glue one to the back of each team’s hidden letter face.'),
-  ...TEAMS.map(({ letter, seal }) => present(`insert-${seal}`, `Team ${letter} · hidden letter face`, '60 × 100 mm print. Pair with the common symbol face; keep the letters hidden until play.')),
+  ...TEAMS.map(({ letter, seal }) => present(`insert-${seal}`, `Team ${letter} · hidden letter face`, '60 × 100 mm print with decoy letter rows. Pair with the common symbol face and the current parcel net.')),
 ];
 
 export function printablesForHunt(hunt: Hunt): PrintableFile[] {
