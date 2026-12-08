@@ -28,7 +28,7 @@ describe('printable descriptions and old Christmas copies', () => {
 
   it('uses Builder clue set names for custom file packs and preserves explicit shared files', () => {
     const hunt = blankHunt('Example');
-    hunt.clueSets = [{ id: 'holly', name: 'Holly team', code: 'SET-HOLLY123456', overrides: {} }];
+    hunt.clueSets = [{ id: 'holly', name: 'Holly team', overrides: {} }];
     hunt.printables = [
       { label: 'Holly card', path: '/printables/custom/holly.svg', teamPack: 'holly' },
       { label: 'Shared card', path: CHRISTMAS_PRINTABLES[0].path, teamPack: '' },

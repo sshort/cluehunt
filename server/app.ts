@@ -33,6 +33,7 @@
 //   PUT  /api/organiser/games/:slug/teams {teams}
 //   POST /api/organiser/games/:slug/events {events}
 //   POST /api/organiser/games/:slug/players/:playerId/remove   a duplicate player out (and their empty solo team)
+//   POST /api/organiser/games/:slug/players/:playerId/move     a player to another team, before either team's wave starts
 //   POST /api/organiser/games/:slug/clear-test
 //   POST /api/organiser/games/:slug/reset-live   owner: remove every live team, player and event
 //   POST /api/organiser/games/:slug/copy-as-demo {slug}  owner: copy it, progress and all, as a demo game
@@ -533,6 +534,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/games/:slug/players/:playerId/remove', async (c) => {
     return c.json(await db.tx(async (q) => P.removePlayer(q, (await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN)).id, c.req.param('playerId'))));
+  });
+
+  app.post('/organiser/games/:slug/players/:playerId/move', async (c) => {
+    const b = await body(c);
+    return c.json(await db.tx(async (q) => P.movePlayer(q, (await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN)).id, c.req.param('playerId'), b.teamId)));
   });
 
   app.post('/organiser/games/:slug/copy-as-demo', async (c) => {

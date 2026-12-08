@@ -143,20 +143,10 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
   let team: Team | undefined;
   if (input.mode === 'team') {
     if (!f.teams) throw new ApiError(400, 'Everyone plays solo in this hunt.');
-    const code = normalizeCode(String(input.teamCode ?? ''));
-    team = await joinableTeam(q, g.id, code);
-    if (!team) {
-      const set = g.hunt.clueSets?.find((s) => normalizeCode(s.code) === code);
-      if (set) {
-        const started = (await q.query<{ n: number | null }>("select max((data->>'n')::int) as n from events where game_id = $1 and session = 'live' and kind = 'wave'", [g.id])).rows[0]?.n ?? 0;
-        const id = `t_${randomUUID()}`;
-        await q.query(`insert into teams (game_id, id, name, code, wave, session, clue_set_id) values ($1, $2, $3, $4, $5, 'live', $6) on conflict do nothing`, [g.id, id, set.name, set.code, started + 1, set.id]);
-        team = await joinableTeam(q, g.id, code);
-      }
-    }
+    team = await joinableTeam(q, g.id, normalizeCode(String(input.teamCode ?? '')));
     if (!team) throw new ApiError(400, 'We don’t recognise that team code. It’s on your table card.');
   } else {
-    if (g.hunt.clueSets?.length) throw new ApiError(400, 'Use the team code on your clue-set card to join this hunt.');
+    if (g.hunt.clueSets?.length) throw new ApiError(400, 'This hunt is played in teams: join with the team code on your team card.');
     // The same name already playing solo is most likely this person again, from a
     // phone or browser that forgot them (Safari vs the home-screen app, a private
     // tab). Ask first; they carry on with their SOLO code, or say they're someone else.
@@ -243,6 +233,43 @@ export async function removePlayer(q: Queryable, gameId: string, playerId: strin
   )).rows[0];
   if (!p) throw new ApiError(404, 'No such player.');
   await q.query('delete from players where game_id = $1 and id = $2', [gameId, playerId]);
+  const left = (await q.query('select 1 from players where game_id = $1 and team_id = $2 limit 1', [gameId, p.team_id])).rows.length;
+  const teamRemoved = !left && normalizeCode(p.code).startsWith('SOLO');
+  if (teamRemoved) {
+    await q.query('delete from events where game_id = $1 and team_id = $2', [gameId, p.team_id]);
+    await q.query('delete from teams where game_id = $1 and id = $2', [gameId, p.team_id]);
+  }
+  return { ok: true, teamRemoved };
+}
+
+/**
+ * The Games Master moves a player to another team (Games Master → Teams) before either
+ * team's wave starts. Their join (and anything else they sent) moves too, renumbered so
+ * every device syncs it again. Their phone picks up the new team and its content on its next sync.
+ * A solo team left with nobody goes, as when a player is removed.
+ */
+export async function movePlayer(q: Queryable, gameId: string, playerId: string, teamId: unknown) {
+  if (typeof teamId !== 'string' || !teamId) throw new ApiError(400, 'Choose a team to move the player to.');
+  const p = (await q.query<{ team_id: string; code: string; wave: number; session: SessionKind }>(
+    'select p.team_id, t.code, t.wave, t.session from players p join teams t on t.game_id = p.game_id and t.id = p.team_id where p.game_id = $1 and p.id = $2',
+    [gameId, playerId],
+  )).rows[0];
+  if (!p) throw new ApiError(404, 'No such player.');
+  if (p.team_id === teamId) return { ok: true, teamRemoved: false };
+  const to = (await q.query<{ code: string; wave: number; session: SessionKind; bot: boolean }>(
+    'select code, wave, session, bot from teams where game_id = $1 and id = $2', [gameId, teamId],
+  )).rows[0];
+  if (!to || to.bot || normalizeCode(to.code).startsWith('SOLO')) throw new ApiError(404, 'No such team.');
+  if (to.session !== p.session) throw new ApiError(400, 'Players can only move between teams of the same session.');
+  const started = (await q.query<{ n: number }>(
+    `select distinct (data->>'n')::int as n from events where game_id = $1 and session = $2 and kind = 'wave'`, [gameId, p.session],
+  )).rows.map((r) => r.n);
+  if (started.includes(p.wave) || started.includes(to.wave)) throw new ApiError(409, 'Players can only move before their team’s wave starts.');
+  await q.query('update players set team_id = $3 where game_id = $1 and id = $2', [gameId, playerId, teamId]);
+  await q.query(
+    `update events set team_id = $3, seq = nextval(pg_get_serial_sequence('events', 'seq')) where game_id = $1 and player_id = $2`,
+    [gameId, playerId, teamId],
+  );
   const left = (await q.query('select 1 from players where game_id = $1 and team_id = $2 limit 1', [gameId, p.team_id])).rows.length;
   const teamRemoved = !left && normalizeCode(p.code).startsWith('SOLO');
   if (teamRemoved) {

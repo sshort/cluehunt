@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { featuresOf } from '../shared/features';
 import * as E from '../shared/engine';
-import { liveHunt, uid, update, useDB } from '../shared/store';
+import { gm, liveHunt, uid, update, useDB } from '../shared/store';
+import type { Player } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { GmPage } from './GmShell';
 
@@ -15,6 +16,8 @@ export function Teams() {
   const started = E.sessionState(db.events, 'live').wavesStarted;
   const [name, setName] = useState('');
   const [wave, setWave] = useState(3);
+  const [moving, setMoving] = useState('');
+  const [error, setError] = useState('');
   const live = db.teams.filter((t) => t.session === 'live' && !t.bot);
   const add = () => {
     if (!name.trim()) return;
@@ -23,14 +26,24 @@ export function Teams() {
     update((d) => d.teams.push({ id: uid('t'), name: name.trim(), code: `${prefix}-${random}`, wave, session: 'live' }));
     setName('');
   };
+  const builderTeam = (id?: string) => clueSets.find((s) => s.id === id)?.name;
+  const move = async (p: Player, teamId: string) => {
+    setMoving(p.id);
+    setError('');
+    const err = await gm.movePlayer(p.id, teamId);
+    setMoving('');
+    if (err) setError(err);
+  };
   return <GmPage title="Teams" actions={<Link className="ghost dark" to={`${O.gm('print')}?pack=player`}>Print team cards</Link>}>
     <div className="col" style={{ maxWidth: 960, gap: 16 }}>
       {!teamsOn && <div className="note">Teams are switched off in the published hunt. Everyone joins solo; publish a hunt with Teams enabled to use these codes.</div>}
       <section className="card flush r16">
         <div className="spread" style={{ padding: '16px 16px 8px' }}><h2 style={{ fontSize: 16, fontWeight: 600 }}>Teams</h2><span className="small muted">Codes go on the team cards</span></div>
+        {clueSets.length > 0 && <p className="small muted" style={{ padding: '0 16px 8px' }}>This hunt has Builder teams with their own clues and pictures. Choose which one each team plays, and move players between teams, before its wave starts.</p>}
+        {error && <div className="err" role="alert" style={{ margin: '0 16px 8px' }}>{error}</div>}
         <div className="scroll-x">
           <table>
-            <thead><tr><th>Team</th><th>Code</th><th>Wave</th>{clueSets.length > 0 && <th>Clue set</th>}<th>Players</th></tr></thead>
+            <thead><tr><th>Team</th><th>Code</th><th>Wave</th>{clueSets.length > 0 && <th>Plays</th>}<th>Players</th></tr></thead>
             <tbody>{live.map((t) => <tr key={t.id}>
               <td><b style={{ fontWeight: 600 }}>{t.name}</b></td>
               <td style={{ letterSpacing: '.06em' }}>{t.code}</td>
@@ -38,10 +51,22 @@ export function Teams() {
                 {[1, 2, 3, 4].map((w) => <option key={w} value={w}>{w}</option>)}
               </select></td>
               {clueSets.length > 0 && <td><select className="fld sm" value={t.clueSetId ?? ''} disabled={started.has(t.wave)} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.clueSetId = e.target.value || undefined; })}>
-                <option value="">Needs assignment</option>
+                <option value="">Choose a Builder team</option>
                 {clueSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select></td>}
-              <td className="muted">{db.players.filter((p) => p.teamId === t.id).map((p) => p.name).join(', ') || '—'}</td>
+              <td>{(() => {
+                const players = db.players.filter((p) => p.teamId === t.id);
+                if (!players.length) return <span className="muted">—</span>;
+                if (started.has(t.wave)) return <span className="muted">{players.map((p) => p.name).join(', ')}</span>;
+                const targets = live.filter((x) => x.id !== t.id && !started.has(x.wave));
+                return <div className="col" style={{ gap: 4 }}>{players.map((p) => <div key={p.id} className="row" style={{ gap: 8 }}>
+                  <span style={{ minWidth: 90 }}>{p.name}</span>
+                  {targets.length > 0 && <select className="fld sm" style={{ height: 30, width: 'auto' }} aria-label={`Move ${p.name} to another team`} value="" disabled={!!moving} onChange={(e) => e.target.value && void move(p, e.target.value)}>
+                    <option value="">{moving === p.id ? 'Moving…' : 'Move to…'}</option>
+                    {targets.map((x) => <option key={x.id} value={x.id}>{x.name}{builderTeam(x.clueSetId) ? ` (${builderTeam(x.clueSetId)})` : ''}</option>)}
+                  </select>}
+                </div>)}</div>;
+              })()}</td>
             </tr>)}</tbody>
           </table>
         </div>

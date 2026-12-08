@@ -157,14 +157,14 @@ export async function putTeams(q: Queryable, game: Game, input: unknown) {
   if (!Array.isArray(input) || input.length > 500) throw new ApiError(400, 'Send a list of teams.');
   const hunt = (await q.query<{ hunt: Hunt }>('select hunt from hunt_versions where game_id = $1 order by version desc limit 1', [game.id])).rows[0]?.hunt;
   for (const t of input.map(cleanTeam)) {
-    if (t.clueSetId && !hunt?.clueSets?.some((s) => s.id === t.clueSetId)) throw new ApiError(400, 'That clue set is not in the published hunt.');
+    if (t.clueSetId && !hunt?.clueSets?.some((s) => s.id === t.clueSetId)) throw new ApiError(400, 'That Builder team is not in the published hunt.');
     const old = (await q.query<{ code: string; wave: number; clue_set_id: string | null }>('select code, wave, clue_set_id from teams where game_id = $1 and id = $2', [game.id, t.id])).rows[0];
     if (old && old.clue_set_id !== (t.clueSetId ?? null)) {
       const started = (await q.query<{ id: string }>(
         `select id from events where game_id = $1 and session = 'live' and kind = 'wave' and (data->>'n')::int = $2 limit 1`,
         [game.id, old.wave],
       )).rows.length > 0;
-      if (started) throw new ApiError(409, 'A team’s clue set cannot change after its wave has started.');
+      if (started) throw new ApiError(409, 'A team’s Builder team cannot change after its wave has started.');
     }
     // Phones join with these codes, test teams included (a dry run), so new ones must be hard to guess.
     if (!t.bot && (!old || normalizeCode(old.code) !== normalizeCode(t.code)) && normalizeCode(t.code).length < 12) {
@@ -206,7 +206,7 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown) {
            where t.game_id = $1 and t.session = 'live' and t.wave = $2`, [game.id, wave],
         )).rows;
         if (!joined.length || joined.some((t) => !hunt.clueSets?.some((s) => s.id === t.clue_set_id))) {
-          throw new ApiError(409, 'Assign every joined team a clue set before starting this wave.');
+          throw new ApiError(409, 'Choose a Builder team for every joined team before starting this wave.');
         }
       }
     }
