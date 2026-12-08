@@ -183,7 +183,7 @@
         "location": "Beside St John’s Church",
         "zone": "The Common",
         "type": "Sight",
-        "clue": "A stone cross on curved steps, a poppy wreath at its heart. Find where the village remembers, beside the church of St John.",
+        "clue": "A stone cross on curved steps, a poppy wreath at its heart. Find where the village remembers, beside the church of St John. When you reach it, tap the camera button below this clue and point your device’s camera at the memorial.",
         "hints": [
           "St John’s Church is on the Common’s eastern side.",
           "The memorial stands in front of the church.",
@@ -291,7 +291,7 @@
         "location": "High Street",
         "zone": "High Street",
         "type": "Sight",
-        "clue": "Two red boxes stand shoulder to shoulder on the High Street, though nobody rings any more. Find the pair.",
+        "clue": "Two red boxes stand shoulder to shoulder on the High Street, though nobody rings any more. Find the pair, then tap the camera button below this clue and point your device’s camera at them.",
         "hints": [
           "They’re just along from the pond and the old post office.",
           "Look for a brick wall with noticeboards beside them.",

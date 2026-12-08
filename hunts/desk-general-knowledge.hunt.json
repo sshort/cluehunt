@@ -48,7 +48,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "A crew travelling to the Moon photographed their whole home world in 1972. Find the famous round image in NASA’s collection. Show the image to the Sight camera from another screen.",
+        "clue": "A crew travelling to the Moon photographed their whole home world in 1972. Find the famous round image in NASA’s collection and display it on another screen. Tap the camera button below this clue on your game device, then point its camera at the image.",
         "code": "DESK-01",
         "answer": {
           "value": "madagascar",
@@ -58,7 +58,7 @@
         "hints": [
           "Search NASA for the Apollo 17 image nicknamed “The Blue Marble”.",
           "The NASA Science page has a large printable image; display it on another screen.",
-          "The image is at https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If Sight cannot recognise it, enter backup code DESK-01 on the Scan screen."
+          "The image is at https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If the camera cannot recognise it, enter backup code DESK-01 on the Scan screen."
         ],
         "sight": {
           "refs": [
@@ -129,7 +129,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "Find the woodblock print in The Met’s collection where a claw of water looms over small boats. Show the artwork to the Sight camera from another screen.",
+        "clue": "Find the woodblock print in The Met’s collection where a claw of water looms over small boats. Display the artwork on another screen. Tap the camera button below this clue on your game device, then point its camera at the image.",
         "code": "DESK-03",
         "answer": {
           "value": "mount fuji|fuji",
@@ -139,7 +139,7 @@
         "hints": [
           "The artist is Hokusai, and the work is known as The Great Wave.",
           "Look beneath the wave for a small white triangle.",
-          "The artwork is at https://www.metmuseum.org/art/collection/search/45434 . If Sight cannot recognise it, enter backup code DESK-03 on the Scan screen."
+          "The artwork is at https://www.metmuseum.org/art/collection/search/45434 . If the camera cannot recognise it, enter backup code DESK-03 on the Scan screen."
         ],
         "sight": {
           "refs": [

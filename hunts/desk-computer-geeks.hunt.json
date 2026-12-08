@@ -48,7 +48,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "At a wartime codebreaking site, rows of rotating drums helped attack a cipher. Find the National Museum of Computing’s image of this machine and show it to the Sight camera from another screen.",
+        "clue": "At a wartime codebreaking site, rows of rotating drums helped attack a cipher. Find the National Museum of Computing’s image of this machine and display it on another screen. Tap the camera button below this clue on your game device, then point its camera at the image.",
         "code": "DESK-01",
         "answer": {
           "value": "enigma",
@@ -58,7 +58,7 @@
         "hints": [
           "The site is Bletchley Park; the machine is the Bombe.",
           "Search the National Museum of Computing for its Bombe exhibit.",
-          "The exhibit is at https://www.tnmoc.org/bombe . If Sight cannot recognise the image, enter backup code DESK-01 on the Scan screen."
+          "The exhibit is at https://www.tnmoc.org/bombe . If the camera cannot recognise the image, enter backup code DESK-01 on the Scan screen."
         ],
         "sight": {
           "refs": [
@@ -210,7 +210,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "An early commercial disk drive needed a cabinet to store a few megabytes. Find the Computer History Museum’s picture of its disk stack and show it to the Sight camera from another screen.",
+        "clue": "An early commercial disk drive needed a cabinet to store a few megabytes. Find the Computer History Museum’s picture of its disk stack and display it on another screen. Tap the camera button below this clue on your game device, then point its camera at the image.",
         "code": "DESK-05",
         "answer": {
           "value": "50",
@@ -220,7 +220,7 @@
         "hints": [
           "Search for the IBM 350 RAMAC drive.",
           "The museum’s Storage Engine page shows the actuator and disk stack.",
-          "The image is at https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/ . If Sight cannot recognise it, enter backup code DESK-05 on the Scan screen."
+          "The image is at https://www.computerhistory.org/storageengine/first-commercial-hard-disk-drive-shipped/ . If the camera cannot recognise it, enter backup code DESK-05 on the Scan screen."
         ],
         "sight": {
           "refs": [
