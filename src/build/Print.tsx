@@ -9,7 +9,7 @@ import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
 import { printablesForHunt } from '../shared/printableCatalog';
 import { huntForClueSet } from '../shared/clueSets';
-import { DEFAULT_OPTIONS, packHtml, SHEETS, teamsForPrint, type PackKind, type PrintOptions } from '../shared/print';
+import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
 import { liveHunt, useDB, useOpenGame } from '../shared/store';
 import { PrintableDownloads } from './PrintableDownloads';
 
@@ -53,9 +53,9 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const draftKey = doorKey(hunt);
   const key = live ? doorKey(effectiveHunt(live)) : draftKey;
   const keyMismatch = !!live && source === 'draft' && draftKey !== key;
+  // Join codes belong to the Games Master's live teams, so the Builder's draft prints none.
   const actualTeams = source === 'live' ? db.teams : [];
-  const preparedTeams = teamsForPrint(baseHunt, actualTeams);
-  const teams = chosenSet ? preparedTeams.filter((team) => team.clueSetId === chosenSet.id) : preparedTeams;
+  const teams = chosenSet ? actualTeams.filter((team) => team.clueSetId === chosenSet.id) : actualTeams;
   const setup = source === 'live' ? db.setup : plannedSetup(db.setup);
   const kit = source === 'live' ? db.kit : plannedKit(db.kit);
   const html = useMemo(() => packHtml({
@@ -102,13 +102,13 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
               </label>
             ))}
           </section>
-          {!!baseHunt.clueSets?.length && <section className="card col" style={{ gap: 8 }} aria-label="Clue set for printed cards">
-            <label htmlFor="print-clue-set" style={{ fontWeight: 600, fontSize: 14 }}>Clue cards for</label>
+          {!!baseHunt.clueSets?.length && <section className="card col" style={{ gap: 8 }} aria-label="Builder team for printed cards">
+            <label htmlFor="print-clue-set" style={{ fontWeight: 600, fontSize: 14 }}>Clue cards for team</label>
             <select id="print-clue-set" className="fld sm" value={chosenSet?.id ?? ''} onChange={(e) => setClueSetId(e.target.value)}>
-              <option value="">Default clue and answer</option>
+              <option value="">Default clues and answers</option>
               {baseHunt.clueSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-            <span className="small muted">Select a set to print its own join, clue and answer cards. Default prints all prepared join codes.</span>
+            <span className="small muted">{source === 'live' ? 'Pick a Builder team to print its clue and answer cards, with join cards for the live teams playing it.' : 'Pick a Builder team to print its clue and answer cards. Join cards come from the Games Master’s Teams page.'}</span>
           </section>}
           <section className="card col" style={{ gap: 8 }} aria-label="Sheets">
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>Sheets</h2>

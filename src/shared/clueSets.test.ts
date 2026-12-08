@@ -4,14 +4,14 @@ import { clueSetPublishProblem, huntForClueSet, unassignedTeams } from './clueSe
 import { parseHuntFile } from './io';
 import type { Team } from './types';
 
-describe('clue sets', () => {
-  const team: Team = { id: 'team-a', name: 'Holly', code: 'SET-HOLLY123456', wave: 1, session: 'live', clueSetId: 'holly' };
+describe('Builder teams', () => {
+  const team: Team = { id: 'team-a', name: 'Red table', code: 'REDX-ABCDEFGH', wave: 1, session: 'live', clueSetId: 'holly' };
 
   it('inherits defaults and changes only the selected checkpoint', () => {
     const hunt = seedHunt();
     const first = hunt.stops[0];
     const second = hunt.stops[1];
-    hunt.clueSets = [{ id: 'holly', name: 'Holly', code: team.code, overrides: { [first.id]: { clue: 'Holly clue', answer: { value: 'HOLLY', match: 'exact', prompt: 'Which plant?' } } } }];
+    hunt.clueSets = [{ id: 'holly', name: 'Holly', overrides: { [first.id]: { clue: 'Holly clue', answer: { value: 'HOLLY', match: 'exact', prompt: 'Which plant?' } } } }];
     const selected = huntForClueSet(hunt, team);
     expect(selected.stops[0]).toMatchObject({ clue: 'Holly clue', answer: { value: 'HOLLY', prompt: 'Which plant?' } });
     expect(selected.stops[1]).toEqual(second);
@@ -20,18 +20,44 @@ describe('clue sets', () => {
     expect(unassignedTeams(hunt, [team, { ...team, id: 'other', clueSetId: undefined }]).map((t) => t.id)).toEqual(['other']);
   });
 
-  it('round trips six sets and rejects a seventh', () => {
+  it('gives each team its own jigsaw picture, and several live teams can share one Builder team', () => {
     const hunt = seedHunt();
-    hunt.clueSets = Array.from({ length: 6 }, (_, i) => ({ id: `set-${i}`, name: `Set ${i + 1}`, code: `SET-${i}12345678901`, overrides: {} }));
+    const stop = hunt.stops[0];
+    stop.challenge = { kind: 'jigsaw', title: 'Jigsaw', prompt: 'Put it together', size: 3, image: 'https://example.com/default.png' };
+    hunt.clueSets = [
+      { id: 'red', name: 'Red', overrides: { [stop.id]: { challenge: { ...stop.challenge, image: 'https://example.com/red.png' } } } },
+      { id: 'blue', name: 'Blue', overrides: { [stop.id]: { challenge: { ...stop.challenge, image: 'https://example.com/blue.png' } } } },
+    ];
+    const red1 = huntForClueSet(hunt, { ...team, id: 'r1', clueSetId: 'red' });
+    const red2 = huntForClueSet(hunt, { ...team, id: 'r2', clueSetId: 'red' });
+    const blue = huntForClueSet(hunt, { ...team, id: 'b1', clueSetId: 'blue' });
+    expect(red1.stops[0].challenge?.image).toBe('https://example.com/red.png');
+    expect(red2.stops[0].challenge?.image).toBe('https://example.com/red.png');
+    expect(blue.stops[0].challenge?.image).toBe('https://example.com/blue.png');
     const parsed = parseHuntFile(JSON.stringify({ hunt }), hunt);
+    expect(parsed.ok && parsed.hunt.clueSets?.[1].overrides[stop.id].challenge?.image).toBe('https://example.com/blue.png');
+  });
+
+  it('ignores a photo or sight override on a checkpoint of another type', () => {
+    const hunt = seedHunt();
+    const stop = hunt.stops.find((s) => s.type !== 'Photo')!;
+    hunt.clueSets = [{ id: 'holly', name: 'Holly', overrides: { [stop.id]: { photo: { decoys: [], strictness: 'normal' } as never } } }];
+    expect(huntForClueSet(hunt, team).stops.find((s) => s.id === stop.id)?.photo).toBe(stop.photo);
+  });
+
+  it('round trips six teams, drops old join codes and rejects a seventh', () => {
+    const hunt = seedHunt();
+    hunt.clueSets = Array.from({ length: 6 }, (_, i) => ({ id: `set-${i}`, name: `Team ${i + 1}`, overrides: {} }));
+    const legacy = { ...hunt, clueSets: hunt.clueSets.map((s) => ({ ...s, code: `SET-${s.id}-ABCDEFGHJK` })) };
+    const parsed = parseHuntFile(JSON.stringify({ hunt: legacy }), hunt);
     expect(parsed.ok && parsed.hunt.clueSets).toEqual(hunt.clueSets);
-    hunt.clueSets.push({ id: 'seventh', name: 'Seventh', code: 'SET-712345678901', overrides: {} });
-    expect(parseHuntFile(JSON.stringify({ hunt }), hunt)).toMatchObject({ ok: false, error: 'A hunt can have at most six clue sets.' });
+    hunt.clueSets.push({ id: 'seventh', name: 'Seventh', overrides: {} });
+    expect(parseHuntFile(JSON.stringify({ hunt }), hunt)).toMatchObject({ ok: false, error: 'A hunt can have at most six Builder teams.' });
   });
 
   it('allows an unfinished draft but blocks publishing an empty answer', () => {
     const hunt = seedHunt();
-    hunt.clueSets = [{ id: 'holly', name: 'Holly', code: team.code, overrides: {
+    hunt.clueSets = [{ id: 'holly', name: 'Holly', overrides: {
       [hunt.stops[0].id]: { answer: { value: '', match: 'exact', prompt: 'Which plant?' } },
     } }];
     const parsed = parseHuntFile(JSON.stringify({ hunt }), hunt);

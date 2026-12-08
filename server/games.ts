@@ -167,7 +167,7 @@ export async function publish(q: Queryable, game: GameRow, organiserId: string) 
        where t.game_id = $1 and t.session = 'live'`, [game.id],
     )).rows;
     if (assigned.some((t) => started.has(t.wave) && ((draft.clueSets?.length && !t.clue_set_id) || (t.clue_set_id && !draft.clueSets?.some((s) => s.id === t.clue_set_id))))) {
-      throw new ApiError(409, 'Keep the clue sets used by teams whose wave has started. Start a new run before changing their assignments.');
+      throw new ApiError(409, 'Keep the Builder teams played by teams whose wave has started. Start a new run before removing them.');
     }
   }
   const r = (await q.query<{ version: number; published_at: string }>(
@@ -231,12 +231,7 @@ export async function gameForJoinCode(q: Queryable, text: string): Promise<{ slu
      where ${NORM('t.code')} = $1 and not t.bot and exists (select 1 from hunt_versions v where v.game_id = g.id)`,
     [code],
   )).rows;
-  const configured = (await q.query<{ slug: string; code: string }>(
-    `select g.slug, cs.value->>'code' as code from games g join (${LATEST}) l on l.game_id = g.id
-     cross join lateral jsonb_array_elements(coalesce(l.hunt->'clueSets', '[]'::jsonb)) cs(value)
-     where ${NORM("cs.value->>'code'")} = $1`, [code],
-  )).rows;
-  const matches = [...new Map([...teams, ...configured].map((r) => [r.slug, r])).values()];
+  const matches = [...new Map(teams.map((r) => [r.slug, r])).values()];
   if (matches.length === 1) return { slug: matches[0].slug, teamCode: matches[0].code };
   if (matches.length > 1) return null;
   const keyed = (await q.query<{ slug: string; hunt: Hunt }>(

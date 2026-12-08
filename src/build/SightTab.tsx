@@ -37,7 +37,8 @@ function traceGhost(img: HTMLImageElement): string {
   return c.toDataURL('image/png');
 }
 
-export function SightTab({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
+/** `teamId`: edit that Builder team's own sight for this checkpoint instead of the default. */
+export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamId?: string }) {
   const sight = stop.sight ?? EMPTY;
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState('');
@@ -47,7 +48,7 @@ export function SightTab({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
   // Read the latest draft: an upload or fingerprint lands later and mustn't undo other edits.
   const setSight = (fn: (s: SightStop) => void) => {
     const next = structuredClone(getDB().draft);
-    const s = next.stops.find((x) => x.id === stop.id);
+    const s = teamId ? next.clueSets?.find((x) => x.id === teamId)?.overrides[stop.id] : next.stops.find((x) => x.id === stop.id);
     if (!s) return;
     s.sight = structuredClone(s.sight ?? EMPTY);
     fn(s.sight);
@@ -61,7 +62,8 @@ export function SightTab({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
       const [img, embedder] = await Promise.all([loadImage(photoUrl), getEmbedder()]);
       const emb = encodeEmbedding(embedder.embed(img));
       const zoom = ZOOMS.map((k) => encodeEmbedding(embedder.embed(middle(img, k))));
-      const first = !(getDB().draft.stops.find((x) => x.id === stop.id)?.sight?.ghost);
+      const d = getDB().draft;
+      const first = !(teamId ? d.clueSets?.find((x) => x.id === teamId)?.overrides[stop.id] : d.stops.find((x) => x.id === stop.id))?.sight?.ghost;
       const ghost = first ? traceGhost(img) : undefined;
       setSight((s) => {
         if (s.refs.length >= MAX_REFS) return;

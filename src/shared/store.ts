@@ -377,10 +377,14 @@ async function pull(id: string) {
       throw err;
     }
     if (id !== tab.openId) return;
+    const me = getMe();
+    const movedTo = r.players.find((p) => p.id === me?.playerId)?.teamId;
+    // The Games Master moved this player to another team: play on as part of it.
+    if (me && movedTo && movedTo !== me.teamId) setMe({ ...me, teamId: movedTo });
     const ownTeamId = getMe()?.teamId;
     const assigned = r.teams.find((t) => t.id === ownTeamId)?.clueSetId;
     const currentAssignment = db.teams.find((t) => t.id === ownTeamId)?.clueSetId;
-    if (r.version > (db.versions[db.versions.length - 1]?.version ?? 0) || assigned !== currentAssignment) await refreshHunt(id, meta.slug);
+    if (r.version > (db.versions[db.versions.length - 1]?.version ?? 0) || assigned !== currentAssignment || (me && movedTo && movedTo !== me.teamId)) await refreshHunt(id, meta.slug);
     merge(r);
     after = r.cursor;
     writeJson(syncKey(id), { ...syncState(id), cursor: after });
@@ -871,10 +875,6 @@ function joinLocal(opts: { name: string; mode: JoinMode; teamCode?: string }): J
   if (opts.mode === 'team' || opts.mode === 'rejoin') {
     const code = E.normalizeCode(opts.teamCode ?? '');
     team = code ? db.teams.find((t) => E.normalizeCode(t.code) === code && !t.bot) : undefined;
-    if (!team && opts.mode === 'team') {
-      const set = liveHunt().clueSets?.find((s) => E.normalizeCode(s.code) === code);
-      if (set) team = { id: uid('t'), name: set.name, code: set.code, wave: live.wavesStarted.size ? latestWave + 1 : 1, session: 'live', clueSetId: set.id };
-    }
     if (!team) return { ok: false, error: opts.mode === 'rejoin' ? 'We don’t recognise that code. It’s your team code, or the code shown on your clue screen if you play solo.' : 'We don’t recognise that team code. It’s on your table card.' };
     const own = opts.mode === 'rejoin' && isSoloCode(team.code) ? db.players.find((p) => p.teamId === team!.id) : undefined;
     if (own) {
@@ -883,7 +883,7 @@ function joinLocal(opts: { name: string; mode: JoinMode; teamCode?: string }): J
       return { ok: true };
     }
   }
-  if (opts.mode === 'solo' && liveHunt().clueSets?.length) return { ok: false, error: 'Use the team code on your clue-set card to join this hunt.' };
+  if (opts.mode === 'solo' && liveHunt().clueSets?.length) return { ok: false, error: 'This hunt is played in teams: join with the team code on your team card.' };
   const player: Player = { id: uid('p'), name, teamId: '' };
   update((d) => {
     if (team && !d.teams.some((t) => t.id === team!.id)) d.teams.push(team);
@@ -1109,6 +1109,36 @@ export const gm = {
       if (team && isSoloCode(team.code) && !d.players.some((x) => x.teamId === team.id)) {
         d.teams = d.teams.filter((t) => t.id !== team.id);
         d.events = d.events.filter((e) => e.teamId !== team.id);
+      }
+    });
+    if (meta.cloud) await syncCloud(meta.id);
+    return null;
+  },
+
+  /** Move a player to another team before either team's wave starts (server.movePlayer). Returns an error to show, or null. */
+  async movePlayer(playerId: string, teamId: string): Promise<string | null> {
+    const meta = openGame();
+    const p = db.players.find((x) => x.id === playerId);
+    const from = db.teams.find((t) => t.id === p?.teamId);
+    const to = db.teams.find((t) => t.id === teamId);
+    if (!p || !from || !to) return 'That player or team has gone.';
+    const started = E.sessionState(db.events, to.session).wavesStarted;
+    if (started.has(from.wave) || started.has(to.wave)) return 'Players can only move before their team’s wave starts.';
+    if (meta.cloud) {
+      try {
+        await api.movePlayer(meta.slug, playerId, teamId);
+      } catch (err) {
+        return err instanceof Error ? err.message : 'Couldn’t move that player.';
+      }
+    }
+    update((d) => {
+      const player = d.players.find((x) => x.id === playerId);
+      if (!player) return;
+      player.teamId = teamId;
+      d.events.forEach((e) => { if (e.playerId === playerId) e.teamId = teamId; });
+      if (isSoloCode(from.code) && !d.players.some((x) => x.teamId === from.id)) {
+        d.teams = d.teams.filter((t) => t.id !== from.id);
+        d.events = d.events.filter((e) => e.teamId !== from.id);
       }
     });
     if (meta.cloud) await syncCloud(meta.id);

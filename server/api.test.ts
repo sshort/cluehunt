@@ -927,47 +927,55 @@ describe('hunt validation', () => {
   });
 });
 
-describe('Builder clue sets', () => {
-  it('joins by a configured code and validates the selected answer without revealing other sets', async () => {
+describe('Builder teams', () => {
+  it('serves each live team its Builder team’s content, lets the Games Master move players before the wave, and checks the right answer', async () => {
     const d = sampleHuntDB();
     d.draft.features = { ...d.draft.features, teams: true };
     d.draft.stops[0].type = 'Clue';
     d.draft.stops[0].phaseId = undefined;
     d.draft.stops[0].clue = 'Shared question';
     d.draft.stops[0].answer = { value: 'DEFAULT', match: 'exact', prompt: 'Shared prompt?' };
+    // An older file's join code on a Builder team is ignored: it doesn't join anyone.
     d.draft.clueSets = [{ id: 'set-a', name: 'Holly', code: 'SET-HOLLY123456', overrides: {
       [d.draft.stops[0].id]: { clue: 'Holly question', answer: { value: 'HOLLY', match: 'exact', prompt: 'Holly prompt?' } },
-    } }];
+    } } as never];
     d.versions = [{ version: 1, publishedAt: Date.now(), hunt: structuredClone(d.draft) }];
     const owner = (await db.query<{ id: string }>("select id from organisers where email = 'owner@example.com'")).rows[0].id;
     await db.tx((q) => importDeviceGame(q, d, 'clue-set-test', owner));
     try {
-      const found = await call('POST', '/lookup', { body: { code: 'SET-HOLLY123456' } });
-      expect(found.json).toEqual({ slug: 'clue-set-test', teamCode: 'SET-HOLLY123456' });
+      expect((await call('POST', '/lookup', { body: { code: 'SET-HOLLY123456' } })).status).toBe(404);
       expect((await call('GET', '/play/clue-set-test')).json.hunt.clueSets).toBeUndefined();
-      const joined = await call('POST', '/play/clue-set-test/join', { body: { name: 'Ana', mode: 'team', teamCode: 'SET-HOLLY123456', starterKey: d.draft.starterKey } });
+      const cookie = await login('owner@example.com');
+      const red = { id: 'red-team', name: 'Red table', code: 'REDX-TEAM12345', wave: 1, session: 'live' };
+      const blue = { id: 'blue-team', name: 'Blue table', code: 'BLUE-TEAM12345', wave: 1, session: 'live' };
+      expect((await call('PUT', '/organiser/games/clue-set-test/teams', { cookie, body: { teams: [red, blue] } })).status).toBe(200);
+      const solo = await call('POST', '/play/clue-set-test/join', { body: { name: 'Cal', mode: 'solo', starterKey: d.draft.starterKey } });
+      expect(solo.status).toBe(400);
+      const joined = await call('POST', '/play/clue-set-test/join', { body: { name: 'Ana', mode: 'team', teamCode: red.code, starterKey: d.draft.starterKey } });
       expect(joined.status).toBe(201);
-      expect(joined.json.team.clueSetId).toBe('set-a');
       const auth = { authorization: `Bearer ${joined.json.token}` };
+      expect((await call('GET', '/play/clue-set-test', { headers: auth })).json.hunt.stops[0].clue).toBe('Shared question');
+      const blueJoined = await call('POST', '/play/clue-set-test/join', { body: { name: 'Bea', mode: 'team', teamCode: blue.code, starterKey: d.draft.starterKey } });
+      expect(blueJoined.status).toBe(201);
+      const waveEvent = { id: 'wave-clue-set-test', t: Date.now(), kind: 'wave', session: 'live', data: { n: 1, teams: 2 } };
+      expect((await call('POST', '/organiser/games/clue-set-test/events', { cookie, body: { events: [waveEvent] } })).status).toBe(409);
+      expect((await call('PUT', '/organiser/games/clue-set-test/teams', { cookie, body: { teams: [{ ...red, clueSetId: 'set-a' }, { ...blue, clueSetId: 'set-a' }] } })).status).toBe(200);
       const snapshot = await call('GET', '/play/clue-set-test', { headers: auth });
       expect(snapshot.json.hunt.stops[0].clue).toBe('Holly question');
       expect(snapshot.json.hunt.stops[0].answer).toMatchObject({ prompt: 'Holly prompt?', value: '' });
       expect(snapshot.json.hunt.clueSets).toBeUndefined();
-      const cookie = await login('owner@example.com');
-      const manual = { id: 'manual-team', name: 'Late registration', code: 'MANUAL-TEAM1234', wave: 1, session: 'live' };
-      expect((await call('PUT', '/organiser/games/clue-set-test/teams', { cookie, body: { teams: [manual] } })).status).toBe(200);
-      const manualJoined = await call('POST', '/play/clue-set-test/join', { body: { name: 'Bea', mode: 'team', teamCode: manual.code, starterKey: d.draft.starterKey } });
-      expect(manualJoined.status).toBe(201);
-      const manualAuth = { authorization: `Bearer ${manualJoined.json.token}` };
-      expect((await call('GET', '/play/clue-set-test', { headers: manualAuth })).json.hunt.stops[0].clue).toBe('Shared question');
-      const waveEvent = { id: 'wave-clue-set-test', t: Date.now(), kind: 'wave', session: 'live', data: { n: 1, teams: 2 } };
-      expect((await call('POST', '/organiser/games/clue-set-test/events', { cookie, body: { events: [waveEvent] } })).status).toBe(409);
-      expect((await call('PUT', '/organiser/games/clue-set-test/teams', { cookie, body: { teams: [{ ...manual, clueSetId: 'set-a' }] } })).status).toBe(200);
-      expect((await call('GET', '/play/clue-set-test', { headers: manualAuth })).json.hunt.stops[0].clue).toBe('Holly question');
+      // Move Bea from Blue to Red before the wave: her join goes with her.
+      const moved = await call('POST', `/organiser/games/clue-set-test/players/${blueJoined.json.player.id}/move`, { cookie, body: { teamId: red.id } });
+      expect(moved.status).toBe(200);
+      const sync = (await call('GET', '/organiser/games/clue-set-test/sync', { cookie })).json;
+      expect(sync.players.find((p: { id: string }) => p.id === blueJoined.json.player.id).teamId).toBe(red.id);
+      expect(sync.events.find((e: { kind: string; playerId?: string }) => e.kind === 'join' && e.playerId === blueJoined.json.player.id).teamId).toBe(red.id);
+      expect((await call('POST', `/organiser/games/clue-set-test/players/${blueJoined.json.player.id}/move`, { cookie, body: { teamId: 'nope' } })).status).toBe(404);
       const wave = await call('POST', '/organiser/games/clue-set-test/events', { cookie, body: { events: [waveEvent] } });
       expect(wave.status).toBe(200);
-      expect((await call('PUT', '/organiser/games/clue-set-test/teams', { cookie, body: { teams: [manual] } })).status).toBe(409);
-      const event = (id: string, input: string) => ({ id, t: Date.now(), kind: 'solved', session: 'live', teamId: joined.json.team.id, playerId: joined.json.player.id, stopId: d.draft.stops[0].id, data: { input } });
+      expect((await call('PUT', '/organiser/games/clue-set-test/teams', { cookie, body: { teams: [red] } })).status).toBe(409);
+      expect((await call('POST', `/organiser/games/clue-set-test/players/${blueJoined.json.player.id}/move`, { cookie, body: { teamId: blue.id } })).status).toBe(409);
+      const event = (id: string, input: string) => ({ id, t: Date.now(), kind: 'solved', session: 'live', teamId: red.id, playerId: joined.json.player.id, stopId: d.draft.stops[0].id, data: { input } });
       const wrong = await call('POST', '/play/clue-set-test/events', { headers: auth, body: { events: [event('wrong-default-answer', 'DEFAULT')] } });
       expect(wrong.json.rejected).toContain('wrong-default-answer');
       const right = await call('POST', '/play/clue-set-test/events', { headers: auth, body: { events: [event('right-holly-answer', 'HOLLY')] } });

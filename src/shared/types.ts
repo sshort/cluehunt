@@ -154,12 +154,24 @@ export interface Stop {
   notes: string[]; // playtest notes
 }
 
-/** A Builder-defined player group. Blank fields in an override inherit the checkpoint default. */
+/** What one Builder team sees differently at a checkpoint. Anything missing uses the checkpoint default. */
+export interface ClueSetOverride {
+  clue?: string;
+  answer?: { prompt: string; value: string; match: MatchRule };
+  challenge?: Challenge; // its own mini-game (a different jigsaw picture, cipher word…)
+  photo?: PhotoStop; // Photo stops: its own photo to find
+  sight?: SightStop; // Sight stops: its own thing to recognise
+}
+
+/**
+ * A Builder team: a logical team ("Red", "Blue") with its own clues, answers and pictures.
+ * Design-time only: no join codes or players. The Games Master links each live team
+ * (which has the join code) to one of these before its wave starts; several live teams may share one.
+ */
 export interface ClueSet {
   id: string;
   name: string;
-  code: string; // join code; everyone using it plays together
-  overrides: Record<string, { clue?: string; answer?: { prompt: string; value: string; match: MatchRule } }>;
+  overrides: Record<string, ClueSetOverride>;
 }
 
 export interface Scoring {
@@ -231,7 +243,7 @@ export interface Hunt {
   quickMessages?: QuickMessage[];
   /** Optional downloadable cut/print assets shown in Printables. Paths are served by this app. */
   printables?: PrintableFile[];
-  clueSets?: ClueSet[]; // up to six Builder-defined sets; absent means all players use the defaults
+  clueSets?: ClueSet[]; // Builder teams (up to six); absent means every team uses the defaults
   features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   sitePlan?: string; // venue site plan picture: an /api/media/… address, a web address or a data URL
   /** Optional: teams start at different points on the checkpoint loop (routes.ts). Missing: everyone follows the list in order. */
@@ -282,7 +294,7 @@ export interface Team {
   session: SessionKind;
   bot?: boolean; // seeded sample team
   icon?: string; // its piece on the Games Master's map (an emoji); missing: one is picked for it
-  clueSetId?: string; // Builder clue set assigned before the wave starts
+  clueSetId?: string; // the Builder team whose content this live team plays, set by the Games Master before its wave starts
 }
 
 export interface Player {

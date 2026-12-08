@@ -378,21 +378,16 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
   if (h.features?.cryptex !== false && stops[stops.length - 1].type !== 'Lockbox') warn('The last checkpoint isn’t a Lockbox, so the finale works as an ordinary checkpoint');
 
   const rawSets = Array.isArray(h.clueSets) ? h.clueSets : [];
-  if (rawSets.length > 6) return { ok: false, error: 'A hunt can have at most six clue sets.' };
+  if (rawSets.length > 6) return { ok: false, error: 'A hunt can have at most six Builder teams.' };
   const setIds = new Set<string>();
-  const setCodes = new Set<string>();
   const clueSets: ClueSet[] = [];
   for (const [i, raw] of rawSets.entries()) {
     const set = obj(raw);
     const id = str(set.id).trim();
     const name = str(set.name).trim();
-    const code = str(set.code).trim().toUpperCase();
-    const normalized = code.replace(/[^A-Z0-9]/g, '');
-    if (!id || normalized.length < 12 || setIds.has(id) || setCodes.has(normalized)) {
-      return { ok: false, error: `Clue set ${i + 1} needs a unique id and join code of at least 12 letters or digits.` };
-    }
+    // Older files gave each set a join code: join codes belong to the Games Master's live teams now, so it's dropped.
+    if (!id || setIds.has(id)) return { ok: false, error: `Builder team ${i + 1} needs a unique id.` };
     setIds.add(id);
-    setCodes.add(normalized);
     const overrides: ClueSet['overrides'] = {};
     for (const [stopId, value] of Object.entries(obj(set.overrides))) {
       const stop = stops.find((s) => s.id === stopId);
@@ -400,12 +395,19 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       const override = obj(value);
       const answer = obj(override.answer);
       const clue = str(override.clue);
-      if (clue || override.answer) overrides[stopId] = {
+      const where = `${name || `Builder team ${i + 1}`} · ${stop.name}`;
+      const challenge = override.challenge && stop.challenge ? cleanChallenge(override.challenge, warn, where) : undefined;
+      const photo = override.photo && stop.type === 'Photo' ? cleanPhoto(override.photo, warn, where) : undefined;
+      const sight = override.sight && stop.type === 'Sight' ? cleanSight(override.sight) : undefined;
+      if (clue || override.answer || challenge || photo || sight) overrides[stopId] = {
         ...(clue ? { clue } : {}),
         ...(override.answer ? { answer: { value: str(answer.value), prompt: str(answer.prompt, stop.answer?.prompt ?? 'What did you find?'), match: ['exact', 'list', 'number'].includes(answer.match) ? answer.match : 'exact' } } : {}),
+        ...(challenge ? { challenge } : {}),
+        ...(photo ? { photo } : {}),
+        ...(sight ? { sight } : {}),
       };
     }
-    clueSets.push({ id, name, code, overrides });
+    clueSets.push({ id, name, overrides });
   }
 
   const sc = obj(h.scoring);
