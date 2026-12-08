@@ -72,6 +72,33 @@ describe('Christmas table and online hunt', () => {
   });
 });
 
+describe('Christmas Cricut team grids', () => {
+  const symbols = ['holly', 'bell', 'mitten', 'snowflake'];
+
+  it('reveals STAR only for the matching mask and real decoy words otherwise', () => {
+    const words = symbols.map((grid) => {
+      const svg = readFileSync(`hunts/christmas-carol-grid-${grid}.svg`, 'utf8');
+      const letters = new Map(Array.from(svg.matchAll(/<text x="(\d+)" y="(\d+)">([A-Z])<\/text>/g),
+        ([, x, y, letter]) => [`${x},${y}`, letter]));
+      expect(letters.size).toBe(16);
+      return symbols.map((mask) => {
+        const cut = readFileSync(`hunts/christmas-carol-mask-${mask}.svg`, 'utf8');
+        const windows = Array.from(cut.matchAll(/M(\d+) (\d+)H(\d+)V(\d+)H\d+Z/g))
+          .filter(([, x, , right]) => Number(right) - Number(x) === 12);
+        expect(windows).toHaveLength(4);
+        return windows.map(([, x, y]) => letters.get(`${Number(x) + 6},${Number(y) + 6}`)).join('');
+      });
+    });
+    for (let grid = 0; grid < 4; grid++) {
+      expect(words[grid][grid]).toBe('STAR');
+      expect(new Set(words[grid])).toEqual(new Set(['STAR', 'NOEL', 'BELL', 'SNOW']));
+    }
+    for (let mask = 0; mask < 4; mask++) {
+      expect(new Set(words.map((row) => row[mask]))).toEqual(new Set(['STAR', 'NOEL', 'BELL', 'SNOW']));
+    }
+  });
+});
+
 describe.each(files)('hunts/%s', (file) => {
   const text = readFileSync(`hunts/${file}`, 'utf8');
   const r = parseHuntFile(text, blankHunt('x'));

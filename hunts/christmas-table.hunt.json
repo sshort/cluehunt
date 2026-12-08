@@ -250,12 +250,12 @@
         "location": "At your table or online",
         "zone": "Christmas trail",
         "type": "Mini-game",
-        "clue": "Four carols have lost their first words. Take the first letter of each missing word, in order, and set the cryptex: 1. _____ Night, Holy Night; 2. _____ First Noel; 3. _____ in a Manger; 4. _____ the Red-Nosed Reindeer. If you are at a table, your host may give you a cut-out mask and letter grid instead: line up their top triangles and read the four windows from top to bottom.",
+        "clue": "At a table: take the cut-out mask in your team envelope. The riddle on your team card identifies one of the symbol-marked letter grids. Align the mask with that grid, then read its four windows from top to bottom and set the cryptex. Playing online? Use the first letters of the missing words in these carol titles instead: 1. _____ Night, Holy Night; 2. _____ First Noel; 3. _____ in a Manger; 4. _____ the Red-Nosed Reindeer.",
         "code": "XMS-05",
         "hints": [
-          "Think of familiar carol titles.",
-          "The missing words are Silent, The, Away and Rudolph.",
-          "Their initials spell STAR."
+          "At a table, solve the riddle on your team card to pick a grid with the matching seal. Online, complete the four carol titles.",
+          "Keep the top triangles aligned. Read the cut windows from top to bottom. Online, use the initials of Silent, The, Away and Rudolph.",
+          "The correct word is STAR. If a physical grid gives a different word, check that its seal matches your team-card riddle."
         ],
         "findMe": "Open the mini-game from this clue",
         "backupSpot": "The host can provide XMS-05",
@@ -270,7 +270,7 @@
           "y": 45
         },
         "notes": [
-          "Optional Cricut table prop: christmas-carol-grid.svg and christmas-carol-mask.svg, with cutting instructions in christmas-carol-mask.md. The windows reveal the cryptex answer STAR."
+          "Optional two-to-four-team Cricut table prop: christmas-carol-team-cards.svg, four symbol grids and four matching masks. See christmas-carol-mask.md for cutting instructions and the cross-grid answer key."
         ],
         "challenge": {
           "kind": "cryptex",
@@ -279,7 +279,7 @@
           "word": "STAR"
         },
         "digit": 6,
-        "instruction": "At a table, align the cardstock mask on the letter grid to reveal the cryptex word. Online, use the carol titles in the clue."
+        "instruction": "The team-card riddle picks the correct grid. A wrong grid reveals a different Christmas word; align your team mask with the grid and enter the word you see."
       },
       {
         "id": "twelve-days",

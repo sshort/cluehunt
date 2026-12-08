@@ -771,8 +771,9 @@ online hunt. It combines two Sight images, four Christmas mini-games, a carol qu
 and a gift-box finale. Import it in Builder → Settings → Import. It needs no venue
 setup, GPS, phases, NFC or photos; four digits (4 · 2 · 8 · 6) open the finale. A host
 may add a real cracker or prize box, but the online route is complete without props.
-An optional Cricut-cut mask and printed letter grid for stop 5 are in `hunts/`;
-their four windows reveal the cryptex word. Print and cutting steps are in
+Optional Cricut-cut masks, symbol-marked grids and team riddle cards for stop 5 are in
+`hunts/`. With two to four teams, each team's mask reveals the cryptex word on its
+matching grid and a decoy word on every other grid. Print and cutting steps are in
 `hunts/christmas-carol-mask.md`.
 
 ### What the pack contains
