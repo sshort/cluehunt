@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { blankHunt } from './games';
-import { CHRISTMAS_PRINTABLES, printablesForHunt } from './printableCatalog';
+import { CHRISTMAS_PRINTABLES, printableAssetUrl, printablesForHunt } from './printableCatalog';
 import type { Hunt } from './types';
 
 describe('printable descriptions and old Christmas copies', () => {
@@ -19,6 +19,11 @@ describe('printable descriptions and old Christmas copies', () => {
     delete hunt.printables;
     expect(printablesForHunt(hunt)).toHaveLength(15);
     expect(printablesForHunt(blankHunt('Another game'))).toEqual([]);
+  });
+
+  it('uses fresh URLs for bundled files, including older imported links', () => {
+    for (const file of CHRISTMAS_PRINTABLES) expect(printableAssetUrl(file.path)).toMatch(/\?v=[a-f0-9]+$/);
+    expect(printableAssetUrl('/printables/another-game/card.pdf')).toBe('/printables/another-game/card.pdf');
   });
 
   it('keeps a game’s custom label and fills in known preview details', () => {

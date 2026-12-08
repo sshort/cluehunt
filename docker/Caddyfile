@@ -37,6 +37,13 @@
 		}
 	}
 
+	# Cut files keep their paths when revised; always revalidate them after a deploy.
+	handle /printables/* {
+		root * /srv
+		header Cache-Control no-cache
+		file_server
+	}
+
 	# Hashed build assets never change
 	handle /assets/* {
 		root * /srv
