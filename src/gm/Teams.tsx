@@ -64,6 +64,7 @@ export function Teams() {
               </select></td>
               {clueSets.length > 0 && <td><select className="fld sm" value={t.clueSetId ?? ''} disabled={started.has(t.wave)} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.clueSetId = e.target.value || undefined; })}>
                 <option value="">Choose a Builder team</option>
+                {t.clueSetId && !clueSets.some((s) => s.id === t.clueSetId) && <option value={t.clueSetId}>Removed in the Builder: plays the defaults</option>}
                 {clueSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select></td>}
               <td>{(() => {
