@@ -23,19 +23,20 @@ export interface PlayGame {
   version: number;
   publishedAt: string;
   hunt: Hunt;
+  run: number; // games.live_epoch: bumped by Start a new run
 }
 
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
 
 /** The latest published version of a game, or a 404. */
 export async function playGame(q: Queryable, slug: string): Promise<PlayGame> {
-  const r = (await q.query<{ id: string; slug: string; version: number; published_at: string; hunt: Hunt }>(
-    `select g.id, g.slug, v.version, v.published_at, v.hunt from games g
+  const r = (await q.query<{ id: string; slug: string; version: number; published_at: string; hunt: Hunt; live_epoch: number }>(
+    `select g.id, g.slug, v.version, v.published_at, v.hunt, g.live_epoch from games g
      join hunt_versions v on v.game_id = g.id where g.slug = $1 order by v.version desc limit 1`,
     [slug],
   )).rows[0];
   if (!r) throw new ApiError(404, 'No published hunt with that link.');
-  return { id: r.id, slug: r.slug, version: r.version, publishedAt: new Date(r.published_at).toISOString(), hunt: r.hunt };
+  return { id: r.id, slug: r.slug, version: r.version, publishedAt: new Date(r.published_at).toISOString(), hunt: r.hunt, run: r.live_epoch };
 }
 
 type EventRow = { id: string; t: string; kind: EventKind; session: SessionKind; team_id: string | null; player_id: string | null; stop_id: string | null; data: Record<string, unknown> | null; seq: string };
@@ -93,7 +94,7 @@ export async function playSnapshot(q: Queryable, slug: string, token: string | u
   const g = await playGame(q, slug);
   // Before joining: the title, date and phases only (no stops, starter key or site plan).
   if (!token) return { slug: g.slug, version: g.version, publishedAt: g.publishedAt,
-    hunt: { ...g.hunt, clueSets: undefined, joinCodes: undefined, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt), ...(g.hunt.clueSets?.length ? { assignsTeams: true } : {}) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
+    hunt: { ...g.hunt, clueSets: undefined, joinCodes: undefined, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt), liveRun: g.run, ...(g.hunt.clueSets?.length ? { assignsTeams: true } : {}) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
   const sync = await playSync(q, slug, 0, token);
   // Answers, digits and the combination are sealed (src/shared/seal.ts); the server keeps the real ones.
   const player = await playerFor(q, g.id, token);

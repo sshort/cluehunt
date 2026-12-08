@@ -231,6 +231,7 @@ export async function loadServerGame(slug: string): Promise<LoadResult> {
     snap = await api.snapshot(slug, token);
   } catch (err) {
     if (token && err instanceof ApiFailure && err.status === 403 && existing) {
+      const run = readJson<Me>(meKey(existing.id))?.run;
       rememberSignedOut(existing.id, slug);
       localStorage.removeItem(meKey(existing.id));
       try {
@@ -238,6 +239,7 @@ export async function loadServerGame(slug: string): Promise<LoadResult> {
       } catch {
         return 'offline';
       }
+      forgetOldRun(slug, run, snap.hunt.liveRun);
     } else {
       // No made-up stand-in: without the server there's no game to play yet.
       return err instanceof ApiFailure && err.status === 404 ? 'missing' : 'offline';
@@ -371,8 +373,10 @@ async function pull(id: string) {
     } catch (err) {
       // The Games Master removed this player (or their token was revoked): back to joining.
       if (err instanceof ApiFailure && err.status === 403 && id === tab.openId && getMe()?.token === token) {
+        const run = getMe()?.run;
         rememberSignedOut(id, meta.slug);
         forgetPlayerHere();
+        void freshPreview(id, meta.slug, run);
       }
       throw err;
     }
@@ -718,6 +722,8 @@ export interface Me {
   teamId: string;
   /** For a server game: sent with this phone's events. */
   token?: string;
+  /** The live run joined (the preview's liveRun): a sign-in from an earlier run is no use after Start a new run. */
+  run?: number;
 }
 
 export function getMe(): Me | null {
@@ -774,6 +780,7 @@ export interface SignedOut {
   name: string;
   code: string;
   at: number;
+  run?: number; // the live run it was in (Me.run)
 }
 const signedOutKey = (slug: string) => `cluehunt.signedOut.${slug}`;
 
@@ -782,15 +789,48 @@ function rememberSignedOut(gameId: string, slug: string) {
   const copy = gameId === tab.openId ? db : peekGame(gameId);
   const team = copy?.teams.find((t) => t.id === me?.teamId);
   const player = copy?.players.find((p) => p.id === me?.playerId);
-  if (team?.code) writeJson(signedOutKey(slug), { name: player?.name ?? '', code: team.code, at: Date.now() } satisfies SignedOut);
+  if (team?.code) writeJson(signedOutKey(slug), { name: player?.name ?? '', code: team.code, at: Date.now(), ...(me?.run !== undefined ? { run: me.run } : {}) } satisfies SignedOut);
 }
 
-export function signedOutFrom(slug: string): SignedOut | null {
-  return readJson<SignedOut>(signedOutKey(slug));
+/**
+ * Where this phone was signed out of the hunt, to offer Carry on. Only if it was in the current
+ * live run: after Start a new run the old team and player are gone, so the phone joins afresh.
+ * `run`: the preview's liveRun (undefined from an older server: kept, as before).
+ */
+export function signedOutFrom(slug: string, run?: number): SignedOut | null {
+  const s = readJson<SignedOut>(signedOutKey(slug));
+  if (s && run !== undefined && s.run !== run) {
+    clearSignedOut(slug);
+    return null;
+  }
+  return s;
 }
 
 export function clearSignedOut(slug: string) {
   localStorage.removeItem(signedOutKey(slug));
+}
+
+/**
+ * Signed out because the Games Master started a new run (not carried on elsewhere): the old
+ * player and team are gone, so don't offer Carry on. `joined`: the run this phone joined (Me.run).
+ */
+function forgetOldRun(slug: string, joined: number | undefined, current: number | undefined) {
+  if (current !== undefined && joined !== current) clearSignedOut(slug);
+}
+
+/** After a sign-out: the current public preview (new run number included), and drop Carry on if it's a new run. */
+async function freshPreview(id: string, slug: string, joined: number | undefined) {
+  let snap: PlaySnapshot;
+  try {
+    snap = await api.snapshot(slug);
+  } catch {
+    return; // offline: the join screen checks again when it loads the hunt
+  }
+  forgetOldRun(slug, joined, snap.hunt.liveRun);
+  if (tab.openId !== id || getMe()) return;
+  db = dbFromSnapshot(snap);
+  writeJson(gameKey(id), db);
+  notify();
 }
 
 /** This phone no longer plays the open server game: keep only its public preview. */
@@ -848,7 +888,8 @@ export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: 
   try {
     const r = await api.join(slug, { name: opts.name.trim(), mode: opts.mode, teamCode: opts.teamCode, starterKey: opts.starterKey, ...(opts.newPlayer ? { newPlayer: true } : {}), ...(opts.carryOn ? { carryOn: true } : {}) });
     if (tab.openId !== id) return { ok: false, error: 'You switched hunts while joining. Try again.' };
-    setMe({ playerId: r.player.id, teamId: r.team.id, token: r.token });
+    const run = liveHunt().liveRun; // the preview this phone joined from
+    setMe({ playerId: r.player.id, teamId: r.team.id, token: r.token, ...(run !== undefined ? { run } : {}) });
     const snap = await api.snapshot(slug, r.token);
     db = dbFromSnapshot(snap);
     writeJson(gameKey(id), db);
