@@ -1,7 +1,7 @@
 import { InstallButton } from '../components/InstallButton';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, Navigate, NavLink, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
 import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, tagUrl } from '../components/Qr';
 import { starterPath } from '../shared/joinScan';
 import { joinPath } from '../shared/slug';
@@ -29,7 +29,7 @@ import { printablesForHunt } from '../shared/printableCatalog';
 import { MAX_CLUE_SETS, MAX_JOIN_CODES, newJoinCode } from '../shared/clueSets';
 import { SIGHT_DEFAULTS } from '../shared/sight';
 import { useWide } from '../components/useWide';
-import type { ChallengeKind, ClueSetOverride, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
+import type { ChallengeKind, ClueSet, ClueSetOverride, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
 const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']] as const;
@@ -142,104 +142,56 @@ export function Builder({ section: forced }: { section?: string } = {}) {
 }
 
 /**
- * Builder → Teams: logical teams ("Red", "Blue") and what each sees differently at a checkpoint.
- * Design only: no join codes or players. The Games Master links each live team to one of these.
+ * Builder → Teams: logical teams ("Red", "Blue"), design only: no join codes or players. What each
+ * sees differently is set on the checkpoint itself (its team tabs: TeamOverrideEditor). The
+ * Games Master links each live team to one of these.
  */
 function ClueSetsSection() {
   const { hunt, set } = useDraft();
-  const f = featuresOf(hunt);
+  const O = useOrgLinks();
   const sets = hunt.clueSets ?? [];
   const printableFiles = printablesForHunt(hunt);
-  const [params] = useSearchParams(); // from a checkpoint's Per-team versions links
-  const [selectedId, select] = useState(params.get('team') ?? '');
-  const [stopId, selectStop] = useState(params.get('stop') ?? '');
-  const selected = sets.find((x) => x.id === selectedId) ?? sets[0];
-  const stop = hunt.stops.find((x) => x.id === stopId) ?? hunt.stops[0];
-  const override = selected?.overrides[stop.id];
-  // Drop an override with nothing left in it, so the checkpoint shows as using the defaults.
-  const tidy = (o: ClueSetOverride | undefined) => !o || Object.values(o).every((v) => v === undefined || v === '');
-  const change = (fn: (o: ClueSetOverride, base: Stop) => void) => set((h) => {
-    const s = h.clueSets?.find((x) => x.id === selected?.id);
-    const base = h.stops.find((x) => x.id === stop.id);
-    if (!s || !base) return;
-    const o = { ...s.overrides[stop.id] };
-    fn(o, base);
-    if (tidy(o)) delete s.overrides[stop.id]; else s.overrides[stop.id] = o;
-    if (Object.values(s.overrides).some((v) => v.answer)) h.features = { ...h.features, answers: true };
-  });
-  // The team's own view of this checkpoint, for reusing the checkpoint editors: their edits land in the override.
-  const teamStop: Stop = { ...stop, ...(override?.challenge ? { challenge: override.challenge } : {}), ...(override?.photo ? { photo: override.photo } : {}), ...(override?.sight ? { sight: override.sight } : {}) };
-  // Built from the latest draft, as a photo's fingerprint lands after the render that asked for it.
-  const editMedia = (key: 'challenge' | 'photo' | 'sight') => (fn: (s: Stop) => void) => change((o, base) => {
-    const copy = structuredClone({ ...base, ...(o.challenge ? { challenge: o.challenge } : {}), ...(o.photo ? { photo: o.photo } : {}), ...(o.sight ? { sight: o.sight } : {}) });
-    fn(copy);
-    (o as Record<string, unknown>)[key] = copy[key] ?? undefined; // removed in the editor: back to the default
-  });
   const add = () => {
     if (sets.length >= MAX_CLUE_SETS) return;
-    const id = uid('cs');
     set((h) => {
       h.clueSets ??= [];
-      h.clueSets.push({ id, name: `Team ${h.clueSets.length + 1}`, overrides: {} });
+      h.clueSets.push({ id: uid('cs'), name: `Team ${h.clueSets.length + 1}`, overrides: {} });
       h.features = { ...h.features, teams: true };
     });
-    select(id);
   };
-  const remove = () => {
-    if (!selected || !confirm(`Remove ${selected.name}? Its own clues, answers and pictures go too. Live teams playing it go back to the defaults when you next publish.`)) return;
+  const remove = (team: ClueSet) => {
+    if (!confirm(`Remove ${team.name}? Its own clues, answers and pictures go too. Live teams playing it go back to the defaults when you next publish.`)) return;
     set((h) => {
-      h.clueSets = h.clueSets?.filter((x) => x.id !== selected.id);
+      h.clueSets = h.clueSets?.filter((x) => x.id !== team.id);
       if (!h.clueSets?.length) delete h.clueSets;
-      h.printables?.forEach((p) => { if (p.teamPack === selected.id) p.teamPack = ''; });
+      h.printables?.forEach((p) => { if (p.teamPack === team.id) p.teamPack = ''; });
     });
-    select('');
   };
-  const customised = overrideSummary;
+  // Open a checkpoint in the Checkpoints editor on this team's tab.
+  const openAt = (teamId: string, stopId: string) => {
+    sessionStorage.setItem('cluehunt.build.sel', stopId);
+    sessionStorage.setItem('cluehunt.build.team', teamId);
+  };
   return <div style={{ padding: '24px 28px', maxWidth: 1100, margin: '0 auto' }} className="col">
     <h1 className="display">Teams</h1>
-    <p className="muted">Add a team when groups should play different content: Red Team and Blue Team can have different clues, answers, jigsaw pictures or photos to find. Anything you leave blank uses the checkpoint’s default. Up to {MAX_CLUE_SETS} teams. These teams have no players: before each wave, the Games Master links every live team to one of these, and several live teams can play the same one.</p>
-    <div className="row wrap" style={{ gap: 8 }}>
-      {sets.map((s) => <button key={s.id} className={s.id === selected?.id ? 'primary-sm' : 'ghost'} onClick={() => select(s.id)}>{s.name || 'Unnamed team'}</button>)}
-      <button className="ghost" onClick={add} disabled={sets.length >= MAX_CLUE_SETS}>+ Add team</button>
-    </div>
-    {!sets.length && <div className="note">No Builder teams: every team plays the same clues.</div>}
-    {selected && <section className="card r16 col" style={{ padding: 20, gap: 18 }}>
-      <div className="row wrap" style={{ gap: 14, alignItems: 'flex-end' }}>
-        <Field label="Team name"><input className="fld sm" value={selected.name} onChange={(e) => set((h) => { const s = h.clueSets?.find((x) => x.id === selected.id); if (s) s.name = e.target.value; })} /></Field>
-        <button className="mini" style={{ color: 'var(--error)' }} onClick={remove}>Remove team</button>
+    <p className="muted">Give groups different content: Red and Blue can have their own clues, answers, jigsaw pictures or photos to find. Add the teams here, then set what each sees on a checkpoint’s <b>Version</b> tabs; anything left blank uses the default. No players here: on the day the Games Master links each live team to one of these.</p>
+    <section className="card r16 col" style={{ padding: '8px 20px', gap: 0 }}>
+      {!sets.length && <span className="small muted" style={{ padding: '10px 0' }}>No teams yet: everyone plays the same clues.</span>}
+      {sets.map((team, n) => {
+        const custom = hunt.stops.map((s, i) => ({ s, i, what: overrideSummary(team.overrides[s.id]) })).filter((x) => x.what);
+        return <div key={team.id} className="row wrap" style={{ gap: 12, padding: '10px 0', alignItems: 'center', borderTop: n ? '1px solid var(--line)' : undefined }}>
+          <input className="fld sm" style={{ flex: '0 1 200px' }} aria-label="Team name" value={team.name} onChange={(e) => set((h) => { const s = h.clueSets?.find((x) => x.id === team.id); if (s) s.name = e.target.value; })} />
+          <span className="small" style={{ flex: '1 1 260px' }}>{custom.length
+            ? <>Own content at {custom.map(({ s, i, what }, k) => <span key={s.id}>{k ? ', ' : ''}<Link to={O.build()} onClick={() => openAt(team.id, s.id)} title={`Own ${what}`}>{i + 1}. {s.name}</Link></span>)}</>
+            : <span className="muted">Plays the defaults so far</span>}</span>
+          <button className="mini" style={{ color: 'var(--error)' }} onClick={() => remove(team)}>Remove</button>
+        </div>;
+      })}
+      <div style={{ padding: '10px 0', borderTop: sets.length ? '1px solid var(--line)' : undefined }}>
+        <button className="ghost" onClick={add} disabled={sets.length >= MAX_CLUE_SETS}>+ Add team</button>
+        {sets.length >= MAX_CLUE_SETS && <span className="small muted" style={{ marginLeft: 10 }}>Up to {MAX_CLUE_SETS} teams.</span>}
       </div>
-      <Field label="Checkpoint"><select className="fld sm" value={stop.id} onChange={(e) => selectStop(e.target.value)}>{hunt.stops.map((s, i) => {
-        const what = customised(selected.overrides[s.id]);
-        return <option key={s.id} value={s.id}>{i + 1}. {s.name}{what ? ` · own ${what}` : ''}</option>;
-      })}</select></Field>
-      <Field label="Default clue"><div className="note">{stop.clue || 'No default clue yet.'}</div></Field>
-      <Field label={`Clue for ${selected.name || 'this team'} (blank uses the default)`}><textarea className="fld" rows={4} placeholder={stop.clue} value={override?.clue ?? ''} onChange={(e) => change((o) => { o.clue = e.target.value || undefined; })} /></Field>
-      {stop.type !== 'Lockbox' && <>
-        {stop.answer && <div className="small muted">Default question: {stop.answer.prompt} · Default answer: {stop.answer.value}</div>}
-        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.answer} onChange={(e) => change((o) => {
-          o.answer = e.target.checked ? { value: stop.answer?.value ?? '', match: stop.answer?.match ?? 'exact', prompt: stop.answer?.prompt ?? 'What did you find?' } : undefined;
-        })} />Different question or answer for this team</label>
-        {override?.answer && <div className="row wrap" style={{ gap: 14 }}>
-          <Field label="Question"><input className="fld sm" value={override.answer.prompt} onChange={(e) => change((o) => { o.answer = { ...o.answer!, prompt: e.target.value }; })} /></Field>
-          <Field label="Accepted answer"><input className="fld sm" value={override.answer.value} onChange={(e) => change((o) => { o.answer = { ...o.answer!, value: e.target.value }; })} /></Field>
-          <Field label="Match"><select className="fld sm" value={override.answer.match} onChange={(e) => change((o) => { o.answer = { ...o.answer!, match: e.target.value as MatchRule }; })}><option value="exact">Exact</option><option value="list">List</option><option value="number">Number</option></select></Field>
-        </div>}
-        {!stop.answer && <p className="small muted">This checkpoint has no default answer. If you add one here, players on this team must answer it.</p>}
-      </>}
-      {stop.challenge && <>
-        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.challenge} onChange={(e) => change((o) => { o.challenge = e.target.checked ? structuredClone(stop.challenge) : undefined; })} />Different mini-game for this team (for example its own jigsaw picture)</label>
-        {override?.challenge && <ChallengeEditor key={`${selected.id}:${stop.id}`} stop={teamStop} edit={editMedia('challenge')} />}
-      </>}
-      {stop.type === 'Photo' && f.photo && <>
-        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.photo} onChange={(e) => change((o) => { o.photo = e.target.checked ? { decoys: [], strictness: stop.photo?.strictness ?? 'normal' } : undefined; })} />Different photo to find for this team</label>
-        {override?.photo && <PhotoTab key={`${selected.id}:${stop.id}`} stop={teamStop} edit={editMedia('photo')} />}
-      </>}
-      {stop.type === 'Sight' && f.sight && <>
-        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.sight} onChange={(e) => change((o) => { o.sight = e.target.checked ? { refs: [], showGhost: stop.sight?.showGhost ?? true, threshold: stop.sight?.threshold ?? SIGHT_DEFAULTS.threshold, radiusM: stop.sight?.radiusM ?? SIGHT_DEFAULTS.radiusM } : undefined; })} />Different thing to recognise for this team</label>
-        {override?.sight && <SightTab key={`${selected.id}:${stop.id}`} stop={teamStop} hunt={hunt} teamId={selected.id} />}
-      </>}
-      <div className="note"><b>Player preview:</b> {override?.clue || stop.clue || 'No clue yet.'}</div>
-    </section>}
+    </section>
     <JoinCodesSection />
     {sets.length > 0 && printableFiles.length > 0 && <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
       <h2 style={{ fontSize: 17 }}>Downloadable team packs</h2>
@@ -272,6 +224,64 @@ function ClueSetsSection() {
 }
 
 /**
+ * A checkpoint's team tab: what one Builder team sees differently here. Blank or unticked uses the
+ * default. Reuses the checkpoint's own editors on the team's view of the stop.
+ */
+function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
+  const { hunt, set } = useDraft();
+  const f = featuresOf(hunt);
+  const override = team.overrides[stop.id];
+  // Drop an override with nothing left in it, so the checkpoint shows as using the defaults.
+  const tidy = (o: ClueSetOverride) => Object.values(o).every((v) => v === undefined || v === '');
+  const change = (fn: (o: ClueSetOverride, base: Stop) => void) => set((h) => {
+    const s = h.clueSets?.find((x) => x.id === team.id);
+    const base = h.stops.find((x) => x.id === stop.id);
+    if (!s || !base) return;
+    const o = { ...s.overrides[stop.id] };
+    fn(o, base);
+    if (tidy(o)) delete s.overrides[stop.id]; else s.overrides[stop.id] = o;
+    if (Object.values(s.overrides).some((v) => v.answer)) h.features = { ...h.features, answers: true };
+  });
+  const teamStop: Stop = { ...stop, ...(override?.challenge ? { challenge: override.challenge } : {}), ...(override?.photo ? { photo: override.photo } : {}), ...(override?.sight ? { sight: override.sight } : {}) };
+  // Built from the latest draft, as a photo's fingerprint lands after the render that asked for it.
+  const editMedia = (key: 'challenge' | 'photo' | 'sight') => (fn: (s: Stop) => void) => change((o, base) => {
+    const copy = structuredClone({ ...base, ...(o.challenge ? { challenge: o.challenge } : {}), ...(o.photo ? { photo: o.photo } : {}), ...(o.sight ? { sight: o.sight } : {}) });
+    fn(copy);
+    (o as Record<string, unknown>)[key] = copy[key] ?? undefined; // removed in the editor: back to the default
+  });
+  const name = team.name || 'this team';
+  return <div className="col" style={{ gap: 18 }}>
+    <div className="note"><span>What <b>{name}</b> sees at this checkpoint. Anything left blank or unticked uses the Default tab. Where it is, its code and its hints are shared by every team.</span></div>
+    <Field label={`Clue for ${name} (blank uses the default)`}><textarea className="fld" rows={4} placeholder={stop.clue} value={override?.clue ?? ''} onChange={(e) => change((o) => { o.clue = e.target.value || undefined; })} /></Field>
+    {stop.type !== 'Lockbox' && f.answers && <>
+      {stop.answer && <div className="small muted">Default question: {stop.answer.prompt} · Default answer: {stop.answer.value}</div>}
+      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.answer} onChange={(e) => change((o) => {
+        o.answer = e.target.checked ? { value: stop.answer?.value ?? '', match: stop.answer?.match ?? 'exact', prompt: stop.answer?.prompt ?? 'What did you find?' } : undefined;
+      })} />Different question or answer for {name}</label>
+      {override?.answer && <div className="row wrap" style={{ gap: 14 }}>
+        <Field label="Question"><input className="fld sm" value={override.answer.prompt} onChange={(e) => change((o) => { o.answer = { ...o.answer!, prompt: e.target.value }; })} /></Field>
+        <Field label="Accepted answer"><input className="fld sm" value={override.answer.value} onChange={(e) => change((o) => { o.answer = { ...o.answer!, value: e.target.value }; })} /></Field>
+        <Field label="Match"><select className="fld sm" value={override.answer.match} onChange={(e) => change((o) => { o.answer = { ...o.answer!, match: e.target.value as MatchRule }; })}><option value="exact">Exact</option><option value="list">List</option><option value="number">Number</option></select></Field>
+      </div>}
+      {!stop.answer && override?.answer && <p className="small muted">This checkpoint has no default answer, so only {name} must answer it.</p>}
+    </>}
+    {stop.challenge && <>
+      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.challenge} onChange={(e) => change((o) => { o.challenge = e.target.checked ? structuredClone(stop.challenge) : undefined; })} />Different mini-game for {name} (for example its own jigsaw picture)</label>
+      {override?.challenge && <ChallengeEditor key={`${team.id}:${stop.id}`} stop={teamStop} edit={editMedia('challenge')} />}
+    </>}
+    {stop.type === 'Photo' && f.photo && <>
+      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.photo} onChange={(e) => change((o) => { o.photo = e.target.checked ? { decoys: [], strictness: stop.photo?.strictness ?? 'normal' } : undefined; })} />Different photo to find for {name}</label>
+      {override?.photo && <PhotoTab key={`${team.id}:${stop.id}`} stop={teamStop} edit={editMedia('photo')} />}
+    </>}
+    {stop.type === 'Sight' && f.sight && <>
+      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.sight} onChange={(e) => change((o) => { o.sight = e.target.checked ? { refs: [], showGhost: stop.sight?.showGhost ?? true, threshold: stop.sight?.threshold ?? SIGHT_DEFAULTS.threshold, radiusM: stop.sight?.radiusM ?? SIGHT_DEFAULTS.radiusM } : undefined; })} />Different thing to recognise for {name}</label>
+      {override?.sight && <SightTab key={`${team.id}:${stop.id}`} stop={teamStop} hunt={hunt} teamId={team.id} />}
+    </>}
+    <div className="note"><span><b>{name} sees:</b> {override?.clue || stop.clue || 'No clue yet.'}</span></div>
+  </div>;
+}
+
+/**
  * Join codes to print before the day. Only codes and card names: not teams. The first player
  * to join with one makes a live team in the running game, which the Games Master then manages.
  */
@@ -290,7 +300,7 @@ function JoinCodesSection() {
   const edit = (i: number, fn: (c: { label: string; code: string }) => void) => set((h) => { if (h.joinCodes?.[i]) fn(h.joinCodes[i]); });
   return <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
     <h2 style={{ fontSize: 17 }}>Printed join codes</h2>
-    <p className="small muted">Codes to print on team cards before the day, one per table or group. They aren’t teams: a live team is made in the Games Master console when the first player joins with a code, and the Games Master chooses which team above it plays and moves players between teams. Codes work once the hunt is published, and can be used again in each new run. You can also print them from Print → Player pack.</p>
+    <p className="small muted">One per table, printed before the day. Each becomes a live team in the Games Master console when its first player joins (once published), and works again every run.</p>
     {codes.map((c, i) => <div key={i} className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
       <input className="fld sm" style={{ flex: '1 1 180px' }} aria-label="Name on the card" value={c.label} onChange={(e) => edit(i, (x) => { x.label = e.target.value; })} />
       <code style={{ letterSpacing: '.06em', flex: '0 0 auto' }}>{c.code}</code>
@@ -312,6 +322,14 @@ function StopsSection() {
   const { hunt, set } = useDraft();
   const [selId, setSelId] = useState(() => sessionStorage.getItem('cluehunt.build.sel') ?? hunt.stops[2]?.id ?? hunt.stops[0].id);
   const [tabPicked, setTab] = useState<'clue' | 'trigger' | 'photo' | 'sight' | 'hints' | 'place'>('clue');
+  // Which version of the checkpoint is being edited: the default, or one Builder team's (kept while moving between checkpoints).
+  const [teamId, setTeamId] = useState(() => sessionStorage.getItem('cluehunt.build.team') ?? '');
+  const teams = hunt.clueSets ?? [];
+  const team = teams.find((t) => t.id === teamId);
+  const pickTeam = (id: string) => {
+    setTeamId(id);
+    sessionStorage.setItem('cluehunt.build.team', id);
+  };
   const wide = useWide();
   const cloud = useCloudStatus();
   const canEdit = !cloud.cloud || cloud.role === 'owner' || cloud.role === 'editor';
@@ -381,7 +399,15 @@ function StopsSection() {
           </div>
         </div>
         <div style={{ padding: '10px 24px 0' }}><SpotSummary stop={stop} onPlace={() => setTab('place')} /></div>
-        <TeamVersions stop={stop} hunt={hunt} />
+        {teams.length > 0 && <div role="tablist" aria-label="Whose version of this checkpoint" className="row wrap" style={{ padding: '14px 24px 0', gap: 6, alignItems: 'center' }}>
+          <span className="small muted" style={{ marginRight: 4 }}>Version:</span>
+          {[{ id: '', name: 'Default', what: '' }, ...teams.map((t) => ({ id: t.id, name: t.name || 'Unnamed team', what: overrideSummary(t.overrides[stop.id]) }))].map((v) => (
+            <button key={v.id || 'default'} role="tab" aria-selected={team?.id === v.id || (!team && !v.id)} className={(team?.id ?? '') === v.id ? 'primary-sm' : 'ghost'} style={{ padding: '6px 12px' }} title={v.what ? `Own ${v.what}` : v.id ? 'Uses the default' : 'What every team sees unless its own tab changes it'} onClick={() => pickTeam(v.id)}>
+              {v.name}{v.what ? ' •' : ''}
+            </button>
+          ))}
+        </div>}
+        {team ? <div className="col" style={{ padding: '22px 24px 26px', gap: 18 }}><TeamOverrideEditor stop={stop} team={team} /></div> : <>
         <div role="tablist" aria-label="Checkpoint settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
           {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(photoOn ? [['photo', stop.photo?.target ? 'Photo' : 'Photo ⚠'] as const] : []), ...(sightOn ? [['sight', stop.sight?.refs.length ? 'Sight' : 'Sight ⚠'] as const] : []), ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
@@ -404,6 +430,7 @@ function StopsSection() {
           {tab === 'hints' && f.hints && <HintsTab stop={stop} edit={edit} hunt={hunt} />}
           {tab === 'place' && <PlaceTab stop={stop} edit={edit} hunt={hunt} />}
         </div>
+        </>}
       </main>
     </div>
     </>
@@ -411,20 +438,6 @@ function StopsSection() {
 }
 
 type Edit = (fn: (s: Stop) => void) => void;
-
-/** On a checkpoint: what each Builder team sees differently here, with a link to edit it on the Teams page. */
-function TeamVersions({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
-  const O = useOrgLinks();
-  const sets = hunt.clueSets ?? [];
-  if (!sets.length) return null;
-  return <div className="row wrap small" style={{ padding: '10px 24px 0', gap: 8, alignItems: 'center' }}>
-    <span className="muted">Per-team versions:</span>
-    {sets.map((s) => {
-      const what = overrideSummary(s.overrides[stop.id]);
-      return <Link key={s.id} className="tag" to={`${O.build('teams')}?team=${encodeURIComponent(s.id)}&stop=${encodeURIComponent(stop.id)}`}>{s.name || 'Unnamed team'}: {what ? `own ${what}` : 'default'}</Link>;
-    })}
-  </div>;
-}
 
 function overrideSummary(o: ClueSetOverride | undefined): string {
   return [o?.clue && 'clue', o?.answer && 'answer', o?.challenge && 'mini-game', o?.photo && 'photo', o?.sight && 'sight'].filter(Boolean).join(', ');
