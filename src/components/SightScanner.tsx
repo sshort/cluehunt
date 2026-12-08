@@ -4,6 +4,7 @@
 // Also the Builder's "Try it" meter (test: no geofence, raw scores shown).
 import { useEffect, useRef, useState } from 'react';
 import { getEmbedder } from './embedder';
+import { cameraViews } from './sightViews';
 import { cameraAllowed, openCamera, releaseCamera } from './camera';
 import { plannedGps } from '../shared/engine';
 import { meterPercent, SightMatcher, sightCandidates, sightFence, SIGHT_DEFAULTS, type Fence, type SightFrame } from '../shared/sight';
@@ -68,6 +69,7 @@ export function SightScanner({ hunt, stop, onMatch, onHelp, test = false, height
       await v.play().catch(() => {});
       const { target, others } = sightCandidates(hunt, stop);
       const matcher = new SightMatcher(target, others, threshold);
+      const views = cameraViews();
       running.current = true;
       setState('running');
       const started = Date.now();
@@ -75,7 +77,7 @@ export function SightScanner({ hunt, stop, onMatch, onHelp, test = false, height
         if (!running.current) return releaseCamera();
         if (v.readyState >= 2 && v.videoWidth) {
           try {
-            const f = matcher.feed(embedder.embed(v));
+            const f = matcher.feed(views(v).map((c) => embedder.embed(c)));
             setFrame(f);
             setBestScore((b) => Math.max(b, f.score));
             if (f.matched && !test) {

@@ -59,8 +59,12 @@ export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
 export const SIGHT_DEFAULTS = { threshold: 0.5, radiusM: 25 } as const;
 /** How far the right checkpoint must lead every other Sight checkpoint. */
 export const SIGHT_LEAD = 0.1;
-/** The zoomed-in views stored with each reference: the middle 75% and 55%. */
+/** The zoomed-in views stored with each reference: the middle 75% and 55% (then, with fp 2, square views). */
 export const ZOOMS = [0.75, 0.55] as const;
+/** Square middles of each camera frame, as fractions of its shorter side (src/components/sightViews.ts). */
+export const LIVE_CROPS = [1, 0.75, 0.55, 0.4] as const;
+/** SightRef.fp for references fingerprinted with square views too: older ones match less well. */
+export const SIGHT_FP = 2;
 /** Frames in a row (about two a second) the match must hold. */
 export const SIGHT_FRAMES = 3;
 
@@ -75,7 +79,7 @@ export function sightCandidates(hunt: Hunt, stop: Stop): { target: SightCandidat
   return { target: of(stop), others: hunt.stops.filter((s) => s.id !== stop.id && s.type === 'Sight' && s.sight?.refs.length).map(of) };
 }
 
-const best = (c: SightCandidate, live: Float32Array) => c.refs.reduce((m, r) => Math.max(m, cosine(r, live)), 0);
+const best = (c: SightCandidate, live: Float32Array[]) => c.refs.reduce((m, r) => live.reduce((n, l) => Math.max(n, cosine(r, l)), m), 0);
 
 export interface SightFrame {
   score: number; // the target's best similarity, 0–1
@@ -84,11 +88,12 @@ export interface SightFrame {
   near: boolean; // above the threshold this frame (for the meter)
 }
 
-/** Feed it one embedding per frame; it says when the target has been seen for long enough. */
+/** Feed it each frame's embeddings (one per view); it says when the target has been seen for long enough. */
 export class SightMatcher {
   private streak = 0;
   constructor(private target: SightCandidate, private others: SightCandidate[], private threshold: number = SIGHT_DEFAULTS.threshold) {}
-  feed(live: Float32Array): SightFrame {
+  feed(live: Float32Array | Float32Array[]): SightFrame {
+    if (!Array.isArray(live)) live = [live];
     const score = best(this.target, live);
     const rival = this.others.reduce((m, c) => Math.max(m, best(c, live)), 0);
     const near = score >= this.threshold && score - rival >= SIGHT_LEAD;

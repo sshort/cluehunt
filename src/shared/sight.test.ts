@@ -103,3 +103,16 @@ describe('Sight checkpoints in hunt files and players’ phones', () => {
     expect(r.hunt.stops.find((s) => s.type === 'Sight')!.sight).toEqual({ refs: [], showGhost: false, threshold: 0.95, radiusM: 5 });
   });
 });
+
+describe('several views per frame', () => {
+  it('matches on the best of the frame’s views, and still needs the lead over other Sights', () => {
+    const unit = (...v: number[]) => { const n = Math.hypot(...v); return Float32Array.from(v.map((x) => x / n)); };
+    const m = new SightMatcher({ id: 'a', refs: [unit(1, 0, 0)] }, [{ id: 'b', refs: [unit(0, 1, 0)] }], 0.5);
+    // The whole frame is off, but its zoomed-in middle matches.
+    const views = [unit(0.2, 0.3, 1), unit(1, 0.1, 0)];
+    expect(m.feed(views).near).toBe(true);
+    expect(m.feed(views[0]).near).toBe(false);
+    // A view that looks like the other Sight as much as the target doesn't count.
+    expect(new SightMatcher({ id: 'a', refs: [unit(1, 0, 0)] }, [{ id: 'b', refs: [unit(0, 1, 0)] }], 0.5).feed([unit(1, 0.95, 0)]).near).toBe(false);
+  });
+});

@@ -154,8 +154,8 @@ function cleanSight(v: unknown): SightStop {
   const refs: SightRef[] = (Array.isArray(o.refs) ? o.refs : []).slice(0, 6).flatMap((r: unknown) => {
     const x = obj(r);
     if (!validEmbedding(x.emb)) return [];
-    const zoom = (Array.isArray(x.zoom) ? x.zoom : []).filter(validEmbedding).slice(0, 4);
-    return [{ emb: x.emb, ...(zoom.length ? { zoom } : {}), ...(typeof x.heading === 'number' && x.heading >= 0 && x.heading < 360 ? { heading: Math.round(x.heading) } : {}), ...(cleanPicture(x.photo) ? { photo: cleanPicture(x.photo) } : {}) }];
+    const zoom = (Array.isArray(x.zoom) ? x.zoom : []).filter(validEmbedding).slice(0, 8);
+    return [{ emb: x.emb, ...(zoom.length ? { zoom } : {}), ...(x.fp === 2 ? { fp: 2 } : {}), ...(typeof x.heading === 'number' && x.heading >= 0 && x.heading < 360 ? { heading: Math.round(x.heading) } : {}), ...(cleanPicture(x.photo) ? { photo: cleanPicture(x.photo) } : {}) }];
   });
   const t = num(o.threshold, SIGHT_DEFAULTS.threshold);
   const r = num(o.radiusM, SIGHT_DEFAULTS.radiusM);
