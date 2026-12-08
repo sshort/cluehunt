@@ -158,18 +158,9 @@ export async function publish(q: Queryable, game: GameRow, organiserId: string) 
   const draft = (await q.query<{ hunt: Hunt }>('select hunt from hunt_drafts where game_id = $1', [game.id])).rows[0]?.hunt;
   const problem = draft && clueSetPublishProblem(draft);
   if (problem) throw new ApiError(400, problem);
-  if (draft) {
-    const started = new Set((await q.query<{ n: number }>(
-      `select distinct (data->>'n')::int as n from events where game_id = $1 and session = 'live' and kind = 'wave'`, [game.id],
-    )).rows.map((r) => r.n));
-    const assigned = (await q.query<{ wave: number; clue_set_id: string | null }>(
-      `select distinct t.wave, t.clue_set_id from teams t join players p on p.game_id = t.game_id and p.team_id = t.id
-       where t.game_id = $1 and t.session = 'live'`, [game.id],
-    )).rows;
-    if (assigned.some((t) => started.has(t.wave) && ((draft.clueSets?.length && !t.clue_set_id) || (t.clue_set_id && !draft.clueSets?.some((s) => s.id === t.clue_set_id))))) {
-      throw new ApiError(409, 'Keep the Builder teams played by teams whose wave has started. Start a new run before removing them.');
-    }
-  }
+  // Publishing checks only the design, never the live game: a live team whose Builder team
+  // is no longer in the hunt plays the default content (huntForClueSet), and the Games Master
+  // sees that on its Teams page.
   const r = (await q.query<{ version: number; published_at: string }>(
     `insert into hunt_versions (game_id, version, hunt, published_by)
      select d.game_id, coalesce((select max(version) from hunt_versions where game_id = d.game_id), 0) + 1, d.hunt, $2

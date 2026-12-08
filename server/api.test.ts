@@ -1049,6 +1049,13 @@ describe('Builder teams', () => {
       expect(wrong.json.rejected).toContain('wrong-default-answer');
       const right = await call('POST', '/play/clue-set-test/events', { headers: auth, body: { events: [event('right-holly-answer', 'HOLLY')] } });
       expect(right.json.stored).toBe(1);
+      // Publishing looks only at the design: removing the Builder team a playing team uses is allowed,
+      // and that team plays the defaults from then on.
+      const g = (await call('GET', '/organiser/games/clue-set-test', { cookie })).json;
+      const hunt = { ...g.draft, clueSets: undefined };
+      expect((await call('PUT', '/organiser/games/clue-set-test/draft', { cookie, body: { hunt, baseSavedAt: g.savedAt } })).status).toBe(200);
+      expect((await call('POST', '/organiser/games/clue-set-test/publish', { cookie })).status).toBe(201);
+      expect((await call('GET', '/play/clue-set-test', { headers: auth })).json.hunt.stops[0].clue).toBe('Shared question');
     } finally {
       await db.query("delete from games where slug = 'clue-set-test'");
     }
