@@ -127,7 +127,7 @@ function ClueBody() {
       ) : stop ? (
         <section className="card r16" style={{ gap: 10 }}>
           <div className="row wrap" style={{ gap: 6 }}>
-            <span className="tag green">{stop.type}</span>
+            <span className="tag green">{stop.type === 'Sight' ? 'Camera' : stop.type}</span>
             {st.found && <span className="tag">{stop.location}</span>}
             {stop.hotCold.enabled && <span className="tag">Outdoors</span>}
           </div>

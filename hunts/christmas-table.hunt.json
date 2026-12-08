@@ -1,103 +1,28 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-08T09:48:49.603Z",
+  "exportedAt": "2026-12-08T11:42:22.516Z",
   "hunt": {
-    "title": "The Christmas Table & Online Hunt",
-    "couple": "",
     "date": "",
-    "venue": "At a table or online",
-    "starterKey": "NOEL",
-    "windowStart": "00:00",
-    "windowEnd": "23:59",
-    "hideTopAfter": "23:59",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
-    "scoring": {
-      "solvePts": 50,
-      "hintCosts": [
-        0,
-        10,
-        25
-      ],
-      "wrongPenalty": 5,
-      "flagAfterMin": 10,
-      "pingShowSec": 20,
-      "pingCooldownSec": 15
-    },
-    "quickMessages": [
-      {
-        "id": "qm-hint",
-        "for": "team",
-        "label": "Try a hint",
-        "text": "{team}, stuck at {checkpoint}? Tap Hint on your clue screen; the first one is free."
-      },
-      {
-        "id": "qm-sight",
-        "for": "team",
-        "label": "Sight backup",
-        "text": "At {checkpoint}, show the image on a second screen. If the camera struggles, type the checkpoint code shown in the final hint."
-      },
-      {
-        "id": "qm-finale",
-        "for": "all",
-        "label": "Gift box",
-        "text": "The last gift is ready. Enter your four digits in the order you earned them."
-      }
-    ],
-    "features": {
-      "qr": false,
-      "nfc": false,
-      "staff": false,
-      "cache": false,
-      "photo": false,
-      "sight": true,
-      "answers": true,
-      "hints": true,
-      "hotCold": false,
-      "leaderboard": true,
-      "teams": true,
-      "phases": false,
-      "starterKey": false,
-      "cryptex": true,
-      "ar": false,
-      "challenges": {
-        "cracker": true,
-        "lights": true,
-        "cryptex": true,
-        "wrapping": true
-      }
-    },
     "stops": [
       {
         "id": "blue-marble",
-        "name": "Santa’s Whole World",
-        "location": "At your table or online",
-        "zone": "Christmas trail",
-        "type": "Sight",
-        "clue": "Santa has a world of deliveries to make. Find NASA’s Apollo 17 photograph nicknamed “The Blue Marble”. Show the picture on a second screen to the Sight camera, then look just east of Africa.",
-        "code": "XMS-01",
-        "answer": {
-          "value": "madagascar",
-          "match": "list",
-          "prompt": "Which large island lies east of Africa in this view?"
+        "map": {
+          "x": 14,
+          "y": 45
         },
+        "clue": "Santa has a world of deliveries to make. Find NASA’s Apollo 17 photograph nicknamed “The Blue Marble”. Show the picture on a second screen to the Sight camera, then tell me the name of the large island near the middle of the photo.",
+        "code": "XMS-01",
+        "name": "Santa’s Whole World",
+        "type": "Sight",
+        "zone": "Christmas trail",
+        "digit": 4,
         "hints": [
           "Search NASA for Apollo 17’s “Blue Marble” photograph.",
           "Display the photograph on another screen and look east of Africa.",
           "Image: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If Sight fails, enter XMS-01 on Scan."
         ],
-        "findMe": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
-        "backupSpot": "Enter XMS-01 on Scan if Sight cannot recognise the image",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 14,
-          "y": 45
-        },
         "notes": [
           "NASA image: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/"
         ],
@@ -112,77 +37,77 @@
               "photo": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a030000/a030600/a030613/blue_marble_apollo_17_19721207_print.jpg"
             }
           ],
+          "radiusM": 25,
           "showGhost": false,
-          "threshold": 0.45,
-          "radiusM": 25
+          "threshold": 0.45
         },
-        "digit": 4
+        "answer": {
+          "match": "list",
+          "value": "madagascar",
+          "prompt": "Which large island lies east of Africa in this view?"
+        },
+        "estMin": 4,
+        "findMe": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 0.5
+        },
+        "location": "At your table or online",
+        "backupSpot": "Enter XMS-01 on Scan if Sight cannot recognise the image"
       },
       {
         "id": "cracker",
-        "name": "A Cracker to Start",
-        "location": "At your table or online",
-        "zone": "Christmas trail",
-        "type": "Mini-game",
+        "map": {
+          "x": 27,
+          "y": 45
+        },
         "clue": "The first delivery is a Christmas cracker. Pull it in the app to collect the next digit. At a table, you can pull a real cracker too; the online puzzle is enough to continue.",
         "code": "XMS-02",
+        "name": "A Cracker to Start",
+        "type": "Mini-game",
+        "zone": "Christmas trail",
+        "digit": 2,
         "hints": [
           "Open the cracker puzzle from this clue.",
           "Time each tap while the needle is inside the gold band.",
           "Three successful pulls in a row complete the cracker."
         ],
-        "findMe": "Open the mini-game from this clue",
-        "backupSpot": "The host can provide XMS-02",
+        "notes": [],
         "estMin": 3,
+        "findMe": "Open the mini-game from this clue",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 27,
-          "y": 45
-        },
-        "notes": [],
+        "location": "At your table or online",
         "challenge": {
           "kind": "cracker",
-          "title": "Pull the Christmas Cracker",
-          "prompt": "Tap PULL! while the needle is in the gold band. Make three good pulls in a row.",
           "pulls": 3,
-          "speed": "medium"
+          "speed": "medium",
+          "title": "Pull the Christmas Cracker",
+          "prompt": "Tap PULL! while the needle is in the gold band. Make three good pulls in a row."
         },
-        "digit": 2
+        "backupSpot": "The host can provide XMS-02"
       },
       {
         "id": "great-wave",
-        "name": "Christmas in Japan",
-        "location": "At your table or online",
-        "zone": "Christmas trail",
-        "type": "Sight",
+        "map": {
+          "x": 40,
+          "y": 45
+        },
         "clue": "Santa’s route crosses Japan. Find Hokusai’s woodblock print where a great wave curls above small boats. Show The Met’s image on a second screen to the Sight camera, then inspect the mountain beneath the wave.",
         "code": "XMS-03",
-        "answer": {
-          "value": "mount fuji|fuji",
-          "match": "list",
-          "prompt": "Which mountain appears small beneath the wave?"
-        },
+        "name": "Christmas in Japan",
+        "type": "Sight",
+        "zone": "Christmas trail",
+        "digit": 8,
         "hints": [
           "Search The Met collection for Hokusai’s Great Wave.",
           "Look for a small white mountain under the wave.",
           "Image: https://www.metmuseum.org/art/collection/search/45434 . If Sight fails, enter XMS-03 on Scan."
         ],
-        "findMe": "https://www.metmuseum.org/art/collection/search/45434",
-        "backupSpot": "Enter XMS-03 on Scan if Sight cannot recognise the image",
-        "estMin": 4,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 40,
-          "y": 45
-        },
         "notes": [
           "Public-domain artwork, The Met: https://www.metmuseum.org/art/collection/search/45434"
         ],
@@ -197,253 +122,328 @@
               "photo": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/45434/134438/main-image"
             }
           ],
+          "radiusM": 25,
           "showGhost": false,
-          "threshold": 0.45,
-          "radiusM": 25
+          "threshold": 0.45
         },
-        "digit": 8
+        "answer": {
+          "match": "list",
+          "value": "mount fuji|fuji",
+          "prompt": "Which mountain appears small beneath the wave?"
+        },
+        "estMin": 4,
+        "findMe": "https://www.metmuseum.org/art/collection/search/45434",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 0.5
+        },
+        "location": "At your table or online",
+        "backupSpot": "Enter XMS-03 on Scan if Sight cannot recognise the image"
       },
       {
         "id": "lights",
-        "name": "Untangle the Lights",
-        "location": "At your table or online",
-        "zone": "Christmas trail",
-        "type": "Mini-game",
+        "map": {
+          "x": 53,
+          "y": 45
+        },
         "clue": "The tree lights are knotted. Untangle them in the app, then investigate the 1882 Christmas tree lit by Edward H. Johnson. How many electric bulbs did he wire around it?",
         "code": "XMS-04",
-        "answer": {
-          "value": "80",
-          "match": "number",
-          "prompt": "How many bulbs did Johnson put on his 1882 Christmas tree?"
-        },
+        "name": "Untangle the Lights",
+        "type": "Mini-game",
+        "zone": "Christmas trail",
         "hints": [
           "The tree was one of the first to use electric lights instead of candles.",
           "The Library of Congress has a short history of electric Christmas lights.",
           "He wired 80 bulbs. Source: https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/ ."
         ],
-        "findMe": "https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/",
-        "backupSpot": "The host can provide XMS-04",
-        "estMin": 5,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 53,
-          "y": 45
-        },
         "notes": [
           "Answer source: https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/"
         ],
+        "answer": {
+          "match": "number",
+          "value": "80",
+          "prompt": "How many bulbs did Johnson put on his 1882 Christmas tree?"
+        },
+        "estMin": 5,
+        "findMe": "https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 0.5
+        },
+        "location": "At your table or online",
         "challenge": {
           "kind": "lights",
+          "bulbs": 8,
           "title": "Untangle the Fairy Lights",
           "prompt": "Drag the bulbs until no wires cross. Crossed wires flicker; clear ones glow.",
-          "bulbs": 8,
           "palette": "multicolour"
-        }
+        },
+        "backupSpot": "The host can provide XMS-04"
       },
       {
         "id": "carols",
-        "name": "The Carol Code",
-        "location": "At your table or online",
-        "zone": "Christmas trail",
-        "type": "Mini-game",
+        "map": {
+          "x": 66,
+          "y": 45
+        },
         "clue": "At a table: take the cut-out mask in your team envelope. The riddle on your team card identifies one of the symbol-marked letter grids. Align the mask with that grid, then read its four windows from top to bottom and set the cryptex. Playing online? Identify four Christmas songs from these lyric clues. Take the first letter of the first word in each full title, in order: 1. A mother and baby are told to ‘sleep in heavenly peace’. 2. An angel appears to shepherds in a field; the chorus repeats the French word for Christmas. 3. Cattle are lowing beside a baby who has no crib. 4. Other reindeer laugh at one with a bright nose, until fog gives him a job at the front of the sleigh.",
         "code": "XMS-05",
+        "name": "The Carol Code",
+        "type": "Mini-game",
+        "zone": "Christmas trail",
+        "digit": 6,
         "hints": [
           "At a table, solve the riddle on your team card to pick a grid with the matching seal. Online, match each scene to a song and think of its full title.",
           "Keep the top triangles aligned. Read the cut windows from top to bottom. Online, remember that the first word of a title might be an article such as ‘the’.",
           "The correct word is STAR. If a physical grid gives a different word, check that its seal matches your team-card riddle."
         ],
-        "findMe": "Open the mini-game from this clue",
-        "backupSpot": "The host can provide XMS-05",
-        "estMin": 5,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 66,
-          "y": 45
-        },
         "notes": [
           "Optional two-to-four-team Cricut table prop: christmas-carol-team-cards.svg, four symbol grids and four matching masks. See christmas-carol-mask.md for cutting instructions and the cross-grid answer key."
         ],
+        "estMin": 5,
+        "findMe": "Open the mini-game from this clue",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 0.5
+        },
+        "location": "At your table or online",
         "challenge": {
           "kind": "cryptex",
+          "word": "STAR",
           "title": "The Carol Cryptex",
-          "prompt": "Set the rings to the four letters revealed by your mask, or the first letters of the four song titles.",
-          "word": "STAR"
+          "prompt": "Set the rings to the four letters revealed by your mask, or the first letters of the four song titles."
         },
-        "digit": 6,
+        "backupSpot": "The host can provide XMS-05",
         "instruction": "The team-card riddle picks the correct grid. A wrong grid reveals a different Christmas word; align your team mask with the grid and enter the word you see."
       },
       {
         "id": "twelve-days",
-        "name": "The Twelfth Delivery",
-        "location": "At your table or online",
-        "zone": "Christmas trail",
-        "type": "Clue",
+        "map": {
+          "x": 78,
+          "y": 45
+        },
         "clue": "The carol counts up from a partridge to the last gift. Recall or look up the final verse of “The Twelve Days of Christmas”, then name the performers in the twelfth gift.",
         "code": "XMS-06",
-        "answer": {
-          "value": "drummers|drummers drumming|12 drummers drumming",
-          "match": "list",
-          "prompt": "Who are performing in the twelfth gift?"
-        },
+        "name": "The Twelfth Delivery",
+        "type": "Clue",
+        "zone": "Christmas trail",
         "hints": [
           "The final gift is a group of musicians.",
           "They play percussion instruments.",
           "The line is “twelve drummers drumming”."
         ],
-        "findMe": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
-        "backupSpot": "The host can provide XMS-06",
+        "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "drummers|drummers drumming|12 drummers drumming",
+          "prompt": "Who are performing in the twelfth gift?"
+        },
         "estMin": 3,
+        "findMe": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 78,
-          "y": 45
-        },
-        "notes": []
+        "location": "At your table or online",
+        "backupSpot": "The host can provide XMS-06"
       },
       {
         "id": "present",
-        "name": "Wrap the Last Present",
-        "location": "At your table or online",
-        "zone": "Christmas trail",
-        "type": "Mini-game",
+        "map": {
+          "x": 87,
+          "y": 45
+        },
         "clue": "One last parcel needs wrapping. Complete the on-screen fold first. At a table, use the seal from your team card at checkpoint 5. Align that mark with the short tick on your paper parcel, fold the sides, bottom, then top, and turn it over to read the windows. Playing online? In 1917 two brothers sold a decorated substitute after running out of gift dressing. What had that paper originally been made to line?",
         "code": "XMS-07",
-        "answer": {
-          "value": "envelopes|envelope|the inside of envelopes|envelope interiors",
-          "match": "list",
-          "prompt": "What was the decorated paper originally made to line?"
-        },
+        "name": "Wrap the Last Present",
+        "type": "Mini-game",
+        "zone": "Christmas trail",
         "hints": [
           "At a table, your team card riddle picks one of the four seals. Keep it aligned with the short score tick before folding. Online, look for the Hall brothers’ gift-wrap story.",
           "The windows should show four pairs of letters. If the app rejects them, check that you used your team’s seal. Online, the substitute paper was used inside correspondence.",
           "The accepted answer is ENVELOPE. Source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/ ."
         ],
-        "findMe": "https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
-        "backupSpot": "The host can provide XMS-07",
-        "estMin": 6,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 87,
-          "y": 45
-        },
         "notes": [
           "Answer source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
           "Optional two-to-four-team Cricut parcel net and team inserts: christmas-present-fold.md. Each team’s seal reveals ENVELOPE on its own insert; other seals reveal real decoy words."
         ],
+        "answer": {
+          "match": "list",
+          "value": "envelopes|envelope|the inside of envelopes|envelope interiors",
+          "prompt": "What was the decorated paper originally made to line?"
+        },
+        "estMin": 6,
+        "findMe": "https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 0.5
+        },
+        "location": "At your table or online",
         "challenge": {
           "kind": "wrapping",
+          "flaps": 4,
           "title": "Wrap Santa’s Present",
           "prompt": "Tap the flaps to fold them. Match the finished parcel: a flap folded later lies on top.",
-          "flaps": 4,
           "pattern": "candy"
         },
+        "backupSpot": "The host can provide XMS-07",
         "instruction": "At a table, enter the word revealed by the four windows of the folded parcel. Online, answer from the 1917 gift-wrap story."
       },
       {
         "id": "gift-box",
-        "name": "The Christmas Gift Box",
-        "location": "At your table or online",
-        "zone": "Christmas trail",
-        "type": "Lockbox",
+        "map": {
+          "x": 95,
+          "y": 45
+        },
         "clue": "You have reached Santa’s gift box. Enter the four digits earned along the way, in the order you collected them. At a table, the host may also put a small prize in a real box.",
         "code": "XMS-08",
+        "name": "The Christmas Gift Box",
+        "type": "Lockbox",
+        "zone": "Christmas trail",
         "hints": [
           "Four earlier checkpoints awarded digits.",
           "Check the world image, cracker, Japan image and carol cryptex, in that order.",
           "The combination is 4286."
         ],
-        "findMe": "The finale opens on your screen; a physical gift box is optional",
-        "backupSpot": "The host can provide XMS-08",
+        "notes": [],
         "estMin": 3,
+        "findMe": "The finale opens on your screen; a physical gift box is optional",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 95,
-          "y": 45
-        },
-        "notes": []
+        "location": "At your table or online",
+        "backupSpot": "The host can provide XMS-08"
       }
     ],
+    "title": "The Christmas Table & Online Hunt",
+    "venue": "At a table or online",
+    "couple": "",
+    "scoring": {
+      "solvePts": 50,
+      "hintCosts": [
+        0,
+        10,
+        25
+      ],
+      "pingShowSec": 20,
+      "flagAfterMin": 10,
+      "wrongPenalty": 5,
+      "pingCooldownSec": 15
+    },
+    "features": {
+      "ar": false,
+      "qr": false,
+      "nfc": false,
+      "cache": false,
+      "hints": true,
+      "photo": false,
+      "sight": true,
+      "staff": false,
+      "teams": true,
+      "phases": false,
+      "answers": true,
+      "cryptex": true,
+      "hotCold": false,
+      "challenges": {
+        "lights": true,
+        "cracker": true,
+        "cryptex": true,
+        "wrapping": true
+      },
+      "starterKey": false,
+      "leaderboard": true
+    },
+    "windowEnd": "23:59",
     "printables": [
       {
-        "label": "Checkpoint 5 · Team riddle cards",
-        "path": "/printables/christmas-carol/christmas-carol-team-cards.svg"
+        "path": "/printables/christmas-carol/christmas-carol-team-cards.svg",
+        "label": "Checkpoint 5 · Team riddle cards"
       },
       {
-        "label": "Checkpoint 5 · Team A holly grid",
-        "path": "/printables/christmas-carol/christmas-carol-grid-holly.svg"
+        "path": "/printables/christmas-carol/christmas-carol-grid-holly.svg",
+        "label": "Checkpoint 5 · Team A holly grid"
       },
       {
-        "label": "Checkpoint 5 · Team A holly mask",
-        "path": "/printables/christmas-carol/christmas-carol-mask-holly.svg"
+        "path": "/printables/christmas-carol/christmas-carol-mask-holly.svg",
+        "label": "Checkpoint 5 · Team A holly mask"
       },
       {
-        "label": "Checkpoint 5 · Team B bell grid",
-        "path": "/printables/christmas-carol/christmas-carol-grid-bell.svg"
+        "path": "/printables/christmas-carol/christmas-carol-grid-bell.svg",
+        "label": "Checkpoint 5 · Team B bell grid"
       },
       {
-        "label": "Checkpoint 5 · Team B bell mask",
-        "path": "/printables/christmas-carol/christmas-carol-mask-bell.svg"
+        "path": "/printables/christmas-carol/christmas-carol-mask-bell.svg",
+        "label": "Checkpoint 5 · Team B bell mask"
       },
       {
-        "label": "Checkpoint 5 · Team C mitten grid",
-        "path": "/printables/christmas-carol/christmas-carol-grid-mitten.svg"
+        "path": "/printables/christmas-carol/christmas-carol-grid-mitten.svg",
+        "label": "Checkpoint 5 · Team C mitten grid"
       },
       {
-        "label": "Checkpoint 5 · Team C mitten mask",
-        "path": "/printables/christmas-carol/christmas-carol-mask-mitten.svg"
+        "path": "/printables/christmas-carol/christmas-carol-mask-mitten.svg",
+        "label": "Checkpoint 5 · Team C mitten mask"
       },
       {
-        "label": "Checkpoint 5 · Team D snowflake grid",
-        "path": "/printables/christmas-carol/christmas-carol-grid-snowflake.svg"
+        "path": "/printables/christmas-carol/christmas-carol-grid-snowflake.svg",
+        "label": "Checkpoint 5 · Team D snowflake grid"
       },
       {
-        "label": "Checkpoint 5 · Team D snowflake mask",
-        "path": "/printables/christmas-carol/christmas-carol-mask-snowflake.svg"
+        "path": "/printables/christmas-carol/christmas-carol-mask-snowflake.svg",
+        "label": "Checkpoint 5 · Team D snowflake mask"
       },
       {
-        "label": "Checkpoint 7 · Parcel net (cut and score)",
-        "path": "/printables/christmas-present/christmas-present-net.svg"
+        "path": "/printables/christmas-present/christmas-present-net.svg",
+        "label": "Checkpoint 7 · Parcel net (cut and score)"
       },
       {
-        "label": "Checkpoint 7 · Common symbol face",
-        "path": "/printables/christmas-present/christmas-present-insert-back.svg"
+        "path": "/printables/christmas-present/christmas-present-insert-back.svg",
+        "label": "Checkpoint 7 · Common symbol face"
       },
       {
-        "label": "Checkpoint 7 · Team A hidden letter face",
-        "path": "/printables/christmas-present/christmas-present-insert-holly.svg"
+        "path": "/printables/christmas-present/christmas-present-insert-holly.svg",
+        "label": "Checkpoint 7 · Team A hidden letter face"
       },
       {
-        "label": "Checkpoint 7 · Team B hidden letter face",
-        "path": "/printables/christmas-present/christmas-present-insert-bell.svg"
+        "path": "/printables/christmas-present/christmas-present-insert-bell.svg",
+        "label": "Checkpoint 7 · Team B hidden letter face"
       },
       {
-        "label": "Checkpoint 7 · Team C hidden letter face",
-        "path": "/printables/christmas-present/christmas-present-insert-mitten.svg"
+        "path": "/printables/christmas-present/christmas-present-insert-mitten.svg",
+        "label": "Checkpoint 7 · Team C hidden letter face"
       },
       {
-        "label": "Checkpoint 7 · Team D hidden letter face",
-        "path": "/printables/christmas-present/christmas-present-insert-snowflake.svg"
+        "path": "/printables/christmas-present/christmas-present-insert-snowflake.svg",
+        "label": "Checkpoint 7 · Team D hidden letter face"
+      }
+    ],
+    "starterKey": "NOEL",
+    "windowStart": "00:00",
+    "hideTopAfter": "23:59",
+    "quickMessages": [
+      {
+        "id": "qm-hint",
+        "for": "team",
+        "text": "{team}, stuck at {checkpoint}? Tap Hint on your clue screen; the first one is free.",
+        "label": "Try a hint"
+      },
+      {
+        "id": "qm-sight",
+        "for": "team",
+        "text": "At {checkpoint}, show the image on a second screen. If the camera struggles, type the checkpoint code shown in the final hint.",
+        "label": "Sight backup"
+      },
+      {
+        "id": "qm-finale",
+        "for": "all",
+        "text": "The last gift is ready. Enter your four digits in the order you earned them.",
+        "label": "Gift box"
       }
     ]
   },
