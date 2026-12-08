@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as E from './engine';
-import { blankHunt, freeStopCode, insertStop, moveStop, nextStopName } from './games';
+import { blankHunt, freeStopCode, insertStop, moveStop, nextStopName, refreshRehearsal, refreshSetup, rehearsalFor, setupFor } from './games';
 import { parseHuntFile } from './io';
 import { sealHunt } from './seal';
 
@@ -56,5 +56,39 @@ describe('reordering checkpoints', () => {
     expect(moveStop(h, 0, 3)).toBe(true); // to the end: just before the finale
     expect(names(h)).toEqual(['B', 'C', 'A', 'Finale']);
     expect(moveStop(h, 1, 1)).toBe(false);
+  });
+});
+
+describe('setup list follows the published hunt', () => {
+  it('adds checkpoints added after the game was made, keeps what was placed, and adds each team’s own photo', () => {
+    const h = blankHunt('Test');
+    const setup = setupFor(h);
+    const rehearsal = rehearsalFor(h);
+    expect(setup).toHaveLength(2);
+    // The crew placed the first one, then the Builder added three checkpoints.
+    setup[0] = { ...setup[0], status: 'Placed', placedAt: 1 };
+    rehearsal[0] = { ...rehearsal[0], status: 'pass', at: 2 };
+    for (let i = 0; i < 3; i++) insertStop(h, { name: nextStopName(h), findMe: 'by the door' });
+    const photo = h.stops[1];
+    photo.type = 'Photo';
+    photo.photo = { target: 'data:image/png;base64,AAA', decoys: [] } as never;
+    h.features = { ...h.features, teams: true, photo: true };
+    h.clueSets = [{ id: 'red', name: 'Red', overrides: { [photo.id]: { photo: { target: 'data:image/png;base64,BBB', decoys: [] } as never } } }, { id: 'blue', name: 'Blue', overrides: {} }];
+    const next = refreshSetup(setup, h);
+    expect(next.map((i) => i.stopId)).toEqual([h.stops[0].id, photo.id, photo.id, h.stops[2].id, h.stops[3].id, h.stops[4].id]);
+    expect(next[0]).toMatchObject({ status: 'Placed', placedAt: 1 });
+    expect(next[2]).toMatchObject({ id: `si_${photo.id}__red`, item: 'Framed photo for Red' });
+    const checks = refreshRehearsal(rehearsal, h);
+    expect(checks[0]).toMatchObject({ status: 'pass', at: 2 });
+    expect(checks.some((c) => c.id === `r_${photo.id}_photo__red` && c.label.startsWith('Red’s photo'))).toBe(true);
+    // Every team has its own photo and there's no default: only the teams' photos are placed.
+    h.clueSets[1].overrides[photo.id] = { photo: { target: 'data:image/png;base64,CCC', decoys: [] } as never };
+    delete photo.photo;
+    expect(refreshSetup(next, h).filter((i) => i.stopId === photo.id).map((i) => i.item)).toEqual(['Framed photo for Red', 'Framed photo for Blue']);
+    // A removed checkpoint's item goes, unless it was placed (it still has to be packed up).
+    const gone = h.stops.splice(2, 1)[0];
+    expect(refreshSetup(next, h).some((i) => i.stopId === gone.id)).toBe(false);
+    h.stops.splice(0, 1);
+    expect(refreshSetup(next, h)).toContainEqual(expect.objectContaining({ id: setup[0].id, status: 'Placed' }));
   });
 });

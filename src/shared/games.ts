@@ -87,17 +87,72 @@ const ITEM: Record<Stop['type'], string> = {
   Clue: 'Nothing to place: the clue is on the phone', QR: 'QR card', NFC: 'NFC tag', 'QR + NFC': 'QR plaque + NFC tag', 'Live staff': 'Staff cheat sheet', 'Hidden cache': 'Cache container', Lockbox: 'Cryptex', Photo: 'Framed photo', Sight: 'Nothing to place: the landmark itself (check it’s visible)', 'Mini-game': 'Mini-game card or prop',
 };
 
-/** One setup item per stop, none placed yet. */
+/**
+ * The Builder teams with something of their own to place or check at a stop: a framed photo
+ * (Photo), a mini-game card or prop (Mini-game), or a landmark (Sight). Clues and answers are
+ * on the phone, so they need nothing. `allOwn`: every Builder team has its own and the stop has
+ * no default, so the default item isn't needed.
+ */
+function teamThings(hunt: Hunt, s: Stop): { sets: { id: string; name: string }[]; allOwn: boolean } {
+  const sets = hunt.clueSets ?? [];
+  const own = (o: NonNullable<typeof sets[number]['overrides'][string]> | undefined) =>
+    s.type === 'Photo' ? !!o?.photo?.target : s.type === 'Sight' ? !!o?.sight?.refs.length : s.type === 'Mini-game' ? !!o?.challenge : false;
+  const mine = sets.filter((c) => own(c.overrides[s.id]));
+  const hasDefault = s.type === 'Photo' ? !!s.photo?.target : s.type === 'Sight' ? !!s.sight?.refs.length : !!s.challenge;
+  return { sets: mine, allOwn: !!sets.length && mine.length === sets.length && !hasDefault };
+}
+
+/** One setup item per stop, plus one per Builder team with its own photo, prop or landmark there; none placed yet. */
 export function setupFor(hunt: Hunt): SetupItem[] {
-  return hunt.stops.map((s) => ({
-    id: `si_${s.id}`,
-    item: ITEM[s.type],
-    code: s.type === 'Lockbox' ? 'Combination: digits in checkpoint order' : s.code,
-    stopId: s.id,
-    spot: s.findMe,
-    route: s.zone || 'Main route',
-    status: 'Not placed',
-  }));
+  return hunt.stops.flatMap((s) => {
+    const base: SetupItem = {
+      id: `si_${s.id}`,
+      item: ITEM[s.type],
+      code: s.type === 'Lockbox' ? 'Combination: digits in checkpoint order' : s.code,
+      stopId: s.id,
+      spot: s.findMe,
+      route: s.zone || 'Main route',
+      status: 'Not placed',
+    };
+    const { sets, allOwn } = teamThings(hunt, s);
+    const forTeam = sets.map((c): SetupItem => ({
+      ...base,
+      id: `si_${s.id}__${c.id}`,
+      item: s.type === 'Sight' ? `${c.name}’s landmark: check it’s visible` : `${ITEM[s.type]} for ${c.name}`,
+    }));
+    return allOwn ? forTeam : [base, ...forTeam];
+  });
+}
+
+/** The fields a published change rewrites while an item is still to be placed (later, the crew's record stands). */
+const PLAN_FIELDS = ['item', 'code', 'stopId', 'spot', 'route'] as const;
+
+/**
+ * Setup items after publishing `hunt`: one for each checkpoint (and per-team photo, prop or
+ * landmark) now in it, in checkpoint order. Items the crew have touched keep their record;
+ * untouched ones take the new plan. An item for something no longer in the hunt stays only
+ * if it was placed (it still has to be packed up); items added by hand (no checkpoint) stay.
+ */
+export function refreshSetup(current: SetupItem[], hunt: Hunt): SetupItem[] {
+  const had = new Map(current.map((i) => [i.id, i]));
+  const touched = (i: SetupItem) => i.status !== 'Not placed' || !!i.placedAt || !!i.gps || !!i.photo || !!i.collectedAt;
+  const fresh = setupFor(hunt).map((n) => {
+    const o = had.get(n.id);
+    if (!o) return n;
+    const plan = Object.fromEntries(PLAN_FIELDS.map((k) => [k, n[k]]));
+    return touched(o) ? { ...o, stopId: n.stopId } : { ...o, ...plan };
+  });
+  const ids = new Set(fresh.map((i) => i.id));
+  return [...fresh, ...current.filter((i) => !ids.has(i.id) && (!i.stopId || touched(i)))];
+}
+
+/** Rehearsal checks after publishing `hunt`: results kept for checks still asked, new ones to do, the rest dropped. */
+export function refreshRehearsal(current: RehearsalCheck[], hunt: Hunt): RehearsalCheck[] {
+  const had = new Map(current.map((c) => [c.id, c]));
+  return rehearsalFor(hunt).map((n) => {
+    const o = had.get(n.id);
+    return o ? { ...n, status: o.status, ...(o.note ? { note: o.note } : {}), ...(o.at ? { at: o.at } : {}) } : n;
+  });
 }
 
 /** Tech-rehearsal checks for each stop, all still to do. */
@@ -118,6 +173,13 @@ export function rehearsalFor(hunt: Hunt): RehearsalCheck[] {
     if (f.staff && s.type === 'Live staff') c.push({ id: `r_${s.id}_staff`, stopId: s.id, label: 'Staff know the password', how: 'tick', status: 'todo' });
     if (!game && s.challenge && f.challenges[s.challenge.kind]) c.push({ id: `r_${s.id}_challenge`, stopId: s.id, label: `Link opens the ${s.challenge.title} challenge and it can be solved`, how: 'tick', status: 'todo' });
     if (f.hotCold && s.hotCold.enabled) c.push({ id: `r_${s.id}_gps`, stopId: s.id, label: 'GPS reading usable', how: 'auto', status: 'todo' });
+    // Each Builder team's own photo, landmark or mini-game is tested too.
+    for (const set of hunt.clueSets ?? []) {
+      const o = set.overrides[s.id];
+      if (f.photo && s.type === 'Photo' && o?.photo?.target) c.push({ id: `r_${s.id}_photo__${set.id}`, stopId: s.id, label: `${set.name}’s photo is recognised by the camera (and decoys aren’t)`, how: 'tick', status: 'todo' });
+      if (f.sight && s.type === 'Sight' && o?.sight?.refs.length) c.push({ id: `r_${s.id}_sight__${set.id}`, stopId: s.id, label: `${set.name}’s sight is recognised in today’s light, from where players stand`, how: 'tick', status: 'todo' });
+      if (o?.challenge && f.challenges[o.challenge.kind]) c.push({ id: `r_${s.id}_challenge__${set.id}`, stopId: s.id, label: `${set.name}’s ${o.challenge.title} ${s.type === 'Mini-game' ? 'game' : 'challenge'} opens and can be solved`, how: 'tick', status: 'todo' });
+    }
     return c;
   });
 }

@@ -9,7 +9,7 @@ import type { Proof } from './challenges';
 import * as E from './engine';
 import { liveStandings, rankTieSummary } from './standings';
 import { effectiveHunt, featuresOf } from './features';
-import { blankDB, copyDB, dbFromPackage, type NewGameFrom } from './games';
+import { blankDB, copyDB, dbFromPackage, refreshRehearsal, refreshSetup, type NewGameFrom } from './games';
 import type { HuntPackage } from './io';
 import { parseGameLink, slugError, slugify, uniqueSlug } from './slug';
 import { assignRoutes, huntForTeam } from './routes';
@@ -711,6 +711,8 @@ export async function publish(): Promise<string | null> {
   update((d) => {
     const version = (d.versions[d.versions.length - 1]?.version ?? 0) + 1;
     d.versions.push({ version, publishedAt: Date.now(), hunt: structuredClone(d.draft) });
+    d.setup = refreshSetup(d.setup, d.draft);
+    d.rehearsal = refreshRehearsal(d.rehearsal, d.draft);
   });
   return null;
 }

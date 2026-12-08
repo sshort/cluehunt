@@ -4,10 +4,10 @@ import { randomUUID } from 'node:crypto';
 import { normalizeCode } from '../src/shared/engine';
 import { featuresOf } from '../src/shared/features';
 import { clueSetPublishProblem } from '../src/shared/clueSets';
-import { blankHunt, rehearsalFor, setupFor } from '../src/shared/games';
+import { blankHunt, refreshRehearsal, refreshSetup, rehearsalFor, setupFor } from '../src/shared/games';
 import { parseHuntFile } from '../src/shared/io';
 import { slugError, slugify, uniqueSlug } from '../src/shared/slug';
-import type { DB, Hunt } from '../src/shared/types';
+import type { DB, Hunt, RehearsalCheck, SetupItem } from '../src/shared/types';
 import type { Role } from './auth';
 import type { Queryable } from './db';
 
@@ -168,6 +168,14 @@ export async function publish(q: Queryable, game: GameRow, organiserId: string) 
      returning version, published_at`,
     [game.id, organiserId],
   )).rows[0];
+  // The crew's setup list and rehearsal checks follow the published checkpoints (and each
+  // Builder team's own photos, props and landmarks), keeping what's been placed or tested.
+  const st = (await q.query<{ setup: SetupItem[]; rehearsal: RehearsalCheck[] }>('select setup, rehearsal from game_state where game_id = $1 for update', [game.id])).rows[0];
+  if (st && draft) {
+    await q.query('update game_state set setup = $2, rehearsal = $3, updated_at = clock_timestamp() where game_id = $1', [
+      game.id, JSON.stringify(refreshSetup(st.setup, draft)), JSON.stringify(refreshRehearsal(st.rehearsal, draft)),
+    ]);
+  }
   return { version: r.version, publishedAt: isoOrNull(r.published_at) };
 }
 
