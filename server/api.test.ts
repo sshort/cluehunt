@@ -927,6 +927,41 @@ describe('hunt validation', () => {
   });
 });
 
+describe('Printed join codes', () => {
+  it('makes a live team when the first player joins with a printed code, and again after a new run', async () => {
+    const d = sampleHuntDB();
+    d.draft.features = { ...d.draft.features, teams: true };
+    d.draft.joinCodes = [{ label: 'Table 1', code: 'TABL-PRINTED12' }];
+    d.draft.clueSets = [{ id: 'red', name: 'Red', overrides: {} }];
+    d.teams = d.teams.filter((t) => t.session !== 'live');
+    d.players = d.players.filter((p) => d.teams.some((t) => t.id === p.teamId));
+    d.events = d.events.filter((e) => e.session !== 'live');
+    d.versions = [{ version: 1, publishedAt: Date.now(), hunt: structuredClone(d.draft) }];
+    const owner = (await db.query<{ id: string }>("select id from organisers where email = 'owner@example.com'")).rows[0].id;
+    await db.tx((q) => importDeviceGame(q, d, 'printed-code-test', owner));
+    try {
+      const cookie = await login('owner@example.com');
+      const liveTeams = async () => ((await call('GET', '/organiser/games/printed-code-test/sync', { cookie })).json.teams as { name: string; code: string; session: string }[]).filter((t) => t.session === 'live');
+      expect(await liveTeams()).toEqual([]);
+      expect((await call('POST', '/lookup', { body: { code: 'tabl printed12' } })).json).toEqual({ slug: 'printed-code-test', teamCode: 'TABL-PRINTED12' });
+      expect((await call('GET', '/play/printed-code-test')).json.hunt.joinCodes).toBeUndefined();
+      const join = (name: string) => call('POST', '/play/printed-code-test/join', { body: { name, mode: 'team', teamCode: 'TABL-PRINTED12', starterKey: d.draft.starterKey } });
+      const ana = await join('Ana');
+      expect(ana.status).toBe(201);
+      const bea = await join('Bea');
+      expect(bea.json.team.id).toBe(ana.json.team.id);
+      expect(await liveTeams()).toMatchObject([{ name: 'Table 1', code: 'TABL-PRINTED12' }]);
+      expect((await call('GET', '/play/printed-code-test', { headers: { authorization: `Bearer ${ana.json.token}` } })).json.hunt.joinCodes).toBeUndefined();
+      expect((await call('POST', '/organiser/games/printed-code-test/reset-live', { cookie })).status).toBe(200);
+      expect(await liveTeams()).toEqual([]);
+      expect((await join('Cal')).status).toBe(201);
+      expect(await liveTeams()).toHaveLength(1);
+    } finally {
+      await db.query("delete from games where slug = 'printed-code-test'");
+    }
+  });
+});
+
 describe('Builder teams', () => {
   it('serves each live team its Builder team’s content, lets the Games Master move players before the wave, and checks the right answer', async () => {
     const d = sampleHuntDB();

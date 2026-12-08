@@ -410,6 +410,12 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     clueSets.push({ id, name, overrides });
   }
 
+  const joinCodes = (Array.isArray(h.joinCodes) ? h.joinCodes : []).map(obj).flatMap((c: Record<string, unknown>) => {
+    const code = str(c.code).trim().toUpperCase().slice(0, 40);
+    const label = str(c.label).trim().slice(0, 60);
+    return code ? [{ code, label }] : [];
+  }).slice(0, 60);
+
   const sc = obj(h.scoring);
   const costs = Array.isArray(sc.hintCosts) ? sc.hintCosts : [];
   const hunt: Hunt = {
@@ -434,6 +440,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     },
     ...(phases.length ? { phases } : {}),
     ...(clueSets.length ? { clueSets } : {}),
+    ...(joinCodes.length ? { joinCodes } : {}),
     ...(cleanPicture(h.sitePlan, true) ? { sitePlan: cleanPicture(h.sitePlan, true) } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
     ...(Array.isArray(h.printables) ? { printables: h.printables.map(obj).flatMap((file: Record<string, unknown>) => {
@@ -446,7 +453,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       return label && /^\/printables\/[a-z0-9/_-]+\.(svg|pdf)$/i.test(path)
         ? [{ label, path, ...(description ? { description } : {}), ...(group ? { group } : {}), ...(file.teamPack !== undefined ? { teamPack } : {}), ...(file.checkpointId !== undefined ? { checkpointId: ids.has(checkpointId) ? checkpointId : '' } : {}) }] : [];
     }).slice(0, 30) } : {}),
-    ...(h.features && typeof h.features === 'object' ? { features: { ...cleanFeatures(h.features), ...(clueSets.length ? { teams: true } : {}) } } : {}),
+    ...(h.features && typeof h.features === 'object' ? { features: { ...cleanFeatures(h.features), ...(clueSets.length || joinCodes.length ? { teams: true } : {}) } } : {}),
     ...(obj(h.routes).rotate === true ? { routes: { rotate: true, ...(obj(h.routes).fixedFirst === true ? { fixedFirst: true } : {}), ...(obj(h.routes).alternate === true ? { alternate: true } : {}) } } : {}),
     stops,
   };

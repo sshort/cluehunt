@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seedHunt } from '../../test/fixtures/sedgeford';
-import { clueSetPublishProblem, huntForClueSet, unassignedTeams } from './clueSets';
+import { clueSetPublishProblem, huntForClueSet, joinCodeCards, newJoinCode, printedJoinCode, unassignedTeams } from './clueSets';
 import { parseHuntFile } from './io';
 import type { Team } from './types';
 
@@ -65,5 +65,22 @@ describe('Builder teams', () => {
     expect(clueSetPublishProblem(hunt)).toMatch(/accepted answer/);
     hunt.clueSets[0].overrides[hunt.stops[0].id].answer!.value = 'HOLLY';
     expect(clueSetPublishProblem(hunt)).toBeNull();
+  });
+
+  it('keeps printed join codes as codes only, and checks them before publishing', () => {
+    const hunt = seedHunt();
+    const code = newJoinCode('Table 1');
+    expect(code).toMatch(/^TABL-[A-Z2-9]{8}$/);
+    hunt.joinCodes = [{ label: 'Table 1', code }];
+    expect(printedJoinCode(hunt, code.toLowerCase().replace('-', ' '))).toEqual(hunt.joinCodes[0]);
+    expect(printedJoinCode(hunt, 'NOPE-NOPE-NOPE')).toBeUndefined();
+    expect(joinCodeCards(hunt)).toEqual([{ id: 'print-0', name: 'Table 1', code, wave: 1, session: 'live' }]);
+    const parsed = parseHuntFile(JSON.stringify({ hunt }), hunt);
+    expect(parsed.ok && parsed.hunt.joinCodes).toEqual(hunt.joinCodes);
+    expect(clueSetPublishProblem(hunt)).toBeNull();
+    hunt.joinCodes.push({ label: 'Table 2', code });
+    expect(clueSetPublishProblem(hunt)).toMatch(/used twice/);
+    hunt.joinCodes[1] = { label: 'Table 2', code: 'SHORT' };
+    expect(clueSetPublishProblem(hunt)).toMatch(/at least 12/);
   });
 });

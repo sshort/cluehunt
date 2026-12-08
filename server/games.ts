@@ -231,7 +231,13 @@ export async function gameForJoinCode(q: Queryable, text: string): Promise<{ slu
      where ${NORM('t.code')} = $1 and not t.bot and exists (select 1 from hunt_versions v where v.game_id = g.id)`,
     [code],
   )).rows;
-  const matches = [...new Map(teams.map((r) => [r.slug, r])).values()];
+  // Join codes printed from the Builder, before anyone has used them.
+  const printed = (await q.query<{ slug: string; code: string }>(
+    `select g.slug, jc.value->>'code' as code from games g join (${LATEST}) l on l.game_id = g.id
+     cross join lateral jsonb_array_elements(coalesce(l.hunt->'joinCodes', '[]'::jsonb)) jc(value)
+     where ${NORM("jc.value->>'code'")} = $1`, [code],
+  )).rows;
+  const matches = [...new Map([...teams, ...printed].map((r) => [r.slug, r])).values()];
   if (matches.length === 1) return { slug: matches[0].slug, teamCode: matches[0].code };
   if (matches.length > 1) return null;
   const keyed = (await q.query<{ slug: string; hunt: Hunt }>(

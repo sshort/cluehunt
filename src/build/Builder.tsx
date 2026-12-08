@@ -26,7 +26,7 @@ import { loopIndices, routeLengths } from '../shared/routes';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { CheckpointList, SpotSummary } from './CheckpointList';
 import { printablesForHunt } from '../shared/printableCatalog';
-import { MAX_CLUE_SETS } from '../shared/clueSets';
+import { MAX_CLUE_SETS, MAX_JOIN_CODES, newJoinCode } from '../shared/clueSets';
 import { SIGHT_DEFAULTS } from '../shared/sight';
 import { useWide } from '../components/useWide';
 import type { ChallengeKind, ClueSetOverride, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
@@ -196,7 +196,7 @@ function ClueSetsSection() {
   const customised = (o: ClueSetOverride | undefined) => [o?.clue && 'clue', o?.answer && 'answer', o?.challenge && 'mini-game', o?.photo && 'photo', o?.sight && 'sight'].filter(Boolean).join(', ');
   return <div style={{ padding: '24px 28px', maxWidth: 1100, margin: '0 auto' }} className="col">
     <h1 className="display">Teams</h1>
-    <p className="muted">Add a team when groups should play different content: Red Team and Blue Team can have different clues, answers, jigsaw pictures or photos to find. Anything you leave blank uses the checkpoint’s default. Up to {MAX_CLUE_SETS} teams. Players and join codes aren’t set here: before each wave, the Games Master links every live team to one of these, and several live teams can play the same one.</p>
+    <p className="muted">Add a team when groups should play different content: Red Team and Blue Team can have different clues, answers, jigsaw pictures or photos to find. Anything you leave blank uses the checkpoint’s default. Up to {MAX_CLUE_SETS} teams. These teams have no players: before each wave, the Games Master links every live team to one of these, and several live teams can play the same one.</p>
     <div className="row wrap" style={{ gap: 8 }}>
       {sets.map((s) => <button key={s.id} className={s.id === selected?.id ? 'primary-sm' : 'ghost'} onClick={() => select(s.id)}>{s.name || 'Unnamed team'}</button>)}
       <button className="ghost" onClick={add} disabled={sets.length >= MAX_CLUE_SETS}>+ Add team</button>
@@ -239,6 +239,7 @@ function ClueSetsSection() {
       </>}
       <div className="note"><b>Player preview:</b> {override?.clue || stop.clue || 'No clue yet.'}</div>
     </section>}
+    <JoinCodesSection />
     {sets.length > 0 && printableFiles.length > 0 && <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
       <h2 style={{ fontSize: 17 }}>Downloadable team packs</h2>
       <p className="small muted">Give each downloadable file to a team, or leave it shared. Each team pack ZIP also includes the shared files.</p>
@@ -267,6 +268,40 @@ function ClueSetsSection() {
       })}
     </section>}
   </div>;
+}
+
+/**
+ * Join codes to print before the day. Only codes and card names: not teams. The first player
+ * to join with one makes a live team in the running game, which the Games Master then manages.
+ */
+function JoinCodesSection() {
+  const { hunt, set } = useDraft();
+  const O = useOrgLinks();
+  const codes = hunt.joinCodes ?? [];
+  const add = (n: number) => set((h) => {
+    h.joinCodes ??= [];
+    for (let i = 0; i < n && h.joinCodes.length < MAX_JOIN_CODES; i++) {
+      const label = `Table ${h.joinCodes.length + 1}`;
+      h.joinCodes.push({ label, code: newJoinCode(label) });
+    }
+    h.features = { ...h.features, teams: true };
+  });
+  const edit = (i: number, fn: (c: { label: string; code: string }) => void) => set((h) => { if (h.joinCodes?.[i]) fn(h.joinCodes[i]); });
+  return <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
+    <h2 style={{ fontSize: 17 }}>Printed join codes</h2>
+    <p className="small muted">Codes to print on team cards before the day, one per table or group. They aren’t teams: a live team is made in the Games Master console when the first player joins with a code, and the Games Master chooses which team above it plays and moves players between teams. Codes work once the hunt is published, and can be used again in each new run. You can also print them from Print → Player pack.</p>
+    {codes.map((c, i) => <div key={i} className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+      <input className="fld sm" style={{ flex: '1 1 180px' }} aria-label="Name on the card" value={c.label} onChange={(e) => edit(i, (x) => { x.label = e.target.value; })} />
+      <code style={{ letterSpacing: '.06em', flex: '0 0 auto' }}>{c.code}</code>
+      <button className="mini" onClick={() => confirm(`Give ${c.label} a new code? Cards already printed with ${c.code} stop working once you publish.`) && edit(i, (x) => { x.code = newJoinCode(x.label); })}>New code</button>
+      <button className="mini" style={{ color: 'var(--error)' }} onClick={() => confirm(`Remove ${c.code}? Cards printed with it stop working for new players once you publish.`) && set((h) => { h.joinCodes = h.joinCodes?.filter((_, j) => j !== i); if (!h.joinCodes?.length) delete h.joinCodes; })}>Remove</button>
+    </div>)}
+    <div className="row wrap" style={{ gap: 8 }}>
+      <button className="ghost" onClick={() => add(1)} disabled={codes.length >= MAX_JOIN_CODES}>+ Add a code</button>
+      <button className="ghost" onClick={() => add(4)} disabled={codes.length >= MAX_JOIN_CODES}>+ Add 4 codes</button>
+      {codes.length > 0 && <Link className="ghost" to={`${O.build('print')}?pack=player`}>Print join cards</Link>}
+    </div>
+  </section>;
 }
 
 /* ---------------- Stops ---------------- */

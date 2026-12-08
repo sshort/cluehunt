@@ -8,7 +8,7 @@ import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
 import { printablesForHunt } from '../shared/printableCatalog';
-import { huntForClueSet } from '../shared/clueSets';
+import { huntForClueSet, joinCodeCards } from '../shared/clueSets';
 import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
 import { liveHunt, useDB, useOpenGame } from '../shared/store';
 import { PrintableDownloads } from './PrintableDownloads';
@@ -53,9 +53,8 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const draftKey = doorKey(hunt);
   const key = live ? doorKey(effectiveHunt(live)) : draftKey;
   const keyMismatch = !!live && source === 'draft' && draftKey !== key;
-  // Join codes belong to the Games Master's live teams, so the Builder's draft prints none.
-  const actualTeams = source === 'live' ? db.teams : [];
-  const teams = chosenSet ? actualTeams.filter((team) => team.clueSetId === chosenSet.id) : actualTeams;
+  // The Builder prints its printed join codes; the Games Master prints its live teams' codes.
+  const teams = source === 'live' ? (chosenSet ? db.teams.filter((team) => team.clueSetId === chosenSet.id) : db.teams) : joinCodeCards(baseHunt);
   const setup = source === 'live' ? db.setup : plannedSetup(db.setup);
   const kit = source === 'live' ? db.kit : plannedKit(db.kit);
   const html = useMemo(() => packHtml({
@@ -108,7 +107,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
               <option value="">Default clues and answers</option>
               {baseHunt.clueSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-            <span className="small muted">{source === 'live' ? 'Pick a Builder team to print its clue and answer cards, with join cards for the live teams playing it.' : 'Pick a Builder team to print its clue and answer cards. Join cards come from the Games Master’s Teams page.'}</span>
+            <span className="small muted">{source === 'live' ? 'Pick a Builder team to print its clue and answer cards, with join cards for the live teams playing it.' : 'Pick a Builder team to print its clue and answer cards. Join cards print the codes from Builder → Teams.'}</span>
           </section>}
           <section className="card col" style={{ gap: 8 }} aria-label="Sheets">
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>Sheets</h2>

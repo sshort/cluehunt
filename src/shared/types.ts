@@ -174,6 +174,16 @@ export interface ClueSet {
   overrides: Record<string, ClueSetOverride>;
 }
 
+/**
+ * A join code printed from the Builder before the day: only a code and the name on its card.
+ * It is not a team. The first player to join with it makes a live team in the running game
+ * (server play.ts join); the Games Master then chooses its Builder team and moves players.
+ */
+export interface JoinCode {
+  code: string;
+  label: string; // printed on the card, and the live team's starting name
+}
+
 export interface Scoring {
   solvePts: number;
   hintCosts: [number, number, number];
@@ -243,6 +253,7 @@ export interface Hunt {
   quickMessages?: QuickMessage[];
   /** Optional downloadable cut/print assets shown in Printables. Paths are served by this app. */
   printables?: PrintableFile[];
+  joinCodes?: JoinCode[]; // printable join codes (up to 60); a live team is made when one is first used
   clueSets?: ClueSet[]; // Builder teams (up to six); absent means every team uses the defaults
   features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   sitePlan?: string; // venue site plan picture: an /api/media/… address, a web address or a data URL
