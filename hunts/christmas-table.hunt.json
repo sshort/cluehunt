@@ -1,20 +1,24 @@
 {
   "format": "cluehunt.hunt",
-  "version": 1,
-  "exportedAt": "2026-12-03T12:00:00.000Z",
+  "version": 2,
+  "exportedAt": "2026-12-08T09:48:49.603Z",
   "hunt": {
-    "title": "The Christmas Table Hunt",
-    "couple": "Family & Friends",
-    "date": "Christmas Eve",
-    "venue": "The dining table",
+    "title": "The Christmas Table & Online Hunt",
+    "couple": "",
+    "date": "",
+    "venue": "At a table or online",
     "starterKey": "NOEL",
-    "windowStart": "19:00",
-    "windowEnd": "20:30",
-    "hideTopAfter": "22:00",
-    "prize": "The Christmas star and the chocolate coins are yours. Raise a glass!",
+    "windowStart": "00:00",
+    "windowEnd": "23:59",
+    "hideTopAfter": "23:59",
+    "prize": "You opened Santa’s gift box. Merry Christmas!",
     "scoring": {
       "solvePts": 50,
-      "hintCosts": [0, 10, 25],
+      "hintCosts": [
+        0,
+        10,
+        25
+      ],
       "wrongPenalty": 5,
       "flagAfterMin": 10,
       "pingShowSec": 20,
@@ -25,378 +29,372 @@
         "id": "qm-hint",
         "for": "team",
         "label": "Try a hint",
-        "text": "{team}, stuck at {stop}? Tap “Hint” on your clue screen; the first one is free."
+        "text": "{team}, stuck at {stop}? Tap Hint on your clue screen; the first one is free."
       },
       {
-        "id": "qm-close",
+        "id": "qm-sight",
         "for": "team",
-        "label": "You’re close",
-        "text": "You’re close! {stop} is on the table, not across the room. Look under, behind and inside."
+        "label": "Sight backup",
+        "text": "At {stop}, show the image on a second screen. If the camera struggles, type the checkpoint code shown in the final hint."
       },
       {
-        "id": "qm-code",
-        "for": "team",
-        "label": "Type the code",
-        "text": "If the camera or tag won’t read at {stop}, type the code printed on the card."
-      },
-      {
-        "id": "qm-pudding",
-        "for": "team",
-        "label": "Pudding is coming",
-        "text": "Hold {stop} for a moment: the Christmas pudding is on its way to the table."
-      },
-      {
-        "id": "qm-start",
-        "for": "all",
-        "label": "Take your seats",
-        "text": "Take your seats and find your place card. The Christmas table hunt begins!"
-      },
-      {
-        "id": "qm-pudding-all",
-        "for": "all",
-        "label": "Pudding in 5",
-        "text": "Christmas pudding in five minutes. Keep your cards and digits on the table."
-      },
-      {
-        "id": "qm-last",
+        "id": "qm-finale",
         "for": "all",
         "label": "Gift box",
-        "text": "Last stop: the candles, then the gold gift box. Set your four digits in stop order."
+        "text": "The last gift is ready. Enter your four digits in the order you earned them."
       }
     ],
     "features": {
-      "qr": true,
-      "nfc": true,
-      "staff": true,
-      "cache": true,
+      "qr": false,
+      "nfc": false,
+      "staff": false,
+      "cache": false,
       "photo": false,
-      "challenges": {
-        "button": true,
-        "switches": true,
-        "jigsaw": true,
-        "sequence": true
-      },
+      "sight": true,
       "answers": true,
       "hints": true,
       "hotCold": false,
       "leaderboard": true,
       "teams": true,
       "phases": false,
-      "starterKey": true,
+      "starterKey": false,
       "cryptex": true,
-      "ar": false
+      "ar": false,
+      "challenges": {
+        "cracker": true,
+        "lights": true,
+        "cryptex": true,
+        "wrapping": true
+      }
     },
     "stops": [
       {
-        "id": "place-card",
-        "name": "The Place Card",
-        "location": "The table · every place setting",
-        "zone": "Main Hall",
-        "type": "QR",
-        "clue": "Before the first course and the first glass is poured,\nFind where your name sits at the Christmas board.\nNot under the table, not up on the tree —\nStart with the card that is waiting for thee.",
-        "code": "TBL-01",
-        "instruction": "Look inside your place card again: the greeting is printed just above your name.",
+        "id": "blue-marble",
+        "name": "Santa’s Whole World",
+        "location": "At your table or online",
+        "zone": "Christmas trail",
+        "type": "Sight",
+        "clue": "Santa has a world of deliveries to make. Find NASA’s Apollo 17 photograph nicknamed “The Blue Marble”. Show the picture on a second screen to the Sight camera, then look just east of Africa.",
+        "code": "XMS-01",
         "answer": {
-          "value": "merry christmas|merry xmas",
+          "value": "madagascar",
           "match": "list",
-          "prompt": "What Christmas greeting is printed above your name?"
-        },
-        "challenge": {
-          "kind": "sequence",
-          "title": "Light the table",
-          "prompt": "The fairy lights flicker in a pattern. Tap the glowing places in the same order to start the feast.",
-          "rounds": 4
+          "prompt": "Which large island lies east of Africa in this view?"
         },
         "hints": [
-          "Start at your own seat, not the middle of the table.",
-          "Your place card is folded and standing beside your glass.",
-          "The QR code is printed inside the fold, under your name."
+          "Search NASA for Apollo 17’s “Blue Marble” photograph.",
+          "Display the photograph on another screen and look east of Africa.",
+          "Image: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If Sight fails, enter XMS-01 on Scan."
         ],
-        "findMe": "Printed inside the fold of every place card, under the guest’s name",
-        "backupSpot": "Spare place cards in the host’s napkin",
-        "estMin": 5,
-        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
-        "map": { "x": 82, "y": 38 },
-        "notes": []
-      },
-      {
-        "id": "centrepiece",
-        "name": "The Centrepiece",
-        "location": "The table · centre",
-        "zone": "Main Hall",
-        "type": "Hidden cache",
-        "clue": "The table is dressed and the candles are tall,\nBut one little secret is under it all.\nMove the green centrepiece, careful and slow —\nA sealed paper envelope waits down below.",
-        "code": "CTR-02",
-        "instruction": "Open the envelope and take Digit #1 (4). Tuck the envelope back under the centrepiece for the next table.",
-        "answer": {
-          "value": "4",
-          "match": "number",
-          "prompt": "How many gold baubles are tucked into the centrepiece?"
+        "findMe": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
+        "backupSpot": "Enter XMS-01 on Scan if Sight cannot recognise the image",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
         },
-        "digit": 4,
-        "hints": [
-          "It is the piece in the middle of the table.",
-          "The green garland centrepiece with the red candles.",
-          "Lift the base gently; the envelope is taped underneath."
+        "map": {
+          "x": 14,
+          "y": 45
+        },
+        "notes": [
+          "NASA image: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/"
         ],
-        "findMe": "Taped under the base of the green centrepiece, in a sealed envelope",
-        "backupSpot": "Spare envelope in the kitchen, labelled “Table 1”",
-        "estMin": 6,
-        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
-        "map": { "x": 50, "y": 34 },
-        "notes": []
+        "sight": {
+          "refs": [
+            {
+              "emb": "AP0A//4ABf0KBP8CBA7///3+//7/AP7/AAADBv3+/gD+/f7/AgQAAf79CAMWBf4DAf4A///+CQH+//4E/v79//79B/3//gL+AP0B/QEC/QP+AP0ABQH//QAJAf7///4AAf4F/v4ACP39/gn+AQD9AP79AwQAAAgD/f0H/wD+Af7+AP//AAAAAAj+/v7///8H/gT//gH+Cf3+AP79/gYCBf4AAgP/C/4I/QD9/v8JDAQP/wX9/wH/AAEHA/8BAAAHBwD+/f0A/gH9/f4BAf0A/gQE/v0HAgAAAv3+/gEC/gf+/v0DAQP/Af4ACf39AQD+/v///gIB/v4G//4F/gAG/gD//f7+AAP9/hL//f3+/v/+Agr9AP//C/8GAAD+/v8I/v4AAP0B/wIABf0KAwn+/wL+CwD//gYHAP3+/v4NBP/9CQH+Av7//f/+B//9BAD+/v4CAAcDAAP/AQD+Cf4CA/4K/v4EAP0DDv/+AAEJ/gMF/f4HAwD+AP/+Bf4AA/3+/gD9/wb+AwYAAP7+/gH+/gr9AgP+/wP/Bf4A/QAJ/v0BBP8FAf0RAAD+Af/9AP4AAv4F//4AAAEPAP7+/w8BAgT//gIF/gIAAwD9/gMA/v0HAwn9Bv3+CAD+/v8AAA0MA/8B/v3//v79/QL+/gD//QD+AAX//v79/hME/v0B/f8K/g3/Af/9/gcACP0A/v4EAAH9Cv8A/wf9/wL//gv+//4HAP///gAM/v0F/f/+//39BAT//gP+/f4AAP8A/QD9/wAN/f79/f7+/Qf+D/4AAP4H/v8A/QABBgIE/QX+/v8BAf0AAf/9Av8C/QT9/f79/QsD/QD+/gEN/wD+/Qv+/gQC//7+BP//Bv39/v/+/v0D//8C/v8CAAIA/QoJBwAABf7//v/+BP0AAP///gAA/gH9/f/+AwMEAv79Af4J/wMH/gv9/v////4ABP/9A/0F/wMF/f4EAAYA/f8H/f8AAAH+/v0I/wL/AAL+AwABAAX+AQP/AP///gIA//79Af4DCQn+/f0DCAAFAgD+AwP+AAIOAgUA/v7+A/7+Af0F/gD+CQEE/f0AAf/9/v3+//0ADQH+/gMAAP4E/QL9B/0AAP/+//7+/v7/AAEDAP0BAP7+/v8OBf8C/f39/wIAAAr+//7/AP79/QIDAP4J/v0A//4LAAL9BP3/Bf8BBP3/AAEC/f7+/f0EB////QH+AAAA/QAA//79AQ4A/QAE/v4DAP3//wP+BAj//f3+AP7+AAAC//8RBAACAAkA//39//0B/QD////+AhEF/gD+/v8MBv4OAP4GAQb+AwH//f39Bf4I/wD9/f4ABf4ACv0B/v3/AP4CAgcKAP7+Af8ADwX9/g==",
+              "zoom": [
+                "/////v0AA/4C/wD+AhIA/v79AP0AAP79AQADBf7+/wD+//3+BQYA//79DAASBQD/Bf3/AP39BQEC/f4A/v79////Cf3//wH+//4B/v7+/QH9AP0AAv/+/v8GAf0CAP3+/v4EAP0ADP3+/g39AQAAAQH+AggA/QkM/f0F/wD+/v4A//8BAP8AAAP+AAAB/f8FAf4A/wAABP3+//3//ggABv3+AAABCf4E/gAA/v8JCv8NAAL9AAL/AAUBBv8D/f4FAwD9/f4HAP79/QAEBP39/gkC/v0NAv/9AP7//QH/AAj9/f8BAAn/Af79DAD/Af/9/f/+/gEC/v4C//4CAAAE/gME/Qj+AwD9ABf9/gH9/wD+AgH+//4ACP4ODAD+/v4E/v7/AP8B//4AAf0GBggA/v/+CwD9/gAGAQAE/v8KAQD+AQH9AP7+/f3+BgD9BQH+/gAB/wMGAAL+/gD+B/8D//4HAP4GAAD/Dv/+AAMT/QAB/f8JAgAA//79Bv4AAf79AQD9AAz+AgoAAP7//QMG/wP/BQP+AwACAv4A/v8C//7+BgAAAP0FAf/+/f79/v0A/v0F//3+/v8KAP79/hAAAQAB/f4I/wAAAQAA/wkA//4EAwICCv79AwD9/v4AAAT/A/4H//79/f3+/gP+/QD//v/9AgX////+/hIF//0B/gIC/QT+AP//AAj/BP7/AP4C///+Bv4A/Qf+/QIA/wX/AP4ECf7+/v4H/v7//gD9/gD+AgT+/f8A/v8A/QD+/f7+/gAP/v3+/v3+/QoBDv7+/f4J/wD//gACCgID/QcE/QQGA/4A/wH+/wAA/QX9/f7+/gIA/gD9/wAH/v8A/wP+/Q0DAP79Bv3+Bv3+/QH9/f4G//0J/v4G/gEB/gQBAQAAC/7//v/9Bf7+AAH+AgD//QD+/gP9AwAD/wD9Av4U/gEF/gb+//0A/gABAv/+AAAD/gIK/v4GABD+//8B/f0AAAT//v0F/f/+AAP/BAD+////BQwCAP/+Av/9A/7+Bf8ABwz+/f4ABP4ICQH+AQD+AwIT/QMA/f7+Af7+Av8AAAX+A/4B/v7+/wD9AP79AP3/EwAA/QYAAP7//gH+A/3+Af3+//3+Av/9AAMAAP/+/v/9AP4GCf8B/f3//gMAAAQL/v39AP7+AP4BAQADAP0A/v0EAP7+//7/Cf7+Cf7+AAIC//79Av0IBf79/v0BAAAAAP8A/gD9/wn+/gAI/v4AAP0A/g0AAw3+/f79Av7+AAABAv4IAQQJAAz9/v/+//8A/QABAP/+/Q8C/gD+/QAEBP0RAP0LAQj+BgL+/v3+Av4D///+/f7+A/4AAv0H/f/+/wD+AQECAv//AQMAEQH//Q==",
+                "//8A/f4C/v3+CP7+AgoMDgf+/gAAAAAA/gAJBQv+AP//BgT/AAEABQMBAf0N///+BAr//v39/f4JAP0M/gAA/QAD//39/wP/AAD/AAD9/QsABQH9/gD+/hb+/f4B/gP+/gD/AAAAAf4BBQQOAf79AP/+/QkAAAEM/v7+AAAF/f0AAAAP/QAAAAADAAAEBv0EBP0B/f39CgL9AAP+AP4FBwD+BAH9BP4G/f4A/f7//QMA//8DAAr+AwMCBg39Af3+/gD+AP0J/gL9AwAABgz+/v7+A/7//QACA/7/AAv/A/3//v4ABgIAAgIAAf3+A//9/f79AP0GAv0CAAgHDP0LAP7+AAgB//8A/QcA/wAA/QH+Bv0A/gH+BwMDDAD///4O/v39AP79/QH9/v3+/v/+/wL/Af3+AP/+/QH+AAsAAP3+/v4EAP7+/v0JA/0AAwD+Av///gECAAP+/QcACwD9CQgBBf79AP0F/v39AP0K/gEIAP3+Bf///QABBf39Af79DP0C/gMC//79/gAA/gUC//8C/gX+BP4ECAP+CgH+AP7/BP79Af0EBAD+/v39/QL+AP0BAP8E/f4C/f7+AP79BQQA//4FBP///f/9/f0A/f/+/v79Av4AAP0E/v7/AQj9CgICAAH9AAT9/wT+/v0AAAAB//8B/f3+/wH+AgH//v7+/gj+AP//BQEG/f7+AgH///7/CAD+/wUDBAP9////AAAJCAEC/QkF//7//gj9AwP9/xf+/QAADQEA/f4A//8BAP8IBP0A/gYE/gD9/f0CAAAAAf4A/QEJAf8NAP8FBwH//f3/AP0CA/4EAQr/A/0C/v8Q/v/9/gMFCf0ABAb//wb+//8DBQABEwAA/Qf+AAAQ/v7///7//f///v7+/f79/gL/Bv3+AQv+AAH9BgD9//39AAz9Af4P/v7+Bf4CAP4DAAkD/gD+/QH9AP7+AAD+///+/v4H/g/9B/39AAAA/wEH/f0E/gX///3+AQD9Dgb+/gMHAv/9B/3+DAAABf7+CP0FAP3+AQEBAwQAAgD9BwAN/f3+/v3/AwAFAgAAAAH9/QD+//////3/AAD9/wT9CwL9/QkA/wQCAv4EB/4A//79Cwb+/QIAAAgC/v4DAgEBAAL+/gIBAf4A/f4A/QAA/v4AAAAAB////gMG/QD//f8ACgAA///9/QP+Av7+/f8A/v/+AgD9Af79BAEA/f3//wn+/v7//f/9/f4A/v/9BP4HAP8C/QQA/v3/Af0A/f7+/v0B//0L/gUAAP4H/f8D/woIAv/9/gMIAQAA/wEMAgAHAv0FCAL9/gAH/v4B/wAECf79AgAB/QX9AgAI/v4B/v0BAAEC/v0HAgL+Cv3+/Q=="
+              ],
+              "photo": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a030000/a030600/a030613/blue_marble_apollo_17_19721207_print.jpg"
+            }
+          ],
+          "showGhost": false,
+          "threshold": 0.45,
+          "radiusM": 25
+        },
+        "digit": 4
       },
       {
         "id": "cracker",
-        "name": "The Cracker",
-        "location": "The table · each place setting",
-        "zone": "Main Hall",
-        "type": "QR + NFC",
-        "clue": "Pull with your neighbour and make the table roar,\nA paper crown and a joke — but there is more.\nInside the gold cracker that sits by your plate,\nA tiny tag hides, and it is worth the wait.",
-        "code": "CRK-03",
-        "instruction": "Keep the paper slip from inside the cracker: it carries Digit #2 (2).",
-        "answer": {
-          "value": "crown|crowns|paper crown",
-          "match": "list",
-          "prompt": "What is the paper hat inside a cracker called?"
-        },
-        "challenge": {
-          "kind": "jigsaw",
-          "title": "Wrap the present",
-          "prompt": "Tap two tiles to swap them. Rebuild the wrapped present to open the clue.",
-          "size": 3
-        },
-        "digit": 2,
+        "name": "A Cracker to Start",
+        "location": "At your table or online",
+        "zone": "Christmas trail",
+        "type": "Mini-game",
+        "clue": "The first delivery is a Christmas cracker. Pull it in the app to collect the next digit. At a table, you can pull a real cracker too; the online puzzle is enough to continue.",
+        "code": "XMS-02",
         "hints": [
-          "It goes bang when two people pull.",
-          "The gold cracker at your place setting.",
-          "The code is on the paper slip inside; the NFC sticker is on the barrel."
+          "Open the cracker puzzle from this clue.",
+          "Time each tap while the needle is inside the gold band.",
+          "Three successful pulls in a row complete the cracker."
         ],
-        "findMe": "On the paper slip inside each gold cracker; an NFC sticker on the barrel",
-        "backupSpot": "Spare crackers in the box at the end of the table",
+        "findMe": "Open the mini-game from this clue",
+        "backupSpot": "The host can provide XMS-02",
+        "estMin": 3,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 27,
+          "y": 45
+        },
+        "notes": [],
+        "challenge": {
+          "kind": "cracker",
+          "title": "Pull the Christmas Cracker",
+          "prompt": "Tap PULL! while the needle is in the gold band. Make three good pulls in a row.",
+          "pulls": 3,
+          "speed": "medium"
+        },
+        "digit": 2
+      },
+      {
+        "id": "great-wave",
+        "name": "Christmas in Japan",
+        "location": "At your table or online",
+        "zone": "Christmas trail",
+        "type": "Sight",
+        "clue": "Santa’s route crosses Japan. Find Hokusai’s woodblock print where a great wave curls above small boats. Show The Met’s image on a second screen to the Sight camera, then inspect the mountain beneath the wave.",
+        "code": "XMS-03",
+        "answer": {
+          "value": "mount fuji|fuji",
+          "match": "list",
+          "prompt": "Which mountain appears small beneath the wave?"
+        },
+        "hints": [
+          "Search The Met collection for Hokusai’s Great Wave.",
+          "Look for a small white mountain under the wave.",
+          "Image: https://www.metmuseum.org/art/collection/search/45434 . If Sight fails, enter XMS-03 on Scan."
+        ],
+        "findMe": "https://www.metmuseum.org/art/collection/search/45434",
+        "backupSpot": "Enter XMS-03 on Scan if Sight cannot recognise the image",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 40,
+          "y": 45
+        },
+        "notes": [
+          "Public-domain artwork, The Met: https://www.metmuseum.org/art/collection/search/45434"
+        ],
+        "sight": {
+          "refs": [
+            {
+              "emb": "//4ACQD+/v7//gMAAwX+/v4GAAAA/gD+B/7+/wH+/v8G/v/+Cf7+/v7+BwMNBAAHAgAH/wD+AAD//v7+/gD/AAL+/g3/B/////4B/v7+AP/+AP7+///+/wkEBAb+AP7//v/+/wD+//7+/v/+Av7+AAAAAAAD/wz+/gACAP4B/v/+AP/+AP4AAAX+AAT+/gT+BgEBAP/+/v7+CAz+/wIBAv7+AQsADwX+AwEABf4DAQAE/wT+/gD+/gAPBv7+/v/+/v4AAAML//8A/gD+AP4F/v4EAv4MA/7+/gIAAAD+//7+BQMA/gX+/wD+BwAFBhMA/v4H/v4A/wIFAgEG/v8A/v4A/v7+Bf//ABD+BAD+AQP+AwQC/v7+Af4BAP7//gECBAAG/wAC/v4IAP4EDAAA/v7/Av4A/v4B/v///gYY/gMAAv/+Af4AAgIG//7/BAD/AP4A/gT+/wUJ/gQBCAT/B/8KAQP+/gD/Ef///v/+Af7+AgP/Bv8AAQD+AP7+BwL+BgD+/wAGD/8A/wsCBv4A//7/AQ7+/wv//gkA/wUA/v7+AP7+AP//Av8B/gX+AQP//gEO/gH+/gkUAAcBBwMD/gT+//4AAP7//wb+/gL+BQQD/gD+AP4FBv8A/gMABv//BAID/wIDAP4B/gUA/wL+///+Awr+/v7//v7//gEA/wYJ/wAABQD+/v7/AQP+//7+AgH//wkA/v7//wAD/gT+/wEGAQQG/v8B//7//gwCAP4H/gT+/wf+/v/+/v7+/v4E/v4DCgUIAP7+/ggCAf4C/wD+///+/gD+/v4ABv7/BQX/B/7+CP4BAf7+AAb/AP7+/wEACAAC/v8C/gEAAv///gQD/v4DAv8XAP4ADP4HAgQA/gAA/v7+AAgE/hIBC/4D/wsB/gABAQAN/gP+/gT+/v7+/gAAAf8F//4M//7+AP7+/gYB/gD+CAP+DQgA/gX+AwUE/v8D//4AAP4EAQH//wD+AP4E/gD///7+/gIA/gP+AAwEAP4BBAEA/gH+AP4CAv4C/v7+Agj+Av4JAP/+BQ4HAAAF/v7+Af4A//4A/v4C//8LCg///v7+/v7+AP//AP4BAgQDAP4CAf7//gD+AP7/CP/+BwD+/v4D/gAB/v4A/v7+AP4H//8ABQEA/hMACf/+/v7//wL/Bv4CAQMC//4KAP4BCgD//goA//4AAP7+Af7+Af7+//7+/wEEAQD+//4C/gAAAwL+/v///gYAAP7+AAcD/v4A/gEOBgD+/v4ADwD//wUB/v/+//7+AAUB/gD+Av7+Af4H/gD+/wH+/v8I/gQA//4FAAUC/gH+/v/+//4E/wn+AQAACAT+//4A/wEEAP7+Ef8DBf7+BwP+/g==",
+              "zoom": [
+                "/v0ACQL+/f/+/QIABAH//f4A/f/+/v//Bv3+AAL+/v4H//7/AwP//v7/AAAOEf4KA/8B/QD+AwAA/v3+//3+AQD9AAH+AQH//v4JAv3+/gj9AP39/v7+/gIDAQb+AP79/QD+AQD+/gD+AP7+AP////8CBgIDAQgA//4EAP8CAAD+AAAA//7//gMCAP4B/gH/BgEB/v7+/v7+BQ/+/gIAC/3+BgcGBgj+BP4AAAAD//4E/wgB//79/v8KB//+/v///f7+/wEG/v4A/f////4C//0HAv0I//79/gEAAAAD/v7/AwMA/gb+AgAABf4DAwgA/gAM/f4D/gABAAAC/f7+/v/+/v7+Df/+ABX+//79/gL+B/4E/v7+AgEGBAD+/QAE/wID/gAA//8D//4FEwIA/v7/AgAA/f4C/v7+/v8ZAAP9Cf7+AP//AwL/Av7/AQECAAAC/gT9//8F/gb/BgEBBP8G/gL+/f7/F/8E/v7+Cv3//wD/Af7/CQL+/v4ACwb/Bf///QIGEP7//hAAAv7+/gD//gL9/gcC/wYAAAH//v79Af4CAQH/BwAD/gH+/wIA/f0H/gP+/gwa/gP+BwP////+/v3+//79/gn//Qj/AgEG/gL9Av4IBAIA/wEACAL+BwgC/wAC/v4F/gr//QH+/f7/AQn+/v0A/QAA/QH+/gIE//7+AwH+Av4DAwH//wH9AwX+AAgA/f7+/f///v7+/gICBQEE//8AAgEA/gn9AP4H/wX+/gT///7+/wD/AP0H/QALBgIHAgP+/hH/Af8D/v/9AQD9/////v79AwIAAQMAD/7+CAH+A/7+AQn////+AQIAEP4B//4GAP/9/wH+/QEH//4AAv0O/f//Bf8IBAIF/wAC/QD+/gYJAQcEEf0H/wYD/QH/BgMC/gH+/v7+//3+/gD+Cv8I//0LAP///gAC/gQC/QQAAgD9CA4B/QH/AQIA/v4M/f0AAP4B/gT+AAIA//4B/gD9/gD+AP/+/wP/AwQB//4AA/8E/wD///3/AwD/Af79CAL+A/0EAQD+BREJAP3+/f4B//79A/7//v4B/v4CBxD+/gH9/v8A/f79BP0BAwL+/v8DAgD//f/9A/7+BAP+BP7+/gH+/wAE/v7+/f/+/v4B//0ADAD//hQEBP7+/v7//v3/Bf4CAP///v8N//3+CAAE/gQA/wACAP/+AgD+///+//7+//8AAgD+AP4E/QD/AP4A/gD//g0CAP7/BQoH/v4A/gABB/8A/f4ACwD+/Qj/AAD+/v7+/wX//v/+AAL9AQAH/gD+/QH+/v4E/wQE/f8D/wAA/wMB/wD//v4B/gb+Av0A//7/BgD+AP4AAP7+CAAEBQb+AQL+/g==",
+                "/v3+BAL//wH//QEAAQP9/v7//v79AAMACP/9AQH+/v4D/f4AAgn+/wP///4UCf0IBQUD/gD+Af/+//79/v4AAAH9AAL9AQEA/v0GAQL+/gr9//39/wD+/v8A/gP/AP7+/v7+AQAA/gD+AP3+Af3+/wQABQADAAr+/f4GAv3//gH9AP7//f39/goF//39/ggBBgEB/gD+/v///wr+//8AFv39AAEFAwMBB/8A/v4I/v0G/gIAAP39/v8GCP/+/v///v79/wMB/f8A/QAC/wAA/f0EAv4CAf79AP8AAAAI/v8AAP4A/wT9AwABCP4DBgEA/QIG/f0F/QIC/wAB/v7+/f79/v39AgAC/hL+A//+AQIADP4F/v7+AgEEAgD+/v8D/QQC/gAA/gUJAf4GDgEA/v3+AP8A/f4J/f3+/v8YAAT/FP3//wD/BwEAAv4BAf////4D/f79AP3//wgCC/8AA/8C/QL9/v8DEAAG/v//B/39/gIEA/3/CwL/Af8ACQT/Cv4A/f8LCf39/g7/Av/+/v7+/gP+/wYCAAX+/gX//v/9AQAGAwL/BwMH/Qb+/gD+/v4F/gH+/RET/QH+B//+/v/9/wP9/gD9/wv9/gr+Av8C/gL+//8GBAH+AAcABQD/BwL+//4BAf0D/gP9/f8A/f3+/Qf+AP4A/v8B/gH+/v4D/v39BQH9AP8DCQT9/wL9BAT9AwAA/v7//f7//v/9/wEBDAIC//3/AgT//Qb9AAAD/gT9/QT+/v39AQAA/f0G/f4JBQMFAwH//Q/9AP7//f3+/v79/v/9/v3+////AQEDB/0DC/7/B//+AAf9Bf3+/v4DEf3//v0C///9/gD+/QAL//8HBP0H//3/AwIHA/8L/wD//wH//v8Q/wQDF/7+/g0F/wD/BQMC/QP+//0AAP79/gT+CP4HAv0OAP7+/v0F/QAB/QX9AAD/AQwC/v/9AQL+/f0P/f0AAP4A/QgD/gb//v0D/gP9/QD+//7+CAX/CAL+Av0EAQABAP///v0AAgH+//79Cgb+B/0FAgQCDQgHAP7+//8BAf3+Af4A/f8I/f0DDg/+/gH+Af4D/v0AB/8CAgAA//0H/ggA/gD/AAH9AwL9Af0B/gX+/f4E/f79//7+/v7/Af0ABQD//goAAf3+/f3+//7/AP4IAwH+/gEE/f/+Bv8G/QQA/wAAAAD9Av/9//3+Av3+/v7+BwD9/v4D/QD+//8D/gD+/gYAAP4CBAoFAAMAAP3/B//+/v4BAwAC/Q7+AP/9/f3//QYA/v4A/gH+/gAH/gD9/gX+/f0D/QYE/v//AP7//wb/AAD+/v8B/gD/AQAAAf4BBf4BBf3/AAD+CgACAAL/AAL+/Q=="
+              ],
+              "photo": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/45434/134438/main-image"
+            }
+          ],
+          "showGhost": false,
+          "threshold": 0.45,
+          "radiusM": 25
+        },
+        "digit": 8
+      },
+      {
+        "id": "lights",
+        "name": "Untangle the Lights",
+        "location": "At your table or online",
+        "zone": "Christmas trail",
+        "type": "Mini-game",
+        "clue": "The tree lights are knotted. Untangle them in the app, then make a festive word from these letters: L E T S N I T.",
+        "code": "XMS-04",
+        "answer": {
+          "value": "tinsel",
+          "match": "list",
+          "prompt": "What festive word do the letters spell?"
+        },
+        "hints": [
+          "Drag each bulb to move it.",
+          "The wires must stop crossing before the lights glow.",
+          "The letters spell TINSEL."
+        ],
+        "findMe": "Open the mini-game from this clue",
+        "backupSpot": "The host can provide XMS-04",
         "estMin": 5,
-        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
-        "map": { "x": 72, "y": 52 },
-        "notes": []
-      },
-      {
-        "id": "napkin",
-        "name": "The Napkin Ring",
-        "location": "The table · beside each fork",
-        "zone": "Main Hall",
-        "type": "NFC",
-        "clue": "Folded and pressed, then tied with a ring,\nA small Christmas secret is tied to this thing.\nCheck where your cutlery sleeps on the right,\nAnd tap where the holly is holding it tight.",
-        "code": "NAP-04",
-        "instruction": "Digit #3 (8) is on the paper band inside the napkin ring.",
-        "answer": {
-          "value": "holly",
-          "match": "list",
-          "prompt": "What plant is printed on the napkin ring?"
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
         },
+        "map": {
+          "x": 53,
+          "y": 45
+        },
+        "notes": [],
         "challenge": {
-          "kind": "button",
-          "title": "Pull the cracker",
-          "prompt": "Press and hold both ends together until the cracker pulls apart.",
-          "holdSec": 2
-        },
-        "digit": 8,
-        "hints": [
-          "It is folded on the table beside your fork.",
-          "The napkin ring with the little holly on it.",
-          "The NFC sticker is inside the ring; the code is on the paper band."
-        ],
-        "findMe": "Inside the holly napkin ring, on the paper band",
-        "backupSpot": "Spare napkin rings in the sideboard drawer",
-        "estMin": 6,
-        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
-        "map": { "x": 28, "y": 52 },
-        "notes": []
+          "kind": "lights",
+          "title": "Untangle the Fairy Lights",
+          "prompt": "Drag the bulbs until no wires cross. Crossed wires flicker; clear ones glow.",
+          "bulbs": 8,
+          "palette": "multicolour"
+        }
       },
       {
-        "id": "pudding",
-        "name": "The Christmas Pudding",
-        "location": "The table · pudding course",
-        "zone": "Main Hall",
-        "type": "Live staff",
-        "clue": "The plates are cleared and the lights dim low,\nHere comes the pudding, all afire and aglow.\nAsk the one carrying it, “Is it Stir-up Sunday?”\nAnd a silver sixpence will show you the way.",
-        "code": "PUD-05",
-        "instruction": "Say “Stir-up Sunday” to the host. The pudding card they hand you carries Digit #4 (6).",
-        "answer": {
-          "value": "sixpence|sixpence coin|coin",
-          "match": "list",
-          "prompt": "What silver thing did the host find in the pudding?"
-        },
-        "digit": 6,
+        "id": "carols",
+        "name": "The Missing Carol Words",
+        "location": "At your table or online",
+        "zone": "Christmas trail",
+        "type": "Mini-game",
+        "clue": "Four carols have lost their first words. Take the first letter of each missing word, in order, and set the cryptex: 1. _____ Night, Holy Night; 2. _____ First Noel; 3. _____ in a Manger; 4. _____ the Red-Nosed Reindeer.",
+        "code": "XMS-05",
         "hints": [
-          "It arrives at the end of the meal, flaming.",
-          "The Christmas pudding, carried in by the host.",
-          "Say “Stir-up Sunday” to the host; the digit is on the card they give you."
+          "Think of familiar carol titles.",
+          "The missing words are Silent, The, Away and Rudolph.",
+          "Their initials spell STAR."
         ],
-        "findMe": "On the back of the host’s pudding card, handed over after the password",
-        "backupSpot": "Spare pudding card in the cracker box",
-        "estMin": 7,
-        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
-        "map": { "x": 50, "y": 12 },
-        "notes": []
-      },
-      {
-        "id": "candles",
-        "name": "The Candles",
-        "location": "The table · centre, among the greenery",
-        "zone": "Main Hall",
-        "type": "QR",
-        "clue": "Six little flames make the table feel warm,\nBut one of them hides a clue in its charm.\nCount every candle, then read the green runner,\nThe last stop before the box is a stunner.",
-        "code": "CND-06",
-        "instruction": "The answer is printed at the end of the table runner.",
-        "answer": {
-          "value": "mistletoe",
-          "match": "list",
-          "prompt": "What plant is printed at the end of the table runner?"
-        },
-        "challenge": {
-          "kind": "switches",
-          "title": "Light the candles",
-          "prompt": "Each switch lights a candle and flips the ones beside it. Light all six candles to open the final clue.",
-          "size": 6
-        },
-        "hints": [
-          "They stand in the centre, tall and thin.",
-          "The six red candles among the greenery.",
-          "The code is under the brass candle base; the answer is on the runner’s end."
-        ],
-        "findMe": "Under the brass base of the middle red candle; the code is on a folded slip",
-        "backupSpot": "Host has a spare slip in the kitchen",
+        "findMe": "Open the mini-game from this clue",
+        "backupSpot": "The host can provide XMS-05",
         "estMin": 5,
-        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
-        "map": { "x": 18, "y": 26 },
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 66,
+          "y": 45
+        },
+        "notes": [],
+        "challenge": {
+          "kind": "cryptex",
+          "title": "The Carol Cryptex",
+          "prompt": "Set the rings to the first letters of the four missing words.",
+          "word": "STAR"
+        },
+        "digit": 6
+      },
+      {
+        "id": "twelve-days",
+        "name": "The Twelfth Delivery",
+        "location": "At your table or online",
+        "zone": "Christmas trail",
+        "type": "Clue",
+        "clue": "The carol counts up from a partridge to the last gift. Recall or look up the final verse of “The Twelve Days of Christmas”, then name the performers in the twelfth gift.",
+        "code": "XMS-06",
+        "answer": {
+          "value": "drummers|drummers drumming|12 drummers drumming",
+          "match": "list",
+          "prompt": "Who are performing in the twelfth gift?"
+        },
+        "hints": [
+          "The final gift is a group of musicians.",
+          "They play percussion instruments.",
+          "The line is “twelve drummers drumming”."
+        ],
+        "findMe": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
+        "backupSpot": "The host can provide XMS-06",
+        "estMin": 3,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 78,
+          "y": 45
+        },
         "notes": []
+      },
+      {
+        "id": "present",
+        "name": "Wrap the Last Present",
+        "location": "At your table or online",
+        "zone": "Christmas trail",
+        "type": "Mini-game",
+        "clue": "One last parcel needs wrapping. Fold it neatly in the app, then unscramble its gift tag: G N I K C O T S.",
+        "code": "XMS-07",
+        "answer": {
+          "value": "stocking",
+          "match": "list",
+          "prompt": "What does the gift tag spell?"
+        },
+        "hints": [
+          "Tap the flaps in the order shown by the finished parcel.",
+          "The last flap lies on top.",
+          "The gift tag spells STOCKING."
+        ],
+        "findMe": "Open the mini-game from this clue",
+        "backupSpot": "The host can provide XMS-07",
+        "estMin": 4,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 87,
+          "y": 45
+        },
+        "notes": [],
+        "challenge": {
+          "kind": "wrapping",
+          "title": "Wrap Santa’s Present",
+          "prompt": "Tap the flaps to fold them. Match the finished parcel: a flap folded later lies on top.",
+          "flaps": 4,
+          "pattern": "candy"
+        }
       },
       {
         "id": "gift-box",
-        "name": "The Gift Box",
-        "location": "The table · centre, under the gold ribbon",
-        "zone": "Main Hall",
+        "name": "The Christmas Gift Box",
+        "location": "At your table or online",
+        "zone": "Christmas trail",
         "type": "Lockbox",
-        "clue": "One last bow on the table so grand,\nThe gift in the middle is close at hand.\nSet the four digits you gathered tonight,\nAnd open the box to bring Christmas to light.",
-        "code": "GFT-07",
-        "instruction": "Set the gift box to your four digits in stop order. The combination is 4 · 2 · 8 · 6.",
+        "clue": "You have reached Santa’s gift box. Enter the four digits earned along the way, in the order you collected them. At a table, the host may also put a small prize in a real box.",
+        "code": "XMS-08",
         "hints": [
-          "The digits came from the centrepiece, cracker, napkin and pudding.",
-          "The box is tied with the wide gold ribbon in the middle of the table.",
-          "The code is 4286 — but only open it after the pudding!"
+          "Four earlier stops awarded digits.",
+          "Check the world image, cracker, Japan image and carol cryptex, in that order.",
+          "The combination is 4286."
         ],
-        "findMe": "The gold gift box in the centre of the table, behind a four-digit lock",
-        "backupSpot": "Host keeps the combination card and a manual release",
-        "estMin": 6,
-        "hotCold": { "enabled": false, "unlockMin": 0.5, "radiusM": 30 },
-        "map": { "x": 50, "y": 34 },
+        "findMe": "The finale opens on your screen; a physical gift box is optional",
+        "backupSpot": "The host can provide XMS-08",
+        "estMin": 3,
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        },
+        "map": {
+          "x": 95,
+          "y": 45
+        },
         "notes": []
       }
     ]
   },
   "setup": [
     {
-      "id": "si_place-card",
-      "item": "Place cards (printed)",
-      "code": "TBL-01",
-      "stopId": "place-card",
-      "spot": "Printed inside the fold of every place card, under the guest’s name",
-      "route": "The table",
+      "id": "si_blue-marble",
+      "item": "Check the image page and Sight recognition before play",
+      "code": "XMS-01",
+      "stopId": "blue-marble",
+      "spot": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
+      "route": "Online",
       "status": "Not placed"
     },
     {
-      "id": "si_centrepiece",
-      "item": "Centrepiece envelope",
-      "code": "CTR-02",
-      "stopId": "centrepiece",
-      "spot": "Taped under the base of the green centrepiece, in a sealed envelope",
-      "route": "The table",
-      "status": "Not placed"
-    },
-    {
-      "id": "si_cracker",
-      "item": "Crackers + NFC stickers",
-      "code": "CRK-03",
-      "stopId": "cracker",
-      "spot": "On the paper slip inside each gold cracker; an NFC sticker on the barrel",
-      "route": "The table",
-      "status": "Not placed"
-    },
-    {
-      "id": "si_napkin",
-      "item": "Napkin rings + NFC stickers",
-      "code": "NAP-04",
-      "stopId": "napkin",
-      "spot": "Inside the holly napkin ring, on the paper band",
-      "route": "The table",
-      "status": "Not placed"
-    },
-    {
-      "id": "si_pudding",
-      "item": "Pudding card (host)",
-      "code": "PUD-05",
-      "stopId": "pudding",
-      "spot": "On the back of the host’s pudding card, handed over after the password",
-      "route": "The table",
-      "status": "Not placed"
-    },
-    {
-      "id": "si_candles",
-      "item": "Candle code slips",
-      "code": "CND-06",
-      "stopId": "candles",
-      "spot": "Under the brass base of the middle red candle; the code is on a folded slip",
-      "route": "The table",
-      "status": "Not placed"
-    },
-    {
-      "id": "si_gift-box",
-      "item": "Lockable gift box",
-      "code": "Combination 4286",
-      "stopId": "gift-box",
-      "spot": "The gold gift box in the centre of the table, behind a four-digit lock",
-      "route": "The table",
-      "status": "Not placed"
-    },
-    {
-      "id": "si_scorecards",
-      "item": "Team scorecards (printed)",
-      "code": "4 cards",
-      "stopId": null,
-      "spot": "One beside each team’s place setting",
-      "route": "The table",
-      "status": "Not placed"
-    },
-    {
-      "id": "si_host",
-      "item": "Host script + answer key",
-      "code": "1 copy",
-      "stopId": null,
-      "spot": "With the host, out of the players’ sight",
-      "route": "The table",
-      "status": "Not placed"
-    },
-    {
-      "id": "si_spares",
-      "item": "Spare print pack",
-      "code": "1 set",
-      "stopId": null,
-      "spot": "Sideboard drawer",
-      "route": "The table",
+      "id": "si_great-wave",
+      "item": "Check the image page and Sight recognition before play",
+      "code": "XMS-03",
+      "stopId": "great-wave",
+      "spot": "https://www.metmuseum.org/art/collection/search/45434",
+      "route": "Online",
       "status": "Not placed"
     }
   ],
-  "kit": [
-    { "id": "xk0", "name": "Printed place cards (A6, folded)", "qty": 8, "packed": false },
-    { "id": "xk1", "name": "Gold crackers with clue slips", "qty": 8, "packed": false },
-    { "id": "xk2", "name": "NFC stickers (NTAG213)", "qty": 10, "packed": false },
-    { "id": "xk3", "name": "Green centrepiece + sealed envelope", "qty": 1, "packed": false },
-    { "id": "xk4", "name": "Holly napkin rings", "qty": 8, "packed": false },
-    { "id": "xk5", "name": "Red candles + brass bases", "qty": 6, "packed": false },
-    { "id": "xk6", "name": "Table runner with the answer", "qty": 1, "packed": false },
-    { "id": "xk7", "name": "Lockable gift box with spare code card", "qty": 1, "packed": false },
-    { "id": "xk8", "name": "Christmas pudding cards", "qty": 2, "packed": false },
-    { "id": "xk9", "name": "Team scorecards", "qty": 4, "packed": false },
-    { "id": "xk10", "name": "Spare print pack", "qty": 1, "packed": false }
-  ]
+  "kit": []
 }
