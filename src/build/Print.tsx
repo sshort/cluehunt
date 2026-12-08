@@ -9,6 +9,7 @@ import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
 import { printablesForHunt } from '../shared/printableCatalog';
 import { huntForClueSet, joinCodeCards } from '../shared/clueSets';
+import { JoinCodesCard } from './JoinCodes';
 import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
 import { liveHunt, useDB, useOpenGame } from '../shared/store';
 import { PrintableDownloads } from './PrintableDownloads';
@@ -101,13 +102,14 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
               </label>
             ))}
           </section>
+          {source === 'draft' && pack === 'player' && <JoinCodesCard />}
           {!!baseHunt.clueSets?.length && <section className="card col" style={{ gap: 8 }} aria-label="Builder team for printed cards">
             <label htmlFor="print-clue-set" style={{ fontWeight: 600, fontSize: 14 }}>Clue cards for team</label>
             <select id="print-clue-set" className="fld sm" value={chosenSet?.id ?? ''} onChange={(e) => setClueSetId(e.target.value)}>
               <option value="">Default clues and answers</option>
               {baseHunt.clueSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-            <span className="small muted">{source === 'live' ? 'Pick a Builder team to print its clue and answer cards, with join cards for the live teams playing it.' : 'Pick a Builder team to print its clue and answer cards. Join cards print the codes from Builder → Teams.'}</span>
+            <span className="small muted">{source === 'live' ? 'Pick a Builder team to print its clue and answer cards, with join cards for the live teams playing it.' : 'Pick a Builder team to print its clue and answer cards. Join cards print the team join codes.'}</span>
           </section>}
           <section className="card col" style={{ gap: 8 }} aria-label="Sheets">
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>Sheets</h2>
