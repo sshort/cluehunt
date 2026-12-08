@@ -1187,6 +1187,15 @@ export const gm = {
     return null;
   },
 
+  /** Add a live team and, for a server game, wait until the server has it (so players can be moved into it). Returns an error to show, or null. */
+  async addTeam(team: Team): Promise<string | null> {
+    const meta = openGame();
+    update((d) => { d.teams.push(team); });
+    if (!meta.cloud) return null;
+    await syncCloud(meta.id);
+    return cloudState(meta.id).pending.teams?.includes(team.id) ? cloudState(meta.id).error ?? 'The new team hasn’t reached the server yet. Try again when you have a connection.' : null;
+  },
+
   /** Move a player to another team before either team's wave starts (server.movePlayer). Returns an error to show, or null. */
   async movePlayer(playerId: string, teamId: string): Promise<string | null> {
     const meta = openGame();
