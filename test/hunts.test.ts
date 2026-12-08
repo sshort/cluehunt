@@ -47,7 +47,7 @@ describe('Christmas table and online hunt', () => {
   const raw = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8'));
   const hunt = raw.hunt;
 
-  it('has eight prop-free checkpoints with two Sights and four Christmas puzzles', () => {
+  it('has eight checkpoints with two Sights and four Christmas puzzles', () => {
     expect(hunt.stops).toHaveLength(8);
     expect(hunt.stops.map((s: { type: string }) => s.type)).toEqual([
       'Sight', 'Mini-game', 'Sight', 'Mini-game', 'Mini-game', 'Clue', 'Mini-game', 'Lockbox',

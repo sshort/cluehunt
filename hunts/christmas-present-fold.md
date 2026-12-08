@@ -1,6 +1,6 @@
 # Fold-and-reveal present for checkpoint 7
 
-This optional table puzzle supports **two to four teams**. Each team uses the same Cricut-cut parcel net and symbol face, but a different hidden letter face. The symbol from its team card at checkpoint 5 selects the alignment. The windows zigzag across the folded net; extra letter rows on the insert make the flat face harder to read. After folding and turning the parcel over, the matching symbol reveals **ENVELOPE**, the answer accepted by the app. Other symbols reveal real Christmas words. Online players can still answer from the Hallmark research clue.
+This table puzzle supports **two to four teams**. Each team uses the same Cricut-cut parcel net and symbol face, but a different hidden letter face. The symbol from its team card at checkpoint 5 selects the alignment. The windows zigzag across the folded net; extra letter rows on the insert make the flat face harder to read. After folding and turning the parcel over, the matching symbol reveals **ENVELOPE**, the answer accepted by the app. Other symbols reveal real Christmas words.
 
 ## Make one per team
 
@@ -24,4 +24,4 @@ The common symbol face has four marks from left to right: holly, bell, mitten, s
 | C | Mitten → ENVELOPE | Holly → STOCKING, Bell → SNOWBALL, Snowflake → REINDEER |
 | D | Snowflake → ENVELOPE | Holly → STOCKING, Bell → SNOWBALL, Mitten → REINDEER |
 
-The net is a vector cut-and-score template. This repository checks its dimensions and the answer revealed by each symbol in code; make one paper sample before cutting the full set. If a team lacks the physical kit, the online research clue remains playable.
+The net is a vector cut-and-score template. This repository checks its dimensions and the answer revealed by each symbol in code; make one paper sample before cutting the full set.
