@@ -405,7 +405,10 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     ...(Array.isArray(h.printables) ? { printables: h.printables.map(obj).flatMap((file: Record<string, unknown>) => {
       const label = str(file.label).trim().slice(0, 80);
       const path = str(file.path).trim();
-      return label && /^\/printables\/[a-z0-9/_-]+\.(svg|pdf)$/i.test(path) ? [{ label, path }] : [];
+      const description = str(file.description).trim().slice(0, 240);
+      const group = str(file.group).trim().slice(0, 80);
+      return label && /^\/printables\/[a-z0-9/_-]+\.(svg|pdf)$/i.test(path)
+        ? [{ label, path, ...(description ? { description } : {}), ...(group ? { group } : {}) }] : [];
     }).slice(0, 30) } : {}),
     ...(h.features && typeof h.features === 'object' ? { features: cleanFeatures(h.features) } : {}),
     ...(obj(h.routes).rotate === true ? { routes: { rotate: true, ...(obj(h.routes).fixedFirst === true ? { fixedFirst: true } : {}), ...(obj(h.routes).alternate === true ? { alternate: true } : {}) } } : {}),

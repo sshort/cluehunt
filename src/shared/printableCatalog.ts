@@ -1,0 +1,39 @@
+import type { Hunt, PrintableFile } from './types';
+
+const TEAMS = [
+  { letter: 'A', seal: 'holly' },
+  { letter: 'B', seal: 'bell' },
+  { letter: 'C', seal: 'mitten' },
+  { letter: 'D', seal: 'snowflake' },
+] as const;
+
+const carol = (name: string, label: string, description: string): PrintableFile => ({
+  label, description, group: 'Stop 5 · Carol masks', path: `/printables/christmas-carol/christmas-carol-${name}.svg`,
+});
+const present = (name: string, label: string, description: string): PrintableFile => ({
+  label, description, group: 'Stop 7 · Folded present', path: `/printables/christmas-present/christmas-present-${name}.svg`,
+});
+
+/** Bundled files can still be found from older copies of the Christmas game. */
+export const CHRISTMAS_PRINTABLES: PrintableFile[] = [
+  carol('team-cards', 'Team riddle cards', 'A4 sheet with four team riddles. Print at 100% and cut out the cards you need.'),
+  ...TEAMS.flatMap(({ letter, seal }) => [
+    carol(`grid-${seal}`, `Team ${letter} · ${seal} grid`, '100 × 100 mm printed letter grid. Pair it with this team’s mask.'),
+    carol(`mask-${seal}`, `Team ${letter} · ${seal} mask`, '100 × 100 mm Cricut cut file with four answer windows and a top alignment hole.'),
+  ]),
+  present('net', 'Parcel net', '150 × 225 mm Cricut file. Set the red SCORE lines to Score, then Attach to CUT.'),
+  present('insert-back', 'Common symbol face', '60 × 100 mm print. Glue one to the back of each team’s hidden letter face.'),
+  ...TEAMS.map(({ letter, seal }) => present(`insert-${seal}`, `Team ${letter} · hidden letter face`, '60 × 100 mm print. Pair with the common symbol face; keep the letters hidden until play.')),
+];
+
+export function printablesForHunt(hunt: Hunt): PrintableFile[] {
+  const oldChristmasCopy = hunt.stops.some((s) => s.id === 'carols' && s.code === 'XMS-05')
+    && hunt.stops.some((s) => s.id === 'present' && s.code === 'XMS-07');
+  const files = hunt.printables?.length ? hunt.printables : oldChristmasCopy ? CHRISTMAS_PRINTABLES : [];
+  const descriptions = new Map(CHRISTMAS_PRINTABLES.map((file) => [file.path, file]));
+  return files.map((file) => {
+    const known = descriptions.get(file.path);
+    return { ...file, ...(file.description ? {} : known?.description ? { description: known.description } : {}),
+      ...(file.group ? {} : known?.group ? { group: known.group } : {}) };
+  });
+}
