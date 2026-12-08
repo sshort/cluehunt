@@ -35,7 +35,7 @@
         "id": "qm-sight",
         "for": "team",
         "label": "Sight backup",
-        "text": "At {stop}, show the image on a second screen. If the camera struggles, type the checkpoint code shown in the final hint."
+        "text": "At {stop}, show the image on a second screen. If the camera struggles, type the stop code shown in the final hint."
       },
       {
         "id": "qm-finale",
