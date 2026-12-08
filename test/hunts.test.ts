@@ -74,7 +74,7 @@ describe('Christmas table and online hunt', () => {
   it('offers every Cricut SVG as a working Printables download', () => {
     expect(hunt.printables).toHaveLength(15);
     for (const file of hunt.printables as { label: string; path: string }[]) {
-      expect(file.label).toMatch(/^Stop [57] · /);
+      expect(file.label).toMatch(/^Checkpoint [57] · /);
       expect(readFileSync(`public${file.path}`, 'utf8')).toContain('<svg');
     }
   });

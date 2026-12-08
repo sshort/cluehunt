@@ -8,6 +8,8 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
   const [error, setError] = useState('');
   const chosen = files.filter((file) => selected.includes(file.path));
   const allPaths = [...new Set(files.map((file) => file.path))];
+  const hasCarolFiles = files.some((file) => file.path.startsWith('/printables/christmas-carol/'));
+  const hasPresentFiles = files.some((file) => file.path.startsWith('/printables/christmas-present/'));
   const groups = new Map<string, PrintableFile[]>();
   for (const file of files) groups.set(file.group || 'Files', [...(groups.get(file.group || 'Files') ?? []), file]);
   const toggle = (path: string) => setSelected((before) => before.includes(path) ? before.filter((p) => p !== path) : [...before, path]);
@@ -41,6 +43,22 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Downloadable files</h2>
         <span className="small muted">Open a full preview or select several files to download in one ZIP.</span>
       </div>
+      {(hasCarolFiles || hasPresentFiles) && (
+        <section className="col" style={{ gap: 8 }} aria-label="Recommended Cricut materials">
+          <h3 style={{ fontSize: 14 }}>Recommended materials</h3>
+          <div className="printable-materials">
+            {hasCarolFiles && <>
+              <div><b>Carol masks</b><span>Dark, opaque matte cardstock, about 216 gsm (80 lb), so other grid letters stay hidden.</span></div>
+              <div><b>Letter grids and team cards</b><span>White matte 160–220 gsm cardstock for clear printing and a flat surface.</span></div>
+            </>}
+            {hasPresentFiles && <>
+              <div><b>Parcel net</b><span>Smooth, uncoated 216 gsm cardstock. Score the fold lines before folding.</span></div>
+              <div><b>Parcel inserts</b><span>Opaque white matte 120–160 gsm paper or card per face. Join with thin double-sided adhesive and check that hidden letters cannot show through.</span></div>
+            </>}
+          </div>
+          <p className="small muted">Print at 100% size. Use a StandardGrip mat for 216 gsm cardstock and a scoring tool that fits your machine. Test one complete set before cutting for every team. <a href="https://help.cricut.com/hc/en-us/articles/20870548437527-Cricut-Cardstock-Instructions" target="_blank" rel="noreferrer">Cricut cardstock guide</a></p>
+        </section>
+      )}
       <div className="row wrap" style={{ gap: 6 }}>
         <button type="button" className="mini" onClick={() => setSelected(allPaths)} disabled={chosen.length === files.length}>Select all</button>
         <button type="button" className="mini" onClick={() => setSelected([])} disabled={!chosen.length}>Clear</button>

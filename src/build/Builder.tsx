@@ -828,7 +828,7 @@ function MessagesSection() {
           {(['team', 'all'] as const).map((f) => <div key={f}><b>{f === 'team' ? 'To one team' : 'Announcements'}</b>: {standardMessagesFor(f).map((m) => m.label).join(' · ')}</div>)}
         </div>
       </section>
-      {group('team', 'Messages to one team', 'Shown in the Games Master’s Message dialog for a team. {team} becomes the team’s name and {checkpoint} (or {stop}) its current checkpoint. Picking one fills the message box, so it can still be edited before sending.')}
+      {group('team', 'Messages to one team', 'Shown in the Games Master’s Message dialog for a team. {team} becomes the team’s name and {checkpoint} its current checkpoint. Picking one fills the message box, so it can still be edited before sending.')}
       {group('all', 'Announcements to everyone', 'Shown above the Games Master’s Announcement box, to send now or schedule.')}
       <span className="small muted">Game-specific changes reach the Games Master after you publish.</span>
     </Section>

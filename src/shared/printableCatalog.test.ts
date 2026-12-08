@@ -9,7 +9,7 @@ describe('printable descriptions and old Christmas copies', () => {
     expect(CHRISTMAS_PRINTABLES).toHaveLength(15);
     for (const file of CHRISTMAS_PRINTABLES) {
       expect(file.description?.length).toBeGreaterThan(20);
-      expect(file.group).toMatch(/^Stop [57]/);
+      expect(file.group).toMatch(/^Checkpoint [57]/);
       expect(readFileSync(`public${file.path}`, 'utf8')).toContain('<svg');
     }
   });
@@ -24,6 +24,12 @@ describe('printable descriptions and old Christmas copies', () => {
   it('keeps a game’s custom label and fills in known preview details', () => {
     const hunt = blankHunt('Example');
     hunt.printables = [{ label: 'My parcel cut file', path: CHRISTMAS_PRINTABLES[9].path }];
-    expect(printablesForHunt(hunt)[0]).toMatchObject({ label: 'My parcel cut file', group: 'Stop 7 · Folded present' });
+    expect(printablesForHunt(hunt)[0]).toMatchObject({ label: 'My parcel cut file', group: 'Checkpoint 7 · Folded present' });
+  });
+
+  it('updates older Christmas download labels without changing custom labels', () => {
+    const hunt = blankHunt('Example');
+    hunt.printables = [{ label: 'Stop 5 · Team A holly grid', path: CHRISTMAS_PRINTABLES[1].path, group: 'Stop 5 · Carol masks' }];
+    expect(printablesForHunt(hunt)[0]).toMatchObject({ label: 'Checkpoint 5 · Team A holly grid', group: 'Checkpoint 5 · Carol masks' });
   });
 });
