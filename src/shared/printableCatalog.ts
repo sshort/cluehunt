@@ -8,10 +8,10 @@ const TEAMS = [
 ] as const;
 
 const carol = (name: string, label: string, description: string): PrintableFile => ({
-  label, description, group: 'Stop 5 · Carol masks', path: `/printables/christmas-carol/christmas-carol-${name}.svg`,
+  label, description, group: 'Checkpoint 5 · Carol masks', path: `/printables/christmas-carol/christmas-carol-${name}.svg`,
 });
 const present = (name: string, label: string, description: string): PrintableFile => ({
-  label, description, group: 'Stop 7 · Folded present', path: `/printables/christmas-present/christmas-present-${name}.svg`,
+  label, description, group: 'Checkpoint 7 · Folded present', path: `/printables/christmas-present/christmas-present-${name}.svg`,
 });
 
 /** Bundled files can still be found from older copies of the Christmas game. */
@@ -33,7 +33,11 @@ export function printablesForHunt(hunt: Hunt): PrintableFile[] {
   const descriptions = new Map(CHRISTMAS_PRINTABLES.map((file) => [file.path, file]));
   return files.map((file) => {
     const known = descriptions.get(file.path);
-    return { ...file, ...(file.description ? {} : known?.description ? { description: known.description } : {}),
-      ...(file.group ? {} : known?.group ? { group: known.group } : {}) };
+    const group = known ? file.group?.replace(/^Stop ([57]) · /, 'Checkpoint $1 · ') || known.group : file.group;
+    return { ...file,
+      label: known ? file.label.replace(/^Stop ([57]) · /, 'Checkpoint $1 · ') : file.label,
+      ...(file.description ? {} : known?.description ? { description: known.description } : {}),
+      ...(group ? { group } : {}),
+    };
   });
 }

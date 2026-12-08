@@ -29,13 +29,13 @@
         "id": "qm-hint",
         "for": "team",
         "label": "Try a hint",
-        "text": "{team}, stuck at {stop}? Tap Hint on your clue screen; the first one is free."
+        "text": "{team}, stuck at {checkpoint}? Tap Hint on your clue screen; the first one is free."
       },
       {
         "id": "qm-sight",
         "for": "team",
         "label": "Sight backup",
-        "text": "At {stop}, show the image on a second screen. If the camera struggles, type the stop code shown in the final hint."
+        "text": "At {checkpoint}, show the image on a second screen. If the camera struggles, type the checkpoint code shown in the final hint."
       },
       {
         "id": "qm-finale",
@@ -319,7 +319,7 @@
         "location": "At your table or online",
         "zone": "Christmas trail",
         "type": "Mini-game",
-        "clue": "One last parcel needs wrapping. Complete the on-screen fold first. At a table, use the seal from your team card at stop 5. Align that mark with the short tick on your paper parcel, fold the sides, bottom, then top, and turn it over to read the windows. Playing online? In 1917 two brothers sold a decorated substitute after running out of gift dressing. What had that paper originally been made to line?",
+        "clue": "One last parcel needs wrapping. Complete the on-screen fold first. At a table, use the seal from your team card at checkpoint 5. Align that mark with the short tick on your paper parcel, fold the sides, bottom, then top, and turn it over to read the windows. Playing online? In 1917 two brothers sold a decorated substitute after running out of gift dressing. What had that paper originally been made to line?",
         "code": "XMS-07",
         "answer": {
           "value": "envelopes|envelope|the inside of envelopes|envelope interiors",
@@ -365,7 +365,7 @@
         "clue": "You have reached Santa’s gift box. Enter the four digits earned along the way, in the order you collected them. At a table, the host may also put a small prize in a real box.",
         "code": "XMS-08",
         "hints": [
-          "Four earlier stops awarded digits.",
+          "Four earlier checkpoints awarded digits.",
           "Check the world image, cracker, Japan image and carol cryptex, in that order.",
           "The combination is 4286."
         ],
@@ -386,63 +386,63 @@
     ],
     "printables": [
       {
-        "label": "Stop 5 · Team riddle cards",
+        "label": "Checkpoint 5 · Team riddle cards",
         "path": "/printables/christmas-carol/christmas-carol-team-cards.svg"
       },
       {
-        "label": "Stop 5 · Team A holly grid",
+        "label": "Checkpoint 5 · Team A holly grid",
         "path": "/printables/christmas-carol/christmas-carol-grid-holly.svg"
       },
       {
-        "label": "Stop 5 · Team A holly mask",
+        "label": "Checkpoint 5 · Team A holly mask",
         "path": "/printables/christmas-carol/christmas-carol-mask-holly.svg"
       },
       {
-        "label": "Stop 5 · Team B bell grid",
+        "label": "Checkpoint 5 · Team B bell grid",
         "path": "/printables/christmas-carol/christmas-carol-grid-bell.svg"
       },
       {
-        "label": "Stop 5 · Team B bell mask",
+        "label": "Checkpoint 5 · Team B bell mask",
         "path": "/printables/christmas-carol/christmas-carol-mask-bell.svg"
       },
       {
-        "label": "Stop 5 · Team C mitten grid",
+        "label": "Checkpoint 5 · Team C mitten grid",
         "path": "/printables/christmas-carol/christmas-carol-grid-mitten.svg"
       },
       {
-        "label": "Stop 5 · Team C mitten mask",
+        "label": "Checkpoint 5 · Team C mitten mask",
         "path": "/printables/christmas-carol/christmas-carol-mask-mitten.svg"
       },
       {
-        "label": "Stop 5 · Team D snowflake grid",
+        "label": "Checkpoint 5 · Team D snowflake grid",
         "path": "/printables/christmas-carol/christmas-carol-grid-snowflake.svg"
       },
       {
-        "label": "Stop 5 · Team D snowflake mask",
+        "label": "Checkpoint 5 · Team D snowflake mask",
         "path": "/printables/christmas-carol/christmas-carol-mask-snowflake.svg"
       },
       {
-        "label": "Stop 7 · Parcel net (cut and score)",
+        "label": "Checkpoint 7 · Parcel net (cut and score)",
         "path": "/printables/christmas-present/christmas-present-net.svg"
       },
       {
-        "label": "Stop 7 · Common symbol face",
+        "label": "Checkpoint 7 · Common symbol face",
         "path": "/printables/christmas-present/christmas-present-insert-back.svg"
       },
       {
-        "label": "Stop 7 · Team A hidden letter face",
+        "label": "Checkpoint 7 · Team A hidden letter face",
         "path": "/printables/christmas-present/christmas-present-insert-holly.svg"
       },
       {
-        "label": "Stop 7 · Team B hidden letter face",
+        "label": "Checkpoint 7 · Team B hidden letter face",
         "path": "/printables/christmas-present/christmas-present-insert-bell.svg"
       },
       {
-        "label": "Stop 7 · Team C hidden letter face",
+        "label": "Checkpoint 7 · Team C hidden letter face",
         "path": "/printables/christmas-present/christmas-present-insert-mitten.svg"
       },
       {
-        "label": "Stop 7 · Team D hidden letter face",
+        "label": "Checkpoint 7 · Team D hidden letter face",
         "path": "/printables/christmas-present/christmas-present-insert-snowflake.svg"
       }
     ]

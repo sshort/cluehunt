@@ -1,6 +1,6 @@
-# Fold-and-reveal present for stop 7
+# Fold-and-reveal present for checkpoint 7
 
-This optional table puzzle supports **two to four teams**. Each team uses the same Cricut-cut parcel net and symbol face, but a different hidden letter face. The symbol from its team card at stop 5 selects the alignment. After folding and turning the parcel over, the matching symbol reveals **ENVELOPE**, the answer accepted by the app. Other symbols reveal real Christmas words. Online players can still answer from the Hallmark research clue.
+This optional table puzzle supports **two to four teams**. Each team uses the same Cricut-cut parcel net and symbol face, but a different hidden letter face. The symbol from its team card at checkpoint 5 selects the alignment. After folding and turning the parcel over, the matching symbol reveals **ENVELOPE**, the answer accepted by the app. Other symbols reveal real Christmas words. Online players can still answer from the Hallmark research clue.
 
 ## Make one per team
 
@@ -11,7 +11,7 @@ This optional table puzzle supports **two to four teams**. Each team uses the sa
 
 ## Player action
 
-Lay the parcel net flat with the cut windows facing up. Use the seal identified by the riddle on your team card from stop 5. Put the insert **letters down** on the central square. Keep its top edge against the upper score line and align your team's symbol with the short score tick just above that line. Fold the left and right flaps inward, then the bottom flap, then the large top flap. Close with a sticker. Turn the parcel over and read the four windows from top to bottom. Enter the revealed word after completing the in-app wrapping mini-game.
+Lay the parcel net flat with the cut windows facing up. Use the seal identified by the riddle on your team card from checkpoint 5. Put the insert **letters down** on the central square. Keep its top edge against the upper score line and align your team's symbol with the short score tick just above that line. Fold the left and right flaps inward, then the bottom flap, then the large top flap. Close with a sticker. Turn the parcel over and read the four windows from top to bottom. Enter the revealed word after completing the in-app wrapping mini-game.
 
 ## Host check
 

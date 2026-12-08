@@ -73,6 +73,8 @@ textarea.fld { height: auto; padding: 12px; line-height: 1.5; resize: vertical; 
 .printable-file { border: 1px solid var(--field); border-radius: 12px; background: #fff; padding: 10px; }
 .printable-list { gap: 20px; }
 .printable-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.printable-materials { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.printable-materials > div { display: flex; flex-direction: column; gap: 4px; background: var(--paper); border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.4; }
 .printable-file.selected { border-color: var(--green); background: var(--tint); }
 .printable-thumb { width: 76px; height: 92px; flex: 0 0 76px; border: 1px solid var(--field); border-radius: 12px; padding: 4px; background: #fff; display: grid; place-items: center; }
 .printable-thumb img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
