@@ -986,7 +986,12 @@ describe('Printed join codes', () => {
       expect(bea.json.team.id).toBe(ana.json.team.id);
       expect(await liveTeams()).toMatchObject([{ name: 'Table 1', code: 'TABL-PRINTED12' }]);
       expect((await call('GET', '/play/printed-code-test', { headers: { authorization: `Bearer ${ana.json.token}` } })).json.hunt.joinCodes).toBeUndefined();
+      const runBefore = (await call('GET', '/play/printed-code-test')).json.hunt.liveRun;
+      expect(typeof runBefore).toBe('number');
       expect((await call('POST', '/organiser/games/printed-code-test/reset-live', { cookie })).status).toBe(200);
+      // A new run: phones see a new run number, so an old sign-in isn't offered as Carry on.
+      expect((await call('GET', '/play/printed-code-test')).json.hunt.liveRun).toBe(runBefore + 1);
+      expect((await call('GET', '/play/printed-code-test', { headers: { authorization: `Bearer ${ana.json.token}` } })).status).toBe(403);
       expect(await liveTeams()).toEqual([]);
       expect((await join('Cal')).status).toBe(201);
       expect(await liveTeams()).toHaveLength(1);

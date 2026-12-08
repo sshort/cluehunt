@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
@@ -28,12 +28,20 @@ export function Join() {
   const [params] = useSearchParams();
   const [key, setKey] = useState(() => [0, 1, 2, 3].map((i) => (params.get('key') ?? '').toUpperCase()[i] ?? ''));
   // Signed out by the server (carried on elsewhere, removed, a new run): say so, and fill in Carry on.
-  const [signedOut] = useState(() => (params.get('team') ? null : signedOutFrom(L.slug)));
+  const [signedOut, setSignedOut] = useState(() => (params.get('team') ? null : signedOutFrom(L.slug, hunt.liveRun)));
   const [name, setName] = useState(() => signedOut?.name ?? '');
   const [mode, setMode] = useState<JoinMode>(() => (isSoloCode(params.get('team') ?? '') ? 'rejoin' : signedOut && isSoloCode(signedOut.code) ? 'solo' : signedOut ? 'rejoin' : f.teams ? 'team' : 'solo'));
   const [switching, setSwitching] = useState(false); // already playing here, but joining as someone else
   const [teamCode, setTeamCode] = useState(() => (params.get('team') ?? (signedOut && !isSoloCode(signedOut.code) ? signedOut.code : '')).toUpperCase());
   const [error, setError] = useState('');
+  // The hunt's preview can arrive after this screen opens: a sign-out from an earlier run (before
+  // Start a new run) is no use, so join afresh instead of offering Carry on.
+  useEffect(() => {
+    if (!signedOut || signedOutFrom(L.slug, hunt.liveRun)) return;
+    setSignedOut(null);
+    setTeamCode('');
+    setMode(f.teams ? 'team' : 'solo');
+  }, [hunt.liveRun]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sameName, setSameName] = useState(''); // the name someone already plays solo under
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);

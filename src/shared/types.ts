@@ -267,6 +267,8 @@ export interface Hunt {
   needs?: DeviceNeeds;
   /** Pre-join preview only: the hunt has Builder teams, so someone joining without a code waits for the Games Master to put them in a team. */
   assignsTeams?: boolean;
+  /** Pre-join preview only: which live run this is (bumped by Start a new run), so a phone can tell an old sign-in from this run's. */
+  liveRun?: number;
 }
 
 /**
