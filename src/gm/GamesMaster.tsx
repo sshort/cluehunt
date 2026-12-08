@@ -233,7 +233,12 @@ export function GamesMaster() {
           <InstallButton className="ghost dark" />
           <button className="ghost dark" onClick={() => setJoinQr(true)}>Join QR</button>
           {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} disabled={!clueSetReady} title={!clueSetReady ? 'Every joined team needs a Builder team (Teams page) before this wave starts.' : states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
-          {!clueSetReady && <Link to={O.gm('teams')} className="small" style={{ color: 'var(--brass-text)' }}>{missingClueSets.length ? `${missingClueSets.length} team${missingClueSets.length === 1 ? '' : 's'} need a Builder team` : 'Wait for a team to join with its team code'}</Link>}
+          {!clueSetReady && <Link to={O.gm('teams')} className="small" style={{ color: 'var(--brass-text)' }}>{(() => {
+            if (!missingClueSets.length) return 'Wait for a team to join with its team code';
+            const solo = missingClueSets.filter((t) => isSoloCode(t.code)).length;
+            const teams = missingClueSets.length - solo;
+            return [teams && `${teams} team${teams === 1 ? ' needs' : 's need'} a Builder team`, solo && `${solo} solo player${solo === 1 ? ' needs' : 's need'} a team`].filter(Boolean).join(' · ');
+          })()}</Link>}
           {!session.ended && <button className="ghost dark" onClick={() => (session.paused ? gm.resume() : gm.pause())}>{session.paused ? 'Resume all' : 'Pause all'}</button>}
           {!session.ended ? (
             <button className="ghost dark" onClick={() => confirm('End the hunt for everyone?') && gm.end()}>End hunt</button>

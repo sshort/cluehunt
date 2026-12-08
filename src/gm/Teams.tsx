@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { featuresOf } from '../shared/features';
 import * as E from '../shared/engine';
-import { gm, liveHunt, uid, update, useDB } from '../shared/store';
+import { gm, isSoloCode, liveHunt, uid, update, useDB } from '../shared/store';
 import type { Player, Team } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { GmPage } from './GmShell';
@@ -57,7 +57,7 @@ export function Teams() {
           <table>
             <thead><tr><th>Team</th><th>Code</th><th>Wave</th>{clueSets.length > 0 && <th>Plays</th>}<th>Players</th><th></th></tr></thead>
             <tbody>{live.map((t) => <tr key={t.id}>
-              <td><b style={{ fontWeight: 600 }}>{t.name}</b></td>
+              <td><b style={{ fontWeight: 600 }}>{t.name}</b>{isSoloCode(t.code) && clueSets.length > 0 && !started.has(t.wave) && <div className="small" style={{ color: 'var(--brass-text)' }}>Joined solo: move into a team</div>}</td>
               <td style={{ letterSpacing: '.06em' }}>{t.code}</td>
               <td><select className="fld sm" style={{ width: 80, height: 34 }} value={t.wave} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.wave = +e.target.value; })}>
                 {[1, 2, 3, 4].map((w) => <option key={w} value={w}>{w}</option>)}
@@ -71,7 +71,8 @@ export function Teams() {
                 const players = db.players.filter((p) => p.teamId === t.id);
                 if (!players.length) return <span className="muted">—</span>;
                 if (started.has(t.wave)) return <span className="muted">{players.map((p) => p.name).join(', ')}</span>;
-                const targets = live.filter((x) => x.id !== t.id && !started.has(x.wave));
+                // Any other real team, even one already playing: a player who hasn't started brings no progress.
+                const targets = live.filter((x) => x.id !== t.id && !isSoloCode(x.code));
                 return <div className="col" style={{ gap: 4 }}>{players.map((p) => <div key={p.id} className="row" style={{ gap: 8 }}>
                   <span style={{ minWidth: 90 }}>{p.name}</span>
                   {targets.length > 0 && <select className="fld sm" style={{ height: 30, width: 'auto' }} aria-label={`Move ${p.name} to another team`} value="" disabled={!!moving} onChange={(e) => e.target.value && void move(p, e.target.value)}>

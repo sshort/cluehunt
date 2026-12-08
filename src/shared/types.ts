@@ -265,6 +265,8 @@ export interface Hunt {
   seal?: { salt: string; combo: string }; // players' copy only: answers and digits are sealed (seal.ts)
   /** Pre-join preview only (no stops): what the phone must allow to play (E.deviceNeeds). */
   needs?: DeviceNeeds;
+  /** Pre-join preview only: the hunt has Builder teams, so someone joining without a code waits for the Games Master to put them in a team. */
+  assignsTeams?: boolean;
 }
 
 /**
