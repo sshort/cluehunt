@@ -1,5 +1,5 @@
 // The radar: the other way to hunt an outdoor checkpoint (Builder → Scoring → Hot or cold,
-// "Radar"). Like a sat nav, it tracks the player's GPS continuously while the screen is
+// "Radar"). Like a sat nav, it tracks the player’s GPS continuously whenever the screen is
 // open, smoothed by a light Kalman filter (GpsFilter), and shows the real distance and
 // the direction to the checkpoint: heading-up with the phone's compass, else north-up.
 // The arrow is drawn as a wedge as wide as the GPS error makes it, so close in it says
@@ -58,7 +58,7 @@ function useCompass() {
     if (allowed || typeof ctor?.requestPermission !== 'function') return;
     ctor.requestPermission().then((r) => setAllowed(r === 'granted')).catch(() => {});
   };
-  return { heading, accuracy, ask };
+  return { heading, accuracy, ask, needsTap: !allowed };
 }
 
 /** Continuous GPS while `on`, smoothed by a GpsFilter: the player's best-estimate position. */
@@ -96,14 +96,13 @@ export function RadarBody() {
   const stop = st.stop;
   const status = E.hotColdStatus(st, now);
   const compass = useCompass();
-  const [live, setLive] = useState(false);
   const allowDemo = !openGame().server || me.team.session === 'test';
   const [demoPref, setDemo] = useState(() => localStorage.getItem(DEMO_KEY) === '1');
   const demo = allowDemo && demoPref;
   const [demoDist, setDemoDist] = useState(140);
   const [demoBearing, setDemoBearing] = useState(60);
   const target = stop ? E.stopGps(stop) : undefined;
-  const tracking = live && status.available;
+  const tracking = status.available; // like a sat nav: on whenever this screen is open
   const gps = useLiveFix(tracking && !demo && !!target);
 
   // This phone's live reading, or else the team's latest logged one (a teammate's radar).
@@ -137,10 +136,6 @@ export function RadarBody() {
     lastBand.current = band;
   }, [band]);
 
-  const start = () => {
-    compass.ask(); // iPhone compass permission needs this tap
-    setLive(true);
-  };
   const toggleDemo = () => {
     localStorage.setItem(DEMO_KEY, demo ? '0' : '1');
     setDemo(!demo);
@@ -154,7 +149,7 @@ export function RadarBody() {
   const needsCalibrating = compass.heading !== null && compass.accuracy !== null && (compass.accuracy < 0 || compass.accuracy > 25);
 
   let headline = 'Ready';
-  let sub = `Start the radar to see how far Checkpoint ${stop ? E.stopLabel(hunt, st.index) : ''} is, and which way`;
+  let sub = `How far Checkpoint ${stop ? E.stopLabel(hunt, st.index) : ''} is, and which way`;
   if (!status.available) {
     headline = status.reason === 'locked' ? 'Not yet' : 'Off';
     sub = status.reason === 'locked' ? `Unlocks in ${E.fmtDuration(status.unlocksInMs ?? 0)}. Try the clue first.`
@@ -179,7 +174,7 @@ export function RadarBody() {
     <div className="phone-body">
       <div className="spread">
         <h1 className="display" style={{ fontSize: 24 }}>Radar</h1>
-        <span style={{ fontSize: 12, fontWeight: 600, background: '#fff', border: '1px solid var(--border)', borderRadius: 999, padding: '6px 10px' }}>{tracking ? <span style={{ color: 'var(--green-hover)' }}>● Live</span> : 'Free · no points lost'}</span>
+        <span style={{ fontSize: 12, fontWeight: 600, background: '#fff', border: '1px solid var(--border)', borderRadius: 999, padding: '6px 10px' }}>{mine ? <span style={{ color: 'var(--green-hover)' }}><span className="live-dot" key={mine.t}>●</span> Live</span> : 'Free · no points lost'}</span>
       </div>
 
       <RadarScope reading={reading} heading={compass.heading} measuring={tracking && !mine} radiusM={stop?.hotCold.radiusM ?? 30} spreadDeg={spread} />
@@ -188,20 +183,20 @@ export function RadarBody() {
         <span className="display" style={{ fontSize: 42, lineHeight: 1 }}>{headline}</span>
         <span style={{ fontSize: 15, color: 'var(--body)' }}>{sub}</span>
         {reading && status.available && <span className="small muted">
-          {mine ? `Live · your GPS ±${mine.acc ?? '?'} m` : `From a teammate’s radar, ${E.fmtDuration(now - reading.t)} ago`}
+          {mine ? (demo ? 'Demo distance' : `Your GPS ±${mine.acc ?? '?'} m · updated ${Math.max(0, Math.round((now - mine.t) / 1000))}s ago`) : `From a teammate’s radar, ${E.fmtDuration(now - reading.t)} ago`}
         </span>}
       </div>
 
       <section className="card r16" style={{ padding: '14px 16px', gap: 10 }}>
         {!status.available ? (
           <Link to={L.play('clue')} className="btn outline" style={{ height: 48, borderRadius: 12, border: '1px solid var(--ink)' }}>Back to the clue</Link>
-        ) : tracking ? (
-          <button className="btn outline" style={{ height: 48, borderRadius: 12, border: '1px solid var(--ink)' }} onClick={() => setLive(false)}>Stop the radar</button>
-        ) : (
+        ) : compass.needsTap ? (
           <>
-            <button className="btn" style={{ height: 52, borderRadius: 12, fontSize: 16 }} onClick={start}>Start the radar</button>
-            <span className="small muted" style={{ textAlign: 'center' }}>It follows you while this screen is open, like a sat nav. Keep the phone flat and in front of you.</span>
+            <button className="btn" style={{ height: 52, borderRadius: 12, fontSize: 16 }} onClick={compass.ask}>Turn on the compass</button>
+            <span className="small muted" style={{ textAlign: 'center' }}>So the radar turns with you. Without it, the radar points north up.</span>
           </>
+        ) : (
+          <span className="small muted" style={{ textAlign: 'center' }}>The radar follows you while this screen is open, like a sat nav. Hold the phone flat in front of you and walk.</span>
         )}
         {gps.error && tracking && <div className="err" role="alert">{gps.error} {allowDemo && <button className="mini" onClick={toggleDemo}>Use demo distance</button>}</div>}
         {mine && mine.acc !== null && mine.acc > Math.max(15, mine.dist / 2) && <div className="small" style={{ color: 'var(--brass-text)' }}>GPS is fuzzy here (±{mine.acc} m), so the distance and direction may be off. Lean on the clue.</div>}

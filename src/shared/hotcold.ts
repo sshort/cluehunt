@@ -128,7 +128,7 @@ export class GpsFilter {
   private est: Fix | null = null;
   private varM2 = 0;
   private t = 0;
-  constructor(private walkMps = 1.5) {}
+  constructor(private walkMps = 3) {} // brisk walking, turning and stopping: keeps the lag behind a walker to a few metres
 
   update(f: Fix, t: number): Fix {
     const r2 = Math.max(1, f.acc) ** 2;

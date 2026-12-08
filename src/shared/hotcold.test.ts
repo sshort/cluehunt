@@ -63,6 +63,13 @@ describe('live radar tracking', () => {
     expect(haversineM(est, walked)).toBeLessThan(5);
   });
 
+  it('keeps up with a walker even when GPS is fuzzy', () => {
+    const f = new GpsFilter();
+    let est = f.update({ ...here, acc: 15 }, 0);
+    for (let s = 1; s <= 30; s++) est = f.update({ lat: here.lat + (1.4 * s) / 111_000, lng: here.lng, acc: 15 }, s * 1000);
+    expect(haversineM(est, { lat: here.lat + 42 / 111_000, lng: here.lng })).toBeLessThan(8); // 6 m now; 11 m behind before
+  });
+
   it('trusts a sharp reading more than a fuzzy one', () => {
     const f = new GpsFilter();
     f.update({ ...here, acc: 50 }, 0);
