@@ -17,7 +17,7 @@ import { PrintStudio } from './Print';
 import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
 import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
-import { challengeKinds, featuresForStopType, featuresOf, featureWarnings } from '../shared/features';
+import { challengeKinds, featuresForStopType, featuresOf, featureWarnings, photoCovered, sightCovered } from '../shared/features';
 import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame } from '../shared/store';
 import { moveStop } from '../shared/games';
 import { gameMessages, standardMessagesFor } from '../shared/messages';
@@ -409,7 +409,7 @@ function StopsSection() {
         </div>}
         {team ? <div className="col" style={{ padding: '22px 24px 26px', gap: 18 }}><TeamOverrideEditor stop={stop} team={team} /></div> : <>
         <div role="tablist" aria-label="Checkpoint settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
-          {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(photoOn ? [['photo', stop.photo?.target ? 'Photo' : 'Photo ⚠'] as const] : []), ...(sightOn ? [['sight', stop.sight?.refs.length ? 'Sight' : 'Sight ⚠'] as const] : []), ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
+          {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(photoOn ? [['photo', photoCovered(hunt, stop) ? 'Photo' : 'Photo ⚠'] as const] : []), ...(sightOn ? [['sight', sightCovered(hunt, stop) ? 'Sight' : 'Sight ⚠'] as const] : []), ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
           ))}
         </div>
@@ -425,7 +425,9 @@ function StopsSection() {
             }
           })} />}
           {tab === 'trigger' && <TriggerTab stop={stop} edit={edit} />}
+          {tab === 'photo' && !stop.photo?.target && photoCovered(hunt, stop) && <div className="note"><span>Every team has its own photo here (its Version tab), so a default isn’t needed. Add one only for teams you add later.</span></div>}
           {tab === 'photo' && <PhotoTab stop={stop} edit={edit} />}
+          {tab === 'sight' && !stop.sight?.refs.length && sightCovered(hunt, stop) && <div className="note"><span>Every team has its own view to recognise here (its Version tab), so a default isn’t needed. Add one only for teams you add later.</span></div>}
           {tab === 'sight' && <SightTab stop={stop} hunt={hunt} />}
           {tab === 'hints' && f.hints && <HintsTab stop={stop} edit={edit} hunt={hunt} />}
           {tab === 'place' && <PlaceTab stop={stop} edit={edit} hunt={hunt} />}

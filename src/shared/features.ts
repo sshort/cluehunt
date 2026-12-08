@@ -125,6 +125,17 @@ export function effectiveHunt(h: Hunt): Hunt {
   return { ...h, stops, ...(f.phases ? {} : { phases: undefined }) };
 }
 
+/**
+ * Whether every team has a photo (or sight) to find at a checkpoint: the default, or failing
+ * that every Builder team's own. (Live teams must have a Builder team before their wave starts.)
+ */
+export function photoCovered(hunt: Hunt, stop: Stop): boolean {
+  return !!stop.photo?.target || (!!hunt.clueSets?.length && hunt.clueSets.every((s) => !!s.overrides[stop.id]?.photo?.target));
+}
+export function sightCovered(hunt: Hunt, stop: Stop): boolean {
+  return !!stop.sight?.refs.length || (!!hunt.clueSets?.length && hunt.clueSets.every((s) => !!s.overrides[stop.id]?.sight?.refs.length));
+}
+
 /** Things in the draft that use a switched-off feature, for the Builder to point out. */
 export function featureWarnings(h: Hunt): string[] {
   const f = featuresOf(h);
@@ -140,8 +151,8 @@ export function featureWarnings(h: Hunt): string[] {
   if (!f.cryptex) count(h.stops.filter((s) => s.digit !== undefined).length, '{gives|give} a digit', 'digits are hidden and there’s no cryptex');
   if (!f.hotCold) count(h.stops.filter((s) => s.hotCold.enabled).length, '{uses|use} hot or cold', 'the meter is hidden');
   if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time');
-  if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !s.photo?.target).length, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo in the checkpoint’s Photo tab; until then players type the code');
-  if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && !s.sight?.refs.length).length, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one in the checkpoint’s Sight tab; until then players type its code');
+  if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !photoCovered(h, s)).length, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo in the checkpoint’s Photo tab (or one on every team’s Version tab); until then players type the code');
+  if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && !sightCovered(h, s)).length, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one in the checkpoint’s Sight tab (or one on every team’s Version tab); until then players type its code');
   const last = h.stops[h.stops.length - 1];
   if (f.cryptex && last?.type === 'Lockbox' && last.challenge) w.push('The final Lockbox has a link mini-game. It’s ignored: players go straight to the number cryptex. Set its link to “Clue only”.');
   if (f.cryptex && last?.type !== 'Lockbox') w.push('The last checkpoint isn’t a Lockbox, so the cryptex finale is skipped.');

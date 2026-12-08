@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seedHunt } from '../../test/fixtures/sedgeford';
 import { clueSetPublishProblem, huntForClueSet, joinCodeCards, newJoinCode, printedJoinCode, unassignedTeams } from './clueSets';
+import { featureWarnings, photoCovered } from './features';
 import { parseHuntFile } from './io';
 import type { Team } from './types';
 
@@ -82,5 +83,25 @@ describe('Builder teams', () => {
     expect(clueSetPublishProblem(hunt)).toMatch(/used twice/);
     hunt.joinCodes[1] = { label: 'Table 2', code: 'SHORT' };
     expect(clueSetPublishProblem(hunt)).toMatch(/at least 12/);
+  });
+
+  it('needs no default photo when every Builder team has its own', () => {
+    const hunt = seedHunt();
+    const stop = hunt.stops[0];
+    stop.type = 'Photo';
+    stop.photo = { decoys: [], strictness: 'normal' };
+    hunt.features = { ...hunt.features, photo: true };
+    const target = { sig: 'x', aspect: 1 } as never;
+    const warned = () => featureWarnings(hunt).some((w) => /Photo checkpoint/.test(w));
+    expect(photoCovered(hunt, stop)).toBe(false);
+    expect(warned()).toBe(true);
+    hunt.clueSets = [
+      { id: 'red', name: 'Red', overrides: { [stop.id]: { photo: { target, decoys: [], strictness: 'normal' } } } },
+      { id: 'blue', name: 'Blue', overrides: {} },
+    ];
+    expect(photoCovered(hunt, stop)).toBe(false); // Blue has nothing to find
+    hunt.clueSets[1].overrides[stop.id] = { photo: { target, decoys: [], strictness: 'normal' } };
+    expect(photoCovered(hunt, stop)).toBe(true);
+    expect(warned()).toBe(false);
   });
 });
