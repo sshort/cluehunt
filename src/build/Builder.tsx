@@ -289,6 +289,10 @@ function JoinCodesSection() {
   const { hunt, set } = useDraft();
   const O = useOrgLinks();
   const codes = hunt.joinCodes ?? [];
+  // Phones join against the published hunt, so a code added or changed since the last publish doesn't work yet.
+  const live = useDB().versions.at(-1)?.hunt;
+  const published = new Set((live?.joinCodes ?? []).map((c) => E.normalizeCode(c.code)));
+  const unpublished = codes.filter((c) => !published.has(E.normalizeCode(c.code))).length;
   const add = (n: number) => set((h) => {
     h.joinCodes ??= [];
     for (let i = 0; i < n && h.joinCodes.length < MAX_JOIN_CODES; i++) {
@@ -301,9 +305,11 @@ function JoinCodesSection() {
   return <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
     <h2 style={{ fontSize: 17 }}>Printed join codes</h2>
     <p className="small muted">One per table, printed before the day. Each becomes a live team in the Games Master console when its first player joins (once published), and works again every run.</p>
+    {unpublished > 0 && <div className="note" role="status"><span><b>{unpublished === codes.length ? (codes.length === 1 ? 'This code doesn’t' : 'These codes don’t') : `${unpublished} of these codes don’t`} work yet.</b> Players join the published hunt: publish to make {unpublished === 1 ? 'it' : 'them'} work.{live && !featuresOf(live).teams ? ' The published hunt also has Teams switched off.' : ''}</span></div>}
     {codes.map((c, i) => <div key={i} className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
       <input className="fld sm" style={{ flex: '1 1 180px' }} aria-label="Name on the card" value={c.label} onChange={(e) => edit(i, (x) => { x.label = e.target.value; })} />
       <code style={{ letterSpacing: '.06em', flex: '0 0 auto' }}>{c.code}</code>
+      {!published.has(E.normalizeCode(c.code)) && <span className="tag" style={{ color: 'var(--brass-text)' }} title="Publish the hunt before anyone joins with this code">Not published yet</span>}
       <button className="mini" onClick={() => confirm(`Give ${c.label} a new code? Cards already printed with ${c.code} stop working once you publish.`) && edit(i, (x) => { x.code = newJoinCode(x.label); })}>New code</button>
       <button className="mini" style={{ color: 'var(--error)' }} onClick={() => confirm(`Remove ${c.code}? Cards printed with it stop working for new players once you publish.`) && set((h) => { h.joinCodes = h.joinCodes?.filter((_, j) => j !== i); if (!h.joinCodes?.length) delete h.joinCodes; })}>Remove</button>
     </div>)}
