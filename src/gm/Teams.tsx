@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { featuresOf } from '../shared/features';
 import * as E from '../shared/engine';
 import { gm, liveHunt, uid, update, useDB } from '../shared/store';
-import type { Player } from '../shared/types';
+import type { Player, Team } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { GmPage } from './GmShell';
 
@@ -29,6 +29,15 @@ export function Teams() {
   // Printed join codes nobody has used yet in this run: their teams appear when the first player joins.
   const unused = (liveHunt(db).joinCodes ?? []).filter((c) => !db.teams.some((t) => t.session === 'live' && E.normalizeCode(t.code) === E.normalizeCode(c.code)));
   const builderTeam = (id?: string) => clueSets.find((s) => s.id === id)?.name;
+  const removeTeam = async (t: Team) => {
+    const n = db.players.filter((p) => p.teamId === t.id).length;
+    if (!confirm(n
+      ? `Remove ${t.name} and its ${n} player${n === 1 ? '' : 's'}? Their phones go back to the join screen. To keep them playing, move them to another team first.`
+      : `Remove ${t.name}? Its code ${t.code} stops working${(liveHunt(db).joinCodes ?? []).some((c) => E.normalizeCode(c.code) === E.normalizeCode(t.code)) ? ' until someone joins with it again' : ''}.`)) return;
+    setError('');
+    const err = await gm.removeTeam(t.id);
+    if (err) setError(err);
+  };
   const move = async (p: Player, teamId: string) => {
     setMoving(p.id);
     setError('');
@@ -46,7 +55,7 @@ export function Teams() {
         {unused.length > 0 && <p className="small muted" style={{ padding: '0 16px 8px' }}>Printed codes not used yet (each becomes a team when its first player joins): {unused.map((c) => `${c.label} · ${c.code}`).join(', ')}</p>}
         <div className="scroll-x">
           <table>
-            <thead><tr><th>Team</th><th>Code</th><th>Wave</th>{clueSets.length > 0 && <th>Plays</th>}<th>Players</th></tr></thead>
+            <thead><tr><th>Team</th><th>Code</th><th>Wave</th>{clueSets.length > 0 && <th>Plays</th>}<th>Players</th><th></th></tr></thead>
             <tbody>{live.map((t) => <tr key={t.id}>
               <td><b style={{ fontWeight: 600 }}>{t.name}</b></td>
               <td style={{ letterSpacing: '.06em' }}>{t.code}</td>
@@ -69,6 +78,10 @@ export function Teams() {
                     {targets.map((x) => <option key={x.id} value={x.id}>{x.name}{builderTeam(x.clueSetId) ? ` (${builderTeam(x.clueSetId)})` : ''}</option>)}
                   </select>}
                 </div>)}</div>;
+              })()}</td>
+              <td>{(() => {
+                const playing = started.has(t.wave) && db.players.some((p) => p.teamId === t.id);
+                return <button className="mini" style={{ color: playing ? undefined : 'var(--error)' }} disabled={playing} title={playing ? 'Its wave has started: remove its players first if they’ve left' : undefined} onClick={() => void removeTeam(t)}>Remove</button>;
               })()}</td>
             </tr>)}</tbody>
           </table>

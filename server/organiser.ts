@@ -152,6 +152,26 @@ function cleanTeam(v: unknown): Team {
   return { id: v.id as string, name: v.name as string, code: v.code as string, wave: Math.max(1, Math.round(v.wave)), session: v.session as Team['session'], ...(v.bot ? { bot: true } : {}), ...(v.icon ? { icon: v.icon as string } : {}), ...(typeof v.clueSetId === 'string' && v.clueSetId ? { clueSetId: v.clueSetId } : {}) };
 }
 
+/**
+ * Remove a team (Games Master → Teams): a no-show, a duplicate, or one made by mistake. Its players'
+ * phones go back to the join screen. A team whose wave has started keeps playing while it has
+ * players: move them out before the wave, or remove the players who left, first.
+ */
+export async function removeTeam(q: Queryable, game: Game, teamId: string) {
+  const t = (await q.query<{ wave: number; session: Team['session'] }>('select wave, session from teams where game_id = $1 and id = $2', [game.id, teamId])).rows[0];
+  if (!t) throw new ApiError(404, 'No such team.');
+  const players = Number((await q.query<{ n: string }>('select count(*) as n from players where game_id = $1 and team_id = $2', [game.id, teamId])).rows[0].n);
+  if (players) {
+    const started = (await q.query(
+      `select 1 from events where game_id = $1 and session = $2 and kind = 'wave' and (data->>'n')::int = $3 limit 1`, [game.id, t.session, t.wave],
+    )).rows.length > 0;
+    if (started) throw new ApiError(409, 'This team is playing: its wave has started. Remove its players first if they’ve left.');
+  }
+  await q.query('delete from events where game_id = $1 and team_id = $2', [game.id, teamId]);
+  await q.query('delete from teams where game_id = $1 and id = $2', [game.id, teamId]); // its players go too
+  return { ok: true, players };
+}
+
 /** Add or change teams (Builder → Teams, dry-run test teams). Team codes stay unique within the game. */
 export async function putTeams(q: Queryable, game: Game, input: unknown) {
   if (!Array.isArray(input) || input.length > 500) throw new ApiError(400, 'Send a list of teams.');

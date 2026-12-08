@@ -927,6 +927,40 @@ describe('hunt validation', () => {
   });
 });
 
+describe('Removing a team', () => {
+  it('takes the team and its players out before its wave, but not once it is playing', async () => {
+    const d = sampleHuntDB();
+    d.draft.features = { ...d.draft.features, teams: true };
+    d.teams = d.teams.filter((t) => t.session !== 'live');
+    d.players = d.players.filter((p) => d.teams.some((t) => t.id === p.teamId));
+    d.events = d.events.filter((e) => e.session !== 'live');
+    d.versions = [{ version: 1, publishedAt: Date.now(), hunt: structuredClone(d.draft) }];
+    const owner = (await db.query<{ id: string }>("select id from organisers where email = 'owner@example.com'")).rows[0].id;
+    await db.tx((q) => importDeviceGame(q, d, 'remove-team-test', owner));
+    try {
+      const cookie = await login('owner@example.com');
+      const teams = [1, 2].map((w) => ({ id: `team-${w}`, name: `Team ${w}`, code: `TEAM-REMOVE${w}234`, wave: w, session: 'live' }));
+      expect((await call('PUT', '/organiser/games/remove-team-test/teams', { cookie, body: { teams } })).status).toBe(200);
+      const join = (code: string) => call('POST', '/play/remove-team-test/join', { body: { name: 'Ana', mode: 'team', teamCode: code, starterKey: d.draft.starterKey } });
+      const ana = await join(teams[0].code);
+      expect(ana.status).toBe(201);
+      expect((await join(teams[1].code)).status).toBe(201);
+      const wave = { id: 'wave-1-remove', t: Date.now(), kind: 'wave', session: 'live', data: { n: 1, teams: 1 } };
+      expect((await call('POST', '/organiser/games/remove-team-test/events', { cookie, body: { events: [wave] } })).status).toBe(200);
+      expect((await call('DELETE', '/organiser/games/remove-team-test/teams/team-1', { cookie })).status).toBe(409);
+      const removed = await call('DELETE', '/organiser/games/remove-team-test/teams/team-2', { cookie });
+      expect(removed.json).toEqual({ ok: true, players: 1 });
+      const sync = (await call('GET', '/organiser/games/remove-team-test/sync', { cookie })).json;
+      expect(sync.teams.map((t: { id: string }) => t.id)).toEqual(['team-1']);
+      expect(sync.players).toHaveLength(1);
+      expect(sync.events.some((e: { teamId?: string }) => e.teamId === 'team-2')).toBe(false);
+      expect((await call('DELETE', '/organiser/games/remove-team-test/teams/team-2', { cookie })).status).toBe(404);
+    } finally {
+      await db.query("delete from games where slug = 'remove-team-test'");
+    }
+  });
+});
+
 describe('Printed join codes', () => {
   it('makes a live team when the first player joins with a printed code, and again after a new run', async () => {
     const d = sampleHuntDB();
