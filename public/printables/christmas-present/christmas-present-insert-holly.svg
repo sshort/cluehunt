@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="100mm" viewBox="0 0 60 100">
+  <rect width="60" height="100" fill="#fffdf5"/>
+  <rect x="0.5" y="0.5" width="59" height="99" fill="none" stroke="#152d26" stroke-width="0.5"/>
+  <g fill="#152d26" font-family="Arial,sans-serif" font-size="5" font-weight="700" text-anchor="middle" dominant-baseline="middle">
+    <text x="50" y="20">EN</text>    <text x="37" y="20">ST</text>    <text x="23" y="20">SN</text>    <text x="10" y="20">RE</text>
+    <text x="50" y="40">VE</text>    <text x="37" y="40">OC</text>    <text x="23" y="40">OW</text>    <text x="10" y="40">IN</text>
+    <text x="50" y="60">LO</text>    <text x="37" y="60">KI</text>    <text x="23" y="60">BA</text>    <text x="10" y="60">DE</text>
+    <text x="50" y="80">PE</text>    <text x="37" y="80">NG</text>    <text x="23" y="80">LL</text>    <text x="10" y="80">ER</text>
+  </g>
+</svg>

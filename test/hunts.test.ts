@@ -70,6 +70,14 @@ describe('Christmas table and online hunt', () => {
       }
     }
   });
+
+  it('offers every Cricut SVG as a working Printables download', () => {
+    expect(hunt.printables).toHaveLength(15);
+    for (const file of hunt.printables as { label: string; path: string }[]) {
+      expect(file.label).toMatch(/^Stop [57] · /);
+      expect(readFileSync(`public${file.path}`, 'utf8')).toContain('<svg');
+    }
+  });
 });
 
 describe('Christmas Cricut team grids', () => {
@@ -77,12 +85,12 @@ describe('Christmas Cricut team grids', () => {
 
   it('reveals STAR only for the matching mask and real decoy words otherwise', () => {
     const words = symbols.map((grid) => {
-      const svg = readFileSync(`hunts/christmas-carol-grid-${grid}.svg`, 'utf8');
+      const svg = readFileSync(`public/printables/christmas-carol/christmas-carol-grid-${grid}.svg`, 'utf8');
       const letters = new Map(Array.from(svg.matchAll(/<text x="(\d+)" y="(\d+)">([A-Z])<\/text>/g),
         ([, x, y, letter]) => [`${x},${y}`, letter]));
       expect(letters.size).toBe(16);
       return symbols.map((mask) => {
-        const cut = readFileSync(`hunts/christmas-carol-mask-${mask}.svg`, 'utf8');
+        const cut = readFileSync(`public/printables/christmas-carol/christmas-carol-mask-${mask}.svg`, 'utf8');
         const windows = Array.from(cut.matchAll(/M(\d+) (\d+)H(\d+)V(\d+)H\d+Z/g))
           .filter(([, x, , right]) => Number(right) - Number(x) === 12);
         expect(windows).toHaveLength(4);
@@ -95,6 +103,39 @@ describe('Christmas Cricut team grids', () => {
     }
     for (let mask = 0; mask < 4; mask++) {
       expect(new Set(words.map((row) => row[mask]))).toEqual(new Set(['STAR', 'NOEL', 'BELL', 'SNOW']));
+    }
+  });
+});
+
+describe('Christmas fold-and-reveal present', () => {
+  it('aligns four cut windows with each team’s answer and three real decoy words', () => {
+    const net = readFileSync('public/printables/christmas-present/christmas-present-net.svg', 'utf8');
+    const back = readFileSync('public/printables/christmas-present/christmas-present-insert-back.svg', 'utf8');
+    expect(net).toContain('width="150mm" height="225mm"');
+    expect(net).toContain('id="SCORE"');
+    expect(net).toContain('<circle cx="75" cy="108" r="4"/>');
+    expect(back).toContain('width="60mm" height="100mm"');
+
+    const windows = Array.from(net.matchAll(/M(\d+) (\d+)H(\d+)V(\d+)H\d+Z/g))
+      .filter(([, left, , right]) => Number(right) - Number(left) === 12);
+    expect(windows.map(([, x, y]) => [Number(x) + 6, Number(y) + 6])).toEqual([
+      [75, 120], [75, 140], [75, 160], [75, 180],
+    ]);
+    const seals = new Map(Array.from(back.matchAll(/<text x="(\d+)" y="21">([A-Z]+)<\/text>/g),
+      ([, x, name]) => [name, Number(x)]));
+    const teamFaces = { HOLLY: 'holly', BELL: 'bell', MITTEN: 'mitten', SNOW: 'snowflake' };
+    for (const [teamSeal, fileSeal] of Object.entries(teamFaces)) {
+      const front = readFileSync(`public/printables/christmas-present/christmas-present-insert-${fileSeal}.svg`, 'utf8');
+      expect(front).toContain('width="60mm" height="100mm"');
+      const pairs = new Map(Array.from(front.matchAll(/<text x="(\d+)" y="(\d+)">([A-Z]{2})<\/text>/g),
+        ([, x, y, pair]) => [`${x},${y}`, pair]));
+      const revealed = (seal: string) => windows.map(([, , y]) => {
+        const frontX = 60 - seals.get(seal)!; // the two printed faces are glued back-to-back
+        const cardY = Number(y) + 6 - 100; // the insert starts at the top score line
+        return pairs.get(`${frontX},${cardY}`);
+      }).join('');
+      expect(revealed(teamSeal)).toBe('ENVELOPE');
+      expect(new Set(Object.keys(teamFaces).map(revealed))).toEqual(new Set(['ENVELOPE', 'STOCKING', 'SNOWBALL', 'REINDEER']));
     }
   });
 });

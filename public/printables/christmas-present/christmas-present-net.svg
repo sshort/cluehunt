@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150mm" height="225mm" viewBox="0 0 150 225">
+  <g id="CUT" fill="none" stroke="#000000" stroke-width="0.2">
+    <path d="M25 0H125V100H150V200H125V225H25V200H0V100H25Z"/>
+    <circle cx="75" cy="108" r="4"/>
+    <path d="M69 114H81V126H69Z M69 134H81V146H69Z M69 154H81V166H69Z M69 174H81V186H69Z"/>
+  </g>
+  <g id="SCORE" fill="none" stroke="#cc3333" stroke-width="0.2">
+    <path d="M25 100H125 M25 200H125 M25 100V200 M125 100V200 M75 94V100"/>
+  </g>
+</svg>

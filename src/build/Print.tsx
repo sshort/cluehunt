@@ -97,6 +97,17 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
             </label>
           )}
         </section>
+        {!!hunt.printables?.length && (
+          <section className="card col" style={{ gap: 8 }} aria-label="Downloadable files">
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Downloadable files</h2>
+            <span className="small muted">Save these files to print or upload to your cutting machine.</span>
+            {hunt.printables.map((file) => (
+              <a key={file.path} className="ghost" href={file.path} download={file.path.split('/').at(-1)} style={{ textAlign: 'left' }}>
+                {file.label}
+              </a>
+            ))}
+          </section>
+        )}
         <section className="card col" style={{ gap: 8 }} aria-label="Paper">
           <h2 style={{ fontSize: 16, fontWeight: 600 }}>Paper</h2>
           <div className="row" style={{ gap: 14, fontSize: 14 }}>

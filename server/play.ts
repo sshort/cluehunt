@@ -92,7 +92,7 @@ export async function playSnapshot(q: Queryable, slug: string, token: string | u
   const g = await playGame(q, slug);
   // Before joining: the title, date and phases only (no stops, starter key or site plan).
   if (!token) return { slug: g.slug, version: g.version, publishedAt: g.publishedAt,
-    hunt: { ...g.hunt, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, needs: E.deviceNeeds(g.hunt) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
+    hunt: { ...g.hunt, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
   const sync = await playSync(q, slug, 0, token);
   // Answers, digits and the combination are sealed (src/shared/seal.ts); the server keeps the real ones.
   return { ...sync, slug: g.slug, version: g.version, publishedAt: g.publishedAt, hunt: sealHunt(g.hunt, g.id, E.combination(g.hunt)), serverTime: Date.now() };
