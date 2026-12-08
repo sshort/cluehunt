@@ -8,7 +8,8 @@ export type StopType = 'Clue' | 'QR' | 'NFC' | 'QR + NFC' | 'Live staff' | 'Hidd
 /** One reference view of a Sight checkpoint's subject. */
 export interface SightRef {
   emb: string; // image fingerprint: a MobileNet embedding, int8 base64 (src/shared/sight.ts)
-  zoom?: string[]; // fingerprints of the photo's middle, zoomed in (players frame things tighter)
+  zoom?: string[]; // fingerprints of other views of the photo: its middle zoomed in, and (fp 2) square views
+  fp?: number; // 2: fingerprinted with the square views (src/components/sightViews.ts)
   heading?: number; // compass heading the photo was taken facing, 0–359
   photo?: string; // the reference photo (organisers only: players' copy drops it)
 }

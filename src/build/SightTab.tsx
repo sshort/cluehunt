@@ -7,22 +7,19 @@ import { getEmbedder, loadImage } from '../components/embedder';
 import { SightScanner } from '../components/SightScanner';
 import { plannedGps } from '../shared/engine';
 import { storePicture } from '../shared/pictures';
-import { encodeEmbedding, ghostOutline, SIGHT_DEFAULTS, ZOOMS } from '../shared/sight';
+import { encodeEmbedding, ghostOutline, SIGHT_DEFAULTS, SIGHT_FP } from '../shared/sight';
+import { referenceViews } from '../components/sightViews';
 import { getDB, saveDraft } from '../shared/store';
-import type { Hunt, SightStop, Stop } from '../shared/types';
+import type { Hunt, SightRef, SightStop, Stop } from '../shared/types';
+
+/** A reference photo's fingerprints: the photo as it is, then its other views. */
+async function fingerprint(img: HTMLImageElement): Promise<Pick<SightRef, 'emb' | 'zoom' | 'fp'>> {
+  const embedder = await getEmbedder();
+  return { emb: encodeEmbedding(embedder.embed(img)), zoom: referenceViews(img).map((c) => encodeEmbedding(embedder.embed(c))), fp: SIGHT_FP };
+}
 
 const MAX_REFS = 4;
 const EMPTY: SightStop = { refs: [], showGhost: true, threshold: SIGHT_DEFAULTS.threshold, radiusM: SIGHT_DEFAULTS.radiusM };
-
-/** The middle `k` of a picture (as if zoomed in), on a canvas. */
-function middle(img: HTMLImageElement, k: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
-  c.width = w;
-  c.height = h;
-  c.getContext('2d')!.drawImage(img, (img.naturalWidth - w) / 2, (img.naturalHeight - h) / 2, w, h, 0, 0, w, h);
-  return c;
-}
 
 /** An outline of the picture as a transparent PNG (white edges), about 480 px across. */
 function traceGhost(img: HTMLImageElement): string {
@@ -59,15 +56,14 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
   const addFrom = async (photoUrl: string) => {
     setBusy('Recognising the picture… (the first time loads about 8 MB)');
     try {
-      const [img, embedder] = await Promise.all([loadImage(photoUrl), getEmbedder()]);
-      const emb = encodeEmbedding(embedder.embed(img));
-      const zoom = ZOOMS.map((k) => encodeEmbedding(embedder.embed(middle(img, k))));
+      const img = await loadImage(photoUrl);
+      const fp = await fingerprint(img);
       const d = getDB().draft;
       const first = !(teamId ? d.clueSets?.find((x) => x.id === teamId)?.overrides[stop.id] : d.stops.find((x) => x.id === stop.id))?.sight?.ghost;
       const ghost = first ? traceGhost(img) : undefined;
       setSight((s) => {
         if (s.refs.length >= MAX_REFS) return;
-        s.refs.push({ emb, zoom, photo: photoUrl });
+        s.refs.push({ ...fp, photo: photoUrl });
         if (ghost) s.ghost = ghost;
       });
     } catch (e) {
@@ -103,6 +99,21 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
       setErr(e instanceof Error ? e.message : 'Couldn’t trace the outline.');
     }
   };
+  // Views fingerprinted before the square views (SIGHT_FP) match tilted or distant views less well.
+  const stale = sight.refs.filter((r) => r.photo && r.fp !== SIGHT_FP).length;
+  const refresh = async () => {
+    setErr('');
+    setBusy('Updating the fingerprints… (the first time loads about 8 MB)');
+    try {
+      const done = new Map<string, Awaited<ReturnType<typeof fingerprint>>>();
+      for (const r of sight.refs) if (r.photo && r.fp !== SIGHT_FP && !done.has(r.photo)) done.set(r.photo, await fingerprint(await loadImage(r.photo)));
+      setSight((s) => { s.refs = s.refs.map((r) => (r.photo && done.has(r.photo) ? { ...r, ...done.get(r.photo)! } : r)); });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Couldn’t update the fingerprints.');
+    } finally {
+      setBusy('');
+    }
+  };
   const spotUsed = !!stop.spotPhoto && sight.refs.some((r) => r.photo === stop.spotPhoto);
 
   return (
@@ -128,6 +139,13 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
           </figure>
         )}
       </div>
+
+      {stale > 0 && (
+        <div className="note" role="status">
+          <span><b>Recognition has improved.</b> Update {stale === 1 ? 'this view’s fingerprint so the camera matches it when it’s' : `these ${stale} views’ fingerprints so the camera matches them when they’re`} tilted, further away or a different shape, then publish.</span>
+          <button className="mini" disabled={!!busy} onClick={() => void refresh()}>Update fingerprints</button>
+        </div>
+      )}
 
       <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFile(e.target.files?.[0])} />
       <div className="row wrap" style={{ gap: 8 }}>

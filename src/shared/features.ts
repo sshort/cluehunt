@@ -2,6 +2,7 @@
 // effectiveHunt() strips whatever is switched off, so the engine and the player
 // app see one consistent hunt; the Builder keeps the raw draft (switching a
 // feature back on restores what was there).
+import { SIGHT_FP } from './sight';
 import { CHALLENGE_KINDS } from './challenges';
 import type { ChallengeKind, Features, Hunt, Stop, StopType } from './types';
 
@@ -153,6 +154,9 @@ export function featureWarnings(h: Hunt): string[] {
   if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time');
   if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !photoCovered(h, s)).length, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo in the checkpoint’s Photo tab (or one on every team’s Version tab); until then players type the code');
   if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && !sightCovered(h, s)).length, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one in the checkpoint’s Sight tab (or one on every team’s Version tab); until then players type its code');
+  // Reference photos fingerprinted before the square views (SightRef.fp) match tilted or distant views less well.
+  const stale = (r: { photo?: string; fp?: number }) => !!r.photo && r.fp !== SIGHT_FP;
+  if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && [s.sight, ...(h.clueSets ?? []).map((c) => c.overrides[s.id]?.sight)].some((x) => x?.refs.some(stale))).length, '{has|have} reference photos with older fingerprints', 'open the Sight tab (and each team’s Version) and tap Update fingerprints, so tilted or distant views match');
   const last = h.stops[h.stops.length - 1];
   if (f.cryptex && last?.type === 'Lockbox' && last.challenge) w.push('The final Lockbox has a link mini-game. It’s ignored: players go straight to the number cryptex. Set its link to “Clue only”.');
   if (f.cryptex && last?.type !== 'Lockbox') w.push('The last checkpoint isn’t a Lockbox, so the cryptex finale is skipped.');
