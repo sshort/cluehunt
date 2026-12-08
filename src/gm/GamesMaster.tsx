@@ -196,7 +196,10 @@ export function GamesMaster() {
     <div className="desk">
       {pieceFor && db.teams.some((t) => t.id === pieceFor) && <PiecePicker team={db.teams.find((t) => t.id === pieceFor)!} pieces={pieces} onClose={() => setPieceFor(null)} />}
       {scoreState && <ScoreDetails state={scoreState} rank={rankById.get(scoreState.team.id)?.rank ?? null} tie={rankById.get(scoreState.team.id)?.tie ?? ''} now={now} onClose={() => setScoreOf(null)} />}
-      {joinQr && <JoinQrDialog slug={game.slug} title={db.draft.title} starterKey={doorKey(hunt)} onClose={() => setJoinQr(false)} />}
+      {joinQr && <JoinQrDialog slug={game.slug} title={db.draft.title} starterKey={doorKey(hunt)} onClose={() => setJoinQr(false)} teams={featuresOf(hunt).teams ? [
+        ...db.teams.filter((t) => t.session === 'live' && !t.bot && !isSoloCode(t.code)).map((t) => ({ label: t.name, code: t.code })),
+        ...(hunt.joinCodes ?? []).filter((c) => !db.teams.some((t) => t.session === 'live' && E.normalizeCode(t.code) === E.normalizeCode(c.code))).map((c) => ({ label: c.label, code: c.code, note: 'printed, not used yet' })),
+      ] : []} />}
       {playersOf && db.teams.some((t) => t.id === playersOf) && (
         <PlayersDialog
           key={playersOf}
