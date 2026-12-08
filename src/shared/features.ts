@@ -135,6 +135,8 @@ export function featureWarnings(h: Hunt): string[] {
   count(h.stops.filter((s) => s.challenge && !f.challenges[s.challenge.kind]).length, '{uses|use} a switched-off mini-game', 'their links open straight to the clue');
   count(h.stops.filter((s) => s.type === 'Mini-game' && !s.challenge).length, '{is|are} a Mini-game checkpoint with no game', 'choose a mini-game in the checkpoint’s Trigger tab');
   if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the checkpoint solves it');
+  if (h.clueSets?.length && !f.teams) w.push('Clue sets need Teams switched on so players can join with their set code.');
+  if (h.clueSets?.length && !f.answers && h.clueSets.some((set) => Object.values(set.overrides).some((o) => o.answer))) w.push('Clue-set answer overrides need Answers switched on.');
   if (!f.cryptex) count(h.stops.filter((s) => s.digit !== undefined).length, '{gives|give} a digit', 'digits are hidden and there’s no cryptex');
   if (!f.hotCold) count(h.stops.filter((s) => s.hotCold.enabled).length, '{uses|use} hot or cold', 'the meter is hidden');
   if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time');

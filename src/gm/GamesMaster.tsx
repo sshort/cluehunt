@@ -17,6 +17,7 @@ import { doorKey, downloadText } from '../components/Qr';
 import * as E from '../shared/engine';
 import type { Hunt } from '../shared/types';
 import { featuresOf } from '../shared/features';
+import { unassignedTeams } from '../shared/clueSets';
 import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, runResults, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
 import { TEAM_PIECES, teamColors, teamPieces } from './teamColors';
@@ -115,7 +116,10 @@ export function GamesMaster() {
   // Wave 1 can always start, even before anyone has joined: solo players who join later go into
   // the latest started wave and begin at once; teams start when their own wave does.
   const waves = [...new Set([...(session.wavesStarted.size ? [] : [1]), ...db.teams.filter((t) => t.session === 'live').map((t) => t.wave)])].sort((a, b) => a - b);
-  const nextWave = waves.find((w) => !session.wavesStarted.has(w));
+  const nextWave = waves.find((w) => !session.wavesStarted.has(w) && (!hunt.clueSets?.length || db.teams.some((t) => t.session === 'live' && t.wave === w && db.players.some((p) => p.teamId === t.id))));
+  const waveTeams = db.teams.filter((t) => t.session === 'live' && t.wave === nextWave && db.players.some((p) => p.teamId === t.id));
+  const missingClueSets = unassignedTeams(hunt, waveTeams);
+  const clueSetReady = !hunt.clueSets?.length || (waveTeams.length > 0 && missingClueSets.length === 0);
   const startedWaves = [...session.wavesStarted.entries()].sort((a, b) => b[0] - a[0]);
   const latest = startedWaves[0];
   const firstStart = Math.min(...[...session.wavesStarted.values()]);
@@ -228,7 +232,8 @@ export function GamesMaster() {
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
           <InstallButton className="ghost dark" />
           <button className="ghost dark" onClick={() => setJoinQr(true)}>Join QR</button>
-          {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} title={states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
+          {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} disabled={!clueSetReady} title={!clueSetReady ? 'Every joined team needs a clue set before this wave starts.' : states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
+          {!clueSetReady && <Link to={O.gm('teams')} className="small" style={{ color: 'var(--brass-text)' }}>{missingClueSets.length ? `${missingClueSets.length} team${missingClueSets.length === 1 ? '' : 's'} need a clue set` : 'Wait for a team to join with its clue-set code'}</Link>}
           {!session.ended && <button className="ghost dark" onClick={() => (session.paused ? gm.resume() : gm.pause())}>{session.paused ? 'Resume all' : 'Pause all'}</button>}
           {!session.ended ? (
             <button className="ghost dark" onClick={() => confirm('End the hunt for everyone?') && gm.end()}>End hunt</button>

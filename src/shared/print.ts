@@ -63,6 +63,13 @@ export function printTeams(teams: Team[]): Team[] {
   return teams.filter((t) => !t.bot && t.session !== 'test' && !/^SOLO-/i.test(t.code));
 }
 
+/** Builder join cards can be printed before the first player joins. */
+export function teamsForPrint(hunt: Hunt, actual: Team[]): Team[] {
+  return [...actual, ...(hunt.clueSets ?? []).filter((set) => !actual.some((team) => team.code === set.code)).map((set): Team => ({
+    id: `set-${set.id}`, name: set.name, code: set.code, wave: 1, session: 'live', clueSetId: set.id,
+  }))];
+}
+
 function teamJoin(url: string, code: string) {
   return `${url}${url.includes('?') ? '&' : '?'}team=${encodeURIComponent(code)}`;
 }

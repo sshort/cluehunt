@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { normalizeCode } from '../src/shared/engine';
 import { featuresOf } from '../src/shared/features';
+import { clueSetPublishProblem } from '../src/shared/clueSets';
 import { blankHunt, rehearsalFor, setupFor } from '../src/shared/games';
 import { parseHuntFile } from '../src/shared/io';
 import { slugError, slugify, uniqueSlug } from '../src/shared/slug';
@@ -91,7 +92,7 @@ export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerI
     await q.query('insert into hunt_versions (game_id, version, hunt, published_at, published_by) values ($1, $2, $3, $4, $5)', [id, v.version, JSON.stringify(v.hunt), new Date(v.publishedAt), ownerId]);
   }
   for (const t of d.teams) {
-    await q.query('insert into teams (game_id, id, name, code, wave, session, bot) values ($1, $2, $3, $4, $5, $6, $7)', [id, t.id, t.name, t.code, t.wave, t.session, !!t.bot]);
+    await q.query('insert into teams (game_id, id, name, code, wave, session, bot, clue_set_id) values ($1, $2, $3, $4, $5, $6, $7, $8)', [id, t.id, t.name, t.code, t.wave, t.session, !!t.bot, t.clueSetId ?? null]);
   }
   for (const p of d.players) {
     await q.query('insert into players (game_id, id, team_id, name) values ($1, $2, $3, $4)', [id, p.id, p.teamId, p.name]);
@@ -154,6 +155,21 @@ export async function saveDraft(q: Queryable, game: GameRow, organiserId: string
 }
 
 export async function publish(q: Queryable, game: GameRow, organiserId: string) {
+  const draft = (await q.query<{ hunt: Hunt }>('select hunt from hunt_drafts where game_id = $1', [game.id])).rows[0]?.hunt;
+  const problem = draft && clueSetPublishProblem(draft);
+  if (problem) throw new ApiError(400, problem);
+  if (draft) {
+    const started = new Set((await q.query<{ n: number }>(
+      `select distinct (data->>'n')::int as n from events where game_id = $1 and session = 'live' and kind = 'wave'`, [game.id],
+    )).rows.map((r) => r.n));
+    const assigned = (await q.query<{ wave: number; clue_set_id: string | null }>(
+      `select distinct t.wave, t.clue_set_id from teams t join players p on p.game_id = t.game_id and p.team_id = t.id
+       where t.game_id = $1 and t.session = 'live'`, [game.id],
+    )).rows;
+    if (assigned.some((t) => started.has(t.wave) && ((draft.clueSets?.length && !t.clue_set_id) || (t.clue_set_id && !draft.clueSets?.some((s) => s.id === t.clue_set_id))))) {
+      throw new ApiError(409, 'Keep the clue sets used by teams whose wave has started. Start a new run before changing their assignments.');
+    }
+  }
   const r = (await q.query<{ version: number; published_at: string }>(
     `insert into hunt_versions (game_id, version, hunt, published_by)
      select d.game_id, coalesce((select max(version) from hunt_versions where game_id = d.game_id), 0) + 1, d.hunt, $2
@@ -215,8 +231,14 @@ export async function gameForJoinCode(q: Queryable, text: string): Promise<{ slu
      where ${NORM('t.code')} = $1 and not t.bot and exists (select 1 from hunt_versions v where v.game_id = g.id)`,
     [code],
   )).rows;
-  if (teams.length === 1) return { slug: teams[0].slug, teamCode: teams[0].code };
-  if (teams.length > 1) return null;
+  const configured = (await q.query<{ slug: string; code: string }>(
+    `select g.slug, cs.value->>'code' as code from games g join (${LATEST}) l on l.game_id = g.id
+     cross join lateral jsonb_array_elements(coalesce(l.hunt->'clueSets', '[]'::jsonb)) cs(value)
+     where ${NORM("cs.value->>'code'")} = $1`, [code],
+  )).rows;
+  const matches = [...new Map([...teams, ...configured].map((r) => [r.slug, r])).values()];
+  if (matches.length === 1) return { slug: matches[0].slug, teamCode: matches[0].code };
+  if (matches.length > 1) return null;
   const keyed = (await q.query<{ slug: string; hunt: Hunt }>(
     `select g.slug, l.hunt from games g join (${LATEST}) l on l.game_id = g.id where ${NORM("l.hunt->>'starterKey'")} = $1`,
     [code],

@@ -13,6 +13,7 @@ import { blankDB, copyDB, dbFromPackage, type NewGameFrom } from './games';
 import type { HuntPackage } from './io';
 import { parseGameLink, slugError, slugify, uniqueSlug } from './slug';
 import { assignRoutes, huntForTeam } from './routes';
+import { clueSetPublishProblem, huntForClueSet, unassignedTeams } from './clueSets';
 import type { DB, Features, GameMeta, Hunt, HuntEvent, Player, SessionKind, StopGps, Team } from './types';
 
 // Several games per device. An index lists them (each with its URL slug) and
@@ -376,7 +377,10 @@ async function pull(id: string) {
       throw err;
     }
     if (id !== tab.openId) return;
-    if (r.version > (db.versions[db.versions.length - 1]?.version ?? 0)) await refreshHunt(id, meta.slug);
+    const ownTeamId = getMe()?.teamId;
+    const assigned = r.teams.find((t) => t.id === ownTeamId)?.clueSetId;
+    const currentAssignment = db.teams.find((t) => t.id === ownTeamId)?.clueSetId;
+    if (r.version > (db.versions[db.versions.length - 1]?.version ?? 0) || assigned !== currentAssignment) await refreshHunt(id, meta.slug);
     merge(r);
     after = r.cursor;
     writeJson(syncKey(id), { ...syncState(id), cursor: after });
@@ -693,6 +697,8 @@ export function setStopGps(stopId: string, gps: StopGps | undefined) {
 
 /** Publish the draft as a new version. On a server game, through the server (null, or why it failed). */
 export async function publish(): Promise<string | null> {
+  const problem = clueSetPublishProblem(db.draft);
+  if (problem) return problem;
   if (openGame().cloud) return publishCloud(tab.openId);
   update((d) => {
     const version = (d.versions[d.versions.length - 1]?.version ?? 0) + 1;
@@ -865,6 +871,10 @@ function joinLocal(opts: { name: string; mode: JoinMode; teamCode?: string }): J
   if (opts.mode === 'team' || opts.mode === 'rejoin') {
     const code = E.normalizeCode(opts.teamCode ?? '');
     team = code ? db.teams.find((t) => E.normalizeCode(t.code) === code && !t.bot) : undefined;
+    if (!team && opts.mode === 'team') {
+      const set = liveHunt().clueSets?.find((s) => E.normalizeCode(s.code) === code);
+      if (set) team = { id: uid('t'), name: set.name, code: set.code, wave: live.wavesStarted.size ? latestWave + 1 : 1, session: 'live', clueSetId: set.id };
+    }
     if (!team) return { ok: false, error: opts.mode === 'rejoin' ? 'We don’t recognise that code. It’s your team code, or the code shown on your clue screen if you play solo.' : 'We don’t recognise that team code. It’s on your table card.' };
     const own = opts.mode === 'rejoin' && isSoloCode(team.code) ? db.players.find((p) => p.teamId === team!.id) : undefined;
     if (own) {
@@ -873,8 +883,10 @@ function joinLocal(opts: { name: string; mode: JoinMode; teamCode?: string }): J
       return { ok: true };
     }
   }
+  if (opts.mode === 'solo' && liveHunt().clueSets?.length) return { ok: false, error: 'Use the team code on your clue-set card to join this hunt.' };
   const player: Player = { id: uid('p'), name, teamId: '' };
   update((d) => {
+    if (team && !d.teams.some((t) => t.id === team!.id)) d.teams.push(team);
     if (!team) {
       team = { id: uid('t'), name, code: `SOLO-${Math.random().toString(36).slice(2, 6).toUpperCase()}`, wave: latestWave, session: 'live' };
       d.teams.push(team);
@@ -892,7 +904,7 @@ function joinLocal(opts: { name: string; mode: JoinMode; teamCode?: string }): J
 
 /** One team's view: the hunt in the order it visits the checkpoints (routes.ts), its session and progress. */
 export function teamState(d: DB, team: Team) {
-  const hunt = huntForTeam(liveHunt(d), team, d.events);
+  const hunt = huntForTeam(huntForClueSet(liveHunt(d), team), team, d.events);
   const session = E.sessionState(d.events, team.session);
   return { hunt, session, st: E.deriveTeam(hunt, team, d.events, session) };
 }
@@ -926,7 +938,7 @@ export function allTeamStates(d: DB, session: SessionKind) {
   const hunt = liveHunt(d);
   const ss = E.sessionState(d.events, session);
   // Each team in its own order; `hunt` stays the organiser's list.
-  return { hunt, session: ss, states: d.teams.filter((t) => t.session === session).map((t) => E.deriveTeam(huntForTeam(hunt, t, d.events), t, d.events, ss)) };
+  return { hunt, session: ss, states: d.teams.filter((t) => t.session === session).map((t) => E.deriveTeam(huntForTeam(huntForClueSet(hunt, t), t, d.events), t, d.events, ss)) };
 }
 
 /* ---------------- player commands ---------------- */
@@ -1027,6 +1039,8 @@ export const gm = {
     update((d) => d.scheduled.push({ id: uid('s'), text, sendAt }));
   },
   startWave(n: number, session: SessionKind = 'live') {
+    const joined = db.teams.filter((t) => t.session === session && t.wave === n && db.players.some((p) => p.teamId === t.id));
+    if (session === 'live' && liveHunt().clueSets?.length && (!joined.length || unassignedTeams(liveHunt(), joined).length)) return;
     const ids = db.teams.filter((t) => t.session === session && t.wave === n).map((t) => t.id);
     const routes = assignRoutes(liveHunt(), ids, n);
     append(session, [{ kind: 'wave', data: { n, teams: ids.length, ...(Object.keys(routes).length ? { routes } : {}) } }]);

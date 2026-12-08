@@ -8,7 +8,8 @@ import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
 import { printablesForHunt } from '../shared/printableCatalog';
-import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
+import { huntForClueSet } from '../shared/clueSets';
+import { DEFAULT_OPTIONS, packHtml, SHEETS, teamsForPrint, type PackKind, type PrintOptions } from '../shared/print';
 import { liveHunt, useDB, useOpenGame } from '../shared/store';
 import { PrintableDownloads } from './PrintableDownloads';
 
@@ -31,6 +32,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const game = useOpenGame();
   const [params, setParams] = useSearchParams();
   const [opt, setOpt] = useState<PrintOptions>(() => loadOptions(game.slug));
+  const [clueSetId, setClueSetId] = useState('');
   const asked = params.get('pack') as PackKind | null;
   const pack: PackKind = asked && SHEETS[asked] && (asked !== 'organiser' || organiser) ? asked : opt.pack === 'organiser' && !organiser ? 'player' : opt.pack;
   const o = { ...opt, pack };
@@ -38,8 +40,10 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const [note, setNote] = useState('');
   useEffect(() => localStorage.setItem(`cluehunt.print.${game.slug}`, JSON.stringify(o)), [JSON.stringify(o), game.slug]);
 
-  const hunt = source === 'draft' ? effectiveHunt(db.draft) : liveHunt(db);
-  const printables = printablesForHunt(hunt);
+  const baseHunt = source === 'draft' ? db.draft : liveHunt(db);
+  const chosenSet = baseHunt.clueSets?.find((s) => s.id === clueSetId);
+  const hunt = effectiveHunt(chosenSet ? huntForClueSet(baseHunt, { id: '', name: '', code: '', wave: 1, session: 'live', clueSetId: chosenSet.id }) : baseHunt);
+  const printables = printablesForHunt(baseHunt);
   const view = printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
@@ -49,7 +53,9 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const draftKey = doorKey(hunt);
   const key = live ? doorKey(effectiveHunt(live)) : draftKey;
   const keyMismatch = !!live && source === 'draft' && draftKey !== key;
-  const teams = source === 'live' ? db.teams : [];
+  const actualTeams = source === 'live' ? db.teams : [];
+  const preparedTeams = teamsForPrint(baseHunt, actualTeams);
+  const teams = chosenSet ? preparedTeams.filter((team) => team.clueSetId === chosenSet.id) : preparedTeams;
   const setup = source === 'live' ? db.setup : plannedSetup(db.setup);
   const kit = source === 'live' ? db.kit : plannedKit(db.kit);
   const html = useMemo(() => packHtml({
@@ -96,6 +102,14 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
               </label>
             ))}
           </section>
+          {!!baseHunt.clueSets?.length && <section className="card col" style={{ gap: 8 }} aria-label="Clue set for printed cards">
+            <label htmlFor="print-clue-set" style={{ fontWeight: 600, fontSize: 14 }}>Clue cards for</label>
+            <select id="print-clue-set" className="fld sm" value={chosenSet?.id ?? ''} onChange={(e) => setClueSetId(e.target.value)}>
+              <option value="">Default clue and answer</option>
+              {baseHunt.clueSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <span className="small muted">Select a set to print its own join, clue and answer cards. Default prints all prepared join codes.</span>
+          </section>}
           <section className="card col" style={{ gap: 8 }} aria-label="Sheets">
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>Sheets</h2>
             {SHEETS[pack].map((s) => (

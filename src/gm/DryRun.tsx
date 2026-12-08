@@ -39,7 +39,8 @@ export function DryRun() {
     const letter = String.fromCharCode(65 + n);
     // Testers join with this code on their phones, so it's as hard to guess as a live team's.
     const tail = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
-    update((d) => d.teams.push({ id: uid('t'), name: `Test team ${letter}`, code: `TEST-${letter}-${tail.slice(0, 4)}-${tail.slice(4)}`, wave: 1, session: 'test' }));
+    const clueSetId = hunt.clueSets?.[n % hunt.clueSets.length]?.id;
+    update((d) => d.teams.push({ id: uid('t'), name: `Test team ${letter}`, code: `TEST-${letter}-${tail.slice(0, 4)}-${tail.slice(4)}`, wave: 1, session: 'test', ...(clueSetId ? { clueSetId } : {}) }));
     if (!session.wavesStarted.has(1)) gm.startWave(1, 'test');
   };
 
@@ -85,7 +86,7 @@ export function DryRun() {
         {states.length > 0 && (
           <div className="card" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: 13 }}>
             <b>Test team codes</b>
-            {states.map((s) => <span key={s.team.id} className="tag">{s.team.name}: {s.team.code}</span>)}
+            {states.map((s) => <span key={s.team.id} className="tag">{s.team.name}{hunt.clueSets?.length ? ` · ${hunt.clueSets.find((set) => set.id === s.team.clueSetId)?.name ?? 'Default'}` : ''}: {s.team.code}</span>)}
             <span className="muted">Join on a phone at <Link to={joinPath(game.slug)}>{joinPath(game.slug)}</Link> with a code to play in test mode.</span>
           </div>
         )}

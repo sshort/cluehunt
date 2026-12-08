@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { seedDB } from '../../test/fixtures/sedgeford';
 import { combination } from './engine';
-import { DEFAULT_OPTIONS, packHtml, packSheets, printTeams, type PackKind, type PrintOptions } from './print';
+import { huntForClueSet } from './clueSets';
+import { DEFAULT_OPTIONS, packHtml, packSheets, printTeams, teamsForPrint, type PackKind, type PrintOptions } from './print';
 
 const db = seedDB(0);
 const input = {
@@ -33,6 +34,18 @@ describe('print pack', () => {
     expect(printTeams([{ id: 'b', name: 'Bot', code: 'X', wave: 1, session: 'live', bot: true }])).toEqual([]);
     // A player's own solo team isn't one of the organiser's teams: no card for it.
     expect(printTeams([{ id: 's', name: 'Pat', code: 'SOLO-8E119E', wave: 1, session: 'live' }])).toEqual([]);
+  });
+
+  it('prints prepared team codes and the selected set’s clue before anyone joins', () => {
+    const hunt = structuredClone(db.draft);
+    hunt.clueSets = [{ id: 'holly', name: 'Holly', code: 'SET-HOLLY123456', overrides: { [hunt.stops[0].id]: { clue: 'Find the holly branch' } } }];
+    const teams = teamsForPrint(hunt, []);
+    expect(teams).toHaveLength(1);
+    const selected = huntForClueSet(hunt, teams[0]);
+    const printed = packHtml({ ...input, hunt: selected, teams }, { ...DEFAULT_OPTIONS, pack: 'player' });
+    expect(printed).toContain('team=SET-HOLLY123456');
+    expect(printed).toContain('Find the holly branch');
+    expect(teamsForPrint(hunt, teams)).toHaveLength(1);
   });
 
   it('marks every organiser page and includes every answer, code and the combination', () => {

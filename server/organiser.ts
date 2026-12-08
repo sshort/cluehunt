@@ -6,7 +6,7 @@
 // - teams, and events from the Games Master: by id
 import { randomUUID } from 'node:crypto';
 import { EVENT_KINDS, normalizeCode } from '../src/shared/engine';
-import type { DB, HuntEvent, KitItem, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from '../src/shared/types';
+import type { DB, Hunt, HuntEvent, KitItem, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from '../src/shared/types';
 import { ROLES, type Role } from './auth';
 import type { Queryable } from './db';
 import { ApiError, cleanHunt, importDeviceGame, slugProblem, type GameRow } from './games';
@@ -39,10 +39,10 @@ export async function orgSync(q: Queryable, game: Game, since: { after: number; 
     [game.id],
   )).rows[0];
   const stateAt = st ? iso(st.updated_at) : '';
-  const teams = (await q.query<{ id: string; name: string; code: string; wave: number; session: Team['session']; bot: boolean; icon: string | null }>(
-    'select id, name, code, wave, session, bot, icon from teams where game_id = $1 order by id',
+  const teams = (await q.query<{ id: string; name: string; code: string; wave: number; session: Team['session']; bot: boolean; icon: string | null; clue_set_id: string | null }>(
+    'select id, name, code, wave, session, bot, icon, clue_set_id from teams where game_id = $1 order by id',
     [game.id],
-  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.code, wave: t.wave, session: t.session, ...(t.bot ? { bot: true } : {}), ...(t.icon ? { icon: t.icon } : {}) }));
+  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.code, wave: t.wave, session: t.session, ...(t.bot ? { bot: true } : {}), ...(t.icon ? { icon: t.icon } : {}), ...(t.clue_set_id ? { clueSetId: t.clue_set_id } : {}) }));
   const players = (await q.query<{ id: string; name: string; team_id: string }>('select id, name, team_id from players where game_id = $1 order by created_at, id', [game.id])).rows.map((p) => ({ id: p.id, name: p.name, teamId: p.team_id }));
   const rows = (await q.query<{ id: string; t: string; kind: HuntEvent['kind']; session: HuntEvent['session']; team_id: string | null; player_id: string | null; stop_id: string | null; data: Record<string, unknown> | null; seq: string }>(
     'select id, t, kind, session, team_id, player_id, stop_id, data, seq from events where game_id = $1 and seq > $2 order by seq limit 5000',
@@ -149,23 +149,32 @@ function cleanTeam(v: unknown): Team {
     throw new ApiError(400, 'Each team needs an id, name, code, wave and session.');
   }
   if (v.icon !== undefined && (typeof v.icon !== 'string' || !v.icon || [...v.icon].length > 4)) throw new ApiError(400, 'A team’s map piece is a single emoji.');
-  return { id: v.id as string, name: v.name as string, code: v.code as string, wave: Math.max(1, Math.round(v.wave)), session: v.session as Team['session'], ...(v.bot ? { bot: true } : {}), ...(v.icon ? { icon: v.icon as string } : {}) };
+  return { id: v.id as string, name: v.name as string, code: v.code as string, wave: Math.max(1, Math.round(v.wave)), session: v.session as Team['session'], ...(v.bot ? { bot: true } : {}), ...(v.icon ? { icon: v.icon as string } : {}), ...(typeof v.clueSetId === 'string' && v.clueSetId ? { clueSetId: v.clueSetId } : {}) };
 }
 
 /** Add or change teams (Builder → Teams, dry-run test teams). Team codes stay unique within the game. */
 export async function putTeams(q: Queryable, game: Game, input: unknown) {
   if (!Array.isArray(input) || input.length > 500) throw new ApiError(400, 'Send a list of teams.');
+  const hunt = (await q.query<{ hunt: Hunt }>('select hunt from hunt_versions where game_id = $1 order by version desc limit 1', [game.id])).rows[0]?.hunt;
   for (const t of input.map(cleanTeam)) {
-    const old = (await q.query<{ code: string }>('select code from teams where game_id = $1 and id = $2', [game.id, t.id])).rows[0];
+    if (t.clueSetId && !hunt?.clueSets?.some((s) => s.id === t.clueSetId)) throw new ApiError(400, 'That clue set is not in the published hunt.');
+    const old = (await q.query<{ code: string; wave: number; clue_set_id: string | null }>('select code, wave, clue_set_id from teams where game_id = $1 and id = $2', [game.id, t.id])).rows[0];
+    if (old && old.clue_set_id !== (t.clueSetId ?? null)) {
+      const started = (await q.query<{ id: string }>(
+        `select id from events where game_id = $1 and session = 'live' and kind = 'wave' and (data->>'n')::int = $2 limit 1`,
+        [game.id, old.wave],
+      )).rows.length > 0;
+      if (started) throw new ApiError(409, 'A team’s clue set cannot change after its wave has started.');
+    }
     // Phones join with these codes, test teams included (a dry run), so new ones must be hard to guess.
     if (!t.bot && (!old || normalizeCode(old.code) !== normalizeCode(t.code)) && normalizeCode(t.code).length < 12) {
       throw new ApiError(400, 'New team join codes need at least 12 letters or digits.');
     }
     try {
       await q.query(
-        `insert into teams (game_id, id, name, code, wave, session, bot, icon) values ($1, $2, $3, $4, $5, $6, $7, $8)
-         on conflict (game_id, id) do update set name = excluded.name, code = excluded.code, wave = excluded.wave, icon = excluded.icon`,
-        [game.id, t.id, t.name, t.code, t.wave, t.session, !!t.bot, t.icon ?? null],
+        `insert into teams (game_id, id, name, code, wave, session, bot, icon, clue_set_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         on conflict (game_id, id) do update set name = excluded.name, code = excluded.code, wave = excluded.wave, icon = excluded.icon, clue_set_id = excluded.clue_set_id`,
+        [game.id, t.id, t.name, t.code, t.wave, t.session, !!t.bot, t.icon ?? null, t.clueSetId ?? null],
       );
     } catch (err) {
       if ((err as { code?: string }).code === '23505') throw new ApiError(409, `Team code ${t.code} is already used in this game.`);
@@ -187,6 +196,20 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown) {
       throw new ApiError(400, `Event ${String(e.id ?? '?')} is not valid.`);
     }
     if (e.teamId !== undefined && !teams.has(e.teamId)) continue; // its team was cleared away meanwhile
+    if (e.kind === 'wave' && e.session === 'live') {
+      const hunt = (await q.query<{ hunt: Hunt }>('select hunt from hunt_versions where game_id = $1 order by version desc limit 1', [game.id])).rows[0]?.hunt;
+      if (hunt?.clueSets?.length) {
+        const wave = Number(e.data?.n);
+        if (!Number.isInteger(wave) || wave < 1) throw new ApiError(400, 'A wave needs a valid number.');
+        const joined = (await q.query<{ clue_set_id: string | null }>(
+          `select distinct t.clue_set_id from teams t join players p on p.game_id = t.game_id and p.team_id = t.id
+           where t.game_id = $1 and t.session = 'live' and t.wave = $2`, [game.id, wave],
+        )).rows;
+        if (!joined.length || joined.some((t) => !hunt.clueSets?.some((s) => s.id === t.clue_set_id))) {
+          throw new ApiError(409, 'Assign every joined team a clue set before starting this wave.');
+        }
+      }
+    }
     // A hunt-wide event from before the live session was cleared (an End hunt that was still on
     // its way when Start a new run cleared the run) would end or pause the new run: drop it.
     if (e.session === 'live' && !e.teamId && e.t < resetAt) continue;

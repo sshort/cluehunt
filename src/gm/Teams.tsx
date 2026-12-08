@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { featuresOf } from '../shared/features';
+import * as E from '../shared/engine';
 import { liveHunt, uid, update, useDB } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
 import { GmPage } from './GmShell';
@@ -10,6 +11,8 @@ export function Teams() {
   const db = useDB();
   const O = useOrgLinks();
   const teamsOn = featuresOf(liveHunt(db)).teams;
+  const clueSets = liveHunt(db).clueSets ?? [];
+  const started = E.sessionState(db.events, 'live').wavesStarted;
   const [name, setName] = useState('');
   const [wave, setWave] = useState(3);
   const live = db.teams.filter((t) => t.session === 'live' && !t.bot);
@@ -27,13 +30,17 @@ export function Teams() {
         <div className="spread" style={{ padding: '16px 16px 8px' }}><h2 style={{ fontSize: 16, fontWeight: 600 }}>Teams</h2><span className="small muted">Codes go on the team cards</span></div>
         <div className="scroll-x">
           <table>
-            <thead><tr><th>Team</th><th>Code</th><th>Wave</th><th>Players</th></tr></thead>
+            <thead><tr><th>Team</th><th>Code</th><th>Wave</th>{clueSets.length > 0 && <th>Clue set</th>}<th>Players</th></tr></thead>
             <tbody>{live.map((t) => <tr key={t.id}>
               <td><b style={{ fontWeight: 600 }}>{t.name}</b></td>
               <td style={{ letterSpacing: '.06em' }}>{t.code}</td>
               <td><select className="fld sm" style={{ width: 80, height: 34 }} value={t.wave} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.wave = +e.target.value; })}>
                 {[1, 2, 3, 4].map((w) => <option key={w} value={w}>{w}</option>)}
               </select></td>
+              {clueSets.length > 0 && <td><select className="fld sm" value={t.clueSetId ?? ''} disabled={started.has(t.wave)} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.clueSetId = e.target.value || undefined; })}>
+                <option value="">Needs assignment</option>
+                {clueSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select></td>}
               <td className="muted">{db.players.filter((p) => p.teamId === t.id).map((p) => p.name).join(', ') || '—'}</td>
             </tr>)}</tbody>
           </table>

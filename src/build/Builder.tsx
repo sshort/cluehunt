@@ -25,6 +25,7 @@ import { mapsPointUrl } from '../shared/gmaps';
 import { loopIndices, routeLengths } from '../shared/routes';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { CheckpointList, SpotSummary } from './CheckpointList';
+import { printablesForHunt } from '../shared/printableCatalog';
 import { useWide } from '../components/useWide';
 import type { ChallengeKind, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -100,6 +101,7 @@ export function BuildHeader() {
         <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Checkpoints</NavLink>
         <NavLink to={O.build('features')}>Features</NavLink>
         <NavLink to={O.build('minigames')}>Mini-games</NavLink>
+        <NavLink to={O.build('teams')}>Clue sets</NavLink>
         {f.phases && <NavLink to={O.build('phases')}>Phases</NavLink>}
         <NavLink to={O.build('scoring')}>{f.hints ? <>Hints &amp; scoring</> : 'Scoring'}</NavLink>
         <NavLink to={O.build('messages')}>Messages</NavLink>
@@ -131,9 +133,108 @@ export function Builder({ section: forced }: { section?: string } = {}) {
       {section === 'settings' && <SettingsSection />}
       {section === 'features' && <FeaturesSection />}
       {section === 'minigames' && <MiniGamesSection />}
+      {section === 'teams' && <ClueSetsSection />}
       {section === 'print' && <div style={{ padding: '24px 28px', maxWidth: 1400, margin: '0 auto' }}><PrintStudio source="draft" /></div>}
     </div>
   );
+}
+
+function ClueSetsSection() {
+  const { hunt, set } = useDraft();
+  const sets = hunt.clueSets ?? [];
+  const printableFiles = printablesForHunt(hunt);
+  const [selectedId, select] = useState('');
+  const [stopId, selectStop] = useState('');
+  const selected = sets.find((x) => x.id === selectedId) ?? sets[0];
+  const stop = hunt.stops.find((x) => x.id === stopId) ?? hunt.stops[0];
+  const override = selected?.overrides[stop.id];
+  const change = (fn: (s: NonNullable<Hunt['clueSets']>[number]) => void) => set((h) => {
+    const s = h.clueSets?.find((x) => x.id === selected?.id);
+    if (s) {
+      fn(s);
+      if (Object.values(s.overrides).some((v) => v.answer)) h.features = { ...h.features, answers: true };
+    }
+  });
+  const add = () => {
+    if (sets.length >= 6) return;
+    const id = uid('cs');
+    const code = `SET-${Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('')}`;
+    set((h) => {
+      h.clueSets ??= [];
+      h.clueSets.push({ id, name: `Clue set ${h.clueSets.length + 1}`, code, overrides: {} });
+      h.features = { ...h.features, teams: true };
+    });
+    select(id);
+  };
+  return <div style={{ padding: '24px 28px', maxWidth: 1100, margin: '0 auto' }} className="col">
+    <h1 className="display">Clue sets</h1>
+    <p className="muted">Each join code puts players on one team with its own clues and answers. Up to six sets can be prepared here. Checkpoints without an override use the default clue and answer.</p>
+    <div className="row wrap" style={{ gap: 8 }}>
+      {sets.map((s) => <button key={s.id} className={s.id === selected?.id ? 'primary-sm' : 'ghost'} onClick={() => select(s.id)}>{s.name}</button>)}
+      <button className="ghost" onClick={add} disabled={sets.length >= 6}>+ Add clue set</button>
+    </div>
+    {selected && <section className="card r16 col" style={{ padding: 20, gap: 18 }}>
+      <div className="row wrap" style={{ gap: 14 }}>
+        <Field label="Set name"><input className="fld sm" value={selected.name} onChange={(e) => change((s) => { s.name = e.target.value; })} /></Field>
+        <Field label="Team join code"><input className="fld sm" readOnly value={selected.code} /></Field>
+        <button className="mini" onClick={() => navigator.clipboard.writeText(selected.code)}>Copy code</button>
+        <button className="mini" style={{ color: 'var(--error)' }} onClick={() => {
+          if (!confirm(`Delete ${selected.name} and its overrides?`)) return;
+          set((h) => { h.clueSets = h.clueSets?.filter((x) => x.id !== selected.id); });
+          select('');
+        }}>Delete set</button>
+      </div>
+      <Field label="Checkpoint"><select className="fld sm" value={stop.id} onChange={(e) => selectStop(e.target.value)}>{hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{i + 1}. {s.name}{selected.overrides[s.id] ? ' · customised' : ''}</option>)}</select></Field>
+      <Field label="Default clue"><div className="note">{stop.clue || 'No default clue yet.'}</div></Field>
+      <Field label="Clue for this set (blank uses default)"><textarea className="fld" rows={4} placeholder={stop.clue} value={override?.clue ?? ''} onChange={(e) => change((s) => {
+        const next = { ...s.overrides[stop.id], clue: e.target.value || undefined };
+        if (!next.clue && !next.answer) delete s.overrides[stop.id]; else s.overrides[stop.id] = next;
+      })} /></Field>
+      <div className="note"><b>Player preview:</b> {override?.clue || stop.clue || 'No clue yet.'}</div>
+      {stop.type !== 'Lockbox' && <>
+        {stop.answer && <div className="small muted">Default question: {stop.answer.prompt} · Default answer: {stop.answer.value}</div>}
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.answer} onChange={(e) => change((s) => {
+          const next = { ...s.overrides[stop.id] };
+          if (e.target.checked) next.answer = { value: stop.answer?.value ?? '', match: stop.answer?.match ?? 'exact', prompt: stop.answer?.prompt ?? 'What did you find?' };
+          else delete next.answer;
+          if (!next.clue && !next.answer) delete s.overrides[stop.id]; else s.overrides[stop.id] = next;
+        })} />Different question or answer for this set</label>
+        {override?.answer && <div className="row wrap" style={{ gap: 14 }}>
+          <Field label="Question"><input className="fld sm" value={override.answer.prompt} onChange={(e) => change((s) => { s.overrides[stop.id].answer!.prompt = e.target.value; })} /></Field>
+          <Field label="Accepted answer"><input className="fld sm" value={override.answer.value} onChange={(e) => change((s) => { s.overrides[stop.id].answer!.value = e.target.value; })} /></Field>
+          <Field label="Match"><select className="fld sm" value={override.answer.match} onChange={(e) => change((s) => { s.overrides[stop.id].answer!.match = e.target.value as MatchRule; })}><option value="exact">Exact</option><option value="list">List</option><option value="number">Number</option></select></Field>
+        </div>}
+      </>}
+      {!stop.answer && stop.type !== 'Lockbox' && <p className="small muted">This checkpoint has no default answer. If you add one here, players in this set must answer it.</p>}
+    </section>}
+    {sets.length > 0 && printableFiles.length > 0 && <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
+      <h2 style={{ fontSize: 17 }}>Downloadable team packs</h2>
+      <p className="small muted">Assign each downloadable file to a clue set, or leave it shared. Each team pack ZIP also includes the shared files.</p>
+      {printableFiles.map((file, i) => {
+        const current = hunt.printables?.[i]?.teamPack ?? file.teamPack ?? '';
+        const currentCheckpoint = hunt.printables?.[i]?.checkpointId ?? file.checkpointId ?? '';
+        const knownSet = sets.some((s) => s.id === current);
+        return <div key={file.path} className="row wrap" style={{ gap: 10 }}>
+          <span style={{ flex: '1 1 280px', fontSize: 13 }}>{file.label}</span>
+          <select className="fld sm" style={{ flex: '0 1 180px' }} value={current} onChange={(e) => set((h) => {
+            h.printables ??= printableFiles.map((f) => ({ ...f }));
+            h.printables[i].teamPack = e.target.value;
+          })}>
+            <option value="">Shared</option>
+            {sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {current && !knownSet && <option value={current}>{current}</option>}
+          </select>
+          <select className="fld sm" style={{ flex: '0 1 220px' }} value={currentCheckpoint} onChange={(e) => set((h) => {
+            h.printables ??= printableFiles.map((f) => ({ ...f }));
+            h.printables[i].checkpointId = e.target.value;
+          })}>
+            <option value="">No checkpoint</option>
+            {hunt.stops.map((stop, index) => <option key={stop.id} value={stop.id}>{index + 1}. {stop.name}</option>)}
+          </select>
+        </div>;
+      })}
+    </section>}
+  </div>;
 }
 
 /* ---------------- Stops ---------------- */
