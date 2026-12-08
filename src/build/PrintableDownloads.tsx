@@ -53,30 +53,32 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
         {[...groups].map(([group, items]) => (
           <div key={group} className="col" style={{ gap: 8 }}>
             <h3 style={{ fontSize: 13, fontWeight: 700 }}>{group}</h3>
-            {items.map((file) => {
-              const checked = selected.includes(file.path);
-              const format = file.path.toLowerCase().endsWith('.pdf') ? 'PDF' : 'SVG';
-              return (
-                <article key={file.path} className={`printable-file${checked ? ' selected' : ''}`}>
-                  <label className="row" style={{ alignItems: 'flex-start', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={checked} onChange={() => toggle(file.path)} style={{ marginTop: 2 }} />
-                    <b style={{ fontSize: 13, lineHeight: 1.3 }}>{file.label}</b>
-                  </label>
-                  <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginTop: 8 }}>
-                    <a className="printable-thumb" href={file.path} target="_blank" rel="noreferrer" aria-label={`Preview ${file.label}`}>
-                      {format === 'SVG' ? <img src={file.path} alt="" loading="lazy" /> : <span className="small">PDF</span>}
-                    </a>
-                    <div className="col" style={{ gap: 6, minWidth: 0 }}>
-                      <span className="small muted" style={{ lineHeight: 1.35 }}>{file.description || `Open the ${format} to inspect it at full size.`}</span>
-                      <div className="row wrap" style={{ gap: 9, fontSize: 12 }}>
-                        <a href={file.path} target="_blank" rel="noreferrer">Full preview</a>
-                        <a href={file.path} download={file.path.split('/').at(-1)}>Download {format}</a>
+            <div className="printable-grid">
+              {items.map((file) => {
+                const checked = selected.includes(file.path);
+                const format = file.path.toLowerCase().endsWith('.pdf') ? 'PDF' : 'SVG';
+                return (
+                  <article key={file.path} className={`printable-file${checked ? ' selected' : ''}`}>
+                    <label className="row" style={{ alignItems: 'flex-start', cursor: 'pointer' }}>
+                      <input type="checkbox" checked={checked} onChange={() => toggle(file.path)} style={{ marginTop: 2 }} />
+                      <b style={{ fontSize: 13, lineHeight: 1.3 }}>{file.label}</b>
+                    </label>
+                    <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginTop: 8 }}>
+                      <a className="printable-thumb" href={file.path} target="_blank" rel="noreferrer" aria-label={`Preview ${file.label}`}>
+                        {format === 'SVG' ? <img src={file.path} alt="" loading="lazy" /> : <span className="small">PDF</span>}
+                      </a>
+                      <div className="col" style={{ gap: 6, minWidth: 0 }}>
+                        <span className="small muted" style={{ lineHeight: 1.35 }}>{file.description || `Open the ${format} to inspect it at full size.`}</span>
+                        <div className="row wrap" style={{ gap: 9, fontSize: 12 }}>
+                          <a href={file.path} target="_blank" rel="noreferrer">Full preview</a>
+                          <a href={file.path} download={file.path.split('/').at(-1)}>Download {format}</a>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
+                  </article>
+                );
+              })}
+            </div>
           </div>
         ))}
       </div>

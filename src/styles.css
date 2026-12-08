@@ -71,7 +71,8 @@ textarea.fld { height: auto; padding: 12px; line-height: 1.5; resize: vertical; 
 .ghost.dark { background: transparent; border-color: #56645B; color: var(--bg); }
 .ghost.dark:hover:not(:disabled) { background: rgba(255,255,255,.08); color: #fff; }
 .printable-file { border: 1px solid var(--field); border-radius: 12px; background: #fff; padding: 10px; }
-.printable-list { max-height: 460px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.printable-list { gap: 20px; }
+.printable-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .printable-file.selected { border-color: var(--green); background: var(--tint); }
 .printable-thumb { width: 76px; height: 92px; flex: 0 0 76px; border: 1px solid var(--field); border-radius: 12px; padding: 4px; background: #fff; display: grid; place-items: center; }
 .printable-thumb img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
@@ -134,6 +135,9 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 14px; }
 .tabs a, .tabs button { padding: 10px 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); text-decoration: none; font-weight: 500; font-size: 14px; }
 .tabs .active { border-bottom-color: var(--green); color: var(--ink); font-weight: 600; }
+.print-studio-tabs { border-bottom: 1px solid var(--line); }
+.print-studio-tabs button { padding: 10px 4px; }
+#print-studio-print[hidden], #print-studio-downloads[hidden] { display: none; }
 .stage-tabs { display: flex; gap: 4px; background: var(--sand); border-radius: 10px; padding: 4px; }
 .stage-tabs a { height: 32px; padding: 0 12px; border-radius: 7px; display: flex; align-items: center; text-decoration: none; color: var(--body); font-weight: 600; font-size: 14px; }
 .stage-tabs a.active { background: #fff; color: var(--ink); }

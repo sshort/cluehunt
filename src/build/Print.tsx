@@ -40,6 +40,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
 
   const hunt = source === 'draft' ? effectiveHunt(db.draft) : liveHunt(db);
   const printables = printablesForHunt(hunt);
+  const view = printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
   // Players join the published hunt, so join links carry its key, not the draft's. With
@@ -61,6 +62,9 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
     set({ pack: k });
     setParams((p) => { p.set('pack', k); return p; }, { replace: true });
   };
+  const chooseView = (next: 'print' | 'downloads') => {
+    setParams((p) => { if (next === 'downloads') p.set('tab', next); else p.delete('tab'); return p; }, { replace: true });
+  };
   const print = () => {
     const w = frame.current?.contentWindow;
     if (!w) return;
@@ -74,55 +78,67 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   };
 
   return (
-    <div className="split" style={{ alignItems: 'flex-start' }}>
-      <aside className="side col" style={{ gap: 14, flex: '0 1 340px' }}>
-        <section className="card col" style={{ gap: 8 }} aria-label="Pack">
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Which pack</h2>
-          {PACKS.filter((p) => organiser || p.kind !== 'organiser').map((p) => (
-            <label key={p.kind} className="row" style={{ gap: 10, alignItems: 'flex-start', padding: '8px 10px', borderRadius: 10, background: pack === p.kind ? 'var(--tint)' : 'transparent', cursor: 'pointer' }}>
-              <input type="radio" name="pack" checked={pack === p.kind} onChange={() => choosePack(p.kind)} style={{ marginTop: 3 }} />
-              <span className="col" style={{ gap: 1 }}><b style={{ fontWeight: 600, fontSize: 14 }}>{p.label}</b><span className="small muted">{p.who}</span></span>
-            </label>
-          ))}
-        </section>
-        {!!printables.length && <PrintableDownloads key={game.slug} files={printables} slug={game.slug} />}
-        <section className="card col" style={{ gap: 8 }} aria-label="Sheets">
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Sheets</h2>
-          {SHEETS[pack].map((s) => (
-            <label key={s.kind} className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
-              <input type="checkbox" checked={o.sheets[s.kind] !== false} onChange={(e) => set({ sheets: { ...o.sheets, [s.kind]: e.target.checked } })} style={{ marginTop: 3 }} />
-              <span className="col" style={{ gap: 1 }}><span style={{ fontWeight: 600 }}>{s.label}</span><span className="small muted">{s.about}</span></span>
-            </label>
-          ))}
-          {pack === 'player' && o.sheets.scorecards !== false && (
-            <label className="row" style={{ gap: 8, fontSize: 14 }}>
-              <span className="grow">Blank scorecards (besides one per team)</span>
-              <input className="fld sm" type="number" min={0} max={50} value={o.blankScorecards} onChange={(e) => set({ blankScorecards: Math.max(0, Math.min(50, Math.round(+e.target.value || 0))) })} style={{ width: 72 }} />
-            </label>
-          )}
-        </section>
-        <section className="card col" style={{ gap: 8 }} aria-label="Paper">
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Paper</h2>
-          <div className="row" style={{ gap: 14, fontSize: 14 }}>
-            {(['A4', 'Letter'] as const).map((p) => <label key={p} className="row" style={{ gap: 6 }}><input type="radio" name="paper" checked={o.paper === p} onChange={() => set({ paper: p })} />{p}</label>)}
-          </div>
-          <label className="row" style={{ gap: 8, fontSize: 14 }}><input type="checkbox" checked={o.inkSaver} onChange={(e) => set({ inkSaver: e.target.checked })} />Ink saver (black only, no tints)</label>
-          <label className="row" style={{ gap: 8, fontSize: 14 }}><input type="checkbox" checked={o.largePrint} onChange={(e) => set({ largePrint: e.target.checked })} />Large print (16 pt, one clue per page)</label>
-        </section>
-        <div className="col" style={{ gap: 8 }}>
-          <button className="primary-sm" style={{ height: 44 }} onClick={print}>Print or save as PDF</button>
-          <button className="ghost" onClick={openTab}>Open in a new tab</button>
-          {note && <span className="small err">{note}</span>}
-          <span className="small muted" style={{ lineHeight: 1.45 }}>Print at 100% scale (“Actual size”) so QR codes stay at least 20 mm. Test one tag with a phone before printing them all. Card stock or laminating helps outdoors.</span>
-          {!live && <span className="small err" style={{ lineHeight: 1.45 }}>This game isn’t published yet, so its join link and QR codes won’t let anyone in. Publish it before printing.</span>}
-          {keyMismatch && <span className="small err" style={{ lineHeight: 1.45 }}>The draft’s starter key ({draftKey ?? 'none'}) isn’t the published one ({key ?? 'none'}). Join cards use the published key, which is what players need; publish to switch to the new one.</span>}
-          {live && unpublished && !keyMismatch && <span className="small" style={{ color: 'var(--brass-text)', lineHeight: 1.45 }}>This prints the draft, which has unpublished changes. Publish before printing tags so the codes match the live game.</span>}
-          {pack === 'organiser' && <span className="small" style={{ color: 'var(--error)', lineHeight: 1.45 }}>Contains every answer and the final combination. Every page says ORGANISER ONLY.</span>}
+    <>
+      {!!printables.length && (
+        <div role="tablist" aria-label="Print studio" className="tabs print-studio-tabs">
+          <button type="button" role="tab" id="print-studio-print-tab" aria-controls="print-studio-print" aria-selected={view === 'print'} className={view === 'print' ? 'active' : ''} onClick={() => chooseView('print')}>Print</button>
+          <button type="button" role="tab" id="print-studio-downloads-tab" aria-controls="print-studio-downloads" aria-selected={view === 'downloads'} className={view === 'downloads' ? 'active' : ''} onClick={() => chooseView('downloads')}>Downloads ({printables.length})</button>
         </div>
-      </aside>
-      <section className="main card flush" aria-label="Preview" style={{ overflow: 'hidden' }}>
-        <iframe ref={frame} title="Print preview" srcDoc={html} style={{ width: '100%', height: 'min(80vh, 1100px)', border: 0, display: 'block', background: '#E8E4DA' }} />
-      </section>
-    </div>
+      )}
+      <div id="print-studio-print" role={printables.length ? 'tabpanel' : undefined} aria-labelledby={printables.length ? 'print-studio-print-tab' : undefined} hidden={view !== 'print'} className="split" style={{ alignItems: 'flex-start' }}>
+        <aside className="side col" style={{ gap: 14, flex: '0 1 340px' }}>
+          <section className="card col" style={{ gap: 8 }} aria-label="Pack">
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Which pack</h2>
+            {PACKS.filter((p) => organiser || p.kind !== 'organiser').map((p) => (
+              <label key={p.kind} className="row" style={{ gap: 10, alignItems: 'flex-start', padding: '8px 10px', borderRadius: 10, background: pack === p.kind ? 'var(--tint)' : 'transparent', cursor: 'pointer' }}>
+                <input type="radio" name="pack" checked={pack === p.kind} onChange={() => choosePack(p.kind)} style={{ marginTop: 3 }} />
+                <span className="col" style={{ gap: 1 }}><b style={{ fontWeight: 600, fontSize: 14 }}>{p.label}</b><span className="small muted">{p.who}</span></span>
+              </label>
+            ))}
+          </section>
+          <section className="card col" style={{ gap: 8 }} aria-label="Sheets">
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Sheets</h2>
+            {SHEETS[pack].map((s) => (
+              <label key={s.kind} className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
+                <input type="checkbox" checked={o.sheets[s.kind] !== false} onChange={(e) => set({ sheets: { ...o.sheets, [s.kind]: e.target.checked } })} style={{ marginTop: 3 }} />
+                <span className="col" style={{ gap: 1 }}><span style={{ fontWeight: 600 }}>{s.label}</span><span className="small muted">{s.about}</span></span>
+              </label>
+            ))}
+            {pack === 'player' && o.sheets.scorecards !== false && (
+              <label className="row" style={{ gap: 8, fontSize: 14 }}>
+                <span className="grow">Blank scorecards (besides one per team)</span>
+                <input className="fld sm" type="number" min={0} max={50} value={o.blankScorecards} onChange={(e) => set({ blankScorecards: Math.max(0, Math.min(50, Math.round(+e.target.value || 0))) })} style={{ width: 72 }} />
+              </label>
+            )}
+          </section>
+          <section className="card col" style={{ gap: 8 }} aria-label="Paper">
+            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Paper</h2>
+            <div className="row" style={{ gap: 14, fontSize: 14 }}>
+              {(['A4', 'Letter'] as const).map((p) => <label key={p} className="row" style={{ gap: 6 }}><input type="radio" name="paper" checked={o.paper === p} onChange={() => set({ paper: p })} />{p}</label>)}
+            </div>
+            <label className="row" style={{ gap: 8, fontSize: 14 }}><input type="checkbox" checked={o.inkSaver} onChange={(e) => set({ inkSaver: e.target.checked })} />Ink saver (black only, no tints)</label>
+            <label className="row" style={{ gap: 8, fontSize: 14 }}><input type="checkbox" checked={o.largePrint} onChange={(e) => set({ largePrint: e.target.checked })} />Large print (16 pt, one clue per page)</label>
+          </section>
+          <div className="col" style={{ gap: 8 }}>
+            <button className="primary-sm" style={{ height: 44 }} onClick={print}>Print or save as PDF</button>
+            <button className="ghost" onClick={openTab}>Open in a new tab</button>
+            {note && <span className="small err">{note}</span>}
+            <span className="small muted" style={{ lineHeight: 1.45 }}>Print at 100% scale (“Actual size”) so QR codes stay at least 20 mm. Test one tag with a phone before printing them all. Card stock or laminating helps outdoors.</span>
+            {!live && <span className="small err" style={{ lineHeight: 1.45 }}>This game isn’t published yet, so its join link and QR codes won’t let anyone in. Publish it before printing.</span>}
+            {keyMismatch && <span className="small err" style={{ lineHeight: 1.45 }}>The draft’s starter key ({draftKey ?? 'none'}) isn’t the published one ({key ?? 'none'}). Join cards use the published key, which is what players need; publish to switch to the new one.</span>}
+            {live && unpublished && !keyMismatch && <span className="small" style={{ color: 'var(--brass-text)', lineHeight: 1.45 }}>This prints the draft, which has unpublished changes. Publish before printing tags so the codes match the live game.</span>}
+            {pack === 'organiser' && <span className="small" style={{ color: 'var(--error)', lineHeight: 1.45 }}>Contains every answer and the final combination. Every page says ORGANISER ONLY.</span>}
+          </div>
+        </aside>
+        <section className="main card flush" aria-label="Preview" style={{ overflow: 'hidden' }}>
+          <iframe ref={frame} title="Print preview" srcDoc={html} style={{ width: '100%', height: 'min(80vh, 1100px)', border: 0, display: 'block', background: '#E8E4DA' }} />
+        </section>
+      </div>
+      {!!printables.length && (
+        <div id="print-studio-downloads" role="tabpanel" aria-labelledby="print-studio-downloads-tab" hidden={view !== 'downloads'}>
+          <PrintableDownloads key={game.slug} files={printables} slug={game.slug} />
+        </div>
+      )}
+    </>
   );
 }
