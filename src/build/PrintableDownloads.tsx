@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { printableAssetUrl } from '../shared/printableCatalog';
 import type { PrintableFile } from '../shared/types';
 import { zipFiles } from '../shared/zip';
 
@@ -20,7 +21,7 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
     setError('');
     try {
       const entries = await Promise.all(chosen.map(async (file) => {
-        const response = await fetch(file.path);
+        const response = await fetch(printableAssetUrl(file.path));
         if (!response.ok) throw new Error(`Could not fetch ${file.label}.`);
         return { name: file.path.split('/').at(-1)!, data: new Uint8Array(await response.arrayBuffer()) };
       }));
@@ -75,6 +76,7 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
               {items.map((file) => {
                 const checked = selected.includes(file.path);
                 const format = file.path.toLowerCase().endsWith('.pdf') ? 'PDF' : 'SVG';
+                const assetUrl = printableAssetUrl(file.path);
                 return (
                   <article key={file.path} className={`printable-file${checked ? ' selected' : ''}`}>
                     <label className="row" style={{ alignItems: 'flex-start', cursor: 'pointer' }}>
@@ -82,14 +84,14 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
                       <b style={{ fontSize: 13, lineHeight: 1.3 }}>{file.label}</b>
                     </label>
                     <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginTop: 8 }}>
-                      <a className="printable-thumb" href={file.path} target="_blank" rel="noreferrer" aria-label={`Preview ${file.label}`}>
-                        {format === 'SVG' ? <img src={file.path} alt="" loading="lazy" /> : <span className="small">PDF</span>}
+                      <a className="printable-thumb" href={assetUrl} target="_blank" rel="noreferrer" aria-label={`Preview ${file.label}`}>
+                        {format === 'SVG' ? <img src={assetUrl} alt="" loading="lazy" /> : <span className="small">PDF</span>}
                       </a>
                       <div className="col" style={{ gap: 6, minWidth: 0 }}>
                         <span className="small muted" style={{ lineHeight: 1.35 }}>{file.description || `Open the ${format} to inspect it at full size.`}</span>
                         <div className="row wrap" style={{ gap: 9, fontSize: 12 }}>
-                          <a href={file.path} target="_blank" rel="noreferrer">Full preview</a>
-                          <a href={file.path} download={file.path.split('/').at(-1)}>Download {format}</a>
+                          <a href={assetUrl} target="_blank" rel="noreferrer">Full preview</a>
+                          <a href={assetUrl} download={file.path.split('/').at(-1)}>Download {format}</a>
                         </div>
                       </div>
                     </div>

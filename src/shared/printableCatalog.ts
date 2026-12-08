@@ -26,6 +26,14 @@ export const CHRISTMAS_PRINTABLES: PrintableFile[] = [
   ...TEAMS.map(({ letter, seal }) => present(`insert-${seal}`, `Team ${letter} · hidden letter face`, '60 × 100 mm print with decoy letter rows. Pair with the common symbol face and the current parcel net.')),
 ];
 
+// Bump this when a bundled SVG changes. Static printable URLs can be cached for hours.
+const CHRISTMAS_PRINTABLE_VERSION = '9e7dcad';
+const bundledPaths = new Set(CHRISTMAS_PRINTABLES.map((file) => file.path));
+
+export function printableAssetUrl(path: string): string {
+  return bundledPaths.has(path) ? `${path}?v=${CHRISTMAS_PRINTABLE_VERSION}` : path;
+}
+
 export function printablesForHunt(hunt: Hunt): PrintableFile[] {
   const oldChristmasCopy = hunt.stops.some((s) => s.id === 'carols' && s.code === 'XMS-05')
     && hunt.stops.some((s) => s.id === 'present' && s.code === 'XMS-07');
