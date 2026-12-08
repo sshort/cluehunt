@@ -1,10 +1,23 @@
-# Carol mask for checkpoint 5
+# Carol masks for checkpoint 5
 
-The Cricut piece reveals the **answer to the cryptex**, not just a decoration. A letter grid sits under an opaque cardstock mask. Four cut windows reveal **S T A R** from top to bottom. Players set that word on the app's Carol Cryptex and earn the fourth finale digit.
+This table puzzle supports **two to four teams**. Each team receives a different Cricut-cut mask and a riddle card. The riddle identifies one of four symbol-marked letter grids. The team's mask reveals **STAR** on its matching grid. On any other grid, the windows reveal a real but incorrect Christmas word. Players enter the word they uncover in the app's Carol Cryptex.
 
-1. Print [christmas-carol-grid.svg](christmas-carol-grid.svg) at **100% size** on card. Print one grid per team; do not resize it to fit the page.
-2. Import [christmas-carol-mask.svg](christmas-carol-mask.svg) into Cricut Design Space as a **Basic Cut**. Confirm the outer square measures **100 × 100 mm**. Cut one mask per team from opaque cardstock. The four square windows and small top triangle should also be cut out.
-3. Place the mask on the grid with the outside edges aligned and the printed triangle showing through the small triangular hole. The four letters should read **S T A R** from top to bottom. Check a finished pair before packing it.
-4. Hand each team a grid and mask at checkpoint 5, or put them in an envelope marked “Open at stop 5”. Do not print this answer sheet for players.
+## Prepare
 
-Remote players solve the same cryptex from the four carol titles in the app clue. The mask is an optional table route through the answer; no Cricut material is required for online play.
+1. Print [the four team cards](christmas-carol-team-cards.svg) at **100% size**. Use cards A and B for two teams; add C and D for three or four teams. Write each team's name on its card. The card riddle points to its grid's seal.
+2. Print the corresponding [holly](christmas-carol-grid-holly.svg), [bell](christmas-carol-grid-bell.svg), [mitten](christmas-carol-grid-mitten.svg) and [snowflake](christmas-carol-grid-snowflake.svg) grids at **100% size** on card. Each grid must measure **100 × 100 mm**. Place the grids together at the stop so choosing one is part of the puzzle.
+3. Import the matching [holly](christmas-carol-mask-holly.svg), [bell](christmas-carol-mask-bell.svg), [mitten](christmas-carol-mask-mitten.svg) and [snowflake](christmas-carol-mask-snowflake.svg) mask SVGs into Cricut Design Space as **Basic Cut**. Confirm each outer square measures **100 × 100 mm**. Cut from opaque cardstock. The four square windows and small top triangle must also be cut out.
+4. Put each team's mask in an envelope labelled with its team card letter. Give teams their card and envelope. Keep this answer sheet with the host.
+
+At checkpoint 5, players solve the riddle on their team card, choose the grid with that symbol, and align the mask's edges with the grid. The printed triangle should show through the mask's small triangular hole. Read the four windows **top to bottom**.
+
+## Host check
+
+| Team card and mask | Correct grid | Other grids reveal |
+| --- | --- | --- |
+| A | Holly → STAR | Bell → BELL, Mitten → NOEL, Snowflake → SNOW |
+| B | Bell → STAR | Holly → NOEL, Mitten → SNOW, Snowflake → BELL |
+| C | Mitten → STAR | Holly → BELL, Bell → SNOW, Snowflake → NOEL |
+| D | Snowflake → STAR | Holly → SNOW, Bell → NOEL, Mitten → BELL |
+
+Check one finished mask and grid pair from each team before packing. Remote players solve the same cryptex from the four carol titles in the app clue. The printed puzzle is optional for online play.
