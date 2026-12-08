@@ -20,4 +20,4 @@ At checkpoint 5, players solve the riddle on their team card, choose the grid wi
 | C | Mitten → STAR | Holly → BELL, Bell → SNOW, Snowflake → NOEL |
 | D | Snowflake → STAR | Holly → SNOW, Bell → NOEL, Mitten → BELL |
 
-Check one finished mask and grid pair from each team before packing. Remote players identify four songs from scenes in the app clue, then use the opening letters of their titles for the same cryptex. The printed puzzle is optional for online play.
+Check one finished mask and grid pair from each team before packing.

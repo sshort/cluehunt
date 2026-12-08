@@ -188,19 +188,19 @@
           "x": 66,
           "y": 45
         },
-        "clue": "At a table: take the cut-out mask in your team envelope. The riddle on your team card identifies one of the symbol-marked letter grids. Align the mask with that grid, then read its four windows from top to bottom and set the cryptex. Playing online? Identify four Christmas songs from these lyric clues. Take the first letter of the first word in each full title, in order: 1. A mother and baby are told to ‘sleep in heavenly peace’. 2. An angel appears to shepherds in a field; the chorus repeats the French word for Christmas. 3. Cattle are lowing beside a baby who has no crib. 4. Other reindeer laugh at one with a bright nose, until fog gives him a job at the front of the sleigh.",
+        "clue": "Your team card points to one letter grid. Let the mask in your envelope reveal four letters, then set the cryptex.",
         "code": "XMS-05",
         "name": "The Carol Code",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "digit": 6,
         "hints": [
-          "At a table, solve the riddle on your team card to pick a grid with the matching symbol. Online, match each scene to a song and think of its full title.",
-          "Keep the top triangles aligned. Read the cut windows from top to bottom. Online, remember that the first word of a title might be an article such as ‘the’.",
+          "Solve the riddle on your team card to pick a grid with the matching symbol.",
+          "Keep the top triangles aligned. Read the cut windows from top to bottom.",
           "The correct word is STAR. If a physical grid gives a different word, check that its symbol matches your team-card riddle."
         ],
         "notes": [
-          "Optional two-to-four-team Cricut table prop: christmas-carol-team-cards.svg, four symbol grids and four matching masks. See christmas-carol-mask.md for cutting instructions and the cross-grid answer key."
+          "Two-to-four-team Cricut table prop: christmas-carol-team-cards.svg, four symbol grids and four matching masks. See christmas-carol-mask.md for cutting instructions and the cross-grid answer key."
         ],
         "estMin": 5,
         "findMe": "Open the mini-game from this clue",
@@ -209,12 +209,12 @@
           "radiusM": 30,
           "unlockMin": 0.5
         },
-        "location": "At your table or online",
+        "location": "At your table",
         "challenge": {
           "kind": "cryptex",
           "word": "STAR",
           "title": "The Carol Cryptex",
-          "prompt": "Set the rings to the four letters revealed by your mask, or the first letters of the four song titles."
+          "prompt": "Set the rings to the four letters revealed by your mask."
         },
         "backupSpot": "The host can provide XMS-05",
         "instruction": "The team-card riddle picks the correct grid. A wrong grid reveals a different Christmas word; align your team mask with the grid and enter the word you see."
@@ -257,33 +257,33 @@
           "x": 87,
           "y": 45
         },
-        "clue": "One last parcel needs wrapping. Complete the on-screen fold first. At a table, remember the symbol your team-card riddle led you to at Checkpoint 5. This parcel can hide most of its letters, just as your mask did; fold it and see what its four windows leave behind. Playing online? In 1917 two brothers sold a decorated substitute after running out of gift dressing. What had that paper originally been made to line?",
+        "clue": "One last parcel needs wrapping. The symbol you found at Checkpoint 5 belongs here too. Complete the on-screen fold, then see what your paper parcel’s windows reveal.",
         "code": "XMS-07",
         "name": "Wrap the Last Present",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
-          "At a table, your team-card riddle points to a symbol on the insert. Look for the short tick on the parcel. Online, look for the Hall brothers’ gift-wrap story.",
-          "Align that symbol with the tick. Put the insert letters down, fold the sides, bottom, then top, and turn the parcel over. Read the four windows from top to bottom. Online, the substitute paper was used inside correspondence.",
-          "The accepted answer is ENVELOPE. Source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/ ."
+          "Your team-card riddle points to a symbol on the insert. Look for the short tick on the parcel.",
+          "Align that symbol with the tick. Put the insert letters down, fold the sides, bottom, then top, and turn the parcel over. Read the four windows from top to bottom.",
+          "The accepted answer is ENVELOPE."
         ],
         "notes": [
           "Answer source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
-          "Optional two-to-four-team Cricut parcel net and team inserts: christmas-present-fold.md. Each team’s chosen symbol reveals ENVELOPE on its own insert; other symbols reveal real decoy words."
+          "Two-to-four-team Cricut parcel net and team inserts: christmas-present-fold.md. Each team’s chosen symbol reveals ENVELOPE on its own insert; other symbols reveal real decoy words."
         ],
         "answer": {
           "match": "list",
-          "value": "envelopes|envelope|the inside of envelopes|envelope interiors",
-          "prompt": "What was the decorated paper originally made to line?"
+          "value": "envelope",
+          "prompt": "What word does the folded parcel reveal?"
         },
         "estMin": 6,
-        "findMe": "https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
+        "findMe": "Use your team’s paper parcel and insert",
         "hotCold": {
           "enabled": false,
           "radiusM": 30,
           "unlockMin": 0.5
         },
-        "location": "At your table or online",
+        "location": "At your table",
         "challenge": {
           "kind": "wrapping",
           "flaps": 4,
@@ -292,7 +292,7 @@
           "pattern": "candy"
         },
         "backupSpot": "The host can provide XMS-07",
-        "instruction": "At a table, enter the word revealed by the four windows of the folded parcel. Online, answer from the 1917 gift-wrap story."
+        "instruction": "Enter the word revealed by the windows of the folded parcel."
       },
       {
         "id": "gift-box",
