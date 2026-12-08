@@ -1001,6 +1001,25 @@ describe('Printed join codes', () => {
   });
 });
 
+describe('Publishing updates the setup list', () => {
+  it('adds checkpoints added after the game was made', async () => {
+    const cookie = await login('owner@example.com');
+    const made = await call('POST', '/organiser/games', { cookie, body: { title: 'Setup grows', slug: 'setup-grows' } });
+    expect(made.status).toBe(201);
+    const g = (await call('GET', '/organiser/games/setup-grows', { cookie })).json;
+    const id = (await db.query<{ id: string }>("select id from games where slug = 'setup-grows'")).rows[0].id;
+    const st = async () => (await db.query<{ setup: { stopId: string }[]; rehearsal: unknown[] }>('select setup, rehearsal from game_state where game_id = $1', [id])).rows[0];
+    expect((await st()).setup).toHaveLength(2);
+    const hunt = structuredClone(g.draft);
+    hunt.stops.splice(1, 0, { ...structuredClone(hunt.stops[0]), id: 'extra-1', code: 'EXTRA1', name: 'Extra one' }, { ...structuredClone(hunt.stops[0]), id: 'extra-2', code: 'EXTRA2', name: 'Extra two' });
+    expect((await call('PUT', '/organiser/games/setup-grows/draft', { cookie, body: { hunt, baseSavedAt: g.savedAt } })).status).toBe(200);
+    expect((await call('POST', '/organiser/games/setup-grows/publish', { cookie })).status).toBe(201);
+    const after = await st();
+    expect(after.setup.map((i) => i.stopId)).toEqual(hunt.stops.map((s: { id: string }) => s.id));
+    expect(after.rehearsal.length).toBeGreaterThan(4);
+  });
+});
+
 describe('Builder teams', () => {
   it('serves each live team its Builder team’s content, lets the Games Master move players before the wave, and checks the right answer', async () => {
     const d = sampleHuntDB();
