@@ -227,6 +227,10 @@ alter table auth_settings add column require_number boolean not null default fal
 alter table auth_settings add column require_symbol boolean not null default false;
 `,
   },
+  {
+    id: '012_team_clue_set',
+    sql: `alter table teams add column clue_set_id text;`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

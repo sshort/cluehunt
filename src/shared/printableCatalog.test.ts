@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { blankHunt } from './games';
-import { CHRISTMAS_PRINTABLES, printableAssetUrl, printablesForHunt } from './printableCatalog';
+import { parseHuntFile } from './io';
+import { CHRISTMAS_PRINTABLES, printableAssetUrl, printableDownloadName, printablesForHunt } from './printableCatalog';
 import type { Hunt } from './types';
 
 describe('printable descriptions and old Christmas copies', () => {
@@ -12,6 +13,29 @@ describe('printable descriptions and old Christmas copies', () => {
       expect(file.group).toMatch(/^Checkpoint [57]/);
       expect(readFileSync(`public${file.path}`, 'utf8')).toContain('<svg');
     }
+  });
+
+  it('groups four Christmas packs with three team files and three shared files', () => {
+    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const files = printablesForHunt(hunt);
+    expect(files.filter((f) => !f.teamPack)).toHaveLength(3);
+    expect(files.every((f) => f.label.includes(f.checkpointId === 'carols' ? 'The Carol Code' : 'Wrap the Last Present'))).toBe(true);
+    expect(printableDownloadName(files.find((f) => f.path.endsWith('mask-holly.svg'))!)).toContain('checkpoint-5-the-carol-code');
+    for (const team of ['Team A', 'Team B', 'Team C', 'Team D']) {
+      expect(files.filter((f) => f.teamPack === team).map((f) => f.path)).toHaveLength(3);
+    }
+  });
+
+  it('uses Builder clue set names for custom file packs and preserves explicit shared files', () => {
+    const hunt = blankHunt('Example');
+    hunt.clueSets = [{ id: 'holly', name: 'Holly team', code: 'SET-HOLLY123456', overrides: {} }];
+    hunt.printables = [
+      { label: 'Holly card', path: '/printables/custom/holly.svg', teamPack: 'holly' },
+      { label: 'Shared card', path: CHRISTMAS_PRINTABLES[0].path, teamPack: '' },
+    ];
+    expect(printablesForHunt(hunt).map((f) => f.teamPack)).toEqual(['Holly team', undefined]);
+    const parsed = parseHuntFile(JSON.stringify({ hunt }), hunt);
+    expect(parsed.ok && parsed.hunt.printables?.map((f) => f.teamPack)).toEqual(['holly', '']);
   });
 
   it('shows the bundled files for an older copy with no download metadata', () => {

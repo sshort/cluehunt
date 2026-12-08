@@ -9,6 +9,7 @@ import { normalizeCode, PLAYER_EVENT_KINDS } from '../src/shared/engine';
 import type { Proof } from '../src/shared/challenges';
 import { featuresOf } from '../src/shared/features';
 import { huntForTeam } from '../src/shared/routes';
+import { huntForClueSet } from '../src/shared/clueSets';
 import type { EventKind, Hunt, HuntEvent, Player, SessionKind, Team } from '../src/shared/types';
 import type { Queryable } from './db';
 import { ApiError } from './games';
@@ -50,10 +51,10 @@ function toEvent(r: EventRow): HuntEvent {
 
 /** The teams and players of one session: a tester sees the test session, everyone else the live one. */
 async function people(q: Queryable, gameId: string, ownTeam: string, session: SessionKind): Promise<{ teams: Team[]; players: Player[] }> {
-  const teams = (await q.query<{ id: string; name: string; code: string; wave: number; bot: boolean }>(
-    `select id, name, code, wave, bot from teams where game_id = $1 and session = $2 order by id`,
+  const teams = (await q.query<{ id: string; name: string; code: string; wave: number; bot: boolean; clue_set_id: string | null }>(
+    `select id, name, code, wave, bot, clue_set_id from teams where game_id = $1 and session = $2 order by id`,
     [gameId, session],
-  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.id === ownTeam ? t.code : '', wave: t.wave, session, ...(t.bot ? { bot: true } : {}) }));
+  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.id === ownTeam ? t.code : '', wave: t.wave, session, ...(t.bot ? { bot: true } : {}), ...(t.clue_set_id ? { clueSetId: t.clue_set_id } : {}) }));
   const players = (await q.query<{ id: string; name: string; team_id: string }>(
     `select p.id, p.name, p.team_id from players p join teams t on t.game_id = p.game_id and t.id = p.team_id
      where p.game_id = $1 and t.session = $2 order by p.created_at, p.id`,
@@ -92,10 +93,13 @@ export async function playSnapshot(q: Queryable, slug: string, token: string | u
   const g = await playGame(q, slug);
   // Before joining: the title, date and phases only (no stops, starter key or site plan).
   if (!token) return { slug: g.slug, version: g.version, publishedAt: g.publishedAt,
-    hunt: { ...g.hunt, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
+    hunt: { ...g.hunt, clueSets: undefined, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
   const sync = await playSync(q, slug, 0, token);
   // Answers, digits and the combination are sealed (src/shared/seal.ts); the server keeps the real ones.
-  return { ...sync, slug: g.slug, version: g.version, publishedAt: g.publishedAt, hunt: sealHunt(g.hunt, g.id, E.combination(g.hunt)), serverTime: Date.now() };
+  const player = await playerFor(q, g.id, token);
+  const team: Team = { id: player.team_id, name: '', code: '', wave: 1, session: player.session, ...(player.clue_set_id ? { clueSetId: player.clue_set_id } : {}) };
+  const selectedHunt = huntForClueSet(g.hunt, team);
+  return { ...sync, slug: g.slug, version: g.version, publishedAt: g.publishedAt, hunt: sealHunt(selectedHunt, g.id, E.combination(selectedHunt)), serverTime: Date.now() };
 }
 
 /**
@@ -104,13 +108,13 @@ export async function playSnapshot(q: Queryable, slug: string, token: string | u
  */
 async function joinableTeam(q: Queryable, gameId: string, code: string): Promise<Team | undefined> {
   if (!code) return undefined;
-  const row = (await q.query<{ id: string; name: string; code: string; wave: number; session: SessionKind }>(
-    `select id, name, code, wave, session from teams where game_id = $1 and not bot
+  const row = (await q.query<{ id: string; name: string; code: string; wave: number; session: SessionKind; clue_set_id: string | null }>(
+    `select id, name, code, wave, session, clue_set_id from teams where game_id = $1 and not bot
      and upper(regexp_replace(code, '[^A-Za-z0-9]', '', 'g')) = $2
      and (session = 'live' or length(upper(regexp_replace(code, '[^A-Za-z0-9]', '', 'g'))) >= $3)`,
     [gameId, code, MIN_TEST_CODE],
   )).rows[0];
-  return row;
+  return row ? { id: row.id, name: row.name, code: row.code, wave: row.wave, session: row.session, ...(row.clue_set_id ? { clueSetId: row.clue_set_id } : {}) } : undefined;
 }
 
 /** Test team codes a phone may join with need this many letters or digits (as new live codes do). */
@@ -139,9 +143,20 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
   let team: Team | undefined;
   if (input.mode === 'team') {
     if (!f.teams) throw new ApiError(400, 'Everyone plays solo in this hunt.');
-    team = await joinableTeam(q, g.id, normalizeCode(String(input.teamCode ?? '')));
+    const code = normalizeCode(String(input.teamCode ?? ''));
+    team = await joinableTeam(q, g.id, code);
+    if (!team) {
+      const set = g.hunt.clueSets?.find((s) => normalizeCode(s.code) === code);
+      if (set) {
+        const started = (await q.query<{ n: number | null }>("select max((data->>'n')::int) as n from events where game_id = $1 and session = 'live' and kind = 'wave'", [g.id])).rows[0]?.n ?? 0;
+        const id = `t_${randomUUID()}`;
+        await q.query(`insert into teams (game_id, id, name, code, wave, session, clue_set_id) values ($1, $2, $3, $4, $5, 'live', $6) on conflict do nothing`, [g.id, id, set.name, set.code, started + 1, set.id]);
+        team = await joinableTeam(q, g.id, code);
+      }
+    }
     if (!team) throw new ApiError(400, 'We don’t recognise that team code. It’s on your table card.');
   } else {
+    if (g.hunt.clueSets?.length) throw new ApiError(400, 'Use the team code on your clue-set card to join this hunt.');
     // The same name already playing solo is most likely this person again, from a
     // phone or browser that forgot them (Safari vs the home-screen app, a private
     // tab). Ask first; they carry on with their SOLO code, or say they're someone else.
@@ -245,8 +260,8 @@ export const CLOCK_DRIFT_MS = 2 * 60_000;
 /** The player a token belongs to, in this game. */
 async function playerFor(q: Queryable, gameId: string, token: string | undefined) {
   const p = token
-    ? (await q.query<{ id: string; team_id: string; session: SessionKind }>(
-        `select p.id, p.team_id, t.session from players p join teams t on t.game_id = p.game_id and t.id = p.team_id
+    ? (await q.query<{ id: string; team_id: string; session: SessionKind; clue_set_id: string | null }>(
+        `select p.id, p.team_id, t.session, t.clue_set_id from players p join teams t on t.game_id = p.game_id and t.id = p.team_id
          where p.game_id = $1 and p.token_hash = $2`,
         [gameId, hashToken(token)],
       )).rows[0]
@@ -285,8 +300,8 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
     if (e.data !== undefined && (typeof e.data !== 'object' || e.data === null || Array.isArray(e.data) || JSON.stringify(e.data).length > MAX_DATA_BYTES)) throw bad('bad data.');
     return e as HuntEvent;
   });
-  const team = (await q.query<{ id: string; name: string; code: string; wave: number; session: Team['session'] }>(
-    'select id, name, code, wave, session from teams where game_id = $1 and id = $2', [g.id, p.team_id],
+  const team = (await q.query<{ id: string; name: string; code: string; wave: number; session: Team['session']; clue_set_id: string | null }>(
+    'select id, name, code, wave, session, clue_set_id from teams where game_id = $1 and id = $2', [g.id, p.team_id],
   )).rows[0];
   const prior = (await q.query<EventRow>(
     "select id, t, kind, session, team_id, player_id, stop_id, data, seq from events where game_id = $1 and session = $3 and (team_id = $2 or team_id is null) order by seq", [g.id, p.team_id, p.session],
@@ -297,7 +312,7 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
   for (const e of clean) {
     if (have.has(e.id)) continue;
     const session = E.sessionState(prior, p.session);
-    const hunt = huntForTeam(g.hunt, team, prior); // the team's own order on a rotated route
+    const hunt = huntForTeam(huntForClueSet(g.hunt, { ...team, ...(team.clue_set_id ? { clueSetId: team.clue_set_id } : {}) }), team, prior); // the team's own order on a rotated route
     const st = E.deriveTeam(hunt, team, prior, session);
     const stop = st.stop;
     const now = Date.now();

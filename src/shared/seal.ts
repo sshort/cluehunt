@@ -155,6 +155,6 @@ export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
     return out;
   });
   // Players never see the site plan; don't make phones download it.
-  const { sitePlan: _plan, printables: _printables, ...rest } = hunt;
+  const { sitePlan: _plan, printables: _printables, clueSets: _clueSets, ...rest } = hunt;
   return { ...rest, stops, seal: { salt, combo: hashOf(salt, 'combo', combination) } };
 }

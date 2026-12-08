@@ -154,6 +154,14 @@ export interface Stop {
   notes: string[]; // playtest notes
 }
 
+/** A Builder-defined player group. Blank fields in an override inherit the checkpoint default. */
+export interface ClueSet {
+  id: string;
+  name: string;
+  code: string; // join code; everyone using it plays together
+  overrides: Record<string, { clue?: string; answer?: { prompt: string; value: string; match: MatchRule } }>;
+}
+
 export interface Scoring {
   solvePts: number;
   hintCosts: [number, number, number];
@@ -200,6 +208,8 @@ export interface PrintableFile {
   path: string;
   description?: string;
   group?: string;
+  teamPack?: string; // files with the same name form one team's downloadable pack
+  checkpointId?: string; // adds the checkpoint name to the Downloadables label
 }
 
 export interface Hunt {
@@ -221,6 +231,7 @@ export interface Hunt {
   quickMessages?: QuickMessage[];
   /** Optional downloadable cut/print assets shown in Printables. Paths are served by this app. */
   printables?: PrintableFile[];
+  clueSets?: ClueSet[]; // up to six Builder-defined sets; absent means all players use the defaults
   features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   sitePlan?: string; // venue site plan picture: an /api/media/… address, a web address or a data URL
   /** Optional: teams start at different points on the checkpoint loop (routes.ts). Missing: everyone follows the list in order. */
@@ -271,6 +282,7 @@ export interface Team {
   session: SessionKind;
   bot?: boolean; // seeded sample team
   icon?: string; // its piece on the Games Master's map (an emoji); missing: one is picked for it
+  clueSetId?: string; // Builder clue set assigned before the wave starts
 }
 
 export interface Player {

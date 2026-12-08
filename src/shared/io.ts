@@ -9,7 +9,7 @@ import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
 import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
 import { SIGHT_DEFAULTS, validEmbedding } from './sight';
-import type { Challenge, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType } from './types';
+import type { Challenge, ClueSet, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
 export const FORMAT_VERSION = 2;
@@ -377,6 +377,37 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
   }
   if (h.features?.cryptex !== false && stops[stops.length - 1].type !== 'Lockbox') warn('The last checkpoint isn’t a Lockbox, so the finale works as an ordinary checkpoint');
 
+  const rawSets = Array.isArray(h.clueSets) ? h.clueSets : [];
+  if (rawSets.length > 6) return { ok: false, error: 'A hunt can have at most six clue sets.' };
+  const setIds = new Set<string>();
+  const setCodes = new Set<string>();
+  const clueSets: ClueSet[] = [];
+  for (const [i, raw] of rawSets.entries()) {
+    const set = obj(raw);
+    const id = str(set.id).trim();
+    const name = str(set.name).trim();
+    const code = str(set.code).trim().toUpperCase();
+    const normalized = code.replace(/[^A-Z0-9]/g, '');
+    if (!id || normalized.length < 12 || setIds.has(id) || setCodes.has(normalized)) {
+      return { ok: false, error: `Clue set ${i + 1} needs a unique id and join code of at least 12 letters or digits.` };
+    }
+    setIds.add(id);
+    setCodes.add(normalized);
+    const overrides: ClueSet['overrides'] = {};
+    for (const [stopId, value] of Object.entries(obj(set.overrides))) {
+      const stop = stops.find((s) => s.id === stopId);
+      if (!stop) continue;
+      const override = obj(value);
+      const answer = obj(override.answer);
+      const clue = str(override.clue);
+      if (clue || override.answer) overrides[stopId] = {
+        ...(clue ? { clue } : {}),
+        ...(override.answer ? { answer: { value: str(answer.value), prompt: str(answer.prompt, stop.answer?.prompt ?? 'What did you find?'), match: ['exact', 'list', 'number'].includes(answer.match) ? answer.match : 'exact' } } : {}),
+      };
+    }
+    clueSets.push({ id, name, code, overrides });
+  }
+
   const sc = obj(h.scoring);
   const costs = Array.isArray(sc.hintCosts) ? sc.hintCosts : [];
   const hunt: Hunt = {
@@ -400,6 +431,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       pingCooldownSec: num(sc.pingCooldownSec, base.scoring.pingCooldownSec),
     },
     ...(phases.length ? { phases } : {}),
+    ...(clueSets.length ? { clueSets } : {}),
     ...(cleanPicture(h.sitePlan, true) ? { sitePlan: cleanPicture(h.sitePlan, true) } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
     ...(Array.isArray(h.printables) ? { printables: h.printables.map(obj).flatMap((file: Record<string, unknown>) => {
@@ -407,10 +439,12 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       const path = str(file.path).trim();
       const description = str(file.description).trim().slice(0, 240);
       const group = str(file.group).trim().slice(0, 80);
+      const teamPack = str(file.teamPack).trim().slice(0, 60);
+      const checkpointId = str(file.checkpointId).trim();
       return label && /^\/printables\/[a-z0-9/_-]+\.(svg|pdf)$/i.test(path)
-        ? [{ label, path, ...(description ? { description } : {}), ...(group ? { group } : {}) }] : [];
+        ? [{ label, path, ...(description ? { description } : {}), ...(group ? { group } : {}), ...(file.teamPack !== undefined ? { teamPack } : {}), ...(file.checkpointId !== undefined ? { checkpointId: ids.has(checkpointId) ? checkpointId : '' } : {}) }] : [];
     }).slice(0, 30) } : {}),
-    ...(h.features && typeof h.features === 'object' ? { features: cleanFeatures(h.features) } : {}),
+    ...(h.features && typeof h.features === 'object' ? { features: { ...cleanFeatures(h.features), ...(clueSets.length ? { teams: true } : {}) } } : {}),
     ...(obj(h.routes).rotate === true ? { routes: { rotate: true, ...(obj(h.routes).fixedFirst === true ? { fixedFirst: true } : {}), ...(obj(h.routes).alternate === true ? { alternate: true } : {}) } } : {}),
     stops,
   };
