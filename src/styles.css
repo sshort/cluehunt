@@ -70,6 +70,12 @@ textarea.fld { height: auto; padding: 12px; line-height: 1.5; resize: vertical; 
 .ghost:hover:not(:disabled) { background: var(--paper); color: var(--ink); }
 .ghost.dark { background: transparent; border-color: #56645B; color: var(--bg); }
 .ghost.dark:hover:not(:disabled) { background: rgba(255,255,255,.08); color: #fff; }
+.printable-file { border: 1px solid var(--field); border-radius: 12px; background: #fff; padding: 10px; }
+.printable-list { max-height: 460px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.printable-file.selected { border-color: var(--green); background: var(--tint); }
+.printable-thumb { width: 76px; height: 92px; flex: 0 0 76px; border: 1px solid var(--field); border-radius: 12px; padding: 4px; background: #fff; display: grid; place-items: center; }
+.printable-thumb img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
+@media (hover: hover) { .printable-thumb:hover { border-color: var(--green); } }
 .primary-sm { height: 38px; padding: 0 16px; border-radius: 9px; border: 0; background: var(--green); color: #fff; font-weight: 600; display: inline-flex; align-items: center; text-decoration: none; }
 .primary-sm:hover { background: var(--green-hover); color: #fff; }
 .brass-btn { height: 38px; padding: 0 14px; border-radius: 9px; border: 0; background: var(--brass); color: #2A1E06; font-weight: 600; }

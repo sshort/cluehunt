@@ -7,8 +7,10 @@ import { useSearchParams } from 'react-router-dom';
 import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
+import { printablesForHunt } from '../shared/printableCatalog';
 import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
 import { liveHunt, useDB, useOpenGame } from '../shared/store';
+import { PrintableDownloads } from './PrintableDownloads';
 
 const PACKS: { kind: PackKind; label: string; who: string }[] = [
   { kind: 'player', label: 'Player pack', who: 'For players: no answers' },
@@ -37,6 +39,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   useEffect(() => localStorage.setItem(`cluehunt.print.${game.slug}`, JSON.stringify(o)), [JSON.stringify(o), game.slug]);
 
   const hunt = source === 'draft' ? effectiveHunt(db.draft) : liveHunt(db);
+  const printables = printablesForHunt(hunt);
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
   // Players join the published hunt, so join links carry its key, not the draft's. With
@@ -82,6 +85,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
             </label>
           ))}
         </section>
+        {!!printables.length && <PrintableDownloads key={game.slug} files={printables} slug={game.slug} />}
         <section className="card col" style={{ gap: 8 }} aria-label="Sheets">
           <h2 style={{ fontSize: 16, fontWeight: 600 }}>Sheets</h2>
           {SHEETS[pack].map((s) => (
@@ -97,17 +101,6 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
             </label>
           )}
         </section>
-        {!!hunt.printables?.length && (
-          <section className="card col" style={{ gap: 8 }} aria-label="Downloadable files">
-            <h2 style={{ fontSize: 16, fontWeight: 600 }}>Downloadable files</h2>
-            <span className="small muted">Save these files to print or upload to your cutting machine.</span>
-            {hunt.printables.map((file) => (
-              <a key={file.path} className="ghost" href={file.path} download={file.path.split('/').at(-1)} style={{ textAlign: 'left' }}>
-                {file.label}
-              </a>
-            ))}
-          </section>
-        )}
         <section className="card col" style={{ gap: 8 }} aria-label="Paper">
           <h2 style={{ fontSize: 16, fontWeight: 600 }}>Paper</h2>
           <div className="row" style={{ gap: 14, fontSize: 14 }}>
