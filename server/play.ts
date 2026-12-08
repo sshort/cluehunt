@@ -93,7 +93,7 @@ export async function playSnapshot(q: Queryable, slug: string, token: string | u
   const g = await playGame(q, slug);
   // Before joining: the title, date and phases only (no stops, starter key or site plan).
   if (!token) return { slug: g.slug, version: g.version, publishedAt: g.publishedAt,
-    hunt: { ...g.hunt, clueSets: undefined, joinCodes: undefined, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
+    hunt: { ...g.hunt, clueSets: undefined, joinCodes: undefined, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt), ...(g.hunt.clueSets?.length ? { assignsTeams: true } : {}) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
   const sync = await playSync(q, slug, 0, token);
   // Answers, digits and the combination are sealed (src/shared/seal.ts); the server keeps the real ones.
   const player = await playerFor(q, g.id, token);
@@ -158,7 +158,6 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
     }
     if (!team) throw new ApiError(400, 'We don’t recognise that team code. It’s on your table card.');
   } else {
-    if (g.hunt.clueSets?.length) throw new ApiError(400, 'This hunt is played in teams: join with the team code on your team card.');
     // The same name already playing solo is most likely this person again, from a
     // phone or browser that forgot them (Safari vs the home-screen app, a private
     // tab). Ask first; they carry on with their SOLO code, or say they're someone else.
@@ -187,9 +186,12 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
     const wave = (await q.query<{ n: number | null }>(
       `select max((data->>'n')::int) as n from events where game_id = $1 and session = 'live' and kind = 'wave'`,
       [g.id],
-    )).rows[0]?.n ?? 1;
+    )).rows[0]?.n ?? 0;
+    // With Builder teams, someone joining without a code waits in the next wave to start until the
+    // Games Master moves them into a team (or gives them a Builder team to play alone).
+    const soloWave = g.hunt.clueSets?.length ? wave + 1 : Math.max(1, wave);
     for (let i = 0; !team && i < 5; i++) {
-      const t: Team = { id: `t_${randomUUID()}`, name, code: `SOLO-${randomBytes(3).toString('hex').toUpperCase()}`, wave: Math.max(1, wave), session: 'live' };
+      const t: Team = { id: `t_${randomUUID()}`, name, code: `SOLO-${randomBytes(3).toString('hex').toUpperCase()}`, wave: soloWave, session: 'live' };
       const ok = (await q.query(
         `insert into teams (game_id, id, name, code, wave, session) values ($1, $2, $3, $4, $5, 'live')
          on conflict do nothing returning id`,
@@ -255,8 +257,8 @@ export async function removePlayer(q: Queryable, gameId: string, playerId: strin
 }
 
 /**
- * The Games Master moves a player to another team (Games Master → Teams) before either
- * team's wave starts. Their join (and anything else they sent) moves too, renumbered so
+ * The Games Master moves a player to another team (Games Master → Teams) before their own
+ * team's wave starts (a solo player waiting to be put in a team, say). Their join (and anything else they sent) moves too, renumbered so
  * every device syncs it again. Their phone picks up the new team and its content on its next sync.
  * A solo team left with nobody goes, as when a player is removed.
  */
@@ -276,7 +278,8 @@ export async function movePlayer(q: Queryable, gameId: string, playerId: string,
   const started = (await q.query<{ n: number }>(
     `select distinct (data->>'n')::int as n from events where game_id = $1 and session = $2 and kind = 'wave'`, [gameId, p.session],
   )).rows.map((r) => r.n);
-  if (started.includes(p.wave) || started.includes(to.wave)) throw new ApiError(409, 'Players can only move before their team’s wave starts.');
+  // A player who has started playing keeps their team's progress; one still waiting can go into any team, even one already playing (as joining late with its code would).
+  if (started.includes(p.wave)) throw new ApiError(409, 'Players can only move before their own team’s wave starts.');
   await q.query('update players set team_id = $3 where game_id = $1 and id = $2', [gameId, playerId, teamId]);
   await q.query(
     `update events set team_id = $3, seq = nextval(pg_get_serial_sequence('events', 'seq')) where game_id = $1 and player_id = $2`,

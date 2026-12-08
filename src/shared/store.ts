@@ -885,12 +885,12 @@ function joinLocal(opts: { name: string; mode: JoinMode; teamCode?: string }): J
       return { ok: true };
     }
   }
-  if (opts.mode === 'solo' && liveHunt().clueSets?.length) return { ok: false, error: 'This hunt is played in teams: join with the team code on your team card.' };
   const player: Player = { id: uid('p'), name, teamId: '' };
   update((d) => {
     if (team && !d.teams.some((t) => t.id === team!.id)) d.teams.push(team);
     if (!team) {
-      team = { id: uid('t'), name, code: `SOLO-${Math.random().toString(36).slice(2, 6).toUpperCase()}`, wave: latestWave, session: 'live' };
+      // With Builder teams, wait in the next wave until the Games Master puts them in a team.
+      team = { id: uid('t'), name, code: `SOLO-${Math.random().toString(36).slice(2, 6).toUpperCase()}`, wave: liveHunt().clueSets?.length ? (live.wavesStarted.size ? latestWave + 1 : 1) : latestWave, session: 'live' };
       d.teams.push(team);
     }
     player.teamId = team.id;
@@ -1152,7 +1152,7 @@ export const gm = {
     const to = db.teams.find((t) => t.id === teamId);
     if (!p || !from || !to) return 'That player or team has gone.';
     const started = E.sessionState(db.events, to.session).wavesStarted;
-    if (started.has(from.wave) || started.has(to.wave)) return 'Players can only move before their team’s wave starts.';
+    if (started.has(from.wave)) return 'Players can only move before their own team’s wave starts.';
     if (meta.cloud) {
       try {
         await api.movePlayer(meta.slug, playerId, teamId);
