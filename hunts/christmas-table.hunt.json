@@ -246,15 +246,15 @@
       },
       {
         "id": "carols",
-        "name": "The Missing Carol Words",
+        "name": "The Carol Code",
         "location": "At your table or online",
         "zone": "Christmas trail",
         "type": "Mini-game",
-        "clue": "At a table: take the cut-out mask in your team envelope. The riddle on your team card identifies one of the symbol-marked letter grids. Align the mask with that grid, then read its four windows from top to bottom and set the cryptex. Playing online? Use the first letters of the missing words in these carol titles instead: 1. _____ Night, Holy Night; 2. _____ First Noel; 3. _____ in a Manger; 4. _____ the Red-Nosed Reindeer.",
+        "clue": "At a table: take the cut-out mask in your team envelope. The riddle on your team card identifies one of the symbol-marked letter grids. Align the mask with that grid, then read its four windows from top to bottom and set the cryptex. Playing online? Identify four Christmas songs from these scenes. Take the first letter of the first word in each title, in order: 1. A mother and child rest while the world sleeps in heavenly peace. 2. Shepherds hear an angel's news in the fields, and wise men later follow a light in the sky. 3. A baby lies where animals eat; the singer asks him to stay close until morning. 4. On a foggy Christmas Eve, an unusual nose leads the sleigh.",
         "code": "XMS-05",
         "hints": [
-          "At a table, solve the riddle on your team card to pick a grid with the matching seal. Online, complete the four carol titles.",
-          "Keep the top triangles aligned. Read the cut windows from top to bottom. Online, use the initials of Silent, The, Away and Rudolph.",
+          "At a table, solve the riddle on your team card to pick a grid with the matching seal. Online, match each scene to a song and think of its full title.",
+          "Keep the top triangles aligned. Read the cut windows from top to bottom. Online, remember that the first word of a title might be an article such as ‘the’.",
           "The correct word is STAR. If a physical grid gives a different word, check that its seal matches your team-card riddle."
         ],
         "findMe": "Open the mini-game from this clue",
@@ -275,7 +275,7 @@
         "challenge": {
           "kind": "cryptex",
           "title": "The Carol Cryptex",
-          "prompt": "Set the rings to the first letters of the four missing words.",
+          "prompt": "Set the rings to the four letters revealed by your mask, or the first letters of the four song titles.",
           "word": "STAR"
         },
         "digit": 6,
