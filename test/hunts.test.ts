@@ -60,6 +60,16 @@ describe('Christmas table and online hunt', () => {
     expect(hunt.stops.flatMap((s: { digit?: number }) => s.digit ?? [])).toEqual([4, 2, 8, 6]);
     expect(hunt.features).toMatchObject({ sight: true, qr: false, nfc: false, staff: false, cache: false, phases: false });
   });
+
+  it('keeps answer words out of player-facing clues', () => {
+    for (const stop of hunt.stops as { clue: string; answer?: { value: string } }[]) {
+      if (!stop.answer) continue;
+      const clue = stop.clue.toLowerCase();
+      for (const answer of stop.answer.value.split('|')) {
+        expect(clue, answer).not.toContain(answer.trim().toLowerCase());
+      }
+    }
+  });
 });
 
 describe.each(files)('hunts/%s', (file) => {

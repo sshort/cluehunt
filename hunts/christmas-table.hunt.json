@@ -209,19 +209,19 @@
         "location": "At your table or online",
         "zone": "Christmas trail",
         "type": "Mini-game",
-        "clue": "The tree lights are knotted. Untangle them in the app, then make a festive word from these letters: L E T S N I T.",
+        "clue": "The tree lights are knotted. Untangle them in the app, then investigate the 1882 Christmas tree lit by Edward H. Johnson. How many electric bulbs did he wire around it?",
         "code": "XMS-04",
         "answer": {
-          "value": "tinsel",
-          "match": "list",
-          "prompt": "What festive word do the letters spell?"
+          "value": "80",
+          "match": "number",
+          "prompt": "How many bulbs did Johnson put on his 1882 Christmas tree?"
         },
         "hints": [
-          "Drag each bulb to move it.",
-          "The wires must stop crossing before the lights glow.",
-          "The letters spell TINSEL."
+          "The tree was one of the first to use electric lights instead of candles.",
+          "The Library of Congress has a short history of electric Christmas lights.",
+          "He wired 80 bulbs. Source: https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/ ."
         ],
-        "findMe": "Open the mini-game from this clue",
+        "findMe": "https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/",
         "backupSpot": "The host can provide XMS-04",
         "estMin": 5,
         "hotCold": {
@@ -233,7 +233,9 @@
           "x": 53,
           "y": 45
         },
-        "notes": [],
+        "notes": [
+          "Answer source: https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/"
+        ],
         "challenge": {
           "kind": "lights",
           "title": "Untangle the Fairy Lights",
@@ -317,19 +319,19 @@
         "location": "At your table or online",
         "zone": "Christmas trail",
         "type": "Mini-game",
-        "clue": "One last parcel needs wrapping. Fold it neatly in the app, then unscramble its gift tag: G N I K C O T S.",
+        "clue": "One last parcel needs wrapping. Fold it neatly in the app. In 1917, two brothers ran out of their usual gift dressing during the Christmas rush and sold a decorated substitute instead. What had that paper originally been made to line?",
         "code": "XMS-07",
         "answer": {
-          "value": "stocking",
+          "value": "envelopes|envelope|the inside of envelopes|envelope interiors",
           "match": "list",
-          "prompt": "What does the gift tag spell?"
+          "prompt": "What was the decorated paper originally made to line?"
         },
         "hints": [
-          "Tap the flaps in the order shown by the finished parcel.",
-          "The last flap lies on top.",
-          "The gift tag spells STOCKING."
+          "The brothers later made greeting cards and gift wrap under a familiar brand.",
+          "Read the company’s account of its 1917 gift-wrap experiment.",
+          "They sold French envelope linings. Source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/ ."
         ],
-        "findMe": "Open the mini-game from this clue",
+        "findMe": "https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
         "backupSpot": "The host can provide XMS-07",
         "estMin": 4,
         "hotCold": {
@@ -341,7 +343,9 @@
           "x": 87,
           "y": 45
         },
-        "notes": [],
+        "notes": [
+          "Answer source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/"
+        ],
         "challenge": {
           "kind": "wrapping",
           "title": "Wrap Santa’s Present",
