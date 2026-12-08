@@ -766,11 +766,11 @@ the hunt itself stays data, with no venue-specific code.
 import and play. The print studio is generic supporting app work; the game content,
 locations, clues and answers live only in the hunt file.
 
-Worked example: `hunts/christmas-table.hunt.json` is a complete 7-stop Christmas dinner
-hunt (place card, centrepiece, cracker, napkin, pudding, candles, gift box) using only
-features the app has today. Import it in Builder → Settings → Import. It has no phases,
-GPS or photos; four digits (4 · 2 · 8 · 6) open the gift box. It is a test case for the
-print pack, not a special build.
+Worked example: `hunts/christmas-table.hunt.json` is an 8-stop Christmas table and
+online hunt. It combines two Sight images, four Christmas mini-games, a carol question
+and a gift-box finale. Import it in Builder → Settings → Import. It needs no venue
+setup, GPS, phases, NFC or photos; four digits (4 · 2 · 8 · 6) open the finale. A host
+may add a real cracker or prize box, but the online route is complete without props.
 
 ### What the pack contains
 

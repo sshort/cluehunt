@@ -43,6 +43,25 @@ describe.each(['desk-general-knowledge', 'desk-computer-geeks'])('%s desk hunt',
   });
 });
 
+describe('Christmas table and online hunt', () => {
+  const raw = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8'));
+  const hunt = raw.hunt;
+
+  it('has eight prop-free checkpoints with two Sights and four Christmas puzzles', () => {
+    expect(hunt.stops).toHaveLength(8);
+    expect(hunt.stops.map((s: { type: string }) => s.type)).toEqual([
+      'Sight', 'Mini-game', 'Sight', 'Mini-game', 'Mini-game', 'Clue', 'Mini-game', 'Lockbox',
+    ]);
+    expect(hunt.stops.filter((s: { type: string }) => s.type === 'Sight')
+      .every((s: { sight: { refs: unknown[] }; hints: string[]; code: string }) => s.sight.refs.length > 0 && s.hints[2].includes(s.code))).toBe(true);
+    expect(hunt.stops.flatMap((s: { challenge?: { kind: string } }) => s.challenge?.kind ?? [])).toEqual([
+      'cracker', 'lights', 'cryptex', 'wrapping',
+    ]);
+    expect(hunt.stops.flatMap((s: { digit?: number }) => s.digit ?? [])).toEqual([4, 2, 8, 6]);
+    expect(hunt.features).toMatchObject({ sight: true, qr: false, nfc: false, staff: false, cache: false, phases: false });
+  });
+});
+
 describe.each(files)('hunts/%s', (file) => {
   const text = readFileSync(`hunts/${file}`, 'utf8');
   const r = parseHuntFile(text, blankHunt('x'));
