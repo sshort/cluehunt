@@ -188,7 +188,7 @@
           "x": 66,
           "y": 45
         },
-        "clue": "Your team card points to one letter grid. Let the mask in your envelope reveal four letters, then set the cryptex.",
+        "clue": "The riddle on your team card gives you a symbol. Use the matching letter grid with the mask card in your envelope to reveal four letters, then set the cryptex.",
         "code": "XMS-05",
         "name": "The Carol Code",
         "type": "Mini-game",
@@ -257,7 +257,7 @@
           "x": 87,
           "y": 45
         },
-        "clue": "One last parcel needs wrapping. The symbol you found at Checkpoint 5 belongs here too. Complete the on-screen fold, then see what your paper parcel’s windows reveal.",
+        "clue": "One last parcel needs wrapping. Use your team symbol to line up the letter card with the parcel’s window mask. Complete the on-screen fold, then fold the paper parcel to reveal a word.",
         "code": "XMS-07",
         "name": "Wrap the Last Present",
         "type": "Mini-game",
