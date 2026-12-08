@@ -69,7 +69,6 @@ export function App() {
           <Route index element={<Builder />} />
           <Route path="playtest" element={<Playtest />} />
           <Route path="setup" element={<ToGm sub="setup" />} />
-          <Route path="teams" element={<ToGm sub="teams" />} />
           <Route path="walk" element={<RouteWalk />} />
           <Route path=":section" element={<Builder />} />
         </Route>

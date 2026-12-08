@@ -1,6 +1,27 @@
-import type { ClueSet, Hunt, Team } from './types';
+import { normalizeCode } from './engine';
+import type { ClueSet, Hunt, JoinCode, Team } from './types';
 
 export const MAX_CLUE_SETS = 6;
+export const MAX_JOIN_CODES = 60;
+/** Printed join codes must be hard to guess, as the Games Master's team codes are. */
+export const MIN_JOIN_CODE = 12;
+
+/** A new random join code: up to four letters of the card's name and eight random characters. */
+export function newJoinCode(label: string): string {
+  const prefix = label.replace(/^team\s+/i, '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase().padEnd(4, 'X');
+  return `${prefix}-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('')}`;
+}
+
+/** The printed join code a typed code matches, if any. */
+export function printedJoinCode(hunt: Hunt, typed: string): JoinCode | undefined {
+  const code = normalizeCode(typed);
+  return code ? hunt.joinCodes?.find((c) => normalizeCode(c.code) === code) : undefined;
+}
+
+/** Stand-in teams for printing join cards from the Builder: never stored, never live. */
+export function joinCodeCards(hunt: Hunt): Team[] {
+  return (hunt.joinCodes ?? []).map((c, i): Team => ({ id: `print-${i}`, name: c.label, code: c.code, wave: 1, session: 'live' }));
+}
 
 export function clueSetForTeam(hunt: Hunt, team: Team): ClueSet | undefined {
   return hunt.clueSets?.find((set) => set.id === team.clueSetId);
@@ -34,6 +55,17 @@ export function unassignedTeams(hunt: Hunt, teams: Team[]): Team[] {
 
 /** Drafts may be incomplete while editing; publishing requires complete sets. */
 export function clueSetPublishProblem(hunt: Hunt): string | null {
+  const codes = hunt.joinCodes ?? [];
+  if (codes.length > MAX_JOIN_CODES) return `Use at most ${MAX_JOIN_CODES} printed join codes.`;
+  if (codes.length && hunt.features?.teams === false) return 'Turn on Teams before publishing printed join codes.';
+  const seen = new Set<string>();
+  for (const c of codes) {
+    const code = normalizeCode(c.code);
+    if (!c.label.trim()) return `Give join code ${c.code} a name for its card.`;
+    if (code.length < MIN_JOIN_CODE) return `${c.label}: its join code needs at least ${MIN_JOIN_CODE} letters or digits.`;
+    if (seen.has(code)) return `Join code ${c.code} is used twice.`;
+    seen.add(code);
+  }
   const sets = hunt.clueSets ?? [];
   if (!sets.length) return null;
   if (sets.length > MAX_CLUE_SETS) return `Use at most ${MAX_CLUE_SETS} Builder teams.`;

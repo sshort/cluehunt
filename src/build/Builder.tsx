@@ -1,7 +1,7 @@
 import { InstallButton } from '../components/InstallButton';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
+import { Link, Navigate, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, tagUrl } from '../components/Qr';
 import { starterPath } from '../shared/joinScan';
 import { joinPath } from '../shared/slug';
@@ -26,7 +26,7 @@ import { loopIndices, routeLengths } from '../shared/routes';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { CheckpointList, SpotSummary } from './CheckpointList';
 import { printablesForHunt } from '../shared/printableCatalog';
-import { MAX_CLUE_SETS } from '../shared/clueSets';
+import { MAX_CLUE_SETS, MAX_JOIN_CODES, newJoinCode } from '../shared/clueSets';
 import { SIGHT_DEFAULTS } from '../shared/sight';
 import { useWide } from '../components/useWide';
 import type { ChallengeKind, ClueSetOverride, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
@@ -150,8 +150,9 @@ function ClueSetsSection() {
   const f = featuresOf(hunt);
   const sets = hunt.clueSets ?? [];
   const printableFiles = printablesForHunt(hunt);
-  const [selectedId, select] = useState('');
-  const [stopId, selectStop] = useState('');
+  const [params] = useSearchParams(); // from a checkpoint's Per-team versions links
+  const [selectedId, select] = useState(params.get('team') ?? '');
+  const [stopId, selectStop] = useState(params.get('stop') ?? '');
   const selected = sets.find((x) => x.id === selectedId) ?? sets[0];
   const stop = hunt.stops.find((x) => x.id === stopId) ?? hunt.stops[0];
   const override = selected?.overrides[stop.id];
@@ -193,10 +194,10 @@ function ClueSetsSection() {
     });
     select('');
   };
-  const customised = (o: ClueSetOverride | undefined) => [o?.clue && 'clue', o?.answer && 'answer', o?.challenge && 'mini-game', o?.photo && 'photo', o?.sight && 'sight'].filter(Boolean).join(', ');
+  const customised = overrideSummary;
   return <div style={{ padding: '24px 28px', maxWidth: 1100, margin: '0 auto' }} className="col">
     <h1 className="display">Teams</h1>
-    <p className="muted">Add a team when groups should play different content: Red Team and Blue Team can have different clues, answers, jigsaw pictures or photos to find. Anything you leave blank uses the checkpoint’s default. Up to {MAX_CLUE_SETS} teams. Players and join codes aren’t set here: before each wave, the Games Master links every live team to one of these, and several live teams can play the same one.</p>
+    <p className="muted">Add a team when groups should play different content: Red Team and Blue Team can have different clues, answers, jigsaw pictures or photos to find. Anything you leave blank uses the checkpoint’s default. Up to {MAX_CLUE_SETS} teams. These teams have no players: before each wave, the Games Master links every live team to one of these, and several live teams can play the same one.</p>
     <div className="row wrap" style={{ gap: 8 }}>
       {sets.map((s) => <button key={s.id} className={s.id === selected?.id ? 'primary-sm' : 'ghost'} onClick={() => select(s.id)}>{s.name || 'Unnamed team'}</button>)}
       <button className="ghost" onClick={add} disabled={sets.length >= MAX_CLUE_SETS}>+ Add team</button>
@@ -239,6 +240,7 @@ function ClueSetsSection() {
       </>}
       <div className="note"><b>Player preview:</b> {override?.clue || stop.clue || 'No clue yet.'}</div>
     </section>}
+    <JoinCodesSection />
     {sets.length > 0 && printableFiles.length > 0 && <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
       <h2 style={{ fontSize: 17 }}>Downloadable team packs</h2>
       <p className="small muted">Give each downloadable file to a team, or leave it shared. Each team pack ZIP also includes the shared files.</p>
@@ -267,6 +269,40 @@ function ClueSetsSection() {
       })}
     </section>}
   </div>;
+}
+
+/**
+ * Join codes to print before the day. Only codes and card names: not teams. The first player
+ * to join with one makes a live team in the running game, which the Games Master then manages.
+ */
+function JoinCodesSection() {
+  const { hunt, set } = useDraft();
+  const O = useOrgLinks();
+  const codes = hunt.joinCodes ?? [];
+  const add = (n: number) => set((h) => {
+    h.joinCodes ??= [];
+    for (let i = 0; i < n && h.joinCodes.length < MAX_JOIN_CODES; i++) {
+      const label = `Table ${h.joinCodes.length + 1}`;
+      h.joinCodes.push({ label, code: newJoinCode(label) });
+    }
+    h.features = { ...h.features, teams: true };
+  });
+  const edit = (i: number, fn: (c: { label: string; code: string }) => void) => set((h) => { if (h.joinCodes?.[i]) fn(h.joinCodes[i]); });
+  return <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
+    <h2 style={{ fontSize: 17 }}>Printed join codes</h2>
+    <p className="small muted">Codes to print on team cards before the day, one per table or group. They aren’t teams: a live team is made in the Games Master console when the first player joins with a code, and the Games Master chooses which team above it plays and moves players between teams. Codes work once the hunt is published, and can be used again in each new run. You can also print them from Print → Player pack.</p>
+    {codes.map((c, i) => <div key={i} className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+      <input className="fld sm" style={{ flex: '1 1 180px' }} aria-label="Name on the card" value={c.label} onChange={(e) => edit(i, (x) => { x.label = e.target.value; })} />
+      <code style={{ letterSpacing: '.06em', flex: '0 0 auto' }}>{c.code}</code>
+      <button className="mini" onClick={() => confirm(`Give ${c.label} a new code? Cards already printed with ${c.code} stop working once you publish.`) && edit(i, (x) => { x.code = newJoinCode(x.label); })}>New code</button>
+      <button className="mini" style={{ color: 'var(--error)' }} onClick={() => confirm(`Remove ${c.code}? Cards printed with it stop working for new players once you publish.`) && set((h) => { h.joinCodes = h.joinCodes?.filter((_, j) => j !== i); if (!h.joinCodes?.length) delete h.joinCodes; })}>Remove</button>
+    </div>)}
+    <div className="row wrap" style={{ gap: 8 }}>
+      <button className="ghost" onClick={() => add(1)} disabled={codes.length >= MAX_JOIN_CODES}>+ Add a code</button>
+      <button className="ghost" onClick={() => add(4)} disabled={codes.length >= MAX_JOIN_CODES}>+ Add 4 codes</button>
+      {codes.length > 0 && <Link className="ghost" to={`${O.build('print')}?pack=player`}>Print join cards</Link>}
+    </div>
+  </section>;
 }
 
 /* ---------------- Stops ---------------- */
@@ -345,6 +381,7 @@ function StopsSection() {
           </div>
         </div>
         <div style={{ padding: '10px 24px 0' }}><SpotSummary stop={stop} onPlace={() => setTab('place')} /></div>
+        <TeamVersions stop={stop} hunt={hunt} />
         <div role="tablist" aria-label="Checkpoint settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
           {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(photoOn ? [['photo', stop.photo?.target ? 'Photo' : 'Photo ⚠'] as const] : []), ...(sightOn ? [['sight', stop.sight?.refs.length ? 'Sight' : 'Sight ⚠'] as const] : []), ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
@@ -374,6 +411,24 @@ function StopsSection() {
 }
 
 type Edit = (fn: (s: Stop) => void) => void;
+
+/** On a checkpoint: what each Builder team sees differently here, with a link to edit it on the Teams page. */
+function TeamVersions({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
+  const O = useOrgLinks();
+  const sets = hunt.clueSets ?? [];
+  if (!sets.length) return null;
+  return <div className="row wrap small" style={{ padding: '10px 24px 0', gap: 8, alignItems: 'center' }}>
+    <span className="muted">Per-team versions:</span>
+    {sets.map((s) => {
+      const what = overrideSummary(s.overrides[stop.id]);
+      return <Link key={s.id} className="tag" to={`${O.build('teams')}?team=${encodeURIComponent(s.id)}&stop=${encodeURIComponent(stop.id)}`}>{s.name || 'Unnamed team'}: {what ? `own ${what}` : 'default'}</Link>;
+    })}
+  </div>;
+}
+
+function overrideSummary(o: ClueSetOverride | undefined): string {
+  return [o?.clue && 'clue', o?.answer && 'answer', o?.challenge && 'mini-game', o?.photo && 'photo', o?.sight && 'sight'].filter(Boolean).join(', ');
+}
 
 function Field({ label, children, flex }: { label: string; children: ReactNode; flex?: string }) {
   return <label className="lbl" style={flex ? { flex } : undefined}>{label}{children}</label>;

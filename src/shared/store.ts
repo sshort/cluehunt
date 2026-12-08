@@ -13,7 +13,7 @@ import { blankDB, copyDB, dbFromPackage, type NewGameFrom } from './games';
 import type { HuntPackage } from './io';
 import { parseGameLink, slugError, slugify, uniqueSlug } from './slug';
 import { assignRoutes, huntForTeam } from './routes';
-import { clueSetPublishProblem, huntForClueSet, unassignedTeams } from './clueSets';
+import { clueSetPublishProblem, huntForClueSet, printedJoinCode, unassignedTeams } from './clueSets';
 import type { DB, Features, GameMeta, Hunt, HuntEvent, Player, SessionKind, StopGps, Team } from './types';
 
 // Several games per device. An index lists them (each with its URL slug) and
@@ -875,6 +875,8 @@ function joinLocal(opts: { name: string; mode: JoinMode; teamCode?: string }): J
   if (opts.mode === 'team' || opts.mode === 'rejoin') {
     const code = E.normalizeCode(opts.teamCode ?? '');
     team = code ? db.teams.find((t) => E.normalizeCode(t.code) === code && !t.bot) : undefined;
+    const printed = !team && opts.mode === 'team' ? printedJoinCode(liveHunt(), code) : undefined;
+    if (printed) team = { id: uid('t'), name: printed.label || 'Team', code: printed.code, wave: live.wavesStarted.size ? Math.max(...live.wavesStarted.keys()) + 1 : 1, session: 'live' };
     if (!team) return { ok: false, error: opts.mode === 'rejoin' ? 'We don’t recognise that code. It’s your team code, or the code shown on your clue screen if you play solo.' : 'We don’t recognise that team code. It’s on your table card.' };
     const own = opts.mode === 'rejoin' && isSoloCode(team.code) ? db.players.find((p) => p.teamId === team!.id) : undefined;
     if (own) {

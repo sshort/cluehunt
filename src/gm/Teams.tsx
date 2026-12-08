@@ -26,6 +26,8 @@ export function Teams() {
     update((d) => d.teams.push({ id: uid('t'), name: name.trim(), code: `${prefix}-${random}`, wave, session: 'live' }));
     setName('');
   };
+  // Printed join codes nobody has used yet in this run: their teams appear when the first player joins.
+  const unused = (liveHunt(db).joinCodes ?? []).filter((c) => !db.teams.some((t) => t.session === 'live' && E.normalizeCode(t.code) === E.normalizeCode(c.code)));
   const builderTeam = (id?: string) => clueSets.find((s) => s.id === id)?.name;
   const move = async (p: Player, teamId: string) => {
     setMoving(p.id);
@@ -41,6 +43,7 @@ export function Teams() {
         <div className="spread" style={{ padding: '16px 16px 8px' }}><h2 style={{ fontSize: 16, fontWeight: 600 }}>Teams</h2><span className="small muted">Codes go on the team cards</span></div>
         {clueSets.length > 0 && <p className="small muted" style={{ padding: '0 16px 8px' }}>This hunt has Builder teams with their own clues and pictures. Choose which one each team plays, and move players between teams, before its wave starts.</p>}
         {error && <div className="err" role="alert" style={{ margin: '0 16px 8px' }}>{error}</div>}
+        {unused.length > 0 && <p className="small muted" style={{ padding: '0 16px 8px' }}>Printed codes not used yet (each becomes a team when its first player joins): {unused.map((c) => `${c.label} · ${c.code}`).join(', ')}</p>}
         <div className="scroll-x">
           <table>
             <thead><tr><th>Team</th><th>Code</th><th>Wave</th>{clueSets.length > 0 && <th>Plays</th>}<th>Players</th></tr></thead>

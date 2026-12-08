@@ -9,7 +9,7 @@ import { normalizeCode, PLAYER_EVENT_KINDS } from '../src/shared/engine';
 import type { Proof } from '../src/shared/challenges';
 import { featuresOf } from '../src/shared/features';
 import { huntForTeam } from '../src/shared/routes';
-import { huntForClueSet } from '../src/shared/clueSets';
+import { huntForClueSet, printedJoinCode } from '../src/shared/clueSets';
 import type { EventKind, Hunt, HuntEvent, Player, SessionKind, Team } from '../src/shared/types';
 import type { Queryable } from './db';
 import { ApiError } from './games';
@@ -93,7 +93,7 @@ export async function playSnapshot(q: Queryable, slug: string, token: string | u
   const g = await playGame(q, slug);
   // Before joining: the title, date and phases only (no stops, starter key or site plan).
   if (!token) return { slug: g.slug, version: g.version, publishedAt: g.publishedAt,
-    hunt: { ...g.hunt, clueSets: undefined, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
+    hunt: { ...g.hunt, clueSets: undefined, joinCodes: undefined, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
   const sync = await playSync(q, slug, 0, token);
   // Answers, digits and the combination are sealed (src/shared/seal.ts); the server keeps the real ones.
   const player = await playerFor(q, g.id, token);
@@ -143,7 +143,19 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
   let team: Team | undefined;
   if (input.mode === 'team') {
     if (!f.teams) throw new ApiError(400, 'Everyone plays solo in this hunt.');
-    team = await joinableTeam(q, g.id, normalizeCode(String(input.teamCode ?? '')));
+    const code = normalizeCode(String(input.teamCode ?? ''));
+    team = await joinableTeam(q, g.id, code);
+    // A join code printed from the Builder: its first player makes the live team, in the next
+    // wave to start. The Games Master chooses its Builder team, wave and players from there.
+    const printed = !team ? printedJoinCode(g.hunt, code) : undefined;
+    if (printed) {
+      const started = (await q.query<{ n: number | null }>("select max((data->>'n')::int) as n from events where game_id = $1 and session = 'live' and kind = 'wave'", [g.id])).rows[0]?.n ?? 0;
+      await q.query(
+        `insert into teams (game_id, id, name, code, wave, session) values ($1, $2, $3, $4, $5, 'live') on conflict do nothing`,
+        [g.id, `t_${randomUUID()}`, printed.label || 'Team', printed.code, started + 1],
+      );
+      team = await joinableTeam(q, g.id, code);
+    }
     if (!team) throw new ApiError(400, 'We don’t recognise that team code. It’s on your table card.');
   } else {
     if (g.hunt.clueSets?.length) throw new ApiError(400, 'This hunt is played in teams: join with the team code on your team card.');
