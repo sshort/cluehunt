@@ -1117,6 +1117,33 @@ export const gm = {
     return null;
   },
 
+  /** Remove a team and its players (server.removeTeam). Returns an error to show, or null. */
+  async removeTeam(teamId: string): Promise<string | null> {
+    const meta = openGame();
+    const team = db.teams.find((t) => t.id === teamId);
+    if (!team) return null;
+    const hasPlayers = db.players.some((p) => p.teamId === teamId);
+    if (hasPlayers && E.sessionState(db.events, team.session).wavesStarted.has(team.wave)) return 'This team is playing: its wave has started. Remove its players first if they’ve left.';
+    if (meta.cloud) {
+      try {
+        await api.removeTeam(meta.slug, teamId);
+      } catch (err) {
+        return err instanceof Error ? err.message : 'Couldn’t remove that team.';
+      }
+      // A change to it still waiting to send would make it again.
+      const st = cloudState(meta.id);
+      const gone = new Set(db.events.filter((e) => e.teamId === teamId).map((e) => e.id));
+      saveCloud(meta.id, { ...st, pending: { ...st.pending, teams: st.pending.teams?.filter((x) => x !== teamId), events: st.pending.events?.filter((x) => !gone.has(x)) } });
+    }
+    update((d) => {
+      d.teams = d.teams.filter((t) => t.id !== teamId);
+      d.players = d.players.filter((p) => p.teamId !== teamId);
+      d.events = d.events.filter((e) => e.teamId !== teamId);
+    });
+    if (meta.cloud) await syncCloud(meta.id);
+    return null;
+  },
+
   /** Move a player to another team before either team's wave starts (server.movePlayer). Returns an error to show, or null. */
   async movePlayer(playerId: string, teamId: string): Promise<string | null> {
     const meta = openGame();

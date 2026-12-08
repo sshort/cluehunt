@@ -189,6 +189,7 @@ export const api = {
   orgEvents: (slug: string, events: HuntEvent[]) => call<{ stored: number }>('POST', `${org(slug)}/events`, { events }),
   clearTest: (slug: string) => call<{ ok: true }>('POST', `${org(slug)}/clear-test`, {}),
   removePlayer: (slug: string, playerId: string) => call<{ ok: true; teamRemoved: boolean }>('POST', `${org(slug)}/players/${encodeURIComponent(playerId)}/remove`, {}),
+  removeTeam: (slug: string, teamId: string) => call<{ ok: true; players: number }>('DELETE', `${org(slug)}/teams/${encodeURIComponent(teamId)}`),
   movePlayer: (slug: string, playerId: string, teamId: string) => call<{ ok: true; teamRemoved: boolean }>('POST', `${org(slug)}/players/${encodeURIComponent(playerId)}/move`, { teamId }),
   resetLive: (slug: string, results?: RunResults, clearedAt = Date.now()) => call<{ ok: true; teams: number; run?: number }>('POST', `${org(slug)}/reset-live`, { ...(results ? { results } : {}), clearedAt }),
   pastRuns: (slug: string) => call<{ runs: PastRun[] }>('GET', `${org(slug)}/runs`),

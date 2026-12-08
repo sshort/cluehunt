@@ -31,6 +31,7 @@
 //   PUT  /api/organiser/games/:slug/state {setup?,kit?,rehearsal?,removed?,rehearsalNotes?,scheduled?}
 //   PUT  /api/organiser/games/:slug/stops/:stopId/gps {gps}
 //   PUT  /api/organiser/games/:slug/teams {teams}
+//   DELETE /api/organiser/games/:slug/teams/:teamId   a team and its players (not once its wave has started, while it has players)
 //   POST /api/organiser/games/:slug/events {events}
 //   POST /api/organiser/games/:slug/players/:playerId/remove   a duplicate player out (and their empty solo team)
 //   POST /api/organiser/games/:slug/players/:playerId/move     a player to another team, before either team's wave starts
@@ -513,6 +514,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.put('/organiser/games/:slug/stops/:stopId/gps', async (c) => {
     const b = await body(c);
     return c.json(await db.tx(async (q) => O.setStopGps(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.LOCATE), c.req.param('stopId'), b.gps ?? null)));
+  });
+
+  app.delete('/organiser/games/:slug/teams/:teamId', async (c) => {
+    return c.json(await db.tx(async (q) => O.removeTeam(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), c.req.param('teamId'))));
   });
 
   app.put('/organiser/games/:slug/teams', async (c) => {
