@@ -195,9 +195,9 @@
         "zone": "Christmas trail",
         "digit": 6,
         "hints": [
-          "At a table, solve the riddle on your team card to pick a grid with the matching seal. Online, match each scene to a song and think of its full title.",
+          "At a table, solve the riddle on your team card to pick a grid with the matching symbol. Online, match each scene to a song and think of its full title.",
           "Keep the top triangles aligned. Read the cut windows from top to bottom. Online, remember that the first word of a title might be an article such as ‘the’.",
-          "The correct word is STAR. If a physical grid gives a different word, check that its seal matches your team-card riddle."
+          "The correct word is STAR. If a physical grid gives a different word, check that its symbol matches your team-card riddle."
         ],
         "notes": [
           "Optional two-to-four-team Cricut table prop: christmas-carol-team-cards.svg, four symbol grids and four matching masks. See christmas-carol-mask.md for cutting instructions and the cross-grid answer key."
@@ -257,19 +257,19 @@
           "x": 87,
           "y": 45
         },
-        "clue": "One last parcel needs wrapping. Complete the on-screen fold first. At a table, use the seal from your team card at checkpoint 5. Align that mark with the short tick on your paper parcel, fold the sides, bottom, then top, and turn it over to read the windows. Playing online? In 1917 two brothers sold a decorated substitute after running out of gift dressing. What had that paper originally been made to line?",
+        "clue": "One last parcel needs wrapping. Complete the on-screen fold first. At a table, remember the symbol your team-card riddle led you to at Checkpoint 5. This parcel can hide most of its letters, just as your mask did; fold it and see what its four windows leave behind. Playing online? In 1917 two brothers sold a decorated substitute after running out of gift dressing. What had that paper originally been made to line?",
         "code": "XMS-07",
         "name": "Wrap the Last Present",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
-          "At a table, your team card riddle picks one of the four seals. Keep it aligned with the short score tick before folding. Online, look for the Hall brothers’ gift-wrap story.",
-          "The windows should show four pairs of letters. If the app rejects them, check that you used your team’s seal. Online, the substitute paper was used inside correspondence.",
+          "At a table, your team-card riddle points to a symbol on the insert. Look for the short tick on the parcel. Online, look for the Hall brothers’ gift-wrap story.",
+          "Align that symbol with the tick. Put the insert letters down, fold the sides, bottom, then top, and turn the parcel over. Read the four windows from top to bottom. Online, the substitute paper was used inside correspondence.",
           "The accepted answer is ENVELOPE. Source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/ ."
         ],
         "notes": [
           "Answer source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
-          "Optional two-to-four-team Cricut parcel net and team inserts: christmas-present-fold.md. Each team’s seal reveals ENVELOPE on its own insert; other seals reveal real decoy words."
+          "Optional two-to-four-team Cricut parcel net and team inserts: christmas-present-fold.md. Each team’s chosen symbol reveals ENVELOPE on its own insert; other symbols reveal real decoy words."
         ],
         "answer": {
           "match": "list",
