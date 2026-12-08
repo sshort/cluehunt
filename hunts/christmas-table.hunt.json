@@ -12,7 +12,7 @@
           "x": 14,
           "y": 45
         },
-        "clue": "Santa has a world of deliveries to make. Find NASA’s Apollo 17 photograph nicknamed “The Blue Marble”. Show the picture on a second screen to the Sight camera, then tell me the name of the large island near the middle of the photo.",
+        "clue": "Santa has a world of deliveries to make. Use another PC, tablet or phone to find NASA’s Apollo 17 photograph nicknamed “The Blue Marble”. Scan the picture that you find using the camera on this device, then tell me the name of the large island near the middle of the photo.",
         "code": "XMS-01",
         "name": "Santa’s Whole World",
         "type": "Sight",
@@ -21,7 +21,7 @@
         "hints": [
           "Search NASA for Apollo 17’s “Blue Marble” photograph.",
           "Display the photograph on another screen and look east of Africa.",
-          "Image: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If Sight fails, enter XMS-01 on Scan."
+          "Image: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If the camera cannot recognise the image, enter XMS-01 on Scan."
         ],
         "notes": [
           "NASA image: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/"
@@ -54,7 +54,7 @@
           "unlockMin": 0.5
         },
         "location": "At your table or online",
-        "backupSpot": "Enter XMS-01 on Scan if Sight cannot recognise the image"
+        "backupSpot": "Enter XMS-01 on Scan if the camera cannot recognise the image"
       },
       {
         "id": "cracker",
@@ -97,7 +97,7 @@
           "x": 40,
           "y": 45
         },
-        "clue": "Santa’s route crosses Japan. Find Hokusai’s woodblock print where a great wave curls above small boats. Show The Met’s image on a second screen to the Sight camera, then inspect the mountain beneath the wave.",
+        "clue": "Santa’s route crosses Japan. Use another PC, tablet or phone to find Hokusai’s woodblock print in The Met’s collection where a great wave curls above small boats. Scan the picture that you find using the camera on this device, then tell me the name of the mountain beneath the wave.",
         "code": "XMS-03",
         "name": "Christmas in Japan",
         "type": "Sight",
@@ -106,7 +106,7 @@
         "hints": [
           "Search The Met collection for Hokusai’s Great Wave.",
           "Look for a small white mountain under the wave.",
-          "Image: https://www.metmuseum.org/art/collection/search/45434 . If Sight fails, enter XMS-03 on Scan."
+          "Image: https://www.metmuseum.org/art/collection/search/45434 . If the camera cannot recognise the image, enter XMS-03 on Scan."
         ],
         "notes": [
           "Public-domain artwork, The Met: https://www.metmuseum.org/art/collection/search/45434"
@@ -139,7 +139,7 @@
           "unlockMin": 0.5
         },
         "location": "At your table or online",
-        "backupSpot": "Enter XMS-03 on Scan if Sight cannot recognise the image"
+        "backupSpot": "Enter XMS-03 on Scan if the camera cannot recognise the image"
       },
       {
         "id": "lights",

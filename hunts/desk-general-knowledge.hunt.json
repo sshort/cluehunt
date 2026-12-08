@@ -48,7 +48,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "A crew travelling to the Moon photographed their whole home world in 1972. Find the famous round image in NASA’s collection and display it on another screen. Tap the camera button below this clue on your game device, then point its camera at the image.",
+        "clue": "A crew travelling to the Moon photographed their whole home world in 1972. Use another PC, tablet or phone to find the famous round image in NASA’s collection. Scan the picture that you find using the camera on this device, then tell me the name of the large island east of Africa.",
         "code": "DESK-01",
         "answer": {
           "value": "madagascar",
@@ -129,7 +129,7 @@
         "location": "Online",
         "zone": "At your desk",
         "type": "Sight",
-        "clue": "Find the woodblock print in The Met’s collection where a claw of water looms over small boats. Display the artwork on another screen. Tap the camera button below this clue on your game device, then point its camera at the image.",
+        "clue": "Use another PC, tablet or phone to find the woodblock print in The Met’s collection where a claw of water looms over small boats. Scan the picture that you find using the camera on this device, then tell me the name of the mountain beneath the wave.",
         "code": "DESK-03",
         "answer": {
           "value": "mount fuji|fuji",
