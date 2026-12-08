@@ -7,6 +7,13 @@ import type { Player, Team } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { GmPage } from './GmShell';
 
+/** A live team's join code: four letters from its name, then eight random characters. */
+function teamCode(name: string): string {
+  const prefix = name.replace(/^team\s+/i, '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase().padEnd(4, 'X');
+  const random = Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
+  return `${prefix}-${random}`;
+}
+
 /** Teams and their join codes belong to the current run, not the hunt draft. */
 export function Teams() {
   const db = useDB();
@@ -21,9 +28,7 @@ export function Teams() {
   const live = db.teams.filter((t) => t.session === 'live' && !t.bot);
   const add = () => {
     if (!name.trim()) return;
-    const prefix = name.replace(/^team\s+/i, '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase().padEnd(4, 'X');
-    const random = Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
-    update((d) => d.teams.push({ id: uid('t'), name: name.trim(), code: `${prefix}-${random}`, wave, session: 'live' }));
+    update((d) => d.teams.push({ id: uid('t'), name: name.trim(), code: teamCode(name), wave, session: 'live' }));
     setName('');
   };
   // Printed join codes nobody has used yet in this run: their teams appear when the first player joins.
@@ -45,6 +50,21 @@ export function Teams() {
     setMoving('');
     if (err) setError(err);
   };
+  // A solo player put into a Builder team nobody plays yet: a live team named after it ("Red"),
+  // in the player's wave, so the leaderboard shows the team, and others can be moved in after.
+  const intoNewTeam = async (p: Player, from: Team, setId: string) => {
+    const set = clueSets.find((s) => s.id === setId);
+    if (!set) return;
+    const taken = new Set(db.teams.filter((t) => t.session === 'live').map((t) => t.name.trim().toLowerCase()));
+    let teamName = set.name;
+    for (let n = 2; taken.has(teamName.toLowerCase()); n++) teamName = `${set.name} ${n}`;
+    const team: Team = { id: uid('t'), name: teamName, code: teamCode(teamName), wave: from.wave, session: 'live', clueSetId: set.id };
+    setMoving(p.id);
+    setError('');
+    const err = (await gm.addTeam(team)) ?? (await gm.movePlayer(p.id, team.id));
+    setMoving('');
+    if (err) setError(err);
+  };
   return <GmPage title="Teams" actions={<Link className="ghost dark" to={`${O.gm('print')}?pack=player`}>Print team cards</Link>}>
     <div className="col" style={{ maxWidth: 960, gap: 16 }}>
       {!teamsOn && <div className="note">Teams are switched off in the published hunt. Everyone joins solo; publish a hunt with Teams enabled to use these codes.</div>}
@@ -57,7 +77,7 @@ export function Teams() {
           <table>
             <thead><tr><th>Team</th><th>Code</th><th>Wave</th>{clueSets.length > 0 && <th>Plays</th>}<th>Players</th><th></th></tr></thead>
             <tbody>{live.map((t) => <tr key={t.id}>
-              <td><b style={{ fontWeight: 600 }}>{t.name}</b>{isSoloCode(t.code) && clueSets.length > 0 && !started.has(t.wave) && <div className="small" style={{ color: 'var(--brass-text)' }}>Joined solo: move into a team</div>}</td>
+              <td><b style={{ fontWeight: 600 }}>{t.name}</b>{isSoloCode(t.code) && clueSets.length > 0 && !started.has(t.wave) && <div className="small" style={{ color: 'var(--brass-text)' }}>Joined solo: put them in a team so the leaderboard shows the team</div>}</td>
               <td style={{ letterSpacing: '.06em' }}>{t.code}</td>
               <td><select className="fld sm" style={{ width: 80, height: 34 }} value={t.wave} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.wave = +e.target.value; })}>
                 {[1, 2, 3, 4].map((w) => <option key={w} value={w}>{w}</option>)}
@@ -73,11 +93,14 @@ export function Teams() {
                 if (started.has(t.wave)) return <span className="muted">{players.map((p) => p.name).join(', ')}</span>;
                 // Any other real team, even one already playing: a player who hasn't started brings no progress.
                 const targets = live.filter((x) => x.id !== t.id && !isSoloCode(x.code));
+                // Joined solo: also offer each Builder team as a new live team named after it.
+                const fresh = isSoloCode(t.code) ? clueSets : [];
                 return <div className="col" style={{ gap: 4 }}>{players.map((p) => <div key={p.id} className="row" style={{ gap: 8 }}>
                   <span style={{ minWidth: 90 }}>{p.name}</span>
-                  {targets.length > 0 && <select className="fld sm" style={{ height: 30, width: 'auto' }} aria-label={`Move ${p.name} to another team`} value="" disabled={!!moving} onChange={(e) => e.target.value && void move(p, e.target.value)}>
-                    <option value="">{moving === p.id ? 'Moving…' : 'Move to…'}</option>
-                    {targets.map((x) => <option key={x.id} value={x.id}>{x.name}{builderTeam(x.clueSetId) ? ` (${builderTeam(x.clueSetId)})` : ''}</option>)}
+                  {targets.length + fresh.length > 0 && <select className="fld sm" style={{ height: 30, width: 'auto' }} aria-label={`Move ${p.name} to another team`} value="" disabled={!!moving} onChange={(e) => { const v = e.target.value; if (v.startsWith('new:')) void intoNewTeam(p, t, v.slice(4)); else if (v) void move(p, v); }}>
+                    <option value="">{moving === p.id ? 'Moving…' : isSoloCode(t.code) ? 'Put in a team…' : 'Move to…'}</option>
+                    {targets.length > 0 && <optgroup label="Teams">{targets.map((x) => <option key={x.id} value={x.id}>{x.name}{builderTeam(x.clueSetId) && builderTeam(x.clueSetId) !== x.name ? ` (plays ${builderTeam(x.clueSetId)})` : ''}</option>)}</optgroup>}
+                    {fresh.length > 0 && <optgroup label="New team for a Builder team">{fresh.map((s) => <option key={s.id} value={`new:${s.id}`}>New team: {s.name}</option>)}</optgroup>}
                   </select>}
                 </div>)}</div>;
               })()}</td>
