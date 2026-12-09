@@ -5,6 +5,7 @@
 // file, so it opens on any server). Never live data: no teams, players, events,
 // scheduled announcements, or setup and packing progress, going out or coming in.
 // Imports are checked and filled with defaults so a hand-edited file can't break play.
+import { PUZZLE_LIMITS, type MadePuzzle } from './puzzles';
 import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
 import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
@@ -444,6 +445,22 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     ...(phases.length ? { phases } : {}),
     ...(clueSets.length ? { clueSets } : {}),
     ...(joinCodes.length ? { joinCodes } : {}),
+    ...(Array.isArray(h.puzzles) ? (() => {
+      const setIds = new Set(clueSets.map((s) => s.id));
+      const clamp = (v: unknown, lo: number, hi: number, d: number) => Math.round(Math.min(hi, Math.max(lo, num(v, d))));
+      const puzzles = h.puzzles.map(obj).flatMap((p: Record<string, unknown>): MadePuzzle[] => {
+        if (p.kind !== 'gridMask') return [];
+        const teamAnswers = Object.fromEntries(Object.entries(obj(p.teamAnswers)).filter(([k, v]) => setIds.has(k) && typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).trim().slice(0, 60)]));
+        return [{
+          id: str(p.id).trim().slice(0, 64) || `pz_${Math.random().toString(36).slice(2, 10)}`, kind: 'gridMask',
+          name: str(p.name).trim().slice(0, 60) || 'Letter grid', stopId: ids.has(str(p.stopId)) ? str(p.stopId) : '',
+          rows: clamp(p.rows, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6), cols: clamp(p.cols, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6),
+          sizeMm: clamp(p.sizeMm, PUZZLE_LIMITS.minMm, PUZZLE_LIMITS.maxMm, 100), answer: str(p.answer).trim().slice(0, 60),
+          ...(Object.keys(teamAnswers).length ? { teamAnswers } : {}), seed: str(p.seed).trim().slice(0, 40) || Math.random().toString(36).slice(2, 10),
+        }];
+      }).slice(0, 30);
+      return puzzles.length ? { puzzles } : {};
+    })() : {}),
     ...(cleanPicture(h.sitePlan, true) ? { sitePlan: cleanPicture(h.sitePlan, true) } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
     ...(Array.isArray(h.printables) ? { printables: h.printables.map(obj).flatMap((file: Record<string, unknown>) => {

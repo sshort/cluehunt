@@ -11,6 +11,7 @@ import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
 import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
+import { PuzzlesSection } from './Puzzles';
 import { PeopleCard } from './People';
 import { PhotoTab } from './PhotoTab';
 import { SightTab } from './SightTab';
@@ -100,6 +101,7 @@ export function BuildHeader() {
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
         <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Checkpoints</NavLink>
         <NavLink to={O.build('teams')}>Teams</NavLink>
+        <NavLink to={O.build('puzzles')}>Puzzles</NavLink>
         {f.phases && <NavLink to={O.build('phases')}>Phases</NavLink>}
         <NavLink to={O.build('messages')}>Messages</NavLink>
         <NavLink to={O.build('map')}>Venue map</NavLink>
@@ -133,6 +135,7 @@ export function Builder({ section: forced }: { section?: string } = {}) {
         {section === 'files' && <FilesSettings />}
       </SettingsLayout>}
       {section === 'minigames' && <MiniGamesSection />}
+      {section === 'puzzles' && <PuzzlesSection />}
       {section === 'teams' && <ClueSetsSection />}
       {section === 'print' && <div style={{ padding: '24px 28px', maxWidth: 1400, margin: '0 auto' }}><PrintStudio source="draft" /></div>}
     </div>
@@ -707,6 +710,7 @@ function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; 
 
 /** Once there: the instruction, a mini-game, a question to answer, and the cryptex digit it gives. */
 function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
+  const O = useOrgLinks();
   const f = featuresOf(hunt);
   const finale = isFinale(hunt, stop);
   const digitNo = hunt.stops.slice(0, hunt.stops.findIndex((s) => s.id === stop.id) + 1).filter((s) => s.digit !== undefined).length;
@@ -714,6 +718,7 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
     <>
       <span className="small muted">What players do once they’re here{arrivalOf(stop) === 'none' ? ' (from the clue: there’s no arrival check)' : ''}, and what it gives them.</span>
       {nothingToDo(stop, f) && <div className="err">With no arrival check, players need something to do here: ask a question or add a mini-game.</div>}
+      {(hunt.puzzles ?? []).filter((p) => p.stopId === stop.id).map((p) => <div key={p.id} className="note small" role="note"><span><b>Physical puzzle:</b> {p.name} (letter grid &amp; mask). It sets this checkpoint’s answer{hunt.clueSets?.length ? ' and each team’s' : ''}: change it in <Link to={O.build('puzzles')}>Puzzles</Link>, not below.</span></div>)}
       <Field label="Instruction for players (optional)">
         <input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the card" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} />
         <span className="small muted">{instructionWhen(stop)}</span>
