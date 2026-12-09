@@ -6,7 +6,8 @@ import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, ta
 import { starterPath } from '../shared/joinScan';
 import { joinPath } from '../shared/slug';
 import { PictureField } from './PictureField';
-import { SiteMap } from '../components/SiteMap';
+import { PIN_SIZES, SiteMap, type PinSize } from '../components/SiteMap';
+
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
 import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
@@ -36,6 +37,9 @@ import { SIGHT_DEFAULTS } from '../shared/sight';
 import { useWide } from '../components/useWide';
 import type { ChallengeKind, ClueSet, ClueSetOverride, Features, Hunt, MatchRule, Phase, PrintableFile, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
+
+/** The Builder places pins, so it never hides them: `off` (Games Master only) shows the smallest. */
+const builderPins = (p?: PinSize): PinSize => (p === 'off' ? 'xsmall' : p ?? 'small');
 
 const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']] as const;
 
@@ -974,7 +978,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
       <div className="row wrap"><Field label={stop.type === 'Live staff' ? 'Manual code (the staff password)' : 'Manual code'} flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
       <div className="col" style={{ gap: 8 }}>
         <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>Click to move it</span></span>
-        <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} onMovePin={(_, x, y) => edit((s) => { s.map = { x, y }; })} draggable={[stop.id]} />
+        <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} pins={builderPins(hunt.mapPins)} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} onMovePin={(_, x, y) => edit((s) => { s.map = { x, y }; })} draggable={[stop.id]} />
       </div>
       <GpsFields stop={stop} />
       {featuresOf(hunt).hotCold && <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
@@ -1283,7 +1287,15 @@ function MapSection() {
             ))}
           </div>
         )}
-        <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })}
+        <div className="row wrap" role="radiogroup" aria-label="Checkpoint pin size" style={{ gap: '6px 16px', alignItems: 'center' }}>
+          <span className="small" style={{ fontWeight: 600 }}>Checkpoint pins:</span>
+          {PIN_SIZES.map(([v, label]) => (
+            <label key={v} className="row small" style={{ gap: 6 }} title={v === 'off' ? 'Hide them on the Games Master’s map (they stay, smallest, here so you can place them)' : undefined}>
+              <input type="radio" name="map-pins" checked={(hunt.mapPins ?? 'small') === v} onChange={() => set((h) => { if (v === 'small') delete h.mapPins; else h.mapPins = v; })} />{label}
+            </label>
+          ))}
+        </div>
+        <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} pins={builderPins(hunt.mapPins)} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })}
           onMovePin={(id, x, y) => { setSel(id); set((h) => { const s = h.stops.find((x) => x.id === id); if (s) s.map = { x, y }; }); }} onSelect={setSel} />
         <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
           <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold checkpoints still need one` : ''}</span>

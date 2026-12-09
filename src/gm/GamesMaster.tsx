@@ -350,7 +350,7 @@ export function GamesMaster() {
           <div className="gm-panel-grid">
             <section className="card" aria-label="Venue map">
               <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2></div>
-              <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={300} compactStops />
+              <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={300} compactStops pins={hunt.mapPins} />
               <GoogleMapsPanel hunt={hunt} compact />
               <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered checkpoint</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
             </section>

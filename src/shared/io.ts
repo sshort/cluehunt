@@ -487,6 +487,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     })() : {}),
     ...(cleanPicture(h.sitePlan, true) ? { sitePlan: cleanPicture(h.sitePlan, true) } : {}),
     ...(h.sitePlanFit === 'fill' || h.sitePlanFit === 'fit' ? { sitePlanFit: h.sitePlanFit } : {}),
+    ...(['xsmall', 'medium', 'large', 'off'].includes(h.mapPins as string) ? { mapPins: h.mapPins } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
     ...(Array.isArray(h.printables) ? { printables: h.printables.map(obj).flatMap((file: Record<string, unknown>) => {
       const label = str(file.label).trim().slice(0, 80);
