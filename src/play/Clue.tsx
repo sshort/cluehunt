@@ -1,3 +1,5 @@
+import { prepareSight, useSightReadiness } from '../components/sightReady';
+import type { Hunt } from '../shared/types';
 import { TeamBadge } from '../components/TeamBadge';
 import { teamMark } from '../shared/clueSets';
 import { useState } from 'react';
@@ -110,6 +112,7 @@ function ClueBody() {
           {E.fmtDuration(E.elapsedMs(st, now))} · {st.score} pts
         </div>
       </div>
+      {f.sight && !st.finished && <SightReady hunt={hunt} />}
 
       {f.cryptex && digitTotal > 0 && <DigitsRow have={slots.map(({ s }) => st.digits.find((d) => d.stop.id === s.id)?.digit)} total={digitTotal} />}
 
@@ -233,4 +236,17 @@ function ClueBody() {
       {me.team.code && <div style={{ textAlign: 'center' }}><RejoinCode code={me.team.code} /></div>}
     </div>
   );
+}
+
+/** Getting the camera ready for Sight checkpoints while there's signal (nothing shown once it's ready). */
+function SightReady({ hunt }: { hunt: Hunt }) {
+  const state = useSightReadiness(hunt);
+  if (state === 'preparing') return <div className="note small" role="status"><IconBulb size={16} style={{ flex: 'none', marginTop: 1 }} />Getting the camera ready for the picture checkpoints (about 8 MB, once), so they work without signal…</div>;
+  if (state === 'failed') return (
+    <div className="note small" role="alert" style={{ alignItems: 'center' }}>
+      <span style={{ flex: 1 }}>The camera for the picture checkpoints isn’t ready to work without signal yet. Try again while you have signal or Wi-Fi.</span>
+      <button className="mini" onClick={() => prepareSight(hunt, true)}>Try again</button>
+    </div>
+  );
+  return null;
 }
