@@ -271,6 +271,65 @@ function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): C
   };
 }
 
+/**
+ * A puzzle to make, checked and trimmed (from a hunt file, or the Workshop): null if it isn't one.
+ * `stopIds` and `setIds` are the hunt's checkpoints and Builder teams (empty for the Workshop, where
+ * a puzzle has no checkpoint or teams yet).
+ */
+export function cleanPuzzle(raw: unknown, stopIds: Set<string>, setIds: Set<string>): MadePuzzle | null {
+  const p = obj(raw);
+  const clamp = (v: unknown, lo: number, hi: number, d: number) => Math.round(Math.min(hi, Math.max(lo, num(v, d))));
+  const ids = stopIds;
+  const teamAnswers = Object.fromEntries(Object.entries(obj(p.teamAnswers)).filter(([k, v]) => setIds.has(k) && typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).trim().slice(0, 60)]));
+  const base = {
+    id: str(p.id).trim().slice(0, 64) || `pz_${Math.random().toString(36).slice(2, 10)}`,
+    name: str(p.name).trim().slice(0, 60), stopId: ids.has(str(p.stopId)) ? str(p.stopId) : '', answer: str(p.answer).trim().slice(0, 60),
+    ...(Object.keys(teamAnswers).length ? { teamAnswers } : {}), seed: str(p.seed).trim().slice(0, 40) || Math.random().toString(36).slice(2, 10),
+    ...(/^lib_[A-Za-z0-9_-]{1,60}$/.test(str(p.libraryId)) ? { libraryId: str(p.libraryId), ...(str(p.libraryAt).trim() ? { libraryAt: str(p.libraryAt).trim().slice(0, 40) } : {}) } : {}),
+  };
+  if (p.kind === 'gridMask') return {
+    ...base, kind: 'gridMask', name: base.name || 'Letter grid',
+    rows: clamp(p.rows, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6), cols: clamp(p.cols, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6),
+    sizeMm: clamp(p.sizeMm, PUZZLE_LIMITS.minMm, PUZZLE_LIMITS.maxMm, 100),
+    ...(p.hideOrientation === true ? { hideOrientation: true } : {}),
+    ...(p.shareGrids === true ? (() => {
+      const decoys = str(p.decoys).trim().slice(0, 300);
+      const riddles = Object.fromEntries(Object.entries(obj(p.riddles)).filter(([k, v]) => (setIds.has(k) || /^kit-[1-6]$/.test(k) || k === '') && typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).trim().slice(0, 120)]));
+      return { shareGrids: true, ...(p.kits !== undefined ? { kits: clamp(p.kits, 2, 6, 4) } : {}), ...(decoys ? { decoys } : {}), ...(Object.keys(riddles).length ? { riddles } : {}) };
+    })() : {}),
+  };
+  if (p.kind === 'jigsaw') {
+    const picture = cleanPicture(p.picture);
+    return {
+      ...base, kind: 'jigsaw', name: base.name || 'Jigsaw', ...(picture ? { picture } : {}),
+      rows: clamp(p.rows, JIGSAW_LIMITS.minPieces, JIGSAW_LIMITS.maxPieces, 4), cols: clamp(p.cols, JIGSAW_LIMITS.minPieces, JIGSAW_LIMITS.maxPieces, 5),
+      widthMm: clamp(p.widthMm, JIGSAW_LIMITS.minMm, JIGSAW_LIMITS.maxMm, 160), heightMm: clamp(p.heightMm, JIGSAW_LIMITS.minMm, JIGSAW_LIMITS.maxMm, 120),
+      answerOnPicture: p.answerOnPicture !== false, guideLines: p.guideLines === true,
+    };
+  }
+  if (p.kind === 'cipherWheel') {
+    const clue = str(p.clue).trim().slice(0, 60);
+    return { ...base, kind: 'cipherWheel', name: base.name || 'Cipher wheel', sizeMm: clamp(p.sizeMm, WHEEL_LIMITS.minMm, WHEEL_LIMITS.maxMm, 140), ...(clue ? { clue } : {}) };
+  }
+  if (p.kind === 'tangram') {
+    const picture = cleanPicture(p.picture);
+    return {
+      ...base, kind: 'tangram', name: base.name || 'QR tangram', face: p.face === 'picture' ? 'picture' : 'qr', ...(picture ? { picture } : {}),
+      sizeMm: clamp(p.sizeMm, TANGRAM_LIMITS.minMm, TANGRAM_LIMITS.maxMm, 120), answerOnPicture: p.answerOnPicture !== false, guideLines: p.guideLines === true,
+    };
+  }
+  if (p.kind === 'scytale') {
+    const object = str(p.object).trim().slice(0, 60) || 'a pencil';
+    const strip = p.stripMm === undefined ? undefined : Math.min(SCYTALE_LIMITS.maxStrip, Math.max(SCYTALE_LIMITS.minStrip, num(p.stripMm, 10)));
+    return {
+      ...base, kind: 'scytale', name: base.name || 'Scytale', object,
+      diameterMm: Math.round(Math.min(SCYTALE_LIMITS.maxDiameter, Math.max(SCYTALE_LIMITS.minDiameter, num(p.diameterMm, 8))) * 10) / 10,
+      ...(strip !== undefined ? { stripMm: strip } : {}),
+    };
+  }
+  return null;
+}
+
 export function parseHuntFile(text: string, base: Hunt): ImportResult {
   let data: unknown;
   try {
@@ -456,56 +515,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     ...(joinCodes.length ? { joinCodes } : {}),
     ...(Array.isArray(h.puzzles) ? (() => {
       const setIds = new Set(clueSets.map((s) => s.id));
-      const clamp = (v: unknown, lo: number, hi: number, d: number) => Math.round(Math.min(hi, Math.max(lo, num(v, d))));
-      const puzzles = h.puzzles.map(obj).flatMap((p: Record<string, unknown>): MadePuzzle[] => {
-        const teamAnswers = Object.fromEntries(Object.entries(obj(p.teamAnswers)).filter(([k, v]) => setIds.has(k) && typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).trim().slice(0, 60)]));
-        const base = {
-          id: str(p.id).trim().slice(0, 64) || `pz_${Math.random().toString(36).slice(2, 10)}`,
-          name: str(p.name).trim().slice(0, 60), stopId: ids.has(str(p.stopId)) ? str(p.stopId) : '', answer: str(p.answer).trim().slice(0, 60),
-          ...(Object.keys(teamAnswers).length ? { teamAnswers } : {}), seed: str(p.seed).trim().slice(0, 40) || Math.random().toString(36).slice(2, 10),
-        };
-        if (p.kind === 'gridMask') return [{
-          ...base, kind: 'gridMask', name: base.name || 'Letter grid',
-          rows: clamp(p.rows, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6), cols: clamp(p.cols, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6),
-          sizeMm: clamp(p.sizeMm, PUZZLE_LIMITS.minMm, PUZZLE_LIMITS.maxMm, 100),
-          ...(p.hideOrientation === true ? { hideOrientation: true } : {}),
-          ...(p.shareGrids === true ? (() => {
-            const decoys = str(p.decoys).trim().slice(0, 300);
-            const riddles = Object.fromEntries(Object.entries(obj(p.riddles)).filter(([k, v]) => (setIds.has(k) || /^kit-[1-6]$/.test(k) || k === '') && typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).trim().slice(0, 120)]));
-            return { shareGrids: true, ...(p.kits !== undefined ? { kits: clamp(p.kits, 2, 6, 4) } : {}), ...(decoys ? { decoys } : {}), ...(Object.keys(riddles).length ? { riddles } : {}) };
-          })() : {}),
-        }];
-        if (p.kind === 'jigsaw') {
-          const picture = cleanPicture(p.picture);
-          return [{
-            ...base, kind: 'jigsaw', name: base.name || 'Jigsaw', ...(picture ? { picture } : {}),
-            rows: clamp(p.rows, JIGSAW_LIMITS.minPieces, JIGSAW_LIMITS.maxPieces, 4), cols: clamp(p.cols, JIGSAW_LIMITS.minPieces, JIGSAW_LIMITS.maxPieces, 5),
-            widthMm: clamp(p.widthMm, JIGSAW_LIMITS.minMm, JIGSAW_LIMITS.maxMm, 160), heightMm: clamp(p.heightMm, JIGSAW_LIMITS.minMm, JIGSAW_LIMITS.maxMm, 120),
-            answerOnPicture: p.answerOnPicture !== false, guideLines: p.guideLines === true,
-          }];
-        }
-        if (p.kind === 'cipherWheel') {
-          const clue = str(p.clue).trim().slice(0, 60);
-          return [{ ...base, kind: 'cipherWheel', name: base.name || 'Cipher wheel', sizeMm: clamp(p.sizeMm, WHEEL_LIMITS.minMm, WHEEL_LIMITS.maxMm, 140), ...(clue ? { clue } : {}) }];
-        }
-        if (p.kind === 'tangram') {
-          const picture = cleanPicture(p.picture);
-          return [{
-            ...base, kind: 'tangram', name: base.name || 'QR tangram', face: p.face === 'picture' ? 'picture' : 'qr', ...(picture ? { picture } : {}),
-            sizeMm: clamp(p.sizeMm, TANGRAM_LIMITS.minMm, TANGRAM_LIMITS.maxMm, 120), answerOnPicture: p.answerOnPicture !== false, guideLines: p.guideLines === true,
-          }];
-        }
-        if (p.kind === 'scytale') {
-          const object = str(p.object).trim().slice(0, 60) || 'a pencil';
-          const strip = p.stripMm === undefined ? undefined : Math.min(SCYTALE_LIMITS.maxStrip, Math.max(SCYTALE_LIMITS.minStrip, num(p.stripMm, 10)));
-          return [{
-            ...base, kind: 'scytale', name: base.name || 'Scytale', object,
-            diameterMm: Math.round(Math.min(SCYTALE_LIMITS.maxDiameter, Math.max(SCYTALE_LIMITS.minDiameter, num(p.diameterMm, 8))) * 10) / 10,
-            ...(strip !== undefined ? { stripMm: strip } : {}),
-          }];
-        }
-        return [];
-      }).slice(0, 30);
+      const puzzles = h.puzzles.flatMap((p: unknown) => { const x = cleanPuzzle(p, ids, setIds); return x ? [x] : []; }).slice(0, 30);
       return puzzles.length ? { puzzles } : {};
     })() : {}),
     ...(cleanPicture(h.sitePlan, true) ? { sitePlan: cleanPicture(h.sitePlan, true) } : {}),

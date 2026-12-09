@@ -58,6 +58,8 @@ describe('Letter grid and mask puzzles', () => {
     expect(clueSetPublishProblem(h)).toMatch(/Elves/);
     h.puzzles![0].answer = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     expect(clueSetPublishProblem(h)).toMatch(/bigger grid/);
+    // Not at a checkpoint yet: kept for later, so it doesn't block publishing.
+    expect(clueSetPublishProblem({ ...h, puzzles: [{ ...h.puzzles![0], stopId: '' }] })).toBeNull();
     const parsed = parseHuntFile(JSON.stringify({ hunt: { ...hunt(), puzzles: [{ ...hunt().puzzles![0], rows: 99, teamAnswers: { deer: 'sleigh', ghost: 'x' } }, { kind: 'nope' }] } }), seedHunt());
     expect(parsed.ok && parsed.hunt.puzzles).toEqual([{ ...hunt().puzzles![0], rows: 12, teamAnswers: { deer: 'sleigh' } }]);
   });

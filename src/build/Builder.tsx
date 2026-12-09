@@ -13,7 +13,7 @@ import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
 import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
-import { PuzzlesSection } from './Puzzles';
+import { CheckpointPuzzles, PuzzlesSection } from './Puzzles';
 import { PeopleCard } from './People';
 import { PhotoTab } from './PhotoTab';
 import { SightTab } from './SightTab';
@@ -764,7 +764,6 @@ function FinaleLock({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }
 
 /** Once there: the instruction, a mini-game, a question to answer, and the cryptex digit it gives. */
 function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
-  const O = useOrgLinks();
   const f = featuresOf(hunt);
   const finale = isFinale(hunt, stop);
   const digitNo = hunt.stops.slice(0, hunt.stops.findIndex((s) => s.id === stop.id) + 1).filter((s) => s.digit !== undefined).length;
@@ -772,7 +771,7 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
     <>
       <span className="small muted">What players do once they’re here{arrivalOf(stop) === 'none' ? ' (from the clue: there’s no arrival check)' : ''}, and what it gives them.</span>
       {nothingToDo(stop, f) && <div className="err">With no arrival check, players need something to do here: ask a question or add a mini-game.</div>}
-      {(hunt.puzzles ?? []).filter((p) => p.stopId === stop.id).map((p) => <div key={p.id} className="note small" role="note"><span><b>Physical puzzle:</b> {p.name} (letter grid &amp; mask). It sets this checkpoint’s answer{hunt.clueSets?.length ? ' and each team’s' : ''}: change it in <Link to={O.build('puzzles')}>Puzzles</Link>, not below.</span></div>)}
+      {!finale && <CheckpointPuzzles stop={stop} />}
       <Field label="Instruction for players (optional)">
         <input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the card" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} />
         <span className="small muted">{instructionWhen(stop)}</span>

@@ -181,9 +181,14 @@ export function orientationProblem(p: GridMaskPuzzle, kits: GridKit[]): string |
     : null;
 }
 
-/** What's wrong with a puzzle, if anything, for the editor and publishing. */
+/** Whether a puzzle is played at one of the hunt's checkpoints (the rest are kept for later). */
+export const puzzlePlaced = (p: MadePuzzle, hunt: Hunt) => hunt.stops.some((s) => s.id === p.stopId);
+
+/**
+ * What's wrong with a puzzle, if anything, for the editor and publishing. Not being at a checkpoint
+ * isn't a problem: it waits in the hunt (or the Workshop) until it's placed.
+ */
 export function puzzleProblem(p: MadePuzzle, hunt: Hunt): string | null {
-  if (!hunt.stops.some((s) => s.id === p.stopId)) return `${p.name || 'A puzzle'}: pick the checkpoint it’s played at.`;
   const variants = puzzleVariants(p, hunt);
   for (const v of variants) if (!v.answer) return `${p.name || 'A puzzle'}: give ${v.key ? v.name : 'it'} an answer (letters only).`;
   const own = p.kind === 'jigsaw' ? jigsawProblem(p, variants)

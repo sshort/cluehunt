@@ -23,6 +23,7 @@ export function GmNav() {
       {!setupOnly && <NavLink to={O.gm('test')} className={tab}>Test mode</NavLink>}
       <NavLink to={O.gm('pack-up')} className={tab}>Pack up</NavLink>
       <Link to="/gm" className="gm-switch">Switch game</Link>
+      <Link to="/workshop" style={{ fontSize: 13, textDecoration: 'underline' }} title="Make and keep puzzles for any hunt">Workshop</Link>
     </nav>
     <StorageFullNote />
   </>);

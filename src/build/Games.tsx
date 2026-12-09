@@ -70,6 +70,7 @@ export function GameSwitcher() {
         <option value="*">All your games…</option>
       </select>
       <button className="ghost" onClick={() => setCreating(true)}>+ New game</button>
+      <Link to="/workshop" className="mini" title="Make and keep puzzles for any hunt">Workshop</Link>
       {creating && <NewGameDialog onClose={() => setCreating(false)} />}
     </span>
   );

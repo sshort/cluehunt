@@ -7,12 +7,14 @@ import { Link } from 'react-router-dom';
 import { TeamBadge } from '../components/TeamBadge';
 import * as E from '../shared/engine';
 import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
-import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, syncPuzzleAnswers, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
+import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleFiles, puzzlePlaced, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, syncPuzzleAnswers, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
 import { SCYTALE_LIMITS, SCYTALE_OBJECTS, scytaleGeometry, scytaleLetters, scytalePieces, scytalePrintSvg, scytaleRead, scytaleSheetCount, type ScytalePuzzle } from '../shared/puzzleScytale';
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { saveDraft, uid, useDB } from '../shared/store';
-import type { Hunt } from '../shared/types';
+import type { WorkshopPuzzle } from '../shared/api';
+import { addToWorkshop, useWorkshop } from '../workshop/workshopStore';
+import type { Hunt, Stop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { PictureField } from './PictureField';
 
@@ -51,19 +53,22 @@ export function usePictureData(urls: (string | undefined)[]): Record<string, str
   return data;
 }
 
-const KINDS: { kind: MadePuzzle['kind']; label: string; blurb: string; make: (id: string) => MadePuzzle }[] = [
+export const KINDS: { kind: MadePuzzle['kind']; label: string; blurb: string; make: (id: string) => MadePuzzle }[] = [
   { kind: 'gridMask', label: 'Letter grid & mask', blurb: 'A grid of letters and a card mask: laid over the grid, the mask’s windows spell the answer.', make: (id) => ({ id, kind: 'gridMask', name: 'Letter grid', stopId: '', rows: 6, cols: 6, sizeMm: 100, answer: '', seed: newSeed() }) },
   { kind: 'jigsaw', label: 'Jigsaw', blurb: 'Your picture with the answer printed across it, and a cut file of tab-and-blank pieces. Each team’s pieces are a different shape.', make: (id) => ({ id, kind: 'jigsaw', name: 'Jigsaw', stopId: '', rows: 4, cols: 5, widthMm: 160, heightMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: newSeed() }) },
   { kind: 'tangram', label: 'QR tangram', blurb: 'The seven tangram pieces cut from a square printed with the answer as a QR code (or a picture). Put the square back together and scan it in the app.', make: (id) => ({ id, kind: 'tangram', name: 'QR tangram', stopId: '', face: 'qr', sizeMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: newSeed() }) },
   { kind: 'scytale', label: 'Scytale (wrap strip)', blurb: 'A strip of jumbled letters that only reads when wound round the right thing: a pencil, a can, a drainpipe at the checkpoint. You give its diameter.', make: (id) => ({ id, kind: 'scytale', name: 'Scytale', stopId: '', diameterMm: 8, object: 'a pencil', answer: '', seed: newSeed() }) },
   { kind: 'cipherWheel', label: 'Cipher wheel', blurb: 'Two card discs joined with a paper fastener, and a coded message card: set the key, decode the answer. Each team’s wheel is scrambled differently.', make: (id) => ({ id, kind: 'cipherWheel', name: 'Cipher wheel', stopId: '', sizeMm: 140, answer: '', seed: newSeed() }) },
 ];
-const kindLabel = (p: MadePuzzle) => KINDS.find((k) => k.kind === p.kind)!.label;
+/** "Carol grid · Letter grid & mask", or just the name when it already says what it is. */
+const nameAndKind = (p: MadePuzzle) => (kindLabel(p).toLowerCase().startsWith(p.name.trim().toLowerCase()) ? kindLabel(p) : `${p.name} · ${kindLabel(p)}`);
+export const kindLabel = (p: MadePuzzle) => KINDS.find((k) => k.kind === p.kind)!.label;
 
 export function PuzzlesSection() {
   const { hunt, set } = useDraftPuzzles();
   const puzzles = hunt.puzzles ?? [];
   const [open, setOpen] = useState(puzzles[0]?.id ?? '');
+  const [picking, setPicking] = useState(false);
   const add = (make: (id: string) => MadePuzzle) => {
     const id = uid('pz');
     set((h) => { (h.puzzles ??= []).push(make(id)); });
@@ -71,9 +76,15 @@ export function PuzzlesSection() {
   };
   return (
     <div className="col" style={{ padding: '24px 28px', maxWidth: 1100, margin: '0 auto', gap: 16 }}>
-      <h1 className="display">Puzzles to make</h1>
-      <p className="muted" style={{ lineHeight: 1.5 }}>Physical mini-games: the app makes the print and cut files (for a Cricut, or a craft knife). Each Builder team gets its own variant, with its own answer if you like, so tables can’t copy each other. The puzzle sets its checkpoint’s answers, and its files appear on <b>Print → Downloads</b>, packed by team.</p>
-      {puzzles.map((p) => <PuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} />)}
+      <div className="row wrap" style={{ gap: 12, alignItems: 'center' }}>
+        <h1 className="display">Puzzles to make</h1>
+        <span className="grow" />
+        <button className="ghost" onClick={() => setPicking((x) => !x)}>+ From the Workshop</button>
+        <Link to="/workshop" className="mini">Open the Workshop</Link>
+      </div>
+      {picking && <WorkshopPicker onClose={() => setPicking(false)} onPick={(w) => { const copy = fromWorkshop(w); set((h) => { (h.puzzles ??= []).push(copy); }); setOpen(copy.id); setPicking(false); }} />}
+      <p className="muted" style={{ lineHeight: 1.5 }}>Physical mini-games: the app makes the print and cut files (for a Cricut, or a craft knife). Each Builder team gets its own variant, with its own answer if you like, so tables can’t copy each other. The puzzle sets its checkpoint’s answers, and its files appear on <b>Print → Downloads</b>, packed by team. A puzzle can wait here without a checkpoint; to make and test puzzles before any hunt, and reuse them, use the <Link to="/workshop">Workshop</Link>.</p>
+      {puzzles.map((p) => <HuntPuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} />)}
       {!puzzles.length && <span className="small muted">No puzzles yet.</span>}
       <div className="puzzle-kinds">
         {KINDS.map((k) => (
@@ -87,13 +98,102 @@ export function PuzzlesSection() {
   );
 }
 
-type EditFn<P> = (fn: (x: P) => void) => void;
+export type EditFn<P> = (fn: (x: P) => void) => void;
 const clampMm = (v: string, lo: number, hi: number, d: number) => Math.round(Math.min(hi, Math.max(lo, +v || d)));
 
-function PuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onToggle: () => void }) {
+/** A puzzle in this hunt: the card, editing the draft. */
+function HuntPuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onToggle: () => void }) {
   const { hunt, set } = useDraftPuzzles();
-  const O = useOrgLinks();
   const edit: EditFn<MadePuzzle> = (fn) => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) fn(x); });
+  const remove = () => confirm(`Remove ${p.name} from this hunt? Its checkpoint keeps the answers it set.${p.libraryId ? ' The Workshop keeps its copy.' : ''}`) && set((h) => { h.puzzles = h.puzzles?.filter((x) => x.id !== p.id); if (!h.puzzles?.length) delete h.puzzles; });
+  return <PuzzleCard p={p} hunt={hunt} edit={edit} onRemove={remove} open={open} onToggle={onToggle} actions={<WorkshopLink p={p} edit={edit} />} />;
+}
+
+/** A hunt's copy of a Workshop puzzle, made from the Workshop's: a new id, its checkpoint, a note of the version. */
+export function fromWorkshop(item: WorkshopPuzzle, stopId = ''): MadePuzzle {
+  return { ...structuredClone(item.puzzle), id: uid('pz'), stopId, libraryId: item.id, libraryAt: item.updatedAt };
+}
+
+/** A hunt puzzle's tie to the Workshop: save it there, or (a copy) update it from there when the Workshop's changed. */
+function WorkshopLink({ p, edit }: { p: MadePuzzle; edit: EditFn<MadePuzzle> }) {
+  const { puzzles } = useWorkshop();
+  const [busy, setBusy] = useState(false);
+  const item = p.libraryId ? puzzles?.find((x) => x.id === p.libraryId) : undefined;
+  if (p.libraryId) {
+    if (item && item.updatedAt > (p.libraryAt ?? '')) return (
+      <button className="mini" title={`Changed in the Workshop${item.mine ? '' : ` by ${item.ownerName}`} since you added it`}
+        onClick={() => confirm(`Update ${p.name} from the Workshop? Its settings, answer and layout change to the Workshop’s; it stays at its checkpoint, and Builder teams keep their own answers. Anything already printed won’t match.`)
+          && edit((x) => { const { teamAnswers, stopId, id } = x; Object.assign(x, structuredClone(item.puzzle), { id, stopId, ...(teamAnswers ? { teamAnswers } : {}), libraryId: item.id, libraryAt: item.updatedAt }); })}>
+        Update from the Workshop
+      </button>
+    );
+    return <span className="small muted" title="A copy of a Workshop puzzle">From the Workshop</span>;
+  }
+  return (
+    <button className="mini" disabled={busy} title="Keep a copy in your Workshop, to use in other hunts" onClick={async () => {
+      setBusy(true);
+      try {
+        const saved = await addToWorkshop(p);
+        edit((x) => { x.libraryId = saved.id; x.libraryAt = saved.updatedAt; });
+      } catch (e) {
+        alert(e instanceof Error ? e.message : 'Couldn’t save it to the Workshop.');
+      } finally {
+        setBusy(false);
+      }
+    }}>{busy ? 'Saving…' : 'Save to the Workshop'}</button>
+  );
+}
+
+/** Pick a puzzle from the Workshop (yours first, then those shared with you). */
+export function WorkshopPicker({ onPick, onClose }: { onPick: (item: WorkshopPuzzle) => void; onClose: () => void }) {
+  const { puzzles, error } = useWorkshop();
+  return (
+    <div className="card r12 col" style={{ gap: 8, padding: 14 }}>
+      <div className="row" style={{ gap: 8 }}>
+        <b className="small">From the Workshop</b>
+        <span className="small muted">A copy goes into this hunt: changing it here doesn’t change the Workshop’s.</span>
+        <span className="grow" />
+        <Link to="/workshop" className="mini">Open the Workshop</Link>
+        <button className="mini" onClick={onClose}>Close</button>
+      </div>
+      {error && <span className="err small">{error}</span>}
+      {puzzles === null ? <span className="small muted">Loading…</span>
+        : !puzzles.length ? <span className="small muted">Nothing in the Workshop yet. Make puzzles there, or use <i>Save to the Workshop</i> on a hunt’s puzzle.</span>
+        : <div className="col" style={{ gap: 4 }}>{puzzles.map((w) => (
+          <div key={w.id} className="row wrap small" style={{ gap: 8, alignItems: 'center', padding: '4px 0', borderTop: '1px solid var(--line)' }}>
+            <b>{w.puzzle.name}</b>
+            <span className="muted">{kindLabel(w.puzzle)} · answer {puzzleWord(w.puzzle.answer) || '(none yet)'}{w.mine ? '' : ` · ${w.ownerName}’s`}</span>
+            <span className="grow" />
+            <button className="mini" onClick={() => onPick(w)}>Use</button>
+          </div>
+        ))}</div>}
+    </div>
+  );
+}
+
+/** Every file this puzzle makes, to download (Print → Downloads has the hunt's together). */
+function PuzzleFileList({ p, hunt }: { p: MadePuzzle; hunt: Hunt }) {
+  const pictures = usePictureData([p.kind === 'jigsaw' || p.kind === 'tangram' ? p.picture : undefined]);
+  if (puzzleProblem(p, hunt) || !puzzleVariants(p, hunt).every((v) => v.answer)) return null;
+  const files = puzzleFiles({ ...hunt, puzzles: [p] }, pictures);
+  return (
+    <details className="small">
+      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>All files ({files.length})</summary>
+      <ul style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.7 }}>
+        {files.map((f) => <li key={f.fileName + f.label}><a href={f.path} download={f.fileName}>{f.fileName}</a> <span className="muted">· {f.description}</span></li>)}
+      </ul>
+    </details>
+  );
+}
+
+/**
+ * One puzzle's card: its settings, answer, previews, files and how to make it. In a hunt (`placeable`)
+ * it's played at one of the hunt's checkpoints; in the Workshop there's no hunt yet.
+ */
+export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, workshop = false, readOnly = false }: {
+  p: MadePuzzle; hunt: Hunt; edit: EditFn<MadePuzzle>; onRemove?: () => void; open: boolean; onToggle: () => void; actions?: ReactNode; workshop?: boolean; readOnly?: boolean;
+}) {
+  const O = useOrgLinks();
   const variants = puzzleVariants(p, hunt);
   const [shown, setShown] = useState('');
   const variant = variants.find((v) => v.key === shown) ?? variants[0];
@@ -115,21 +215,22 @@ function PuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onTog
     <section className="card r16 col" style={{ gap: 14, padding: 20 }}>
       <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
         <b style={{ fontSize: 16 }}>{p.name || kindLabel(p)}</b>
-        <span className="small muted">{kindLabel(p)} · {summary} · {stopIndex >= 0 ? `checkpoint ${E.stopLabel(hunt, stopIndex)}. ${hunt.stops[stopIndex].name}` : 'no checkpoint yet'} · {variants.length} variant{variants.length === 1 ? '' : 's'}</span>
+        <span className="small muted">{kindLabel(p)} · {summary}{workshop ? '' : ` · ${stopIndex >= 0 ? `checkpoint ${E.stopLabel(hunt, stopIndex)}. ${hunt.stops[stopIndex].name}` : 'not at a checkpoint yet'} · ${variants.length} variant${variants.length === 1 ? '' : 's'}`}</span>
         {problem && !open && <span className="small" style={{ color: 'var(--brass-text)' }}>⚠ needs attention</span>}
         <span className="grow" />
-        <button className="mini" aria-expanded={open} onClick={onToggle}>{open ? 'Close' : 'Edit'}</button>
-        <button className="mini" style={{ color: 'var(--error)' }} onClick={() => confirm(`Remove ${p.name}? Its checkpoint keeps the answers it set.`) && set((h) => { h.puzzles = h.puzzles?.filter((x) => x.id !== p.id); if (!h.puzzles?.length) delete h.puzzles; })}>Remove</button>
+        {actions}
+        <button className="mini" aria-expanded={open} onClick={onToggle}>{open ? 'Close' : readOnly ? 'Look' : 'Edit'}</button>
+        {onRemove && <button className="mini" style={{ color: 'var(--error)' }} onClick={onRemove}>Remove</button>}
       </div>
-      {open && <>
+      {open && <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="row wrap" style={{ gap: '12px 20px' }}>
           <label className="lbl" style={{ flex: '1 1 200px' }}>Name<input className="fld sm" value={p.name} onChange={(e) => edit((x) => { x.name = e.target.value; })} /></label>
-          <label className="lbl" style={{ flex: '1 1 260px' }}>Played at
+          {!workshop && <label className="lbl" style={{ flex: '1 1 260px' }}>Played at
             <select className="fld sm" value={p.stopId} onChange={(e) => edit((x) => { x.stopId = e.target.value; })}>
-              <option value="">Pick a checkpoint…</option>
+              <option value="">Not at a checkpoint yet (kept for later)</option>
               {hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, i)}. {s.name}</option>)}
             </select>
-          </label>
+          </label>}
           {p.kind === 'gridMask' && <GridSettings p={p} edit={edit as EditFn<GridMaskPuzzle>} variants={variants} />}
           {p.kind === 'jigsaw' && <JigsawSettings p={p} edit={edit as EditFn<JigsawPuzzle>} />}
           {p.kind === 'cipherWheel' && <WheelSettings p={p} edit={edit as EditFn<CipherWheelPuzzle>} />}
@@ -153,7 +254,7 @@ function PuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onTog
               </tr>;
             })}</tbody>
           </table></div>}
-          <span className="small muted">Letters only; spaces and punctuation are dropped. Players type {reads}{stopIndex >= 0 ? <>: it becomes the answer on <Link to={O.build()}>checkpoint {E.stopLabel(hunt, stopIndex)}</Link>{sets.length ? ' and each team’s version of it' : ''}</> : ''}.</span>
+          <span className="small muted">Letters only; spaces and punctuation are dropped. Players type {reads}{workshop ? '. In a hunt, it becomes its checkpoint’s answer (Builder teams can have their own)' : stopIndex >= 0 ? <>: it becomes the answer on <Link to={O.build()}>checkpoint {E.stopLabel(hunt, stopIndex)}</Link>{sets.length ? ' and each team’s version of it' : ''}</> : ': it becomes the answer of the checkpoint you put it at. Until then it isn’t played, and doesn’t stop you publishing'}.</span>
         </div>
 
         {problem && <div className="note small" role="status"><span><b>Not ready:</b> {problem.replace(/^[^:]+: /, '')}</span></div>}
@@ -212,8 +313,43 @@ function PuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onTog
             <li>Give each table its team’s set (the files are named by team). Print → Downloads packs them by team.</li>
           </ol>
         </details>
-      </>}
+        <PuzzleFileList p={p} hunt={hunt} />
+      </fieldset>}
     </section>
+  );
+}
+
+/**
+ * A checkpoint's physical puzzles (its At the checkpoint tab): what's here, and adding one, from
+ * this hunt's puzzles not at a checkpoint yet or from the Workshop (copied into the hunt).
+ */
+export function CheckpointPuzzles({ stop }: { stop: Stop }) {
+  const { hunt, set } = useDraftPuzzles();
+  const O = useOrgLinks();
+  const [picking, setPicking] = useState(false);
+  const here = (hunt.puzzles ?? []).filter((p) => p.stopId === stop.id);
+  const waiting = (hunt.puzzles ?? []).filter((p) => !puzzlePlaced(p, hunt));
+  const place = (id: string) => set((h) => { const x = h.puzzles?.find((p) => p.id === id); if (x) x.stopId = stop.id; });
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      {here.map((p) => (
+        <div key={p.id} className="note small" role="note" style={{ alignItems: 'center' }}>
+          <span style={{ flex: 1 }}><b>Physical puzzle:</b> {nameAndKind(p)}{p.answer ? ` · answer ${puzzleWord(p.answer)}` : ''}. It sets this checkpoint’s answer{hunt.clueSets?.length ? ' and each team’s' : ''}: change it in <Link to={O.build('puzzles')}>Puzzles</Link>, not below.</span>
+          <button className="mini" onClick={() => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) x.stopId = ''; })} title="It stays in the hunt’s Puzzles, for later">Take off this checkpoint</button>
+        </div>
+      ))}
+      <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+        <span className="small" style={{ fontWeight: 600 }}>{here.length ? 'Another physical puzzle' : 'Physical puzzle (print and cut)'}</span>
+        {waiting.length > 0 && (
+          <select className="fld sm" style={{ maxWidth: 300 }} value="" aria-label="Use one of this hunt’s puzzles" onChange={(e) => e.target.value && place(e.target.value)}>
+            <option value="">This hunt’s puzzles…</option>
+            {waiting.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}</option>)}
+          </select>
+        )}
+        <button className="mini" onClick={() => setPicking((x) => !x)}>From the Workshop…</button>
+      </div>
+      {picking && <WorkshopPicker onClose={() => setPicking(false)} onPick={(w) => { set((h) => { (h.puzzles ??= []).push(fromWorkshop(w, stop.id)); }); setPicking(false); }} />}
+    </div>
   );
 }
 

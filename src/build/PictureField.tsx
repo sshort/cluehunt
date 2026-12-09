@@ -1,10 +1,14 @@
 // Pick a picture for the hunt: upload one (shrunk here, stored on the hunt
 // server for a server game) or paste a web address.
-import { useRef, useState } from 'react';
-import { storePicture } from '../shared/pictures';
+import { createContext, useContext, useRef, useState } from 'react';
+import { storePicture, type PictureUpload } from '../shared/pictures';
+
+/** Where pictures picked inside it are uploaded, instead of the open game (the Workshop sets it). */
+export const PictureUploadTo = createContext<PictureUpload | undefined>(undefined);
 
 export function PictureField({ label, value, onChange, maxSide = 1600, placeholder = 'https://…/photo.jpg', allowUrl = true, flex }: { flex?: string; label: string; value?: string; onChange: (url: string | undefined) => void; maxSide?: number; placeholder?: string; allowUrl?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
+  const uploadTo = useContext(PictureUploadTo);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const shown = value && /^(https:|data:image\/|\/api\/media\/)/.test(value) ? value : '';
@@ -13,7 +17,7 @@ export function PictureField({ label, value, onChange, maxSide = 1600, placehold
     setBusy(true);
     setErr('');
     try {
-      onChange(await storePicture(f, maxSide));
+      onChange(await storePicture(f, maxSide, uploadTo));
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Couldn’t add that picture.');
     } finally {

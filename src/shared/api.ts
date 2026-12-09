@@ -1,6 +1,7 @@
 // The phone's side of the play API (server/play.ts). Same origin: Caddy proxies
 // /api/* to the API, and Vite does in development.
 import type { DB, Hunt, HuntEvent, KitItem, Player, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from './types';
+import type { MadePuzzle } from './puzzles';
 
 export class ApiFailure extends Error {
   /** status 0: no answer (no signal, or no API running). */
@@ -31,6 +32,16 @@ async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path
   if (!json) throw new ApiFailure(res.ok ? 0 : res.status >= 500 ? 0 : res.status, 'No answer from the hunt server.');
   if (!res.ok) throw new ApiFailure(res.status, typeof json.error === 'string' ? json.error : 'The hunt server refused that.');
   return json as T;
+}
+
+/** A puzzle in the Workshop (server/workshop.ts). */
+export interface WorkshopPuzzle {
+  id: string;
+  puzzle: MadePuzzle;
+  ownerId: string;
+  ownerName: string;
+  mine: boolean; // else someone you share a game with: you can use it, not change it
+  updatedAt: string;
 }
 
 export interface PlaySync {
@@ -186,6 +197,11 @@ export const api = {
     if (!res.ok) throw new Error('That example couldn’t be loaded.');
     return res.text();
   },
+  workshop: () => call<{ puzzles: WorkshopPuzzle[] }>('GET', '/organiser/workshop'),
+  addWorkshopPuzzle: (puzzle: MadePuzzle) => call<WorkshopPuzzle>('POST', '/organiser/workshop', { puzzle }),
+  saveWorkshopPuzzle: (id: string, puzzle: MadePuzzle) => call<WorkshopPuzzle>('PUT', `/organiser/workshop/${encodeURIComponent(id)}`, { puzzle }),
+  removeWorkshopPuzzle: (id: string) => call<{ ok: true }>('DELETE', `/organiser/workshop/${encodeURIComponent(id)}`),
+  uploadWorkshopMedia: (type: string, data: string) => call<{ url: string; size: number }>('POST', '/organiser/workshop/media', { type, data }, undefined, 60_000),
   uploadMedia: (slug: string, type: string, data: string) => call<{ url: string; size: number }>('POST', `${org(slug)}/media`, { type, data }, undefined, 60_000),
   /** A web picture fetched by the server (for sites that don't let the browser read it). */
   webPicture: async (slug: string, url: string): Promise<Blob> => {

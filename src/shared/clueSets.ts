@@ -1,5 +1,5 @@
 import { normalizeCode } from './engine';
-import { puzzleProblem } from './puzzles';
+import { puzzlePlaced, puzzleProblem } from './puzzles';
 import type { ClueSet, Hunt, JoinCode, Team, TeamMark } from './types';
 
 export const MAX_CLUE_SETS = 6;
@@ -62,7 +62,8 @@ export function unassignedTeams(hunt: Hunt, teams: Team[]): Team[] {
 
 /** Drafts may be incomplete while editing; publishing requires complete sets. */
 export function clueSetPublishProblem(hunt: Hunt): string | null {
-  for (const p of hunt.puzzles ?? []) {
+  // Puzzles kept in the hunt but not at a checkpoint yet aren't played, so they can be unfinished.
+  for (const p of (hunt.puzzles ?? []).filter((x) => puzzlePlaced(x, hunt))) {
     const problem = puzzleProblem(p, hunt);
     if (problem) return problem;
   }
