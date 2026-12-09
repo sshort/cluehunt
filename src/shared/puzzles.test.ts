@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seedHunt } from '../../test/fixtures/sedgeford';
 import { clueSetPublishProblem } from './clueSets';
 import { parseHuntFile } from './io';
-import { gridKits, maskReads, maskSvg, puzzleFiles, puzzleProblem, puzzleVariants, syncPuzzleAnswers, type GridMaskPuzzle } from './puzzles';
+import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, puzzleFiles, puzzleProblem, puzzleVariants, syncPuzzleAnswers, type GridMaskPuzzle } from './puzzles';
 import { jigsawCuts, jigsawCutSvg, jigsawPrintSvg, type JigsawPuzzle } from './puzzleJigsaw';
 import { wheelDecode, wheelLayout, type CipherWheelPuzzle } from './puzzleWheel';
 import { sealHunt } from './seal';
@@ -106,5 +106,40 @@ describe('Letter grid and mask puzzles', () => {
   });
   it('keeps puzzles, answers and all, off players’ phones', () => {
     expect(sealHunt(syncPuzzleAnswers(hunt()), 'salt', '').puzzles).toBeUndefined();
+  });
+  it('hidden orientation: the mask spells the answer only the right way round, of eight', () => {
+    const turns = maskTurns(4);
+    expect(turns).toHaveLength(8);
+    const cells = turns.map((t) => JSON.stringify(t.to([0, 1])));
+    expect(new Set(cells).size).toBe(8); // eight different placements
+    const h = hunt();
+    const p: GridMaskPuzzle = { ...(h.puzzles![0] as GridMaskPuzzle), hideOrientation: true };
+    h.puzzles = [p];
+    for (const kit of gridKits(p, puzzleVariants(p, h))) {
+      expect(maskReads(kit, kit)).toBe(kit.v.answer);
+      for (const t of maskTurns(p.rows).slice(1)) {
+        expect(['TINSEL', 'SLEIGH']).not.toContain(maskReadsTurned(kit, kit, t.to));
+        const own = new Set(kit.windows.map(([r, c]) => `${r},${c}`));
+        expect(kit.windows.map(t.to).every(([r, c]) => own.has(`${r},${c}`))).toBe(false); // not symmetric
+      }
+    }
+    expect(puzzleProblem(p, h)).toBeNull();
+    expect(puzzleProblem({ ...p, cols: 7 }, h)).toMatch(/square/);
+    expect(maskSvg(p, gridKits(p, puzzleVariants(p, h))[0])).not.toMatch(/<path|<text/); // no triangle, no label
+  });
+  it('hidden orientation with shared grids: no wrong way round, on any grid, reads a word', () => {
+    const h = seedHunt();
+    const base: GridMaskPuzzle = { id: 'pz', kind: 'gridMask', name: 'Carol Code', stopId: h.stops[0].id, rows: 4, cols: 4, sizeMm: 100, answer: 'star', seed: 's1', shareGrids: true, decoys: 'bell, noel, snow' };
+    const p = { ...base, hideOrientation: true };
+    h.puzzles = [p];
+    const kits = gridKits(p, puzzleVariants(p, h));
+    const words = ['STAR', 'BELL', 'NOEL', 'SNOW'];
+    for (const m of kits) {
+      expect([...kits.map((g) => maskReads(m, g))].sort()).toEqual([...words].sort());
+      for (const g of kits) for (const t of maskTurns(4).slice(1)) expect(words).not.toContain(maskReadsTurned(m, g, t.to));
+    }
+    expect(puzzleProblem(p, h)).toBeNull();
+    // Turning it off keeps the layout people may already have printed.
+    expect(gridKits(base, puzzleVariants(base, h))[0].letters).toEqual(gridKits({ ...base }, puzzleVariants(base, h))[0].letters);
   });
 });

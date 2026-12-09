@@ -461,6 +461,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
           ...base, kind: 'gridMask', name: base.name || 'Letter grid',
           rows: clamp(p.rows, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6), cols: clamp(p.cols, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6),
           sizeMm: clamp(p.sizeMm, PUZZLE_LIMITS.minMm, PUZZLE_LIMITS.maxMm, 100),
+          ...(p.hideOrientation === true ? { hideOrientation: true } : {}),
           ...(p.shareGrids === true ? (() => {
             const decoys = str(p.decoys).trim().slice(0, 300);
             const riddles = Object.fromEntries(Object.entries(obj(p.riddles)).filter(([k, v]) => (setIds.has(k) || /^kit-[1-6]$/.test(k) || k === '') && typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).trim().slice(0, 120)]));
