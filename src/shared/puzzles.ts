@@ -20,6 +20,8 @@ export interface GridMaskPuzzle extends PuzzleBase {
    * theirs. The masks' windows never overlap, so a mask on the wrong grid shows a real decoy word.
    */
   shareGrids?: boolean;
+  /** No triangle: the mask can lie eight ways on a square grid and only one spells the answer. */
+  hideOrientation?: boolean;
   kits?: number; // shared grids in a hunt without Builder teams: how many table kits (2–6)
   decoys?: string; // words the wrong grids show, comma separated; blank uses a built-in list
   riddles?: Record<string, string>; // a kit's team-card riddle that picks its grid, by variant key
@@ -72,36 +74,109 @@ function shuffled<T>(xs: T[], rand: () => number): T[] {
  * under its own mask and a decoy word under every other mask, so a wrong grid reads like a real word.
  */
 export function gridKits(p: GridMaskPuzzle, variants: PuzzleVariant[]): GridKit[] {
-  const cells = p.rows * p.cols;
-  const at = (cell: number): [number, number] => [Math.floor(cell / p.cols), cell % p.cols];
   const marks = variants.map((v, i) => v.team?.symbol || (v.team ? v.name.slice(0, 1).toUpperCase() : KIT_MARKS[i % KIT_MARKS.length]));
-  if (!p.shareGrids) return variants.map((v, i) => {
-    const rand = rng(`${p.seed}:${v.key}`);
-    const chosen = shuffled(Array.from({ length: cells }, (_, c) => c), rand).slice(0, Math.min(v.answer.length, cells)).sort((a, b) => a - b);
-    const letters = Array.from({ length: p.rows }, () => Array.from({ length: p.cols }, () => LETTERS[Math.floor(rand() * 26)]));
-    chosen.forEach((cell, k) => { const [r, c] = at(cell); letters[r][c] = v.answer[k]; });
-    return { v, mark: marks[i], letters, windows: chosen.map(at) };
-  });
-  const rand = rng(`${p.seed}:shared`);
-  const order = shuffled(Array.from({ length: cells }, (_, c) => c), rand);
-  let next = 0;
-  const windows = variants.map((v) => order.slice(next, (next += v.answer.length)).filter((c) => c !== undefined).sort((a, b) => a - b));
   const answers = new Set(variants.map((v) => v.answer));
   const words = [...new Set((p.decoys?.trim() ? p.decoys : DEFAULT_DECOYS).split(/[\s,;]+/).map(puzzleWord).filter((w) => w && !answers.has(w)))];
+  // Hidden orientation: keep laying out until only the right way round reads a word (each kit's own
+  // seed, so the first try is the same layout as without the option).
+  const tries = p.hideOrientation ? 400 : 1;
+  if (!p.shareGrids) return variants.map((v, i) => {
+    const rand = rng(`${p.seed}:${v.key}`);
+    let kit: GridKit | undefined;
+    for (let t = 0; t < tries; t++) {
+      kit = separateKit(p, v, marks[i], rand);
+      if (!p.hideOrientation || !orientationClash(p, [kit], [kit], new Set([...answers, ...words]))) break;
+    }
+    return kit!;
+  });
+  const rand = rng(`${p.seed}:shared`);
+  let kits: GridKit[] = [];
+  for (let t = 0; t < tries; t++) {
+    kits = sharedKits(p, variants, marks, words, rand);
+    if (!p.hideOrientation || !orientationClash(p, kits, kits, new Set([...answers, ...words]))) break;
+  }
+  return kits;
+}
+
+const cellAt = (p: GridMaskPuzzle) => (cell: number): [number, number] => [Math.floor(cell / p.cols), cell % p.cols];
+const randomLetters = (p: GridMaskPuzzle, rand: () => number) => Array.from({ length: p.rows }, () => Array.from({ length: p.cols }, () => LETTERS[Math.floor(rand() * 26)]));
+
+function separateKit(p: GridMaskPuzzle, v: PuzzleVariant, mark: string, rand: () => number): GridKit {
+  const at = cellAt(p);
+  const cells = p.rows * p.cols;
+  const chosen = shuffled(Array.from({ length: cells }, (_, c) => c), rand).slice(0, Math.min(v.answer.length, cells)).sort((a, b) => a - b);
+  const letters = randomLetters(p, rand);
+  chosen.forEach((cell, k) => { const [r, c] = at(cell); letters[r][c] = v.answer[k]; });
+  return { v, mark, letters, windows: chosen.map(at) };
+}
+
+function sharedKits(p: GridMaskPuzzle, variants: PuzzleVariant[], marks: string[], words: string[], rand: () => number): GridKit[] {
+  const at = cellAt(p);
+  const order = shuffled(Array.from({ length: p.rows * p.cols }, (_, c) => c), rand);
+  let next = 0;
+  const windows = variants.map((v) => order.slice(next, (next += v.answer.length)).filter((c) => c !== undefined).sort((a, b) => a - b));
   // read[m][g]: what mask m shows on grid g.
   const read = variants.map((m, mi) => {
     const pool = shuffled(words.filter((w) => w.length === m.answer.length), rand);
     return variants.map((_, gi) => (gi === mi ? m.answer : pool.shift() ?? Array.from(m.answer, () => LETTERS[Math.floor(rand() * 26)]).join('')));
   });
   return variants.map((v, gi) => {
-    const letters = Array.from({ length: p.rows }, () => Array.from({ length: p.cols }, () => LETTERS[Math.floor(rand() * 26)]));
+    const letters = randomLetters(p, rand);
     windows.forEach((ws, mi) => ws.forEach((cell, k) => { const [r, c] = at(cell); letters[r][c] = read[mi][gi][k]; }));
     return { v, mark: marks[gi], letters, windows: windows[gi].map(at) };
   });
 }
 
-/** What a kit's mask shows laid on another kit's grid. */
+type Cell = [number, number];
+/**
+ * The eight ways a square mask can lie on its grid: four turns, face up and face down. The first is the
+ * right way round. Each maps a window's cell to where it lands.
+ */
+export function maskTurns(size: number): { name: string; to: (c: Cell) => Cell }[] {
+  const turn = ([r, c]: Cell): Cell => [c, size - 1 - r];
+  const flip = ([r, c]: Cell): Cell => [r, size - 1 - c];
+  const out: { name: string; to: (c: Cell) => Cell }[] = [];
+  let f = (x: Cell): Cell => x;
+  for (const q of ['', 'turned a quarter', 'upside down', 'turned three quarters']) {
+    const g = f;
+    out.push({ name: q || 'right way round', to: g });
+    out.push({ name: q ? `face down, ${q}` : 'face down', to: (x) => flip(g(x)) });
+    f = (x) => turn(g(x));
+  }
+  return out;
+}
+
+/** What a kit's mask shows laid (the right way round) on another kit's grid. */
 export const maskReads = (mask: GridKit, grid: GridKit) => mask.windows.map(([r, c]) => grid.letters[r][c]).join('');
+
+/** What a mask shows on a grid laid one of the eight ways (letters read top to bottom, left to right). */
+export function maskReadsTurned(mask: GridKit, grid: GridKit, to: (c: Cell) => Cell): string {
+  return mask.windows.map(to).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([r, c]) => grid.letters[r][c]).join('');
+}
+
+/** Hidden orientation: a wrong way round that shows the same windows, or reads one of `words`. */
+function orientationClash(p: GridMaskPuzzle, masks: GridKit[], grids: GridKit[], words: Set<string>): boolean {
+  const turns = maskTurns(p.rows).slice(1);
+  for (const m of masks) {
+    const own = new Set(m.windows.map(([r, c]) => r * p.cols + c));
+    for (const { to } of turns) {
+      const moved = m.windows.map(to);
+      if (moved.every(([r, c]) => own.has(r * p.cols + c))) return true; // symmetric mask
+      for (const g of grids) if (words.has(maskReadsTurned(m, g, to))) return true;
+    }
+  }
+  return false;
+}
+
+/** Hidden orientation: whether the layout reads a word only the right way round (and why not). */
+export function orientationProblem(p: GridMaskPuzzle, kits: GridKit[]): string | null {
+  if (!p.hideOrientation) return null;
+  if (p.rows !== p.cols) return 'hiding the orientation needs a square grid.';
+  const words = new Set([...kits.map((k) => k.v.answer), ...(p.decoys?.trim() ? p.decoys : DEFAULT_DECOYS).split(/[\s,;]+/).map(puzzleWord).filter(Boolean)]);
+  return (p.shareGrids ? orientationClash(p, kits, kits, words) : kits.some((k) => orientationClash(p, [k], [k], words)))
+    ? 'couldn’t find a layout that reads a word only the right way round; make the grid bigger, or press Shuffle layouts.'
+    : null;
+}
 
 /** What's wrong with a puzzle, if anything, for the editor and publishing. */
 export function puzzleProblem(p: MadePuzzle, hunt: Hunt): string | null {
@@ -113,14 +188,13 @@ export function puzzleProblem(p: MadePuzzle, hunt: Hunt): string | null {
 }
 
 function gridProblem(p: GridMaskPuzzle, variants: PuzzleVariant[]): string | null {
+  if (p.hideOrientation && p.rows !== p.cols) return 'hiding the orientation needs a square grid.';
   if (p.shareGrids) {
     if (variants.length < 2) return 'shared grids need at least two kits (two Builder teams, or a hunt without Builder teams).';
     const total = variants.reduce((t, v) => t + v.answer.length, 0);
     if (total > p.rows * p.cols) return `the answers need ${total} squares between them; make the grid bigger (it has ${p.rows * p.cols}).`;
-    return null;
-  }
-  for (const v of variants) if (v.answer.length > p.rows * p.cols / 2) return `${v.name}’s answer needs a bigger grid (at most half the cells are windows).`;
-  return null;
+  } else for (const v of variants) if (v.answer.length > p.rows * p.cols / 2) return `${v.name}’s answer needs a bigger grid (at most half the cells are windows).`;
+  return orientationProblem(p, gridKits(p, variants));
 }
 
 /* ---------------- files ---------------- */
@@ -154,7 +228,7 @@ export function gridSvg(p: GridMaskPuzzle, kit: GridKit): string {
   return `${svgOpen(p.sizeMm)}
 <rect width="${p.sizeMm}" height="${p.sizeMm}" fill="#fffdf5"/>
 <rect x="0.4" y="0.4" width="${n(p.sizeMm - 0.8)}" height="${n(p.sizeMm - 0.8)}" fill="none" stroke="${INK}" stroke-width="0.8"/>
-<path d="${g.triangle}" fill="${INK}"/>
+${p.hideOrientation ? '' : `<path d="${g.triangle}" fill="${INK}"/>`}
 <text x="${n(g.margin * 0.55)}" y="${n(g.margin * 0.55)}" font-size="${n(g.margin * 0.6)}" text-anchor="middle" dominant-baseline="central" fill="#a93232">${esc(kit.mark)}</text>
 <path d="${lines.join(' ')}" stroke="#c6d3cb" stroke-width="0.4" fill="none"/>
 <g fill="${INK}" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="${n(g.cell * 0.5)}" text-anchor="middle" dominant-baseline="central">
@@ -176,10 +250,10 @@ export function maskSvg(p: GridMaskPuzzle, kit: GridKit): string {
   return `${svgOpen(p.sizeMm)}
 <g id="cut">
 <rect x="0" y="0" width="${p.sizeMm}" height="${p.sizeMm}" rx="1.5" ${CUT}/>
-<path d="${g.triangle}" ${CUT}/>
+${p.hideOrientation ? '' : `<path d="${g.triangle}" ${CUT}/>`}
 ${holes.join('\n')}
 </g>
-<g id="label">${label(p, `${p.name} · ${kit.v.name} · mask`, g)}</g>
+${p.hideOrientation ? '' : `<g id="label">${label(p, `${p.name} · ${kit.v.name} · mask`, g)}</g>`}
 </svg>`;
 }
 
@@ -221,7 +295,7 @@ export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}): 
           p.shareGrids
             ? puzzleFile(place, `${p.name} · grid ${kit.mark} (${kit.v.name})`, gridSvg(p, kit), `${base}-grid.svg`, `${size}. Every table gets one of each grid. Print at 100% on card.`)
             : puzzleFile(place, `${p.name} · ${kit.v.name} grid`, gridSvg(p, kit), `${base}-grid.svg`, `${size}. Print at 100% on white card.`, kit.v.team),
-          puzzleFile(place, `${p.name} · ${kit.v.name} mask`, maskSvg(p, kit), `${base}-mask.svg`, `${size} Cricut cut file: outline, ${kit.windows.length} windows and the triangle. Dark, opaque card.`, kit.v.team),
+          puzzleFile(place, `${p.name} · ${kit.v.name} mask`, maskSvg(p, kit), `${base}-mask.svg`, `${size} Cricut cut file: outline, ${kit.windows.length} windows${p.hideOrientation ? ' (no markings: players find which way round it goes)' : ' and the triangle'}. Dark, opaque card.`, kit.v.team),
           ...(p.shareGrids ? [puzzleFile(place, `${p.name} · ${kit.v.name} team card`, teamCardSvg(p, kit, stop ? String(i + 1) : undefined), `${base}-card.svg`, '120 × 50 mm. Says which grid is theirs.', kit.v.team)] : []),
         );
       }

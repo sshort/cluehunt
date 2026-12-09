@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { TeamBadge } from '../components/TeamBadge';
 import * as E from '../shared/engine';
 import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
-import { gridGeometry, gridKits, gridSvg, maskReads, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, syncPuzzleAnswers, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
+import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, syncPuzzleAnswers, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { saveDraft, uid, useDB } from '../shared/store';
 import type { Hunt } from '../shared/types';
@@ -165,7 +165,9 @@ function PuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onTog
               <li>Print each <b>grid</b> at 100% (no “fit to page”) on white matte card, 160–220 gsm. Check it measures {p.sizeMm} mm.</li>
               <li>Upload each <b>mask</b> SVG to Cricut Design Space; keep its size at {p.sizeMm} × {p.sizeMm} mm. Every red shape is a cut. Hide or delete the grey label before cutting.</li>
               <li>Cut the masks from dark, opaque card (about 216 gsm) so the other letters stay hidden. Test one first.</li>
-              <li>Punch the grid’s circle (top left): players line up the mask’s hole with it.</li>
+              {p.hideOrientation
+                ? <li>The masks have no markings on purpose: don’t write on them. Players turn and flip the mask until the windows spell a word. Consider a hint such as “Your mask fits more than one way.”</li>
+                : <li>Players line up the triangle cut in the mask with the triangle printed on the grid.</li>}
             </>}
             {p.kind === 'jigsaw' && <>
               <li><b>With a Cricut (Print Then Cut):</b> upload the <b>picture</b> SVG to Design Space, then the <b>pieces</b> SVG; set both to {p.widthMm} × {p.heightMm} mm, line them up, select both and <i>Attach</i>. Design Space prints the picture with registration marks, then cuts the pieces. {fitsPrintThenCut(p) ? '' : <b>At this size it’s bigger than Print Then Cut allows ({PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm): make it smaller, or cut by hand.</b>}</li>
@@ -193,10 +195,14 @@ function GridSettings({ p, edit, variants }: { p: GridMaskPuzzle; edit: EditFn<G
   const kits = p.shareGrids ? gridKits(p, variants) : [];
   const noTeams = variants.every((v) => !v.team);
   return <>
-    <label className="lbl" style={{ flex: '0 1 100px' }}>Rows<select className="fld sm" value={p.rows} onChange={(e) => edit((x) => { x.rows = +e.target.value; })}>{sizes.map((v) => <option key={v}>{v}</option>)}</select></label>
-    <label className="lbl" style={{ flex: '0 1 100px' }}>Columns<select className="fld sm" value={p.cols} onChange={(e) => edit((x) => { x.cols = +e.target.value; })}>{sizes.map((v) => <option key={v}>{v}</option>)}</select></label>
+    <label className="lbl" style={{ flex: '0 1 100px' }}>Rows<select className="fld sm" value={p.rows} onChange={(e) => edit((x) => { x.rows = +e.target.value; if (x.hideOrientation) x.cols = x.rows; })}>{sizes.map((v) => <option key={v}>{v}</option>)}</select></label>
+    <label className="lbl" style={{ flex: '0 1 100px' }}>Columns<select className="fld sm" value={p.cols} onChange={(e) => edit((x) => { x.cols = +e.target.value; if (x.hideOrientation) x.rows = x.cols; })}>{sizes.map((v) => <option key={v}>{v}</option>)}</select></label>
     <label className="lbl" style={{ flex: '0 1 120px' }}>Size (mm)<input className="fld sm" type="number" min={PUZZLE_LIMITS.minMm} max={PUZZLE_LIMITS.maxMm} value={p.sizeMm} onChange={(e) => edit((x) => { x.sizeMm = clampMm(e.target.value, PUZZLE_LIMITS.minMm, PUZZLE_LIMITS.maxMm, 100); })} /></label>
     <div className="col" style={{ flex: '1 1 100%', gap: 10 }}>
+      <label className="row small" style={{ gap: 8, alignItems: 'flex-start' }}>
+        <input type="checkbox" checked={!!p.hideOrientation} onChange={(e) => edit((x) => { if (e.target.checked) { x.hideOrientation = true; x.cols = x.rows = Math.max(x.rows, x.cols); } else delete x.hideOrientation; })} />
+        <span><b>Players find which way round the mask goes</b><br /><span className="muted">No triangle to line up: the mask fits the square grid eight ways (four turns, face up or face down) and only one spells the answer; every other way reads nonsense. Makes the grid square.</span></span>
+      </label>
       <label className="row small" style={{ gap: 8, alignItems: 'flex-start' }}>
         <input type="checkbox" checked={!!p.shareGrids} onChange={(e) => edit((x) => { if (e.target.checked) { x.shareGrids = true; if (x.rows * x.cols < 16) { x.rows = 4; x.cols = 4; } } else delete x.shareGrids; })} />
         <span><b>Every table gets every grid (decoys)</b><br /><span className="muted">Each grid has a symbol; a riddle on each table’s team card says which grid is theirs. Their mask on a wrong grid shows a real decoy word, not nonsense, so they can’t tell by looking.</span></span>
@@ -291,6 +297,12 @@ function GridPreview({ p, v, variants }: { p: GridMaskPuzzle; v: PuzzleVariant; 
         </figure>
         {p.shareGrids && <Fig src={svgDataUrl(teamCardSvg(p, kit))} alt={`${v.name}’s team card`} w={240} h={100} caption="Team card" file={fileName(p, v, 'card')} />}
       </div>
+      {p.hideOrientation && (
+        <div className="row wrap small" style={{ gap: '6px 18px' }} aria-label="What this mask reads the other ways round">
+          <span className="muted">The other seven ways round, on its own grid:</span>
+          {maskTurns(p.rows).slice(1).map((t) => <span key={t.name} title={t.name}><b style={{ letterSpacing: '.08em' }}>{maskReadsTurned(kit, kit, t.to)}</b></span>)}
+        </div>
+      )}
       {p.shareGrids && (
         <div className="row wrap small" style={{ gap: '6px 18px' }} aria-label="What this mask reads on each grid">
           <span className="muted">{v.name}’s mask on each grid:</span>
