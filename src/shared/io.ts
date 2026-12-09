@@ -7,6 +7,8 @@
 // Imports are checked and filled with defaults so a hand-edited file can't break play.
 import { JIGSAW_LIMITS } from './puzzleJigsaw';
 import { PUZZLE_LIMITS, type MadePuzzle } from './puzzles';
+import { SCYTALE_LIMITS } from './puzzleScytale';
+import { TANGRAM_LIMITS } from './puzzleTangram';
 import { WHEEL_LIMITS } from './puzzleWheel';
 import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
 import { ALL_ON } from './features';
@@ -485,6 +487,22 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         if (p.kind === 'cipherWheel') {
           const clue = str(p.clue).trim().slice(0, 60);
           return [{ ...base, kind: 'cipherWheel', name: base.name || 'Cipher wheel', sizeMm: clamp(p.sizeMm, WHEEL_LIMITS.minMm, WHEEL_LIMITS.maxMm, 140), ...(clue ? { clue } : {}) }];
+        }
+        if (p.kind === 'tangram') {
+          const picture = cleanPicture(p.picture);
+          return [{
+            ...base, kind: 'tangram', name: base.name || 'QR tangram', face: p.face === 'picture' ? 'picture' : 'qr', ...(picture ? { picture } : {}),
+            sizeMm: clamp(p.sizeMm, TANGRAM_LIMITS.minMm, TANGRAM_LIMITS.maxMm, 120), answerOnPicture: p.answerOnPicture !== false, guideLines: p.guideLines === true,
+          }];
+        }
+        if (p.kind === 'scytale') {
+          const object = str(p.object).trim().slice(0, 60) || 'a pencil';
+          const strip = p.stripMm === undefined ? undefined : Math.min(SCYTALE_LIMITS.maxStrip, Math.max(SCYTALE_LIMITS.minStrip, num(p.stripMm, 10)));
+          return [{
+            ...base, kind: 'scytale', name: base.name || 'Scytale', object,
+            diameterMm: Math.round(Math.min(SCYTALE_LIMITS.maxDiameter, Math.max(SCYTALE_LIMITS.minDiameter, num(p.diameterMm, 8))) * 10) / 10,
+            ...(strip !== undefined ? { stripMm: strip } : {}),
+          }];
         }
         return [];
       }).slice(0, 30);

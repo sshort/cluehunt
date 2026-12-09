@@ -4,6 +4,9 @@ import { clueSetPublishProblem } from './clueSets';
 import { parseHuntFile } from './io';
 import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, puzzleFiles, puzzleProblem, puzzleVariants, syncPuzzleAnswers, type GridMaskPuzzle } from './puzzles';
 import { jigsawCuts, jigsawCutSvg, jigsawPrintSvg, type JigsawPuzzle } from './puzzleJigsaw';
+import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytalePieces, scytaleRead, type ScytalePuzzle } from './puzzleScytale';
+import { TANGRAM_PIECES, tangramCutSvg, tangramPrintSvg, tangramQr, type TangramPuzzle } from './puzzleTangram';
+import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import { wheelDecode, wheelLayout, type CipherWheelPuzzle } from './puzzleWheel';
 import { sealHunt } from './seal';
 import type { Hunt } from './types';
@@ -141,5 +144,55 @@ describe('Letter grid and mask puzzles', () => {
     expect(puzzleProblem(p, h)).toBeNull();
     // Turning it off keeps the layout people may already have printed.
     expect(gridKits(base, puzzleVariants(base, h))[0].letters).toEqual(gridKits({ ...base }, puzzleVariants(base, h))[0].letters);
+  });
+
+  it('QR tangram: seven pieces fill the square, each team’s code carries its answer, files pack by team', () => {
+    // Shoelace areas: the pieces cover the 4 × 4 square exactly (16), in the classic proportions.
+    const area = (pts: [number, number][]) => Math.abs(pts.reduce((t, [x, y], i) => { const [x2, y2] = pts[(i + 1) % pts.length]; return t + x * y2 - x2 * y; }, 0)) / 2;
+    expect(TANGRAM_PIECES.map((x) => area(x.pts))).toEqual([4, 4, 2, 1, 1, 2, 2]);
+    const h = hunt();
+    const p: TangramPuzzle = { id: 'pz2', kind: 'tangram', name: 'Tangram', stopId: h.stops[2].id, face: 'qr', sizeMm: 120, answer: 'manacles', teamAnswers: { deer: 'stocks' }, answerOnPicture: true, guideLines: false, seed: 's' };
+    h.puzzles = [p];
+    expect(puzzleProblem(p, h)).toBeNull();
+    const [elves, deer] = puzzleVariants(p, h);
+    expect(tangramPrintSvg(p, elves)).not.toBe(tangramPrintSvg(p, deer));
+    expect(tangramQr('MANACLES').size).toBeGreaterThanOrEqual(21);
+    expect((tangramCutSvg(p).match(/stroke="#e00000"/g) ?? []).length).toBe(6); // the square and five inner lines
+    expect(puzzleFiles(h).filter((f) => f.teamPack === 'Reindeers').map((f) => f.fileName)).toEqual(['tangram-reindeers-qr.svg', 'tangram-reindeers-pieces.svg']);
+    // Too small to scan; a picture face needs a picture.
+    expect(puzzleProblem({ ...p, sizeMm: 60, answer: 'averyveryverylonganswerindeed' }, h)).toMatch(/too fine to scan/);
+    expect(puzzleProblem({ ...p, face: 'picture' }, h)).toMatch(/add a picture/);
+    // It survives a hunt file.
+    const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [p] }), seedHunt());
+    expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'tangram', face: 'qr', sizeMm: 120 });
+  });
+
+  it('scytale: wound round the right thickness the answer lines up; thicker doesn’t; pieces fit the Cricut', () => {
+    const h = hunt();
+    for (const o of [...SCYTALE_OBJECTS, { label: 'bollard', object: 'the bollard', diameterMm: 110 }]) {
+      const p: ScytalePuzzle = { id: 'pz3', kind: 'scytale', name: 'Wrap', stopId: h.stops[2].id, diameterMm: o.diameterMm, object: o.object, answer: 'manacles', teamAnswers: { deer: 'pillory' }, seed: 'q' };
+      h.puzzles = [p];
+      expect(puzzleProblem(p, h)).toBeNull();
+      const g = scytaleGeometry(p);
+      for (const v of puzzleVariants(p, h)) {
+        const { letters } = scytaleLetters(p, v);
+        expect(letters).toHaveLength(v.answer.length * g.perTurn);
+        expect(scytaleRead(p, v, p.diameterMm)).toBe(v.answer);
+        expect(scytaleRead(p, v, p.diameterMm * 1.2)).not.toBe(v.answer);
+        const pieces = scytalePieces(p, v);
+        expect(pieces.reduce((t, x) => t + x.count, 0)).toBe(letters.length);
+        for (const x of pieces) expect(x.length).toBeLessThanOrEqual(PRINT_THEN_CUT_MM.h - 12);
+        expect(scytaleCutSvg(p, v, 0)).toContain('stroke="#e00000"');
+      }
+      // A quarter thinner still works: each turn can be stretched to the strip's turn length with the
+      // turns no closer than the strip's width (they just get small gaps).
+      const thin = Math.PI * p.diameterMm * 0.75;
+      expect(thin).toBeLessThan(g.turn);
+      expect(thin * Math.sqrt(1 - (thin / g.turn) ** 2)).toBeGreaterThanOrEqual(g.width);
+    }
+    const p = h.puzzles![0] as ScytalePuzzle;
+    expect(puzzleProblem({ ...p, object: ' ' }, h)).toMatch(/wind it round/);
+    const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, stripMm: 12 }] }), seedHunt());
+    expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'scytale', diameterMm: 110, object: 'the bollard', stripMm: 12 });
   });
 });
