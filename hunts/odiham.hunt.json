@@ -323,6 +323,47 @@
         "backupSpot": ""
       },
       {
+        "id": "od-9",
+        "name": "The Old School",
+        "location": "London Road, about halfway to the canal",
+        "zone": "High Street",
+        "type": "Clue",
+        "clue": "Leave the cross behind and follow the road north towards the water. Halfway there, a church gathers on Sundays in a building that once taught Odiham’s boys their letters: they were sent up here at the age of seven, once they’d outgrown the girls’ school. What was the building before it was a church?",
+        "hints": [
+          "Stay on London Road. It’s on your left, before the houses give way to the canal.",
+          "The church that meets here is the Vine Church. Look at the building’s name.",
+          "It was the village school: the London Road boys’ school."
+        ],
+        "findMe": "Nothing hidden: players read the building’s name from the pavement.",
+        "backupSpot": "",
+        "estMin": 6,
+        "hotCold": {
+          "enabled": true,
+          "radiusM": 30,
+          "unlockMin": 1
+        },
+        "map": {
+          "x": 56.5,
+          "y": 33.5
+        },
+        "notes": [
+          "GPS is approximate (OpenStreetMap, or the photo’s geotag): walk the route to confirm it.",
+          "The Vine Church meets at “The Old School, London Road, RG29 1AJ” (Find a Church). Boys moved here from the Buryfields school at seven (Odiham Society: George Pither recalls schooldays); “the London Road school (now The Vine Church)” (Robert May’s School history).",
+          "Check on your recce that “The Old School” or the church’s sign can be seen from the pavement, and which side of the road it’s on (hint 1 says left, walking north). If the name isn’t shown, ask the church’s name from its board instead (answer: vine)."
+        ],
+        "code": "OD-07",
+        "answer": {
+          "value": "school,the school,old school,the old school,boys school,boys’ school,boys' school,schoolhouse,school house,a school",
+          "match": "list",
+          "prompt": "What was this building before it became a church? (one word)"
+        },
+        "gps": {
+          "lat": 51.25572,
+          "lng": -0.93479,
+          "by": "manual"
+        }
+      },
+      {
         "id": "od-7",
         "gps": {
           "by": "manual",
@@ -333,13 +374,13 @@
           "x": 67.5,
           "y": 7.5
         },
-        "clue": "Follow London Road north out of the village until the road climbs over water: the Basingstoke Canal. On the bridge, open the cipher wheel. Nobody gives you the key: A becomes the first letter of the hill this bridge is named after. Decode the word to learn where your treasure waits.",
-        "code": "OD-07",
+        "clue": "Keep on up London Road until the road climbs over water: the Basingstoke Canal. On the bridge, open the cipher wheel. Nobody gives you the key: A becomes the first letter of the hill this bridge is named after. Decode the word to learn where your treasure waits.",
+        "code": "OD-08",
         "name": "The Canal Cipher",
         "type": "Mini-game",
         "zone": "The Canal",
         "hints": [
-          "London Road leaves the High Street by the war memorial and heads north to the canal.",
+          "Carry on north from the Old School: the road rises onto a bridge over the canal.",
           "The bridge is Colt Hill Bridge, so the key is A = C. Turn the wheel until C sits under A, then read each coded letter back.",
           "It’s the name of the pub beside the bridge: one word, two parts."
         ],
@@ -378,7 +419,7 @@
           "y": 10.0
         },
         "clue": "Your digits open the prize. Find the place your cipher named, by the bridge, and the host waiting with the cryptex. The digits make a year you’ve already met today.",
-        "code": "OD-08",
+        "code": "OD-09",
         "name": "The Waterwitch (finale)",
         "type": "Lockbox",
         "zone": "The Canal",
@@ -389,7 +430,8 @@
         ],
         "notes": [
           "GPS is approximate (OpenStreetMap, or the photo’s geotag): walk the route to confirm it. (Food Standards Agency register.)",
-          "The Waterwitch is a Chef & Brewer pub at Colt Hill, RG29 1AL (01256 702778); CAMRA lists it closed on Sundays: check hours and book a table. The cryptex code is 1783 (digits from checkpoints 2, 4, 5 and 6)."
+          "The Waterwitch is a Chef & Brewer pub at Colt Hill, RG29 1AL (01256 702778); CAMRA lists it closed on Sundays: check hours and book a table. The cryptex code is 1783 (digits from checkpoints 2, 4, 5 and 6).",
+          "The Waterwitch is itself Grade II listed; it was once called the New Inn (Historic England list entry 1272362)."
         ],
         "estMin": 8,
         "findMe": "The cryptex is with the host at a reserved table inside (arrange it with the pub first).",
