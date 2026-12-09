@@ -22,7 +22,7 @@ import { Scan, TagLanding } from './play/Scan';
 import { appFor, setApp } from './shared/install';
 import { Rehearsal } from './tools/Rehearsal';
 import { Home } from './Home';
-import { AccountSecurity, ForgotPassword, ResetPassword } from './auth/Account';
+import { AccountAdmin, AccountSecurity, ForgotPassword, ResetPassword } from './auth/Account';
 import { RemoteSignInPhone } from './auth/RemoteSignIn';
 
 
@@ -63,6 +63,7 @@ export function App() {
         <Route path="/account/reset" element={<ResetPassword />} />
         <Route path="/account/remote/:id" element={<RemoteSignInPhone />} />
         <Route path="/account/security" element={<AccountSecurity />} />
+        <Route path="/account/admin" element={<AccountAdmin />} />
         <Route path="/" element={<Home />} />
         {/* Organiser pages name their game, like player pages: /build/<slug>/…, /gm/<slug>/…. */}
         <Route path="/build/:slug" element={<OrgGameScope app="build" />}>

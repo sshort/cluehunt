@@ -29,24 +29,11 @@ import { printablesForHunt } from '../shared/printableCatalog';
 import { MAX_CLUE_SETS } from '../shared/clueSets';
 import { SIGHT_DEFAULTS } from '../shared/sight';
 import { useWide } from '../components/useWide';
-import type { ChallengeKind, ClueSet, ClueSetOverride, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
+import type { ChallengeKind, ClueSet, ClueSetOverride, Features, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
 const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']] as const;
 
-const TYPE_GUIDE: Record<StopType, string> = {
-  Clue: 'Answer a question from the clue. No camera, tag or hidden code needed.',
-  'Mini-game': 'Solve an on-screen puzzle to unlock the checkpoint.',
-  QR: 'Scan a printed QR code at the checkpoint.',
-  NFC: 'Tap a physical NFC tag at the checkpoint.',
-  'QR + NFC': 'Find either a printed QR code or an NFC tag.',
-  'Live staff': 'Ask a briefed person for a password, then type it.',
-  'Hidden cache': 'Find a container and enter the code hidden inside.',
-  Photo: 'Match one chosen picture with the camera. Optional decoy pictures count as wrong guesses.',
-  Sight: 'Recognise an object or image with the camera using reference views; optional outline and GPS range.',
-  Lockbox: 'Finish the hunt by entering digits earned at earlier checkpoints.',
-};
-const TYPE_CHOICES = Object.keys(TYPE_GUIDE) as StopType[];
 
 function useDraft() {
   const db = useDB();
@@ -65,7 +52,6 @@ export function BuildHeader() {
   const live = db.versions[db.versions.length - 1];
   const dirty = useMemo(() => !live || JSON.stringify(live.hunt) !== JSON.stringify(db.draft), [db.draft, live]);
   const [flash, setFlash] = useState('');
-  const files = useHuntFiles();
   const f = featuresOf(db.draft);
   const [publishing, setPublishing] = useState(false);
   const cloud = useCloudStatus();
@@ -92,8 +78,6 @@ export function BuildHeader() {
           {cloud.cloud && <span title={cloud.lastSync ? `Last synced ${new Date(cloud.lastSync).toLocaleTimeString()}` : undefined}> · {cloud.waiting ? 'saving to the server…' : 'on the server'}</span>}
         </span>
         <div className="row wrap" style={{ marginLeft: 'auto', gap: 8 }}>
-          {canEdit && <button className="ghost" onClick={files.pick} title="Load a hunt file into the draft">Import</button>}
-          <button className="ghost" disabled={files.exporting} onClick={() => void files.exportJson()} title="Download the hunt design, pictures, setup plan and kit list as a hunt file">{files.exporting ? 'Exporting…' : 'Export'}</button>
           <Link to={O.build('playtest')} className="ghost">Playtest</Link>
           <InstallButton />
           {canEdit && <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>}
@@ -112,7 +96,6 @@ export function BuildHeader() {
         <NavLink to={O.build('settings')}>Settings</NavLink>
         <NavLink to="/build/games">Games</NavLink>
       </nav>
-      {files.ui}
     </header>
     <DeviceOnlyNote />
     </>
@@ -249,34 +232,43 @@ function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
     (o as Record<string, unknown>)[key] = copy[key] ?? undefined; // removed in the editor: back to the default
   });
   const name = team.name || 'this team';
-  return <div className="col" style={{ gap: 18 }}>
-    <div className="note"><span>What <b>{name}</b> sees at this checkpoint. Anything left blank or unticked uses the Default tab. Where it is, its code and its hints are shared by every team.</span></div>
-    <Field label={`Clue for ${name} (blank uses the default)`}><textarea className="fld" rows={4} placeholder={stop.clue} value={override?.clue ?? ''} onChange={(e) => change((o) => { o.clue = e.target.value || undefined; })} /></Field>
-    {stop.type !== 'Lockbox' && f.answers && <>
-      {stop.answer && <div className="small muted">Default question: {stop.answer.prompt} · Default answer: {stop.answer.value}</div>}
-      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.answer} onChange={(e) => change((o) => {
-        o.answer = e.target.checked ? { value: stop.answer?.value ?? '', match: stop.answer?.match ?? 'exact', prompt: stop.answer?.prompt ?? 'What did you find?' } : undefined;
-      })} />Different question or answer for {name}</label>
-      {override?.answer && <div className="row wrap" style={{ gap: 14 }}>
-        <Field label="Question"><input className="fld sm" value={override.answer.prompt} onChange={(e) => change((o) => { o.answer = { ...o.answer!, prompt: e.target.value }; })} /></Field>
-        <Field label="Accepted answer"><input className="fld sm" value={override.answer.value} onChange={(e) => change((o) => { o.answer = { ...o.answer!, value: e.target.value }; })} /></Field>
-        <Field label="Match"><select className="fld sm" value={override.answer.match} onChange={(e) => change((o) => { o.answer = { ...o.answer!, match: e.target.value as MatchRule }; })}><option value="exact">Exact</option><option value="list">List</option><option value="number">Number</option></select></Field>
-      </div>}
-      {!stop.answer && override?.answer && <p className="small muted">This checkpoint has no default answer, so only {name} must answer it.</p>}
-    </>}
-    {stop.challenge && <>
-      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.challenge} onChange={(e) => change((o) => { o.challenge = e.target.checked ? structuredClone(stop.challenge) : undefined; })} />Different mini-game for {name} (for example its own jigsaw picture)</label>
-      {override?.challenge && <ChallengeEditor key={`${team.id}:${stop.id}`} stop={teamStop} edit={editMedia('challenge')} />}
-    </>}
-    {stop.type === 'Photo' && f.photo && <>
-      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.photo} onChange={(e) => change((o) => { o.photo = e.target.checked ? { decoys: [], strictness: stop.photo?.strictness ?? 'normal' } : undefined; })} />Different photo to find for {name}</label>
-      {override?.photo && <PhotoTab key={`${team.id}:${stop.id}`} stop={teamStop} edit={editMedia('photo')} />}
-    </>}
-    {stop.type === 'Sight' && f.sight && <>
-      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.sight} onChange={(e) => change((o) => { o.sight = e.target.checked ? { refs: [], showGhost: stop.sight?.showGhost ?? true, threshold: stop.sight?.threshold ?? SIGHT_DEFAULTS.threshold, radiusM: stop.sight?.radiusM ?? SIGHT_DEFAULTS.radiusM } : undefined; })} />Different thing to recognise for {name}</label>
-      {override?.sight && <SightTab key={`${team.id}:${stop.id}`} stop={teamStop} hunt={hunt} teamId={team.id} />}
-    </>}
-    <div className="note"><span><b>{name} sees:</b> {override?.clue || stop.clue || 'No clue yet.'}</span></div>
+  const section = (title: string, children: ReactNode) => <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 16 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>{title}</h2>{children}</div>;
+  const arrivalOwn = (stop.type === 'Photo' && f.photo) || (stop.type === 'Sight' && f.sight);
+  return <div className="col" style={{ gap: 18, margin: '-22px -24px -26px', padding: '22px 24px 26px', background: 'var(--tint)', borderRadius: '0 0 16px 16px' }}>
+    <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+      <span className="grow" style={{ fontSize: 14 }}>Editing <b>{name}’s version</b> of this checkpoint. Anything left blank or unticked uses the <b>Default</b>. Its name, place, code, placement and hints are shared by every team.</span>
+      {override && <button className="mini" style={{ color: 'var(--error)' }} onClick={() => confirm(`Clear ${name}’s version of ${stop.name}? ${name} will see the default here.`) && change((o) => { for (const k of Object.keys(o)) delete (o as Record<string, unknown>)[k]; })}>Clear {name}’s version</button>}
+    </div>
+    {section('Clue', <Field label={`Clue for ${name} (blank uses the default)`}><textarea className="fld" rows={4} placeholder={stop.clue} value={override?.clue ?? ''} onChange={(e) => change((o) => { o.clue = e.target.value || undefined; })} /></Field>)}
+    {arrivalOwn && section('Arrival', <>
+      {stop.type === 'Photo' && <>
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.photo} onChange={(e) => change((o) => { o.photo = e.target.checked ? { decoys: [], strictness: stop.photo?.strictness ?? 'normal' } : undefined; })} />Different photo to find for {name}</label>
+        {override?.photo && <PhotoTab key={`${team.id}:${stop.id}`} stop={teamStop} edit={editMedia('photo')} />}
+      </>}
+      {stop.type === 'Sight' && <>
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.sight} onChange={(e) => change((o) => { o.sight = e.target.checked ? { refs: [], showGhost: stop.sight?.showGhost ?? true, threshold: stop.sight?.threshold ?? SIGHT_DEFAULTS.threshold, radiusM: stop.sight?.radiusM ?? SIGHT_DEFAULTS.radiusM } : undefined; })} />Different thing to recognise for {name}</label>
+        {override?.sight && <SightTab key={`${team.id}:${stop.id}`} stop={teamStop} hunt={hunt} teamId={team.id} />}
+      </>}
+    </>)}
+    {stop.type !== 'Lockbox' && (stop.challenge || f.answers) && section('At the checkpoint', <>
+      {stop.challenge && <>
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.challenge} onChange={(e) => change((o) => { o.challenge = e.target.checked ? structuredClone(stop.challenge) : undefined; })} />Different mini-game for {name} (for example its own jigsaw picture)</label>
+        {override?.challenge && <ChallengeEditor key={`${team.id}:${stop.id}`} stop={teamStop} edit={editMedia('challenge')} locked />}
+      </>}
+      {f.answers && <>
+        {stop.answer && <div className="small muted">Default question: {stop.answer.prompt} · Default answer: {stop.answer.value}</div>}
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.answer} onChange={(e) => change((o) => {
+          o.answer = e.target.checked ? { value: stop.answer?.value ?? '', match: stop.answer?.match ?? 'exact', prompt: stop.answer?.prompt ?? 'What did you find?' } : undefined;
+        })} />Different question or answer for {name}</label>
+        {override?.answer && <div className="row wrap" style={{ gap: 14 }}>
+          <Field label="Question"><input className="fld sm" value={override.answer.prompt} onChange={(e) => change((o) => { o.answer = { ...o.answer!, prompt: e.target.value }; })} /></Field>
+          <Field label="Accepted answer"><input className="fld sm" value={override.answer.value} onChange={(e) => change((o) => { o.answer = { ...o.answer!, value: e.target.value }; })} /></Field>
+          <Field label="Match"><select className="fld sm" value={override.answer.match} onChange={(e) => change((o) => { o.answer = { ...o.answer!, match: e.target.value as MatchRule }; })}><option value="exact">Exact</option><option value="list">List</option><option value="number">Number</option></select></Field>
+        </div>}
+        {!stop.answer && override?.answer && <p className="small muted">This checkpoint has no default answer, so only {name} must answer it.</p>}
+      </>}
+    </>)}
+    <div className="note" style={{ background: '#fff' }}><span><b>{name} sees:</b> {override?.clue || stop.clue || 'No clue yet.'}</span></div>
   </div>;
 }
 
@@ -286,7 +278,7 @@ function StopsSection() {
   const O = useOrgLinks();
   const { hunt, set } = useDraft();
   const [selId, setSelId] = useState(() => sessionStorage.getItem('cluehunt.build.sel') ?? hunt.stops[2]?.id ?? hunt.stops[0].id);
-  const [tabPicked, setTab] = useState<'clue' | 'trigger' | 'photo' | 'sight' | 'hints' | 'place'>('clue');
+  const [tabPicked, setTab] = useState<StopTab>('clue');
   // Which version of the checkpoint is being edited: the default, or one Builder team's (kept while moving between checkpoints).
   const [teamId, setTeamId] = useState(() => sessionStorage.getItem('cluehunt.build.team') ?? '');
   const teams = hunt.clueSets ?? [];
@@ -308,13 +300,13 @@ function StopsSection() {
     sessionStorage.setItem('cluehunt.build.sel', id);
   };
   const f = featuresOf(hunt);
-  const triggerTab = stop.type === 'Mini-game' ? 'Mini-game' : stop.type === 'Sight' ? 'Backup code' : stop.type === 'Live staff' ? 'Password' : idx === E.finaleIndex(hunt) ? 'Finale' : stop.type === 'Hidden cache' ? 'Cache card' : f.qr && f.nfc ? 'QR & NFC' : f.qr ? 'QR code' : f.nfc ? 'NFC tag' : 'Link & code';
-  const photoOn = f.photo && stop.type === 'Photo';
-  const sightOn = f.sight && stop.type === 'Sight';
-  const tab = (tabPicked === 'photo' && !photoOn) || (tabPicked === 'sight' && !sightOn) || (tabPicked === 'hints' && !f.hints) ? 'clue' : tabPicked;
+  const tab = tabPicked === 'hints' && !f.hints ? 'clue' : tabPicked;
+  // The Arrival tab warns when its method still needs something (a photo or view to recognise).
+  const arrivalNeeds = (stop.type === 'Photo' && f.photo && !photoCovered(hunt, stop)) || (stop.type === 'Sight' && f.sight && !sightCovered(hunt, stop));
+  const activityNeeds = isFinale(hunt, stop) ? false : nothingToDo(stop, f);
   const edit = (fn: (s: Stop) => void) => set((h) => fn(h.stops[idx]));
   const digitNo = hunt.stops.slice(0, idx + 1).filter((s) => s.digit !== undefined).length;
-  const out = stop.type === 'Lockbox' ? 'the prize' : stop.digit !== undefined ? `Digit #${digitNo}` : 'the next clue';
+  const out = stop.type === 'Lockbox' ? 'the prize' : stop.digit !== undefined ? `cryptex digit ${stop.digit} (${ordinal(digitNo)} in the combination)` : 'the next clue';
 
   const move = (d: number) => set((h) => { moveStop(h, idx, idx + d); });
   const remove = () => {
@@ -351,11 +343,11 @@ function StopsSection() {
         <div className="col" style={{ padding: '22px 24px 0', gap: 6 }}>
           <div className="row wrap" style={{ gap: 10 }}>
             <h1 className="display" style={{ fontSize: 26 }}>{stop.name}</h1>
-            <span className="tag green" style={{ textTransform: 'none', letterSpacing: 0, fontSize: 12 }}>{stop.type}</span>
-            <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: 'var(--brass-text)' }}>Unlocks {out}</span>
+            <span className="tag green" style={{ textTransform: 'none', letterSpacing: 0, fontSize: 12 }} title="How players prove they’re here → what they do there">{arrivalShort(stop)} → {activityShort(stop, f)}</span>
+            <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: 'var(--brass-text)' }}>Gives {out}</span>
           </div>
           <div className="spread wrap">
-            <span className="muted" style={{ fontSize: 14 }}>{stop.location}</span>
+            <BasicsStrip stop={stop} hunt={hunt} edit={(fn) => set((h) => fn(h.stops[idx]))} />
             <span className="row">
               <button className="mini" onClick={() => move(-1)} disabled={idx === 0 || stop.type === 'Lockbox'} aria-label="Move up">↑</button>
               <button className="mini" onClick={() => move(1)} disabled={idx >= hunt.stops.length - 2} aria-label="Move down">↓</button>
@@ -367,33 +359,32 @@ function StopsSection() {
         {teams.length > 0 && <div role="tablist" aria-label="Whose version of this checkpoint" className="row wrap" style={{ padding: '14px 24px 0', gap: 6, alignItems: 'center' }}>
           <span className="small muted" style={{ marginRight: 4 }}>Version:</span>
           {[{ id: '', name: 'Default', what: '' }, ...teams.map((t) => ({ id: t.id, name: t.name || 'Unnamed team', what: overrideSummary(t.overrides[stop.id]) }))].map((v) => (
-            <button key={v.id || 'default'} role="tab" aria-selected={team?.id === v.id || (!team && !v.id)} className={(team?.id ?? '') === v.id ? 'primary-sm' : 'ghost'} style={{ padding: '6px 12px' }} title={v.what ? `Own ${v.what}` : v.id ? 'Uses the default' : 'What every team sees unless its own tab changes it'} onClick={() => pickTeam(v.id)}>
-              {v.name}{v.what ? ' •' : ''}
+            <button key={v.id || 'default'} role="tab" aria-selected={team?.id === v.id || (!team && !v.id)} className={(team?.id ?? '') === v.id ? 'primary-sm' : 'ghost'} style={{ padding: '6px 12px' }} title={v.what ? `Own ${v.what}` : v.id ? 'Uses the default' : 'What every team sees unless its own version changes it'} onClick={() => pickTeam(v.id)}>
+              {v.name}{v.what && <span style={{ fontWeight: 400, opacity: 0.85, marginLeft: 6 }}>· own {v.what}</span>}
             </button>
           ))}
         </div>}
         {team ? <div className="col" style={{ padding: '22px 24px 26px', gap: 18 }}><TeamOverrideEditor stop={stop} team={team} /></div> : <>
         <div role="tablist" aria-label="Checkpoint settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
-          {([['clue', f.answers ? 'Clue & answer' : 'Clue'], ['trigger', triggerTab], ...(photoOn ? [['photo', photoCovered(hunt, stop) ? 'Photo' : 'Photo ⚠'] as const] : []), ...(sightOn ? [['sight', sightCovered(hunt, stop) ? 'Sight' : 'Sight ⚠'] as const] : []), ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
+          {([['clue', 'Clue'], ['arrival', arrivalNeeds ? 'Arrival ⚠' : 'Arrival'], ['activity', activityNeeds ? 'At the checkpoint ⚠' : 'At the checkpoint'], ...(f.hints ? [['hints', 'Hints'] as const] : []), ['place', 'Placement']] as const).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}</button>
           ))}
         </div>
         <div className="col" style={{ padding: '22px 24px 26px', gap: 18 }}>
-          {tab === 'clue' && <ClueTab stop={stop} edit={edit} hunt={hunt} changeType={(type) => set((h) => {
+          {tab === 'clue' && <ClueTab stop={stop} edit={edit} />}
+          {tab === 'arrival' && <ArrivalTab stop={stop} edit={edit} hunt={hunt} changeType={(type) => set((h) => {
             h.features = featuresForStopType(featuresOf(h), type);
             const s = h.stops[idx];
             s.type = type;
             if (type === 'Clue') s.answer ??= { value: '', match: 'exact', prompt: 'What did you find?' };
-            if (type === 'Mini-game' && !s.challenge) {
-              const next = featuresOf(h);
-              s.challenge = defaultChallenge(next.challenges.cryptex ? 'cryptex' : challengeKinds(next)[0] ?? 'button');
-            }
           })} />}
-          {tab === 'trigger' && <TriggerTab stop={stop} edit={edit} />}
-          {tab === 'photo' && !stop.photo?.target && photoCovered(hunt, stop) && <div className="note"><span>Every team has its own photo here (its Version tab), so a default isn’t needed. Add one only for teams you add later.</span></div>}
-          {tab === 'photo' && <PhotoTab stop={stop} edit={edit} />}
-          {tab === 'sight' && !stop.sight?.refs.length && sightCovered(hunt, stop) && <div className="note"><span>Every team has its own view to recognise here (its Version tab), so a default isn’t needed. Add one only for teams you add later.</span></div>}
-          {tab === 'sight' && <SightTab stop={stop} hunt={hunt} />}
+          {tab === 'activity' && <ActivityTab stop={stop} hunt={hunt} edit={(fn) => set((h) => {
+            const s = h.stops[idx];
+            fn(s);
+            // No arrival check: a mini-game makes it a Mini-game checkpoint, none a Clue one (answered from the clue).
+            if (s.type === 'Clue' && s.challenge) { s.type = 'Mini-game'; h.features = featuresForStopType(featuresOf(h), 'Mini-game'); }
+            if (s.type === 'Mini-game' && !s.challenge) s.type = 'Clue';
+          })} />}
           {tab === 'hints' && f.hints && <HintsTab stop={stop} edit={edit} hunt={hunt} />}
           {tab === 'place' && <PlaceTab stop={stop} edit={edit} hunt={hunt} />}
         </div>
@@ -423,77 +414,81 @@ function instructionWhen(stop: Stop): string {
     : `${before}on the Found message: finding this checkpoint solves it.`;
 }
 
-function ClueTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; hunt: Hunt; changeType: (type: StopType) => void }) {
+type StopTab = 'clue' | 'arrival' | 'activity' | 'hints' | 'place';
+
+const isFinale = (hunt: Hunt, stop: Stop) => hunt.stops[E.finaleIndex(hunt)]?.id === stop.id;
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
+
+/** How players prove they're at the checkpoint. "none": nothing to check, it's done on the phone (Clue and Mini-game types). */
+type Arrival = Exclude<StopType, 'Clue' | 'Mini-game' | 'Lockbox'> | 'none';
+const ARRIVALS: { value: Arrival; label: string; about: string }[] = [
+  { value: 'QR', label: 'Scan a QR code', about: 'A printed QR card at the spot.' },
+  { value: 'NFC', label: 'Tap an NFC tag', about: 'A tag hidden in the decor; phones tap it.' },
+  { value: 'QR + NFC', label: 'QR code or NFC tag', about: 'Either works: a QR plaque with a tag behind it.' },
+  { value: 'Live staff', label: 'Password from staff', about: 'A briefed person gives a password; players type it.' },
+  { value: 'Hidden cache', label: 'Code in a hidden cache', about: 'A container with a code (or QR card) inside.' },
+  { value: 'Photo', label: 'Find a photo', about: 'Point the camera at the right picture among decoys.' },
+  { value: 'Sight', label: 'Recognise a real thing', about: 'Point the camera at a sculpture, building, tree or sign.' },
+  { value: 'none', label: 'No check', about: 'Nothing at the spot: it’s all done on the phone, from the clue.' },
+];
+const arrivalOf = (stop: Stop): Arrival | 'finale' => (stop.type === 'Lockbox' ? 'finale' : stop.type === 'Clue' || stop.type === 'Mini-game' ? 'none' : stop.type);
+function arrivalShort(stop: Stop): string {
+  const a = arrivalOf(stop);
+  return a === 'finale' ? 'Finale' : a === 'none' ? 'No check' : { QR: 'QR scan', NFC: 'NFC tap', 'QR + NFC': 'QR or NFC', 'Live staff': 'Staff password', 'Hidden cache': 'Hidden cache', Photo: 'Photo', Sight: 'Sight' }[a];
+}
+function activityShort(stop: Stop, f: Features): string {
+  if (stop.type === 'Lockbox') return 'Open the cryptex';
+  const parts = [stop.challenge && f.challenges[stop.challenge.kind] && stop.challenge.title, f.answers && stop.answer && 'Answer'].filter(Boolean);
+  return parts.length ? parts.join(' + ') : 'Next clue';
+}
+/** With no arrival check, players need something to do: a question or a mini-game. */
+const nothingToDo = (stop: Stop, f: Features) => arrivalOf(stop) === 'none' && !(f.answers && stop.answer) && !stop.challenge;
+
+/** Name, place, area, minutes and phase: one line that opens to edit. Shared by every team's version. */
+function BasicsStrip({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
+  const [open, setOpen] = useState(false);
   const f = featuresOf(hunt);
+  const phase = hunt.phases?.find((p) => p.id === stop.phaseId);
+  if (!open) return (
+    <span className="row wrap" style={{ gap: 8, fontSize: 14 }}>
+      <span className="muted">{[stop.location || 'No place name', stop.zone && `Area: ${stop.zone}`, `~${stop.estMin} min`, f.phases && (phase ? `Phase: ${phase.name}` : 'Always active')].filter(Boolean).join(' · ')}</span>
+      <button className="mini" onClick={() => setOpen(true)}>Edit details</button>
+    </span>
+  );
   return (
-    <>
+    <div className="col" style={{ gap: 12, flex: '1 1 100%', padding: 14, borderRadius: 12, background: 'var(--paper)' }}>
       <div className="row wrap" style={{ gap: 16 }}>
         <Field label="Checkpoint name"><input className="fld sm" value={stop.name} onChange={(e) => edit((s) => { s.name = e.target.value; })} /></Field>
-        <Field label="Location"><input className="fld sm" value={stop.location} onChange={(e) => edit((s) => { s.location = e.target.value; })} /></Field>
+        <Field label="Place name (players see it once they’re there)"><input className="fld sm" value={stop.location} onChange={(e) => edit((s) => { s.location = e.target.value; })} /></Field>
       </div>
       <div className="row wrap" style={{ gap: 16 }}>
-        <Field label="Type"><select className="fld sm" value={stop.type} onChange={(e) => changeType(e.target.value as StopType)}>{TYPE_CHOICES.map((t) => <option key={t} value={t}>{t}</option>)}</select></Field>
-        <Field label="Zone (area of the venue)">
+        <Field label="Area (groups the list and setup routes)">
           <input className="fld sm" list="hunt-zones" value={stop.zone} placeholder="e.g. Ground floor" onChange={(e) => edit((s) => { s.zone = e.target.value.slice(0, 60); })} />
           <datalist id="hunt-zones">{[...new Set(hunt.stops.map((s) => s.zone).filter(Boolean))].map((z) => <option key={z} value={z} />)}</datalist>
         </Field>
         <Field label="Estimated minutes" flex="0 1 160px"><input className="fld sm" type="number" min={1} value={stop.estMin} onChange={(e) => edit((s) => { s.estMin = +e.target.value; })} /></Field>
+        {f.phases && <Field label="Phase (when it’s open)">
+          <select className="fld sm" value={stop.phaseId ?? ''} onChange={(e) => edit((s) => { s.phaseId = e.target.value || undefined; })}>
+            <option value="">No phase: always active</option>
+            {(hunt.phases ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} · {E.describeSchedule(p)}</option>)}
+          </select>
+        </Field>}
       </div>
-      <div className="small muted" style={{ lineHeight: 1.45 }}>
-        <b>{stop.type}:</b> {TYPE_GUIDE[stop.type]} Selecting a type also turns on its feature for this hunt.
-        <details style={{ marginTop: 6 }}><summary style={{ cursor: 'pointer' }}>Compare all checkpoint types</summary>
-          <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>{TYPE_CHOICES.map((t) => <li key={t}><b>{t}:</b> {TYPE_GUIDE[t]}</li>)}</ul>
-        </details>
-      </div>
-      {f.phases && <Field label="Phase (when this checkpoint’s link and clue are active)">
-        <select className="fld sm" value={stop.phaseId ?? ''} onChange={(e) => edit((s) => { s.phaseId = e.target.value || undefined; })}>
-          <option value="">No phase: always active</option>
-          {(hunt.phases ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} · {E.describeSchedule(p)}</option>)}
-        </select>
-      </Field>}
-      {(stop.type === 'Live staff' || stop.type === 'Hidden cache') && (
-        <Field label={stop.type === 'Live staff' ? 'Password the staff member gives' : 'Code inside the cache'}>
-          <input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em', maxWidth: 320 }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} />
-          <span className="small muted">Players type this on the clue screen to find the checkpoint. It’s the checkpoint’s code, so it’s also on its QR card.</span>
-        </Field>
-      )}
+      <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(false)}>Done</button>
+    </div>
+  );
+}
+
+/** Getting there: the clue that leads players to this checkpoint. */
+function ClueTab({ stop, edit }: { stop: Stop; edit: Edit }) {
+  return (
+    <>
+      <span className="small muted">The clue that leads players here. How they prove they’ve arrived is on <b>Arrival</b>; what they do there is on <b>At the checkpoint</b>.</span>
       <Field label="Clue shown to players"><textarea className="fld" rows={5} value={stop.clue} onChange={(e) => edit((s) => { s.clue = e.target.value; })} /></Field>
-      <Field label="Instruction for players (optional)">
-        <input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the card" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} />
-        <span className="small muted">{instructionWhen(stop)}</span>
-      </Field>
       <div className="row wrap" style={{ gap: 8, fontSize: 13 }}>
         <span style={{ padding: '7px 12px', borderRadius: 999, background: 'var(--sand)' }}>{stop.type === 'Lockbox' ? 'Cryptex combination: digits in checkpoint order' : 'Clue card'}</span>
         <button onClick={() => alert('Media upload goes to the file store (compressed to ~100–200 KB). Not wired in this model.')} style={{ padding: '7px 12px', borderRadius: 999, border: '1px dashed #BDB6A6', background: 'transparent', fontSize: 13, color: 'var(--body)' }}>+ Add photo, video or audio</button>
       </div>
-      {stop.type !== 'Lockbox' && (
-        <div className="col" style={{ gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-          {f.answers && <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>
-            <input type="checkbox" checked={!!stop.answer} onChange={(e) => edit((s) => { s.answer = e.target.checked ? { value: '', match: 'exact', prompt: 'What did you find?' } : undefined; })} style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
-            Players must answer after finding it
-          </label>}
-          {f.answers && stop.answer && (
-            <>
-              <Field label="Question"><input className="fld sm" value={stop.answer.prompt} onChange={(e) => edit((s) => { s.answer!.prompt = e.target.value; })} /></Field>
-              <div className="row wrap" style={{ gap: 16 }}>
-                <Field label="Correct answer"><input className="fld sm" value={stop.answer.value} onChange={(e) => edit((s) => { s.answer!.value = e.target.value; })} /></Field>
-                <Field label="How to match it">
-                  <select className="fld sm" value={stop.answer.match} onChange={(e) => edit((s) => { s.answer!.match = e.target.value as MatchRule; })}>
-                    <option value="exact">Exact, ignore capitals</option>
-                    <option value="list">Any from a list (comma-separated)</option>
-                    <option value="number">Number only</option>
-                  </select>
-                </Field>
-              </div>
-            </>
-          )}
-          {f.cryptex && <div className="row wrap" style={{ gap: 16 }}>
-            <Field label="Lockbox digit this checkpoint gives (blank for none)" flex="0 1 320px">
-              <input className="fld sm" inputMode="numeric" maxLength={1} value={stop.digit ?? ''} onChange={(e) => edit((s) => { const v = e.target.value.replace(/\D/g, ''); s.digit = v === '' ? undefined : +v; })} />
-            </Field>
-          </div>}
-        </div>
-      )}
       {stop.notes.length > 0 && (
         <div className="col" style={{ gap: 6 }}>
           <div className="spread"><b style={{ fontSize: 13 }}>Playtest notes</b><button className="mini" onClick={() => edit((s) => { s.notes = []; })}>Clear</button></div>
@@ -504,7 +499,101 @@ function ClueTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; hun
   );
 }
 
-function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
+/** Arriving: how players prove they're at the checkpoint, and what that needs (a code to print, a photo, a view). */
+function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; hunt: Hunt; changeType: (type: StopType) => void }) {
+  const a = arrivalOf(stop);
+  if (a === 'finale') return <TriggerTab stop={stop} />;
+  const choose = (v: Arrival) => changeType(v === 'none' ? (stop.challenge ? 'Mini-game' : 'Clue') : v);
+  return (
+    <>
+      <div className="col" style={{ gap: 8 }}>
+        <span className="lbl">How players prove they’re here</span>
+        <div role="radiogroup" aria-label="How players prove they’re here" className="row wrap" style={{ gap: 8 }}>
+          {ARRIVALS.map((x) => (
+            <button key={x.value} role="radio" aria-checked={a === x.value} className={`chip ${a === x.value ? 'on' : ''}`} title={x.about} onClick={() => a !== x.value && choose(x.value)}>{x.label}</button>
+          ))}
+        </div>
+        <span className="small muted">{ARRIVALS.find((x) => x.value === a)?.about} Choosing one also turns on its feature for this hunt.</span>
+      </div>
+      {(a === 'Live staff' || a === 'Hidden cache') && (
+        <Field label={a === 'Live staff' ? 'Password the staff member gives' : 'Code inside the cache'}>
+          <input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em', maxWidth: 320 }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} />
+          <span className="small muted">Players type this on their clue screen. Say how to get it in the clue.</span>
+        </Field>
+      )}
+      {a === 'Photo' && <>
+        {!stop.photo?.target && photoCovered(hunt, stop) && <div className="note"><span>Every team has its own photo here (its version), so a default isn’t needed. Add one only for teams you add later.</span></div>}
+        <PhotoTab stop={stop} edit={edit} />
+      </>}
+      {a === 'Sight' && <>
+        {!stop.sight?.refs.length && sightCovered(hunt, stop) && <div className="note"><span>Every team has its own view to recognise here (its version), so a default isn’t needed. Add one only for teams you add later.</span></div>}
+        <SightTab stop={stop} hunt={hunt} />
+      </>}
+      {a === 'none'
+        ? <div className="note"><span>Nothing to place or scan: players do this checkpoint on their phone, from the clue. Give them a question or a mini-game on <b>At the checkpoint</b>. Its code <b style={{ letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback.</span></div>
+        : <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+            {a === 'Sight' || a === 'Photo' ? <h2 style={{ fontSize: 15, fontWeight: 600 }}>Backup code</h2> : null}
+            <TriggerTab stop={stop} />
+          </div>}
+    </>
+  );
+}
+
+/** Once there: the instruction, a mini-game, a question to answer, and the cryptex digit it gives. */
+function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
+  const f = featuresOf(hunt);
+  const finale = isFinale(hunt, stop);
+  const digitNo = hunt.stops.slice(0, hunt.stops.findIndex((s) => s.id === stop.id) + 1).filter((s) => s.digit !== undefined).length;
+  return (
+    <>
+      <span className="small muted">What players do once they’re here{arrivalOf(stop) === 'none' ? ' (from the clue: there’s no arrival check)' : ''}, and what it gives them.</span>
+      {nothingToDo(stop, f) && <div className="err">With no arrival check, players need something to do here: ask a question or add a mini-game.</div>}
+      <Field label="Instruction for players (optional)">
+        <input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the card" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} />
+        <span className="small muted">{instructionWhen(stop)}</span>
+      </Field>
+      {finale ? (
+        <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+          <h2 style={{ fontSize: 15, fontWeight: 600 }}>The cryptex</h2>
+          <span className="small muted">Players open the number cryptex with the digits from earlier checkpoints, in checkpoint order.</span>
+          {stop.challenge && <>
+            <span className="small muted">The finale goes straight to the cryptex, so the {stop.challenge.title} set here is ignored.</span>
+            <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => edit((s) => { s.challenge = undefined; })}>Remove the mini-game</button>
+          </>}
+        </div>
+      ) : <>
+        {(challengeKinds(f).length > 0 || stop.challenge) && <ChallengeEditor stop={stop} edit={edit} />}
+        {f.answers && <div className="col" style={{ gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+          <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>
+            <input type="checkbox" checked={!!stop.answer} onChange={(e) => edit((s) => { s.answer = e.target.checked ? { value: '', match: 'exact', prompt: 'What did you find?' } : undefined; })} style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
+            Players answer a question{stop.challenge ? ' after the mini-game' : ''}
+          </label>
+          {stop.answer && <>
+            <Field label="Question"><input className="fld sm" value={stop.answer.prompt} onChange={(e) => edit((s) => { s.answer!.prompt = e.target.value; })} /></Field>
+            <div className="row wrap" style={{ gap: 16 }}>
+              <Field label="Correct answer"><input className="fld sm" value={stop.answer.value} onChange={(e) => edit((s) => { s.answer!.value = e.target.value; })} /></Field>
+              <Field label="How to match it">
+                <select className="fld sm" value={stop.answer.match} onChange={(e) => edit((s) => { s.answer!.match = e.target.value as MatchRule; })}>
+                  <option value="exact">Exact, ignore capitals</option>
+                  <option value="list">Any from a list (comma-separated)</option>
+                  <option value="number">Number only</option>
+                </select>
+              </Field>
+            </div>
+          </>}
+        </div>}
+        {f.cryptex && <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+          <Field label="Cryptex digit this checkpoint gives">
+            <input className="fld sm" inputMode="numeric" maxLength={1} placeholder="None" value={stop.digit ?? ''} onChange={(e) => edit((s) => { const v = e.target.value.replace(/\D/g, ''); s.digit = v === '' ? undefined : +v; })} style={{ maxWidth: 120 }} />
+          </Field>
+          <span className="small muted">{stop.digit !== undefined ? `Players get ${stop.digit} here: the ${ordinal(digitNo)} digit of the combination (digits go in checkpoint order).` : 'Blank: no digit here.'}</span>
+        </div>}
+      </>}
+    </>
+  );
+}
+
+function TriggerTab({ stop }: { stop: Stop }) {
   const [color, setColor] = useState<string>(QR_COLORS[0][1]);
   const [mono, setMono] = useState(true);
   const [writeQr, setWriteQr] = useState(false);
@@ -515,12 +604,12 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
   const canWebNfc = 'NDEFReader' in window;
   const draft = useDB().draft;
   const f = featuresOf(draft);
-  const isFinale = draft.stops[E.finaleIndex(draft)]?.id === stop.id;
+  const finale = isFinale(draft, stop);
   // Nothing to scan: a mini-game is played from the clue, a staff password is typed, the finale opens from its clue.
   const mini = stop.type === 'Mini-game';
   const staff = stop.type === 'Live staff';
   const cache = stop.type === 'Hidden cache';
-  const noTag = mini || staff || isFinale;
+  const noTag = mini || staff || finale;
 
   const writeNfc = async () => {
     try {
@@ -534,8 +623,8 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
 
   return (
     <div className="row wrap" style={{ gap: 24, alignItems: 'flex-start' }}>
-      {staff && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Password</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Brief the staff member with the password <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b>. Players type it on their clue screen. There’s no QR code or tag to print. Change the password in Placement.</span></div>}
-      {isFinale && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Finale</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Players open the number cryptex from the final clue, once they’ve finished the other checkpoints: there’s nothing to scan and no tag to print. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback.</span></div>}
+      {staff && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Password</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Brief the staff member with the password <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b>. Players type it on their clue screen. There’s no QR code or tag to print. Change the password above.</span></div>}
+      {finale && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Finale</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Players open the number cryptex from the final clue, once they’ve finished the other checkpoints: there’s nothing to scan and no tag to print. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback.</span></div>}
       {f.qr && !noTag && (
       <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>{cache ? 'Card for inside the cache' : 'QR code'}</h2>
@@ -570,21 +659,13 @@ function TriggerTab({ stop, edit }: { stop: Stop; edit: Edit }) {
         <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Write it with a free app such as NFC Tools. Use NTAG213; on-metal tags for metal surfaces.</span>
       </div>
       )}
-      {mini && <span className="small muted" style={{ flex: '1 1 100%' }}>A Mini-game checkpoint has no QR code or NFC tag: players open the game from their clue. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback, typed on the Scan screen.</span>}
       {!f.qr && !f.nfc && !noTag && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Code</h2><span className="small muted">Players type <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> on the Scan screen, or open <b style={{ color: 'var(--ink)' }}>{url}</b>. Change the code in Placement.</span></div>}
-      {isFinale && stop.challenge ? (
-        <div className="col" style={{ flex: '1 1 100%', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600 }}>What the link opens</h2>
-          <span className="small muted">The finale goes straight to the number cryptex, so its link can’t open a mini-game. The {stop.challenge.title} set here is ignored.</span>
-          <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => edit((s) => { s.challenge = undefined; })}>Remove the mini-game</button>
-        </div>
-      ) : !isFinale && (challengeKinds(f).length > 0 || stop.type === 'Mini-game') && <ChallengeEditor stop={stop} edit={edit} />}
     </div>
   );
 }
 
 /** What the QR / NFC link opens: straight to the clue, or a challenge to solve first. */
-function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
+function ChallengeEditor({ stop, edit, locked }: { stop: Stop; edit: Edit; locked?: boolean }) {
   const c = stop.challenge;
   const f = featuresOf(useDB().draft);
   const url = tagUrl(useOpenGame().slug, stop.code);
@@ -593,10 +674,10 @@ function ChallengeEditor({ stop, edit }: { stop: Stop; edit: Edit }) {
   const num = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(+v || lo)));
   return (
     <div className="col" style={{ flex: '1 1 100%', gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-      <h2 style={{ fontSize: 15, fontWeight: 600 }}>{stop.type === 'Mini-game' ? 'Mini-game to unlock this checkpoint' : 'What the link opens'}</h2>
-      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{stop.type === 'Mini-game' ? 'Players open this game from their clue. Solving it unlocks the stop and' + (stop.answer ? ' lets them answer.' : ' gives them the next clue.') : <>The QR and NFC tag both open <b style={{ color: 'var(--ink)' }}>{url}</b>. Add a challenge and players must solve it on that page before the checkpoint counts{stop.answer ? ' and they can answer' : ''}.</>}</span>
+      <h2 style={{ fontSize: 15, fontWeight: 600 }}>Mini-game</h2>
+      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{stop.type === 'Mini-game' || stop.type === 'Clue' ? 'Players open it from their clue. Solving it completes the checkpoint' + (stop.answer ? ', then they answer.' : '.') : <>Once they’ve arrived, the checkpoint’s link (<b style={{ color: 'var(--ink)' }}>{url}</b>) opens this game: they solve it before the checkpoint counts{stop.answer ? ' and they can answer' : ''}.</>}</span>
       <div className="row wrap" style={{ gap: 8 }}>
-        {stop.type !== 'Mini-game' && <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>Clue only</button>}
+        {!locked && <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>No mini-game</button>}
         {CHALLENGE_KINDS.filter((k) => challengeKinds(f).includes(k.kind as ChallengeKind) || c?.kind === k.kind).map((k) => (
           <button key={k.kind} className={`chip ${c?.kind === k.kind ? 'on' : ''}`} aria-pressed={c?.kind === k.kind} title={k.blurb} onClick={() => { setSolved(false); edit((s) => { s.challenge = defaultChallenge(k.kind as ChallengeKind); }); }}>{k.name}</button>
         ))}

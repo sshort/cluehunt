@@ -145,18 +145,18 @@ export function featureWarnings(h: Hunt): string[] {
   const count = (n: number, what: string, then: string) => n && w.push(`${n} checkpoint${n > 1 ? 's' : ''} ${what.replace(/\{([^|}]*)\|([^}]*)\}/g, n > 1 ? '$2' : '$1')}: ${then}`);
   count(h.stops.filter((s) => !typeAllowed(s.type, f)).length, '{has|have} a type that’s switched off', 'they still work by typing their code, but change their type');
   count(h.stops.filter((s) => s.challenge && !f.challenges[s.challenge.kind]).length, '{uses|use} a switched-off mini-game', 'their links open straight to the clue');
-  count(h.stops.filter((s) => s.type === 'Mini-game' && !s.challenge).length, '{is|are} a Mini-game checkpoint with no game', 'choose a mini-game in the checkpoint’s Trigger tab');
+  count(h.stops.filter((s) => s.type === 'Mini-game' && !s.challenge).length, '{is|are} a Mini-game checkpoint with no game', 'choose one on the checkpoint’s At the checkpoint tab');
   if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the checkpoint solves it');
   if (h.clueSets?.length && !f.teams) w.push('Builder teams need Teams switched on.');
   if (h.clueSets?.length && !f.answers && h.clueSets.some((set) => Object.values(set.overrides).some((o) => o.answer))) w.push('Team answer overrides need Answers switched on.');
   if (!f.cryptex) count(h.stops.filter((s) => s.digit !== undefined).length, '{gives|give} a digit', 'digits are hidden and there’s no cryptex');
   if (!f.hotCold) count(h.stops.filter((s) => s.hotCold.enabled).length, '{uses|use} hot or cold', 'the meter is hidden');
   if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time');
-  if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !photoCovered(h, s)).length, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo in the checkpoint’s Photo tab (or one on every team’s Version tab); until then players type the code');
-  if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && !sightCovered(h, s)).length, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one in the checkpoint’s Sight tab (or one on every team’s Version tab); until then players type its code');
+  if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !photoCovered(h, s)).length, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo on the checkpoint’s Arrival tab (or one in every team’s version); until then players type the code');
+  if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && !sightCovered(h, s)).length, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one on the checkpoint’s Arrival tab (or one in every team’s version); until then players type its code');
   // Reference photos fingerprinted before the square views (SightRef.fp) match tilted or distant views less well.
   const stale = (r: { photo?: string; fp?: number }) => !!r.photo && r.fp !== SIGHT_FP;
-  if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && [s.sight, ...(h.clueSets ?? []).map((c) => c.overrides[s.id]?.sight)].some((x) => x?.refs.some(stale))).length, '{has|have} reference photos with older fingerprints', 'open the Sight tab (and each team’s Version) and tap Update fingerprints, so tilted or distant views match');
+  if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && [s.sight, ...(h.clueSets ?? []).map((c) => c.overrides[s.id]?.sight)].some((x) => x?.refs.some(stale))).length, '{has|have} reference photos with older fingerprints', 'open the checkpoint’s Arrival tab (and each team’s version) and tap Update fingerprints, so tilted or distant views match');
   const last = h.stops[h.stops.length - 1];
   if (f.cryptex && last?.type === 'Lockbox' && last.challenge) w.push('The final Lockbox has a link mini-game. It’s ignored: players go straight to the number cryptex. Set its link to “Clue only”.');
   if (f.cryptex && last?.type !== 'Lockbox') w.push('The last checkpoint isn’t a Lockbox, so the cryptex finale is skipped.');
