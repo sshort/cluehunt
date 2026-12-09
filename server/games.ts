@@ -9,7 +9,7 @@ import { parseHuntFile } from '../src/shared/io';
 import { slugError, slugify, uniqueSlug } from '../src/shared/slug';
 import type { DB, Hunt, RehearsalCheck, SetupItem } from '../src/shared/types';
 import type { Role } from './auth';
-import type { Queryable } from './db';
+import type { Db, Queryable } from './db';
 
 export class ApiError extends Error {
   constructor(public status: 400 | 401 | 403 | 404 | 409, message: string) {
@@ -68,7 +68,9 @@ export async function createGame(q: Queryable, ownerId: string, opts: { title: s
   const id = `g_${randomUUID()}`;
   await q.query('insert into games (id, slug, title, created_by) values ($1, $2, $3, $4)', [id, slug, title, ownerId]);
   await q.query('insert into game_members (game_id, organiser_id, role) values ($1, $2, $3)', [id, ownerId, 'owner']);
-  await q.query('insert into hunt_drafts (game_id, hunt, saved_by) values ($1, $2, $3)', [id, JSON.stringify(hunt), ownerId]);
+  // A hunt file or example carries its pictures inline: store them as this game's uploads.
+  const stored = (await storeHuntPictures(q, { id, slug, title }, ownerId, hunt)).hunt;
+  await q.query('insert into hunt_drafts (game_id, hunt, saved_by) values ($1, $2, $3)', [id, JSON.stringify(stored), ownerId]);
   await q.query('insert into game_state (game_id, setup, rehearsal) values ($1, $2, $3)', [id, JSON.stringify(setupFor(hunt)), JSON.stringify(rehearsalFor(hunt))]);
   return { id, slug, title, warnings };
 }
@@ -149,9 +151,11 @@ export async function saveDraft(q: Queryable, game: GameRow, organiserId: string
   if (baseSavedAt && isoOrNull(cur.saved_at) !== new Date(baseSavedAt).toISOString()) {
     throw new ApiError(409, 'Someone else changed this draft since you opened it. Reload to see their changes.');
   }
-  const saved = (await q.query<{ saved_at: string }>('update hunt_drafts set hunt = $2, saved_at = now(), saved_by = $3 where game_id = $1 returning saved_at', [game.id, JSON.stringify(hunt), organiserId])).rows[0];
+  // Pictures pasted or imported inline: stored as uploads, and the Builder fetches the slimmer draft back.
+  const { hunt: slim, stored } = await storeHuntPictures(q, game, organiserId, hunt);
+  const saved = (await q.query<{ saved_at: string }>('update hunt_drafts set hunt = $2, saved_at = now(), saved_by = $3 where game_id = $1 returning saved_at', [game.id, JSON.stringify(slim), organiserId])).rows[0];
   if (hunt.title !== game.title) await q.query('update games set title = $2 where id = $1', [game.id, hunt.title]);
-  return { savedAt: isoOrNull(saved.saved_at), warnings };
+  return { savedAt: isoOrNull(saved.saved_at), warnings, ...(stored ? { picturesStored: stored } : {}) };
 }
 
 export async function publish(q: Queryable, game: GameRow, organiserId: string) {
@@ -322,19 +326,22 @@ export async function media(q: Queryable, id: string): Promise<{ contentType: st
 const INLINE_PICTURE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
 
 /**
- * The game's hunts with each picture carried as a data URL stored as an upload
- * instead, so phones fetch it once rather than in every copy of the hunt. Setup
- * photos stay as they are. A picture that can't be stored is left in place.
+ * Pictures carried inside a hunt as data URLs, stored as the game's uploads instead and referred to
+ * by /api/media/… URL, so the hunt stays small: phones and organisers' browsers fetch each picture
+ * once rather than in every copy of the hunt (a few big pictures inline fill a browser's storage).
+ * A picture that can't be stored (too big, an odd type) is left in place. Returns how many it stored.
  */
-async function storeInlinePictures(q: Queryable, game: GameRow, ownerId: string | null, d: DB): Promise<DB> {
+function pictureSwapper(q: Queryable, game: Pick<GameRow, 'id' | 'slug' | 'title'>, organiserId: string | null) {
   const stored = new Map<string, string>();
+  let count = 0;
   const swap = async (v: unknown): Promise<unknown> => {
     if (typeof v === 'string') {
       const m = INLINE_PICTURE.exec(v);
       if (!m) return v;
       if (!stored.has(v)) {
         try {
-          stored.set(v, (await saveMedia(q, game, ownerId, m[1], m[2])).url);
+          stored.set(v, (await saveMedia(q, game as GameRow, organiserId, m[1], m[2])).url);
+          count++;
         } catch {
           stored.set(v, v);
         }
@@ -353,10 +360,60 @@ async function storeInlinePictures(q: Queryable, game: GameRow, ownerId: string 
     }
     return v;
   };
-  const draft = (await swap(d.draft)) as Hunt;
+  return { swap, count: () => count };
+}
+
+/** A hunt with its inline pictures stored as the game's uploads (see pictureSwapper). */
+export async function storeHuntPictures(q: Queryable, game: Pick<GameRow, 'id' | 'slug' | 'title'>, organiserId: string | null, hunt: Hunt): Promise<{ hunt: Hunt; stored: number }> {
+  if (!JSON.stringify(hunt).includes('data:image/')) return { hunt, stored: 0 };
+  const s = pictureSwapper(q, game, organiserId);
+  const out = (await s.swap(hunt)) as Hunt;
+  return { hunt: out, stored: s.count() };
+}
+
+/** A whole device game's hunts (draft and published versions) with their inline pictures stored. Setup photos stay. */
+async function storeInlinePictures(q: Queryable, game: GameRow, ownerId: string | null, d: DB): Promise<DB> {
+  const s = pictureSwapper(q, game, ownerId);
+  const draft = (await s.swap(d.draft)) as Hunt;
   const versions: DB['versions'] = [];
-  for (const v of d.versions) versions.push({ ...v, hunt: (await swap(v.hunt)) as Hunt });
+  for (const v of d.versions) versions.push({ ...v, hunt: (await s.swap(v.hunt)) as Hunt });
   return { ...d, draft, versions };
+}
+
+/**
+ * Every game whose draft or published versions still carry pictures inline (made from a hunt file or
+ * an example before pictures were stored on create and save): store them as uploads. A changed draft
+ * gets a new saved time, so organisers' browsers fetch the slimmer copy. Run after migrations; safe
+ * to run again (a game with nothing inline is left alone).
+ */
+export async function moveInlinePictures(db: Db, log: (m: string) => void = () => {}): Promise<number> {
+  const games = (await db.query<{ id: string; slug: string; title: string; created_by: string | null }>(
+    `select g.id, g.slug, g.title, g.created_by from games g
+     where exists (select 1 from hunt_drafts d where d.game_id = g.id and d.hunt::text like '%data:image/%')
+        or exists (select 1 from hunt_versions v where v.game_id = g.id and v.hunt::text like '%data:image/%')`,
+  )).rows;
+  let moved = 0;
+  for (const g of games) {
+    const n = await db.tx(async (q) => {
+      let stored = 0;
+      const d = (await q.query<{ hunt: Hunt }>('select hunt from hunt_drafts where game_id = $1 for update', [g.id])).rows[0];
+      const s = pictureSwapper(q, g, g.created_by);
+      if (d && JSON.stringify(d.hunt).includes('data:image/')) {
+        const hunt = (await s.swap(d.hunt)) as Hunt;
+        await q.query('update hunt_drafts set hunt = $2, saved_at = now() where game_id = $1', [g.id, JSON.stringify(hunt)]);
+      }
+      const versions = (await q.query<{ version: number; hunt: Hunt }>("select version, hunt from hunt_versions where game_id = $1 and hunt::text like '%data:image/%'", [g.id])).rows;
+      for (const v of versions) {
+        // Same hunt, its pictures now by URL: players and organisers see no difference.
+        await q.query('update hunt_versions set hunt = $3 where game_id = $1 and version = $2', [g.id, v.version, JSON.stringify(await s.swap(v.hunt))]);
+      }
+      stored = s.count();
+      return stored;
+    });
+    if (n) log(`game ${g.slug}: stored ${n} inline picture(s) as uploads`);
+    moved += n;
+  }
+  return moved;
 }
 
 /** The real type of an image from its first bytes. */

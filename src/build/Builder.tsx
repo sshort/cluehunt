@@ -6,6 +6,7 @@ import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, ta
 import { starterPath } from '../shared/joinScan';
 import { joinPath } from '../shared/slug';
 import { PictureField } from './PictureField';
+import { StorageFullNote } from '../components/StorageFull';
 import { PinSizePicker, SiteMap, usePinSize } from '../components/SiteMap';
 
 import { ChallengeWidget } from '../play/Challenge';
@@ -111,6 +112,7 @@ export function BuildHeader() {
         <NavLink to={O.build('print')}>Print</NavLink>
         <NavLink to={O.build('settings')} className={() => (SETTINGS.some(([k]) => k === section) ? 'active' : '')}>Settings</NavLink>
       </nav>
+      <StorageFullNote />
     </header>
     <DeviceOnlyNote />
     </>

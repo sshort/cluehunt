@@ -460,5 +460,5 @@ export interface DB {
    * `savedAt`, setup lists as of `stateAt`, live resets up to `liveEpoch`). Kept in the copy itself, so
    * a tab never asks for less than it lacks, even when another tab fetched it and couldn't save it.
    */
-  sync?: { cursor: number; savedAt: string; stateAt: string; liveEpoch: number };
+  sync?: { cursor: number; savedAt: string; stateAt: string; liveEpoch: number; refetch?: boolean }; // refetch: get the draft and latest version again (e.g. the server slimmed their pictures)
 }

@@ -48,11 +48,61 @@ function readJson<T>(key: string): T | null {
 }
 
 function writeJson(key: string, v: unknown) {
+  const text = JSON.stringify(v);
   try {
-    localStorage.setItem(key, JSON.stringify(v));
+    localStorage.setItem(key, text);
+    if (storageFull && key.startsWith('cluehunt.game.')) setStorageFull(false);
+    return;
   } catch (err) {
-    console.error('Could not save', err);
+    if (!isQuotaError(err)) return console.error('Could not save', err);
   }
+  // Full: drop this browser's copies of other server games (they come back from the server when
+  // opened), largest first, until it fits.
+  for (const victim of spareCopies(key)) {
+    localStorage.removeItem(gameKey(victim));
+    localStorage.removeItem(cloudKey(victim));
+    try {
+      localStorage.setItem(key, text);
+      if (storageFull) setStorageFull(false);
+      return;
+    } catch { /* still full: drop another */ }
+  }
+  console.error(`Could not save ${key}: this browser’s storage for the hunt app is full`);
+  if (key.startsWith('cluehunt.game.')) setStorageFull(true);
+}
+
+const isQuotaError = (err: unknown) => err instanceof DOMException && (err.name === 'QuotaExceededError' || err.code === 22);
+
+/**
+ * Server games whose copy here can go: not the one being saved or open in this tab, and nothing of
+ * theirs waiting to be sent. Largest first.
+ */
+function spareCopies(saving: string): string[] {
+  try {
+    return spareCopiesOf(saving);
+  } catch {
+    return []; // the store is still loading (no game index yet)
+  }
+}
+function spareCopiesOf(saving: string): string[] {
+  const idle = (p: Record<string, unknown>) => Object.values(p).every((v) => !v || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && Object.values(v as object).every((x) => !x || (Array.isArray(x) && !x.length))));
+  return index.games
+    .filter((g) => g.cloud && gameKey(g.id) !== saving && g.id !== tab.openId && idle(readJson<{ pending?: Record<string, unknown> }>(cloudKey(g.id))?.pending ?? {}))
+    .map((g) => ({ id: g.id, size: localStorage.getItem(gameKey(g.id))?.length ?? 0 }))
+    .filter((g) => g.size > 0)
+    .sort((a, b) => b.size - a.size)
+    .map((g) => g.id);
+}
+
+/** This browser's storage for the app is full, so the open game's copy isn't being kept here. */
+let storageFull = false;
+const storageListeners = new Set<() => void>();
+function setStorageFull(v: boolean) {
+  storageFull = v;
+  storageListeners.forEach((l) => l());
+}
+export function useStorageFull(): boolean {
+  return useSyncExternalStore((cb) => { storageListeners.add(cb); return () => { storageListeners.delete(cb); }; }, () => storageFull);
 }
 
 /** Give every game a slug (indexes saved before slugs existed have none). */
@@ -1758,7 +1808,8 @@ async function sendCloud(id: string, slug: string) {
       const st = cloudState(id);
       // Changed again while saving: keep it pending.
       saveCloud(id, { ...st, savedAt: r.savedAt, pending: { ...st.pending, draft: db.draft !== hunt, gps: [] } });
-      if (db.sync && id === tab.openId) {
+      if (r.picturesStored) refetchCopy(id); // the server stored the pictures as uploads: fetch the slimmer draft
+      else if (db.sync && id === tab.openId) {
         applyingRemote = true;
         try { update((d) => { if (d.sync) d.sync.savedAt = r.savedAt; }); } finally { applyingRemote = false; }
       }
@@ -1831,11 +1882,29 @@ function copyHas(id: string) {
   const own = id === tab.openId ? db.sync : undefined;
   return {
     cursor: own?.cursor ?? st.cursor,
-    savedAt: own?.savedAt ?? st.savedAt,
+    savedAt: own?.refetch ? '' : (own?.savedAt ?? st.savedAt),
     stateAt: own?.stateAt ?? st.stateAt,
     liveEpoch: own?.liveEpoch ?? st.liveEpoch ?? 0,
-    version: id === tab.openId ? (db.versions.at(-1)?.version ?? 0) : st.version,
+    version: own?.refetch ? 0 : id === tab.openId ? (db.versions.at(-1)?.version ?? 0) : st.version,
   };
+}
+
+/** The open copy fetches its draft and latest version again on the next sync (they changed on the server). */
+function refetchCopy(id: string) {
+  if (id !== tab.openId) return;
+  const has = copyHas(id);
+  applyingRemote = true;
+  try {
+    update((d) => { d.sync = { cursor: has.cursor, savedAt: has.savedAt, stateAt: has.stateAt, liveEpoch: has.liveEpoch, refetch: true }; });
+  } finally {
+    applyingRemote = false;
+  }
+}
+
+/** Pictures carried inside the copy's hunts (data URLs) rather than by /api/media/… URL. */
+const INLINE = 'data:image/';
+function hasInlinePictures(d: DB): boolean {
+  return JSON.stringify(d.draft).includes(INLINE) || d.versions.some((v) => JSON.stringify(v.hunt).includes(INLINE));
 }
 
 async function pullCloud(id: string, slug: string) {
@@ -2000,6 +2069,9 @@ const CLOUD_STREAMING_MS = 30_000;
 export function startCloudSync(id: string): () => void {
   const meta = index.games.find((g) => g.id === id);
   if (!meta?.cloud) return () => {};
+  // A copy from before pictures were stored on the server: fetch the slimmer one (the server's
+  // migration has moved them). A big copy fills the browser's storage and slows every change.
+  if (id === tab.openId && !db.sync?.refetch && hasInlinePictures(db)) refetchCopy(id);
   let soon: ReturnType<typeof setTimeout> | undefined;
   let heard: ReturnType<typeof setTimeout> | undefined;
   let lastSync = 0;

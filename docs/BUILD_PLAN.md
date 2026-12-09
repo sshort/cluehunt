@@ -441,7 +441,10 @@ Done in code (`server/`, see README "API"):
 - **Hono API** on Node 24, bundled by esbuild into the `cluehunt-api` image (Dockerfile target
   `api`), with an admin CLI in the same image (`node dist-server/cli.js …`).
 - **Schema and migrations**: plain SQL in `server/migrations.ts`, applied in order by the
-  `migrate` service under an advisory lock and recorded in `schema_migrations`. Decision:
+  `migrate` service under an advisory lock and recorded in `schema_migrations`. After the
+  schema, `migrate` also stores any pictures still carried inside hunts (data URLs, from hunt
+  files and examples made before pictures were stored on create and save) as the game's
+  uploads (`moveInlinePictures`); a no-op once done. Decision:
   plain SQL rather than Drizzle/Kysely. The engine already defines the data shapes (`types.ts`),
   so the hunt is stored as JSON (one draft per game, immutable published versions). Teams,
   players and events are rows, because many phones write them at once. Setup, kit and rehearsal

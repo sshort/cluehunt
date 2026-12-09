@@ -1,7 +1,8 @@
 // Admin commands, run in the API image (`node dist-server/cli.js …`) or locally
 // with `npm run cli -- …`. All need DATABASE_URL.
 //
-//   migrate                                apply schema migrations
+//   migrate                                apply schema migrations, then store any pictures
+//                                          still carried inside hunts as uploads
 //   organiser add <email> [name…]          bootstrap an organiser and email a one-use password setup link
 //   import <hunt-file> <slug> [owner-email] [--publish] [--demo]
 //                                          make game <slug> from a hunt file (e.g. hunts/*.hunt.json),
@@ -14,7 +15,7 @@ import { blankHunt, dbFromPackage } from '../src/shared/games';
 import { parseHuntFile } from '../src/shared/io';
 import { addOrganiser, createPasswordReset, ROLES, type Role } from './auth';
 import { pgDb, type Db } from './db';
-import { importDeviceGame, setMember } from './games';
+import { importDeviceGame, moveInlinePictures, setMember } from './games';
 import { migrate } from './migrations';
 import { sendPasswordResetEmail } from './mail';
 
@@ -28,6 +29,9 @@ export async function run(db: Db, args: string[], log: (m: string) => void = con
   const [cmd, sub, ...rest] = args;
   if (cmd === 'migrate') {
     await migrate(db, log);
+    // Data, not schema: pictures still carried inside hunts become uploads (a no-op once done).
+    const n = await moveInlinePictures(db, log);
+    if (n) log(`stored ${n} inline picture(s) as uploads`);
   } else if (cmd === 'organiser' && sub === 'add' && rest[0]) {
     const created = await db.tx(async (q) => {
       const o = await addOrganiser(q, rest[0], rest.slice(1).join(' '), randomBytes(32).toString('base64url'), false, true);
