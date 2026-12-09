@@ -9,7 +9,7 @@ import { PictureField } from './PictureField';
 import { SiteMap } from '../components/SiteMap';
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
-import { FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
+import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { PhotoTab } from './PhotoTab';
 import { SightTab } from './SightTab';
@@ -18,7 +18,7 @@ import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from
 import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresForStopType, featuresOf, featureWarnings, photoCovered, sightCovered } from '../shared/features';
-import { getDB, liveHunt, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame } from '../shared/store';
+import { getDB, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame } from '../shared/store';
 import { moveStop } from '../shared/games';
 import { gameMessages, standardMessagesFor } from '../shared/messages';
 import { mapsPointUrl } from '../shared/gmaps';
@@ -48,6 +48,7 @@ function useDraft() {
 
 export function BuildHeader() {
   const O = useOrgLinks();
+  const section = useParams().section ?? 'stops';
   const db = useDB();
   const live = db.versions[db.versions.length - 1];
   const dirty = useMemo(() => !live || JSON.stringify(live.hunt) !== JSON.stringify(db.draft), [db.draft, live]);
@@ -68,8 +69,18 @@ export function BuildHeader() {
   return (
     <>
     <header style={{ background: '#fff', borderBottom: '1px solid var(--border)' }}>
-      <div className="row wrap" style={{ gap: '12px 20px', padding: '14px 28px 6px' }}>
+      {/* The app: which game, a new one, installing, your account. */}
+      <div className="row wrap" style={{ gap: '8px 16px', padding: '8px 28px', background: 'var(--paper)', borderBottom: '1px solid var(--line)' }}>
+        <Link to="/build/games" className="desk-title" style={{ fontSize: 18, textDecoration: 'none' }} title="All your games">Builder</Link>
         <GameSwitcher />
+        <span className="row wrap" style={{ marginLeft: 'auto', gap: 8 }}>
+          <InstallButton />
+          <AccountLinks />
+        </span>
+      </div>
+      {/* This game: its draft, playtest and publish. */}
+      <div className="row wrap" style={{ gap: '12px 20px', padding: '12px 28px 6px' }}>
+        <b style={{ fontSize: 16 }}>{db.draft.title || 'Untitled hunt'}</b>
         <CopyBadge />
         <span className="muted" style={{ fontSize: 13 }}>
           Draft · saved {E.fmtClock(db.draftSavedAt)} · {live ? `live v${live.version}` : 'not published'}
@@ -79,22 +90,17 @@ export function BuildHeader() {
         </span>
         <div className="row wrap" style={{ marginLeft: 'auto', gap: 8 }}>
           <Link to={O.build('playtest')} className="ghost">Playtest</Link>
-          <InstallButton />
           {canEdit && <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>}
         </div>
       </div>
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
         <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Checkpoints</NavLink>
-        <NavLink to={O.build('features')}>Features</NavLink>
-        <NavLink to={O.build('minigames')}>Mini-games</NavLink>
         <NavLink to={O.build('teams')}>Teams</NavLink>
         {f.phases && <NavLink to={O.build('phases')}>Phases</NavLink>}
-        <NavLink to={O.build('scoring')}>{f.hints ? <>Hints &amp; scoring</> : 'Scoring'}</NavLink>
         <NavLink to={O.build('messages')}>Messages</NavLink>
         <NavLink to={O.build('map')}>Venue map</NavLink>
         <NavLink to={O.build('print')}>Print</NavLink>
-        <NavLink to={O.build('settings')}>Settings</NavLink>
-        <NavLink to="/build/games">Games</NavLink>
+        <NavLink to={O.build('settings')} className={() => (SETTINGS.some(([k]) => k === section) ? 'active' : '')}>Settings</NavLink>
       </nav>
     </header>
     <DeviceOnlyNote />
@@ -112,11 +118,16 @@ export function Builder({ section: forced }: { section?: string } = {}) {
       {section === 'stops' && <StopsSection />}
       {section === 'quick' && <Navigate to={O.build()} replace />}
       {section === 'phases' && <PhasesSection />}
-      {section === 'scoring' && <ScoringSection />}
       {section === 'messages' && <MessagesSection />}
       {section === 'map' && <MapSection />}
-      {section === 'settings' && <SettingsSection />}
-      {section === 'features' && <FeaturesSection />}
+      {SETTINGS.some(([k]) => k === section) && <SettingsLayout>
+        {section === 'settings' && <GeneralSettings />}
+        {section === 'event' && <EventSettings />}
+        {section === 'features' && <FeaturesSection />}
+        {section === 'scoring' && <ScoringSection />}
+        {section === 'sharing' && <SharingSettings />}
+        {section === 'files' && <FilesSettings />}
+      </SettingsLayout>}
       {section === 'minigames' && <MiniGamesSection />}
       {section === 'teams' && <ClueSetsSection />}
       {section === 'print' && <div style={{ padding: '24px 28px', maxWidth: 1400, margin: '0 auto' }}><PrintStudio source="draft" /></div>}
@@ -689,6 +700,7 @@ function TriggerTab({ stop }: { stop: Stop }) {
 
 /** What the QR / NFC link opens: straight to the clue, or a challenge to solve first. */
 function ChallengeEditor({ stop, edit, locked }: { stop: Stop; edit: Edit; locked?: boolean }) {
+  const O = useOrgLinks();
   const c = stop.challenge;
   const f = featuresOf(useDB().draft);
   const url = tagUrl(useOpenGame().slug, stop.code);
@@ -697,7 +709,7 @@ function ChallengeEditor({ stop, edit, locked }: { stop: Stop; edit: Edit; locke
   const num = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(+v || lo)));
   return (
     <div className="col" style={{ flex: '1 1 100%', gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-      <h2 style={{ fontSize: 15, fontWeight: 600 }}>Mini-game</h2>
+      <div className="spread"><h2 style={{ fontSize: 15, fontWeight: 600 }}>Mini-game</h2><Link to={O.build('minigames')} className="small">Try every mini-game</Link></div>
       <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{stop.type === 'Mini-game' || stop.type === 'Clue' ? 'Players open it from their clue. Solving it completes the checkpoint' + (stop.answer ? ', then they answer.' : '.') : <>Once they’ve arrived, the checkpoint’s link (<b style={{ color: 'var(--ink)' }}>{url}</b>) opens this game: they solve it before the checkpoint counts{stop.answer ? ' and they can answer' : ''}.</>}</span>
       <div className="row wrap" style={{ gap: 8 }}>
         {!locked && <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>No mini-game</button>}
@@ -775,7 +787,7 @@ function HintsTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
           <span className="muted" style={{ width: 56, fontSize: 13, flex: 'none' }}>{hunt.scoring.hintCosts[i] ? `−${hunt.scoring.hintCosts[i]} pts` : 'Free'}</span>
         </div>
       ))}
-      <span className="muted" style={{ fontSize: 13 }}>Point costs and cooldowns are set once for the whole hunt in <Link to={O.build('scoring')}>Hints &amp; scoring</Link>.</span>
+      <span className="muted" style={{ fontSize: 13 }}>Point costs and cooldowns are set once for the whole hunt in <Link to={O.build('scoring')}>Settings → Scoring &amp; hints</Link>.</span>
     </div>
   );
 }
@@ -1188,27 +1200,71 @@ function RoutesCard({ hunt, set }: { hunt: Hunt; set: (fn: (h: Hunt) => void) =>
   );
 }
 
-function SettingsSection() {
-  const { db, hunt, set } = useDraft();
-  const files = useHuntFiles();
-  const txt = (label: string, v: string, fn: (h: Hunt, s: string) => void, flex?: string) => (
-    <Field label={label} flex={flex}><input className="fld sm" value={v} onChange={(e) => set((h) => fn(h, e.target.value))} /></Field>
+/** This game's settings pages (Builder → Settings), with the side menu's labels. */
+const SETTINGS = [['settings', 'General'], ['event', 'Event day'], ['features', 'Features'], ['scoring', 'Scoring & hints'], ['sharing', 'Sharing'], ['files', 'Files & versions']] as const;
+
+function SettingsLayout({ children }: { children: ReactNode }) {
+  const O = useOrgLinks();
+  const hints = featuresOf(useDB().draft).hints;
+  return (
+    <div className="row" style={{ maxWidth: 1240, margin: '0 auto', alignItems: 'flex-start', gap: 0, flexWrap: 'wrap' }}>
+      <nav aria-label="This game’s settings" className="col" style={{ flex: '0 0 210px', padding: '28px 0 0 28px', gap: 2 }}>
+        <span className="eyebrow" style={{ marginBottom: 6 }}>This game’s settings</span>
+        {SETTINGS.map(([k, label]) => (
+          <NavLink key={k} to={O.build(k)} style={({ isActive }) => ({ padding: '8px 12px', borderRadius: 9, fontSize: 14, fontWeight: isActive ? 600 : 500, textDecoration: 'none', color: isActive ? 'var(--ink)' : 'var(--body)', background: isActive ? 'var(--tint)' : 'transparent' })}>
+            {k === 'scoring' && !hints ? 'Scoring' : label}
+          </NavLink>
+        ))}
+      </nav>
+      <div style={{ flex: '1 1 600px', minWidth: 0 }}>{children}</div>
+    </div>
   );
+}
+
+function useSettingField() {
+  const { db, hunt, set } = useDraft();
+  const txt = (label: string, v: string, fn: (h: Hunt, s: string) => void, flex?: string, placeholder?: string) => (
+    <Field label={label} flex={flex}><input className="fld sm" value={v} placeholder={placeholder} onChange={(e) => set((h) => fn(h, e.target.value))} /></Field>
+  );
+  return { db, hunt, set, txt };
+}
+
+/** The hunt itself: what it's called, where, how players get in, the prize, and routes. */
+function GeneralSettings() {
+  const { hunt, set, txt } = useSettingField();
   return (
     <Section>
       <section className="card r16">
-        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Hunt</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>General</h2>
         <div className="row wrap" style={{ gap: 16 }}>
           {txt('Title', hunt.title, (h, s) => { h.title = s; })}
-          {txt('Hosts', hunt.couple, (h, s) => { h.couple = s; })}
-          {txt('Date', hunt.date, (h, s) => { h.date = s; })}
           {txt('Venue', hunt.venue, (h, s) => { h.venue = s; })}
         </div>
+        {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; }, undefined, 'Shown when a team opens the cryptex')}
+        {featuresOf(hunt).starterKey && <div className="row wrap" style={{ gap: 16 }}>{txt('Starter key (4 letters)', hunt.starterKey, (h, s) => { h.starterKey = s.toUpperCase().slice(0, 4); }, '0 1 220px')}</div>}
+        {featuresOf(hunt).starterKey && <StarterCard hunt={hunt} />}
+      </section>
+      <RoutesCard hunt={hunt} set={set} />
+    </Section>
+  );
+}
+
+/** The day of the event: who's hosting, when, and the timings phones and the leaderboard follow. */
+function EventSettings() {
+  const { hunt, set, txt } = useSettingField();
+  return (
+    <Section>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Event day</h2>
+        <span className="small muted">Details of the day itself. Players see the hosts and date on their cards and welcome screen.</span>
         <div className="row wrap" style={{ gap: 16 }}>
-          {featuresOf(hunt).starterKey && txt('Starter key (4 letters)', hunt.starterKey, (h, s) => { h.starterKey = s.toUpperCase().slice(0, 4); }, '0 1 220px')}
+          {txt('Hosts', hunt.couple, (h, s) => { h.couple = s; })}
+          {txt('Date', hunt.date, (h, s) => { h.date = s; })}
+        </div>
+        <div className="row wrap" style={{ gap: 16 }}>
           {txt('Hunt window starts', hunt.windowStart, (h, s) => { h.windowStart = s; }, '0 1 160px')}
           {txt('Hunt window ends', hunt.windowEnd, (h, s) => { h.windowEnd = s; }, '0 1 160px')}
-          {txt('Hide top three after', hunt.hideTopAfter, (h, s) => { h.hideTopAfter = s; }, '0 1 160px')}
+          {txt('Hide the top three after', hunt.hideTopAfter, (h, s) => { h.hideTopAfter = s; }, '0 1 180px')}
           <Field label="Hunt length (minutes)" flex="0 1 180px">
             <input className="fld sm" type="number" min={0} max={1440} placeholder="No limit" value={hunt.timeLimitMin ?? ''} onChange={(e) => set((h) => {
               const m = Math.round(Math.min(Math.max(+e.target.value || 0, 0), 1440));
@@ -1217,12 +1273,23 @@ function SettingsSection() {
             })} />
           </Field>
         </div>
-        <span className="small muted">Hunt length counts from each wave’s start. Phones warn at 15 and 5 minutes left, and say when time’s up. Leave it blank for no limit; the Games Master can still send the warnings by hand.</span>
-        {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; })}
-        {featuresOf(hunt).starterKey && <StarterCard hunt={hunt} />}
+        <span className="small muted">Hunt length counts from each wave’s start. Phones warn at 15 and 5 minutes left, and say when time’s up. Leave it blank for no limit; the Games Master can still send the warnings by hand. After “Hide the top three” the leaderboard keeps the winners secret until the toast.</span>
       </section>
-      <RoutesCard hunt={hunt} set={set} />
-      <GameLinkCard />
+    </Section>
+  );
+}
+
+/** How people get to this game: its link and QR. */
+function SharingSettings() {
+  return <Section><GameLinkCard /></Section>;
+}
+
+/** Hunt files in and out, and the published versions. */
+function FilesSettings() {
+  const { db } = useSettingField();
+  const files = useHuntFiles();
+  return (
+    <Section>
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Import &amp; export</h2>
         <span className="small muted" style={{ lineHeight: 1.45 }}>A hunt file (JSON) contains the hunt design: checkpoints, clues, answers, hints, codes, challenges, scoring, phases, messages, site plan, pictures, setup plan and kit list. It never includes teams, players, scores, progress or scheduled announcements. Use it to back up, share with a co-organiser, or start a new game from it (Games → New game → A hunt file). Importing here replaces the draft, and optionally the setup plan and kit list; publish to make it live.</span>
@@ -1236,12 +1303,12 @@ function SettingsSection() {
       </section>
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Published versions</h2>
+        {!db.versions.length && <span className="small muted">Not published yet.</span>}
         {db.versions.slice().reverse().map((v) => (
-          <div key={v.version} className="spread" style={{ fontSize: 14 }}><span>v{v.version} · {v.hunt.stops.length} checkpoints</span><span className="muted">{new Date(v.publishedAt).toLocaleString()}</span></div>
+          <div key={v.version} className="spread" style={{ fontSize: 14 }}><span>v{v.version} · {v.hunt.title} · {v.hunt.stops.length} checkpoints</span><span className="muted">{new Date(v.publishedAt).toLocaleString()}</span></div>
         ))}
         <span className="small muted">Live play always runs against the latest published version. Versions never change once published.</span>
       </section>
-      <p className="small muted">Live hunt: {liveHunt(db).title}</p>
     </Section>
   );
 }

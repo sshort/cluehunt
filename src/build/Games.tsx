@@ -207,7 +207,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <div className="col" style={{ gap: 6 }}>
-          <span className="lbl">Features <span className="small muted" style={{ fontWeight: 400 }}>You can change these later in Builder → Features</span></span>
+          <span className="lbl">Features <span className="small muted" style={{ fontWeight: 400 }}>You can change these later in Builder → Settings → Features</span></span>
           <FeatureChecklist value={features} onChange={setFeatures} compact />
         </div>
         {who !== undefined && !signedIn && <div className="err small" role="alert">Sign in on <Link to="/build/games">Games</Link> first: games are created on the hunt server.</div>}
@@ -221,7 +221,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Builder → Features: what this game uses. */
+/** Builder → Settings → Features: what this game uses. */
 export function FeaturesSection() {
   const db = useDB();
   const hunt = db.draft;
@@ -265,6 +265,19 @@ export function useOrganiser() {
     );
   useEffect(() => void check(), []);
   return { who, setWho, check };
+}
+
+/** The app bar's account links: your account, and Administration for site administrators. */
+export function AccountLinks() {
+  const { who } = useOrganiser();
+  if (!who || who === 'offline') return null;
+  return (
+    <span className="row small" style={{ gap: 8 }}>
+      <span className="muted">{who.name || who.email}</span>
+      <Link to="/account/security" className="mini">Account</Link>
+      {who.siteAdmin && <Link to="/account/admin" className="mini">Administration</Link>}
+    </span>
+  );
 }
 
 /**
@@ -421,7 +434,7 @@ function MoveButton({ game }: { game: GameMeta }) {
   return <button className="mini" disabled={busy} onClick={move}>{busy ? 'Moving…' : 'Move to server'}</button>;
 }
 
-/** Builder → Settings: the game's link (slug), its join URL and QR. */
+/** Builder → Settings → Sharing: the game's link (slug), its join URL and QR. */
 export function GameLinkCard() {
   const db = useDB();
   const game = useOpenGame();
