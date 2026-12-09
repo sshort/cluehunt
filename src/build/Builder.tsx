@@ -132,6 +132,7 @@ export function Builder({ section: forced }: { section?: string } = {}) {
 function ClueSetsSection() {
   const { hunt, set } = useDraft();
   const O = useOrgLinks();
+  const f = featuresOf(hunt);
   const sets = hunt.clueSets ?? [];
   const printableFiles = printablesForHunt(hunt);
   const add = () => {
@@ -164,9 +165,7 @@ function ClueSetsSection() {
         const custom = hunt.stops.map((s, i) => ({ s, i, what: overrideSummary(team.overrides[s.id]) })).filter((x) => x.what);
         return <div key={team.id} className="row wrap" style={{ gap: 12, padding: '10px 0', alignItems: 'center', borderTop: n ? '1px solid var(--line)' : undefined }}>
           <input className="fld sm" style={{ flex: '0 1 200px' }} aria-label="Team name" value={team.name} onChange={(e) => set((h) => { const s = h.clueSets?.find((x) => x.id === team.id); if (s) s.name = e.target.value; })} />
-          <span className="small" style={{ flex: '1 1 260px' }}>{custom.length
-            ? <>Own content at {custom.map(({ s, i, what }, k) => <span key={s.id}>{k ? ', ' : ''}<Link to={O.build()} onClick={() => openAt(team.id, s.id)} title={`Own ${what}`}>{i + 1}. {s.name}</Link></span>)}</>
-            : <span className="muted">Plays the defaults so far</span>}</span>
+          <span className="small muted" style={{ flex: '1 1 260px' }}>{custom.length ? `Own content at ${custom.length} checkpoint${custom.length === 1 ? '' : 's'}` : 'Plays the defaults so far'}</span>
           <button className="mini" style={{ color: 'var(--error)' }} onClick={() => remove(team)}>Remove</button>
         </div>;
       })}
@@ -175,6 +174,30 @@ function ClueSetsSection() {
         {sets.length >= MAX_CLUE_SETS && <span className="small muted" style={{ marginLeft: 10 }}>Up to {MAX_CLUE_SETS} teams.</span>}
       </div>
     </section>
+    {sets.length > 0 && <section className="card flush r16">
+      <div className="col" style={{ padding: '16px 16px 8px', gap: 4 }}>
+        <h2 style={{ fontSize: 17 }}>What each team has of its own</h2>
+        <span className="small muted">A dash means the team plays the default there. Click a cell to edit that team’s version of the checkpoint.</span>
+      </div>
+      <div className="scroll-x">
+        <table>
+          <thead><tr><th>#</th><th>Checkpoint</th>{sets.map((t) => <th key={t.id}>{t.name || 'Unnamed team'}</th>)}</tr></thead>
+          <tbody>{hunt.stops.map((st, i) => {
+            // A photo or view to recognise with no default: every team needs its own.
+            const need = st.type === 'Photo' && f.photo && !st.photo?.target ? 'photo' : st.type === 'Sight' && f.sight && !st.sight?.refs.length ? 'view' : '';
+            return <tr key={st.id}>
+              <td>{E.stopLabel(hunt, i)}</td>
+              <td>{st.name} <span className="small muted">{arrivalShort(st)}</span></td>
+              {sets.map((t) => {
+                const what = overrideSummary(t.overrides[st.id]);
+                const missing = need && !(need === 'photo' ? t.overrides[st.id]?.photo?.target : t.overrides[st.id]?.sight?.refs.length);
+                return <td key={t.id}><Link to={O.build()} onClick={() => openAt(t.id, st.id)} aria-label={`${t.name}’s version of ${st.name}`} style={{ textDecoration: 'none', color: missing ? 'var(--error)' : what ? 'var(--green-hover)' : 'var(--muted)', fontWeight: what || missing ? 600 : 400 }}>{missing ? `⚠ needs a ${need}` : what || '—'}</Link></td>;
+              })}
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>
+    </section>}
     {sets.length > 0 && printableFiles.length > 0 && <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
       <h2 style={{ fontSize: 17 }}>Downloadable team packs</h2>
       <p className="small muted">Give each downloadable file to a team, or leave it shared. Each team pack ZIP also includes the shared files.</p>
@@ -848,12 +871,15 @@ export function PhaseStatus({ phase, now }: { phase: Phase; now: number }) {
 function PhasesSection() {
   const { hunt, set } = useDraft();
   const now = useNow(15_000);
+  const [open, setOpen] = useState<string | null>(null);
   if (!featuresOf(hunt).phases) return <Section><FeatureOff what="Phases" /></Section>;
   const phases = hunt.phases ?? [];
   const setPhase = (id: string, fn: (p: Phase) => void) => set((h) => { const p = h.phases?.find((x) => x.id === id); if (p) fn(p); });
-  const add = () => set((h) => {
-    h.phases = [...(h.phases ?? []), { id: uid('ph'), name: `Phase ${(h.phases?.length ?? 0) + 1}`, beforeMsg: '', betweenMsg: '', afterMsg: '' }];
-  });
+  const add = () => {
+    const id = uid('ph');
+    set((h) => { h.phases = [...(h.phases ?? []), { id, name: `Phase ${(h.phases?.length ?? 0) + 1}`, beforeMsg: '', betweenMsg: '', afterMsg: '' }]; });
+    setOpen(id);
+  };
   const remove = (p: Phase) => {
     if (!confirm(`Delete “${p.name}”? Its checkpoints become always active.`)) return;
     set((h) => {
@@ -870,85 +896,83 @@ function PhasesSection() {
     </Field>
   );
 
+  const always = hunt.stops.filter((s) => !E.phaseOf(hunt, s));
+  const assign = (stopId: string, phaseId: string | undefined) => set((h) => { const st = h.stops.find((x) => x.id === stopId); if (st) st.phaseId = phaseId; });
+
   return (
     <Section>
       <div className="col" style={{ gap: 4 }}>
         <h1 className="display" style={{ fontSize: 24 }}>Phases</h1>
         <span className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-          A phase switches a group of checkpoints on and off by time: a start and end date, and optionally one or more windows each day (for example 18:00–19:45 and 20:00–23:00, around a break).
-          While a phase is closed, its QR and NFC links, clues, answers and hints show the message you set here instead of going ahead. Checkpoints with no phase are always active. Dry runs and playtests ignore phase times.
+          A phase opens and closes a group of checkpoints by time. While it’s closed, its checkpoints show a message instead. Checkpoints in no phase are always open; dry runs and playtests ignore phase times.
         </span>
       </div>
       {phases.map((p) => {
         const stops = hunt.stops.filter((s) => s.phaseId === p.id);
         const bad = E.phaseTime(p.start) !== null && E.phaseTime(p.end) !== null && E.phaseTime(p.end)! <= E.phaseTime(p.start)!;
+        const editing = open === p.id;
+        const msgs = [p.beforeMsg && 'before', p.daily?.length && p.betweenMsg && 'between', p.afterMsg && 'after'].filter(Boolean);
         return (
-          <section key={p.id} className="card r16" style={{ gap: 14 }}>
-            <div className="row wrap" style={{ gap: 12 }}>
-              <input className="fld sm" aria-label="Phase name" value={p.name} onChange={(e) => setPhase(p.id, (x) => { x.name = e.target.value; })} style={{ flex: '1 1 220px', fontWeight: 600 }} />
+          <section key={p.id} className="card r16" style={{ gap: 12, padding: editing ? undefined : '14px 18px' }}>
+            <div className="row wrap" style={{ gap: 12, alignItems: 'center' }}>
+              {editing
+                ? <input className="fld sm" aria-label="Phase name" value={p.name} onChange={(e) => setPhase(p.id, (x) => { x.name = e.target.value; })} style={{ flex: '1 1 220px', fontWeight: 600 }} />
+                : <span className="col grow" style={{ gap: 2, minWidth: 220 }}>
+                    <b style={{ fontSize: 15 }}>{p.name}</b>
+                    <span className="small muted">{E.describeSchedule(p)} · {stops.length} checkpoint{stops.length === 1 ? '' : 's'}</span>
+                  </span>}
               <PhaseStatus phase={p} now={now} />
+              {bad && !editing && <span className="small err">Ends before it starts</span>}
+              <button className="mini" onClick={() => setOpen(editing ? null : p.id)} aria-expanded={editing}>{editing ? 'Done' : 'Edit'}</button>
               <button className="mini" style={{ color: 'var(--error)' }} onClick={() => remove(p)}>Delete</button>
             </div>
-            <div className="row wrap" style={{ gap: 16 }}>
-              {time(p.start, (x, v) => { x.start = v; }, p.id, 'Starts (blank: no start limit)')}
-              {time(p.end, (x, v) => { x.end = v; }, p.id, 'Ends (blank: no end limit)')}
-            </div>
-            {bad && <div className="err">The end is before the start, so this phase never opens.</div>}
-            <div className="col" style={{ gap: 8 }}>
-              <span className="lbl">Daily windows <span className="small muted" style={{ fontWeight: 400 }}>{p.daily?.length ? 'Open only during these times each day' : 'None: open all day between the start and end'}</span></span>
-              {(p.daily ?? []).map((w, k) => (
-                <div key={k} className="row wrap" style={{ gap: 8 }}>
-                  <input className="fld sm" type="time" aria-label={`Window ${k + 1} opens`} value={w.from} onChange={(e) => setPhase(p.id, (x) => { x.daily![k].from = e.target.value; })} style={{ width: 130 }} />
-                  <span className="muted">to</span>
-                  <input className="fld sm" type="time" aria-label={`Window ${k + 1} closes`} value={w.to} onChange={(e) => setPhase(p.id, (x) => { x.daily![k].to = e.target.value; })} style={{ width: 130 }} />
-                  {w.to && w.from && w.to < w.from && <span className="small muted">runs past midnight</span>}
-                  <button className="mini" onClick={() => setPhase(p.id, (x) => { x.daily!.splice(k, 1); if (!x.daily!.length) x.daily = undefined; })}>Remove</button>
+            {editing && <>
+              <div className="row wrap" style={{ gap: 16 }}>
+                {time(p.start, (x, v) => { x.start = v; }, p.id, 'Opens (blank: from the start)')}
+                {time(p.end, (x, v) => { x.end = v; }, p.id, 'Closes (blank: never)')}
+              </div>
+              {bad && <div className="err">It closes before it opens, so this phase never opens.</div>}
+              <div className="col" style={{ gap: 8 }}>
+                <span className="lbl">Daily windows <span className="small muted" style={{ fontWeight: 400 }}>{p.daily?.length ? 'Open only during these times each day' : 'None: open all day between those times'}</span></span>
+                {(p.daily ?? []).map((w, k) => (
+                  <div key={k} className="row wrap" style={{ gap: 8 }}>
+                    <input className="fld sm" type="time" aria-label={`Window ${k + 1} opens`} value={w.from} onChange={(e) => setPhase(p.id, (x) => { x.daily![k].from = e.target.value; })} style={{ width: 130 }} />
+                    <span className="muted">to</span>
+                    <input className="fld sm" type="time" aria-label={`Window ${k + 1} closes`} value={w.to} onChange={(e) => setPhase(p.id, (x) => { x.daily![k].to = e.target.value; })} style={{ width: 130 }} />
+                    {w.to && w.from && w.to < w.from && <span className="small muted">runs past midnight</span>}
+                    <button className="mini" onClick={() => setPhase(p.id, (x) => { x.daily!.splice(k, 1); if (!x.daily!.length) x.daily = undefined; })}>Remove</button>
+                  </div>
+                ))}
+                <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setPhase(p.id, (x) => { x.daily = [...(x.daily ?? []), { from: '18:00', to: '22:00' }]; })}>+ Add a daily window</button>
+              </div>
+              <div className="col" style={{ gap: 8 }}>
+                <span className="lbl">Checkpoints in this phase</span>
+                <div className="row wrap" style={{ gap: 6 }}>
+                  {stops.map((st) => <span key={st.id} className="chip on" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{E.stopLabel(hunt, hunt.stops.indexOf(st))} · {st.name}<button className="mini" aria-label={`Take ${st.name} out of ${p.name}`} style={{ padding: '0 6px', height: 22 }} onClick={() => assign(st.id, undefined)}>✕</button></span>)}
+                  {!stops.length && <span className="small muted">None yet.</span>}
                 </div>
-              ))}
-              <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setPhase(p.id, (x) => { x.daily = [...(x.daily ?? []), { from: '18:00', to: '22:00' }]; })}>+ Add a daily window</button>
-            </div>
-            <div className="row wrap" style={{ gap: 16 }}>
-              <Field label="Message before it opens" flex="1 1 240px"><textarea className="fld" rows={2} value={p.beforeMsg} placeholder="e.g. These checkpoints open at 7 pm." onChange={(e) => setPhase(p.id, (x) => { x.beforeMsg = e.target.value; })} /></Field>
-              <Field label="Message between daily windows" flex="1 1 240px"><textarea className="fld" rows={2} value={p.betweenMsg} placeholder="e.g. Closed for a break. Back soon!" disabled={!p.daily?.length} onChange={(e) => setPhase(p.id, (x) => { x.betweenMsg = e.target.value; })} /></Field>
-              <Field label="Message after it closes" flex="1 1 240px"><textarea className="fld" rows={2} value={p.afterMsg} placeholder="e.g. These checkpoints have closed for the night." onChange={(e) => setPhase(p.id, (x) => { x.afterMsg = e.target.value; })} /></Field>
-            </div>
-            <span className="small muted" style={{ lineHeight: 1.45 }}>
-              {E.describeSchedule(p)} · {stops.length ? `Checkpoints: ${stops.map((s) => s.name).join(', ')}` : 'No checkpoints yet: assign them below or in each checkpoint’s Clue tab.'}
-              {' '}The time when it opens is added to each message automatically.
-            </span>
+                <select className="fld sm" style={{ maxWidth: 360 }} value="" aria-label={`Add a checkpoint to ${p.name}`} onChange={(e) => e.target.value && assign(e.target.value, p.id)}>
+                  <option value="">+ Add a checkpoint…</option>
+                  {hunt.stops.map((st, i) => st.phaseId !== p.id && <option key={st.id} value={st.id}>{E.stopLabel(hunt, i)} · {st.name}{st.phaseId ? ` (now in ${phases.find((x) => x.id === st.phaseId)?.name ?? 'another phase'})` : ''}</option>)}
+                </select>
+              </div>
+              <details>
+                <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>Messages while it’s closed <span className="small muted" style={{ fontWeight: 400 }}>{msgs.length ? `(${msgs.join(', ')} set)` : '(none set: players see a standard message)'}</span></summary>
+                <div className="row wrap" style={{ gap: 16, marginTop: 12 }}>
+                  <Field label="Before it opens" flex="1 1 240px"><textarea className="fld" rows={2} value={p.beforeMsg} placeholder="e.g. These checkpoints open at 7 pm." onChange={(e) => setPhase(p.id, (x) => { x.beforeMsg = e.target.value; })} /></Field>
+                  {!!p.daily?.length && <Field label="Between daily windows" flex="1 1 240px"><textarea className="fld" rows={2} value={p.betweenMsg} placeholder="e.g. Closed for a break. Back soon!" onChange={(e) => setPhase(p.id, (x) => { x.betweenMsg = e.target.value; })} /></Field>}
+                  <Field label="After it closes" flex="1 1 240px"><textarea className="fld" rows={2} value={p.afterMsg} placeholder="e.g. These checkpoints have closed for the night." onChange={(e) => setPhase(p.id, (x) => { x.afterMsg = e.target.value; })} /></Field>
+                </div>
+                <span className="small muted">The time it opens is added to each message automatically.</span>
+              </details>
+            </>}
           </section>
         );
       })}
       <button onClick={add} style={{ height: 44, borderRadius: 10, border: '1px dashed #BDB6A6', background: 'transparent', color: 'var(--body)', fontWeight: 600 }}>+ Add phase</button>
-      {phases.length > 0 && (
-        <section className="card flush r16">
-          <h2 style={{ fontSize: 16, fontWeight: 600, padding: '16px 16px 8px' }}>Checkpoints by phase</h2>
-          <div className="scroll-x">
-            <table>
-              <thead><tr><th>#</th><th>Checkpoint</th><th>Phase</th><th>Now</th></tr></thead>
-              <tbody>
-                {hunt.stops.map((s, i) => {
-                  const p = E.phaseOf(hunt, s);
-                  return (
-                    <tr key={s.id}>
-                      <td>{E.stopLabel(hunt, i)}</td>
-                      <td>{s.name}</td>
-                      <td>
-                        <select className="fld sm" aria-label={`Phase for ${s.name}`} value={s.phaseId ?? ''} onChange={(e) => set((h) => { h.stops[i].phaseId = e.target.value || undefined; })}>
-                          <option value="">Always active</option>
-                          {phases.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                        </select>
-                      </td>
-                      <td>{p ? <PhaseStatus phase={p} now={now} /> : <span className="small muted">Always</span>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <span className="small muted" style={{ padding: '10px 16px 14px' }}>Changes apply to live play when you publish.</span>
-        </section>
-      )}
+      {phases.length > 0 && <span className="small muted" style={{ lineHeight: 1.5 }}>
+        <b>Always open ({always.length}):</b> {always.length ? always.map((s) => `${E.stopLabel(hunt, hunt.stops.indexOf(s))} · ${s.name}`).join(', ') : 'none'}. Changes apply to live play when you publish.
+      </span>}
     </Section>
   );
 }
