@@ -2,6 +2,7 @@
 // what the checkpoint was worth, the team's score, any cryptex digit and instruction,
 // the leaderboard so far, and the answers this player has given.
 import { Link, Navigate } from 'react-router-dom';
+import { Celebration } from '../components/Celebration';
 import { IconBulb, IconCheck } from '../components/Icons';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
@@ -37,6 +38,7 @@ function DoneBody() {
 
   return (
     <div className="phone-body" style={{ gap: 14 }}>
+      <Celebration id={`${me.team.id}:${me.team.session}:${stop.id}`} big={st.finished} />
       <section className="card r16" style={{ gap: 10, background: 'var(--ink)', color: 'var(--bg)', border: 0 }}>
         <div className="eyebrow" style={{ color: 'var(--brass)' }}>CHECKPOINT {E.stopLabel(hunt, last.index)} OF {hunt.stops.length} DONE</div>
         <h1 className="display" style={{ fontSize: 26 }}>{stop.name}</h1>
