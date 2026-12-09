@@ -36,6 +36,7 @@ export function printableAssetUrl(path: string): string {
 
 /** Preserve the original source filename while making the checkpoint visible in saved files. */
 export function printableDownloadName(file: PrintableFile): string {
+  if (file.fileName) return file.fileName;
   const prefix = file.label.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 96);
   return `${prefix}--${file.path.split('/').at(-1)}`;
 }

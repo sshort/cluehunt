@@ -1,4 +1,5 @@
 import { normalizeCode } from './engine';
+import { puzzleProblem } from './puzzles';
 import type { ClueSet, Hunt, JoinCode, Team, TeamMark } from './types';
 
 export const MAX_CLUE_SETS = 6;
@@ -61,6 +62,10 @@ export function unassignedTeams(hunt: Hunt, teams: Team[]): Team[] {
 
 /** Drafts may be incomplete while editing; publishing requires complete sets. */
 export function clueSetPublishProblem(hunt: Hunt): string | null {
+  for (const p of hunt.puzzles ?? []) {
+    const problem = puzzleProblem(p, hunt);
+    if (problem) return problem;
+  }
   const codes = hunt.joinCodes ?? [];
   if (codes.length > MAX_JOIN_CODES) return `Use at most ${MAX_JOIN_CODES} printed join codes.`;
   if (codes.length && hunt.features?.teams === false) return 'Turn on Teams before publishing printed join codes.';

@@ -1,3 +1,4 @@
+import type { MadePuzzle } from './puzzles';
 // Shared domain types. Mirrors the handoff's "Data model (starting point)".
 // Everything a team has done is an Event; score, digits and ranks are derived.
 
@@ -243,6 +244,7 @@ export interface PrintableFile {
   teamPack?: string; // files with the same name form one team's downloadable pack
   spareFor?: string; // worked out, never stored: tagged for a team this hunt doesn't have (a bundled "Team C")
   checkpointId?: string; // adds the checkpoint name to the Downloadables label
+  fileName?: string; // the name to save it as (generated files, whose path is a data URL)
 }
 
 export interface Hunt {
@@ -264,6 +266,7 @@ export interface Hunt {
   quickMessages?: QuickMessage[];
   /** Optional downloadable cut/print assets shown in Printables. Paths are served by this app. */
   printables?: PrintableFile[];
+  puzzles?: MadePuzzle[]; // puzzles to make (Builder → Puzzles): the app generates their print and cut files
   joinCodes?: JoinCode[]; // printable join codes (up to 60); a live team is made when one is first used
   clueSets?: ClueSet[]; // Builder teams (up to six); absent means every team uses the defaults
   teamMarks?: Record<string, TeamMark>; // phones only: each Builder team's symbol and logo (clueSets aren't sent to phones)

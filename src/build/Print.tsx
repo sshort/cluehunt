@@ -9,6 +9,7 @@ import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
 import { printablesForHunt } from '../shared/printableCatalog';
+import { puzzleFiles } from '../shared/puzzles';
 import { huntForClueSet, joinCodeCards } from '../shared/clueSets';
 import { JoinCardsSummary } from './JoinCodes';
 import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
@@ -45,7 +46,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const baseHunt = source === 'draft' ? db.draft : liveHunt(db);
   const chosenSet = baseHunt.clueSets?.find((s) => s.id === clueSetId);
   const hunt = effectiveHunt(chosenSet ? huntForClueSet(baseHunt, { id: '', name: '', code: '', wave: 1, session: 'live', clueSetId: chosenSet.id }) : baseHunt);
-  const printables = printablesForHunt(baseHunt);
+  const printables = [...printablesForHunt(baseHunt), ...puzzleFiles(baseHunt)];
   const view = printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
