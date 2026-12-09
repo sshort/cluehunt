@@ -76,8 +76,9 @@ textarea.fld { height: auto; padding: 12px; line-height: 1.5; resize: vertical; 
 .printable-materials { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
 .printable-materials > div { display: flex; flex-direction: column; gap: 4px; background: var(--paper); border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.4; }
 .printable-file.selected { border-color: var(--green); background: var(--tint); }
-.printable-thumb { width: 76px; height: 92px; flex: 0 0 76px; border: 1px solid var(--field); border-radius: 12px; padding: 4px; background: #fff; display: grid; place-items: center; }
-.printable-thumb img { width: 100%; height: 100%; object-fit: contain; border-radius: 7px; }
+.printable-thumb { width: 76px; height: 92px; flex: 0 0 76px; box-sizing: border-box; border: 1px solid var(--field); border-radius: 12px; padding: 4px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+/* A tall or wide picture fits inside the box: a grid cell would grow to the picture's height. */
+.printable-thumb img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 7px; }
 @media (hover: hover) { .printable-thumb:hover { border-color: var(--green); } }
 .primary-sm { height: 38px; padding: 0 16px; border-radius: 9px; border: 0; background: var(--green); color: #fff; font-weight: 600; display: inline-flex; align-items: center; text-decoration: none; }
 .primary-sm:hover { background: var(--green-hover); color: #fff; }
