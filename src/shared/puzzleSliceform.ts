@@ -1,0 +1,299 @@
+// A sliceform to make: card strips slotted into low crossing rails to build a dome. Each strip is
+// full of small square holes. Shine a torch through it from about a metre in front and light gets
+// through only where every strip has a hole: the answer, lit up in the dark shadow on a wall or card
+// behind it. On its own a strip is just random holes (the letters hide among decoys), and every strip
+// is symmetric, so it slots in either way round; only the right way lets the word through.
+//
+// Geometry (mm): x across the strips (0 … width), z up from the table, depth from the torch. Strip j
+// stands TORCH + j × GAP from the torch (j = 0 nearest). The letters are a 5 × 7 dot font laid out on
+// the back strip's plane; each strip's holes are those cells scaled towards the torch (a torch is a
+// point, not the sun), so every cell of the answer lines up through all the strips.
+import { CUT, esc, fileSlug, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
+import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
+import type { PrintableFile } from './types';
+
+export interface SliceformPuzzle extends PuzzleBase {
+  kind: 'sliceform';
+  widthMm: number; // the strips' length, 100–160
+  strips: number; // strips one behind the other, 4–8
+  cardMm: number; // the card's thickness: the slots are a little wider
+  marked?: boolean; // easier: each strip says which way round it goes
+}
+
+export const SLICEFORM_LIMITS = { minMm: 100, maxMm: 160, minStrips: 4, maxStrips: 8, minCard: 0.2, maxCard: 1 } as const;
+
+/** Where the torch goes: this far in front of the nearest strip, level with the middle of the letters. */
+export const SLICEFORM_TORCH_MM = 1000;
+const GAP = 12; // between strips
+const RAIL = 14; // the crossing rails' height
+const RAIL_END = 8; // rails run this far past the front and back strips
+const BRIDGE = 1; // card left between neighbouring holes
+const DECOYS = 0.75; // the chance a dot that isn't part of the answer is a hole in a strip (but one that blocks it)
+const MIN_CELL = 4; // narrowest letter dot, mm
+const ROW = 4.5; // a letter dot's height, mm: letters are 7 rows tall at every width
+
+// 5 × 7 capitals, rows top to bottom.
+const FONT: Record<string, string> = {
+  A: '01110 10001 10001 11111 10001 10001 10001', B: '11110 10001 10001 11110 10001 10001 11110',
+  C: '01111 10000 10000 10000 10000 10000 01111', D: '11110 10001 10001 10001 10001 10001 11110',
+  E: '11111 10000 10000 11110 10000 10000 11111', F: '11111 10000 10000 11110 10000 10000 10000',
+  G: '01111 10000 10000 10011 10001 10001 01111', H: '10001 10001 10001 11111 10001 10001 10001',
+  I: '11111 00100 00100 00100 00100 00100 11111', J: '00111 00010 00010 00010 00010 10010 01100',
+  K: '10001 10010 10100 11000 10100 10010 10001', L: '10000 10000 10000 10000 10000 10000 11111',
+  M: '10001 11011 10101 10101 10001 10001 10001', N: '10001 11001 10101 10011 10001 10001 10001',
+  O: '01110 10001 10001 10001 10001 10001 01110', P: '11110 10001 10001 11110 10000 10000 10000',
+  Q: '01110 10001 10001 10001 10101 10010 01101', R: '11110 10001 10001 11110 10100 10010 10001',
+  S: '01111 10000 10000 01110 00001 00001 11110', T: '11111 00100 00100 00100 00100 00100 00100',
+  U: '10001 10001 10001 10001 10001 10001 01110', V: '10001 10001 10001 10001 10001 01010 00100',
+  W: '10001 10001 10001 10101 10101 10101 01010', X: '10001 10001 01010 00100 01010 10001 10001',
+  Y: '10001 10001 01010 00100 00100 00100 00100', Z: '11111 00001 00010 00100 01000 10000 11111',
+};
+
+export interface SliceformGeometry {
+  width: number;
+  strips: number;
+  low: number; // the dome's height at its ends
+  rise: number; // and how much higher its middle is
+  slot: number; // slot width
+  rails: number[]; // the crossing rails' x
+  railLength: number;
+  z0: number; // the letters' bottom and top
+  z1: number;
+  torchZ: number; // the torch's height: the middle of the letters
+}
+
+export function sliceformGeometry(p: Pick<SliceformPuzzle, 'widthMm' | 'strips' | 'cardMm'>): SliceformGeometry {
+  const width = p.widthMm;
+  const z0 = RAIL + 3;
+  const z1 = z0 + 7 * ROW;
+  const low = Math.ceil(z1 + 4);
+  const count = Math.max(2, Math.ceil((width - 16) / 40) + 1);
+  const rails = Array.from({ length: count }, (_, i) => 8 + ((width - 16) * i) / (count - 1));
+  return { width, strips: p.strips, low, rise: Math.round(width * 0.2), slot: p.cardMm + 0.15, rails, railLength: (p.strips - 1) * GAP + RAIL_END * 2, z0, z1, torchZ: (z0 + z1) / 2 };
+}
+
+/** Strip j's top edge at x: a dome across the strips and from front to back. */
+export function sliceformTop(g: SliceformGeometry, j: number, x: number): number {
+  const u = (x - g.width / 2) / (g.width / 2);
+  const v = (j - (g.strips - 1) / 2) / ((g.strips - 1) / 2 + 1);
+  return g.low + g.rise * Math.max(0, 1 - u * u - v * v);
+}
+
+/** The most letters that fit, with dots at least MIN_CELL wide. */
+export const sliceformMaxLetters = (widthMm: number) => Math.floor(((widthMm - 20) / MIN_CELL + 1) / 6);
+
+export interface SliceformLayout {
+  g: SliceformGeometry;
+  cols: number; // dot columns (6 per letter, less the last gap)
+  cell: { w: number; h: number; x0: number }; // a dot's size on the back strip, and the first one's x
+  word: boolean[][]; // [col][row]: part of the answer
+  holes: boolean[][][]; // [strip][col][row]
+}
+
+/**
+ * A variant's holes. Every strip has a hole at every dot of the answer. Each other dot has one strip,
+ * picked at random, that blocks it (so it stays dark), and is a hole in each of the rest by chance.
+ */
+export function sliceformLayout(p: SliceformPuzzle, v: PuzzleVariant): SliceformLayout {
+  const g = sliceformGeometry(p);
+  const letters = [...v.answer].filter((c) => FONT[c]);
+  const cols = Math.max(1, letters.length * 6 - 1);
+  const w = (g.width - 20) / cols;
+  const word = Array.from({ length: cols }, (_, c) => Array.from({ length: 7 }, (_, r) => c % 6 !== 5 && FONT[letters[Math.floor(c / 6)]]?.split(' ')[r][c % 6] === '1'));
+  const rand = rng(`${p.seed}:${v.key}:sliceform`);
+  const holes = Array.from({ length: g.strips }, () => Array.from({ length: cols }, () => Array<boolean>(7).fill(false)));
+  for (let c = 0; c < cols; c++) for (let r = 0; r < 7; r++) {
+    const blocker = word[c][r] ? -1 : Math.floor(rand() * g.strips);
+    for (let j = 0; j < g.strips; j++) holes[j][c][r] = word[c][r] || (j !== blocker && rand() < DECOYS);
+  }
+  return { g, cols, cell: { w, h: (g.z1 - g.z0) / 7, x0: (g.width - cols * w) / 2 }, word, holes };
+}
+
+/** How much strip j's holes shrink towards the torch from the back strip's. */
+const scale = (g: SliceformGeometry, j: number) => (SLICEFORM_TORCH_MM + j * GAP) / (SLICEFORM_TORCH_MM + (g.strips - 1) * GAP);
+
+/** Strip j's holes, in its own coordinates (x across, z up), as [x, z, w, h]. */
+export function sliceformHoles(l: SliceformLayout, j: number): [number, number, number, number][] {
+  const { g, cell } = l;
+  const s = scale(g, j);
+  const out: [number, number, number, number][] = [];
+  for (let c = 0; c < l.cols; c++) for (let r = 0; r < 7; r++) {
+    if (!l.holes[j][c][r]) continue;
+    const X = cell.x0 + c * cell.w, Z = g.z0 + (6 - r) * cell.h; // the dot on the back strip, bottom left
+    const x = g.width / 2 + (X - g.width / 2) * s, z = g.torchZ + (Z - g.torchZ) * s;
+    out.push([x + BRIDGE / 2, z + BRIDGE / 2, cell.w * s - BRIDGE, cell.h * s - BRIDGE]);
+  }
+  return out;
+}
+
+/**
+ * What the shadow shows: for each dot of the layout, how much of it the torch lights (0 … 1), through
+ * every strip. `flipped` strips went in the wrong way round (their holes mirrored); `torch` moves the
+ * torch (mm across, mm up, and its distance).
+ */
+export function sliceformLight(l: SliceformLayout, opts: ShadowOptions = {}): number[][] {
+  const { g, cell } = l;
+  const flipped = new Set(opts.flipped ?? []);
+  const holes = l.holes.map((_, j) => sliceformHoles(l, j));
+  const lx = g.width / 2 + (opts.torch?.dx ?? 0), lz = g.torchZ + (opts.torch?.dz ?? 0), ly = -(opts.torch?.distance ?? SLICEFORM_TORCH_MM);
+  const back = (g.strips - 1) * GAP;
+  const K = 5;
+  return Array.from({ length: l.cols }, (_, c) => Array.from({ length: 7 }, (_, r) => {
+    let lit = 0;
+    // Rays from the torch through a grid of points across this dot on the back strip.
+    for (let a = 0; a < K; a++) for (let b = 0; b < K; b++) {
+      const X = cell.x0 + (c + (a + 0.5) / K) * cell.w, Z = g.z0 + (6 + (b + 0.5) / K - r) * cell.h;
+      if (holes.every((hs, j) => {
+        const t = (j * GAP - ly) / (back - ly);
+        let x = lx + (X - lx) * t;
+        const z = lz + (Z - lz) * t;
+        if (flipped.has(j)) x = g.width - x;
+        return hs.some(([hx, hz, hw, hh]) => x > hx && x < hx + hw && z > hz && z < hz + hh);
+      })) lit++;
+    }
+    return lit / (K * K);
+  }));
+}
+
+export interface ShadowOptions { flipped?: number[]; torch?: { dx?: number; dz?: number; distance?: number } }
+
+/** Which dots show as light: a tenth of the dot lit is a clear bright spot in the dark shadow (nothing else gets any). */
+export const sliceformShadow = (l: SliceformLayout, opts: ShadowOptions = {}): boolean[][] => sliceformLight(l, opts).map((col) => col.map((x) => x >= 0.1));
+
+/** The letters the shadow spells: each letter whose dots all match, or "·". */
+export function sliceformRead(l: SliceformLayout, lit: boolean[][], answer: string): string {
+  return [...answer].map((ch, i) => {
+    for (let c = i * 6; c < i * 6 + 5; c++) for (let r = 0; r < 7; r++) if (lit[c]?.[r] !== l.word[c]?.[r]) return '·';
+    return ch;
+  }).join('');
+}
+
+/* ---------------- pieces and sheets ---------------- */
+
+interface Piece { kind: 'strip' | 'rail'; index: number; w: number; h: number; x: number; y: number; sheet: number }
+
+/** Strip j's outline (with its slots from the bottom), as an SVG path at (ox, oy), top left. */
+function stripPath(g: SliceformGeometry, j: number, ox: number, oy: number, h: number): string {
+  const Y = (z: number) => n(oy + h - z);
+  const d: string[] = [`M ${n(ox)} ${Y(0)}`];
+  for (const rx of g.rails) d.push(`H ${n(ox + rx - g.slot / 2)} V ${Y(RAIL / 2)} H ${n(ox + rx + g.slot / 2)} V ${Y(0)}`);
+  d.push(`H ${n(ox + g.width)} V ${Y(sliceformTop(g, j, g.width))}`);
+  for (let x = g.width - 2; x > 0; x -= 2) d.push(`L ${n(ox + x)} ${Y(sliceformTop(g, j, x))}`);
+  d.push(`L ${n(ox)} ${Y(sliceformTop(g, j, 0))} Z`);
+  return d.join(' ');
+}
+
+/** A rail's outline, with its slots from the top. */
+function railPath(g: SliceformGeometry, ox: number, oy: number): string {
+  const d: string[] = [`M ${n(ox)} ${n(oy + RAIL)} H ${n(ox + g.railLength)} V ${n(oy)}`];
+  for (let j = g.strips - 1; j >= 0; j--) {
+    const y = RAIL_END + j * GAP;
+    d.push(`H ${n(ox + y + g.slot / 2)} V ${n(oy + RAIL / 2)} H ${n(ox + y - g.slot / 2)} V ${n(oy)}`);
+  }
+  d.push(`H ${n(ox)} Z`);
+  return d.join(' ');
+}
+
+/** Every piece on Print Then Cut sheets, in rows (strips first, then rails). */
+function packed(g: SliceformGeometry): Piece[] {
+  const items: Omit<Piece, 'x' | 'y' | 'sheet'>[] = [
+    ...Array.from({ length: g.strips }, (_, j) => ({ kind: 'strip' as const, index: j, w: g.width, h: Math.ceil(g.low + g.rise) })),
+    ...g.rails.map((_, i) => ({ kind: 'rail' as const, index: i, w: g.railLength, h: RAIL })),
+  ];
+  const out: Piece[] = [];
+  const M = 6, GAPM = 5;
+  let sheet = 0, x = M, y = M, row = 0;
+  for (const it of items) {
+    if (x + it.w > PRINT_THEN_CUT_MM.w - M) { x = M; y += row + GAPM; row = 0; }
+    if (y + it.h > PRINT_THEN_CUT_MM.h - M) { sheet++; x = M; y = M; row = 0; }
+    out.push({ ...it, x, y, sheet });
+    x += it.w + GAPM;
+    row = Math.max(row, it.h);
+  }
+  return out;
+}
+
+export const sliceformSheetCount = (p: SliceformPuzzle) => packed(sliceformGeometry(p)).at(-1)!.sheet + 1;
+
+const sheetOpen = () => `<svg xmlns="http://www.w3.org/2000/svg" width="${PRINT_THEN_CUT_MM.w}mm" height="${PRINT_THEN_CUT_MM.h}mm" viewBox="0 0 ${PRINT_THEN_CUT_MM.w} ${PRINT_THEN_CUT_MM.h}">`;
+
+function pieceShapes(l: SliceformLayout, piece: Piece): string {
+  const { g } = l;
+  if (piece.kind === 'rail') return railPath(g, piece.x, piece.y);
+  const holes = sliceformHoles(l, piece.index).map(([x, z, w, h]) => {
+    const X = piece.x + x, Y = piece.y + piece.h - z - h;
+    return `M ${n(X)} ${n(Y)} h ${n(w)} v ${n(h)} h ${n(-w)} Z`;
+  });
+  return [stripPath(g, piece.index, piece.x, piece.y, piece.h), ...holes].join(' ');
+}
+
+/**
+ * One sheet's Cricut cut file: every outline, slot and hole in red. Marked strips get a grey label
+ * (a Cricut pen draws it, or hide it) saying which strip it is and which end goes left.
+ */
+export function sliceformCutSvg(p: SliceformPuzzle, v: PuzzleVariant, sheet: number): string {
+  const l = sliceformLayout(p, v);
+  const pieces = packed(l.g).filter((x) => x.sheet === sheet);
+  const labels = p.marked ? pieces.filter((x) => x.kind === 'strip').map((x) => `<text x="${n(x.x + 3)}" y="${n(x.y + x.h - 2)}">${x.index + 1} · ◀ LEFT · TORCH SIDE</text>`) : [];
+  return `${sheetOpen()}
+<g id="cut">
+${pieces.map((x) => `<path d="${pieceShapes(l, x)}" ${CUT}/>`).join('\n')}
+</g>
+<g id="label" fill="#8a948f" font-family="Arial, sans-serif" font-size="2.6">
+${labels.join('\n')}
+<text x="${PRINT_THEN_CUT_MM.w - 4}" y="${PRINT_THEN_CUT_MM.h - 3}" text-anchor="end">${esc(`${p.name} · ${v.name} · sheet ${sheet + 1}`)}</text>
+</g>
+</svg>`;
+}
+
+/** The same sheet as the card will look once cut: dark pieces with their holes, for the preview. */
+export function sliceformSheetPreviewSvg(p: SliceformPuzzle, v: PuzzleVariant, sheet: number): string {
+  const l = sliceformLayout(p, v);
+  const pieces = packed(l.g).filter((x) => x.sheet === sheet);
+  return `${sheetOpen()}
+<rect width="${PRINT_THEN_CUT_MM.w}" height="${PRINT_THEN_CUT_MM.h}" fill="#fff"/>
+${pieces.map((x) => `<path d="${pieceShapes(l, x)}" fill="#24302b" fill-rule="evenodd"/>`).join('\n')}
+</svg>`;
+}
+
+/** What players see: the shadow on a wall behind, with the torch where it should be (or moved). */
+export function sliceformShadowSvg(p: SliceformPuzzle, v: PuzzleVariant, opts: ShadowOptions = {}): string {
+  const l = sliceformLayout(p, v);
+  const { g, cell } = l;
+  const lit = sliceformLight(l, opts);
+  const H = g.low + g.rise + 8;
+  const back = g.strips - 1;
+  const dome: string[] = [];
+  for (let x = 0; x <= g.width; x += 2) dome.push(`${n(x)},${n(H - Math.max(...Array.from({ length: g.strips }, (_, j) => sliceformTop(g, j, x))))}`);
+  const dots: string[] = [];
+  for (let c = 0; c < l.cols; c++) for (let r = 0; r < 7; r++) if (lit[c][r] > 0.04) {
+    const s = scale(g, back);
+    dots.push(`<rect x="${n(cell.x0 + c * cell.w + BRIDGE / 2 / s)}" y="${n(H - (g.z0 + (7 - r) * cell.h) + BRIDGE / 2 / s)}" width="${n(cell.w - BRIDGE / s)}" height="${n(cell.h - BRIDGE / s)}" opacity="${n(Math.min(1, lit[c][r] * 1.6))}"/>`);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -6 ${n(g.width + 24)} ${n(H + 6)}">
+<rect x="-12" y="-6" width="${n(g.width + 24)}" height="${n(H + 6)}" fill="#efe9d8"/>
+<polygon points="0,${n(H)} ${dome.join(' ')} ${n(g.width)},${n(H)}" fill="#2a2a26"/>
+<g fill="#fff7c8">${dots.join('')}</g>
+</svg>`;
+}
+
+/* ---------------- checks and files ---------------- */
+
+export function sliceformProblem(p: SliceformPuzzle, variants: PuzzleVariant[]): string | null {
+  const most = sliceformMaxLetters(p.widthMm);
+  for (const v of variants) if (v.answer.length > most) return `${v.name}’s answer is too long: at ${p.widthMm} mm wide it fits ${most} letters. Make it wider, or the answer shorter.`;
+  return null;
+}
+
+export function sliceformFiles(p: SliceformPuzzle, variants: PuzzleVariant[], place: PuzzlePlace): PrintableFile[] {
+  const count = sliceformSheetCount(p);
+  const g = sliceformGeometry(p);
+  return variants.flatMap((v) => {
+    const base = `${fileSlug(p.name)}-${fileSlug(v.name)}`;
+    return Array.from({ length: count }, (_, s) => {
+      const of = count > 1 ? ` (sheet ${s + 1} of ${count})` : '';
+      return puzzleFile(place, `${p.name} · ${v.name} pieces${of}`, sliceformCutSvg(p, v, s), `${base}-pieces${count > 1 ? `-${s + 1}` : ''}.svg`,
+        `Cricut cut file: ${g.strips} strips full of holes and ${g.rails.length} slotted rails${of ? ', across all the sheets' : ''}. Cut from black card, ${p.cardMm} mm thick (about 300 gsm).`, v.team);
+    });
+  });
+}

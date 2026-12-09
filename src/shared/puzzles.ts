@@ -1,7 +1,7 @@
 // Puzzles to make (Builder → Puzzles): physical mini-games the app generates files for, to print
 // and cut (a Cricut or a craft knife). Kinds: a letter grid and mask (here), a jigsaw
-// (puzzleJigsaw.ts), a cipher wheel (puzzleWheel.ts), a QR tangram (puzzleTangram.ts) and a
-// scytale (puzzleScytale.ts). The letter grid and mask: a square grid of
+// (puzzleJigsaw.ts), a cipher wheel (puzzleWheel.ts), a QR tangram (puzzleTangram.ts), a
+// scytale (puzzleScytale.ts) and a torch-shadow sliceform (puzzleSliceform.ts). The letter grid and mask: a square grid of
 // letters, and a card mask with windows; laid on the grid, the windows show the answer, read left to
 // right and top to bottom. Each Builder team gets its own variant (its own layout, and its own answer
 // if it has one). With shared grids every table gets every grid, and a wrong grid shows a decoy word.
@@ -9,6 +9,7 @@
 import { CUT, esc, fileSlug as slug, LETTERS, n, puzzleFile, puzzleWord, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import { jigsawFiles, jigsawProblem, type JigsawPuzzle } from './puzzleJigsaw';
 import { scytaleFiles, scytaleProblem, type ScytalePuzzle } from './puzzleScytale';
+import { sliceformFiles, sliceformProblem, type SliceformPuzzle } from './puzzleSliceform';
 import { tangramFiles, tangramProblem, type TangramPuzzle } from './puzzleTangram';
 import { wheelFiles, wheelProblem, type CipherWheelPuzzle } from './puzzleWheel';
 import type { Hunt, PrintableFile, Stop } from './types';
@@ -30,7 +31,7 @@ export interface GridMaskPuzzle extends PuzzleBase {
   riddles?: Record<string, string>; // a kit's team-card riddle that picks its grid, by variant key
 }
 
-export type MadePuzzle = GridMaskPuzzle | JigsawPuzzle | CipherWheelPuzzle | TangramPuzzle | ScytalePuzzle;
+export type MadePuzzle = GridMaskPuzzle | JigsawPuzzle | CipherWheelPuzzle | TangramPuzzle | ScytalePuzzle | SliceformPuzzle;
 export type { PuzzleVariant } from './puzzleKit';
 export { puzzleWord, svgDataUrl } from './puzzleKit';
 
@@ -195,6 +196,7 @@ export function puzzleProblem(p: MadePuzzle, hunt: Hunt): string | null {
     : p.kind === 'cipherWheel' ? wheelProblem(p, variants)
     : p.kind === 'tangram' ? tangramProblem(p, variants)
     : p.kind === 'scytale' ? scytaleProblem(p, variants)
+    : p.kind === 'sliceform' ? sliceformProblem(p, variants)
     : gridProblem(p, variants);
   return own ? `${p.name || 'A puzzle'}: ${own}` : null;
 }
@@ -300,6 +302,7 @@ export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}): 
     else if (p.kind === 'cipherWheel') out.push(...wheelFiles(p, variants, place));
     else if (p.kind === 'tangram') out.push(...tangramFiles(p, variants, place, pictures));
     else if (p.kind === 'scytale') out.push(...scytaleFiles(p, variants, place));
+    else if (p.kind === 'sliceform') out.push(...sliceformFiles(p, variants, place));
     else {
       const kits = gridKits(p, variants);
       const size = `${p.sizeMm} × ${p.sizeMm} mm`;
