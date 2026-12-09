@@ -54,7 +54,7 @@ export function SetupPlan() {
     <GmPage title="Setup">
         <DayViews mode="setup" view="list" />
         <div className="spread wrap">
-          <div className="muted" style={{ fontSize: 14 }}>Setup plan · install window <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{hunt.date} 10:00–13:00</span></div>
+          <div className="muted" style={{ fontSize: 14 }}>Setup plan{E.eventDay(hunt, db.events).date && <> · <span style={{ color: 'var(--ink)', fontWeight: 500 }}>{E.eventDay(hunt, db.events).date}</span></>}</div>
           <div className="row wrap">
             <Link to={`${O.gm('print')}?pack=crew`} className="ghost">Print the crew pack (tags, checklist, labels)</Link>
             <Link to={`${O.gm('print')}?pack=player`} className="ghost">Print the player pack</Link>

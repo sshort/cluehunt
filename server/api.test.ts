@@ -893,6 +893,21 @@ describe('organiser devices sync', () => {
     expect(kinds).toEqual(['wave']);
   });
 
+  it('keeps the Games Master’s event day through a new run, checked, and shows it before joining', async () => {
+    const day = { id: 'e_day_1', t: Date.now(), kind: 'day', session: 'live', data: { hosts: 'Sam & Alex', date: 'Sat 19 December', windowStart: '18:30', windowEnd: 'soon', hideTopAfter: '', timeLimitMin: 5000, extra: 'x' } };
+    expect((await call('POST', '/organiser/games/sedgeford/events', { cookie: owner, body: { events: [{ ...day, id: 'e_day_test', session: 'test' }] } })).status).toBe(400);
+    expect((await call('POST', '/organiser/games/sedgeford/events', { cookie: owner, body: { events: [day] } })).json).toEqual({ stored: 1 });
+    const results = { title: 'x', stops: 1, startedAt: null, endedAt: Date.now(), teams: [] };
+    expect((await call('POST', '/organiser/games/sedgeford/reset-live', { cookie: owner, body: { results } })).status).toBe(200);
+    const kept = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json.events.filter((e: { session: string }) => e.session === 'live');
+    expect(kept.map((e: { kind: string }) => e.kind)).toEqual(['day']);
+    // Bad times are dropped, the length capped, unknown fields gone.
+    expect(kept[0].data).toEqual({ hosts: 'Sam & Alex', date: 'Sat 19 December', windowStart: '18:30', windowEnd: '', hideTopAfter: '', timeLimitMin: 1440 });
+    const preview = (await call('GET', '/play/sedgeford')).json.hunt;
+    expect([preview.couple, preview.date, preview.timeLimitMin]).toEqual(['Sam & Alex', 'Sat 19 December', 1440]);
+    await db.query("delete from events where kind = 'day'");
+  });
+
   it('moves a device game to the server', async () => {
     const d = seedDB();
     d.draft.title = 'Moved Hunt';

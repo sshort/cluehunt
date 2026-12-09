@@ -73,7 +73,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
   }, [next, toast?.id]);
 
   // The hunt's time limit: a banner for the last 15 minutes, and a sounded alert once at each warning.
-  const left = ctx && !ctx.session.ended ? E.timeLeftMs(ctx.hunt, ctx.st, now) : null;
+  const left = ctx && !ctx.session.ended ? E.timeLeftMs(ctx.hunt, ctx.st, now, E.eventDay(ctx.hunt, db.events).timeLimitMin) : null;
   const stage = E.countdownStage(left);
   const [warned, setWarned] = useState<string | null>(null);
   useEffect(() => {

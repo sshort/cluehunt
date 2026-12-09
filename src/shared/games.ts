@@ -71,9 +71,10 @@ export function blankHunt(title: string, features: Features = ALL_ON): Hunt {
     date: '',
     venue: '',
     starterKey: 'HUNT',
-    windowStart: '18:00',
-    windowEnd: '20:00',
-    hideTopAfter: '21:00',
+    // The event day is the Games Master's (Games Master → Event day): blank here.
+    windowStart: '',
+    windowEnd: '',
+    hideTopAfter: '',
     prize: '[Prize message shown at the end]',
     hotColdView: 'radar', // new games use the radar; older ones keep the meter until switched
     scoring: { solvePts: 50, hintCosts: [0, 10, 25], wrongPenalty: 5, flagAfterMin: 12, pingShowSec: 20, pingCooldownSec: 15 },

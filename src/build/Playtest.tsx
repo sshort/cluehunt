@@ -85,9 +85,11 @@ export function Playtest() {
   };
 
   const total = hunt.stops.reduce((a, s) => a + s.estMin, 0);
-  const [ws, we] = [hunt.windowStart, hunt.windowEnd].map((x) => { const [h, m] = x.split(':').map(Number); return h * 60 + m; });
-  const windowMin = we - ws;
-  const fits = total <= windowMin;
+  const day = E.eventDay(hunt, db.events);
+  const [ws, we] = [day.windowStart, day.windowEnd].map((x) => { const [h, m] = x.split(':').map(Number); return h * 60 + m; });
+  // With no window set, the hunt length (if any) is the budget; else there's nothing to fit.
+  const windowMin = day.windowStart && day.windowEnd ? (we - ws + 1440) % 1440 : day.timeLimitMin;
+  const fits = !windowMin || total <= windowMin;
 
   return (
     <div className="desk">
@@ -175,9 +177,11 @@ export function Playtest() {
           <section className="card">
             <h3 style={{ fontSize: 15, fontWeight: 600 }}>Timing</h3>
             <div className="spread" style={{ fontSize: 14 }}><span>Estimated hunt length</span><b>{total} min</b></div>
-            <div className="spread" style={{ fontSize: 14 }}><span>Hunt window</span><b>{hunt.windowStart}–{hunt.windowEnd} · {windowMin} min</b></div>
-            <div className="bar" style={{ height: 10 }}><div style={{ width: `${Math.min(100, (total / windowMin) * 100)}%`, background: fits ? 'var(--green)' : 'var(--error)' }} /></div>
-            <div className="small" style={{ fontWeight: 600, color: fits ? 'var(--green-hover)' : 'var(--error)' }}>{fits ? `Fits, with ${windowMin - total} min spare for queues` : `${total - windowMin} min over the window: cut a checkpoint or start earlier`}</div>
+            <div className="spread" style={{ fontSize: 14 }}><span>{day.windowStart && day.windowEnd ? 'Hunt window' : 'Hunt length'}</span><b>{day.windowStart && day.windowEnd ? `${day.windowStart}–${day.windowEnd} · ${windowMin} min` : windowMin ? `${windowMin} min` : 'Not set'}</b></div>
+            {windowMin ? <>
+              <div className="bar" style={{ height: 10 }}><div style={{ width: `${Math.min(100, (total / windowMin) * 100)}%`, background: fits ? 'var(--green)' : 'var(--error)' }} /></div>
+              <div className="small" style={{ fontWeight: 600, color: fits ? 'var(--green-hover)' : 'var(--error)' }}>{fits ? `Fits, with ${windowMin - total} min spare for queues` : `${total - windowMin} min over: cut a checkpoint or start earlier`}</div>
+            </> : <span className="small muted">The Games Master sets the hunt window and length (Games Master → Event day).</span>}
           </section>
           <section className="card">
             <h3 style={{ fontSize: 15, fontWeight: 600 }}>Score so far</h3>

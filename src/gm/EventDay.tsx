@@ -1,0 +1,104 @@
+// Games Master → Event day: the day itself (hosts, date, hunt window, hunt length, when the top
+// three are hidden). Not part of the hunt design, so changing it needs no publish: saving sends
+// one 'day' event that every phone picks up, and it stays for the next run.
+import { useEffect, useState } from 'react';
+import * as E from '../shared/engine';
+import { gm, liveHunt, useDB } from '../shared/store';
+import { GmPage } from './GmShell';
+
+const LENGTHS = [45, 60, 90, 120];
+
+/** Today as people write it on an invitation: "Wed 9 December". */
+function today(now = new Date()) {
+  return now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' });
+}
+
+export function EventDayPage() {
+  const db = useDB();
+  const hunt = liveHunt(db);
+  const saved = E.eventDay(hunt, db.events);
+  const setByGm = db.events.some((e) => e.kind === 'day' && e.session === 'live');
+  const [day, setDay] = useState<E.EventDay>(saved);
+  const [note, setNote] = useState('');
+  // Another organiser's change arrives by sync: take it, unless this form has unsaved edits.
+  const savedKey = JSON.stringify(saved);
+  const [base, setBase] = useState(savedKey);
+  useEffect(() => {
+    if (savedKey === base) return;
+    setBase(savedKey);
+    if (JSON.stringify(day) === base) setDay(saved);
+  }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = JSON.stringify(E.cleanDay(day)) !== savedKey;
+  const set = (p: Partial<E.EventDay>) => { setDay((d) => ({ ...d, ...p })); setNote(''); };
+  const save = () => {
+    gm.setDay(day);
+    setDay(E.cleanDay(day));
+    setNote('Saved. Every phone has it within a few seconds.');
+  };
+  const windowOk = !!day.windowStart === !!day.windowEnd;
+  const hideDefault = E.hideTopAt({ ...day, hideTopAfter: '' });
+
+  return (
+    <GmPage title="Event day">
+      <div className="col" style={{ maxWidth: 760, margin: '0 auto', gap: 16, padding: '24px 20px' }}>
+        <section className="card r16">
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Event day</h2>
+          <span className="small muted">The day itself, not the hunt design: change any of it here at any time, without publishing. Every blank is fine; it just isn’t shown or used.{!setByGm && ' Until you save, these are the values written in the published hunt.'}</span>
+
+          <div className="row wrap" style={{ gap: 16 }}>
+            <label className="lbl" style={{ flex: '1 1 240px' }}>Hosts
+              <input className="fld sm" value={day.hosts} placeholder="e.g. Sam & Alex" onChange={(e) => set({ hosts: e.target.value })} />
+            </label>
+            <label className="lbl" style={{ flex: '1 1 240px' }}>Date
+              <span className="row" style={{ gap: 6 }}>
+                <input className="fld sm" value={day.date} placeholder="e.g. Sat 19 December" onChange={(e) => set({ date: e.target.value })} />
+                <button type="button" className="mini" onClick={() => set({ date: today() })}>Today</button>
+              </span>
+            </label>
+          </div>
+          <span className="small muted">Players see hosts · date · venue under the title when they join; they print on join cards and the host script too.</span>
+
+          <div className="row wrap" style={{ gap: 16, alignItems: 'flex-end' }}>
+            <label className="lbl" style={{ flex: '0 1 150px' }}>Hunt window starts
+              <input className="fld sm" type="time" value={day.windowStart} onChange={(e) => set({ windowStart: e.target.value })} />
+            </label>
+            <label className="lbl" style={{ flex: '0 1 150px' }}>Hunt window ends
+              <input className="fld sm" type="time" value={day.windowEnd} onChange={(e) => set({ windowEnd: e.target.value })} />
+            </label>
+            {(day.windowStart || day.windowEnd) && <button type="button" className="mini" onClick={() => set({ windowStart: '', windowEnd: '' })}>No window</button>}
+          </div>
+          {!windowOk && <span className="small err">Set both ends of the window, or neither.</span>}
+          <span className="small muted">Optional: when the hunt runs. Playtest checks the checkpoints fit in it, and it sets when the top three are hidden.</span>
+
+          <label className="lbl">Hunt length
+            <span className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+              <input className="fld sm" type="number" min={0} max={1440} style={{ width: 110 }} placeholder="No limit" value={day.timeLimitMin || ''} onChange={(e) => set({ timeLimitMin: Math.round(Math.min(Math.max(+e.target.value || 0, 0), 1440)) })} />
+              <span className="small muted">minutes</span>
+              {LENGTHS.map((m) => <button key={m} type="button" className="mini" aria-pressed={day.timeLimitMin === m} onClick={() => set({ timeLimitMin: m })}>{m}</button>)}
+              <button type="button" className="mini" aria-pressed={!day.timeLimitMin} onClick={() => set({ timeLimitMin: 0 })}>No limit</button>
+            </span>
+          </label>
+          <span className="small muted">Counts from each wave’s start. Phones warn at 15 and 5 minutes left and say when time’s up. With no limit you can still send the warnings from the Console.</span>
+
+          <label className="lbl" style={{ maxWidth: 220 }}>Hide the top three from
+            <input className="fld sm" type="time" value={day.hideTopAfter} onChange={(e) => set({ hideTopAfter: e.target.value })} />
+          </label>
+          <span className="small muted">
+            {day.hideTopAfter
+              ? <>The leaderboard hides the top three from {day.hideTopAfter} until you press Reveal results. <button type="button" className="mini" onClick={() => set({ hideTopAfter: '' })}>Use the default</button></>
+              : hideDefault
+                ? `Default: ${E.HIDE_BEFORE_END_MIN} minutes before the window ends (${hideDefault}), until you press Reveal results.`
+                : 'Default: never hidden. Set a window, or a time here, to keep the winners secret until the toast.'}
+          </span>
+
+          <div className="row wrap" style={{ gap: 10, alignItems: 'center', borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+            <button className="primary-sm" disabled={!dirty || !windowOk} onClick={save}>Save</button>
+            {dirty && <button className="ghost" onClick={() => { setDay(saved); setNote(''); }}>Undo changes</button>}
+            {dirty ? <span className="small" style={{ color: 'var(--brass-text)' }}>Not saved yet</span> : note && <span className="small ok" role="status">{note}</span>}
+          </div>
+          <span className="small muted">Kept when you start a new run.</span>
+        </section>
+      </div>
+    </GmPage>
+  );
+}

@@ -121,9 +121,9 @@ export function Builder({ section: forced }: { section?: string } = {}) {
       {section === 'phases' && <PhasesSection />}
       {section === 'messages' && <MessagesSection />}
       {section === 'map' && <MapSection />}
+      {section === 'event' && <Navigate to={O.gm('day')} replace />}
       {SETTINGS.some(([k]) => k === section) && <SettingsLayout>
         {section === 'settings' && <GeneralSettings />}
-        {section === 'event' && <EventSettings />}
         {section === 'features' && <FeaturesSection />}
         {section === 'scoring' && <ScoringSection />}
         {section === 'sharing' && <SharingSettings />}
@@ -1202,7 +1202,7 @@ function RoutesCard({ hunt, set }: { hunt: Hunt; set: (fn: (h: Hunt) => void) =>
 }
 
 /** This game's settings pages (Builder → Settings), with the side menu's labels. */
-const SETTINGS = [['settings', 'General'], ['event', 'Event day'], ['features', 'Features'], ['scoring', 'Scoring & hints'], ['sharing', 'Sharing'], ['files', 'Files & versions']] as const;
+const SETTINGS = [['settings', 'General'], ['features', 'Features'], ['scoring', 'Scoring & hints'], ['sharing', 'Sharing'], ['files', 'Files & versions']] as const;
 
 function SettingsLayout({ children }: { children: ReactNode }) {
   const O = useOrgLinks();
@@ -1233,6 +1233,7 @@ function useSettingField() {
 /** The hunt itself: what it's called, where, how players get in, the prize, and routes. */
 function GeneralSettings() {
   const { hunt, set, txt } = useSettingField();
+  const O = useOrgLinks();
   return (
     <Section>
       <section className="card r16">
@@ -1242,40 +1243,11 @@ function GeneralSettings() {
           {txt('Venue', hunt.venue, (h, s) => { h.venue = s; })}
         </div>
         {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; }, undefined, 'Shown when a team opens the cryptex')}
+        <span className="small muted">Hosts, date, the hunt window and length are set on the day, in <Link to={O.gm('day')}>Games Master → Event day</Link>: no publish needed.</span>
         {featuresOf(hunt).starterKey && <div className="row wrap" style={{ gap: 16 }}>{txt('Starter key (4 letters)', hunt.starterKey, (h, s) => { h.starterKey = s.toUpperCase().slice(0, 4); }, '0 1 220px')}</div>}
         {featuresOf(hunt).starterKey && <StarterCard hunt={hunt} />}
       </section>
       <RoutesCard hunt={hunt} set={set} />
-    </Section>
-  );
-}
-
-/** The day of the event: who's hosting, when, and the timings phones and the leaderboard follow. */
-function EventSettings() {
-  const { hunt, set, txt } = useSettingField();
-  return (
-    <Section>
-      <section className="card r16">
-        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Event day</h2>
-        <span className="small muted">Details of the day itself. Players see the hosts and date on their cards and welcome screen.</span>
-        <div className="row wrap" style={{ gap: 16 }}>
-          {txt('Hosts', hunt.couple, (h, s) => { h.couple = s; })}
-          {txt('Date', hunt.date, (h, s) => { h.date = s; })}
-        </div>
-        <div className="row wrap" style={{ gap: 16 }}>
-          {txt('Hunt window starts', hunt.windowStart, (h, s) => { h.windowStart = s; }, '0 1 160px')}
-          {txt('Hunt window ends', hunt.windowEnd, (h, s) => { h.windowEnd = s; }, '0 1 160px')}
-          {txt('Hide the top three after', hunt.hideTopAfter, (h, s) => { h.hideTopAfter = s; }, '0 1 180px')}
-          <Field label="Hunt length (minutes)" flex="0 1 180px">
-            <input className="fld sm" type="number" min={0} max={1440} placeholder="No limit" value={hunt.timeLimitMin ?? ''} onChange={(e) => set((h) => {
-              const m = Math.round(Math.min(Math.max(+e.target.value || 0, 0), 1440));
-              if (m) h.timeLimitMin = m;
-              else delete h.timeLimitMin;
-            })} />
-          </Field>
-        </div>
-        <span className="small muted">Hunt length counts from each wave’s start. Phones warn at 15 and 5 minutes left, and say when time’s up. Leave it blank for no limit; the Games Master can still send the warnings by hand. After “Hide the top three” the leaderboard keeps the winners secret until the toast.</span>
-      </section>
     </Section>
   );
 }

@@ -5,7 +5,7 @@
 // - setup, kit and rehearsal: merged item by item (last write wins per item)
 // - teams, and events from the Games Master: by id
 import { randomUUID } from 'node:crypto';
-import { EVENT_KINDS, normalizeCode } from '../src/shared/engine';
+import { cleanDay, EVENT_KINDS, normalizeCode } from '../src/shared/engine';
 import type { DB, Hunt, HuntEvent, KitItem, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from '../src/shared/types';
 import { ROLES, type Role } from './auth';
 import type { Queryable } from './db';
@@ -216,6 +216,11 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown) {
       throw new ApiError(400, `Event ${String(e.id ?? '?')} is not valid.`);
     }
     if (e.teamId !== undefined && !teams.has(e.teamId)) continue; // its team was cleared away meanwhile
+    if (e.kind === 'day') {
+      // The event day is the live game's, and only its checked values are kept.
+      if (e.session !== 'live' || e.teamId !== undefined) throw new ApiError(400, 'Event day settings belong to the live game.');
+      e.data = { ...cleanDay(e.data) };
+    }
     if (e.kind === 'wave' && e.session === 'live') {
       const hunt = (await q.query<{ hunt: Hunt }>('select hunt from hunt_versions where game_id = $1 order by version desc limit 1', [game.id])).rows[0]?.hunt;
       if (hunt?.clueSets?.length) {
@@ -264,7 +269,8 @@ export async function resetLive(q: Queryable, game: Game, results?: unknown, cle
     run = (await q.query<{ run: number }>('select coalesce(max(run), 0) + 1 as run from past_runs where game_id = $1', [game.id])).rows[0].run;
     await q.query('insert into past_runs (game_id, run, results) values ($1, $2, $3)', [game.id, run, JSON.stringify(results)]);
   }
-  await q.query(`delete from events where game_id = $1 and session = 'live'`, [game.id]);
+  // The Games Master's event-day settings stay for the next run.
+  await q.query(`delete from events where game_id = $1 and session = 'live' and kind <> 'day'`, [game.id]);
   const teams = (await q.query(`delete from teams where game_id = $1 and session = 'live' returning id`, [game.id])).rows.length;
   // The clearing device's clock, as its events are stamped with it (within 10 minutes of the server's).
   const now = Date.now();

@@ -1102,6 +1102,10 @@ export const gm = {
   reveal(session: SessionKind = 'live') {
     append(session, [{ kind: 'reveal' }]);
   },
+  /** The event day (hosts, date, window, hide time, hunt length): every phone picks it up, and it stays for the next run. */
+  setDay(day: E.EventDay) {
+    append('live', [{ kind: 'day', data: { ...E.cleanDay(day) } }]);
+  },
   /**
    * Before the event: remove every live team, player and event (sample teams
    * and practice play), on the server for a server game. Returns an error to show.
@@ -1127,7 +1131,7 @@ export const gm = {
       const live = new Set(d.teams.filter((t) => t.session === 'live').map((t) => t.id));
       d.teams = d.teams.filter((t) => !live.has(t.id));
       d.players = d.players.filter((p) => !live.has(p.teamId));
-      d.events = d.events.filter((e) => e.session !== 'live');
+      d.events = d.events.filter((e) => e.session !== 'live' || e.kind === 'day'); // the event day stays
     });
     if (meta.cloud) await syncCloud(meta.id);
     return null;
@@ -1294,6 +1298,8 @@ export function eventText(d: DB, e: HuntEvent): string {
       return 'Hunt ended';
     case 'reveal':
       return 'Results revealed at the toast';
+    case 'day':
+      return 'Event day settings changed';
     default:
       return e.kind;
   }

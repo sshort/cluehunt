@@ -2,6 +2,7 @@
 // preview of exactly what prints, and the browser's Print (or Save as PDF). The Builder
 // prints the draft; the Games Master prints the published hunt. Settings are kept per
 // game on this device, never in the hunt.
+import * as E from '../shared/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
@@ -58,10 +59,11 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const teams = source === 'live' ? (chosenSet ? db.teams.filter((team) => team.clueSetId === chosenSet.id) : db.teams) : joinCodeCards(baseHunt);
   const setup = source === 'live' ? db.setup : plannedSetup(db.setup);
   const kit = source === 'live' ? db.kit : plannedKit(db.kit);
+  const day = E.eventDay(liveHunt(db), db.events);
   const html = useMemo(() => packHtml({
-    hunt, teams, setup, kit, starterKey: key,
+    hunt, teams, setup, kit, starterKey: key, day,
     joinUrl: joinUrl(game.slug, key), tagUrl: (c) => tagUrl(game.slug, c), qr: (t) => qrSvg(t, '#111', '', 300),
-  }, o), [hunt, teams, setup, kit, game.slug, JSON.stringify(o)]);
+  }, o), [hunt, teams, setup, kit, game.slug, JSON.stringify(day), JSON.stringify(o)]);
 
   const set = (p: Partial<PrintOptions>) => setOpt((x) => ({ ...x, ...p }));
   const choosePack = (k: PackKind) => {

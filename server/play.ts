@@ -12,7 +12,7 @@ import { huntForTeam } from '../src/shared/routes';
 import { huntForClueSet, printedJoinCode } from '../src/shared/clueSets';
 import type { EventKind, Hunt, HuntEvent, Player, SessionKind, Team } from '../src/shared/types';
 import type { Queryable } from './db';
-import { ApiError } from './games';
+import { ApiError, latestDay, withEventDay } from './games';
 
 export const MAX_EVENTS_PER_CALL = 200;
 const MAX_DATA_BYTES = 4096;
@@ -77,7 +77,7 @@ export async function playSync(q: Queryable, slug: string, after: number, token:
     [g.id, after, player.session],
   )).rows;
   const cursor = rows.length ? Number(rows[rows.length - 1].seq) : after;
-  const publicKinds = new Set(['wave', 'pause', 'resume', 'end', 'reveal', 'announce', 'join', 'solved', 'finale_open', 'hint', 'wrong', 'ping', 'gm_unlock']);
+  const publicKinds = new Set(['wave', 'pause', 'resume', 'end', 'reveal', 'announce', 'join', 'solved', 'finale_open', 'hint', 'wrong', 'ping', 'gm_unlock', 'day']);
   const digits = new Map(g.hunt.stops.filter((s) => s.digit !== undefined).map((s) => [s.id, s.digit!]));
   const events = rows.filter((r) => r.team_id === player.team_id || publicKinds.has(r.kind)).map((r) => {
     const event = toEvent(r);
@@ -94,7 +94,7 @@ export async function playSnapshot(q: Queryable, slug: string, token: string | u
   const g = await playGame(q, slug);
   // Before joining: the title, date and phases only (no stops, starter key or site plan).
   if (!token) return { slug: g.slug, version: g.version, publishedAt: g.publishedAt,
-    hunt: { ...g.hunt, clueSets: undefined, joinCodes: undefined, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt), liveRun: g.run, ...(g.hunt.clueSets?.length ? { assignsTeams: true } : {}) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
+    hunt: { ...withEventDay(g.hunt, await latestDay(q, g.slug)), clueSets: undefined, joinCodes: undefined, starterKey: '', stops: [], quickMessages: [], sitePlan: undefined, printables: undefined, needs: E.deviceNeeds(g.hunt), liveRun: g.run, ...(g.hunt.clueSets?.length ? { assignsTeams: true } : {}) }, cursor: 0, more: false, events: [], teams: [], players: [], serverTime: Date.now() };
   const sync = await playSync(q, slug, 0, token);
   // Answers, digits and the combination are sealed (src/shared/seal.ts); the server keeps the real ones.
   const player = await playerFor(q, g.id, token);

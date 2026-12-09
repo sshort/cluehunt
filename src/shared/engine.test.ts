@@ -595,3 +595,25 @@ describe('a link mini-game on the finale Lockbox', () => {
     expect(E.tryFinale(hunt, st, session, E.combination(hunt), 'p1', null).ok).toBe(true);
   });
 });
+
+describe('Event day (Games Master)', () => {
+  const ev = (t: number, data: Record<string, unknown>, session: 'live' | 'test' = 'live'): HuntEvent => ({ id: `d${t}`, t, kind: 'day', session, data });
+  it('falls back to what the hunt says, then the latest live setting wins', () => {
+    const hunt = { ...seedHunt(), couple: 'Old hosts', date: 'Then', windowStart: '18:00', windowEnd: '20:00', hideTopAfter: '21:00', timeLimitMin: 90 };
+    expect(E.eventDay(hunt, [])).toMatchObject({ hosts: 'Old hosts', windowEnd: '20:00', timeLimitMin: 90 });
+    const evs = [ev(2, { hosts: 'B', windowStart: '19:00', windowEnd: '21:00' }), ev(1, { hosts: 'A' }), ev(3, { hosts: 'T' }, 'test')];
+    expect(E.eventDay(hunt, evs)).toEqual({ hosts: 'B', date: '', windowStart: '19:00', windowEnd: '21:00', hideTopAfter: '', timeLimitMin: 0 });
+  });
+  it('hides the top three at the set time, else 15 minutes before the window ends, else never', () => {
+    const base = E.cleanDay({});
+    expect(E.hideTopAt(base)).toBe('');
+    expect(E.hideTopAt({ ...base, windowEnd: '20:00' })).toBe('19:45');
+    expect(E.hideTopAt({ ...base, windowEnd: '00:10' })).toBe('23:55');
+    expect(E.hideTopAt({ ...base, windowEnd: '20:00', hideTopAfter: '19:00' })).toBe('19:00');
+    const at = (hm: string) => new Date(`2026-12-19T${hm}:00`).getTime();
+    expect(E.topThreeHidden(base, false, at('23:00'))).toBe(false);
+    expect(E.topThreeHidden({ ...base, windowEnd: '20:00' }, false, at('19:50'))).toBe(true);
+    expect(E.topThreeHidden({ ...base, windowEnd: '20:00' }, false, at('19:40'))).toBe(false);
+    expect(E.topThreeHidden({ ...base, windowEnd: '20:00' }, true, at('19:50'))).toBe(false);
+  });
+});

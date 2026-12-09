@@ -341,7 +341,8 @@ export type EventKind =
   | 'pause'
   | 'resume'
   | 'end'
-  | 'reveal';
+  | 'reveal'
+  | 'day'; // the Games Master's event-day settings (data: EventDay); the latest wins, and it outlives a new run
 
 export interface HuntEvent {
   id: string;

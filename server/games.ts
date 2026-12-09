@@ -1,7 +1,7 @@
 // Games on the server: slugs, drafts, published versions, members, and the
 // public lookups a guest's phone uses to find its game (BUILD_PLAN 2.0).
 import { randomUUID } from 'node:crypto';
-import { normalizeCode } from '../src/shared/engine';
+import { cleanDay, normalizeCode, type EventDay } from '../src/shared/engine';
 import { featuresOf } from '../src/shared/features';
 import { clueSetPublishProblem } from '../src/shared/clueSets';
 import { blankHunt, refreshRehearsal, refreshSetup, rehearsalFor, setupFor } from '../src/shared/games';
@@ -225,13 +225,32 @@ export async function setMember(q: Queryable, game: GameRow, email: string, role
 /* ---------------- public: finding a game ---------------- */
 
 /** What a guest's phone may know about a game before joining: published games only. */
+/** The Games Master's latest event-day setting for a game, if any. */
+export async function latestDay(q: Queryable, slug: string): Promise<EventDay | null> {
+  const r = (await q.query<{ data: unknown }>(
+    `select e.data from events e join games g on g.id = e.game_id
+     where g.slug = $1 and e.session = 'live' and e.kind = 'day' order by e.t desc, e.seq desc limit 1`,
+    [slug],
+  )).rows[0];
+  return r ? cleanDay(r.data) : null;
+}
+
+/** A hunt with the event day written into it, for screens shown before a phone has the events. */
+export function withEventDay(hunt: Hunt, day: EventDay | null): Hunt {
+  if (!day) return hunt;
+  const h: Hunt = { ...hunt, couple: day.hosts, date: day.date, windowStart: day.windowStart, windowEnd: day.windowEnd, hideTopAfter: day.hideTopAfter };
+  if (day.timeLimitMin) h.timeLimitMin = day.timeLimitMin;
+  else delete h.timeLimitMin;
+  return h;
+}
+
 export async function publicGame(q: Queryable, slug: string) {
   const r = (await q.query<{ slug: string; hunt: Hunt; version: number; published_at: string }>(
     `select g.slug, l.hunt, l.version, l.published_at from games g join (${LATEST}) l on l.game_id = g.id where g.slug = $1`,
     [slug],
   )).rows[0];
   if (!r) return null;
-  const h = r.hunt;
+  const h = withEventDay(r.hunt, await latestDay(q, r.slug));
   return { slug: r.slug, title: h.title, couple: h.couple, date: h.date, venue: h.venue, version: r.version, publishedAt: isoOrNull(r.published_at) };
 }
 
