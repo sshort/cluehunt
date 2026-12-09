@@ -99,6 +99,7 @@ export function GamesMaster() {
   const game = useOpenGame();
   const now = useNow(1000);
   const { hunt, session, states } = allTeamStates(db, 'live');
+  const day = E.eventDay(hunt, db.events);
   const [text, setText] = useState('');
   const [msgTo, setMsgTo] = useState<E.TeamState | null>(null);
   const [playersOf, setPlayersOf] = useState<string | null>(null); // team id
@@ -227,8 +228,8 @@ export function GamesMaster() {
         <span style={{ fontSize: 14, color: '#C9D0CB' }}>
           {hunt.title}
           {latest ? ` · Wave ${latest[0]} started ${E.fmtClock(latest[1])} · ${Math.round((now - firstStart) / 60000)} min elapsed` : ' · not started'}
-          {latest && hunt.timeLimitMin && !session.ended ? <b style={{ color: latest[1] + hunt.timeLimitMin * 60000 - now <= 15 * 60000 ? '#F4C7B8' : '#fff', fontWeight: 600 }}>{(() => {
-            const left = latest[1] + hunt.timeLimitMin * 60000 - now;
+          {latest && day.timeLimitMin && !session.ended ? <b style={{ color: latest[1] + day.timeLimitMin * 60000 - now <= 15 * 60000 ? '#F4C7B8' : '#fff', fontWeight: 600 }}>{(() => {
+            const left = latest[1] + day.timeLimitMin * 60000 - now;
             return left > 0 ? ` · ${Math.ceil(left / 60000)} min left` : ' · time’s up';
           })()}</b> : null}
         </span>
@@ -355,7 +356,7 @@ export function GamesMaster() {
                 {[15, 5].map((m) => (
                   <button key={m} className="mini" onClick={() => { if (confirm(`Send the ${m}-minute warning to every phone now?`)) { gm.announce(WARNING_TEXT[m]); setSent(`${m}-minute warning sent to every phone`); } }}>{m}-minute warning</button>
                 ))}
-                {hunt.timeLimitMin ? <span className="small muted" style={{ alignSelf: 'center' }}>Phones also warn by themselves ({hunt.timeLimitMin} min hunt).</span> : null}
+                {day.timeLimitMin ? <span className="small muted" style={{ alignSelf: 'center' }}>Phones also warn by themselves ({day.timeLimitMin} min hunt).</span> : <Link to={O.gm('day')} className="small" style={{ alignSelf: 'center' }}>Set a hunt length for automatic warnings</Link>}
               </div>
               <label className="lbl small">Send to every phone
                 <textarea className="fld" rows={2} value={text} placeholder="Pick a message above or write your own" onChange={(e) => { setText(e.target.value); setSent(''); }} style={{ fontWeight: 400, fontSize: 14 }} />

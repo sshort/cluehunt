@@ -9,7 +9,7 @@ import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKin
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
 /** Every event kind (the server checks what organisers send against this). */
-export const EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['join', 'found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal']);
+export const EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['join', 'found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal', 'day']);
 
 /** What a player's phone records (and may send to the server). The rest come from the Games Master. */
 export const PLAYER_EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help']);
@@ -105,6 +105,75 @@ export function sessionState(events: HuntEvent[], session: SessionKind): Session
     else if (e.kind === 'announce') s.announcements.push(e);
   }
   return s;
+}
+
+/* ---------------- event day (Games Master) ---------------- */
+
+/**
+ * The day itself, set by the Games Master (Games Master → Event day), not written into the hunt.
+ * Every value is optional: a blank one is simply not shown or not applied.
+ */
+export interface EventDay {
+  hosts: string; // shown under the title
+  date: string; // as written, e.g. "Sat 19 December"
+  windowStart: string; // HH:MM or ''
+  windowEnd: string; // HH:MM or ''
+  hideTopAfter: string; // HH:MM, or '' for 15 minutes before the window ends (never, with no window)
+  timeLimitMin: number; // minutes from each wave's start; 0 = no limit
+}
+
+export const HIDE_BEFORE_END_MIN = 15;
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const time = (v: unknown) => (typeof v === 'string' && HHMM.test(v.trim()) ? v.trim() : '');
+const words = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/** A day event's data, checked: bad times are dropped, the length kept to 0–1440 minutes. */
+export function cleanDay(data: unknown): EventDay {
+  const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  const m = Number(d.timeLimitMin);
+  return {
+    hosts: words(d.hosts, 120),
+    date: words(d.date, 60),
+    windowStart: time(d.windowStart),
+    windowEnd: time(d.windowEnd),
+    hideTopAfter: time(d.hideTopAfter),
+    timeLimitMin: Number.isFinite(m) && m > 0 ? Math.round(Math.min(m, 1440)) : 0,
+  };
+}
+
+/** What a hunt written before the Games Master set the day said (published hunts carry these). */
+export function dayFromHunt(hunt: Hunt): EventDay {
+  return cleanDay({ hosts: hunt.couple, date: hunt.date, windowStart: hunt.windowStart, windowEnd: hunt.windowEnd, hideTopAfter: hunt.hideTopAfter, timeLimitMin: hunt.timeLimitMin });
+}
+
+/** The event day in force: the Games Master's latest setting, else what the hunt itself says. */
+export function eventDay(hunt: Hunt, events: HuntEvent[]): EventDay {
+  let set: HuntEvent | undefined;
+  for (const e of events) if (e.kind === 'day' && e.session === 'live' && (!set || e.t >= set.t)) set = e;
+  return set ? cleanDay(set.data) : dayFromHunt(hunt);
+}
+
+/** When the leaderboard hides the top three: the set time, else 15 minutes before the window ends, else never (''). */
+export function hideTopAt(day: EventDay): string {
+  if (day.hideTopAfter) return day.hideTopAfter;
+  if (!day.windowEnd) return '';
+  const [h, m] = day.windowEnd.split(':').map(Number);
+  const t = (h * 60 + m - HIDE_BEFORE_END_MIN + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
+/** Whether the top three are hidden now (until the Games Master reveals the results). */
+export function topThreeHidden(day: EventDay, revealed: boolean, now: number): boolean {
+  const at = hideTopAt(day);
+  if (revealed || !at) return false;
+  const d = new Date(now);
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return hm >= at;
+}
+
+/** Hosts · date · venue, for under the title. */
+export function dayLine(day: EventDay, venue: string): string {
+  return [day.hosts, day.date, venue].filter(Boolean).join(' · ');
 }
 
 /* ---------------- per-team derived state ---------------- */
@@ -281,9 +350,9 @@ export function elapsedMs(st: TeamState, now: number): number {
 export const COUNTDOWN_WARNINGS = [15, 5] as const;
 
 /** Time left for a team under the hunt's time limit, or null with no limit (or not playing). */
-export function timeLeftMs(hunt: Hunt, st: TeamState, now: number): number | null {
-  if (!hunt.timeLimitMin || !st.startedAt || st.finished) return null;
-  return st.startedAt + hunt.timeLimitMin * MIN - now;
+export function timeLeftMs(hunt: Hunt, st: TeamState, now: number, limitMin = hunt.timeLimitMin): number | null {
+  if (!limitMin || !st.startedAt || st.finished) return null;
+  return st.startedAt + limitMin * MIN - now;
 }
 
 /** Which warning is due: 'up' at zero, else the smallest threshold reached (15, then 5), else null. */

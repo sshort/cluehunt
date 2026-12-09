@@ -148,7 +148,7 @@ export function Join() {
         <div className="col" style={{ gap: 6 }}>
           <div className="eyebrow">WELCOME, GUESTS</div>
           <h1 className="display" style={{ fontSize: 32, lineHeight: 1.05 }}>{hunt.title}</h1>
-          <div className="muted" style={{ fontSize: 14 }}>{[hunt.couple, hunt.date, hunt.venue].filter(Boolean).join(' · ')}</div>
+          <div className="muted" style={{ fontSize: 14 }}>{E.dayLine(E.eventDay(hunt, db.events), hunt.venue)}</div>
         </div>
 
         {me && (

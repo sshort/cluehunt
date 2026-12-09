@@ -16,6 +16,7 @@ export function GmNav() {
     <nav aria-label="Games Master" className="gm-tabs">
       {!setupOnly && <NavLink end to={O.gm()} className={tab}>Console</NavLink>}
       {!setupOnly && <NavLink to={O.gm('teams')} className={tab}>Teams</NavLink>}
+      {!setupOnly && <NavLink to={O.gm('day')} className={tab}>Event day</NavLink>}
       <NavLink to={O.gm('setup')} className={tab}>Setup</NavLink>
       {!setupOnly && <NavLink to={O.gm('rehearsal')} className={tab}>Rehearsal</NavLink>}
       {!setupOnly && <NavLink to={O.gm('test')} className={tab}>Test mode</NavLink>}

@@ -1745,3 +1745,21 @@ Decided: several games side by side, switchable (not "replace the current game")
 - Builder: a Features tab. Filter the stop types, challenge kinds and fields, and hide the
   Phases tab and hint costs. Warn when stops use something that's switched off. The Games
   Master hides "Grant hint" and "Hot/cold now" accordingly.
+
+### Event day moves to the Games Master (2026-12-09)
+
+Hosts, date, hunt window, hunt length and the hide-top-three time are about the day, not the
+hunt design, so they now live in **Games Master → Event day** (`/gm/:slug/day`, `src/gm/EventDay.tsx`).
+- **Storage:** a `day` event in the live session (`gm.setDay`), whose data is `E.EventDay`; the latest
+  wins (`E.eventDay`). It syncs to phones like `reveal` (a public kind) and needs no publish or migration.
+  The server keeps only checked values (`E.cleanDay`: HH:MM times, a 0–1440 minute length) and only in
+  the live session. **Start a new run** keeps `day` events (server `resetLive`, store `resetLive`).
+- **Fallback:** until the Games Master saves, `E.dayFromHunt` reads the old `hunt.couple/date/windowStart/
+  windowEnd/hideTopAfter/timeLimitMin`, so published hunts behave as before. Those fields stay in hunt
+  files; new games start with them blank. Before joining, the preview (`/api/play/:slug`) and the public
+  game lookup write the latest day into the hunt (`withEventDay`).
+- **Defaults:** every value optional. No window, no limit; the top three are hidden 15 minutes before the
+  window ends (`E.hideTopAt`), never with no window, until Reveal results.
+- **Readers:** leaderboard (`E.topThreeHidden`), phone countdown, Join and About, print packs
+  (`PackInput.day`), Playtest timing, Setup plan and the GM header. Builder → Settings → Event day
+  was removed; `/build/:slug/event` redirects to the GM page.

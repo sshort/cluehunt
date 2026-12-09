@@ -1,3 +1,4 @@
+import { EventDayPage } from './gm/EventDay';
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { Builder } from './build/Builder';
@@ -76,6 +77,7 @@ export function App() {
         <Route path="/gm/:slug" element={<OrgGameScope app="gm" />}>
           <Route index element={<GamesMaster />} />
           <Route path="teams" element={<Teams />} />
+          <Route path="day" element={<EventDayPage />} />
           <Route path="setup" element={<CrewDay mode="setup" />} />
           <Route path="setup/walk" element={<KeepQuery to=".." />} />
           <Route path="rehearsal" element={<GmPhonePage title="Rehearsal"><Rehearsal /></GmPhonePage>} />

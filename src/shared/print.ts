@@ -4,7 +4,7 @@
 //   organiser: the host script (everything, every page marked ORGANISER ONLY)
 //   crew:      checkpoint tags (QR + code), setup checklist, kit and item labels
 // Pure: the caller passes the links and a QR drawer, so this runs in tests too.
-import { combination, finaleIndex, stopLabel } from './engine';
+import { combination, dayFromHunt, dayLine, finaleIndex, stopLabel, type EventDay } from './engine';
 import { featuresOf } from './features';
 import type { Hunt, KitItem, SetupItem, Stop, Team } from './types';
 
@@ -45,6 +45,7 @@ export interface PackInput {
   tagUrl: (code: string) => string; // what a checkpoint's QR opens
   qr: (text: string) => string; // an SVG
   starterKey?: string;
+  day?: EventDay; // the Games Master's event day; without it, what the hunt says
 }
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -71,12 +72,13 @@ function teamJoin(url: string, code: string) {
 
 function joinCards(p: PackInput): string {
   const { hunt } = p;
+  const day = p.day ?? dayFromHunt(hunt);
   const teams = printTeams(p.teams);
   const card = (team?: Team) => {
     const url = team ? teamJoin(p.joinUrl, team.code) : p.joinUrl;
     return `<div class="cut"><div class="card join">
       <h2>${esc(hunt.title)}</h2>
-      ${hunt.couple || hunt.date ? `<p class="muted">${esc([hunt.couple, hunt.date, hunt.venue].filter(Boolean).join(' · '))}</p>` : ''}
+      ${day.hosts || day.date ? `<p class="muted">${esc(dayLine(day, hunt.venue))}</p>` : ''}
       <div class="qr qr-l">${p.qr(url)}</div>
       <p><b>Scan to join on your phone</b></p>
       <p class="code">${esc(url.replace(/^https?:\/\//, ''))}</p>
@@ -125,14 +127,15 @@ function scorecards(p: PackInput, o: PrintOptions): string {
 
 function hostScript(p: PackInput): string {
   const { hunt } = p;
+  const day = p.day ?? dayFromHunt(hunt);
   const f = featuresOf(hunt);
   const teams = printTeams(p.teams);
   const fin = finaleIndex(hunt);
   const run = `
     <h2>${esc(hunt.title)} · host script</h2>
     <table class="kv"><tbody>
-      ${hunt.couple ? `<tr><th>Hosts</th><td>${esc(hunt.couple)}</td></tr>` : ''}
-      <tr><th>When</th><td>${esc([hunt.date, hunt.windowStart && hunt.windowEnd ? `${hunt.windowStart}–${hunt.windowEnd}` : '', hunt.timeLimitMin ? `${hunt.timeLimitMin} min per wave` : ''].filter(Boolean).join(' · '))}</td></tr>
+      ${day.hosts ? `<tr><th>Hosts</th><td>${esc(day.hosts)}</td></tr>` : ''}
+      <tr><th>When</th><td>${esc([day.date, day.windowStart && day.windowEnd ? `${day.windowStart}–${day.windowEnd}` : '', day.timeLimitMin ? `${day.timeLimitMin} min per wave` : ''].filter(Boolean).join(' · ')) || 'Not set (Games Master → Event day)'}</td></tr>
       ${hunt.venue ? `<tr><th>Where</th><td>${esc(hunt.venue)}</td></tr>` : ''}
       <tr><th>Join link</th><td class="code">${esc(p.joinUrl)}</td></tr>
       ${p.starterKey ? `<tr><th>Starter key</th><td><b class="key">${esc(p.starterKey)}</b></td></tr>` : ''}

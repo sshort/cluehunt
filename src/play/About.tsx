@@ -1,5 +1,6 @@
 // The player's About tab: who this phone plays as, installing the hunt app
 // (always reachable here, unlike the dismissable banner), sound, and leaving.
+import * as E from '../shared/engine';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconCheck } from '../components/Icons';
@@ -21,7 +22,8 @@ export function About() {
 
 function AboutBody() {
   const me = useMe()!;
-  const { hunt } = teamState(useDB(), me.team);
+  const db = useDB();
+  const { hunt } = teamState(db, me.team);
   const L = useGameLinks();
   const nav = useNavigate();
   const [confirming, setConfirming] = useState(false);
@@ -41,7 +43,7 @@ function AboutBody() {
     <div className="phone-body">
       <div className="col" style={{ gap: 4 }}>
         <h1 className="display" style={{ fontSize: 26 }}>{hunt.title}</h1>
-        <span className="muted" style={{ fontSize: 14 }}>{[hunt.couple, hunt.date, hunt.venue].filter(Boolean).join(' · ')}</span>
+        <span className="muted" style={{ fontSize: 14 }}>{E.dayLine(E.eventDay(hunt, db.events), hunt.venue)}</span>
       </div>
 
       <section className="card r16" style={{ gap: 8 }}>

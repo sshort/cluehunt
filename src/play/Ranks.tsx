@@ -14,10 +14,6 @@ export function Ranks() {
   );
 }
 
-function hhmm(t: number) {
-  return E.fmtClock(t);
-}
-
 export interface StandingRow { key: string; rank: number; name: string; meta: string; pts: number; mine: boolean }
 
 /** The leaderboard's rows for this player's session, and whether the top three are hidden for now. */
@@ -26,7 +22,8 @@ export function useStandings(view: 'teams' | 'players') {
   const me = useMe()!;
   const now = useNow(5000);
   const { hunt, session, states } = allTeamStates(db, me.team.session);
-  const hidden = !session.revealed && hhmm(now) >= hunt.hideTopAfter;
+  const day = E.eventDay(hunt, db.events);
+  const hidden = E.topThreeHidden(day, session.revealed, now);
 
   const teamRows = E.rankTeams(states.filter((s) => s.started || s.team.id === me.team.id), now).map(({ st, rank }) => ({
     key: st.team.id,
@@ -44,7 +41,7 @@ export function useStandings(view: 'teams' | 'players') {
     pts: r.pts,
     mine: r.player.id === me.player.id,
   }));
-  return { hunt, session, hidden, rows: view === 'teams' ? teamRows : playerRows };
+  return { hunt, session, hidden, hideAt: E.hideTopAt(day), rows: view === 'teams' ? teamRows : playerRows };
 }
 
 /** Leaderboard rows; with `limit`, the top few plus this player's own row if it's further down. */
@@ -71,7 +68,7 @@ export function StandingsList({ rows, hidden, limit }: { rows: StandingRow[]; hi
 
 function RanksBody() {
   const [view, setView] = useState<'teams' | 'players'>('teams');
-  const { hunt, session, hidden, rows } = useStandings(view);
+  const { session, hidden, hideAt, rows } = useStandings(view);
 
   return (
     <div className="phone-body">
@@ -84,7 +81,7 @@ function RanksBody() {
       <StandingsList rows={rows} hidden={hidden} />
       <div className="note" style={{ alignItems: 'center' }}>
         <IconLock size={18} />
-        {session.revealed ? 'Results revealed. Congratulations to the winners!' : `Top three are hidden after ${hunt.hideTopAfter} and revealed at the toast.`}
+        {session.revealed ? 'Results revealed. Congratulations to the winners!' : hideAt ? `Top three are hidden after ${hideAt} and revealed at the toast.` : 'The winners are announced at the toast.'}
       </div>
     </div>
   );
