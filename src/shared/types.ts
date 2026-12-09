@@ -140,6 +140,7 @@ export interface Stop {
   answer?: { value: string; match: MatchRule; prompt: string; hashes?: string[] }; // optional second step after finding · players' copy: value blank, hashes of each accepted form (seal.ts)
   instruction?: string; // e.g. "Shine your UV torch on the card"
   digit?: number; // lockbox digit this stop unlocks (absent from players' copy: see sealedDigit)
+  lock?: PhysicalLock; // the finale only: a real cryptex or padlock instead of the one on the phone
   sealedDigit?: number[]; // players' copy: the digit, sealed per accepted answer form (seal.ts)
   hints: [string, string, string];
   phaseId?: string; // no phase: always open
@@ -154,6 +155,17 @@ export interface Stop {
   hotCold: HotColdConfig;
   map: { x: number; y: number }; // pin on the site plan (0-100 %)
   notes: string[]; // playtest notes
+}
+
+/**
+ * A real lock at the finale, set to the combination (the digits in checkpoint order). How a team's
+ * finish is recorded: `code`, they enter the same digits on the phone; `word`, they type the word
+ * they find inside (the finale's answer); `host`, the Games Master marks them finished (Unlock).
+ */
+export interface PhysicalLock {
+  kind: 'cryptex' | 'padlock';
+  wheels?: number; // how many number wheels it has (the Builder checks the digit count matches)
+  finish: 'code' | 'word' | 'host';
 }
 
 /** What one Builder team sees differently at a checkpoint. Anything missing uses the checkpoint default. */

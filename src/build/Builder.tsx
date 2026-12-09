@@ -579,7 +579,7 @@ function Field({ label, children, flex }: { label: string; children: ReactNode; 
 
 /** When players see a checkpoint's instruction, so organisers write it for that moment. */
 function instructionWhen(stop: Stop): string {
-  if (stop.type === 'Lockbox') return 'Shown above the Open the cryptex button.';
+  if (stop.type === 'Lockbox') return stop.lock ? `Shown above the button to their digits for the ${stop.lock.kind}.` : 'Shown above the Open the cryptex button.';
   const before = stop.type === 'Live staff' ? 'Shown with the clue, so say how to get the password, and again ' : stop.type === 'Hidden cache' ? 'Shown with the clue, so say how to get at the code, and again ' : 'Shown ';
   return stop.answer || stop.challenge
     ? `${before}once they’ve found it${stop.challenge ? ' and solved the puzzle' : ''}${stop.answer ? ', above the answer box' : ''}.`
@@ -609,7 +609,7 @@ function arrivalShort(stop: Stop): string {
   return a === 'finale' ? 'Finale' : a === 'none' ? 'No check' : { QR: 'QR scan', NFC: 'NFC tap', 'QR + NFC': 'QR or NFC', 'Live staff': 'Staff password', 'Hidden cache': 'Hidden cache', Photo: 'Photo', Sight: 'Sight' }[a];
 }
 function activityShort(stop: Stop, f: Features): string {
-  if (stop.type === 'Lockbox') return 'Open the cryptex';
+  if (stop.type === 'Lockbox') return stop.lock ? `Open the real ${stop.lock.kind}` : 'Open the cryptex';
   const parts = [stop.challenge && f.challenges[stop.challenge.kind] && stop.challenge.title, f.answers && stop.answer && 'Answer'].filter(Boolean);
   return parts.length ? parts.join(' + ') : 'Next clue';
 }
@@ -711,6 +711,55 @@ function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; 
   );
 }
 
+/** The finale's lock: the cryptex on the phone, or a real cryptex or padlock (and how a team's finish is recorded). */
+function FinaleLock({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
+  const lock = stop.lock;
+  const combo = E.combination(hunt);
+  const name = lock?.kind === 'padlock' ? 'padlock' : 'cryptex';
+  const setFinish = (finish: 'code' | 'word' | 'host') => edit((s) => {
+    s.lock = { ...(s.lock ?? { kind: 'cryptex' }), finish };
+    if (finish === 'word') s.answer = s.answer ?? { value: '', match: 'list', prompt: 'The word inside' };
+    else s.answer = undefined; // only a word finish uses an answer at the finale
+  });
+  const radio = (name: string, checked: boolean, onChange: () => void, label: string) => (
+    <label className="row small" style={{ gap: 6 }}><input type="radio" name={name} checked={checked} onChange={onChange} />{label}</label>
+  );
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div className="row wrap" role="radiogroup" aria-label="The finale lock" style={{ gap: '6px 16px' }}>
+        {radio(`lock-${stop.id}`, !lock, () => edit((s) => { s.lock = undefined; s.answer = undefined; }), 'On the phone')}
+        {radio(`lock-${stop.id}`, lock?.kind === 'cryptex', () => edit((s) => { s.lock = { finish: 'code', ...s.lock, kind: 'cryptex' }; }), 'A real cryptex')}
+        {radio(`lock-${stop.id}`, lock?.kind === 'padlock', () => edit((s) => { s.lock = { finish: 'code', ...s.lock, kind: 'padlock' }; }), 'A real combination padlock')}
+      </div>
+      {lock && <>
+        <div className="row wrap" style={{ gap: 12, alignItems: 'center' }}>
+          <span style={{ background: 'var(--sand)', borderRadius: 10, padding: '6px 12px', fontSize: 14 }}>Set your {name} to <b style={{ letterSpacing: '.08em' }}>{combo || '(no digits yet)'}</b></span>
+          <label className="row small" style={{ gap: 6 }}>Number wheels on it
+            <input className="fld sm" type="number" min={2} max={10} style={{ width: 70 }} value={lock.wheels ?? ''} placeholder="4"
+              onChange={(e) => { const n = parseInt(e.target.value, 10); edit((s) => { if (s.lock) { if (n >= 2 && n <= 10) s.lock.wheels = n; else delete s.lock.wheels; } }); }} />
+          </label>
+        </div>
+        {lock.wheels !== undefined && lock.wheels !== combo.length && (
+          <div className="err">Your {name} has {lock.wheels} wheels but {combo.length} checkpoint{combo.length === 1 ? ' gives' : 's give'} a digit. Give exactly {lock.wheels} checkpoints a digit (At the checkpoint → Cryptex digit).</div>
+        )}
+        <span className="small" style={{ fontWeight: 600 }}>How a team’s finish is recorded</span>
+        <div className="col" role="radiogroup" aria-label="How a team’s finish is recorded" style={{ gap: 6 }}>
+          {radio(`finish-${stop.id}`, lock.finish === 'code', () => setFinish('code'), 'They enter the same code on the phone')}
+          {radio(`finish-${stop.id}`, lock.finish === 'word', () => setFinish('word'), `They type a word they find inside the ${name === 'padlock' ? 'box' : 'cryptex'}`)}
+          {radio(`finish-${stop.id}`, lock.finish === 'host', () => setFinish('host'), 'The host marks them finished (Games Master → Finished)')}
+        </div>
+        {lock.finish === 'word' && (
+          <Field label="The word inside">
+            <input className="fld sm" value={stop.answer?.value ?? ''} placeholder="e.g. TREASURE" onChange={(e) => edit((s) => { s.answer = { value: e.target.value, match: 'list', prompt: 'The word inside' }; })} />
+            <span className="small muted">Write it on a card inside. Spelling variants: separate them with commas. Case doesn’t matter.</span>
+            {!stop.answer?.value.trim() && <span className="err">Add the word, or teams can’t finish.</span>}
+          </Field>
+        )}
+      </>}
+    </div>
+  );
+}
+
 /** Once there: the instruction, a mini-game, a question to answer, and the cryptex digit it gives. */
 function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
   const O = useOrgLinks();
@@ -729,7 +778,8 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
       {finale ? (
         <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
           <h2 style={{ fontSize: 15, fontWeight: 600 }}>The cryptex</h2>
-          <span className="small muted">Players open the number cryptex with the digits from earlier checkpoints, in checkpoint order.</span>
+          <span className="small muted">Players open it with the digits from earlier checkpoints, in checkpoint order.</span>
+          <FinaleLock stop={stop} hunt={hunt} edit={edit} />
           {stop.challenge && <>
             <span className="small muted">The finale goes straight to the cryptex, so the {stop.challenge.title} set here is ignored.</span>
             <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => edit((s) => { s.challenge = undefined; })}>Remove the mini-game</button>

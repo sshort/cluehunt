@@ -4,6 +4,7 @@ import * as E from './engine';
 import { exportHunt, parseHuntFile } from './io';
 import { bandFor } from './hotcold';
 import { seedDB, seedHunt } from '../../test/fixtures/sedgeford';
+import { sealHunt } from './seal';
 import type { Hunt, HuntEvent, Stop, Team } from './types';
 
 const team: Team = { id: 't1', name: 'Team Test', code: 'TT-1', wave: 1, session: 'live' };
@@ -615,5 +616,71 @@ describe('Event day (Games Master)', () => {
     expect(E.topThreeHidden({ ...base, windowEnd: '20:00' }, false, at('19:50'))).toBe(true);
     expect(E.topThreeHidden({ ...base, windowEnd: '20:00' }, false, at('19:40'))).toBe(false);
     expect(E.topThreeHidden({ ...base, windowEnd: '20:00' }, true, at('19:50'))).toBe(false);
+  });
+});
+
+describe('a real lock at the finale', () => {
+  /** A team at the finale, every other checkpoint unlocked by the Games Master. */
+  function atFinale(lock?: Stop['lock'], word?: string) {
+    const h = harness();
+    const fin = h.hunt.stops[E.finaleIndex(h.hunt)];
+    if (lock) fin.lock = lock;
+    if (word) fin.answer = { value: word, match: 'exact', prompt: 'The word inside' };
+    for (let i = 0; i < h.hunt.stops.length - 1; i++) h.push([{ kind: 'gm_unlock', teamId: team.id, stopId: h.hunt.stops[i].id, data: { reason: 'test' } }]);
+    const { st } = h.state();
+    expect(st.index).toBe(E.finaleIndex(h.hunt));
+    return h;
+  }
+
+  it('finishes with the code on the phone by default, and with finish: code', () => {
+    for (const lock of [undefined, { kind: 'padlock' as const, finish: 'code' as const, wheels: 4 }]) {
+      const h = atFinale(lock);
+      const { ss, st } = h.state();
+      expect(E.lockName(h.hunt)).toBe(lock ? 'padlock' : 'cryptex');
+      const r = E.tryFinale(h.hunt, st, ss, E.combination(h.hunt), 'p1');
+      expect(r.ok).toBe(true);
+      h.push(r.events);
+      expect(h.state().st.finished).toBe(true);
+    }
+  });
+
+  it('finish: word needs the word from inside, not the code', () => {
+    const h = atFinale({ kind: 'cryptex', finish: 'word' }, 'TREASURE');
+    const { ss, st } = h.state();
+    expect(E.tryFinale(h.hunt, st, ss, E.combination(h.hunt), 'p1').ok).toBe(false);
+    expect(E.submitAnswer(h.hunt, st, ss, 'gold', 'p1').kind).toBe('wrong');
+    const r = E.submitAnswer(h.hunt, st, ss, 'treasure', 'p1');
+    expect(r.kind).toBe('solved');
+    h.push(r.events);
+    expect(h.state().st.finished).toBe(true);
+  });
+
+  it('finish: word works on a player’s sealed copy', () => {
+    const h = atFinale({ kind: 'padlock', finish: 'word' }, 'TREASURE');
+    const sealed = sealHunt(h.hunt, 'salt', '');
+    const { ss, st } = h.state();
+    expect(E.submitAnswer(sealed, E.deriveTeam(sealed, team, h.events, ss), ss, 'Treasure', 'p1').kind).toBe('solved');
+    expect(E.submitAnswer(sealed, E.deriveTeam(sealed, team, h.events, ss), ss, 'chest', 'p1').kind).toBe('wrong');
+    expect(st.finished).toBe(false);
+  });
+
+  it('finish: host: players can’t finish themselves; the Games Master’s unlock does', () => {
+    const h = atFinale({ kind: 'padlock', finish: 'host' });
+    const { ss, st } = h.state();
+    const r = E.tryFinale(h.hunt, st, ss, E.combination(h.hunt), 'p1');
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/host/);
+    h.push([{ kind: 'gm_unlock', teamId: team.id, stopId: st.stop!.id, data: { reason: 'opened the padlock' } }]);
+    expect(h.state().st.finished).toBe(true);
+  });
+
+  it('keeps the lock in hunt files, only on the finale', () => {
+    const hunt = seedHunt();
+    hunt.stops.at(-1)!.lock = { kind: 'padlock', wheels: 4, finish: 'host' };
+    hunt.stops[0].lock = { kind: 'cryptex', finish: 'code' };
+    const r = parseHuntFile(exportHunt(hunt), seedHunt());
+    if (!r.ok) throw new Error(r.error);
+    expect(r.hunt.stops.at(-1)!.lock).toEqual({ kind: 'padlock', wheels: 4, finish: 'host' });
+    expect(r.hunt.stops[0].lock).toBeUndefined();
   });
 });
