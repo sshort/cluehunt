@@ -4,9 +4,10 @@
 //   organiser: the host script (everything, every page marked ORGANISER ONLY)
 //   crew:      checkpoint tags (QR + code), setup checklist, kit and item labels
 // Pure: the caller passes the links and a QR drawer, so this runs in tests too.
+import { teamMark } from './clueSets';
 import { combination, dayFromHunt, dayLine, finaleIndex, stopLabel, type EventDay } from './engine';
 import { featuresOf } from './features';
-import type { Hunt, KitItem, SetupItem, Stop, Team } from './types';
+import type { Hunt, KitItem, SetupItem, Stop, Team, TeamMark } from './types';
 
 export type PackKind = 'player' | 'organiser' | 'crew';
 export type SheetKind = 'join' | 'clues' | 'scorecards' | 'host' | 'tags' | 'checklist' | 'labels';
@@ -46,6 +47,14 @@ export interface PackInput {
   qr: (text: string) => string; // an SVG
   starterKey?: string;
   day?: EventDay; // the Games Master's event day; without it, what the hunt says
+  forTeam?: { name: string; mark: TeamMark }; // printing one Builder team's clue cards: its name and mark on each
+}
+
+/** A team's mark on paper: its logo, else its symbol, `mm` tall. */
+function markHtml(mark: TeamMark, mm: number): string {
+  if (mark.logo) return `<img class="mark" src="${esc(mark.logo)}" alt="" style="width:${mm}mm;height:${mm}mm">`;
+  if (mark.symbol) return `<span class="mark" style="font-size:${mm * 0.85}mm">${esc(mark.symbol)}</span>`;
+  return '';
 }
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -77,13 +86,14 @@ function joinCards(p: PackInput): string {
   const card = (team?: Team) => {
     const url = team ? teamJoin(p.joinUrl, team.code) : p.joinUrl;
     return `<div class="cut"><div class="card join">
+      ${team && markHtml(teamMark(hunt, team), 18) ? `<div class="mark-top">${markHtml(teamMark(hunt, team), 18)}</div>` : ''}
       <h2>${esc(hunt.title)}</h2>
       ${day.hosts || day.date ? `<p class="muted">${esc(dayLine(day, hunt.venue))}</p>` : ''}
       <div class="qr qr-l">${p.qr(url)}</div>
       <p><b>Scan to join on your phone</b></p>
       <p class="code">${esc(url.replace(/^https?:\/\//, ''))}</p>
       ${p.starterKey ? `<p>Starter key <b class="key">${esc(p.starterKey)}</b></p>` : ''}
-      ${team ? `<p class="team">${/^team\b/i.test(team.name.trim()) ? '' : 'Team '}<b>${esc(team.name)}</b> · code <b class="key">${esc(team.code)}</b></p>` : ''}
+      ${team ? `<p class="team">${markHtml(teamMark(hunt, team), 5)} ${/^team\b/i.test(team.name.trim()) ? '' : 'Team '}<b>${esc(team.name)}</b> · code <b class="key">${esc(team.code)}</b></p>` : ''}
       <ol class="steps"><li>Scan, or open the link</li><li>Type your name${team ? '' : ' and pick or start a team'}</li><li>Follow the first clue</li></ol>
     </div></div>`;
   };
@@ -96,7 +106,7 @@ function clueCards(p: PackInput, o: PrintOptions): string {
   const fin = finaleIndex(hunt);
   const cards = hunt.stops.map((s, i) => `<div class="cut"><div class="card clue">
       <div class="num">${i === fin ? '★' : i + 1}</div>
-      <p class="label">${i === fin ? 'The finale' : `Checkpoint ${i + 1} of ${hunt.stops.length}`}</p>
+      <p class="label">${i === fin ? 'The finale' : `Checkpoint ${i + 1} of ${hunt.stops.length}`}${p.forTeam ? ` · ${markHtml(p.forTeam.mark, 4)} ${esc(p.forTeam.name)}` : ''}</p>
       <p class="riddle">${nl(s.clue || '(No clue written yet)')}</p>
       ${s.instruction ? `<p class="muted">${nl(s.instruction)}</p>` : ''}
       ${s.answer ? `<p class="answer-line">${esc(s.answer.prompt || 'Your answer')}: <span></span></p>` : ''}
@@ -113,11 +123,11 @@ function scorecards(p: PackInput, o: PrintOptions): string {
   const fin = finaleIndex(hunt);
   const digits = hunt.stops.filter((s) => s.digit !== undefined).length;
   const zones = hunt.stops.some((s) => s.zone);
-  const names = [...printTeams(p.teams).map((t) => t.name), ...Array.from({ length: Math.max(0, o.blankScorecards) }, () => '')];
-  if (!names.length) names.push('');
-  return names.map((name) => sheet('Scorecard', `
+  const names = [...printTeams(p.teams).map((t) => ({ name: t.name, mark: markHtml(teamMark(hunt, t), 6) })), ...Array.from({ length: Math.max(0, o.blankScorecards) }, () => ({ name: '', mark: '' }))];
+  if (!names.length) names.push({ name: '', mark: '' });
+  return names.map(({ name, mark }) => sheet('Scorecard', `
     <h2>${esc(hunt.title)} · scorecard</h2>
-    <p class="team-line">Team: <span>${esc(name)}</span></p>
+    <p class="team-line">Team: ${mark} <span>${esc(name)}</span></p>
     <table class="score"><thead><tr><th>#</th>${zones ? '<th>Area</th>' : ''}<th>Found</th>${hunt.stops.some((s) => s.answer) ? '<th>Answer</th>' : ''}${f.hints ? '<th>Hints used</th>' : ''}${digits ? '<th>Digit</th>' : ''}</tr></thead><tbody>
     ${hunt.stops.map((s, i) => i === fin ? '' : `<tr><td>${i + 1}</td>${zones ? `<td>${esc(s.zone || '')}</td>` : ''}<td><span class="box"></span></td>${hunt.stops.some((x) => x.answer) ? `<td>${s.answer ? '<span class="line"></span>' : ''}</td>` : ''}${f.hints ? '<td>○ ○ ○</td>' : ''}${digits ? `<td>${s.digit !== undefined ? '<span class="box"></span>' : ''}</td>` : ''}</tr>`).join('')}
     </tbody></table>
@@ -263,6 +273,8 @@ p { margin: 1.2mm 0; }
 .join h2 { font-size: ${base + 5}pt; }
 .join .steps { text-align: left; margin: 2mm 0 0; padding-left: 5mm; font-size: ${base - 1}pt; }
 .team { background: ${tint}; padding: 1mm 3mm; border-radius: 2mm; }
+.mark { display: inline-block; vertical-align: middle; line-height: 1; object-fit: contain; border-radius: 1mm; }
+.mark-top { text-align: center; margin-bottom: 1mm; }
 .clue { align-items: flex-start; text-align: left; min-height: ${o.largePrint ? '120mm' : '60mm'}; }
 .clue .num { font: 700 ${base + 14}pt/1 Fraunces, Georgia, serif; color: ${accent}; }
 .clue .label { font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: ${base - 2}pt; color: #555; }

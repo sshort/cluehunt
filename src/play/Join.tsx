@@ -1,3 +1,5 @@
+import { TeamBadge } from '../components/TeamBadge';
+import { teamMark } from '../shared/clueSets';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { IconQr } from '../components/Icons';
@@ -128,7 +130,7 @@ export function Join() {
             <h1 className="display" style={{ fontSize: 32, lineHeight: 1.05 }}>{hunt.title}</h1>
           </div>
           <section className="card r16" style={{ gap: 10 }}>
-            <span style={{ fontSize: 15 }}>You’re playing as <b>{me.player.name}</b>{me.team.name !== me.player.name && <> on <b>{me.team.name}</b></>}. Your progress is saved.</span>
+            <span style={{ fontSize: 15 }}>You’re playing as <b>{me.player.name}</b>{me.team.name !== me.player.name && <> on <TeamBadge mark={teamMark(hunt, me.team)} size={18} /> <b>{me.team.name}</b></>}. Your progress is saved.</span>
             <Link to={L.play('clue')} className="btn big">Continue the hunt</Link>
             {me.team.code && <RejoinCode code={me.team.code} />}
           </section>

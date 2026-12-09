@@ -52,10 +52,10 @@ function toEvent(r: EventRow): HuntEvent {
 
 /** The teams and players of one session: a tester sees the test session, everyone else the live one. */
 async function people(q: Queryable, gameId: string, ownTeam: string, session: SessionKind): Promise<{ teams: Team[]; players: Player[] }> {
-  const teams = (await q.query<{ id: string; name: string; code: string; wave: number; bot: boolean; clue_set_id: string | null }>(
-    `select id, name, code, wave, bot, clue_set_id from teams where game_id = $1 and session = $2 order by id`,
+  const teams = (await q.query<{ id: string; name: string; code: string; wave: number; bot: boolean; clue_set_id: string | null; icon: string | null }>(
+    `select id, name, code, wave, bot, clue_set_id, icon from teams where game_id = $1 and session = $2 order by id`,
     [gameId, session],
-  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.id === ownTeam ? t.code : '', wave: t.wave, session, ...(t.bot ? { bot: true } : {}), ...(t.clue_set_id ? { clueSetId: t.clue_set_id } : {}) }));
+  )).rows.map((t): Team => ({ id: t.id, name: t.name, code: t.id === ownTeam ? t.code : '', wave: t.wave, session, ...(t.bot ? { bot: true } : {}), ...(t.icon ? { icon: t.icon } : {}), ...(t.clue_set_id ? { clueSetId: t.clue_set_id } : {}) }));
   const players = (await q.query<{ id: string; name: string; team_id: string }>(
     `select p.id, p.name, p.team_id from players p join teams t on t.game_id = p.game_id and t.id = p.team_id
      where p.game_id = $1 and t.session = $2 order by p.created_at, p.id`,

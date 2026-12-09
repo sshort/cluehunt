@@ -156,5 +156,7 @@ export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
   });
   // Players never see the site plan; don't make phones download it.
   const { sitePlan: _plan, printables: _printables, clueSets: _clueSets, joinCodes: _joinCodes, ...rest } = hunt;
-  return { ...rest, stops, seal: { salt, combo: hashOf(salt, 'combo', combination) } };
+  // Phones show each team's symbol or logo (leaderboard, their own team), not its clues.
+  const marks = Object.fromEntries((hunt.clueSets ?? []).filter((s) => s.symbol || s.logo).map((s) => [s.id, { ...(s.symbol ? { symbol: s.symbol } : {}), ...(s.logo ? { logo: s.logo } : {}) }]));
+  return { ...rest, stops, ...(Object.keys(marks).length ? { teamMarks: marks } : {}), seal: { salt, combo: hashOf(salt, 'combo', combination) } };
 }

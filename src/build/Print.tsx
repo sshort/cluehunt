@@ -62,8 +62,9 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const day = E.eventDay(liveHunt(db), db.events);
   const html = useMemo(() => packHtml({
     hunt, teams, setup, kit, starterKey: key, day,
+    ...(chosenSet ? { forTeam: { name: chosenSet.name, mark: { ...(chosenSet.symbol ? { symbol: chosenSet.symbol } : {}), ...(chosenSet.logo ? { logo: chosenSet.logo } : {}) } } } : {}),
     joinUrl: joinUrl(game.slug, key), tagUrl: (c) => tagUrl(game.slug, c), qr: (t) => qrSvg(t, '#111', '', 300),
-  }, o), [hunt, teams, setup, kit, game.slug, JSON.stringify(day), JSON.stringify(o)]);
+  }, o), [hunt, chosenSet, teams, setup, kit, game.slug, JSON.stringify(day), JSON.stringify(o)]);
 
   const set = (p: Partial<PrintOptions>) => setOpt((x) => ({ ...x, ...p }));
   const choosePack = (k: PackKind) => {
