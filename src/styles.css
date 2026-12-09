@@ -255,3 +255,6 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
    callout / Live Text "edit" pop-up and the media controls appearing over it
    (taps still reach the scanner around it). */
 .cam-video { pointer-events: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Builder → Puzzles: the "add a puzzle" choices */
+.puzzle-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }

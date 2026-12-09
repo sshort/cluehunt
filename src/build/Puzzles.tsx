@@ -1,14 +1,18 @@
-// Builder → Puzzles: physical mini-games the app makes the files for. First kind: a letter grid and
-// mask. Each Builder team gets its own variant (layout, and its own answer if it has one); the puzzle
-// writes the answers into its checkpoint (syncPuzzleAnswers), and its files appear on Print → Downloads.
-import { useState } from 'react';
+// Builder → Puzzles: physical mini-games the app makes the files for: a letter grid and mask, a
+// jigsaw, and a cipher wheel. Each Builder team gets its own variant (layout, and its own answer if
+// it has one); the puzzle writes the answers into its checkpoint (syncPuzzleAnswers), and its files
+// appear on Print → Downloads, packed by team.
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { TeamBadge } from '../components/TeamBadge';
 import * as E from '../shared/engine';
-import { gridGeometry, gridLayout, gridSvg, windowInset, maskSvg, PUZZLE_LIMITS, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, syncPuzzleAnswers, type GridMaskPuzzle, type PuzzleVariant } from '../shared/puzzles';
+import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
+import { gridGeometry, gridKits, gridSvg, maskReads, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, syncPuzzleAnswers, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
+import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { saveDraft, uid, useDB } from '../shared/store';
 import type { Hunt } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
+import { PictureField } from './PictureField';
 
 function useDraftPuzzles() {
   const db = useDB();
@@ -23,16 +27,42 @@ function useDraftPuzzles() {
 
 const newSeed = () => Math.random().toString(36).slice(2, 10);
 
+/**
+ * Uploaded pictures (/api/media/…) as data URLs. A picture inside an SVG shown in <img> or saved as
+ * a file can't load anything from the server, so a jigsaw's print file has to carry its picture.
+ */
+export function usePictureData(urls: (string | undefined)[]): Record<string, string> {
+  const [data, setData] = useState<Record<string, string>>({});
+  const wanted = [...new Set(urls.filter((u): u is string => !!u && u.startsWith('/api/media/')))].sort().join('|');
+  useEffect(() => {
+    let stop = false;
+    for (const url of wanted ? wanted.split('|') : []) {
+      if (data[url]) continue;
+      fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject())).then((blob) => new Promise<string>((ok) => {
+        const fr = new FileReader();
+        fr.onload = () => ok(String(fr.result));
+        fr.readAsDataURL(blob);
+      })).then((d) => { if (!stop) setData((x) => ({ ...x, [url]: d })); }).catch(() => {});
+    }
+    return () => { stop = true; };
+  }, [wanted]);
+  return data;
+}
+
+const KINDS: { kind: MadePuzzle['kind']; label: string; blurb: string; make: (id: string) => MadePuzzle }[] = [
+  { kind: 'gridMask', label: 'Letter grid & mask', blurb: 'A grid of letters and a card mask: laid over the grid, the mask’s windows spell the answer.', make: (id) => ({ id, kind: 'gridMask', name: 'Letter grid', stopId: '', rows: 6, cols: 6, sizeMm: 100, answer: '', seed: newSeed() }) },
+  { kind: 'jigsaw', label: 'Jigsaw', blurb: 'Your picture with the answer printed across it, and a cut file of tab-and-blank pieces. Each team’s pieces are a different shape.', make: (id) => ({ id, kind: 'jigsaw', name: 'Jigsaw', stopId: '', rows: 4, cols: 5, widthMm: 160, heightMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: newSeed() }) },
+  { kind: 'cipherWheel', label: 'Cipher wheel', blurb: 'Two card discs joined with a paper fastener, and a coded message card: set the key, decode the answer. Each team’s wheel is scrambled differently.', make: (id) => ({ id, kind: 'cipherWheel', name: 'Cipher wheel', stopId: '', sizeMm: 140, answer: '', seed: newSeed() }) },
+];
+const kindLabel = (p: MadePuzzle) => KINDS.find((k) => k.kind === p.kind)!.label;
+
 export function PuzzlesSection() {
   const { hunt, set } = useDraftPuzzles();
   const puzzles = hunt.puzzles ?? [];
   const [open, setOpen] = useState(puzzles[0]?.id ?? '');
-  const add = () => {
+  const add = (make: (id: string) => MadePuzzle) => {
     const id = uid('pz');
-    set((h) => {
-      h.puzzles ??= [];
-      h.puzzles.push({ id, kind: 'gridMask', name: 'Letter grid', stopId: '', rows: 6, cols: 6, sizeMm: 100, answer: '', seed: newSeed() });
-    });
+    set((h) => { (h.puzzles ??= []).push(make(id)); });
     setOpen(id);
   };
   return (
@@ -40,31 +70,40 @@ export function PuzzlesSection() {
       <h1 className="display">Puzzles to make</h1>
       <p className="muted" style={{ lineHeight: 1.5 }}>Physical mini-games: the app makes the print and cut files (for a Cricut, or a craft knife). Each Builder team gets its own variant, with its own answer if you like, so tables can’t copy each other. The puzzle sets its checkpoint’s answers, and its files appear on <b>Print → Downloads</b>, packed by team.</p>
       {puzzles.map((p) => <PuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} />)}
-      <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
-        <button className="ghost" onClick={add}>+ Letter grid &amp; mask</button>
-        <span className="small muted">A grid of letters and a card mask: laid over the grid, the mask’s windows spell the answer. Jigsaws are next.</span>
-      </div>
       {!puzzles.length && <span className="small muted">No puzzles yet.</span>}
+      <div className="puzzle-kinds">
+        {KINDS.map((k) => (
+          <div key={k.kind} className="card r12 col" style={{ gap: 8, padding: 14 }}>
+            <button className="ghost" onClick={() => add(k.make)}>+ {k.label}</button>
+            <span className="small muted" style={{ lineHeight: 1.45 }}>{k.blurb}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function PuzzleCard({ p, open, onToggle }: { p: GridMaskPuzzle; open: boolean; onToggle: () => void }) {
+type EditFn<P> = (fn: (x: P) => void) => void;
+const clampMm = (v: string, lo: number, hi: number, d: number) => Math.round(Math.min(hi, Math.max(lo, +v || d)));
+
+function PuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onToggle: () => void }) {
   const { hunt, set } = useDraftPuzzles();
   const O = useOrgLinks();
-  const edit = (fn: (x: GridMaskPuzzle) => void) => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) fn(x); });
+  const edit: EditFn<MadePuzzle> = (fn) => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) fn(x); });
   const variants = puzzleVariants(p, hunt);
   const [shown, setShown] = useState('');
   const variant = variants.find((v) => v.key === shown) ?? variants[0];
   const problem = puzzleProblem(p, hunt);
   const stopIndex = hunt.stops.findIndex((s) => s.id === p.stopId);
-  const sizes = Array.from({ length: PUZZLE_LIMITS.maxCells - PUZZLE_LIMITS.minCells + 1 }, (_, i) => i + PUZZLE_LIMITS.minCells);
   const sets = hunt.clueSets ?? [];
+  const pictures = usePictureData([p.kind === 'jigsaw' ? p.picture : undefined]);
+  const summary = p.kind === 'gridMask' ? `${p.rows} × ${p.cols} · ${p.sizeMm} mm` : p.kind === 'jigsaw' ? `${p.rows * p.cols} pieces · ${p.widthMm} × ${p.heightMm} mm` : `${p.sizeMm} mm wheel`;
+  const reads = p.kind === 'gridMask' ? 'what the windows show' : p.kind === 'jigsaw' ? 'the word on the finished picture' : 'the decoded message';
   return (
     <section className="card r16 col" style={{ gap: 14, padding: 20 }}>
       <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
-        <b style={{ fontSize: 16 }}>{p.name || 'Letter grid'}</b>
-        <span className="small muted">Letter grid &amp; mask · {p.rows} × {p.cols} · {p.sizeMm} mm · {stopIndex >= 0 ? `checkpoint ${E.stopLabel(hunt, stopIndex)}. ${hunt.stops[stopIndex].name}` : 'no checkpoint yet'} · {variants.length} variant{variants.length === 1 ? '' : 's'}</span>
+        <b style={{ fontSize: 16 }}>{p.name || kindLabel(p)}</b>
+        <span className="small muted">{kindLabel(p)} · {summary} · {stopIndex >= 0 ? `checkpoint ${E.stopLabel(hunt, stopIndex)}. ${hunt.stops[stopIndex].name}` : 'no checkpoint yet'} · {variants.length} variant{variants.length === 1 ? '' : 's'}</span>
         {problem && !open && <span className="small" style={{ color: 'var(--brass-text)' }}>⚠ needs attention</span>}
         <span className="grow" />
         <button className="mini" aria-expanded={open} onClick={onToggle}>{open ? 'Close' : 'Edit'}</button>
@@ -79,9 +118,9 @@ function PuzzleCard({ p, open, onToggle }: { p: GridMaskPuzzle; open: boolean; o
               {hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, i)}. {s.name}</option>)}
             </select>
           </label>
-          <label className="lbl" style={{ flex: '0 1 100px' }}>Rows<select className="fld sm" value={p.rows} onChange={(e) => edit((x) => { x.rows = +e.target.value; })}>{sizes.map((v) => <option key={v}>{v}</option>)}</select></label>
-          <label className="lbl" style={{ flex: '0 1 100px' }}>Columns<select className="fld sm" value={p.cols} onChange={(e) => edit((x) => { x.cols = +e.target.value; })}>{sizes.map((v) => <option key={v}>{v}</option>)}</select></label>
-          <label className="lbl" style={{ flex: '0 1 120px' }}>Size (mm)<input className="fld sm" type="number" min={PUZZLE_LIMITS.minMm} max={PUZZLE_LIMITS.maxMm} value={p.sizeMm} onChange={(e) => edit((x) => { x.sizeMm = Math.round(Math.min(PUZZLE_LIMITS.maxMm, Math.max(PUZZLE_LIMITS.minMm, +e.target.value || 100))); })} /></label>
+          {p.kind === 'gridMask' && <GridSettings p={p} edit={edit as EditFn<GridMaskPuzzle>} variants={variants} />}
+          {p.kind === 'jigsaw' && <JigsawSettings p={p} edit={edit as EditFn<JigsawPuzzle>} />}
+          {p.kind === 'cipherWheel' && <WheelSettings p={p} edit={edit as EditFn<CipherWheelPuzzle>} />}
         </div>
 
         <div className="col" style={{ gap: 8 }}>
@@ -89,32 +128,57 @@ function PuzzleCard({ p, open, onToggle }: { p: GridMaskPuzzle; open: boolean; o
             <input className="fld sm" value={p.answer} placeholder="e.g. TINSEL" onChange={(e) => edit((x) => { x.answer = e.target.value; })} style={{ textTransform: 'uppercase', letterSpacing: '.08em' }} />
           </label>
           {sets.length > 0 && <div className="scroll-x"><table>
-            <thead><tr><th>Builder team</th><th>Its answer</th><th>Windows</th></tr></thead>
+            <thead><tr><th>Builder team</th><th>Its answer</th><th>Letters</th></tr></thead>
             <tbody>{sets.map((t) => {
               const v = variants.find((x) => x.key === t.id);
               return <tr key={t.id}>
                 <td><span className="row" style={{ gap: 8 }}><TeamBadge mark={t} size={22} />{t.name}</span></td>
                 <td><input className="fld sm" aria-label={`Answer for ${t.name}`} value={p.teamAnswers?.[t.id] ?? ''} placeholder={`Same as the default${puzzleWord(p.answer) ? ` (${puzzleWord(p.answer)})` : ''}`} style={{ textTransform: 'uppercase', letterSpacing: '.08em' }}
                   onChange={(e) => edit((x) => { x.teamAnswers = { ...x.teamAnswers, [t.id]: e.target.value }; if (!e.target.value.trim()) delete x.teamAnswers[t.id]; if (!Object.keys(x.teamAnswers).length) delete x.teamAnswers; })} /></td>
-                <td className="small muted">{v?.answer.length ?? 0} letters</td>
+                <td className="small muted">{v?.answer.length ?? 0}</td>
               </tr>;
             })}</tbody>
           </table></div>}
-          <span className="small muted">Letters only; spaces and punctuation are dropped. Players type what the windows show{stopIndex >= 0 ? <>: it becomes the answer on <Link to={O.build()}>checkpoint {E.stopLabel(hunt, stopIndex)}</Link>{sets.length ? ' and each team’s version of it' : ''}</> : ''}. Each variant hides its answer in different cells; another team’s mask shows nonsense.</span>
+          <span className="small muted">Letters only; spaces and punctuation are dropped. Players type {reads}{stopIndex >= 0 ? <>: it becomes the answer on <Link to={O.build()}>checkpoint {E.stopLabel(hunt, stopIndex)}</Link>{sets.length ? ' and each team’s version of it' : ''}</> : ''}.</span>
         </div>
 
         {problem && <div className="note small" role="status"><span><b>Not ready:</b> {problem.replace(/^[^:]+: /, '')}</span></div>}
 
-        {variant && variant.answer && !problem && <Preview p={p} v={variant} variants={variants} onShow={setShown} onShuffle={() => edit((x) => { x.seed = newSeed(); })} />}
+        {variant && variant.answer && !problem && (
+          <div className="col" style={{ gap: 10 }}>
+            <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+              <span className="small" style={{ fontWeight: 600 }}>Preview</span>
+              {variants.map((x) => <button key={x.key} type="button" className="mini" aria-pressed={x.key === variant.key} onClick={() => setShown(x.key)}>{x.team && <TeamBadge mark={x.team} size={16} />} {x.name}</button>)}
+              <span className="grow" />
+              <button type="button" className="mini" onClick={() => confirm('Shuffle every variant? Anything you’ve already printed or cut won’t match the new files.') && edit((x) => { x.seed = newSeed(); })}>Shuffle layouts</button>
+            </div>
+            {p.kind === 'gridMask' && <GridPreview p={p} v={variant} variants={variants} />}
+            {p.kind === 'jigsaw' && <JigsawPreview p={p} v={variant} picture={p.picture ? pictures[p.picture] ?? p.picture : undefined} />}
+            {p.kind === 'cipherWheel' && <WheelPreview p={p} v={variant} />}
+          </div>
+        )}
 
         <details className="small">
           <summary style={{ cursor: 'pointer', fontWeight: 600 }}>How to make it</summary>
           <ol style={{ lineHeight: 1.6, margin: '8px 0 0', paddingLeft: 20 }}>
-            <li>Print each <b>grid</b> at 100% (no “fit to page”) on white matte card, 160–220 gsm. Check it measures {p.sizeMm} mm.</li>
-            <li>Upload each <b>mask</b> SVG to Cricut Design Space; keep its size at {p.sizeMm} × {p.sizeMm} mm. Every red shape is a cut. Hide or delete the grey label before cutting.</li>
-            <li>Cut the masks from dark, opaque card (about 216 gsm) so the other letters stay hidden. Test one first.</li>
-            <li>Punch the grid’s circle (top left): players line up the mask’s hole with it.</li>
-            <li>Give each table its team’s grid and mask (they’re named on the files). Print → Downloads packs them by team.</li>
+            {p.kind === 'gridMask' && <>
+              <li>Print each <b>grid</b> at 100% (no “fit to page”) on white matte card, 160–220 gsm. Check it measures {p.sizeMm} mm.</li>
+              <li>Upload each <b>mask</b> SVG to Cricut Design Space; keep its size at {p.sizeMm} × {p.sizeMm} mm. Every red shape is a cut. Hide or delete the grey label before cutting.</li>
+              <li>Cut the masks from dark, opaque card (about 216 gsm) so the other letters stay hidden. Test one first.</li>
+              <li>Punch the grid’s circle (top left): players line up the mask’s hole with it.</li>
+            </>}
+            {p.kind === 'jigsaw' && <>
+              <li><b>With a Cricut (Print Then Cut):</b> upload the <b>picture</b> SVG to Design Space, then the <b>pieces</b> SVG; set both to {p.widthMm} × {p.heightMm} mm, line them up, select both and <i>Attach</i>. Design Space prints the picture with registration marks, then cuts the pieces. {fitsPrintThenCut(p) ? '' : <b>At this size it’s bigger than Print Then Cut allows ({PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm): make it smaller, or cut by hand.</b>}</li>
+              <li>Use photo paper or thin card (up to about 200 gsm); mount it on a cereal-box-weight backing first if you want sturdier pieces, and use a fresh blade.</li>
+              <li><b>By hand:</b> tick <i>Print the piece lines</i>, print the picture at 100% and cut along the white lines with a craft knife or scissors.</li>
+              <li>Bag each team’s pieces separately; pieces from two teams’ jigsaws don’t fit together.</li>
+            </>}
+            {p.kind === 'cipherWheel' && <>
+              <li>Print each team’s <b>wheel</b> at 100% on white card (about 250 gsm). Cut out both discs: with the <b>wheel cut file</b> (Print Then Cut, attached to the wheel), a circle cutter or scissors.</li>
+              <li>Put the small disc on the big one, push a <b>paper fastener (brad)</b> through both centre holes and open its legs at the back. The inner disc should turn freely.</li>
+              <li>Print each team’s <b>message card</b>. It gives the key and the coded answer for that team’s wheel only.</li>
+            </>}
+            <li>Give each table its team’s set (the files are named by team). Print → Downloads packs them by team.</li>
           </ol>
         </details>
       </>}
@@ -122,39 +186,155 @@ function PuzzleCard({ p, open, onToggle }: { p: GridMaskPuzzle; open: boolean; o
   );
 }
 
-/** The chosen variant's grid and mask, and the two together as players will see them. */
-function Preview({ p, v, variants, onShow, onShuffle }: { p: GridMaskPuzzle; v: PuzzleVariant; variants: PuzzleVariant[]; onShow: (key: string) => void; onShuffle: () => void }) {
-  const grid = svgDataUrl(gridSvg(p, v));
-  const mask = svgDataUrl(maskSvg(p, v));
-  const { windows } = gridLayout(p, v);
-  const box = { width: 200, height: 200, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' } as const;
-  const file = (url: string, kind: string) => <a href={url} download={`${p.name}-${v.name}-${kind}.svg`.toLowerCase().replace(/[^a-z0-9.]+/g, '-')} className="small">Download {kind} SVG</a>;
-  return (
-    <div className="col" style={{ gap: 10 }}>
-      <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
-        <span className="small" style={{ fontWeight: 600 }}>Preview</span>
-        {variants.map((x) => <button key={x.key} type="button" className="mini" aria-pressed={x.key === v.key} onClick={() => onShow(x.key)}>{x.team && <TeamBadge mark={x.team} size={16} />} {x.name}</button>)}
-        <span className="grow" />
-        <button type="button" className="mini" onClick={() => confirm('Shuffle every variant’s layout? Grids and masks you’ve already made won’t match the new files.') && onShuffle()}>Shuffle layouts</button>
+/* ---------------- settings per kind ---------------- */
+
+function GridSettings({ p, edit, variants }: { p: GridMaskPuzzle; edit: EditFn<GridMaskPuzzle>; variants: PuzzleVariant[] }) {
+  const sizes = Array.from({ length: PUZZLE_LIMITS.maxCells - PUZZLE_LIMITS.minCells + 1 }, (_, i) => i + PUZZLE_LIMITS.minCells);
+  const kits = p.shareGrids ? gridKits(p, variants) : [];
+  const noTeams = variants.every((v) => !v.team);
+  return <>
+    <label className="lbl" style={{ flex: '0 1 100px' }}>Rows<select className="fld sm" value={p.rows} onChange={(e) => edit((x) => { x.rows = +e.target.value; })}>{sizes.map((v) => <option key={v}>{v}</option>)}</select></label>
+    <label className="lbl" style={{ flex: '0 1 100px' }}>Columns<select className="fld sm" value={p.cols} onChange={(e) => edit((x) => { x.cols = +e.target.value; })}>{sizes.map((v) => <option key={v}>{v}</option>)}</select></label>
+    <label className="lbl" style={{ flex: '0 1 120px' }}>Size (mm)<input className="fld sm" type="number" min={PUZZLE_LIMITS.minMm} max={PUZZLE_LIMITS.maxMm} value={p.sizeMm} onChange={(e) => edit((x) => { x.sizeMm = clampMm(e.target.value, PUZZLE_LIMITS.minMm, PUZZLE_LIMITS.maxMm, 100); })} /></label>
+    <div className="col" style={{ flex: '1 1 100%', gap: 10 }}>
+      <label className="row small" style={{ gap: 8, alignItems: 'flex-start' }}>
+        <input type="checkbox" checked={!!p.shareGrids} onChange={(e) => edit((x) => { if (e.target.checked) { x.shareGrids = true; if (x.rows * x.cols < 16) { x.rows = 4; x.cols = 4; } } else delete x.shareGrids; })} />
+        <span><b>Every table gets every grid (decoys)</b><br /><span className="muted">Each grid has a symbol; a riddle on each table’s team card says which grid is theirs. Their mask on a wrong grid shows a real decoy word, not nonsense, so they can’t tell by looking.</span></span>
+      </label>
+      {p.shareGrids && <>
+        <div className="row wrap" style={{ gap: '12px 20px', alignItems: 'flex-end' }}>
+          {noTeams && <label className="lbl" style={{ flex: '0 1 120px' }}>Table kits<select className="fld sm" value={p.kits ?? 4} onChange={(e) => edit((x) => { x.kits = +e.target.value; })}>{[2, 3, 4, 5, 6].map((k) => <option key={k}>{k}</option>)}</select></label>}
+          <label className="lbl" style={{ flex: '1 1 320px' }}>Decoy words (blank for a built-in list)<input className="fld sm" value={p.decoys ?? ''} placeholder="e.g. BELL, NOEL, SNOW" onChange={(e) => edit((x) => { x.decoys = e.target.value || undefined; })} /></label>
+        </div>
+        <span className="small muted">{noTeams ? 'With no Builder teams, every kit has the same answer; what differs is which grid is theirs.' : 'One kit per Builder team.'} Decoys need the same number of letters as the answer they stand in for.</span>
+        <div className="scroll-x"><table>
+          <thead><tr><th>Grid</th><th>Kit</th><th>Riddle on its team card (blank shows the symbol)</th></tr></thead>
+          <tbody>{kits.map((k) => (
+            <tr key={k.v.key}>
+              <td style={{ fontSize: 20, color: '#a93232' }}>{k.mark}</td>
+              <td>{k.v.name}</td>
+              <td><input className="fld sm" aria-label={`Riddle for ${k.v.name}`} value={p.riddles?.[k.v.key] ?? ''} placeholder="e.g. Prickly leaves guard red winter berries." maxLength={120}
+                onChange={(e) => edit((x) => { x.riddles = { ...x.riddles, [k.v.key]: e.target.value }; if (!e.target.value.trim()) delete x.riddles[k.v.key]; if (!Object.keys(x.riddles).length) delete x.riddles; })} /></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      </>}
+    </div>
+  </>;
+}
+
+function JigsawSettings({ p, edit }: { p: JigsawPuzzle; edit: EditFn<JigsawPuzzle> }) {
+  const counts = Array.from({ length: JIGSAW_LIMITS.maxPieces - JIGSAW_LIMITS.minPieces + 1 }, (_, i) => i + JIGSAW_LIMITS.minPieces);
+  const mm = (v: string) => clampMm(v, JIGSAW_LIMITS.minMm, JIGSAW_LIMITS.maxMm, 150);
+  return <>
+    <label className="lbl" style={{ flex: '0 1 90px' }}>Rows<select className="fld sm" value={p.rows} onChange={(e) => edit((x) => { x.rows = +e.target.value; })}>{counts.map((v) => <option key={v}>{v}</option>)}</select></label>
+    <label className="lbl" style={{ flex: '0 1 90px' }}>Columns<select className="fld sm" value={p.cols} onChange={(e) => edit((x) => { x.cols = +e.target.value; })}>{counts.map((v) => <option key={v}>{v}</option>)}</select></label>
+    <label className="lbl" style={{ flex: '0 1 110px' }}>Width (mm)<input className="fld sm" type="number" min={JIGSAW_LIMITS.minMm} max={JIGSAW_LIMITS.maxMm} value={p.widthMm} onChange={(e) => edit((x) => { x.widthMm = mm(e.target.value); })} /></label>
+    <label className="lbl" style={{ flex: '0 1 110px' }}>Height (mm)<input className="fld sm" type="number" min={JIGSAW_LIMITS.minMm} max={JIGSAW_LIMITS.maxMm} value={p.heightMm} onChange={(e) => edit((x) => { x.heightMm = mm(e.target.value); })} /></label>
+    <div className="row wrap" style={{ flex: '1 1 100%', gap: '10px 24px', alignItems: 'flex-end' }}>
+      <PictureField flex="1 1 300px" label="Picture (landscape works best; it’s cropped to fit)" value={p.picture} maxSide={2400} onChange={(url) => edit((x) => { x.picture = url; })} />
+      <div className="col" style={{ gap: 6 }}>
+        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.answerOnPicture} onChange={(e) => edit((x) => { x.answerOnPicture = e.target.checked; })} />Print the answer across the picture</label>
+        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.guideLines} onChange={(e) => edit((x) => { x.guideLines = e.target.checked; })} />Print the piece lines (to cut by hand)</label>
       </div>
+    </div>
+    {!p.answerOnPicture && <span className="small muted" style={{ flex: '1 1 100%' }}>Without the answer on the picture, players need another way to it: write it on the back of the pieces, or ask a question about the picture.</span>}
+    {!fitsPrintThenCut(p) && <span className="small" style={{ flex: '1 1 100%', color: 'var(--brass-text)' }}>Bigger than Cricut Print Then Cut’s {PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm: fine to cut by hand, too big to print and cut on a Cricut.</span>}
+  </>;
+}
+
+function WheelSettings({ p, edit }: { p: CipherWheelPuzzle; edit: EditFn<CipherWheelPuzzle> }) {
+  return <>
+    <label className="lbl" style={{ flex: '0 1 150px' }}>Wheel size (mm)<input className="fld sm" type="number" min={WHEEL_LIMITS.minMm} max={WHEEL_LIMITS.maxMm} value={p.sizeMm} onChange={(e) => edit((x) => { x.sizeMm = clampMm(e.target.value, WHEEL_LIMITS.minMm, WHEEL_LIMITS.maxMm, 140); })} /></label>
+    <label className="lbl" style={{ flex: '1 1 260px' }}>Message card heading<input className="fld sm" value={p.clue ?? ''} placeholder="Secret message" maxLength={60} onChange={(e) => edit((x) => { x.clue = e.target.value || undefined; })} /></label>
+  </>;
+}
+
+/* ---------------- previews ---------------- */
+
+const BOX = { border: '1px solid var(--border)', borderRadius: 8, background: '#fff', display: 'block' } as const;
+
+function Fig({ src, alt, w, h, caption, file }: { src: string; alt: string; w: number; h: number; caption: ReactNode; file?: string }) {
+  return (
+    <figure className="col" style={{ gap: 4, margin: 0 }}>
+      <img src={src} alt={alt} style={{ ...BOX, width: w, height: h, objectFit: 'contain' }} />
+      <figcaption className="small muted">{caption}{file && <> · <a href={src} download={file}>Download SVG</a></>}</figcaption>
+    </figure>
+  );
+}
+const fileName = (p: MadePuzzle, v: PuzzleVariant, kind: string) => `${p.name}-${v.name}-${kind}.svg`.toLowerCase().replace(/[^a-z0-9.]+/g, '-');
+
+/** The chosen kit's grid and mask, the two together, and (shared grids) what its mask reads on every grid. */
+function GridPreview({ p, v, variants }: { p: GridMaskPuzzle; v: PuzzleVariant; variants: PuzzleVariant[] }) {
+  const kits = gridKits(p, variants);
+  const kit = kits.find((k) => k.v.key === v.key) ?? kits[0];
+  const grid = svgDataUrl(gridSvg(p, kit));
+  const mask = svgDataUrl(maskSvg(p, kit));
+  const { cell, left, top } = gridGeometry(p);
+  const inset = windowInset(cell);
+  return (
+    <div className="col" style={{ gap: 12 }}>
       <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
-        <figure className="col" style={{ gap: 4, margin: 0 }}><img src={grid} alt={`${v.name}’s grid`} style={box} /><figcaption className="small muted">Grid (print) · {file(grid, 'grid')}</figcaption></figure>
-        <figure className="col" style={{ gap: 4, margin: 0 }}><img src={mask} alt={`${v.name}’s mask`} style={box} /><figcaption className="small muted">Mask (cut) · {file(mask, 'mask')}</figcaption></figure>
+        <Fig src={grid} alt={`${v.name}’s grid`} w={200} h={200} caption="Grid (print)" file={fileName(p, v, 'grid')} />
+        <Fig src={mask} alt={`${v.name}’s mask`} w={200} h={200} caption="Mask (cut)" file={fileName(p, v, 'mask')} />
         <figure className="col" style={{ gap: 4, margin: 0 }}>
-          <div style={{ ...box, position: 'relative', overflow: 'hidden' }}>
+          <div style={{ ...BOX, width: 200, height: 200, position: 'relative', overflow: 'hidden' }}>
             <img src={grid} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
             <svg viewBox={`0 0 ${p.sizeMm} ${p.sizeMm}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} aria-hidden>
-              <defs><mask id={`m-${p.id}-${v.key}`}><rect width={p.sizeMm} height={p.sizeMm} fill="#fff" />{(() => {
-                const { cell, left, top } = gridGeometry(p);
-                const inset = windowInset(cell);
-                return windows.map(([r, c]) => <rect key={`${r}-${c}`} x={left + c * cell + inset} y={top + r * cell + inset} width={cell - inset * 2} height={cell - inset * 2} fill="#000" />);
-              })()}</mask></defs>
+              <defs><mask id={`m-${p.id}-${v.key}`}><rect width={p.sizeMm} height={p.sizeMm} fill="#fff" />
+                {kit.windows.map(([r, c]) => <rect key={`${r}-${c}`} x={left + c * cell + inset} y={top + r * cell + inset} width={cell - inset * 2} height={cell - inset * 2} fill="#000" />)}
+              </mask></defs>
               <rect width={p.sizeMm} height={p.sizeMm} fill="#2b2b2b" opacity="0.92" mask={`url(#m-${p.id}-${v.key})`} />
             </svg>
           </div>
           <figcaption className="small muted">Together: the windows read <b style={{ letterSpacing: '.08em', color: 'var(--ink)' }}>{v.answer}</b></figcaption>
         </figure>
+        {p.shareGrids && <Fig src={svgDataUrl(teamCardSvg(p, kit))} alt={`${v.name}’s team card`} w={240} h={100} caption="Team card" file={fileName(p, v, 'card')} />}
       </div>
+      {p.shareGrids && (
+        <div className="row wrap small" style={{ gap: '6px 18px' }} aria-label="What this mask reads on each grid">
+          <span className="muted">{v.name}’s mask on each grid:</span>
+          {kits.map((g) => <span key={g.v.key}><span style={{ color: '#a93232' }}>{g.mark}</span> <b style={{ letterSpacing: '.08em' }}>{maskReads(kit, g)}</b>{g === kit ? ' ✓' : ''}</span>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The picture to print, the pieces to cut, and the two together. */
+function JigsawPreview({ p, v, picture }: { p: JigsawPuzzle; v: PuzzleVariant; picture?: string }) {
+  const print = svgDataUrl(jigsawPrintSvg(p, v, picture));
+  const cut = svgDataUrl(jigsawCutSvg(p, v));
+  const w = 260;
+  const h = Math.round((w * p.heightMm) / p.widthMm);
+  return (
+    <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
+      <Fig src={print} alt={`${v.name}’s jigsaw picture`} w={w} h={h} caption="Picture (print)" file={fileName(p, v, 'picture')} />
+      <Fig src={cut} alt={`${v.name}’s pieces`} w={w} h={h} caption={`Pieces (cut) · ${p.rows * p.cols}`} file={fileName(p, v, 'pieces')} />
+      <figure className="col" style={{ gap: 4, margin: 0 }}>
+        <div style={{ ...BOX, width: w, height: h, position: 'relative', overflow: 'hidden' }}>
+          <img src={print} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+          <img src={cut} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+        </div>
+        <figcaption className="small muted">Together{p.answerOnPicture ? <>: the finished picture reads <b style={{ letterSpacing: '.08em', color: 'var(--ink)' }}>{v.answer}</b></> : ''}</figcaption>
+      </figure>
+    </div>
+  );
+}
+
+/** The wheel (both discs) and the message card, with a check that the card decodes to the answer. */
+function WheelPreview({ p, v }: { p: CipherWheelPuzzle; v: PuzzleVariant }) {
+  const wheel = svgDataUrl(wheelPrintSvg(p, v));
+  const card = svgDataUrl(wheelCardSvg(p, v));
+  const cut = svgDataUrl(wheelCutSvg(p));
+  const layout = wheelLayout(p, v);
+  const { R, r, gap } = wheelGeometry(p);
+  const [W, H] = [R * 2 + r * 2 + gap * 3, R * 2 + gap * 2];
+  const w = 340;
+  return (
+    <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
+      <Fig src={wheel} alt={`${v.name}’s wheel`} w={w} h={Math.round((w * H) / W)} caption={<>Wheel (print) · <a href={cut} download={`${p.name}-wheel-cut.svg`.toLowerCase().replace(/[^a-z0-9.]+/g, '-')}>cut file</a></>} file={fileName(p, v, 'wheel')} />
+      <Fig src={card} alt={`${v.name}’s message card`} w={240} h={140} caption={<>Message card · decodes to <b style={{ letterSpacing: '.08em', color: 'var(--ink)' }}>{wheelDecode(layout, layout.code)}</b></>} file={fileName(p, v, 'card')} />
     </div>
   );
 }
