@@ -127,8 +127,8 @@ export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selecte
           <g key={s.id} transform={`translate(${at.x} ${ay})`} style={{ cursor: grab ? (drag?.id === s.id ? 'grabbing' : 'grab') : onSelect ? 'pointer' : undefined, touchAction: grab ? 'none' : undefined }}
             onPointerDown={(e) => startDrag(e, s)} onClick={(e) => { if (!onSelect || grab) return; e.stopPropagation(); onSelect(s.id); }}>
             {(grab || onSelect) && <circle r="4.2" fill="transparent" />}
-            <circle r={compactStops ? (sel ? 2.5 : 2) : (sel ? 3.2 : 2.6)} fill={finale ? '#B5832A' : sel ? '#2F6B4F' : '#1F2A24'} stroke="#fff" strokeWidth={compactStops ? '.35' : '.5'} />
-            <text textAnchor="middle" dominantBaseline="central" fontSize={compactStops ? '1.8' : '2.4'} fontWeight="600" fill="#fff" fontFamily="Inter, sans-serif">{labels[i]}</text>
+            <circle r={compactStops ? (sel ? 1.9 : 1.5) : (sel ? 2.3 : 1.85)} fill={finale ? '#B5832A' : sel ? '#2F6B4F' : '#1F2A24'} stroke="#fff" strokeWidth={compactStops ? '.25' : '.35'} />
+            <text textAnchor="middle" dominantBaseline="central" fontSize={compactStops ? '1.35' : '1.75'} fontWeight="600" fill="#fff" fontFamily="Inter, sans-serif">{labels[i]}</text>
           </g>
         );
       })}
