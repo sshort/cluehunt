@@ -11,6 +11,7 @@ import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
 import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
+import { PeopleCard } from './People';
 import { PhotoTab } from './PhotoTab';
 import { SightTab } from './SightTab';
 import { PrintStudio } from './Print';
@@ -1255,9 +1256,9 @@ function EventSettings() {
   );
 }
 
-/** How people get to this game: its link and QR. */
+/** How people get to this game: its link and QR, and who can open it (co-organisers). */
 function SharingSettings() {
-  return <Section><GameLinkCard /></Section>;
+  return <Section><GameLinkCard /><PeopleCard /></Section>;
 }
 
 /** Hunt files in and out, and the published versions. */
