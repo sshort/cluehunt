@@ -974,7 +974,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
       <div className="row wrap"><Field label={stop.type === 'Live staff' ? 'Manual code (the staff password)' : 'Manual code'} flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
       <div className="col" style={{ gap: 8 }}>
         <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>Click to move it</span></span>
-        <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} onMovePin={(_, x, y) => edit((s) => { s.map = { x, y }; })} draggable={[stop.id]} />
+        <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} onMovePin={(_, x, y) => edit((s) => { s.map = { x, y }; })} draggable={[stop.id]} />
       </div>
       <GpsFields stop={stop} />
       {featuresOf(hunt).hotCold && <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
@@ -1273,7 +1273,17 @@ function MapSection() {
           </select>
         </div>
         <PictureField label="Site plan picture: the venue’s map or a photo of it (only organisers see it)" value={hunt.sitePlan} allowUrl={false} maxSide={2400} onChange={(url) => set((h) => { if (url) h.sitePlan = url; else delete h.sitePlan; })} />
-        <SiteMap plan={hunt.sitePlan} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })}
+        {hunt.sitePlan && (
+          <div className="row wrap" role="radiogroup" aria-label="How the picture fills the map" style={{ gap: '6px 16px', alignItems: 'center' }}>
+            <span className="small" style={{ fontWeight: 600 }}>Picture:</span>
+            {([['shape', 'Its own shape', 'The map takes the picture’s shape: no borders, nothing cut off'], ['fill', 'Fill the frame', 'Crops the picture’s edges to fill the map'], ['fit', 'Whole picture in the frame', 'Shows all of it, with borders where the shapes differ']] as const).map(([v, label, tip]) => (
+              <label key={v} className="row small" style={{ gap: 6 }} title={tip}>
+                <input type="radio" name="plan-fit" checked={(hunt.sitePlanFit ?? 'shape') === v} onChange={() => set((h) => { if (v === 'shape') delete h.sitePlanFit; else h.sitePlanFit = v; })} />{label}
+              </label>
+            ))}
+          </div>
+        )}
+        <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })}
           onMovePin={(id, x, y) => { setSel(id); set((h) => { const s = h.stops.find((x) => x.id === id); if (s) s.map = { x, y }; }); }} onSelect={setSel} />
         <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
           <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold checkpoints still need one` : ''}</span>

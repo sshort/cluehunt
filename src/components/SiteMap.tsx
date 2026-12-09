@@ -1,11 +1,40 @@
 // Venue site plan with stop pins: the hunt's own plan picture (data, like
 // everything about a venue), or a blank grid. Pins are in a 100 × 70 space
 // laid over the plan.
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Stop } from '../shared/types';
 
 /** A plan picture this map can show (an upload, a web address or a data URL). */
 const showable = (plan?: string): plan is string => !!plan && /^(https:|data:image\/|\/api\/media\/)/.test(plan);
+
+/**
+ * How a plan picture fills the map: `shape` (default) gives the map the picture's own shape, so there
+ * are no borders and nothing is cut off; `fill` crops the picture's edges to fill the map's frame;
+ * `fit` shows the whole picture inside the frame, with borders where the shapes differ.
+ */
+export type PlanFit = 'shape' | 'fill' | 'fit';
+
+const aspects = new Map<string, number>();
+/** A picture's height for a width of 100 (70 until it has loaded, or without a picture). */
+function usePlanHeight(plan: string | undefined): number {
+  const [h, setH] = useState(() => (plan && aspects.get(plan)) || 70);
+  useEffect(() => {
+    if (!plan) return setH(70);
+    const known = aspects.get(plan);
+    if (known) return setH(known);
+    let live = true;
+    const img = new Image();
+    img.onload = () => {
+      if (!img.naturalWidth || !img.naturalHeight) return;
+      const v = Math.min(300, Math.max(20, (100 * img.naturalHeight) / img.naturalWidth));
+      aspects.set(plan, v);
+      if (live) setH(v);
+    };
+    img.src = plan;
+    return () => { live = false; };
+  }, [plan]);
+  return h;
+}
 
 export interface MapDot {
   key: string;
@@ -22,7 +51,13 @@ export interface MapDot {
  * `onPick`: a click on the plan (moves the selected pin). `onMovePin`: a pin dragged to a new place,
  * saved once on release; `draggable` limits which pins can be dragged (default: all). `onSelect`: a pin clicked.
  */
-export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, onMovePin, onSelect, draggable, height = 240, compactStops = false }: { plan?: string; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; onMovePin?: (stopId: string, x: number, y: number) => void; onSelect?: (stopId: string) => void; draggable?: string[]; height?: number | string; compactStops?: boolean }) {
+export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selected, onPick, onMovePin, onSelect, draggable, height = 240, compactStops = false }: { plan?: string; fit?: PlanFit; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; onMovePin?: (stopId: string, x: number, y: number) => void; onSelect?: (stopId: string) => void; draggable?: string[]; height?: number | string; compactStops?: boolean }) {
+  const hasPlan = showable(plan);
+  const shaped = hasPlan && fit === 'shape';
+  // Pins live in a 100 × 70 space; a shaped map is 100 × H, so heights scale by H / 70.
+  const H = usePlanHeight(shaped ? plan : undefined);
+  const sy = shaped ? H / 70 : 1;
+  const ratio = fit === 'fill' && hasPlan ? 'xMidYMid slice' : 'xMidYMid meet';
   const clip = useId().replace(/[^a-zA-Z0-9]/g, '');
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number; moved: boolean } | null>(null);
@@ -33,7 +68,7 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, onMo
     if (!ctm) return null;
     const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
     const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v * 2) / 2));
-    return { x: clamp(p.x, 100), y: clamp(p.y, 70) };
+    return { x: clamp(p.x, 100), y: clamp(p.y / sy, 70) };
   };
   const click = (e: React.MouseEvent<SVGSVGElement>) => {
     if (skipClick.current) {
@@ -65,9 +100,17 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, onMo
     setDrag(null);
   };
   return (
-    <svg ref={svgRef} viewBox="0 0 100 70" role="img" aria-label="Venue site plan with checkpoint pins" onClick={click} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => setDrag(null)} style={{ width: '100%', height, display: 'block', borderRadius: 10, background: '#EEF1EC', border: '1px dashed #BDB6A6', cursor: drag ? 'grabbing' : onPick ? 'crosshair' : 'default' }} preserveAspectRatio="xMidYMid meet">
-      {showable(plan) ? (
-        <image href={plan} x="0" y="0" width="100" height="70" preserveAspectRatio="xMidYMid meet" />
+    <svg ref={svgRef} viewBox={`0 0 100 ${shaped ? H : 70}`} role="img" aria-label="Venue site plan with checkpoint pins" onClick={click} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => setDrag(null)}
+      style={{
+        display: 'block', borderRadius: 10, cursor: drag ? 'grabbing' : onPick ? 'crosshair' : 'default',
+        ...(shaped
+          // The picture's shape, as big as the width allows without passing the height asked for.
+          ? { width: '100%', height: 'auto', aspectRatio: `100 / ${H}`, maxHeight: height, maxWidth: typeof height === 'number' ? (height * 100) / H : undefined, margin: '0 auto', border: '1px solid #D9D3C4', background: '#fff' }
+          : { width: '100%', height, background: '#EEF1EC', border: hasPlan ? '1px solid #D9D3C4' : '1px dashed #BDB6A6' }),
+      }}
+      preserveAspectRatio={ratio}>
+      {hasPlan ? (
+        <image href={plan} x="0" y="0" width="100" height={shaped ? H : 70} preserveAspectRatio={ratio} />
       ) : (
         <g>
           <path d={Array.from({ length: 9 }, (_, i) => `M${(i + 1) * 10} 0V70`).join('') + Array.from({ length: 6 }, (_, i) => `M0 ${(i + 1) * 10}H100`).join('')} stroke="#DCE2DA" strokeWidth=".3" />
@@ -78,9 +121,10 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, onMo
         const finale = s.type === 'Lockbox';
         const sel = s.id === selected;
         const at = drag?.id === s.id ? drag : s.map;
+        const ay = at.y * sy;
         const grab = canDrag(s.id);
         return (
-          <g key={s.id} transform={`translate(${at.x} ${at.y})`} style={{ cursor: grab ? (drag?.id === s.id ? 'grabbing' : 'grab') : onSelect ? 'pointer' : undefined, touchAction: grab ? 'none' : undefined }}
+          <g key={s.id} transform={`translate(${at.x} ${ay})`} style={{ cursor: grab ? (drag?.id === s.id ? 'grabbing' : 'grab') : onSelect ? 'pointer' : undefined, touchAction: grab ? 'none' : undefined }}
             onPointerDown={(e) => startDrag(e, s)} onClick={(e) => { if (!onSelect || grab) return; e.stopPropagation(); onSelect(s.id); }}>
             {(grab || onSelect) && <circle r="4.2" fill="transparent" />}
             <circle r={compactStops ? (sel ? 2.5 : 2) : (sel ? 3.2 : 2.6)} fill={finale ? '#B5832A' : sel ? '#2F6B4F' : '#1F2A24'} stroke="#fff" strokeWidth={compactStops ? '.35' : '.5'} />
@@ -93,7 +137,7 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, onMo
         const piece = d.icon || d.image;
         const gap = piece ? 4.6 : 1.6;
         const x = d.x + (piece ? 4.4 : 3.2) + (nearby % 3) * gap;
-        const y = d.y - 2 + Math.floor(nearby / 3) * gap;
+        const y = d.y * sy - 2 + Math.floor(nearby / 3) * gap;
         return <g key={d.key}>
           <title>{d.label}{d.flagged ? ' · needs attention' : ''}</title>
           {piece ? (
