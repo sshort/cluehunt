@@ -407,7 +407,9 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         ...(sight ? { sight } : {}),
       };
     }
-    clueSets.push({ id, name, overrides });
+    const symbol = str(set.symbol).trim();
+    const logo = cleanPicture(set.logo);
+    clueSets.push({ id, name, overrides, ...(symbol && [...symbol].length <= 8 ? { symbol } : {}), ...(logo ? { logo } : {}) });
   }
 
   const joinCodes = (Array.isArray(h.joinCodes) ? h.joinCodes : []).map(obj).flatMap((c: Record<string, unknown>) => {

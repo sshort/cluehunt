@@ -1,3 +1,5 @@
+import { TeamBadge } from '../components/TeamBadge';
+import { teamMark } from '../shared/clueSets';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IconBulb, IconScan } from '../components/Icons';
@@ -100,7 +102,7 @@ function ClueBody() {
       <div className="spread">
         <div className="col" style={{ gap: 6 }}>
           <div style={{ fontSize: 13, fontWeight: 600 }}>
-            {st.finished ? 'Finished' : `Checkpoint ${E.stopLabel(hunt, st.index)} of ${total}`} · {me.team.name}
+            {st.finished ? 'Finished' : `Checkpoint ${E.stopLabel(hunt, st.index)} of ${total}`} · <TeamBadge mark={teamMark(hunt, me.team)} size={16} /> {me.team.name}
           </div>
           <div className="bar" style={{ width: 150, height: 6 }}><div style={{ width: `${(st.index / total) * 100}%` }} /></div>
         </div>

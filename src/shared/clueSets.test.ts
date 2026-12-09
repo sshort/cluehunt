@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seedHunt } from '../../test/fixtures/sedgeford';
-import { clueSetPublishProblem, huntForClueSet, joinCodeCards, newJoinCode, printedJoinCode, unassignedTeams } from './clueSets';
+import { clueSetPublishProblem, huntForClueSet, joinCodeCards, newJoinCode, printedJoinCode, teamMark, unassignedTeams } from './clueSets';
+import { sealHunt } from './seal';
 import { featureWarnings, photoCovered } from './features';
 import { parseHuntFile } from './io';
 import type { Team } from './types';
@@ -103,5 +104,23 @@ describe('Builder teams', () => {
     hunt.clueSets[1].overrides[stop.id] = { photo: { target, decoys: [], strictness: 'normal' } };
     expect(photoCovered(hunt, stop)).toBe(true);
     expect(warned()).toBe(false);
+  });
+});
+
+describe('Team symbols and logos', () => {
+  const hunt = () => ({ ...seedHunt(), clueSets: [{ id: 'elves', name: 'Elves', symbol: '🧝', logo: '/api/media/m_00000000-0000-0000-0000-000000000000', overrides: { [seedHunt().stops[0].id]: { clue: 'Secret elf clue' } } }, { id: 'deer', name: 'Reindeers', symbol: '🦌', overrides: {} }] });
+  it('a team shows its Builder team’s mark, unless the Games Master picked a piece', () => {
+    expect(teamMark(hunt(), { clueSetId: 'deer' })).toEqual({ symbol: '🦌' });
+    expect(teamMark(hunt(), { clueSetId: 'elves' })).toMatchObject({ symbol: '🧝', logo: expect.stringMatching(/^\/api\/media/) });
+    expect(teamMark(hunt(), { clueSetId: 'elves', icon: '🚀' })).toEqual({ symbol: '🚀' });
+    expect(teamMark(hunt(), {})).toEqual({});
+  });
+  it('keeps symbols and logos in hunt files, and sends phones the marks but not the teams’ clues', () => {
+    const parsed = parseHuntFile(JSON.stringify({ hunt: { ...hunt(), clueSets: [...hunt().clueSets, { id: 'bad', name: 'Bad', symbol: 'far too long a symbol', logo: 'javascript:alert(1)', overrides: {} }] } }), seedHunt());
+    expect(parsed.ok && parsed.hunt.clueSets?.map((s) => [s.symbol, s.logo?.slice(0, 10)])).toEqual([['🧝', '/api/media'], ['🦌', undefined], [undefined, undefined]]);
+    const sealed = sealHunt(hunt(), 'salt', '1234');
+    expect(sealed.clueSets).toBeUndefined();
+    expect(JSON.stringify(sealed)).not.toContain('Secret elf clue');
+    expect(teamMark(sealed, { clueSetId: 'deer' })).toEqual({ symbol: '🦌' });
   });
 });

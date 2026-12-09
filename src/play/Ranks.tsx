@@ -1,3 +1,6 @@
+import { TeamBadge } from '../components/TeamBadge';
+import { teamMark } from '../shared/clueSets';
+import type { TeamMark } from '../shared/types';
 import { useState } from 'react';
 import { IconLock } from '../components/Icons';
 import * as E from '../shared/engine';
@@ -14,7 +17,7 @@ export function Ranks() {
   );
 }
 
-export interface StandingRow { key: string; rank: number; name: string; meta: string; pts: number; mine: boolean }
+export interface StandingRow { key: string; rank: number; name: string; meta: string; pts: number; mine: boolean; mark?: TeamMark }
 
 /** The leaderboard's rows for this player's session, and whether the top three are hidden for now. */
 export function useStandings(view: 'teams' | 'players') {
@@ -29,6 +32,7 @@ export function useStandings(view: 'teams' | 'players') {
     key: st.team.id,
     rank,
     name: st.team.name + (st.team.id === me.team.id ? ' (you)' : ''),
+    mark: teamMark(hunt, st.team),
     meta: `${st.finished ? 'Finished' : `Checkpoint ${E.stopLabel(hunt, st.index)}`} · ${st.digits.length} digit${st.digits.length === 1 ? '' : 's'} · ${st.hintsUsed} hint${st.hintsUsed === 1 ? '' : 's'}`,
     pts: st.score,
     mine: st.team.id === me.team.id,
@@ -37,6 +41,7 @@ export function useStandings(view: 'teams' | 'players') {
     key: r.player.id,
     rank: i + 1,
     name: r.player.name + (r.player.id === me.player.id ? ' (you)' : ''),
+    mark: teamMark(hunt, r.team),
     meta: `${r.team.name} · ${r.solves} solved · ${r.hints} hint${r.hints === 1 ? '' : 's'}`,
     pts: r.pts,
     mine: r.player.id === me.player.id,
@@ -54,6 +59,7 @@ export function StandingsList({ rows, hidden, limit }: { rows: StandingRow[]; hi
         return (
           <li key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 12, padding: '10px 12px', background: r.mine ? 'var(--tint)' : '#fff', border: `1px solid ${r.mine ? 'var(--green)' : 'var(--border)'}` }}>
             <span className="display" style={{ width: 28, fontSize: 18, textAlign: 'center' }}>{r.rank}</span>
+            {!masked && r.mark && <TeamBadge mark={r.mark} size={28} />}
             <div className="grow col" style={{ gap: 2 }}>
               <span style={{ fontSize: 15, fontWeight: 600 }}>{masked ? 'Hidden until the toast' : r.name}</span>
               <span className="small muted">{masked ? '—' : r.meta}</span>

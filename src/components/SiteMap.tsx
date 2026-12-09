@@ -1,7 +1,7 @@
 // Venue site plan with stop pins: the hunt's own plan picture (data, like
 // everything about a venue), or a blank grid. Pins are in a 100 × 70 space
 // laid over the plan.
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { Stop } from '../shared/types';
 
 /** A plan picture this map can show (an upload, a web address or a data URL). */
@@ -15,6 +15,7 @@ export interface MapDot {
   label: string;
   flagged?: boolean;
   icon?: string; // a playing piece (emoji) drawn in the team's colour
+  image?: string; // the team's logo, drawn in place of the piece
 }
 
 /**
@@ -22,6 +23,7 @@ export interface MapDot {
  * saved once on release; `draggable` limits which pins can be dragged (default: all). `onSelect`: a pin clicked.
  */
 export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, onMovePin, onSelect, draggable, height = 240, compactStops = false }: { plan?: string; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; onMovePin?: (stopId: string, x: number, y: number) => void; onSelect?: (stopId: string) => void; draggable?: string[]; height?: number | string; compactStops?: boolean }) {
+  const clip = useId().replace(/[^a-zA-Z0-9]/g, '');
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number; moved: boolean } | null>(null);
   const skipClick = useRef(false); // the click that ends a drag mustn't also move the selected pin
@@ -88,15 +90,19 @@ export function SiteMap({ plan, stops, labels, dots = [], selected, onPick, onMo
       })}
       {dots.map((d, i) => {
         const nearby = dots.slice(0, i).filter((other) => other.x === d.x && other.y === d.y).length;
-        const gap = d.icon ? 4.6 : 1.6;
-        const x = d.x + (d.icon ? 4.4 : 3.2) + (nearby % 3) * gap;
+        const piece = d.icon || d.image;
+        const gap = piece ? 4.6 : 1.6;
+        const x = d.x + (piece ? 4.4 : 3.2) + (nearby % 3) * gap;
         const y = d.y - 2 + Math.floor(nearby / 3) * gap;
         return <g key={d.key}>
           <title>{d.label}{d.flagged ? ' · needs attention' : ''}</title>
-          {d.icon ? (
+          {piece ? (
             <>
               <circle cx={x} cy={y} r="2.2" fill="#fff" stroke={d.flagged ? 'var(--error, #B3261E)' : d.color} strokeWidth={d.flagged ? 0.7 : 0.5} />
-              <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="2.6">{d.icon}</text>
+              {d.image ? <>
+                <clipPath id={`dot-${clip}-${i}`}><circle cx={x} cy={y} r="1.95" /></clipPath>
+                <image href={d.image} x={x - 1.95} y={y - 1.95} width="3.9" height="3.9" preserveAspectRatio="xMidYMid slice" clipPath={`url(#dot-${clip}-${i})`} />
+              </> : <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="2.6">{d.icon}</text>}
             </>
           ) : <circle cx={x} cy={y} r="1.5" fill={d.color} />}
         </g>;

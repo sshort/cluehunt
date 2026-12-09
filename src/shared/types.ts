@@ -173,6 +173,14 @@ export interface ClueSet {
   id: string;
   name: string;
   overrides: Record<string, ClueSetOverride>;
+  symbol?: string; // an emoji for the team: its piece on the map, by its name on leaderboards and cards
+  logo?: string; // optional picture (an /api/media/… address, web address or data URL) used in place of the symbol where there's room
+}
+
+/** How a team looks: its logo where there's room, else its symbol. */
+export interface TeamMark {
+  symbol?: string;
+  logo?: string;
 }
 
 /**
@@ -258,6 +266,7 @@ export interface Hunt {
   printables?: PrintableFile[];
   joinCodes?: JoinCode[]; // printable join codes (up to 60); a live team is made when one is first used
   clueSets?: ClueSet[]; // Builder teams (up to six); absent means every team uses the defaults
+  teamMarks?: Record<string, TeamMark>; // phones only: each Builder team's symbol and logo (clueSets aren't sent to phones)
   features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   sitePlan?: string; // venue site plan picture: an /api/media/… address, a web address or a data URL
   /** Optional: teams start at different points on the checkpoint loop (routes.ts). Missing: everyone follows the list in order. */

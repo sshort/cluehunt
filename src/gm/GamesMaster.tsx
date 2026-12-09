@@ -17,13 +17,16 @@ import { doorKey, downloadText } from '../components/Qr';
 import * as E from '../shared/engine';
 import type { Hunt } from '../shared/types';
 import { featuresOf } from '../shared/features';
-import { unassignedTeams } from '../shared/clueSets';
+import { teamMark, unassignedTeams } from '../shared/clueSets';
+import { TeamBadge } from '../components/TeamBadge';
 import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, runResults, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
 import { TEAM_PIECES, teamColors, teamPieces } from './teamColors';
 import { liveStandings, rankTieSummary } from '../shared/standings';
 
-function TeamDot({ color, piece, onPick, name }: { color: string; piece?: string; onPick?: () => void; name?: string }) {
+function TeamDot({ color, piece, logo, onPick, name }: { color: string; piece?: string; logo?: string; onPick?: () => void; name?: string }) {
+  if (logo && !onPick) return <TeamBadge mark={{ logo }} size={26} ring={color} />;
+  if (logo && onPick) return <button type="button" title={`${name}’s logo on the map: change its piece`} aria-label={`Map piece for ${name}: its team logo. Change it`} onClick={onPick} style={{ padding: 0, border: 0, background: 'none', cursor: 'pointer', display: 'inline-flex' }}><TeamBadge mark={{ logo }} size={26} ring={color} /></button>;
   if (!piece) return <span aria-hidden style={{ width: 10, height: 10, borderRadius: 5, background: color, flex: 'none' }} />;
   const look = { width: 26, height: 26, borderRadius: 13, border: `2px solid ${color}`, background: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, lineHeight: 1, flex: 'none', padding: 0 } as const;
   return onPick
@@ -142,10 +145,13 @@ export function GamesMaster() {
 
   const colors = teamColors(states.map((s) => s.team.id));
   const colorFor = (id: string) => colors.get(id) ?? '#2463A6';
-  const pieces = teamPieces(states.map((s) => s.team));
+  // A Builder team's symbol is its teams' piece, unless the Games Master picked another.
+  const marks = new Map(states.map((s) => [s.team.id, teamMark(hunt, s.team)]));
+  const pieces = teamPieces(states.map((s) => ({ id: s.team.id, icon: marks.get(s.team.id)?.symbol })));
+  const logoOf = (id: string) => marks.get(id)?.logo;
   const [pieceFor, setPieceFor] = useState<string | null>(null);
   const digitTotal = hunt.stops.filter(E.hasDigit).length;
-  const dots: MapDot[] = playing.map((s) => ({ key: s.team.id, x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
+  const dots: MapDot[] = playing.map((s) => ({ key: s.team.id, x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), ...(logoOf(s.team.id) ? { image: logoOf(s.team.id) } : {}), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
   const audit = db.events.filter((e) => e.session === 'live' && AUDIT_KINDS.has(e.kind)).slice(-30).reverse();
 
   const quick = gameMessages(hunt.quickMessages);
@@ -305,7 +311,7 @@ export function GamesMaster() {
                         <td>{rankById.get(s.team.id)?.rank ?? '—'}</td>
                         <td className="nowrap">
                           <div className="col" style={{ gap: 2 }}>
-                            <span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} piece={pieces.get(s.team.id)} name={s.team.name} onPick={() => setPieceFor(s.team.id)} /><b style={{ fontWeight: 600 }}>{s.team.name}</b></span>
+                            <span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} piece={pieces.get(s.team.id)} logo={logoOf(s.team.id)} name={s.team.name} onPick={() => setPieceFor(s.team.id)} /><b style={{ fontWeight: 600 }}>{s.team.name}</b></span>
                             <span className="small muted" title={players.map((p) => p.name).join(', ')} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{players.length ? players.map((p) => p.name).join(', ') : 'No players yet'} · wave {s.team.wave}</span>
                             {isSoloCode(s.team.code) && players.some((p) => (soloNames.get(p.name.trim().toLowerCase()) ?? 0) > 1) && <span className="small" style={{ color: 'var(--brass-text)', fontWeight: 600 }} title="Another solo player has the same name: maybe one person on two phones or browsers. Players → Remove takes out the spare.">Possible duplicate</span>}
                             {s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Asked for help {E.fmtClock(s.helpAt)}</span>}

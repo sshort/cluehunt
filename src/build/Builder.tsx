@@ -1,6 +1,6 @@
 import { InstallButton } from '../components/InstallButton';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
 import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, tagUrl } from '../components/Qr';
 import { starterPath } from '../shared/joinScan';
@@ -27,7 +27,9 @@ import { loopIndices, routeLengths } from '../shared/routes';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { CheckpointList, SpotSummary } from './CheckpointList';
 import { printablesForHunt } from '../shared/printableCatalog';
-import { joinCodePrefix, MAX_CLUE_SETS, MAX_JOIN_CODES, newJoinCode } from '../shared/clueSets';
+import { joinCodePrefix, MAX_CLUE_SETS, MAX_JOIN_CODES, newJoinCode, TEAM_SYMBOLS } from '../shared/clueSets';
+import { storePicture } from '../shared/pictures';
+import { TeamBadge } from '../components/TeamBadge';
 import { OtherCodesCard, TeamCodes } from './JoinCodes';
 import { SIGHT_DEFAULTS } from '../shared/sight';
 import { useWide } from '../components/useWide';
@@ -142,6 +144,52 @@ export function Builder({ section: forced }: { section?: string } = {}) {
  * sees differently is set on the checkpoint itself (its team tabs: TeamOverrideEditor). The
  * Games Master links each live team to one of these.
  */
+/** A Builder team's symbol (an emoji) and optional logo: shown on the map, leaderboards, phones and printed cards. */
+function TeamLook({ team, taken }: { team: ClueSet; taken: string[] }) {
+  const { set } = useDraft();
+  const [open, setOpen] = useState(false);
+  const change = (fn: (s: ClueSet) => void) => set((h) => { const s = h.clueSets?.find((x) => x.id === team.id); if (s) fn(s); });
+  const pick = (symbol: string | undefined) => change((s) => { if (symbol) s.symbol = symbol; else delete s.symbol; });
+  return (
+    <div className="col" style={{ gap: 8, flex: '1 1 100%' }}>
+      <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+        <span className="small muted" style={{ minWidth: 70 }}>Symbol</span>
+        <button type="button" className="ghost" aria-expanded={open} aria-label={team.symbol ? `${team.name}’s symbol: ${team.symbol}. Change it` : `Choose a symbol for ${team.name}`} onClick={() => setOpen((o) => !o)} style={{ minWidth: 52, fontSize: team.symbol ? 22 : undefined, padding: '0 12px' }}>{team.symbol || 'Choose…'}</button>
+        {team.logo
+          ? <span className="row" style={{ gap: 8, alignItems: 'center' }}><TeamBadge mark={{ logo: team.logo }} size={40} /><button type="button" className="mini" onClick={() => change((s) => { delete s.logo; })}>Remove logo</button></span>
+          : <LogoUpload onPicked={(url) => change((s) => { s.logo = url; })} />}
+        <span className="small muted" style={{ flex: '1 1 240px' }}>On the venue map, leaderboards, players’ phones and printed cards.{team.logo ? ' The logo shows where there’s room; the symbol in small spaces.' : ''}</span>
+      </div>
+      {open && <div className="row wrap" style={{ gap: 6, alignItems: 'center' }} role="group" aria-label={`Symbols for ${team.name}`}>
+        {TEAM_SYMBOLS.map((sym) => {
+          const used = taken.includes(sym);
+          return <button key={sym} type="button" aria-pressed={team.symbol === sym} title={used ? 'Another team has this one' : undefined} onClick={() => { pick(sym); setOpen(false); }}
+            style={{ width: 40, height: 40, fontSize: 22, padding: 0, borderRadius: 10, border: team.symbol === sym ? '2px solid var(--green)' : '1px solid var(--border)', background: team.symbol === sym ? 'var(--tint)' : '#fff', opacity: used ? 0.35 : 1 }}>{sym}</button>;
+        })}
+        <input className="fld sm" style={{ width: 120 }} aria-label="Or type an emoji" placeholder="or type one" maxLength={8} onKeyDown={(e) => { if (e.key === 'Enter' && e.currentTarget.value.trim()) { pick(e.currentTarget.value.trim()); setOpen(false); } }} />
+        {team.symbol && <button type="button" className="mini" onClick={() => { pick(undefined); setOpen(false); }}>No symbol</button>}
+      </div>}
+    </div>
+  );
+}
+
+function LogoUpload({ onPicked }: { onPicked: (url: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  return <>
+    <input ref={input} type="file" accept="image/*" hidden onChange={async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      setBusy(true);
+      setErr('');
+      try { onPicked(await storePicture(f, 600)); } catch (x) { setErr(x instanceof Error ? x.message : 'Couldn’t add that picture.'); } finally { setBusy(false); e.target.value = ''; }
+    }} />
+    <button type="button" className="mini" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : '+ Logo'}</button>
+    {err && <span className="small err" role="alert">{err}</span>}
+  </>;
+}
+
 /** The files as the hunt stores them: without what's worked out for showing (spareFor). */
 function storedPrintables(files: PrintableFile[]): PrintableFile[] {
   return files.map(({ spareFor: _spare, ...f }) => ({ ...f }));
@@ -204,6 +252,7 @@ function ClueSetsSection() {
           })} />
           <span className="small muted" style={{ flex: '1 1 260px' }}>{custom.length ? `Own content at ${custom.length} checkpoint${custom.length === 1 ? '' : 's'}` : 'Plays the defaults so far'}</span>
           <button className="mini" style={{ color: 'var(--error)' }} onClick={() => remove(team)}>Remove team</button>
+          <TeamLook team={team} taken={sets.filter((x) => x.id !== team.id).map((x) => x.symbol).filter((x): x is string => !!x)} />
           <TeamCodes team={team} />
         </div>;
       })}
@@ -220,7 +269,7 @@ function ClueSetsSection() {
       </div>
       <div className="scroll-x">
         <table>
-          <thead><tr><th>#</th><th>Checkpoint</th>{sets.map((t) => <th key={t.id}>{t.name || 'Unnamed team'}</th>)}</tr></thead>
+          <thead><tr><th>#</th><th>Checkpoint</th>{sets.map((t) => <th key={t.id}><span className="row" style={{ gap: 6 }}><TeamBadge mark={t} size={20} />{t.name || 'Unnamed team'}</span></th>)}</tr></thead>
           <tbody>{hunt.stops.map((st, i) => {
             // A photo or view to recognise with no default: every team needs its own.
             const need = st.type === 'Photo' && f.photo && !st.photo?.target ? 'photo' : st.type === 'Sight' && f.sight && !st.sight?.refs.length ? 'view' : '';

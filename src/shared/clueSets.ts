@@ -1,5 +1,5 @@
 import { normalizeCode } from './engine';
-import type { ClueSet, Hunt, JoinCode, Team } from './types';
+import type { ClueSet, Hunt, JoinCode, Team, TeamMark } from './types';
 
 export const MAX_CLUE_SETS = 6;
 export const MAX_JOIN_CODES = 60;
@@ -95,3 +95,18 @@ export function clueSetPublishProblem(hunt: Hunt): string | null {
   }
   return null;
 }
+
+/**
+ * How a team looks: a piece the Games Master picked for it, else its Builder team's symbol and logo
+ * (from the hunt's Builder teams, or the marks a phone is sent), else nothing (one is picked for the map).
+ */
+export function teamMark(hunt: Hunt, team: Pick<Team, 'icon' | 'clueSetId'>): TeamMark {
+  if (team.icon) return { symbol: team.icon };
+  if (!team.clueSetId) return {};
+  const set = hunt.clueSets?.find((s) => s.id === team.clueSetId);
+  const mark = set ? { symbol: set.symbol, logo: set.logo } : hunt.teamMarks?.[team.clueSetId] ?? {};
+  return { ...(mark.symbol ? { symbol: mark.symbol } : {}), ...(mark.logo ? { logo: mark.logo } : {}) };
+}
+
+/** Symbols to choose a Builder team's from: festive ones first, then the map's playing pieces. */
+export const TEAM_SYMBOLS = ['🧝', '🦌', '🎅', '⛄', '🎄', '⭐', '🔔', '🎁', '❄️', '🍪', '🧦', '🕯️', '🦉', '🦊', '🐻', '🐧', '🦁', '🐙', '🌻', '🍀', '🔥', '⚡', '🌙', '👑', '🎩', '🚀', '🎈', '🐢', '🦖', '🐝'];

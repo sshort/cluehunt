@@ -1,6 +1,8 @@
 // The player's About tab: who this phone plays as, installing the hunt app
 // (always reachable here, unlike the dismissable banner), sound, and leaving.
 import * as E from '../shared/engine';
+import { TeamBadge } from '../components/TeamBadge';
+import { teamMark } from '../shared/clueSets';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconCheck } from '../components/Icons';
@@ -48,7 +50,7 @@ function AboutBody() {
 
       <section className="card r16" style={{ gap: 8 }}>
         <span style={{ fontSize: 15 }}>
-          You’re playing as <b>{me.player.name}</b>{me.team.name !== me.player.name && <> on <b>{me.team.name}</b></>}.
+          You’re playing as <b>{me.player.name}</b>{me.team.name !== me.player.name && <> on <TeamBadge mark={teamMark(hunt, me.team)} size={18} /> <b>{me.team.name}</b></>}.
         </span>
         {me.team.code && <RejoinCode code={me.team.code} />}
       </section>
