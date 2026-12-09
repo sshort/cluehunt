@@ -31,7 +31,7 @@ import { joinCodePrefix, MAX_CLUE_SETS, MAX_JOIN_CODES, newJoinCode } from '../s
 import { OtherCodesCard, TeamCodes } from './JoinCodes';
 import { SIGHT_DEFAULTS } from '../shared/sight';
 import { useWide } from '../components/useWide';
-import type { ChallengeKind, ClueSet, ClueSetOverride, Features, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
+import type { ChallengeKind, ClueSet, ClueSetOverride, Features, Hunt, MatchRule, Phase, PrintableFile, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
 const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']] as const;
@@ -142,6 +142,11 @@ export function Builder({ section: forced }: { section?: string } = {}) {
  * sees differently is set on the checkpoint itself (its team tabs: TeamOverrideEditor). The
  * Games Master links each live team to one of these.
  */
+/** The files as the hunt stores them: without what's worked out for showing (spareFor). */
+function storedPrintables(files: PrintableFile[]): PrintableFile[] {
+  return files.map(({ spareFor: _spare, ...f }) => ({ ...f }));
+}
+
 function ClueSetsSection() {
   const { db, hunt, set } = useDraft();
   const O = useOrgLinks();
@@ -235,22 +240,46 @@ function ClueSetsSection() {
     {sets.length > 0 && printableFiles.length > 0 && <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
       <h2 style={{ fontSize: 17 }}>Downloadable team packs</h2>
       <p className="small muted">Give each downloadable file to a team, or leave it shared. Each team pack ZIP also includes the shared files.</p>
+      {(() => {
+        // Files made for teams this hunt doesn't have (the Christmas files' Team C and D): hand each lot to a team in one go.
+        const spare = new Map<string, number[]>();
+        printableFiles.forEach((file, i) => { if (file.spareFor) spare.set(file.spareFor, [...(spare.get(file.spareFor) ?? []), i]); });
+        if (!spare.size) return null;
+        return <div className="note small col" style={{ gap: 8, alignItems: 'stretch' }}>
+          <span><b>Files made for teams you don’t have.</b> Give each set to one of your teams, or leave them spare for an extra table.</span>
+          {[...spare].map(([made, idx]) => <div key={made} className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+            <span style={{ flex: '1 1 220px' }}>Made for “{made}” · {idx.length} file{idx.length === 1 ? '' : 's'}</span>
+            <select className="fld sm" style={{ flex: '0 1 220px' }} aria-label={`Give the files made for ${made} to`} value="" onChange={(e) => {
+              const to = e.target.value;
+              if (!to) return;
+              set((h) => {
+                h.printables ??= storedPrintables(printableFiles);
+                for (const i of idx) h.printables[i].teamPack = to === '*' ? '' : to;
+              });
+            }}>
+              <option value="">Leave spare</option>
+              {sets.map((s) => <option key={s.id} value={s.id}>Give to {s.name}</option>)}
+              <option value="*">Make them shared</option>
+            </select>
+          </div>)}
+        </div>;
+      })()}
       {printableFiles.map((file, i) => {
         const current = hunt.printables?.[i]?.teamPack ?? (file.teamPack ? sets.find((s) => s.name === file.teamPack)?.id ?? file.teamPack : file.spareFor) ?? '';
         const currentCheckpoint = hunt.printables?.[i]?.checkpointId ?? file.checkpointId ?? '';
         const knownSet = sets.some((s) => s.id === current);
         return <div key={file.path} className="row wrap" style={{ gap: 10 }}>
-          <span style={{ flex: '1 1 280px', fontSize: 13 }}>{file.label}</span>
+          <span style={{ flex: '1 1 280px', fontSize: 13 }}>{file.label}{file.spareFor && !knownSet && <span className="small muted"> · made for {file.spareFor}</span>}</span>
           <select className="fld sm" style={{ flex: '0 1 180px' }} value={current} onChange={(e) => set((h) => {
-            h.printables ??= printableFiles.map((f) => ({ ...f }));
+            h.printables ??= storedPrintables(printableFiles);
             h.printables[i].teamPack = e.target.value;
           })}>
+            {current && !knownSet && <option value={current}>Not given to a team</option>}
             <option value="">Shared</option>
             {sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            {current && !knownSet && <option value={current}>Spare: {current} (not one of your teams)</option>}
           </select>
           <select className="fld sm" style={{ flex: '0 1 220px' }} value={currentCheckpoint} onChange={(e) => set((h) => {
-            h.printables ??= printableFiles.map((f) => ({ ...f }));
+            h.printables ??= storedPrintables(printableFiles);
             h.printables[i].checkpointId = e.target.value;
           })}>
             <option value="">No checkpoint</option>

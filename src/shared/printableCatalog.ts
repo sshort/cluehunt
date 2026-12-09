@@ -68,12 +68,16 @@ export function printablesForHunt(hunt: Hunt): PrintableFile[] {
     const team = rawPack ? sets.find((s) => s.id === rawPack) ?? sets.find((s) => s.name.trim().toLowerCase() === rawPack.trim().toLowerCase()) : undefined;
     const packName = !rawPack ? undefined : team ? team.name : sets.length ? undefined : rawPack;
     const spare = rawPack && !packName ? rawPack : undefined;
+    // A bundled file says which of its four tables it was made for ("Team C mitten grid"). Unless it's
+    // in that team's pack here, the name drops it: it's a "mitten grid", spare or given to Red.
+    const madeFor = known?.teamPack;
+    const shown = madeFor && packName !== madeFor ? label.replace(new RegExp(`\\b${madeFor}(?: ·)? `), '') : label;
     return { ...file,
-      label,
+      label: shown,
       ...(file.description ? {} : known?.description ? { description: known.description } : {}),
       ...(group ? { group } : {}),
       teamPack: packName,
-      ...(spare ? { spareFor: spare } : {}),
+      spareFor: spare,
       ...(checkpointId ? { checkpointId } : {}),
     };
   });
