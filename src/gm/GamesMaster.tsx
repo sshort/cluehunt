@@ -6,7 +6,7 @@ import { GmNav } from './GmShell';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
-import { SiteMap, type MapDot } from '../components/SiteMap';
+import { PinSizePicker, SiteMap, usePinSize, type MapDot } from '../components/SiteMap';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
@@ -97,6 +97,7 @@ function ScoreDetails({ state: s, rank, tie, now, onClose }: { state: E.TeamStat
 }
 
 export function GamesMaster() {
+  const [gmPins] = usePinSize('gm');
   const O = useOrgLinks();
   const db = useDB();
   const game = useOpenGame();
@@ -349,8 +350,8 @@ export function GamesMaster() {
 
           <div className="gm-panel-grid">
             <section className="card" aria-label="Venue map">
-              <div className="spread"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2></div>
-              <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={300} compactStops pins={hunt.mapPins} />
+              <div className="spread wrap"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2><PinSizePicker view="gm" /></div>
+              <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={300} pins={gmPins} />
               <GoogleMapsPanel hunt={hunt} compact />
               <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered checkpoint</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
             </section>
