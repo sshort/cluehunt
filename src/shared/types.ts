@@ -273,6 +273,7 @@ export interface Hunt {
   features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   sitePlan?: string; // venue site plan picture: an /api/media/… address, a web address or a data URL
   sitePlanFit?: 'shape' | 'fill' | 'fit'; // how the plan fills the map (SiteMap PlanFit); missing: its own shape
+  mapPins?: 'xsmall' | 'small' | 'medium' | 'large' | 'off'; // checkpoint pin size on venue maps (SiteMap PinSize); missing: small
   /** Optional: teams start at different points on the checkpoint loop (routes.ts). Missing: everyone follows the list in order. */
   routes?: RouteSettings;
   stops: Stop[]; // last stop is the finale lockbox
