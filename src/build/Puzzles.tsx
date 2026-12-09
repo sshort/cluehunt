@@ -1,5 +1,5 @@
 // Builder → Puzzles: physical mini-games the app makes the files for: a letter grid and mask, a
-// jigsaw, and a cipher wheel. Each Builder team gets its own variant (layout, and its own answer if
+// jigsaw, a cipher wheel, a QR tangram and a scytale. Each Builder team gets its own variant (layout, and its own answer if
 // it has one); the puzzle writes the answers into its checkpoint (syncPuzzleAnswers), and its files
 // appear on Print → Downloads, packed by team.
 import { useEffect, useState, type ReactNode } from 'react';
@@ -8,6 +8,8 @@ import { TeamBadge } from '../components/TeamBadge';
 import * as E from '../shared/engine';
 import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
 import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, syncPuzzleAnswers, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
+import { SCYTALE_LIMITS, SCYTALE_OBJECTS, scytaleGeometry, scytaleLetters, scytalePieces, scytalePrintSvg, scytaleRead, scytaleSheetCount, type ScytalePuzzle } from '../shared/puzzleScytale';
+import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { saveDraft, uid, useDB } from '../shared/store';
 import type { Hunt } from '../shared/types';
@@ -52,6 +54,8 @@ export function usePictureData(urls: (string | undefined)[]): Record<string, str
 const KINDS: { kind: MadePuzzle['kind']; label: string; blurb: string; make: (id: string) => MadePuzzle }[] = [
   { kind: 'gridMask', label: 'Letter grid & mask', blurb: 'A grid of letters and a card mask: laid over the grid, the mask’s windows spell the answer.', make: (id) => ({ id, kind: 'gridMask', name: 'Letter grid', stopId: '', rows: 6, cols: 6, sizeMm: 100, answer: '', seed: newSeed() }) },
   { kind: 'jigsaw', label: 'Jigsaw', blurb: 'Your picture with the answer printed across it, and a cut file of tab-and-blank pieces. Each team’s pieces are a different shape.', make: (id) => ({ id, kind: 'jigsaw', name: 'Jigsaw', stopId: '', rows: 4, cols: 5, widthMm: 160, heightMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: newSeed() }) },
+  { kind: 'tangram', label: 'QR tangram', blurb: 'The seven tangram pieces cut from a square printed with the answer as a QR code (or a picture). Put the square back together and scan it in the app.', make: (id) => ({ id, kind: 'tangram', name: 'QR tangram', stopId: '', face: 'qr', sizeMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: newSeed() }) },
+  { kind: 'scytale', label: 'Scytale (wrap strip)', blurb: 'A strip of jumbled letters that only reads when wound round the right thing: a pencil, a can, a drainpipe at the checkpoint. You give its diameter.', make: (id) => ({ id, kind: 'scytale', name: 'Scytale', stopId: '', diameterMm: 8, object: 'a pencil', answer: '', seed: newSeed() }) },
   { kind: 'cipherWheel', label: 'Cipher wheel', blurb: 'Two card discs joined with a paper fastener, and a coded message card: set the key, decode the answer. Each team’s wheel is scrambled differently.', make: (id) => ({ id, kind: 'cipherWheel', name: 'Cipher wheel', stopId: '', sizeMm: 140, answer: '', seed: newSeed() }) },
 ];
 const kindLabel = (p: MadePuzzle) => KINDS.find((k) => k.kind === p.kind)!.label;
@@ -96,9 +100,17 @@ function PuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onTog
   const problem = puzzleProblem(p, hunt);
   const stopIndex = hunt.stops.findIndex((s) => s.id === p.stopId);
   const sets = hunt.clueSets ?? [];
-  const pictures = usePictureData([p.kind === 'jigsaw' ? p.picture : undefined]);
-  const summary = p.kind === 'gridMask' ? `${p.rows} × ${p.cols} · ${p.sizeMm} mm` : p.kind === 'jigsaw' ? `${p.rows * p.cols} pieces · ${p.widthMm} × ${p.heightMm} mm` : `${p.sizeMm} mm wheel`;
-  const reads = p.kind === 'gridMask' ? 'what the windows show' : p.kind === 'jigsaw' ? 'the word on the finished picture' : 'the decoded message';
+  const pictures = usePictureData([p.kind === 'jigsaw' || p.kind === 'tangram' ? p.picture : undefined]);
+  const summary = p.kind === 'gridMask' ? `${p.rows} × ${p.cols} · ${p.sizeMm} mm`
+    : p.kind === 'jigsaw' ? `${p.rows * p.cols} pieces · ${p.widthMm} × ${p.heightMm} mm`
+    : p.kind === 'tangram' ? `${p.face === 'qr' ? 'QR code' : 'picture'} · ${p.sizeMm} mm`
+    : p.kind === 'scytale' ? `round ${p.object} · ${p.diameterMm} mm`
+    : `${p.sizeMm} mm wheel`;
+  const reads = p.kind === 'gridMask' ? 'what the windows show'
+    : p.kind === 'jigsaw' ? 'the word on the finished picture'
+    : p.kind === 'tangram' ? (p.face === 'qr' ? 'the word in the code (or scan it in the app)' : 'the word on the finished picture')
+    : p.kind === 'scytale' ? 'the word that lines up along the wound strip'
+    : 'the decoded message';
   return (
     <section className="card r16 col" style={{ gap: 14, padding: 20 }}>
       <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
@@ -121,6 +133,8 @@ function PuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onTog
           {p.kind === 'gridMask' && <GridSettings p={p} edit={edit as EditFn<GridMaskPuzzle>} variants={variants} />}
           {p.kind === 'jigsaw' && <JigsawSettings p={p} edit={edit as EditFn<JigsawPuzzle>} />}
           {p.kind === 'cipherWheel' && <WheelSettings p={p} edit={edit as EditFn<CipherWheelPuzzle>} />}
+          {p.kind === 'tangram' && <TangramSettings p={p} edit={edit as EditFn<TangramPuzzle>} />}
+          {p.kind === 'scytale' && <ScytaleSettings p={p} edit={edit as EditFn<ScytalePuzzle>} />}
         </div>
 
         <div className="col" style={{ gap: 8 }}>
@@ -155,6 +169,8 @@ function PuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onTog
             {p.kind === 'gridMask' && <GridPreview p={p} v={variant} variants={variants} />}
             {p.kind === 'jigsaw' && <JigsawPreview p={p} v={variant} picture={p.picture ? pictures[p.picture] ?? p.picture : undefined} />}
             {p.kind === 'cipherWheel' && <WheelPreview p={p} v={variant} />}
+            {p.kind === 'tangram' && <TangramPreview p={p} v={variant} picture={p.picture ? pictures[p.picture] ?? p.picture : undefined} />}
+            {p.kind === 'scytale' && <ScytalePreview p={p} v={variant} />}
           </div>
         )}
 
@@ -179,6 +195,19 @@ function PuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onTog
               <li>Print each team’s <b>wheel</b> at 100% on white card (about 250 gsm). Cut out both discs: with the <b>wheel cut file</b> (Print Then Cut, attached to the wheel), a circle cutter or scissors.</li>
               <li>Put the small disc on the big one, push a <b>paper fastener (brad)</b> through both centre holes and open its legs at the back. The inner disc should turn freely.</li>
               <li>Print each team’s <b>message card</b>. It gives the key and the coded answer for that team’s wheel only.</li>
+            </>}
+            {p.kind === 'tangram' && <>
+              <li><b>With a Cricut (Print Then Cut):</b> upload the <b>{p.face === 'qr' ? 'QR code' : 'picture'}</b> SVG, then the <b>pieces</b> SVG; set both to {p.sizeMm} × {p.sizeMm} mm, line them up, select both and <i>Attach</i>. Design Space prints the square with registration marks, then cuts the seven pieces.</li>
+              <li>Use matte card (about 200–250 gsm){p.face === 'qr' ? ': gloss glares and stops the code scanning' : ''}. A fresh blade keeps the edges clean, so the pieces meet with no gaps.</li>
+              <li><b>By hand:</b> tick <i>Print the piece lines</i>, print at 100% and cut along the lines with a craft knife and steel ruler.</li>
+              {p.face === 'qr' && <li>Test it: put a set back together and scan it with the app’s <b>Scan</b> button (it answers the checkpoint) or a phone camera (it shows the word). Then shuffle the pieces into the team’s bag.</li>}
+              <li>Bag each team’s pieces separately: every set has the same shapes, so mixed pieces make a code that doesn’t scan.</li>
+            </>}
+            {p.kind === 'scytale' && <>
+              <li>Print each team’s <b>strip</b> sheet{scytaleSheetCount(p, variant ?? { key: '', name: '', answer: '' }) > 1 ? 's' : ''} at 100% (no “fit to page”) on plain paper (about 90 gsm: card won’t wind tightly). Cut the strips out with the <b>cut file</b> (Print Then Cut) or a craft knife and ruler.</li>
+              <li>Tape the pieces end to end in number order (1/3, 2/3, …), on the back, with the ends butted together and no gap.</li>
+              <li>Check it: hold {p.object} level (or stand facing it), START end at the left, and wind the strip down over the front and round, each turn just to the right of the last, edges touching with no overlap. One line along it reads the answer, left to right. On a slightly thinner object, leave small even gaps between turns.</li>
+              <li>Roll each strip up loosely and give it to its team{/^(a|an) /i.test(p.object) ? <>, with {p.object} if they won’t have one</> : <>; the clue tells them to find {p.object}</>}.</li>
             </>}
             <li>Give each table its team’s set (the files are named by team). Print → Downloads packs them by team.</li>
           </ol>
@@ -253,6 +282,47 @@ function WheelSettings({ p, edit }: { p: CipherWheelPuzzle; edit: EditFn<CipherW
   return <>
     <label className="lbl" style={{ flex: '0 1 150px' }}>Wheel size (mm)<input className="fld sm" type="number" min={WHEEL_LIMITS.minMm} max={WHEEL_LIMITS.maxMm} value={p.sizeMm} onChange={(e) => edit((x) => { x.sizeMm = clampMm(e.target.value, WHEEL_LIMITS.minMm, WHEEL_LIMITS.maxMm, 140); })} /></label>
     <label className="lbl" style={{ flex: '1 1 260px' }}>Message card heading<input className="fld sm" value={p.clue ?? ''} placeholder="Secret message" maxLength={60} onChange={(e) => edit((x) => { x.clue = e.target.value || undefined; })} /></label>
+  </>;
+}
+
+function TangramSettings({ p, edit }: { p: TangramPuzzle; edit: EditFn<TangramPuzzle> }) {
+  return <>
+    <label className="lbl" style={{ flex: '0 1 150px' }}>Square size (mm)<input className="fld sm" type="number" min={TANGRAM_LIMITS.minMm} max={TANGRAM_LIMITS.maxMm} value={p.sizeMm} onChange={(e) => edit((x) => { x.sizeMm = clampMm(e.target.value, TANGRAM_LIMITS.minMm, TANGRAM_LIMITS.maxMm, 120); })} /></label>
+    <div className="col" role="radiogroup" aria-label="On the square" style={{ flex: '1 1 260px', gap: 6 }}>
+      <span className="lbl">On the square</span>
+      <label className="row small" style={{ gap: 8 }}><input type="radio" checked={p.face === 'qr'} onChange={() => edit((x) => { x.face = 'qr'; })} />The answer as a QR code</label>
+      <label className="row small" style={{ gap: 8 }}><input type="radio" checked={p.face === 'picture'} onChange={() => edit((x) => { x.face = 'picture'; })} />A picture</label>
+    </div>
+    <div className="row wrap" style={{ flex: '1 1 100%', gap: '10px 24px', alignItems: 'flex-end' }}>
+      {p.face === 'picture' && <PictureField flex="1 1 300px" label="Picture (it’s cropped square)" value={p.picture} maxSide={2400} onChange={(url) => edit((x) => { x.picture = url; })} />}
+      <div className="col" style={{ gap: 6 }}>
+        {p.face === 'picture' && <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.answerOnPicture} onChange={(e) => edit((x) => { x.answerOnPicture = e.target.checked; })} />Print the answer across the picture</label>}
+        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.guideLines} onChange={(e) => edit((x) => { x.guideLines = e.target.checked; })} />Print the piece lines (to cut by hand)</label>
+      </div>
+    </div>
+    {p.face === 'qr' && <span className="small muted" style={{ flex: '1 1 100%' }}>Players can scan the finished square with the app’s Scan button: the code is the checkpoint’s answer, so it solves the checkpoint. A phone camera shows the word for them to type. It’s laid diamond-wise so no cut runs through the code’s big corner squares; tested to scan even when the pieces are put back a little crooked. 120 mm is comfortable; 80 mm is the smallest.</span>}
+  </>;
+}
+
+function ScytaleSettings({ p, edit }: { p: ScytalePuzzle; edit: EditFn<ScytalePuzzle> }) {
+  const g = scytaleGeometry(p);
+  const preset = SCYTALE_OBJECTS.find((o) => o.object === p.object && o.diameterMm === p.diameterMm);
+  return <>
+    <label className="lbl" style={{ flex: '1 1 220px' }}>Wind it round
+      <select className="fld sm" value={preset?.label ?? ''} onChange={(e) => { const o = SCYTALE_OBJECTS.find((x) => x.label === e.target.value); if (o) edit((x) => { x.object = o.object; x.diameterMm = o.diameterMm; }); }}>
+        <option value="">Something I measured…</option>
+        {SCYTALE_OBJECTS.map((o) => <option key={o.label} value={o.label}>{o.label} · {o.diameterMm} mm</option>)}
+      </select>
+    </label>
+    <label className="lbl" style={{ flex: '1 1 240px' }}>What players read it as<input className="fld sm" value={p.object} maxLength={60} placeholder="e.g. the black bollard by the bridge" onChange={(e) => edit((x) => { x.object = e.target.value; })} /></label>
+    <label className="lbl" style={{ flex: '0 1 150px' }}>Diameter (mm)<input className="fld sm" type="number" step="0.5" min={SCYTALE_LIMITS.minDiameter} max={SCYTALE_LIMITS.maxDiameter} value={p.diameterMm}
+      onChange={(e) => edit((x) => { x.diameterMm = Math.min(SCYTALE_LIMITS.maxDiameter, Math.max(SCYTALE_LIMITS.minDiameter, Math.round((+e.target.value || 8) * 10) / 10)); })} /></label>
+    <label className="lbl" style={{ flex: '0 1 150px' }}>Strip width (mm)<input className="fld sm" type="number" min={SCYTALE_LIMITS.minStrip} max={SCYTALE_LIMITS.maxStrip} value={p.stripMm ?? ''} placeholder={`${Math.round(g.width)} (auto)`}
+      onChange={(e) => edit((x) => { if (!e.target.value) delete x.stripMm; else x.stripMm = Math.min(SCYTALE_LIMITS.maxStrip, Math.max(SCYTALE_LIMITS.minStrip, Math.round(+e.target.value))); })} /></label>
+    <span className="small muted" style={{ flex: '1 1 100%', lineHeight: 1.5 }}>
+      Measure the <b>thickest</b> part where it will be wound: diameter = the distance round it ÷ 3.14. Anything a little thinner works too (players leave small gaps between turns); anything thicker won’t.
+      {' '}{g.perTurn} letters per turn, {Math.round(g.pitch)} mm apart; letters {Math.round(g.font * 10) / 10} mm tall.
+    </span>
   </>;
 }
 
@@ -347,6 +417,48 @@ function WheelPreview({ p, v }: { p: CipherWheelPuzzle; v: PuzzleVariant }) {
     <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
       <Fig src={wheel} alt={`${v.name}’s wheel`} w={w} h={Math.round((w * H) / W)} caption={<>Wheel (print) · <a href={cut} download={`${p.name}-wheel-cut.svg`.toLowerCase().replace(/[^a-z0-9.]+/g, '-')}>cut file</a></>} file={fileName(p, v, 'wheel')} />
       <Fig src={card} alt={`${v.name}’s message card`} w={240} h={140} caption={<>Message card · decodes to <b style={{ letterSpacing: '.08em', color: 'var(--ink)' }}>{wheelDecode(layout, layout.code)}</b></>} file={fileName(p, v, 'card')} />
+    </div>
+  );
+}
+
+/** A tangram's square to print, its pieces, and the two together. */
+function TangramPreview({ p, v, picture }: { p: TangramPuzzle; v: PuzzleVariant; picture?: string }) {
+  const print = svgDataUrl(tangramPrintSvg(p, v, picture));
+  const cut = svgDataUrl(tangramCutSvg(p));
+  const w = 220;
+  return (
+    <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
+      <Fig src={print} alt={`${v.name}’s tangram ${p.face === 'qr' ? 'code' : 'picture'}`} w={w} h={w} caption={p.face === 'qr' ? <>QR code (print) · reads <b style={{ letterSpacing: '.08em', color: 'var(--ink)' }}>{v.answer}</b></> : 'Picture (print)'} file={fileName(p, v, p.face === 'qr' ? 'qr' : 'picture')} />
+      <Fig src={cut} alt="The seven pieces" w={w} h={w} caption="Pieces (cut) · 7" file={fileName(p, v, 'pieces')} />
+      <figure className="col" style={{ gap: 4, margin: 0 }}>
+        <div style={{ ...BOX, width: w, height: w, position: 'relative', overflow: 'hidden' }}>
+          <img src={print} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+          <img src={cut} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+        </div>
+        <figcaption className="small muted">Together</figcaption>
+      </figure>
+    </div>
+  );
+}
+
+/** The first strip sheet, and what the strip reads wound round the right object and a thicker one. */
+function ScytalePreview({ p, v }: { p: ScytalePuzzle; v: PuzzleVariant }) {
+  const sheet = svgDataUrl(scytalePrintSvg(p, v, 0));
+  const g = scytaleGeometry(p);
+  const pieces = scytalePieces(p, v);
+  const total = Math.round(pieces.reduce((t, x) => t + x.length, 0));
+  const { letters, line } = scytaleLetters(p, v);
+  const thicker = Math.round(p.diameterMm * 1.15 * 10) / 10;
+  const W = 150;
+  return (
+    <div className="row wrap" style={{ gap: 20, alignItems: 'flex-start' }}>
+      <Fig src={sheet} alt={`${v.name}’s strip, sheet 1`} w={W} h={Math.round((W * 235) / 171)} caption={<>Strip sheet 1 of {scytaleSheetCount(p, v)} (print)</>} file={fileName(p, v, 'strip')} />
+      <div className="col small" style={{ gap: 10, maxWidth: 440, lineHeight: 1.5 }}>
+        <span>{Math.round(g.width)} mm wide, {total} mm long{pieces.length > 1 ? `, in ${pieces.length} pieces` : ''}. {g.perTurn} lines round the rod; line {line + 1} carries the answer.</span>
+        <span>Flat, it reads: <code style={{ wordBreak: 'break-all', letterSpacing: '.06em' }}>{letters.slice(0, 48)}{letters.length > 48 ? '…' : ''}</code></span>
+        <span>Wound round {p.object} ({p.diameterMm} mm): <b style={{ letterSpacing: '.08em' }}>{scytaleRead(p, v, p.diameterMm)}</b> ✓</span>
+        <span className="muted">Round something {thicker} mm thick: <b style={{ letterSpacing: '.08em' }}>{scytaleRead(p, v, thicker)}</b></span>
+      </div>
     </div>
   );
 }

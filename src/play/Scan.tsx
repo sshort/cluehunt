@@ -6,7 +6,7 @@ import { photoCandidates, PhotoScanner } from '../components/PhotoScanner';
 import { SightScanner } from '../components/SightScanner';
 import { Scanner } from '../components/Scanner';
 import * as E from '../shared/engine';
-import { askForHelp, liveHunt, photoDecoy, scanCode, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
+import { askForHelp, liveHunt, photoDecoy, scanAnswer, scanCode, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
 import { StopChallenge } from './Challenge';
 import { useGameLinks } from './GameRoutes';
 import { pendingTagKey } from './Join';
@@ -76,6 +76,14 @@ function ScanBody() {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const submit = (raw: string) => {
+    // A QR tangram's code is the checkpoint's answer, not a checkpoint code.
+    const solved = scanAnswer(me, raw);
+    if (solved) {
+      setResult({ ok: true, title: `Solved: ${solved.stop.name}`, text: 'That code is the answer. Checkpoint solved!' });
+      fx.success();
+      timer.current = window.setTimeout(() => nav(L.play('done')), 1400);
+      return;
+    }
     const r = scanCode(me, raw);
     const d = describe(r);
     setResult(d);

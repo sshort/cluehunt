@@ -14,7 +14,7 @@ import type { HuntPackage } from './io';
 import { parseGameLink, slugError, slugify, uniqueSlug } from './slug';
 import { assignRoutes, huntForTeam } from './routes';
 import { clueSetPublishProblem, huntForClueSet, printedJoinCode, unassignedTeams } from './clueSets';
-import type { DB, Features, GameMeta, Hunt, HuntEvent, Player, SessionKind, StopGps, Team } from './types';
+import type { DB, Features, GameMeta, Hunt, HuntEvent, Player, SessionKind, Stop, StopGps, Team } from './types';
 
 // Several games per device. An index lists them (each with its URL slug) and
 // says which one the Builder and Games Master have open; each game's DB is
@@ -1139,6 +1139,22 @@ export function scanCode(me: { player: Player; team: Team }, code: string): E.Co
   const r = E.submitCode(hunt, st, session, code, me.player.id, clock(team));
   append(team.session, r.events);
   return r;
+}
+
+/**
+ * A scanned code that is the current checkpoint's answer (a QR tangram puts the answer in its code):
+ * answer with it. Null when it isn't the answer, so a wrong scan never costs a wrong-answer penalty.
+ */
+export function scanAnswer(me: { player: Player; team: Team }, text: string): (E.AnswerResult & { stop: Stop }) | null {
+  const word = text.trim();
+  if (!/^[A-Za-z][A-Za-z '-]{0,59}$/.test(word)) return null; // links and checkpoint codes go to scanCode
+  const { hunt, session, st, team } = ctx(me.team.id);
+  const stop = st.stop;
+  if (!stop?.answer || !E.checkAnswer(stop.answer, word, hunt.seal?.salt)) return null;
+  const r = E.submitAnswer(hunt, st, session, word, me.player.id, clock(team));
+  if (r.kind !== 'solved') return null;
+  append(team.session, r.events);
+  return { ...r, stop };
 }
 
 export function photoDecoy(me: { player: Player; team: Team }, decoy: number) {
