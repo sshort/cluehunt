@@ -1,6 +1,6 @@
 import { InstallButton } from '../components/InstallButton';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
 import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, tagUrl } from '../components/Qr';
 import { starterPath } from '../shared/joinScan';
@@ -30,7 +30,7 @@ import { printablesForHunt } from '../shared/printableCatalog';
 import { joinCodePrefix, MAX_CLUE_SETS, MAX_JOIN_CODES, newJoinCode, TEAM_SYMBOLS } from '../shared/clueSets';
 import { storePicture } from '../shared/pictures';
 import { TeamBadge } from '../components/TeamBadge';
-import { OtherCodesCard, TeamCodes } from './JoinCodes';
+import { JoinCodesTable } from './JoinCodes';
 import { SIGHT_DEFAULTS } from '../shared/sight';
 import { useWide } from '../components/useWide';
 import type { ChallengeKind, ClueSet, ClueSetOverride, Features, Hunt, MatchRule, Phase, PrintableFile, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
@@ -147,28 +147,27 @@ export function Builder({ section: forced }: { section?: string } = {}) {
 /** A Builder team's symbol (an emoji) and optional logo: shown on the map, leaderboards, phones and printed cards. */
 function TeamLook({ team, taken }: { team: ClueSet; taken: string[] }) {
   const { set } = useDraft();
-  const [open, setOpen] = useState(false);
   const change = (fn: (s: ClueSet) => void) => set((h) => { const s = h.clueSets?.find((x) => x.id === team.id); if (s) fn(s); });
   const pick = (symbol: string | undefined) => change((s) => { if (symbol) s.symbol = symbol; else delete s.symbol; });
   return (
-    <div className="col" style={{ gap: 8, flex: '1 1 100%' }}>
-      <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
-        <span className="small muted" style={{ minWidth: 70 }}>Symbol</span>
-        <button type="button" className="ghost" aria-expanded={open} aria-label={team.symbol ? `${team.name}’s symbol: ${team.symbol}. Change it` : `Choose a symbol for ${team.name}`} onClick={() => setOpen((o) => !o)} style={{ minWidth: 52, fontSize: team.symbol ? 22 : undefined, padding: '0 12px' }}>{team.symbol || 'Choose…'}</button>
-        {team.logo
-          ? <span className="row" style={{ gap: 8, alignItems: 'center' }}><TeamBadge mark={{ logo: team.logo }} size={40} /><button type="button" className="mini" onClick={() => change((s) => { delete s.logo; })}>Remove logo</button></span>
-          : <LogoUpload onPicked={(url) => change((s) => { s.logo = url; })} />}
-        <span className="small muted" style={{ flex: '1 1 240px' }}>On the venue map, leaderboards, players’ phones and printed cards.{team.logo ? ' The logo shows where there’s room; the symbol in small spaces.' : ''}</span>
-      </div>
-      {open && <div className="row wrap" style={{ gap: 6, alignItems: 'center' }} role="group" aria-label={`Symbols for ${team.name}`}>
+    <div className="col" style={{ gap: 12, padding: '4px 0' }}>
+      <span className="small muted">How {team.name || 'this team'} looks on the venue map, leaderboards, players’ phones and printed cards. A logo shows where there’s room, the symbol in small spaces.</span>
+      <div className="row wrap" style={{ gap: 6, alignItems: 'center' }} role="group" aria-label={`Symbols for ${team.name}`}>
+        <span className="small" style={{ fontWeight: 600, minWidth: 60 }}>Symbol</span>
         {TEAM_SYMBOLS.map((sym) => {
           const used = taken.includes(sym);
-          return <button key={sym} type="button" aria-pressed={team.symbol === sym} title={used ? 'Another team has this one' : undefined} onClick={() => { pick(sym); setOpen(false); }}
-            style={{ width: 40, height: 40, fontSize: 22, padding: 0, borderRadius: 10, border: team.symbol === sym ? '2px solid var(--green)' : '1px solid var(--border)', background: team.symbol === sym ? 'var(--tint)' : '#fff', opacity: used ? 0.35 : 1 }}>{sym}</button>;
+          return <button key={sym} type="button" aria-pressed={team.symbol === sym} title={used ? 'Another team has this one' : undefined} onClick={() => pick(sym)}
+            style={{ width: 38, height: 38, fontSize: 21, padding: 0, borderRadius: 10, border: team.symbol === sym ? '2px solid var(--green)' : '1px solid var(--border)', background: team.symbol === sym ? 'var(--tint)' : '#fff', opacity: used ? 0.35 : 1 }}>{sym}</button>;
         })}
-        <input className="fld sm" style={{ width: 120 }} aria-label="Or type an emoji" placeholder="or type one" maxLength={8} onKeyDown={(e) => { if (e.key === 'Enter' && e.currentTarget.value.trim()) { pick(e.currentTarget.value.trim()); setOpen(false); } }} />
-        {team.symbol && <button type="button" className="mini" onClick={() => { pick(undefined); setOpen(false); }}>No symbol</button>}
-      </div>}
+        <input className="fld sm" style={{ width: 120 }} aria-label="Or type an emoji" placeholder="or type one" maxLength={8} onKeyDown={(e) => { if (e.key === 'Enter' && e.currentTarget.value.trim()) { pick(e.currentTarget.value.trim()); e.currentTarget.value = ''; } }} />
+        {team.symbol && <button type="button" className="mini" onClick={() => pick(undefined)}>No symbol</button>}
+      </div>
+      <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+        <span className="small" style={{ fontWeight: 600, minWidth: 60 }}>Logo</span>
+        {team.logo
+          ? <><TeamBadge mark={{ logo: team.logo }} size={44} /><button type="button" className="mini" onClick={() => change((s) => { delete s.logo; })}>Remove logo</button></>
+          : <><LogoUpload onPicked={(url) => change((s) => { s.logo = url; })} /><span className="small muted">Optional: a square picture works best.</span></>}
+      </div>
     </div>
   );
 }
@@ -185,7 +184,7 @@ function LogoUpload({ onPicked }: { onPicked: (url: string) => void }) {
       setErr('');
       try { onPicked(await storePicture(f, 600)); } catch (x) { setErr(x instanceof Error ? x.message : 'Couldn’t add that picture.'); } finally { setBusy(false); e.target.value = ''; }
     }} />
-    <button type="button" className="mini" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : '+ Logo'}</button>
+    <button type="button" className="mini" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : 'Upload a logo'}</button>
     {err && <span className="small err" role="alert">{err}</span>}
   </>;
 }
@@ -214,7 +213,7 @@ function ClueSetsSection() {
     });
   };
   const remove = (team: ClueSet) => {
-    if (!confirm(`Remove ${team.name}? Its own clues, answers and pictures go too. Live teams playing it go back to the defaults when you next publish. Its join codes stay, under Other join codes, so printed cards still work.`)) return;
+    if (!confirm(`Remove ${team.name}? Its own clues, answers and pictures go too. Live teams playing it go back to the defaults when you next publish. Its join codes stay (they play the default clues), so printed cards still work.`)) return;
     set((h) => {
       h.clueSets = h.clueSets?.filter((x) => x.id !== team.id);
       h.joinCodes?.forEach((c) => { if (c.clueSetId === team.id) delete c.clueSetId; });
@@ -222,6 +221,31 @@ function ClueSetsSection() {
       h.printables?.forEach((p) => { if (p.teamPack === team.id) p.teamPack = ''; });
     });
   };
+  const [lookOpen, setLookOpen] = useState('');
+  // A team's join cards carry its name: "Red" and "Red 2" follow a rename, and a code nobody
+  // can have printed yet (not published) gets the new name's letters too.
+  const rename = (team: ClueSet, name: string) => set((h) => {
+    const s = h.clueSets?.find((x) => x.id === team.id);
+    if (!s) return;
+    const published = new Set((db.versions.at(-1)?.hunt.joinCodes ?? []).map((c) => E.normalizeCode(c.code)));
+    h.joinCodes?.forEach((c) => {
+      if (c.clueSetId !== team.id) return;
+      if (c.label === s.name) c.label = name;
+      else if (s.name && c.label.startsWith(`${s.name} `)) c.label = name + c.label.slice(s.name.length);
+      else return;
+      if (!published.has(E.normalizeCode(c.code)) && /^[A-Z]{4}-/.test(c.code)) c.code = joinCodePrefix(c.label) + c.code.slice(4);
+    });
+    s.name = name;
+  });
+  /** Another table card for this team ("Elves 2"). */
+  const addCode = (team: ClueSet) => set((h) => {
+    h.joinCodes ??= [];
+    if (h.joinCodes.length >= MAX_JOIN_CODES) return;
+    const n = h.joinCodes.filter((c) => c.clueSetId === team.id).length;
+    const label = n ? `${team.name} ${n + 1}` : team.name;
+    h.joinCodes.push({ label, code: newJoinCode(label), clueSetId: team.id });
+    h.features = { ...h.features, teams: true };
+  });
   // Open a checkpoint in the Checkpoints editor on this team's tab.
   const openAt = (teamId: string, stopId: string) => {
     sessionStorage.setItem('cluehunt.build.sel', stopId);
@@ -230,39 +254,46 @@ function ClueSetsSection() {
   return <div style={{ padding: '24px 28px', maxWidth: 1100, margin: '0 auto' }} className="col">
     <h1 className="display">Teams</h1>
     <p className="muted" style={{ lineHeight: 1.5 }}>A team here is a version of the hunt plus the <b>join code</b> on its table card. Red and Blue can have their own clues, answers, jigsaw pictures or photos to find: set them on a checkpoint’s <b>Version</b> tabs; anything left blank uses the default. Guests who scan Red’s card join Red together and play Red’s clues. No players here; they appear in the Games Master on the day.</p>
-    <section className="card r16 col" style={{ padding: '8px 20px', gap: 0 }}>
-      {!sets.length && <span className="small muted" style={{ padding: '10px 0' }}>No teams yet: everyone plays the same clues.</span>}
-      {sets.map((team, n) => {
-        const custom = hunt.stops.map((s, i) => ({ s, i, what: overrideSummary(team.overrides[s.id]) })).filter((x) => x.what);
-        return <div key={team.id} className="row wrap" style={{ gap: 12, padding: '10px 0', alignItems: 'center', borderTop: n ? '1px solid var(--line)' : undefined }}>
-          <input className="fld sm" style={{ flex: '0 1 200px' }} aria-label="Team name" value={team.name} onChange={(e) => set((h) => {
-            const s = h.clueSets?.find((x) => x.id === team.id);
-            if (!s) return;
-            // Its join cards carry its name: "Red" and "Red 2" follow a rename, and a code nobody
-            // can have printed yet (not published) gets the new name's letters too.
-            const published = new Set((db.versions.at(-1)?.hunt.joinCodes ?? []).map((c) => E.normalizeCode(c.code)));
-            h.joinCodes?.forEach((c) => {
-              if (c.clueSetId !== team.id) return;
-              if (c.label === s.name) c.label = e.target.value;
-              else if (s.name && c.label.startsWith(`${s.name} `)) c.label = e.target.value + c.label.slice(s.name.length);
-              else return;
-              if (!published.has(E.normalizeCode(c.code)) && /^[A-Z]{4}-/.test(c.code)) c.code = joinCodePrefix(c.label) + c.code.slice(4);
-            });
-            s.name = e.target.value;
-          })} />
-          <span className="small muted" style={{ flex: '1 1 260px' }}>{custom.length ? `Own content at ${custom.length} checkpoint${custom.length === 1 ? '' : 's'}` : 'Plays the defaults so far'}</span>
-          <button className="mini" style={{ color: 'var(--error)' }} onClick={() => remove(team)}>Remove team</button>
-          <TeamLook team={team} taken={sets.filter((x) => x.id !== team.id).map((x) => x.symbol).filter((x): x is string => !!x)} />
-          <TeamCodes team={team} />
-        </div>;
-      })}
-      <div style={{ padding: '10px 0', borderTop: sets.length ? '1px solid var(--line)' : undefined }}>
+    <section className="card flush r16" aria-label="Builder teams">
+      {!sets.length && <span className="small muted" style={{ display: 'block', padding: '16px 16px 4px' }}>No teams yet: everyone plays the same clues.</span>}
+      {sets.length > 0 && <div className="scroll-x">
+        <table>
+          <thead><tr><th style={{ width: 56 }} /><th>Team</th><th>Own content</th><th>Join cards</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
+          <tbody>{sets.map((team) => {
+            const custom = hunt.stops.filter((s) => overrideSummary(team.overrides[s.id])).length;
+            const cards = (hunt.joinCodes ?? []).filter((c) => c.clueSetId === team.id).length;
+            const open = lookOpen === team.id;
+            return <Fragment key={team.id}>
+              <tr>
+                <td>
+                  <button type="button" onClick={() => setLookOpen(open ? '' : team.id)} aria-label={`${team.name}’s symbol and logo: change them`} title="Symbol and logo"
+                    style={{ width: 40, height: 40, borderRadius: 20, border: '1px solid var(--border)', background: '#fff', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                    {team.symbol || team.logo ? <TeamBadge mark={team} size={team.logo ? 36 : 30} /> : <span className="small muted">+</span>}
+                  </button>
+                </td>
+                <td style={{ minWidth: 180 }}><input className="fld sm" aria-label="Team name" value={team.name} onChange={(e) => rename(team, e.target.value)} /></td>
+                <td className="small">{custom ? <a href="#team-grid">{custom} checkpoint{custom === 1 ? '' : 's'}</a> : <span className="muted">Plays the defaults</span>}</td>
+                <td className="small">{cards ? `${cards} card${cards === 1 ? '' : 's'}` : <span style={{ color: 'var(--brass-text)' }}>None: the GM assigns its players</span>}</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  <span className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                    <button className="mini" aria-expanded={open} onClick={() => setLookOpen(open ? '' : team.id)}>{open ? 'Done' : 'Edit look'}</button>
+                    <button className="mini" onClick={() => addCode(team)}>+ Card</button>
+                    <button className="mini" style={{ color: 'var(--error)' }} onClick={() => remove(team)}>Remove</button>
+                  </span>
+                </td>
+              </tr>
+              {open && <tr><td colSpan={5} style={{ background: 'var(--paper)' }}><TeamLook team={team} taken={sets.filter((x) => x.id !== team.id).map((x) => x.symbol).filter((x): x is string => !!x)} /></td></tr>}
+            </Fragment>;
+          })}</tbody>
+        </table>
+      </div>}
+      <div className="row wrap" style={{ gap: 10, padding: '12px 16px 16px', alignItems: 'center' }}>
         <button className="ghost" onClick={add} disabled={sets.length >= MAX_CLUE_SETS}>+ Add team</button>
-        {sets.length >= MAX_CLUE_SETS && <span className="small muted" style={{ marginLeft: 10 }}>Up to {MAX_CLUE_SETS} teams.</span>}
+        <span className="small muted">{sets.length >= MAX_CLUE_SETS ? `Up to ${MAX_CLUE_SETS} teams.` : 'Each new team gets a join card of its own.'}</span>
       </div>
     </section>
-    <OtherCodesCard />
-    {sets.length > 0 && <section className="card flush r16">
+    <JoinCodesTable />
+    {sets.length > 0 && <section className="card flush r16" id="team-grid">
       <div className="col" style={{ padding: '16px 16px 8px', gap: 4 }}>
         <h2 style={{ fontSize: 17 }}>What each team has of its own</h2>
         <span className="small muted">A dash means the team plays the default there. Click a cell to edit that team’s version of the checkpoint.</span>
