@@ -413,7 +413,8 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
   const joinCodes = (Array.isArray(h.joinCodes) ? h.joinCodes : []).map(obj).flatMap((c: Record<string, unknown>) => {
     const code = str(c.code).trim().toUpperCase().slice(0, 40);
     const label = str(c.label).trim().slice(0, 60);
-    return code ? [{ code, label }] : [];
+    const clueSetId = str(c.clueSetId).trim().slice(0, 64);
+    return code ? [{ code, label, ...(clueSetId ? { clueSetId } : {}) }] : [];
   }).slice(0, 60);
 
   const sc = obj(h.scoring);

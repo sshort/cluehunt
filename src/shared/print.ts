@@ -83,7 +83,7 @@ function joinCards(p: PackInput): string {
       <p><b>Scan to join on your phone</b></p>
       <p class="code">${esc(url.replace(/^https?:\/\//, ''))}</p>
       ${p.starterKey ? `<p>Starter key <b class="key">${esc(p.starterKey)}</b></p>` : ''}
-      ${team ? `<p class="team">Team <b>${esc(team.name)}</b> · code <b class="key">${esc(team.code)}</b></p>` : ''}
+      ${team ? `<p class="team">${/^team\b/i.test(team.name.trim()) ? '' : 'Team '}<b>${esc(team.name)}</b> · code <b class="key">${esc(team.code)}</b></p>` : ''}
       <ol class="steps"><li>Scan, or open the link</li><li>Type your name${team ? '' : ' and pick or start a team'}</li><li>Follow the first clue</li></ol>
     </div></div>`;
   };

@@ -183,6 +183,7 @@ export interface ClueSet {
 export interface JoinCode {
   code: string;
   label: string; // printed on the card, and the live team's starting name
+  clueSetId?: string; // its Builder team: whoever joins with it plays that team's clues, no assigning needed
 }
 
 export interface Scoring {
