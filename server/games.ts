@@ -197,6 +197,23 @@ export async function changeSlug(q: Queryable, game: GameRow, slug: string) {
   await q.query('update games set slug = $2 where id = $1', [game.id, slug]);
 }
 
+/** Who can open this game, and their roles: owners first, then by name. */
+export async function listMembers(q: Queryable, game: GameRow) {
+  return (await q.query<{ id: string; email: string; name: string; role: Role }>(
+    `select o.id, o.email, o.name, m.role from game_members m join organisers o on o.id = m.organiser_id
+     where m.game_id = $1 order by case m.role when 'owner' then 0 when 'editor' then 1 when 'gm' then 2 else 3 end, lower(coalesce(nullif(o.name, ''), o.email))`,
+    [game.id],
+  )).rows;
+}
+
+/** Take someone off a game. The last owner stays: a game needs one. */
+export async function removeMember(q: Queryable, game: GameRow, organiserId: string) {
+  const gone = (await q.query('delete from game_members where game_id = $1 and organiser_id = $2 returning role', [game.id, organiserId])).rows.length;
+  if (!gone) throw new ApiError(404, 'They aren’t on this game.');
+  const owners = (await q.query('select 1 from game_members where game_id = $1 and role = $2', [game.id, 'owner'])).rows.length;
+  if (!owners) throw new ApiError(409, 'A game needs at least one owner. Make someone else an owner first.');
+}
+
 export async function setMember(q: Queryable, game: GameRow, email: string, role: Role) {
   const o = (await q.query<{ id: string }>('select id from organisers where lower(email) = lower($1)', [email.trim()])).rows[0];
   if (!o) throw new ApiError(404, 'No organiser with that email. Add their account first.');

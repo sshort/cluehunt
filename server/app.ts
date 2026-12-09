@@ -26,7 +26,9 @@
 //   PUT  /api/organiser/games/:slug/draft {hunt, baseSavedAt?}
 //   POST /api/organiser/games/:slug/publish
 //   PATCH /api/organiser/games/:slug {slug}  change the link (unpublished only)
-//   PUT  /api/organiser/games/:slug/members {email, role}
+//   GET  /api/organiser/games/:slug/members          who can open the game, and their roles
+//   PUT  /api/organiser/games/:slug/members {email, role}   (owners) add someone or change their role
+//   DELETE /api/organiser/games/:slug/members/:organiserId  (owners) take someone off
 //   GET  /api/organiser/games/:slug/sync?after&savedAt&version&stateAt   what changed (device copies)
 //   PUT  /api/organiser/games/:slug/state {setup?,kit?,rehearsal?,removed?,rehearsalNotes?,scheduled?}
 //   PUT  /api/organiser/games/:slug/stops/:stopId/gps {gps}
@@ -439,6 +441,16 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.delete('/organiser/games/:slug', async (c) => {
     const b = (c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json') ? await body(c) : {};
     await db.tx(async (q) => G.deleteGame(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), text(b.confirm, 64)));
+    return c.json({ ok: true });
+  });
+
+  app.get('/organiser/games/:slug/members', async (c) => {
+    const game = await G.gameFor(db, c.req.param('slug'), me(c).id, O.ANY);
+    return c.json({ members: await G.listMembers(db, game), you: me(c).id });
+  });
+
+  app.delete('/organiser/games/:slug/members/:organiserId', async (c) => {
+    await db.tx(async (q) => G.removeMember(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), c.req.param('organiserId')));
     return c.json({ ok: true });
   });
 
