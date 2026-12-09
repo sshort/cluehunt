@@ -33,6 +33,9 @@ describe('printable descriptions and old Christmas copies', () => {
     expect([...new Set(files.map((f) => f.teamPack).filter(Boolean))]).toEqual(['Team A', 'team b']);
     expect([...new Set(files.map((f) => f.spareFor).filter(Boolean))]).toEqual(['Team C', 'Team D']);
     expect(files.filter((f) => !f.teamPack && !f.spareFor)).toHaveLength(3);
+    // A spare file's name drops the team it was made for; a pack's keeps it.
+    expect(files.find((f) => f.path.endsWith('grid-mitten.svg'))?.label).toMatch(/· mitten grid$/);
+    expect(files.find((f) => f.path.endsWith('grid-holly.svg'))?.label).toMatch(/Team A holly grid$/);
   });
 
   it('uses Builder clue set names for custom file packs and preserves explicit shared files', () => {
