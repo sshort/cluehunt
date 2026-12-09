@@ -260,3 +260,6 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; height: auto; min-height: 0; padding: 8px 10px; border: 0; border-radius: 8px; background: none; text-align: left; white-space: normal; font: inherit; color: var(--ink); cursor: pointer; }
 .menu-item:hover:not(:disabled) { background: var(--paper); }
 .menu-item:disabled { opacity: .5; cursor: default; }
+
+/* Builder → Puzzles: the "add a puzzle" choices */
+.puzzle-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }

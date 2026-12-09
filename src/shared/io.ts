@@ -5,7 +5,9 @@
 // file, so it opens on any server). Never live data: no teams, players, events,
 // scheduled announcements, or setup and packing progress, going out or coming in.
 // Imports are checked and filled with defaults so a hand-edited file can't break play.
+import { JIGSAW_LIMITS } from './puzzleJigsaw';
 import { PUZZLE_LIMITS, type MadePuzzle } from './puzzles';
+import { WHEEL_LIMITS } from './puzzleWheel';
 import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
 import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
@@ -449,15 +451,36 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       const setIds = new Set(clueSets.map((s) => s.id));
       const clamp = (v: unknown, lo: number, hi: number, d: number) => Math.round(Math.min(hi, Math.max(lo, num(v, d))));
       const puzzles = h.puzzles.map(obj).flatMap((p: Record<string, unknown>): MadePuzzle[] => {
-        if (p.kind !== 'gridMask') return [];
         const teamAnswers = Object.fromEntries(Object.entries(obj(p.teamAnswers)).filter(([k, v]) => setIds.has(k) && typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).trim().slice(0, 60)]));
-        return [{
-          id: str(p.id).trim().slice(0, 64) || `pz_${Math.random().toString(36).slice(2, 10)}`, kind: 'gridMask',
-          name: str(p.name).trim().slice(0, 60) || 'Letter grid', stopId: ids.has(str(p.stopId)) ? str(p.stopId) : '',
-          rows: clamp(p.rows, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6), cols: clamp(p.cols, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6),
-          sizeMm: clamp(p.sizeMm, PUZZLE_LIMITS.minMm, PUZZLE_LIMITS.maxMm, 100), answer: str(p.answer).trim().slice(0, 60),
+        const base = {
+          id: str(p.id).trim().slice(0, 64) || `pz_${Math.random().toString(36).slice(2, 10)}`,
+          name: str(p.name).trim().slice(0, 60), stopId: ids.has(str(p.stopId)) ? str(p.stopId) : '', answer: str(p.answer).trim().slice(0, 60),
           ...(Object.keys(teamAnswers).length ? { teamAnswers } : {}), seed: str(p.seed).trim().slice(0, 40) || Math.random().toString(36).slice(2, 10),
+        };
+        if (p.kind === 'gridMask') return [{
+          ...base, kind: 'gridMask', name: base.name || 'Letter grid',
+          rows: clamp(p.rows, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6), cols: clamp(p.cols, PUZZLE_LIMITS.minCells, PUZZLE_LIMITS.maxCells, 6),
+          sizeMm: clamp(p.sizeMm, PUZZLE_LIMITS.minMm, PUZZLE_LIMITS.maxMm, 100),
+          ...(p.shareGrids === true ? (() => {
+            const decoys = str(p.decoys).trim().slice(0, 300);
+            const riddles = Object.fromEntries(Object.entries(obj(p.riddles)).filter(([k, v]) => (setIds.has(k) || /^kit-[1-6]$/.test(k) || k === '') && typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).trim().slice(0, 120)]));
+            return { shareGrids: true, ...(p.kits !== undefined ? { kits: clamp(p.kits, 2, 6, 4) } : {}), ...(decoys ? { decoys } : {}), ...(Object.keys(riddles).length ? { riddles } : {}) };
+          })() : {}),
         }];
+        if (p.kind === 'jigsaw') {
+          const picture = cleanPicture(p.picture);
+          return [{
+            ...base, kind: 'jigsaw', name: base.name || 'Jigsaw', ...(picture ? { picture } : {}),
+            rows: clamp(p.rows, JIGSAW_LIMITS.minPieces, JIGSAW_LIMITS.maxPieces, 4), cols: clamp(p.cols, JIGSAW_LIMITS.minPieces, JIGSAW_LIMITS.maxPieces, 5),
+            widthMm: clamp(p.widthMm, JIGSAW_LIMITS.minMm, JIGSAW_LIMITS.maxMm, 160), heightMm: clamp(p.heightMm, JIGSAW_LIMITS.minMm, JIGSAW_LIMITS.maxMm, 120),
+            answerOnPicture: p.answerOnPicture !== false, guideLines: p.guideLines === true,
+          }];
+        }
+        if (p.kind === 'cipherWheel') {
+          const clue = str(p.clue).trim().slice(0, 60);
+          return [{ ...base, kind: 'cipherWheel', name: base.name || 'Cipher wheel', sizeMm: clamp(p.sizeMm, WHEEL_LIMITS.minMm, WHEEL_LIMITS.maxMm, 140), ...(clue ? { clue } : {}) }];
+        }
+        return [];
       }).slice(0, 30);
       return puzzles.length ? { puzzles } : {};
     })() : {}),
