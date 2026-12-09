@@ -333,27 +333,23 @@
           "x": 67.5,
           "y": 7.5
         },
-        "clue": "Follow London Road north out of the village until the road climbs over water: the Basingstoke Canal at Colt Hill. On the bridge, take out your cipher wheel and message card. Set the wheel as the card says and decode where your treasure waits.",
+        "clue": "Follow London Road north out of the village until the road climbs over water: the Basingstoke Canal. On the bridge, open the cipher wheel. Nobody gives you the key: A becomes the first letter of the hill this bridge is named after. Decode the word to learn where your treasure waits.",
         "code": "OD-07",
         "name": "The Canal Cipher",
         "type": "Mini-game",
         "zone": "The Canal",
         "hints": [
-          "London Road leaves the High Street by the war memorial and heads north.",
-          "The card tells you which letter to turn the star to. Then find each coded letter on the inner disc and read the outer letter beside it.",
+          "London Road leaves the High Street by the war memorial and heads north to the canal.",
+          "The bridge is Colt Hill Bridge, so the key is A = C. Turn the wheel until C sits under A, then read each coded letter back.",
           "It’s the name of the pub beside the bridge: one word, two parts."
         ],
         "notes": [
           "GPS is approximate (OpenStreetMap, or the photo’s geotag): walk the route to confirm it.",
-          "Colt Hill Bridge carries London Road over the Basingstoke Canal (OpenStreetMap). The cipher wheel and message cards come from Builder → Puzzles: print and make one per team before the day."
+          "Colt Hill Bridge carries London Road over the Basingstoke Canal (OpenStreetMap).",
+          "The cipher wheel mini-game decodes WATERWITCH with a shift of 2 (A = C, from Colt Hill). The key isn’t shown: players work it out from the bridge’s name."
         ],
-        "answer": {
-          "match": "list",
-          "value": "waterwitch",
-          "prompt": "What does your message card decode to?"
-        },
         "estMin": 8,
-        "findMe": "Nothing hidden: each team carries its cipher wheel and message card from the start (Print → Downloads → this checkpoint).",
+        "findMe": "Nothing to carry: the cipher wheel is a mini-game on the phone, opened from this clue.",
         "hotCold": {
           "enabled": true,
           "radiusM": 30,
@@ -361,7 +357,14 @@
         },
         "location": "Colt Hill Bridge, Basingstoke Canal",
         "backupSpot": "",
-        "instruction": "Decode your message card with the cipher wheel."
+        "challenge": {
+          "kind": "cipher",
+          "title": "The Canal Cipher",
+          "prompt": "Turn the wheel until the key lines up (A becomes the first letter of the hill the bridge is named after), read off each letter, then type the hidden word.",
+          "word": "WATERWITCH",
+          "shift": 2,
+          "showKey": false
+        }
       },
       {
         "id": "od-8",
@@ -403,18 +406,6 @@
     "title": "The Odiham Trail",
     "venue": "Odiham, Hampshire: the Bury, the High Street and the Basingstoke Canal at Colt Hill",
     "couple": "",
-    "puzzles": [
-      {
-        "id": "pz-odiham-wheel",
-        "clue": "Where your treasure waits",
-        "kind": "cipherWheel",
-        "name": "Canal cipher",
-        "seed": "odiham1",
-        "answer": "waterwitch",
-        "sizeMm": 140,
-        "stopId": "od-7"
-      }
-    ],
     "scoring": {
       "solvePts": 50,
       "hintCosts": [
