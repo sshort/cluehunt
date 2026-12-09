@@ -147,7 +147,8 @@
         ],
         "notes": [
           "GPS is approximate (OpenStreetMap, or the photo’s geotag): walk the route to confirm it.",
-          "The Pest House was built in 1622 as a dwelling for the poor and later used as an isolation hospital for plague, smallpox and other infectious diseases (Odiham Parish Council; Visit Hampshire). One of only a few surviving in England."
+          "The Pest House was built in 1622 as a dwelling for the poor and later used as an isolation hospital for plague, smallpox and other infectious diseases (Odiham Parish Council; Visit Hampshire). One of only a few surviving in England.",
+          "Spot photo: “The Pest House, Odiham 02” by Simon Burchell, CC BY-SA 4.0, via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:The_Pest_House,_Odiham_02.jpg (taken 2022)."
         ],
         "answer": {
           "match": "list",
@@ -162,7 +163,8 @@
           "unlockMin": 1
         },
         "location": "In the churchyard, south of the church",
-        "backupSpot": ""
+        "backupSpot": "",
+        "spotPhoto": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/The_Pest_House%2C_Odiham_02.jpg/1280px-The_Pest_House%2C_Odiham_02.jpg"
       },
       {
         "id": "od-4",
@@ -229,7 +231,8 @@
         ],
         "notes": [
           "GPS is approximate (OpenStreetMap, or the photo’s geotag): walk the route to confirm it.",
-          "The Odiham Agricultural Society first met at the George on 16 May 1783; its plan led to the London Veterinary College (1791). Two blue plaques (the hotel and the Veterinary College) were unveiled on 16 June 2012 (Odiham Society). Licence dates to 1540; Grade II* listed. Check both plaques are still up on your recce."
+          "The Odiham Agricultural Society first met at the George on 16 May 1783; its plan led to the London Veterinary College (1791). Two blue plaques (the hotel and the Veterinary College) were unveiled on 16 June 2012 (Odiham Society). Licence dates to 1540; Grade II* listed. Check both plaques are still up on your recce.",
+          "Spot photo: “Odiham - George Hotel - geograph.org.uk - 2998950” by Chris Talbot, CC BY-SA 2.0, via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Odiham_-_George_Hotel_-_geograph.org.uk_-_2998950.jpg (taken 2012)."
         ],
         "answer": {
           "match": "list",
@@ -244,7 +247,8 @@
           "unlockMin": 1
         },
         "location": "High Street",
-        "backupSpot": ""
+        "backupSpot": "",
+        "spotPhoto": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Odiham_-_George_Hotel_-_geograph.org.uk_-_2998950.jpg"
       },
       {
         "id": "od-6",
@@ -349,7 +353,8 @@
         "notes": [
           "GPS is approximate (OpenStreetMap, or the photo’s geotag): walk the route to confirm it.",
           "The Vine Church meets at “The Old School, London Road, RG29 1AJ” (Find a Church). Boys moved here from the Buryfields school at seven (Odiham Society: George Pither recalls schooldays); “the London Road school (now The Vine Church)” (Robert May’s School history).",
-          "Check on your recce that “The Old School” or the church’s sign can be seen from the pavement, and which side of the road it’s on (hint 1 says left, walking north). If the name isn’t shown, ask the church’s name from its board instead (answer: vine)."
+          "Spot photo: “The Vine Church, Odiham - geograph.org.uk - 2155271” by Michael FORD, CC BY-SA 2.0, via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:The_Vine_Church,_Odiham_-_geograph.org.uk_-_2155271.jpg (taken 2010).",
+          "The spot photo (2010) shows “THE OLD SCHOOL” painted on the gable end facing the road. Check it’s still there, and which side of the road the building is on (hint 1 says left, walking north)."
         ],
         "code": "OD-07",
         "answer": {
@@ -361,7 +366,8 @@
           "lat": 51.25572,
           "lng": -0.93479,
           "by": "manual"
-        }
+        },
+        "spotPhoto": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/63/The_Vine_Church%2C_Odiham_-_geograph.org.uk_-_2155271.jpg/1280px-The_Vine_Church%2C_Odiham_-_geograph.org.uk_-_2155271.jpg"
       },
       {
         "id": "od-7",
@@ -387,7 +393,8 @@
         "notes": [
           "GPS is approximate (OpenStreetMap, or the photo’s geotag): walk the route to confirm it.",
           "Colt Hill Bridge carries London Road over the Basingstoke Canal (OpenStreetMap).",
-          "The cipher wheel mini-game decodes WATERWITCH with a shift of 2 (A = C, from Colt Hill). The key isn’t shown: players work it out from the bridge’s name."
+          "The cipher wheel mini-game decodes WATERWITCH with a shift of 2 (A = C, from Colt Hill). The key isn’t shown: players work it out from the bridge’s name.",
+          "Spot photo: “Colt Hill Bridge - geograph.org.uk - 6343943” by Shaun Ferguson, CC BY-SA 2.0, via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:Colt_Hill_Bridge_-_geograph.org.uk_-_6343943.jpg (taken 2019)."
         ],
         "estMin": 8,
         "findMe": "Nothing to carry: the cipher wheel is a mini-game on the phone, opened from this clue.",
@@ -405,7 +412,8 @@
           "word": "WATERWITCH",
           "shift": 2,
           "showKey": false
-        }
+        },
+        "spotPhoto": "https://upload.wikimedia.org/wikipedia/commons/9/92/Colt_Hill_Bridge_-_geograph.org.uk_-_6343943.jpg"
       },
       {
         "id": "od-8",
@@ -431,7 +439,8 @@
         "notes": [
           "GPS is approximate (OpenStreetMap, or the photo’s geotag): walk the route to confirm it. (Food Standards Agency register.)",
           "The Waterwitch is a Chef & Brewer pub at Colt Hill, RG29 1AL (01256 702778); CAMRA lists it closed on Sundays: check hours and book a table. The cryptex code is 1783 (digits from checkpoints 2, 4, 5 and 6).",
-          "The Waterwitch is itself Grade II listed; it was once called the New Inn (Historic England list entry 1272362)."
+          "The Waterwitch is itself Grade II listed; it was once called the New Inn (Historic England list entry 1272362).",
+          "Spot photo: “The Waterwitch - geograph.org.uk - 7464285” by Des Blenkinsopp, CC BY-SA 2.0, via Wikimedia Commons: https://commons.wikimedia.org/wiki/File:The_Waterwitch_-_geograph.org.uk_-_7464285.jpg (taken 2023)."
         ],
         "estMin": 8,
         "findMe": "The cryptex is with the host at a reserved table inside (arrange it with the pub first).",
@@ -442,7 +451,8 @@
         },
         "location": "The Waterwitch, Colt Hill",
         "backupSpot": "",
-        "instruction": "Set the cryptex to your digits, in checkpoint order."
+        "instruction": "Set the cryptex to your digits, in checkpoint order.",
+        "spotPhoto": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/The_Waterwitch_-_geograph.org.uk_-_7464285.jpg/1280px-The_Waterwitch_-_geograph.org.uk_-_7464285.jpg"
       }
     ],
     "title": "The Odiham Trail",
