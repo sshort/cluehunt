@@ -567,6 +567,18 @@ describe('play', () => {
     expect(await send(found('e_pc_dead_spot', now - 2 * H))).toEqual({ stored: 1 });
   });
 
+  it('fetches web pictures only for editors, only public https addresses', async () => {
+    const owner = await login('owner@example.com');
+    const ask = (url: string, cookie?: string) => call('POST', '/organiser/games/sedgeford/web-picture', { cookie, body: { url } });
+    expect((await ask('https://example.com/a.jpg')).status).toBe(401);
+    const gm = await login('gm@example.com');
+    expect((await ask('https://example.com/a.jpg', gm)).status).toBe(403);
+    for (const bad of ['http://example.com/a.jpg', 'file:///etc/passwd', 'https://127.0.0.1/a.jpg', 'https://[::1]/a.jpg', 'https://10.0.0.5/a.jpg', 'https://169.254.169.254/latest', 'https://user:pw@example.com/a.jpg', 'https://example.com:8443/a.jpg', 'https://localhost/a.jpg', 'not a url']) {
+      const r = await ask(bad, owner);
+      expect([r.status, bad]).toEqual([400, bad]);
+    }
+  });
+
   it('stores pictures for editors and serves them to anyone, cached forever', async () => {
     const owner = await login('owner@example.com');
     // A 1×1 PNG.
