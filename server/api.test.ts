@@ -980,7 +980,7 @@ describe('Printed join codes', () => {
   it('makes a live team when the first player joins with a printed code, and again after a new run', async () => {
     const d = sampleHuntDB();
     d.draft.features = { ...d.draft.features, teams: true };
-    d.draft.joinCodes = [{ label: 'Table 1', code: 'TABL-PRINTED12' }];
+    d.draft.joinCodes = [{ label: 'Table 1', code: 'TABL-PRINTED12' }, { label: 'Red', code: 'REDX-PRINTED34', clueSetId: 'red' }];
     d.draft.clueSets = [{ id: 'red', name: 'Red', overrides: {} }];
     d.teams = d.teams.filter((t) => t.session !== 'live');
     d.players = d.players.filter((p) => d.teams.some((t) => t.id === p.teamId));
@@ -1000,6 +1000,11 @@ describe('Printed join codes', () => {
       const bea = await join('Bea');
       expect(bea.json.team.id).toBe(ana.json.team.id);
       expect(await liveTeams()).toMatchObject([{ name: 'Table 1', code: 'TABL-PRINTED12' }]);
+      expect((await liveTeams())[0]).not.toHaveProperty('clueSetId'); // the Games Master assigns it
+      // A code tied to a Builder team: its team plays Red's clues straight away.
+      const red = await call('POST', '/play/printed-code-test/join', { body: { name: 'Rae', mode: 'team', teamCode: 'REDX-PRINTED34', starterKey: d.draft.starterKey } });
+      expect(red.status).toBe(201);
+      expect((await liveTeams()).find((t) => t.code === 'REDX-PRINTED34')).toMatchObject({ name: 'Red', clueSetId: 'red' });
       expect((await call('GET', '/play/printed-code-test', { headers: { authorization: `Bearer ${ana.json.token}` } })).json.hunt.joinCodes).toBeUndefined();
       const runBefore = (await call('GET', '/play/printed-code-test')).json.hunt.liveRun;
       expect(typeof runBefore).toBe('number');

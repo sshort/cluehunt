@@ -8,7 +8,9 @@ export const MIN_JOIN_CODE = 12;
 
 /** A new random join code: up to four letters of the card's name and eight random characters. */
 export function newJoinCode(label: string): string {
-  const prefix = label.replace(/^team\s+/i, '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase().padEnd(4, 'X');
+  // "Team Red" → RED, but "Team 1" → TEAM rather than XXXX.
+  const letters = (t: string) => t.replace(/[^a-z]/gi, '');
+  const prefix = (letters(label.replace(/^team\s+/i, '')) || letters(label) || 'TEAM').slice(0, 4).toUpperCase().padEnd(4, 'X');
   return `${prefix}-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('')}`;
 }
 
@@ -20,7 +22,7 @@ export function printedJoinCode(hunt: Hunt, typed: string): JoinCode | undefined
 
 /** Stand-in teams for printing join cards from the Builder: never stored, never live. */
 export function joinCodeCards(hunt: Hunt): Team[] {
-  return (hunt.joinCodes ?? []).map((c, i): Team => ({ id: `print-${i}`, name: c.label, code: c.code, wave: 1, session: 'live' }));
+  return (hunt.joinCodes ?? []).map((c, i): Team => ({ id: `print-${i}`, name: c.label, code: c.code, wave: 1, session: 'live', ...(c.clueSetId ? { clueSetId: c.clueSetId } : {}) }));
 }
 
 export function clueSetForTeam(hunt: Hunt, team: Team): ClueSet | undefined {
@@ -64,6 +66,7 @@ export function clueSetPublishProblem(hunt: Hunt): string | null {
     if (!c.label.trim()) return `Give join code ${c.code} a name for its card.`;
     if (code.length < MIN_JOIN_CODE) return `${c.label}: its join code needs at least ${MIN_JOIN_CODE} letters or digits.`;
     if (seen.has(code)) return `Join code ${c.code} is used twice.`;
+    if (c.clueSetId && !hunt.clueSets?.some((s) => s.id === c.clueSetId)) return `${c.label}: its Builder team is gone. Pick another for its join code (Print → Team join codes).`;
     seen.add(code);
   }
   const sets = hunt.clueSets ?? [];

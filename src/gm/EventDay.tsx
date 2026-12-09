@@ -38,65 +38,82 @@ export function EventDayPage() {
   const windowOk = !!day.windowStart === !!day.windowEnd;
   const hideDefault = E.hideTopAt({ ...day, hideTopAfter: '' });
 
+  const group = { gap: 8, paddingTop: 18, borderTop: '1px solid var(--line)' } as const;
+  const hint = { marginTop: -2 } as const;
   return (
     <GmPage title="Event day">
-      <div className="col" style={{ maxWidth: 760, margin: '0 auto', gap: 16, padding: '24px 20px' }}>
-        <section className="card r16">
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Event day</h2>
-          <span className="small muted">The day itself, not the hunt design: change any of it here at any time, without publishing. Every blank is fine; it just isn’t shown or used.{!setByGm && ' Until you save, these are the values written in the published hunt.'}</span>
-
-          <div className="row wrap" style={{ gap: 16 }}>
-            <label className="lbl" style={{ flex: '1 1 240px' }}>Hosts
-              <input className="fld sm" value={day.hosts} placeholder="e.g. Sam & Alex" onChange={(e) => set({ hosts: e.target.value })} />
-            </label>
-            <label className="lbl" style={{ flex: '1 1 240px' }}>Date
-              <span className="row" style={{ gap: 6 }}>
-                <input className="fld sm" value={day.date} placeholder="e.g. Sat 19 December" onChange={(e) => set({ date: e.target.value })} />
-                <button type="button" className="mini" onClick={() => set({ date: today() })}>Today</button>
-              </span>
-            </label>
+      <div className="col" style={{ maxWidth: 780, margin: '0 auto', gap: 16, padding: '24px 20px' }}>
+        <section className="card r16 col" style={{ gap: 18, padding: '22px 24px' }}>
+          <div className="col" style={{ gap: 6 }}>
+            <h2 style={{ fontSize: 18, fontWeight: 600 }}>Event day</h2>
+            <span className="small muted" style={{ lineHeight: 1.5 }}>The day itself, not the hunt design: change any of it here at any time, without publishing. Every blank is fine; it just isn’t shown or used.{!setByGm && ' Until you save, these are the values written in the published hunt.'}</span>
           </div>
-          <span className="small muted">Players see hosts · date · venue under the title when they join; they print on join cards and the host script too.</span>
 
-          <div className="row wrap" style={{ gap: 16, alignItems: 'flex-end' }}>
-            <label className="lbl" style={{ flex: '0 1 150px' }}>Hunt window starts
-              <input className="fld sm" type="time" value={day.windowStart} onChange={(e) => set({ windowStart: e.target.value })} />
-            </label>
-            <label className="lbl" style={{ flex: '0 1 150px' }}>Hunt window ends
-              <input className="fld sm" type="time" value={day.windowEnd} onChange={(e) => set({ windowEnd: e.target.value })} />
-            </label>
-            {(day.windowStart || day.windowEnd) && <button type="button" className="mini" onClick={() => set({ windowStart: '', windowEnd: '' })}>No window</button>}
+          <div className="col" style={group}>
+            <h3 style={{ fontSize: 15, fontWeight: 600 }}>Who and when</h3>
+            <div className="row wrap" style={{ gap: '14px 24px' }}>
+              <label className="lbl" style={{ flex: '1 1 260px' }}>Hosts
+                <input className="fld sm" value={day.hosts} placeholder="e.g. Sam & Alex" onChange={(e) => set({ hosts: e.target.value })} />
+              </label>
+              <label className="lbl" style={{ flex: '1 1 260px' }}>Date
+                <span className="row" style={{ gap: 10 }}>
+                  <input className="fld sm" value={day.date} placeholder="e.g. Sat 19 December" onChange={(e) => set({ date: e.target.value })} />
+                  <button type="button" className="ghost" onClick={() => set({ date: today() })}>Today</button>
+                </span>
+              </label>
+            </div>
+            <span className="small muted" style={hint}>Shown as hosts · date · venue under the title when players join, and printed on join cards and the host script.</span>
           </div>
-          {!windowOk && <span className="small err">Set both ends of the window, or neither.</span>}
-          <span className="small muted">Optional: when the hunt runs. Playtest checks the checkpoints fit in it, and it sets when the top three are hidden.</span>
 
-          <label className="lbl">Hunt length
-            <span className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
-              <input className="fld sm" type="number" min={0} max={1440} style={{ width: 110 }} placeholder="No limit" value={day.timeLimitMin || ''} onChange={(e) => set({ timeLimitMin: Math.round(Math.min(Math.max(+e.target.value || 0, 0), 1440)) })} />
-              <span className="small muted">minutes</span>
-              {LENGTHS.map((m) => <button key={m} type="button" className="mini" aria-pressed={day.timeLimitMin === m} onClick={() => set({ timeLimitMin: m })}>{m}</button>)}
+          <div className="col" style={group}>
+            <h3 style={{ fontSize: 15, fontWeight: 600 }}>Hunt window</h3>
+            <div className="row wrap" style={{ gap: '14px 24px', alignItems: 'flex-end' }}>
+              <label className="lbl" style={{ flex: '0 1 180px' }}>Starts
+                <input className="fld sm" type="time" value={day.windowStart} onChange={(e) => set({ windowStart: e.target.value })} />
+              </label>
+              <label className="lbl" style={{ flex: '0 1 180px' }}>Ends
+                <input className="fld sm" type="time" value={day.windowEnd} onChange={(e) => set({ windowEnd: e.target.value })} />
+              </label>
+              {(day.windowStart || day.windowEnd) && <button type="button" className="ghost" onClick={() => set({ windowStart: '', windowEnd: '' })}>No window</button>}
+            </div>
+            {!windowOk && <span className="small err">Set both ends of the window, or neither.</span>}
+            <span className="small muted" style={hint}>Optional: when the hunt runs. Playtest checks the checkpoints fit in it, and it sets when the top three are hidden.</span>
+          </div>
+
+          <div className="col" style={group}>
+            <h3 style={{ fontSize: 15, fontWeight: 600 }}>Hunt length</h3>
+            <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+              <input className="fld sm" type="number" min={0} max={1440} aria-label="Hunt length in minutes" style={{ width: 110 }} placeholder="No limit" value={day.timeLimitMin || ''} onChange={(e) => set({ timeLimitMin: Math.round(Math.min(Math.max(+e.target.value || 0, 0), 1440)) })} />
+              <span className="small muted" style={{ marginRight: 8 }}>minutes</span>
+              {LENGTHS.map((m) => <button key={m} type="button" className="mini" style={{ minWidth: 48 }} aria-pressed={day.timeLimitMin === m} onClick={() => set({ timeLimitMin: m })}>{m}</button>)}
               <button type="button" className="mini" aria-pressed={!day.timeLimitMin} onClick={() => set({ timeLimitMin: 0 })}>No limit</button>
+            </div>
+            <span className="small muted" style={hint}>Counts from each wave’s start. Phones warn at 15 and 5 minutes left and say when time’s up. With no limit you can still send the warnings from the Console.</span>
+          </div>
+
+          <div className="col" style={group}>
+            <h3 style={{ fontSize: 15, fontWeight: 600 }}>Hide the top three</h3>
+            <div className="row wrap" style={{ gap: '14px 24px', alignItems: 'flex-end' }}>
+              <label className="lbl" style={{ flex: '0 1 180px' }}>From
+                <input className="fld sm" type="time" value={day.hideTopAfter} onChange={(e) => set({ hideTopAfter: e.target.value })} />
+              </label>
+              {day.hideTopAfter && <button type="button" className="ghost" onClick={() => set({ hideTopAfter: '' })}>Use the default</button>}
+            </div>
+            <span className="small muted" style={hint}>
+              {day.hideTopAfter
+                ? `The leaderboard hides the top three from ${day.hideTopAfter} until you press Reveal results.`
+                : hideDefault
+                  ? `Default: ${E.HIDE_BEFORE_END_MIN} minutes before the window ends (${hideDefault}), until you press Reveal results.`
+                  : 'Default: never hidden. Set a window, or a time here, to keep the winners secret until the toast.'}
             </span>
-          </label>
-          <span className="small muted">Counts from each wave’s start. Phones warn at 15 and 5 minutes left and say when time’s up. With no limit you can still send the warnings from the Console.</span>
+          </div>
 
-          <label className="lbl" style={{ maxWidth: 220 }}>Hide the top three from
-            <input className="fld sm" type="time" value={day.hideTopAfter} onChange={(e) => set({ hideTopAfter: e.target.value })} />
-          </label>
-          <span className="small muted">
-            {day.hideTopAfter
-              ? <>The leaderboard hides the top three from {day.hideTopAfter} until you press Reveal results. <button type="button" className="mini" onClick={() => set({ hideTopAfter: '' })}>Use the default</button></>
-              : hideDefault
-                ? `Default: ${E.HIDE_BEFORE_END_MIN} minutes before the window ends (${hideDefault}), until you press Reveal results.`
-                : 'Default: never hidden. Set a window, or a time here, to keep the winners secret until the toast.'}
-          </span>
-
-          <div className="row wrap" style={{ gap: 10, alignItems: 'center', borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+          <div className="row wrap" style={{ gap: 12, alignItems: 'center', paddingTop: 18, borderTop: '1px solid var(--line)' }}>
             <button className="primary-sm" disabled={!dirty || !windowOk} onClick={save}>Save</button>
             {dirty && <button className="ghost" onClick={() => { setDay(saved); setNote(''); }}>Undo changes</button>}
             {dirty ? <span className="small" style={{ color: 'var(--brass-text)' }}>Not saved yet</span> : note && <span className="small ok" role="status">{note}</span>}
+            <span className="small muted" style={{ marginLeft: 'auto' }}>Kept when you start a new run.</span>
           </div>
-          <span className="small muted">Kept when you start a new run.</span>
         </section>
       </div>
     </GmPage>

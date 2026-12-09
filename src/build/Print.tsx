@@ -56,7 +56,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const key = live ? doorKey(effectiveHunt(live)) : draftKey;
   const keyMismatch = !!live && source === 'draft' && draftKey !== key;
   // The Builder prints its printed join codes; the Games Master prints its live teams' codes.
-  const teams = source === 'live' ? (chosenSet ? db.teams.filter((team) => team.clueSetId === chosenSet.id) : db.teams) : joinCodeCards(baseHunt);
+  const teams = source === 'live' ? (chosenSet ? db.teams.filter((team) => team.clueSetId === chosenSet.id) : db.teams) : joinCodeCards(baseHunt).filter((t) => !chosenSet || t.clueSetId === chosenSet.id);
   const setup = source === 'live' ? db.setup : plannedSetup(db.setup);
   const kit = source === 'live' ? db.kit : plannedKit(db.kit);
   const day = E.eventDay(liveHunt(db), db.events);
@@ -111,7 +111,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
               <option value="">Default clues and answers</option>
               {baseHunt.clueSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-            <span className="small muted">{source === 'live' ? 'Pick a Builder team to print its clue and answer cards, with join cards for the live teams playing it.' : 'Pick a Builder team to print its clue and answer cards. Join cards print the team join codes.'}</span>
+            <span className="small muted">{source === 'live' ? 'Pick a Builder team to print its clue and answer cards, with join cards for the live teams playing it.' : 'Pick a Builder team to print its clue and answer cards, with join cards for its team join codes.'}</span>
           </section>}
           <section className="card col" style={{ gap: 8 }} aria-label="Sheets">
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>Sheets</h2>
