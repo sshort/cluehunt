@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { seedHunt } from '../../test/fixtures/sedgeford';
 import { clueSetPublishProblem } from './clueSets';
 import { parseHuntFile } from './io';
-import { gridLayout, maskSvg, puzzleFiles, puzzleVariants, syncPuzzleAnswers, type GridMaskPuzzle } from './puzzles';
+import { gridKits, maskReads, maskSvg, puzzleFiles, puzzleProblem, puzzleVariants, syncPuzzleAnswers, type GridMaskPuzzle } from './puzzles';
+import { jigsawCuts, jigsawCutSvg, jigsawPrintSvg, type JigsawPuzzle } from './puzzleJigsaw';
+import { wheelDecode, wheelLayout, type CipherWheelPuzzle } from './puzzleWheel';
+import { sealHunt } from './seal';
 import type { Hunt } from './types';
 
 const hunt = (): Hunt => {
@@ -18,15 +21,15 @@ describe('Letter grid and mask puzzles', () => {
     const p = h.puzzles![0] as GridMaskPuzzle;
     const vs = puzzleVariants(p, h);
     expect(vs.map((v) => [v.name, v.answer])).toEqual([['Elves', 'TINSEL'], ['Reindeers', 'SLEIGH']]);
-    for (const v of vs) {
-      const { letters, windows } = gridLayout(p, v);
-      expect(windows.map(([r, c]) => letters[r][c]).join('')).toBe(v.answer);
-      expect(windows).toEqual([...windows].sort((a, b) => a[0] * 10 + a[1] - (b[0] * 10 + b[1])));
-      expect((maskSvg(p, v).match(/<rect[^>]+stroke="#e00000"/g) ?? []).length).toBe(v.answer.length + 1); // windows + outline
+    const kits = gridKits(p, vs);
+    for (const kit of kits) {
+      expect(maskReads(kit, kit)).toBe(kit.v.answer);
+      expect(kit.windows).toEqual([...kit.windows].sort((a, b) => a[0] * 10 + a[1] - (b[0] * 10 + b[1])));
+      expect((maskSvg(p, kit).match(/<rect[^>]+stroke="#e00000"/g) ?? []).length).toBe(kit.v.answer.length + 1); // windows + outline
     }
     // Same seed, same layout; teams differ.
-    expect(gridLayout(p, vs[0])).toEqual(gridLayout(p, vs[0]));
-    expect(gridLayout(p, vs[0]).windows).not.toEqual(gridLayout(p, { ...vs[0], key: 'other' }).windows);
+    expect(gridKits(p, vs)).toEqual(kits);
+    expect(kits[0].windows).not.toEqual(kits[1].windows);
   });
   it('adds a default variant when a table plays the default clues, and packs files by team', () => {
     const h = hunt();
@@ -54,5 +57,54 @@ describe('Letter grid and mask puzzles', () => {
     expect(clueSetPublishProblem(h)).toMatch(/bigger grid/);
     const parsed = parseHuntFile(JSON.stringify({ hunt: { ...hunt(), puzzles: [{ ...hunt().puzzles![0], rows: 99, teamAnswers: { deer: 'sleigh', ghost: 'x' } }, { kind: 'nope' }] } }), seedHunt());
     expect(parsed.ok && parsed.hunt.puzzles).toEqual([{ ...hunt().puzzles![0], rows: 12, teamAnswers: { deer: 'sleigh' } }]);
+  });
+  it('shared grids: every mask reads its answer on its own grid and a decoy word on the others (the Carol Code)', () => {
+    const h = seedHunt();
+    const p: GridMaskPuzzle = { id: 'pz', kind: 'gridMask', name: 'Carol Code', stopId: h.stops[0].id, rows: 4, cols: 4, sizeMm: 100, answer: 'star', seed: 's1', shareGrids: true, decoys: 'bell, noel, snow' };
+    h.puzzles = [p];
+    const vs = puzzleVariants(p, h);
+    expect(vs.map((v) => v.name)).toEqual(['Kit A', 'Kit B', 'Kit C', 'Kit D']);
+    const kits = gridKits(p, vs);
+    const cells = kits.flatMap((k) => k.windows.map(([r, c]) => r * 4 + c));
+    expect(new Set(cells).size).toBe(16); // disjoint windows, every square used
+    for (const mask of kits) {
+      const reads = kits.map((g) => maskReads(mask, g));
+      expect(reads[kits.indexOf(mask)]).toBe('STAR');
+      expect([...reads].sort()).toEqual(['BELL', 'NOEL', 'SNOW', 'STAR']);
+    }
+    expect(puzzleProblem(p, h)).toBeNull();
+    expect(puzzleProblem({ ...p, kits: 6 }, h)).toMatch(/24 squares/);
+    const files = puzzleFiles(h);
+    expect(files.filter((f) => /grid/.test(f.fileName!))).toHaveLength(4);
+    expect(files.filter((f) => /card/.test(f.fileName!))).toHaveLength(4);
+  });
+  it('jigsaw: pieces differ per team, the answer is printed across the picture, and it needs a picture', () => {
+    const h = hunt();
+    const j: JigsawPuzzle = { id: 'j', kind: 'jigsaw', name: 'Reindeer jigsaw', stopId: h.stops[2].id, rows: 3, cols: 4, widthMm: 160, heightMm: 120, answer: 'antler', answerOnPicture: true, guideLines: false, seed: 'q' };
+    h.puzzles = [j];
+    expect(puzzleProblem(j, h)).toMatch(/picture/);
+    j.picture = 'data:image/png;base64,AAAA';
+    expect(puzzleProblem(j, h)).toBeNull();
+    const [a, b] = puzzleVariants(j, h);
+    expect(jigsawCuts(j, a)).toHaveLength(2 + 3); // inner row and column lines
+    expect(jigsawCuts(j, a)).not.toEqual(jigsawCuts(j, b));
+    expect(jigsawPrintSvg(j, a)).toContain('>ANTLER<');
+    expect(jigsawCutSvg(j, a)).toContain('width="160mm"');
+    expect(puzzleFiles(h).map((f) => f.teamPack)).toEqual(['Elves', 'Elves', 'Reindeers', 'Reindeers']);
+  });
+  it('cipher wheel: each team’s card decodes to its answer with its own wheel, and not with another’s', () => {
+    const h = hunt();
+    const w: CipherWheelPuzzle = { id: 'w', kind: 'cipherWheel', name: 'Wheel', stopId: h.stops[2].id, sizeMm: 140, answer: 'mistletoe', teamAnswers: { deer: 'sleigh' }, seed: 'z' };
+    h.puzzles = [w];
+    const [elves, deer] = puzzleVariants(w, h).map((v) => ({ v, l: wheelLayout(w, v) }));
+    expect(wheelDecode(elves.l, elves.l.code)).toBe('MISTLETOE');
+    expect(wheelDecode(deer.l, deer.l.code)).toBe('SLEIGH');
+    expect(wheelDecode(deer.l, elves.l.code)).not.toBe('MISTLETOE');
+    expect([...elves.l.inner].sort().join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+    expect(puzzleProblem({ ...w, answer: 'abcdefghijklmnopqrstuvwxyz' }, h)).toMatch(/too long/);
+    expect(puzzleFiles(h)).toHaveLength(5); // wheel + card per team, one shared cut file
+  });
+  it('keeps puzzles, answers and all, off players’ phones', () => {
+    expect(sealHunt(syncPuzzleAnswers(hunt()), 'salt', '').puzzles).toBeUndefined();
   });
 });

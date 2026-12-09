@@ -15,6 +15,7 @@ import { JoinCardsSummary } from './JoinCodes';
 import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
 import { liveHunt, useDB, useOpenGame } from '../shared/store';
 import { PrintableDownloads } from './PrintableDownloads';
+import { usePictureData } from './Puzzles';
 
 const PACKS: { kind: PackKind; label: string; who: string }[] = [
   { kind: 'player', label: 'Player pack', who: 'For players: no answers' },
@@ -46,7 +47,8 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const baseHunt = source === 'draft' ? db.draft : liveHunt(db);
   const chosenSet = baseHunt.clueSets?.find((s) => s.id === clueSetId);
   const hunt = effectiveHunt(chosenSet ? huntForClueSet(baseHunt, { id: '', name: '', code: '', wave: 1, session: 'live', clueSetId: chosenSet.id }) : baseHunt);
-  const printables = [...printablesForHunt(baseHunt), ...puzzleFiles(baseHunt)];
+  const puzzlePictures = usePictureData((baseHunt.puzzles ?? []).map((p) => (p.kind === 'jigsaw' ? p.picture : undefined)));
+  const printables = [...printablesForHunt(baseHunt), ...puzzleFiles(baseHunt, puzzlePictures)];
   const view = printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
