@@ -61,11 +61,19 @@ export function printablesForHunt(hunt: Hunt): PrintableFile[] {
     const oldGroup = known ? file.group?.replace(/^Stop ([57]) · /, 'Checkpoint $1 · ') || known.group : file.group;
     const group = checkpoint ? `Checkpoint ${checkpointIndex + 1} · ${checkpoint.name}` : oldGroup;
     const rawPack = file.teamPack === undefined ? known?.teamPack : file.teamPack;
+    // With Builder teams, a pack is one of them (by id, or by name for the bundled "Team A"…); a file
+    // tagged for any other team is spare, not a pack for a team that isn't there. With none, the
+    // tags are the hunt's own kit sets (the Christmas game's four tables).
+    const sets = hunt.clueSets ?? [];
+    const team = rawPack ? sets.find((s) => s.id === rawPack) ?? sets.find((s) => s.name.trim().toLowerCase() === rawPack.trim().toLowerCase()) : undefined;
+    const packName = !rawPack ? undefined : team ? team.name : sets.length ? undefined : rawPack;
+    const spare = rawPack && !packName ? rawPack : undefined;
     return { ...file,
       label,
       ...(file.description ? {} : known?.description ? { description: known.description } : {}),
       ...(group ? { group } : {}),
-      ...(rawPack ? { teamPack: hunt.clueSets?.find((s) => s.id === rawPack)?.name || rawPack } : { teamPack: undefined }),
+      teamPack: packName,
+      ...(spare ? { spareFor: spare } : {}),
       ...(checkpointId ? { checkpointId } : {}),
     };
   });

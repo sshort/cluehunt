@@ -26,6 +26,15 @@ describe('printable descriptions and old Christmas copies', () => {
     }
   });
 
+  it('with Builder teams, bundled files for teams the hunt doesn’t have are spare, not packs', () => {
+    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    hunt.clueSets = [{ id: 'a', name: 'Team A', overrides: {} }, { id: 'b', name: 'team b', overrides: {} }];
+    const files = printablesForHunt(hunt);
+    expect([...new Set(files.map((f) => f.teamPack).filter(Boolean))]).toEqual(['Team A', 'team b']);
+    expect([...new Set(files.map((f) => f.spareFor).filter(Boolean))]).toEqual(['Team C', 'Team D']);
+    expect(files.filter((f) => !f.teamPack && !f.spareFor)).toHaveLength(3);
+  });
+
   it('uses Builder clue set names for custom file packs and preserves explicit shared files', () => {
     const hunt = blankHunt('Example');
     hunt.clueSets = [{ id: 'holly', name: 'Holly team', overrides: {} }];
