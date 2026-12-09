@@ -443,4 +443,10 @@ export interface DB {
   kit: KitItem[];
   rehearsal: RehearsalCheck[];
   rehearsalNotes: string[];
+  /**
+   * A server game: what this copy holds from the server (events up to `cursor`, the draft saved at
+   * `savedAt`, setup lists as of `stateAt`, live resets up to `liveEpoch`). Kept in the copy itself, so
+   * a tab never asks for less than it lacks, even when another tab fetched it and couldn't save it.
+   */
+  sync?: { cursor: number; savedAt: string; stateAt: string; liveEpoch: number };
 }

@@ -760,6 +760,7 @@ export async function reloadFromServer(): Promise<string | null> {
   applyingRemote = true;
   try {
     update((d) => {
+      delete d.sync;
       d.teams = [];
       d.players = [];
       d.events = [];
@@ -1757,6 +1758,10 @@ async function sendCloud(id: string, slug: string) {
       const st = cloudState(id);
       // Changed again while saving: keep it pending.
       saveCloud(id, { ...st, savedAt: r.savedAt, pending: { ...st.pending, draft: db.draft !== hunt, gps: [] } });
+      if (db.sync && id === tab.openId) {
+        applyingRemote = true;
+        try { update((d) => { if (d.sync) d.sync.savedAt = r.savedAt; }); } finally { applyingRemote = false; }
+      }
     } catch (err) {
       if (err instanceof ApiFailure && err.status === 409) saveCloud(id, { ...cloudState(id), conflict: true });
       else if (refused(err)) {
@@ -1816,9 +1821,26 @@ async function sendCloud(id: string, slug: string) {
   if (failures.length) throw new Error(`The hunt server refused: ${failures.join('; ')}`);
 }
 
-async function pullCloud(id: string, slug: string) {
+/**
+ * What the open copy holds from the server: its own markers (older copies: the device's shared record),
+ * and the newest version it actually has. The shared record alone isn't enough: another tab may have
+ * fetched a publish or events it then couldn't save (storage full), and this copy would never ask again.
+ */
+function copyHas(id: string) {
   const st = cloudState(id);
-  const r = await fullSync(slug, { after: st.cursor, version: st.version, savedAt: st.savedAt, stateAt: st.stateAt });
+  const own = id === tab.openId ? db.sync : undefined;
+  return {
+    cursor: own?.cursor ?? st.cursor,
+    savedAt: own?.savedAt ?? st.savedAt,
+    stateAt: own?.stateAt ?? st.stateAt,
+    liveEpoch: own?.liveEpoch ?? st.liveEpoch ?? 0,
+    version: id === tab.openId ? (db.versions.at(-1)?.version ?? 0) : st.version,
+  };
+}
+
+async function pullCloud(id: string, slug: string) {
+  const has = copyHas(id);
+  const r = await fullSync(slug, { after: has.cursor, version: has.version, savedAt: has.savedAt, stateAt: has.stateAt });
   if (id !== tab.openId) {
     // Not open in this tab: just remember its role (the copy refreshes when it's opened).
     return;
@@ -1827,7 +1849,9 @@ async function pullCloud(id: string, slug: string) {
   const p = now.pending;
   const next: CloudState = { ...now, cursor: r.cursor, liveEpoch: r.liveEpoch ?? 0 };
   // The owner cleared the live session (on any device): this copy's live events go too.
-  const liveReset = (r.liveEpoch ?? 0) !== (now.liveEpoch ?? 0);
+  const liveReset = (r.liveEpoch ?? 0) !== has.liveEpoch;
+  let copySavedAt = has.savedAt;
+  let copyStateAt = has.stateAt;
   let droppedLive = new Set<string>();
   applyingRemote = true;
   try {
@@ -1836,6 +1860,7 @@ async function pullCloud(id: string, slug: string) {
         d.draft = r.draft;
         d.draftSavedAt = Date.parse(r.savedAt) || Date.now();
         next.savedAt = r.savedAt;
+        copySavedAt = r.savedAt;
       } else if (r.draft && p.draft && r.savedAt !== now.savedAt) {
         next.conflict = true;
       }
@@ -1853,6 +1878,7 @@ async function pullCloud(id: string, slug: string) {
         if (!p.rehearsalNotes) d.rehearsalNotes = r.state.rehearsalNotes;
         if (!p.scheduled) d.scheduled = r.state.scheduled;
         next.stateAt = r.stateAt;
+        copyStateAt = r.stateAt;
       }
       const pendingTeams = new Set(p.teams ?? []);
       d.teams = [...r.teams.filter((t) => !pendingTeams.has(t.id)), ...d.teams.filter((t) => pendingTeams.has(t.id))];
@@ -1866,6 +1892,7 @@ async function pullCloud(id: string, slug: string) {
       if (liveReset) droppedLive = new Set(d.events.filter((e) => e.session === 'live' && !fresh.some((f) => f.id === e.id)).map((e) => e.id));
       d.events = [...kept, ...fresh];
       if (fresh.length) d.events.sort((a, b) => a.t - b.t);
+      d.sync = { cursor: r.cursor, savedAt: copySavedAt, stateAt: copyStateAt, liveEpoch: r.liveEpoch ?? 0 };
     });
   } finally {
     applyingRemote = false;
