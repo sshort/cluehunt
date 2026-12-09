@@ -187,6 +187,17 @@ export const api = {
     return res.text();
   },
   uploadMedia: (slug: string, type: string, data: string) => call<{ url: string; size: number }>('POST', `${org(slug)}/media`, { type, data }, undefined, 60_000),
+  /** A web picture fetched by the server (for sites that don't let the browser read it). */
+  webPicture: async (slug: string, url: string): Promise<Blob> => {
+    let res: Response;
+    try {
+      res = await fetch(`/api${org(slug)}/web-picture`, { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) });
+    } catch {
+      throw new ApiFailure(0, 'No connection to the hunt server.');
+    }
+    if (!res.ok) throw new ApiFailure(res.status, ((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Couldn’t fetch that picture.');
+    return res.blob();
+  },
   publish: (slug: string) => call<{ version: number; publishedAt: string }>('POST', `${org(slug)}/publish`, {}),
   putState: (slug: string, patch: StatePatch) => call<{ stateAt: string; before: string }>('PUT', `${org(slug)}/state`, patch, undefined, 30_000),
   setStopGps: (slug: string, stopId: string, gps: StopGps | null) => call<{ savedAt: string; before: string }>('PUT', `${org(slug)}/stops/${s(stopId)}/gps`, { gps }),

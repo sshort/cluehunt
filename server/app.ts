@@ -42,6 +42,7 @@
 //   POST /api/organiser/games/:slug/copy-as-demo {slug}  owner: copy it, progress and all, as a demo game
 //   GET  /api/organiser/games/:slug/stream  server-sent events: `change` when the game changes (then sync)
 //   POST /api/organiser/import {slug, game}   move a device's game to the server
+import { fetchWebPicture, WebPictureError } from './webPicture';
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { randomBytes } from 'node:crypto';
@@ -429,6 +430,20 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const b = await body(c);
     const out = await db.tx(async (q) => G.saveMedia(q, await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT), me(c).id, b.type, b.data));
     return c.json(out, 201);
+  });
+
+  // A web picture the Builder can't read itself (its site sends no CORS header): fetched here, sent
+  // back as the picture, for the Builder to shrink and store as one of this game's pictures.
+  app.post('/organiser/games/:slug/web-picture', async (c) => {
+    const b = await body(c);
+    await db.tx(async (q) => G.gameFor(q, c.req.param('slug'), me(c).id, EDIT));
+    try {
+      const pic = await fetchWebPicture(text(b.url, 2000));
+      return new Response(new Uint8Array(pic.bytes), { headers: { 'content-type': pic.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+    } catch (err) {
+      if (err instanceof WebPictureError) throw new G.ApiError(400, err.message);
+      throw err;
+    }
   });
 
   app.patch('/organiser/games/:slug', async (c) => {

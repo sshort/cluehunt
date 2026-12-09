@@ -66,6 +66,9 @@ working order.
   and Publish show only for owners and editors.
 - [x] Picture upload for the site plan and jigsaw pictures (Phase 3): shrunk on the device,
   stored in Postgres (`media`), served immutable from `/api/media/:id`, precached by phones.
+  `POST /api/organiser/games/:slug/web-picture {url}` (editors) fetches a web picture the Builder can't
+  read itself (no CORS header) for it to store as media: https only, every resolved address public
+  (checked at connect time, on each redirect), at most 4 redirects, 15 MB, 15 s, JPEG/PNG/WebP/GIF only.
 - [ ] Print studio (Phase 8).
 
 **Venue as data** (from `cluehunt_todo.txt`: the code mustn't know about any venue)

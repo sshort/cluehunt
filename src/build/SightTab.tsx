@@ -9,8 +9,34 @@ import { plannedGps } from '../shared/engine';
 import { storePicture } from '../shared/pictures';
 import { encodeEmbedding, ghostOutline, SIGHT_DEFAULTS, SIGHT_FP } from '../shared/sight';
 import { referenceViews } from '../components/sightViews';
-import { getDB, saveDraft } from '../shared/store';
+import { api } from '../shared/api';
+import { getDB, openGame, saveDraft } from '../shared/store';
 import type { Hunt, SightRef, SightStop, Stop } from '../shared/types';
+
+/**
+ * A reference photo, ready to fingerprint. A web picture whose site doesn't let the browser read it
+ * (no CORS header) is fetched by the hunt server and stored as one of the game's own pictures, so
+ * `photo` comes back as the address to keep.
+ */
+async function readablePhoto(photo: string): Promise<{ img: HTMLImageElement; photo: string }> {
+  try {
+    return { img: await loadImage(photo), photo };
+  } catch {
+    // fall through: say why, or fetch it another way
+  }
+  if (photo.startsWith('/api/media/')) throw new Error('This photo isn’t on the hunt server (it may have come from a hunt file made on another server). Remove the view and add the photo again.');
+  if (!/^https?:\/\//.test(photo)) throw new Error('Couldn’t load that picture.');
+  const meta = openGame();
+  if (!meta.cloud) throw new Error('That picture’s site doesn’t let the Builder read it. Save the picture and upload it instead.');
+  let blob: Blob;
+  try {
+    blob = await api.webPicture(meta.slug, photo);
+  } catch (e) {
+    throw new Error(`Couldn’t fetch the picture from its site: ${e instanceof Error ? e.message : 'unknown error'} Save it and upload it instead.`);
+  }
+  const stored = await storePicture(blob, 1280);
+  return { img: await loadImage(stored), photo: stored };
+}
 
 /** A reference photo's fingerprints: the photo as it is, then its other views. */
 async function fingerprint(img: HTMLImageElement): Promise<Pick<SightRef, 'emb' | 'zoom' | 'fp'>> {
@@ -56,14 +82,14 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
   const addFrom = async (photoUrl: string) => {
     setBusy('Recognising the picture… (the first time loads about 8 MB)');
     try {
-      const img = await loadImage(photoUrl);
+      const { img, photo } = await readablePhoto(photoUrl);
       const fp = await fingerprint(img);
       const d = getDB().draft;
       const first = !(teamId ? d.clueSets?.find((x) => x.id === teamId)?.overrides[stop.id] : d.stops.find((x) => x.id === stop.id))?.sight?.ghost;
       const ghost = first ? traceGhost(img) : undefined;
       setSight((s) => {
         if (s.refs.length >= MAX_REFS) return;
-        s.refs.push({ ...fp, photo: photoUrl });
+        s.refs.push({ ...fp, photo });
         if (ghost) s.ghost = ghost;
       });
     } catch (e) {
@@ -93,7 +119,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
     const first = sight.refs[0]?.photo;
     if (!first) return;
     try {
-      const ghost = traceGhost(await loadImage(first));
+      const ghost = traceGhost((await readablePhoto(first)).img);
       setSight((s) => { s.ghost = ghost; });
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Couldn’t trace the outline.');
@@ -105,9 +131,20 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
     setErr('');
     setBusy('Updating the fingerprints… (the first time loads about 8 MB)');
     try {
-      const done = new Map<string, Awaited<ReturnType<typeof fingerprint>>>();
-      for (const r of sight.refs) if (r.photo && r.fp !== SIGHT_FP && !done.has(r.photo)) done.set(r.photo, await fingerprint(await loadImage(r.photo)));
-      setSight((s) => { s.refs = s.refs.map((r) => (r.photo && done.has(r.photo) ? { ...r, ...done.get(r.photo)! } : r)); });
+      // Each view on its own: one photo that can't be read doesn't stop the others.
+      const done = new Map<string, Awaited<ReturnType<typeof fingerprint>> & { photo: string }>();
+      const failed: string[] = [];
+      for (const [i, r] of sight.refs.entries()) {
+        if (!r.photo || r.fp === SIGHT_FP || done.has(r.photo)) continue;
+        try {
+          const { img, photo } = await readablePhoto(r.photo);
+          done.set(r.photo, { ...(await fingerprint(img)), photo });
+        } catch (e) {
+          failed.push(`View ${i + 1}: ${e instanceof Error ? e.message : 'couldn’t load it.'}`);
+        }
+      }
+      if (done.size) setSight((s) => { s.refs = s.refs.map((r) => (r.photo && done.has(r.photo) ? { ...r, ...done.get(r.photo)! } : r)); });
+      if (failed.length) setErr(failed.join(' '));
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Couldn’t update the fingerprints.');
     } finally {
