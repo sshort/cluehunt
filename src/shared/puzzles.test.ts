@@ -5,6 +5,7 @@ import { parseHuntFile } from './io';
 import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, puzzleFiles, puzzleProblem, puzzleVariants, syncPuzzleAnswers, type GridMaskPuzzle } from './puzzles';
 import { jigsawCuts, jigsawCutSvg, jigsawPrintSvg, type JigsawPuzzle } from './puzzleJigsaw';
 import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytalePieces, scytaleRead, type ScytalePuzzle } from './puzzleScytale';
+import { sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
 import { TANGRAM_PIECES, tangramCutSvg, tangramPrintSvg, tangramQr, type TangramPuzzle } from './puzzleTangram';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import { wheelDecode, wheelLayout, type CipherWheelPuzzle } from './puzzleWheel';
@@ -196,5 +197,45 @@ describe('Letter grid and mask puzzles', () => {
     expect(puzzleProblem({ ...p, object: ' ' }, h)).toMatch(/wind it round/);
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, stripMm: 12 }] }), seedHunt());
     expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'scytale', diameterMm: 110, object: 'the bollard', stripMm: 12 });
+  });
+
+  it('sliceform: the torch shadow spells each team’s answer; a strip the wrong way round, or alone, doesn’t', () => {
+    const h = hunt();
+    for (const [widthMm, strips] of [[160, 6], [120, 4], [130, 8]]) {
+      const p: SliceformPuzzle = { id: 'pz4', kind: 'sliceform', name: 'Dome', stopId: h.stops[3].id, widthMm, strips, cardMm: 0.4, answer: 'bury', teamAnswers: { deer: 'odiham'.slice(0, sliceformMaxLetters(widthMm)) }, seed: 's' };
+      h.puzzles = [p];
+      expect(puzzleProblem(p, h)).toBeNull();
+      const g = sliceformGeometry(p);
+      const layouts = puzzleVariants(p, h).map((v) => {
+        const l = sliceformLayout(p, v);
+        expect(sliceformRead(l, sliceformShadow(l), v.answer)).toBe(v.answer);
+        // A torch held roughly right still reads.
+        for (const torch of [{ dx: 25 }, { dz: 25 }, { distance: 750 }, { distance: 1400 }]) expect(sliceformRead(l, sliceformShadow(l, { torch }), v.answer)).toBe(v.answer);
+        // Any one strip the wrong way round spoils it.
+        for (let j = 0; j < strips; j++) expect(sliceformRead(l, sliceformShadow(l, { flipped: [j] }), v.answer)).not.toBe(v.answer);
+        // Alone, a strip doesn't show the word: most of the other dots are holes too.
+        for (let j = 0; j < strips; j++) {
+          let other = 0, open = 0;
+          for (let c = 0; c < l.cols; c++) for (let r = 0; r < 7; r++) if (!l.word[c][r]) { other++; if (l.holes[j][c][r]) open++; }
+          expect(open / other).toBeGreaterThan(0.45);
+          // Every hole is inside its strip, clear of the slots and the top edge.
+          for (const [x, z, w, hh] of sliceformHoles(l, j)) {
+            expect(z).toBeGreaterThan(7);
+            expect(z + hh).toBeLessThan(Math.min(sliceformTop(g, j, x), sliceformTop(g, j, x + w)));
+            expect(w).toBeGreaterThan(2);
+          }
+        }
+        const cut = sliceformCutSvg(p, v, 0);
+        expect(cut).toContain('stroke="#e00000"');
+        for (const m of cut.matchAll(/[MHLh] (-?[\d.]+)/g)) expect(+m[1]).toBeLessThanOrEqual(PRINT_THEN_CUT_MM.w);
+        return l;
+      });
+      expect(JSON.stringify(layouts[0].holes)).not.toBe(JSON.stringify(layouts[1].holes));
+      expect(sliceformSheetCount(p)).toBeLessThanOrEqual(5);
+    }
+    const p = h.puzzles![0] as SliceformPuzzle;
+    expect(puzzleProblem({ ...p, widthMm: 100, answer: 'christmas' }, h)).toMatch(/too long/);
+    const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, cardMm: 9, strips: 3, marked: true }] }), seedHunt());
+    expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'sliceform', widthMm: 130, strips: 4, cardMm: 1, marked: true });
   });
 });

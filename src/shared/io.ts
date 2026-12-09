@@ -8,6 +8,7 @@
 import { JIGSAW_LIMITS } from './puzzleJigsaw';
 import { PUZZLE_LIMITS, type MadePuzzle } from './puzzles';
 import { SCYTALE_LIMITS } from './puzzleScytale';
+import { SLICEFORM_LIMITS } from './puzzleSliceform';
 import { TANGRAM_LIMITS } from './puzzleTangram';
 import { WHEEL_LIMITS } from './puzzleWheel';
 import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
@@ -325,6 +326,14 @@ export function cleanPuzzle(raw: unknown, stopIds: Set<string>, setIds: Set<stri
       ...base, kind: 'scytale', name: base.name || 'Scytale', object,
       diameterMm: Math.round(Math.min(SCYTALE_LIMITS.maxDiameter, Math.max(SCYTALE_LIMITS.minDiameter, num(p.diameterMm, 8))) * 10) / 10,
       ...(strip !== undefined ? { stripMm: strip } : {}),
+    };
+  }
+  if (p.kind === 'sliceform') {
+    const L = SLICEFORM_LIMITS;
+    return {
+      ...base, kind: 'sliceform', name: base.name || 'Sliceform',
+      widthMm: Math.round(clamp(p.widthMm, L.minMm, L.maxMm, 160)), strips: Math.round(clamp(p.strips, L.minStrips, L.maxStrips, 6)),
+      cardMm: Math.round(Math.min(L.maxCard, Math.max(L.minCard, num(p.cardMm, 0.4))) * 100) / 100, ...(p.marked === true ? { marked: true } : {}),
     };
   }
   return null;

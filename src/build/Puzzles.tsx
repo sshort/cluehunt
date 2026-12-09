@@ -1,5 +1,5 @@
 // Builder → Puzzles: physical mini-games the app makes the files for: a letter grid and mask, a
-// jigsaw, a cipher wheel, a QR tangram and a scytale. Each Builder team gets its own variant (layout, and its own answer if
+// jigsaw, a cipher wheel, a QR tangram, a scytale and a torch-shadow sliceform. Each Builder team gets its own variant (layout, and its own answer if
 // it has one); the puzzle writes the answers into its checkpoint (syncPuzzleAnswers), and its files
 // appear on Print → Downloads, packed by team.
 import { useEffect, useState, type ReactNode } from 'react';
@@ -9,6 +9,7 @@ import * as E from '../shared/engine';
 import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
 import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleFiles, puzzlePlaced, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, syncPuzzleAnswers, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
 import { SCYTALE_LIMITS, SCYTALE_OBJECTS, scytaleGeometry, scytaleLetters, scytalePieces, scytalePrintSvg, scytaleRead, scytaleSheetCount, type ScytalePuzzle } from '../shared/puzzleScytale';
+import { SLICEFORM_LIMITS, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformShadowSvg, sliceformSheetCount, sliceformSheetPreviewSvg, type SliceformPuzzle } from '../shared/puzzleSliceform';
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { saveDraft, uid, useDB } from '../shared/store';
@@ -58,6 +59,7 @@ export const KINDS: { kind: MadePuzzle['kind']; label: string; blurb: string; ma
   { kind: 'jigsaw', label: 'Jigsaw', blurb: 'Your picture with the answer printed across it, and a cut file of tab-and-blank pieces. Each team’s pieces are a different shape.', make: (id) => ({ id, kind: 'jigsaw', name: 'Jigsaw', stopId: '', rows: 4, cols: 5, widthMm: 160, heightMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: newSeed() }) },
   { kind: 'tangram', label: 'QR tangram', blurb: 'The seven tangram pieces cut from a square printed with the answer as a QR code (or a picture). Put the square back together and scan it in the app.', make: (id) => ({ id, kind: 'tangram', name: 'QR tangram', stopId: '', face: 'qr', sizeMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: newSeed() }) },
   { kind: 'scytale', label: 'Scytale (wrap strip)', blurb: 'A strip of jumbled letters that only reads when wound round the right thing: a pencil, a can, a drainpipe at the checkpoint. You give its diameter.', make: (id) => ({ id, kind: 'scytale', name: 'Scytale', stopId: '', diameterMm: 8, object: 'a pencil', answer: '', seed: newSeed() }) },
+  { kind: 'sliceform', label: 'Sliceform (torch shadow)', blurb: 'Slotted card strips that build a dome. Each strip is just random holes; built the right way round, a torch shone through it lights up the answer in its shadow.', make: (id) => ({ id, kind: 'sliceform', name: 'Sliceform', stopId: '', widthMm: 160, strips: 6, cardMm: 0.4, answer: '', seed: newSeed() }) },
   { kind: 'cipherWheel', label: 'Cipher wheel', blurb: 'Two card discs joined with a paper fastener, and a coded message card: set the key, decode the answer. Each team’s wheel is scrambled differently.', make: (id) => ({ id, kind: 'cipherWheel', name: 'Cipher wheel', stopId: '', sizeMm: 140, answer: '', seed: newSeed() }) },
 ];
 /** "Carol grid · Letter grid & mask", or just the name when it already says what it is. */
@@ -205,11 +207,13 @@ export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, w
     : p.kind === 'jigsaw' ? `${p.rows * p.cols} pieces · ${p.widthMm} × ${p.heightMm} mm`
     : p.kind === 'tangram' ? `${p.face === 'qr' ? 'QR code' : 'picture'} · ${p.sizeMm} mm`
     : p.kind === 'scytale' ? `round ${p.object} · ${p.diameterMm} mm`
+    : p.kind === 'sliceform' ? `${p.strips} strips · ${p.widthMm} mm`
     : `${p.sizeMm} mm wheel`;
   const reads = p.kind === 'gridMask' ? 'what the windows show'
     : p.kind === 'jigsaw' ? 'the word on the finished picture'
     : p.kind === 'tangram' ? (p.face === 'qr' ? 'the word in the code (or scan it in the app)' : 'the word on the finished picture')
     : p.kind === 'scytale' ? 'the word that lines up along the wound strip'
+    : p.kind === 'sliceform' ? 'the word lit up in its shadow'
     : 'the decoded message';
   return (
     <section className="card r16 col" style={{ gap: 14, padding: 20 }}>
@@ -236,6 +240,7 @@ export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, w
           {p.kind === 'cipherWheel' && <WheelSettings p={p} edit={edit as EditFn<CipherWheelPuzzle>} />}
           {p.kind === 'tangram' && <TangramSettings p={p} edit={edit as EditFn<TangramPuzzle>} />}
           {p.kind === 'scytale' && <ScytaleSettings p={p} edit={edit as EditFn<ScytalePuzzle>} />}
+          {p.kind === 'sliceform' && <SliceformSettings p={p} edit={edit as EditFn<SliceformPuzzle>} />}
         </div>
 
         <div className="col" style={{ gap: 8 }}>
@@ -272,6 +277,7 @@ export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, w
             {p.kind === 'cipherWheel' && <WheelPreview p={p} v={variant} />}
             {p.kind === 'tangram' && <TangramPreview p={p} v={variant} picture={p.picture ? pictures[p.picture] ?? p.picture : undefined} />}
             {p.kind === 'scytale' && <ScytalePreview p={p} v={variant} />}
+            {p.kind === 'sliceform' && <SliceformPreview p={p} v={variant} />}
           </div>
         )}
 
@@ -309,6 +315,11 @@ export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, w
               <li>Tape the pieces end to end in number order (1/3, 2/3, …), on the back, with the ends butted together and no gap.</li>
               <li>Check it: hold {p.object} level (or stand facing it), START end at the left, and wind the strip down over the front and round, each turn just to the right of the last, edges touching with no overlap. One line along it reads the answer, left to right. On a slightly thinner object, leave small even gaps between turns.</li>
               <li>Roll each strip up loosely and give it to its team{/^(a|an) /i.test(p.object) ? <>, with {p.object} if they won’t have one</> : <>; the clue tells them to find {p.object}</>}.</li>
+            </>}
+            {p.kind === 'sliceform' && <>
+              <li>Upload each <b>pieces</b> sheet to Cricut Design Space at 100% ({PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm) and cut it from <b>black card</b> about {p.cardMm} mm thick (300 gsm): light must only get through the holes. Use a fresh blade{p.marked ? '; draw the grey labels with a Cricut pen, or hide them' : ' and hide the grey label'}. The holes are small, so a Cricut Maker’s blade does best; weed them all out.</li>
+              <li>Check one: slot the strips into the rails (the strips’ slots go down over the rails’ slots), tallest strips in the middle. Shine a phone torch at it from about {SLICEFORM_TORCH_MM / 1000} m in front, level with the middle of the strips, in a dim room, and look at the shadow on a wall or white card just behind. Turn any strip that blocks the light round (end for end) until the whole word shows.</li>
+              <li>Take it apart and bag each team’s set{p.marked ? '' : ': the strips look alike, which is the puzzle'}. Tell players (in the checkpoint’s instruction or clue) to bring a phone torch and shine it through the finished dome from about a metre away.</li>
             </>}
             <li>Give each table its team’s set (the files are named by team). Print → Downloads packs them by team.</li>
           </ol>
@@ -462,6 +473,29 @@ function ScytaleSettings({ p, edit }: { p: ScytalePuzzle; edit: EditFn<ScytalePu
   </>;
 }
 
+function SliceformSettings({ p, edit }: { p: SliceformPuzzle; edit: EditFn<SliceformPuzzle> }) {
+  const L = SLICEFORM_LIMITS;
+  const g = sliceformGeometry(p);
+  return <>
+    <label className="lbl" style={{ flex: '0 1 150px' }}>Width (mm)<input className="fld sm" type="number" min={L.minMm} max={L.maxMm} value={p.widthMm}
+      onChange={(e) => edit((x) => { x.widthMm = Math.min(L.maxMm, Math.max(L.minMm, Math.round(+e.target.value || 160))); })} /></label>
+    <label className="lbl" style={{ flex: '0 1 150px' }}>Strips
+      <select className="fld sm" value={p.strips} onChange={(e) => edit((x) => { x.strips = +e.target.value; })}>
+        {Array.from({ length: L.maxStrips - L.minStrips + 1 }, (_, i) => L.minStrips + i).map((k) => <option key={k} value={k}>{k}</option>)}
+      </select>
+    </label>
+    <label className="lbl" style={{ flex: '0 1 170px' }}>Card thickness (mm)<input className="fld sm" type="number" step="0.05" min={L.minCard} max={L.maxCard} value={p.cardMm}
+      onChange={(e) => edit((x) => { x.cardMm = Math.min(L.maxCard, Math.max(L.minCard, Math.round((+e.target.value || 0.4) * 100) / 100)); })} /></label>
+    <label className="row small" style={{ gap: 8, flex: '1 1 260px', alignSelf: 'flex-end', paddingBottom: 8 }}>
+      <input type="checkbox" checked={!!p.marked} onChange={(e) => edit((x) => { if (e.target.checked) x.marked = true; else delete x.marked; })} />
+      Mark which way round each strip goes (easier)
+    </label>
+    <span className="small muted" style={{ flex: '1 1 100%', lineHeight: 1.5 }}>
+      Built, it’s {p.widthMm} × {Math.round(g.railLength)} mm and {Math.round(g.low + g.rise)} mm tall at the top of the dome. Up to {sliceformMaxLetters(p.widthMm)} letters fit at this width. More strips hide the letters better, but each one has to be the right way round. The slots are {Math.round(g.slot * 100) / 100} mm wide: measure your card.
+    </span>
+  </>;
+}
+
 /* ---------------- previews ---------------- */
 
 const BOX = { border: '1px solid var(--border)', borderRadius: 8, background: '#fff', display: 'block' } as const;
@@ -594,6 +628,27 @@ function ScytalePreview({ p, v }: { p: ScytalePuzzle; v: PuzzleVariant }) {
         <span>Flat, it reads: <code style={{ wordBreak: 'break-all', letterSpacing: '.06em' }}>{letters.slice(0, 48)}{letters.length > 48 ? '…' : ''}</code></span>
         <span>Wound round {p.object} ({p.diameterMm} mm): <b style={{ letterSpacing: '.08em' }}>{scytaleRead(p, v, p.diameterMm)}</b> ✓</span>
         <span className="muted">Round something {thicker} mm thick: <b style={{ letterSpacing: '.08em' }}>{scytaleRead(p, v, thicker)}</b></span>
+      </div>
+    </div>
+  );
+}
+
+/** The shadow as it should look, what one strip the wrong way round does, and the first sheet of pieces. */
+function SliceformPreview({ p, v }: { p: SliceformPuzzle; v: PuzzleVariant }) {
+  const l = sliceformLayout(p, v);
+  const right = sliceformRead(l, sliceformShadow(l), v.answer);
+  const wrong = sliceformRead(l, sliceformShadow(l, { flipped: [1] }), v.answer);
+  const moved = sliceformRead(l, sliceformShadow(l, { torch: { dx: 30, distance: 700 } }), v.answer);
+  const W = 300, H = Math.round((W * (l.g.low + l.g.rise + 14)) / (l.g.width + 24));
+  return (
+    <div className="row wrap" style={{ gap: 20, alignItems: 'flex-start' }}>
+      <Fig src={svgDataUrl(sliceformShadowSvg(p, v))} alt={`${v.name}’s shadow with a torch`} w={W} h={H} caption={<>Its shadow, built right, torch {SLICEFORM_TORCH_MM / 1000} m in front</>} />
+      <Fig src={svgDataUrl(sliceformShadowSvg(p, v, { flipped: [1] }))} alt="The shadow with one strip the wrong way round" w={W} h={H} caption="Strip 2 the wrong way round" />
+      <Fig src={svgDataUrl(sliceformSheetPreviewSvg(p, v, 0))} alt={`${v.name}’s pieces, sheet 1`} w={150} h={Math.round((150 * 235) / 171)} caption={<>Pieces, sheet 1 of {sliceformSheetCount(p)}</>} />
+      <div className="col small" style={{ gap: 6, maxWidth: 360, lineHeight: 1.5 }}>
+        <span>Built right: <b style={{ letterSpacing: '.08em' }}>{right}</b> {right === v.answer ? '✓' : '⚠'}</span>
+        <span className="muted">Torch 30 cm nearer and 3 cm to the side: <b style={{ letterSpacing: '.08em' }}>{moved}</b></span>
+        <span className="muted">One strip the wrong way round: <b style={{ letterSpacing: '.08em' }}>{wrong}</b></span>
       </div>
     </div>
   );
