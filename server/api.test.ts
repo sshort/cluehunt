@@ -1005,12 +1005,12 @@ describe('Sharing a game', () => {
   it('lists who can open it, lets owners add, change and remove people, and keeps an owner', async () => {
     const owner = await login('owner@example.com');
     expect((await call('POST', '/organiser/games', { cookie: owner, body: { title: 'Shared', slug: 'shared-game' } })).status).toBe(201);
-    expect((await call('PUT', '/organiser/games/shared-game/members', { cookie: owner, body: { email: 'testing@example.com', role: 'editor' } })).status).toBe(200);
+    expect((await call('PUT', '/organiser/games/shared-game/members', { cookie: owner, body: { email: 'gm@example.com', role: 'editor' } })).status).toBe(200);
     const list = await call('GET', '/organiser/games/shared-game/members', { cookie: owner });
-    expect(list.json.members.map((m: { email: string; role: string }) => `${m.email}:${m.role}`)).toEqual(['owner@example.com:owner', 'testing@example.com:editor']);
-    const tester = list.json.members.find((m: { email: string }) => m.email === 'testing@example.com');
+    expect(list.json.members.map((m: { email: string; role: string }) => `${m.email}:${m.role}`)).toEqual(['owner@example.com:owner', 'gm@example.com:editor']);
+    const tester = list.json.members.find((m: { email: string }) => m.email === 'gm@example.com');
     // An editor sees the list but can't change it.
-    const editor = await login('testing@example.com');
+    const editor = await login('gm@example.com');
     expect((await call('GET', '/organiser/games/shared-game/members', { cookie: editor })).json.members).toHaveLength(2);
     expect((await call('DELETE', `/organiser/games/shared-game/members/${tester.id}`, { cookie: editor })).status).toBe(403);
     // The only owner can't leave; once someone else owns it, they can.
