@@ -1,7 +1,7 @@
 // Venue site plan with stop pins: the hunt's own plan picture (data, like
 // everything about a venue), or a blank grid. Pins are in a 100 × 70 space
 // laid over the plan.
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { Stop } from '../shared/types';
 
 /** A plan picture this map can show (an upload, a web address or a data URL). */
@@ -14,11 +14,47 @@ const showable = (plan?: string): plan is string => !!plan && /^(https:|data:ima
  */
 export type PlanFit = 'shape' | 'fill' | 'fit';
 
-/** How big the checkpoint pins are drawn; `off` hides them (where nothing needs them: the Games Master's map). */
+/** How big the checkpoint pins are drawn; `off` hides them. */
 export type PinSize = 'xsmall' | 'small' | 'medium' | 'large' | 'off';
 export const PIN_SIZES: [PinSize, string][] = [['xsmall', 'X-small'], ['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['off', 'Off']];
 /** A pin's radius in the 100 × 70 space (its number and outline scale with it). */
-const PIN_R: Record<Exclude<PinSize, 'off'>, number> = { xsmall: 1.3, small: 1.85, medium: 2.6, large: 3.4 };
+const PIN_R: Record<Exclude<PinSize, 'off'>, number> = { xsmall: 0.9, small: 1.2, medium: 1.6, large: 2.1 };
+
+/**
+ * Each screen keeps its own pin size, on this device only: a view preference, not part of the hunt,
+ * so the Builder's choice never changes the Games Master's map (or another organiser's screen).
+ */
+export type PinView = 'builder' | 'gm';
+const pinKey = (view: PinView) => `cluehunt.mapPins.${view}`;
+const pinListeners = new Set<() => void>();
+function readPins(view: PinView): PinSize {
+  try {
+    const v = localStorage.getItem(pinKey(view));
+    if (PIN_SIZES.some(([k]) => k === v)) return v as PinSize;
+  } catch { /* storage blocked: the default */ }
+  return 'small';
+}
+export function usePinSize(view: PinView): [PinSize, (v: PinSize) => void] {
+  const size = useSyncExternalStore((cb) => { pinListeners.add(cb); return () => { pinListeners.delete(cb); }; }, () => readPins(view));
+  const set = (v: PinSize) => {
+    try { localStorage.setItem(pinKey(view), v); } catch { /* not kept */ }
+    pinListeners.forEach((cb) => cb());
+  };
+  return [size, set];
+}
+
+/** A small "Checkpoint dots" chooser for one screen's maps. */
+export function PinSizePicker({ view }: { view: PinView }) {
+  const [size, setSize] = usePinSize(view);
+  return (
+    <label className="row small" style={{ gap: 6 }} title="Only on this screen and this device">
+      <span style={{ fontWeight: 600 }}>Checkpoint dots</span>
+      <select className="fld sm" style={{ width: 'auto' }} value={size} onChange={(e) => setSize(e.target.value as PinSize)}>
+        {PIN_SIZES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+      </select>
+    </label>
+  );
+}
 
 const aspects = new Map<string, number>();
 /** A picture's height for a width of 100 (70 until it has loaded, or without a picture). */
@@ -57,7 +93,7 @@ export interface MapDot {
  * `onPick`: a click on the plan (moves the selected pin). `onMovePin`: a pin dragged to a new place,
  * saved once on release; `draggable` limits which pins can be dragged (default: all). `onSelect`: a pin clicked.
  */
-export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selected, onPick, onMovePin, onSelect, draggable, height = 240, compactStops = false, pins = 'small' }: { plan?: string; fit?: PlanFit; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; onMovePin?: (stopId: string, x: number, y: number) => void; onSelect?: (stopId: string) => void; draggable?: string[]; height?: number | string; compactStops?: boolean; pins?: PinSize }) {
+export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selected, onPick, onMovePin, onSelect, draggable, height = 240, pins = 'small' }: { plan?: string; fit?: PlanFit; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; onMovePin?: (stopId: string, x: number, y: number) => void; onSelect?: (stopId: string) => void; draggable?: string[]; height?: number | string; pins?: PinSize }) {
   const hasPlan = showable(plan);
   const shaped = hasPlan && fit === 'shape';
   // Pins live in a 100 × 70 space; a shaped map is 100 × H, so heights scale by H / 70.
@@ -124,7 +160,7 @@ export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selecte
         </g>
       )}
       {pins !== 'off' && stops.map((s, i) => {
-        const r = PIN_R[pins] * (compactStops ? 0.8 : 1) * (s.id === selected ? 1.25 : 1);
+        const r = PIN_R[pins] * (s.id === selected ? 1.25 : 1);
         const finale = s.type === 'Lockbox';
         const sel = s.id === selected;
         const at = drag?.id === s.id ? drag : s.map;
@@ -133,7 +169,7 @@ export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selecte
         return (
           <g key={s.id} transform={`translate(${at.x} ${ay})`} style={{ cursor: grab ? (drag?.id === s.id ? 'grabbing' : 'grab') : onSelect ? 'pointer' : undefined, touchAction: grab ? 'none' : undefined }}
             onPointerDown={(e) => startDrag(e, s)} onClick={(e) => { if (!onSelect || grab) return; e.stopPropagation(); onSelect(s.id); }}>
-            {(grab || onSelect) && <circle r={Math.max(4.2, r + 1)} fill="transparent" />}
+            {(grab || onSelect) && <circle r="3.5" fill="transparent" />}
             <circle r={r} fill={finale ? '#B5832A' : sel ? '#2F6B4F' : '#1F2A24'} stroke="#fff" strokeWidth={r * 0.19} />
             <text textAnchor="middle" dominantBaseline="central" fontSize={r * 0.95} fontWeight="600" fill="#fff" fontFamily="Inter, sans-serif">{labels[i]}</text>
           </g>
