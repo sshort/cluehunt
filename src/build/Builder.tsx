@@ -1,6 +1,6 @@
 import { InstallButton } from '../components/InstallButton';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
-import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
 import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, tagUrl } from '../components/Qr';
 import { starterPath } from '../shared/joinScan';
@@ -20,7 +20,7 @@ import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from
 import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresForStopType, featuresOf, featureWarnings, photoCovered, sightCovered } from '../shared/features';
-import { getDB, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame } from '../shared/store';
+import { discardUnpublished, getDB, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame } from '../shared/store';
 import { moveStop } from '../shared/games';
 import { gameMessages, standardMessagesFor } from '../shared/messages';
 import { mapsPointUrl } from '../shared/gmaps';
@@ -94,6 +94,7 @@ export function BuildHeader() {
           {cloud.cloud && <span title={cloud.lastSync ? `Last synced ${new Date(cloud.lastSync).toLocaleTimeString()}` : undefined}> · {cloud.waiting ? 'saving to the server…' : 'on the server'}</span>}
         </span>
         <div className="row wrap" style={{ marginLeft: 'auto', gap: 8 }}>
+          {canEdit && <DraftUndo live={!!live} dirty={dirty} cloud={cloud.cloud} />}
           <Link to={O.build('playtest')} className="ghost">Playtest</Link>
           {canEdit && <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>}
         </div>
@@ -1444,5 +1445,61 @@ function StarterCard({ hunt }: { hunt: Hunt }) {
       </div>
       {note && <span className="small muted">{note}</span>}
     </div>
+  );
+}
+
+/**
+ * Undo and redo edits to the draft (also Ctrl/⌘+Z, Ctrl+Y / ⇧⌘Z outside text boxes), and a Reset menu:
+ * throw away unpublished changes, or start this device's copy again from the hunt server.
+ */
+function DraftUndo({ live, dirty, cloud }: { live: boolean; dirty: boolean; cloud: boolean }) {
+  const h = useDraftHistory();
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return; // their own undo
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoDraft(); }
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redoDraft(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const reload = async () => {
+    if (!confirm('Reload this game from the hunt server? Its draft, versions, teams and setup come down fresh, and any changes on this device that haven’t reached the server yet are lost.')) return;
+    setOpen(false);
+    setBusy(true);
+    const err = await reloadFromServer();
+    setBusy(false);
+    if (err) alert(`Couldn’t reload: ${err}`);
+  };
+  return (
+    <span ref={box} className="row" style={{ gap: 4, position: 'relative' }}>
+      <button className="mini" onClick={undoDraft} disabled={!h.undo} title="Undo the last change to the draft (Ctrl+Z)" aria-label="Undo">↶ Undo</button>
+      <button className="mini" onClick={redoDraft} disabled={!h.redo} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+      {(live || cloud) && <button className="mini" aria-expanded={open} aria-haspopup="menu" disabled={busy} onClick={() => setOpen(!open)}>{busy ? 'Reloading…' : 'Reset ▾'}</button>}
+      {open && (
+        <div role="menu" className="card r12 col" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, zIndex: 20, padding: 8, gap: 4, width: 300, boxShadow: '0 8px 24px rgba(0,0,0,.12)' }}>
+          {live && <button role="menuitem" className="menu-item" disabled={!dirty} onClick={() => { if (confirm('Throw away every change since the last publish? You can undo this.')) { discardUnpublished(); setOpen(false); } }}>
+            <b>Discard unpublished changes</b><span className="small muted">Back to the live version{dirty ? '' : ' (no changes)'}. Undo brings them back.</span>
+          </button>}
+          {cloud && <button role="menuitem" className="menu-item" onClick={reload}>
+            <b>Reload from the hunt server</b><span className="small muted">Start this device’s copy again from the server, dropping anything not sent yet.</span>
+          </button>}
+        </div>
+      )}
+    </span>
   );
 }

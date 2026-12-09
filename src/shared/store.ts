@@ -685,10 +685,92 @@ export function liveHunt(d: DB = db): Hunt {
 }
 
 export function saveDraft(h: Hunt) {
+  rememberDraft();
   update((d) => {
     d.draft = h;
     d.draftSavedAt = Date.now();
   });
+}
+
+/* ---------------- undo, and starting again from the server ---------------- */
+
+// The Builder's undo history: drafts before each edit, for the open game, this tab only. Edits within
+// a second of each other (typing a word) are one step.
+const history = { id: '', past: [] as Hunt[], future: [] as Hunt[], at: 0 };
+const HISTORY_MAX = 100;
+function rememberDraft() {
+  if (history.id !== tab.openId) Object.assign(history, { id: tab.openId, past: [], future: [], at: 0 });
+  const now = Date.now();
+  if (!history.past.length || now - history.at > 1000) {
+    history.past.push(db.draft);
+    if (history.past.length > HISTORY_MAX) history.past.shift();
+  }
+  history.at = now;
+  history.future = [];
+}
+function putDraft(h: Hunt) {
+  update((d) => {
+    d.draft = h;
+    d.draftSavedAt = Date.now();
+  });
+}
+
+/** Whether the Builder can undo or redo an edit to the open game's draft. */
+export function useDraftHistory(): { undo: boolean; redo: boolean } {
+  useDB();
+  const mine = history.id === tab.openId;
+  return { undo: mine && history.past.length > 0, redo: mine && history.future.length > 0 };
+}
+
+export function undoDraft() {
+  if (history.id !== tab.openId) return;
+  const prev = history.past.pop();
+  if (!prev) return;
+  history.future.push(db.draft);
+  history.at = 0;
+  putDraft(prev);
+}
+
+export function redoDraft() {
+  if (history.id !== tab.openId) return;
+  const next = history.future.pop();
+  if (!next) return;
+  history.past.push(db.draft);
+  history.at = 0;
+  putDraft(next);
+}
+
+/** Throw away the draft's unpublished changes: back to the live version (undoable). */
+export function discardUnpublished() {
+  const live = db.versions[db.versions.length - 1]?.hunt;
+  if (!live) return;
+  history.at = 0;
+  saveDraft(structuredClone(live));
+}
+
+/**
+ * Start this device's copy of a server game again from the server: the draft, versions, teams, play
+ * and setup all come down fresh, and changes not yet sent from here are dropped. Null, or why not.
+ */
+export async function reloadFromServer(): Promise<string | null> {
+  const meta = openGame();
+  if (!meta.cloud) return 'This game lives on this device only: there’s no server copy to reload.';
+  const id = meta.id;
+  saveCloud(id, { ...blankCloud(), liveEpoch: cloudState(id).liveEpoch });
+  applyingRemote = true;
+  try {
+    update((d) => {
+      d.teams = [];
+      d.players = [];
+      d.events = [];
+      for (const k of ITEM_LISTS) (d as unknown as Record<string, unknown>)[k] = [];
+    });
+  } finally {
+    applyingRemote = false;
+  }
+  Object.assign(history, { id, past: [], future: [], at: 0 });
+  await syncCloud(id);
+  return cloudState(id).error ?? null;
 }
 
 /** Set (or clear) a stop's location in the draft. Live play picks it up on the next publish. */
