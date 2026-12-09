@@ -449,7 +449,8 @@ Done in code (`server/`, see README "API"):
   organiser (added with the CLI) becomes a site administrator.
   - Site roles: Administrator or Organiser (`organisers.is_site_admin`). There can be several
     administrators; the last one can't be demoted.
-  - Administrators see **Accounts** (`/account/security`). From there they list every account,
+  - Administrators see **Administration** (`/account/admin`, linked from Your account and the
+    games list). From there they list every account,
     add one (email, optional name, role), and change roles.
   - A new account has no usable password and is emailed a one-use, 30-minute setup link. If the
     email can't be sent, the administrator is shown the link to pass on.
@@ -1022,7 +1023,7 @@ thing (a sculpture, building, tree or sign) instead of scanning a code.
   - The right place always ranked first, by at least 0.17.
   - Same-place scores ran 0.42–0.78; different places scored up to 0.46.
   - The large model (10.9 MB) was no better, so it isn't shipped.
-- **Builder → checkpoint → Sight tab:**
+- **Builder → checkpoint → Arrival (Recognise a real thing):**
   - Add 1–4 reference photos (or **Use the spot photo**). They're fingerprinted on the
     organiser's phone.
   - The first photo is traced into a **ghost outline** (Sobel edges) that players line their
@@ -1551,7 +1552,7 @@ below:
   `photomatch.test.ts`. Under the default (normal) strictness, every target frame scored at
   least 0.76 against a threshold of 0.70; decoys and empty walls scored at most 0.59.
 - **Camera:** `src/components/PhotoScanner.tsx`.
-- **Builder:** the stop's Photo tab, `src/build/PhotoTab.tsx`.
+- **Builder:** the checkpoint's Arrival tab (Find a photo), `src/build/PhotoTab.tsx`.
 - **Player:** photo mode on the Scan screen.
 - **Engine:** `submitPhotoDecoy`.
 - **Features:** a "Photo stops" switch.

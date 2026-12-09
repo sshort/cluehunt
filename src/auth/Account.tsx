@@ -94,14 +94,12 @@ export function ResetPassword() {
 export function AccountSecurity() {
   const [who, setWho] = useState<Organiser | null>(null);
   const policy = usePolicy();
-  const [rule, setRule] = useState<PasswordPolicy | null>(null);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { void api.me().then((r) => setWho(r.organiser), () => setWho(null)); }, []);
-  useEffect(() => { if (policy) setRule(policy); }, [policy]);
   const change = async (event: FormEvent) => {
     event.preventDefault();
     if (next !== confirm) return setMessage('The new passwords do not match.');
@@ -115,20 +113,8 @@ export function AccountSecurity() {
     } catch (err) { setMessage((err as Error).message); }
     finally { setBusy(false); }
   };
-  const savePolicy = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!rule) return;
-    setBusy(true); setMessage('');
-    try {
-      const { maxLength: _max, ...wanted } = rule;
-      setRule(await api.savePasswordPolicy(wanted));
-      setMessage('Password rule saved. It applies when someone next sets a password.');
-    } catch (err) { setMessage((err as Error).message); }
-    finally { setBusy(false); }
-  };
-  return <Frame title={who?.siteAdmin ? 'Accounts' : 'Account security'}>
+  return <Frame title="Your account">
     {!who ? <section className="card r16">Sign in under <Link to="/build/games">Builder → Games</Link> to manage your account.</section> : <>
-      {who.siteAdmin && <Accounts me={who} />}
       <section className="card r16">
         <h2>Change your password</h2>
         <span className="small muted">Signed in as {who.email}. Changing your password signs out your other devices.</span>
@@ -146,6 +132,39 @@ export function AccountSecurity() {
         <button className="btn outline" onClick={() => void api.logout().catch(() => {}).then(() => { setWho(null); setMessage(''); })}>Sign out</button>
       </section>
       {who.siteAdmin && <section className="card r16">
+        <h2>Administration</h2>
+        <span className="small muted">You’re an administrator: add accounts, set roles and the password rule.</span>
+        <Link to="/account/admin" className="btn outline" style={{ textAlign: 'center' }}>Open Administration</Link>
+      </section>}
+      {message && <div className="note" role="status">{message}</div>}
+    </>}
+  </Frame>;
+}
+
+/** Site administrators: accounts, roles and the password rule. */
+export function AccountAdmin() {
+  const [who, setWho] = useState<Organiser | null | undefined>(undefined);
+  const policy = usePolicy();
+  const [rule, setRule] = useState<PasswordPolicy | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void api.me().then((r) => setWho(r.organiser), () => setWho(null)); }, []);
+  useEffect(() => { if (policy) setRule(policy); }, [policy]);
+  const savePolicy = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!rule) return;
+    setBusy(true); setMessage('');
+    try {
+      const { maxLength: _max, ...wanted } = rule;
+      setRule(await api.savePasswordPolicy(wanted));
+      setMessage('Password rule saved. It applies when someone next sets a password.');
+    } catch (err) { setMessage((err as Error).message); }
+    finally { setBusy(false); }
+  };
+  return <Frame title="Administration">
+    {who === undefined ? null : !who?.siteAdmin ? <section className="card r16">Only administrators can manage accounts. <Link to="/account/security">Your account</Link></section> : <>
+      <Accounts me={who} />
+      <section className="card r16">
         <h2>Password rule</h2>
         <p className="small muted">Applies to new and reset passwords. Existing passwords continue to work. A long password matters more than odd characters: the usual minimum is 15 characters, which you can lower for testing.</p>
         <form className="col" onSubmit={(event) => void savePolicy(event)}>
@@ -165,7 +184,7 @@ export function AccountSecurity() {
           </fieldset>
           <button className="btn" disabled={busy || !rule}>Save rule</button>
         </form>
-      </section>}
+      </section>
       {message && <div className="note" role="status">{message}</div>}
     </>}
   </Frame>;

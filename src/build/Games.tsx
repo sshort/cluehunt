@@ -312,6 +312,7 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
           <span className="row small" style={{ gap: 8, marginLeft: 'auto', color: app === 'gm' ? '#C9D0CB' : undefined }}>
             Signed in as {who.name || who.email}
             <Link to="/account/security" className="mini">Account</Link>
+            {who.siteAdmin && <Link to="/account/admin" className="mini">Administration</Link>}
             <button className="mini" onClick={async () => { await api.logout().catch(() => {}); setWho(null); }}>Sign out</button>
           </span>
         )}

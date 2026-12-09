@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { ChallengeWidget } from '../play/Challenge';
 import * as C from '../shared/challenges';
 import { CHALLENGE_KINDS, defaultChallenge } from '../shared/challenges';
-import { saveDraft, useDB } from '../shared/store';
+import { useDB } from '../shared/store';
 import { CipherDialFields, KIND_FIELDS } from './ChallengeFields';
 import { BELL_NOTES, WRAP_NAMES } from '../shared/xmas';
 import type { Challenge, ChallengeKind } from '../shared/types';
@@ -25,8 +25,6 @@ export function MiniGamesSection() {
   const [preview, setPreview] = useState(0);
   const [proof, setProof] = useState<C.Proof | null>(null);
   const [showSolution, setShowSolution] = useState(false);
-  const [target, setTarget] = useState('');
-  const [applied, setApplied] = useState('');
   const solution = useMemo(() => C.solve(challenge, seed), [challenge, seed]);
   const solutionChecks = useMemo(() => C.verify(challenge, seed, solution), [challenge, seed, solution]);
   const proofChecks = proof ? C.verify(challenge, seed, proof) : null;
@@ -49,7 +47,6 @@ export function MiniGamesSection() {
     setChallenge(defaultChallenge(next));
     setProof(null);
     setShowSolution(false);
-    setApplied('');
   };
 
   const loadStop = (id: string) => {
@@ -60,19 +57,6 @@ export function MiniGamesSection() {
     setSeed(stop.code);
     setProof(null);
     setShowSolution(false);
-    setApplied('');
-  };
-
-  const saveToStop = () => {
-    const stop = stops.find((s) => s.id === target);
-    if (!stop) return;
-    const next = structuredClone(db.draft);
-    const edited = next.stops.find((s) => s.id === stop.id);
-    if (!edited) return;
-    edited.challenge = structuredClone(challenge);
-    saveDraft(next);
-    setApplied(`Saved to “${stop.name}”. Publish to make it live.`);
-    setTarget('');
   };
 
   return (
@@ -80,14 +64,14 @@ export function MiniGamesSection() {
       <div className="spread wrap">
         <div className="col" style={{ gap: 4 }}>
           <div className="eyebrow">BUILDER · MINI-GAMES</div>
-          <h1 className="display" style={{ fontSize: 28 }}>Test every link puzzle</h1>
+          <h1 className="display" style={{ fontSize: 28 }}>Try every mini-game</h1>
         </div>
         <Link to={O.build()} className="ghost">Back to checkpoints</Link>
       </div>
       <p className="muted" style={{ fontSize: 14, lineHeight: 1.5, maxWidth: 820 }}>
-        Try each puzzle with the same widget players see. Change the code, size and settings, then
-        save the result to a checkpoint. The preview never changes teams or scores; saving to a checkpoint only
-        changes the draft until you publish.
+        Play each mini-game as players will, and try its settings. Nothing here changes the hunt: to use one,
+        open a checkpoint and choose it on its <b>At the checkpoint</b> tab. Load a checkpoint’s game below to
+        play exactly what its players get.
       </p>
 
       <div className="row wrap" style={{ gap: 8 }}>
@@ -169,7 +153,7 @@ export function MiniGamesSection() {
             <button className="mini" onClick={() => setShowSolution((v) => !v)}>{showSolution ? 'Hide solution' : 'Show solution'}</button>
             {configured.length > 0 && (
               <select className="fld sm" style={{ width: 'auto', minWidth: 220 }} value="" onChange={(e) => loadStop(e.target.value)} aria-label="Load settings from a checkpoint">
-                <option value="">Load settings from a checkpoint…</option>
+                <option value="">Play a checkpoint’s game…</option>
                 {configured.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.code}</option>)}
               </select>
             )}
@@ -183,18 +167,6 @@ export function MiniGamesSection() {
             </div>
           )}
 
-          <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 14 }}>
-            <b style={{ fontSize: 14 }}>Save these settings to a checkpoint</b>
-            <div className="row wrap">
-              <select className="fld sm" style={{ width: 'auto', minWidth: 240 }} value={target} onChange={(e) => { setTarget(e.target.value); setApplied(''); }} aria-label="Checkpoint to save the mini-game to">
-                <option value="">Choose a checkpoint…</option>
-                {stops.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.code}</option>)}
-              </select>
-              <button className="primary-sm" disabled={!target} onClick={saveToStop}>Save to checkpoint</button>
-            </div>
-            {applied && <span className="ok">{applied}</span>}
-            <span className="small muted">This replaces the checkpoint’s current link puzzle. Edit the draft in Checkpoints for the title, prompt and every other setting.</span>
-          </div>
         </section>
 
         <aside className="card r16 side">
