@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { CopyBadge } from '../components/CloudStatus';
 import { Qr } from '../components/Qr';
+import { StorageFullNote } from '../components/StorageFull';
 import { useOrgLinks } from '../play/GameRoutes';
 import { useOpenGame } from '../shared/store';
 
@@ -12,7 +13,7 @@ export function GmNav() {
   const O = useOrgLinks();
   const setupOnly = useOpenGame().cloud?.role === 'crew';
   const tab = ({ isActive }: { isActive: boolean }) => (isActive ? 'active' : '');
-  return (
+  return (<>
     <nav aria-label="Games Master" className="gm-tabs">
       {!setupOnly && <NavLink end to={O.gm()} className={tab}>Console</NavLink>}
       {!setupOnly && <NavLink to={O.gm('teams')} className={tab}>Teams</NavLink>}
@@ -23,7 +24,8 @@ export function GmNav() {
       <NavLink to={O.gm('pack-up')} className={tab}>Pack up</NavLink>
       <Link to="/gm" className="gm-switch">Switch game</Link>
     </nav>
-  );
+    <StorageFullNote />
+  </>);
 }
 
 /** A plain Games Master page: header with the game's name, the tabs, then the page. */

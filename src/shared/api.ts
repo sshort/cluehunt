@@ -174,7 +174,7 @@ export const api = {
   slugFree: (slug: string) => call<{ ok: boolean; problem: string | null }>('GET', `/organiser/slugs/${s(slug)}`),
   sync: (slug: string, since: { after: number; version: number; savedAt?: string; stateAt?: string }) =>
     call<OrgSync>('GET', `${org(slug)}/sync?after=${since.after}&version=${since.version}&savedAt=${s(since.savedAt ?? '')}&stateAt=${s(since.stateAt ?? '')}`, undefined, undefined, 30_000),
-  saveDraft: (slug: string, hunt: Hunt, baseSavedAt?: string) => call<{ savedAt: string; warnings: string[] }>('PUT', `${org(slug)}/draft`, { hunt, baseSavedAt }, undefined, 30_000),
+  saveDraft: (slug: string, hunt: Hunt, baseSavedAt?: string) => call<{ savedAt: string; warnings: string[]; picturesStored?: number }>('PUT', `${org(slug)}/draft`, { hunt, baseSavedAt }, undefined, 30_000),
   members: (slug: string) => call<{ members: Member[]; you: string }>('GET', `${org(slug)}/members`),
   setMember: (slug: string, email: string, role: Role) => call<{ ok: true }>('PUT', `${org(slug)}/members`, { email, role }),
   removeMember: (slug: string, organiserId: string) => call<{ ok: true }>('DELETE', `${org(slug)}/members/${encodeURIComponent(organiserId)}`),
