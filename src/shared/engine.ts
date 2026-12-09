@@ -4,7 +4,7 @@ import * as C from './challenges';
 import { effectiveHunt, featuresOf } from './features';
 import { haversineM } from './hotcold';
 import { sealedAnswerMatches, sealedComboMatches, unsealDigit } from './seal';
-import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team } from './types';
+import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team, PhysicalLock } from './types';
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
@@ -71,6 +71,17 @@ export function digitSlots(hunt: Hunt): { s: Stop; i: number }[] {
 
 export function combination(hunt: Hunt): string {
   return digitSlots(hunt).filter(({ s }) => s.digit !== undefined).map(({ s }) => String(s.digit)).join('');
+}
+
+/** The finale's real lock, if it has one (null: the cryptex on the phone, or no cryptex finale). */
+export function physicalLock(hunt: Hunt): PhysicalLock | null {
+  const i = finaleIndex(hunt);
+  return i < 0 ? null : (hunt.stops[i].lock ?? null);
+}
+
+/** "padlock" or "cryptex": what players open at the finale. */
+export function lockName(hunt: Hunt): string {
+  return physicalLock(hunt)?.kind === 'padlock' ? 'padlock' : 'cryptex';
 }
 
 /** The cryptex stop (the last one), or -1 when the game has no cryptex finale. */
@@ -643,7 +654,9 @@ export function submitAnswer(hunt: Hunt, st: TeamState, session: SessionState, i
   if (blocked) return { kind: 'blocked', reason: blocked, events: [] };
   const stop = st.stop!;
   if (!stop.answer) return { kind: 'not-found', events: [] };
-  if (!st.found && stop.type !== 'Clue') return { kind: 'not-found', events: [] };
+  // A real lock with a word inside: the word is the finale's answer, typed once the box is open.
+  const wordFinale = st.index === finaleIndex(hunt) && stop.lock?.finish === 'word';
+  if (!st.found && stop.type !== 'Clue' && !wordFinale) return { kind: 'not-found', events: [] };
   if (!st.challengeDone) return { kind: 'not-found', reason: `Solve the ${C.challengeName(stop.challenge!.kind).toLowerCase()} first.`, events: [] };
   const base = { teamId: st.team.id, playerId, stopId: stop.id };
   if (checkAnswer(stop.answer, input, hunt.seal?.salt)) return { kind: 'solved', events: [{ ...base, kind: 'solved', data: { input } }] };
@@ -664,6 +677,9 @@ export function tryFinale(hunt: Hunt, st: TeamState, session: SessionState, comb
   const fin = hunt.stops[finaleIndex(hunt)];
   if (st.index !== finaleIndex(hunt)) return { ok: false, reason: 'Finish the other checkpoints first.', events: [] };
   if (!st.challengeDone) return { ok: false, reason: 'Scan the cryptex tag and solve its challenge first.', events: [] };
+  // A real lock whose finish is recorded another way: the combination alone doesn't finish the hunt.
+  if (fin.lock?.finish === 'word') return { ok: false, reason: `Open the ${lockName(hunt)}, then type the word you find inside.`, events: [] };
+  if (fin.lock?.finish === 'host') return { ok: false, reason: `Show the host your open ${lockName(hunt)}: they’ll mark you finished.`, events: [] };
   const base = { teamId: st.team.id, playerId, stopId: fin.id };
   if (hunt.seal ? sealedComboMatches(hunt, combo) : combo === combination(hunt)) return { ok: true, events: [{ ...base, kind: 'finale_open', data: { combo } }] };
   return { ok: false, reason: 'Not quite. Check the order of your digits.', events: [{ ...base, kind: 'finale_wrong', data: { combo } }] };

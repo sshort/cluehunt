@@ -348,6 +348,11 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       ...(ans && str(ans.value) ? { answer: { value: str(ans.value), match: ['exact', 'list', 'number'].includes(ans.match) ? ans.match : 'exact', prompt: str(ans.prompt, 'What did you find?') } } : {}),
       ...(str(s.instruction) ? { instruction: str(s.instruction) } : {}),
       ...(Number.isInteger(s.digit) && s.digit >= 0 && s.digit <= 9 ? { digit: s.digit } : {}),
+      ...(type === 'Lockbox' && s.lock && ['cryptex', 'padlock'].includes(s.lock.kind) ? { lock: {
+        kind: s.lock.kind,
+        finish: ['code', 'word', 'host'].includes(s.lock.finish) ? s.lock.finish : 'code',
+        ...(Number.isInteger(s.lock.wheels) && s.lock.wheels >= 2 && s.lock.wheels <= 10 ? { wheels: s.lock.wheels } : {}),
+      } } : {}),
       hints: [hints[0] ?? '', hints[1] ?? '', hints[2] ?? ''],
       ...(typeof s.phaseId === 'string' && phaseIds.has(s.phaseId) ? { phaseId: s.phaseId } : {}),
       ...(s.challenge ? { challenge: cleanChallenge(s.challenge, warn, where) } : {}),

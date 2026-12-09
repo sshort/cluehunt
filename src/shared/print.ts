@@ -5,10 +5,20 @@
 //   crew:      checkpoint tags (QR + code), setup checklist, kit and item labels
 // Pure: the caller passes the links and a QR drawer, so this runs in tests too.
 import { teamMark } from './clueSets';
-import { combination, dayFromHunt, dayLine, finaleIndex, stopLabel, type EventDay } from './engine';
+import { combination, dayFromHunt, dayLine, finaleIndex, lockName, physicalLock, stopLabel, type EventDay } from './engine';
 import { featuresOf } from './features';
 import type { Hunt, KitItem, SetupItem, Stop, Team, TeamMark } from './types';
 
+/** The host's line about a real finale lock: what to set it to, and how teams finish. */
+function lockLine(hunt: Hunt): string {
+  const lock = physicalLock(hunt)!;
+  const name = lockName(hunt);
+  const fin = hunt.stops[finaleIndex(hunt)];
+  const how = lock.finish === 'code' ? 'teams enter the same code on their phone to record their finish'
+    : lock.finish === 'word' ? `put a card inside with the word ${fin.answer?.value ? `“${fin.answer.value.split(',')[0].trim()}”` : '(not set yet!)'}; teams type it on their phone to finish`
+    : 'when a team shows you the open lock, press Finished beside them on the Games Master console';
+  return `A real ${name}${lock.wheels ? ` with ${lock.wheels} wheels` : ''}: set it to ${combination(hunt)}. ${how[0].toUpperCase()}${how.slice(1)}.`;
+}
 export type PackKind = 'player' | 'organiser' | 'crew';
 export type SheetKind = 'join' | 'clues' | 'scorecards' | 'host' | 'tags' | 'checklist' | 'labels';
 
@@ -150,6 +160,7 @@ function hostScript(p: PackInput): string {
       <tr><th>Join link</th><td class="code">${esc(p.joinUrl)}</td></tr>
       ${p.starterKey ? `<tr><th>Starter key</th><td><b class="key">${esc(p.starterKey)}</b></td></tr>` : ''}
       ${digits(hunt) ? `<tr><th>Final combination</th><td><b class="key">${esc(combination(hunt))}</b> (digits in checkpoint order)</td></tr>` : ''}
+      ${physicalLock(hunt) ? `<tr><th>The ${physicalLock(hunt)!.kind}</th><td>${esc(lockLine(hunt))}</td></tr>` : ''}
       ${hunt.prize ? `<tr><th>Prize</th><td>${esc(hunt.prize)}</td></tr>` : ''}
     </tbody></table>
     ${f.phases && hunt.phases?.length ? `<h3>Phases</h3><ul>${hunt.phases.map((ph) => `<li><b>${esc(ph.name)}</b>${ph.start ? ` · from ${esc(ph.start)}` : ''}${ph.end ? ` to ${esc(ph.end)}` : ''}</li>`).join('')}</ul>` : ''}

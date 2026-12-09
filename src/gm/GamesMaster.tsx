@@ -329,7 +329,9 @@ export function GamesMaster() {
                         <td>
                           <div className="row" style={{ gap: 6 }}>
                             <button className="mini" onClick={() => setScoreOf(s.team.id)}>Score details</button>
-                            <button className="mini" title={`Unlock ${s.stop?.name ?? 'this checkpoint'} for ${s.team.name}`} aria-label={`Unlock checkpoint for ${s.team.name}`} disabled={!s.started || s.finished} onClick={() => { const r = prompt(`Unlock ${s.stop?.name} for ${s.team.name}? Reason for the log:`, ''); if (r !== null) gm.unlock(s.team, r); }}>Unlock</button>
+                            {s.started && !s.finished && s.index === E.finaleIndex(hunt) && E.physicalLock(hunt)?.finish === 'host'
+                              ? <button className="mini" style={{ background: 'var(--brass)', color: '#2A1E06', borderColor: 'transparent' }} title={`${s.team.name} opened the ${E.lockName(hunt)}: mark them finished`} aria-label={`Mark ${s.team.name} finished`} onClick={() => { if (confirm(`Mark ${s.team.name} finished? Do this once they’ve shown you the open ${E.lockName(hunt)}.`)) gm.unlock(s.team, `Opened the real ${E.lockName(hunt)}`); }}>Finished</button>
+                              : <button className="mini" title={`Unlock ${s.stop?.name ?? 'this checkpoint'} for ${s.team.name}`} aria-label={`Unlock checkpoint for ${s.team.name}`} disabled={!s.started || s.finished} onClick={() => { const r = prompt(`Unlock ${s.stop?.name} for ${s.team.name}? Reason for the log:`, ''); if (r !== null) gm.unlock(s.team, r); }}>Unlock</button>}
                             {f.hints && <button className="mini" disabled={!s.started || s.finished || s.hintsShown >= 3} onClick={() => gm.grantHint(s.team)}>Grant hint</button>}
                             <button className="mini" onClick={() => setMsgTo(s)}>Message</button>
                             <button className="mini" onClick={() => setPlayersOf(s.team.id)}>Players</button>
