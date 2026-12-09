@@ -305,6 +305,11 @@ export const MEDIA_MAX_BYTES = 1_500_000;
 
 /** Store a picture for a game; returns the URL the hunt refers to it by. */
 export async function saveMedia(q: Queryable, game: GameRow, organiserId: string | null, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
+  return storeMedia(q, { gameId: game.id, organiserId }, type, data);
+}
+
+/** Store a picture for a game, or (no game) for an organiser's Workshop. */
+export async function storeMedia(q: Queryable, to: { gameId: string | null; organiserId: string | null }, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
   if (typeof type !== 'string' || !MEDIA_TYPES.has(type)) throw new ApiError(400, 'Upload a JPEG, PNG or WebP picture.');
   if (typeof data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new ApiError(400, 'The picture didn’t arrive intact. Try again.');
   const bytes = Buffer.from(data, 'base64');
@@ -313,7 +318,7 @@ export async function saveMedia(q: Queryable, game: GameRow, organiserId: string
   const sniffed = sniffImage(bytes);
   if (sniffed !== type) throw new ApiError(400, 'That file isn’t the picture type it says it is.');
   const id = `m_${randomUUID()}`;
-  await q.query('insert into media (id, game_id, content_type, bytes, size, created_by) values ($1, $2, $3, $4, $5, $6)', [id, game.id, type, bytes, bytes.length, organiserId]);
+  await q.query('insert into media (id, game_id, owner_id, content_type, bytes, size, created_by) values ($1, $2, $3, $4, $5, $6, $7)', [id, to.gameId, to.gameId ? null : to.organiserId, type, bytes, bytes.length, to.organiserId]);
   return { url: `/api/media/${id}`, size: bytes.length };
 }
 

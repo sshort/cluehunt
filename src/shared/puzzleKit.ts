@@ -10,6 +10,9 @@ export interface PuzzleBase {
   answer: string; // the default answer (tables playing the default clues, or a hunt with no Builder teams)
   teamAnswers?: Record<string, string>; // a Builder team's own answer; blank or missing uses the default
   seed: string; // layouts come from it, so they stay the same until "Shuffle"
+  /** A copy of a Workshop puzzle: which one, and the version copied (its updatedAt), to offer updates. */
+  libraryId?: string;
+  libraryAt?: string;
 }
 
 /** A variant: the default ('') or a Builder team's, with its answer. */

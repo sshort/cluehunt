@@ -18,6 +18,11 @@
 //   POST /api/auth/accounts {email,name,siteAdmin}   site administrators: add one; emails a setup link
 //   PUT  /api/auth/accounts/:id {siteAdmin}  site administrators: change an account's role
 //   GET  /api/organiser/games                my games, with my role
+//   GET  /api/organiser/workshop             the Workshop: my puzzles, then those of people I share a game with
+//   POST /api/organiser/workshop {puzzle}    add a puzzle to my Workshop
+//   PUT  /api/organiser/workshop/:id {puzzle}    change one of mine
+//   DELETE /api/organiser/workshop/:id       remove one of mine
+//   POST /api/organiser/workshop/media {type,data}  a picture for a Workshop puzzle (mine, not a game's)
 //   GET  /api/organiser/examples             example hunts to start a game from (hunts/*.hunt.json)
 //   GET  /api/organiser/examples/:name       one example's hunt file
 //   POST /api/organiser/games {title,slug?,hunt?}
@@ -54,6 +59,7 @@ import type { Db } from './db';
 import * as G from './games';
 import * as O from './organiser';
 import * as P from './play';
+import * as W from './workshop';
 import * as L from './live';
 import { exampleFile, listExamples } from './examples';
 import { sendPasswordResetEmail } from './mail';
@@ -426,6 +432,24 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   // A picture for this game (compressed on the organiser's device): base64 in JSON.
+  app.get('/organiser/workshop', async (c) => c.json({ puzzles: await W.listWorkshop(db, me(c).id) }));
+  app.post('/organiser/workshop', async (c) => {
+    const b = await body(c);
+    return c.json(await db.tx((q) => W.createWorkshopPuzzle(q, me(c).id, b.puzzle)), 201);
+  });
+  app.put('/organiser/workshop/:id', async (c) => {
+    const b = await body(c);
+    return c.json(await db.tx((q) => W.updateWorkshopPuzzle(q, me(c).id, c.req.param('id'), b.puzzle)));
+  });
+  app.delete('/organiser/workshop/:id', async (c) => {
+    await db.tx((q) => W.deleteWorkshopPuzzle(q, me(c).id, c.req.param('id')));
+    return c.json({ ok: true });
+  });
+  app.post('/organiser/workshop/media', async (c) => {
+    const b = await body(c);
+    return c.json(await db.tx((q) => W.saveWorkshopMedia(q, me(c).id, b.type, b.data)), 201);
+  });
+
   app.post('/organiser/games/:slug/media', async (c) => {
     const b = await body(c);
     const out = await db.tx(async (q) => G.saveMedia(q, await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT), me(c).id, b.type, b.data));

@@ -231,6 +231,24 @@ alter table auth_settings add column require_symbol boolean not null default fal
     id: '012_team_clue_set',
     sql: `alter table teams add column clue_set_id text;`,
   },
+  {
+    // The Workshop: an organiser's puzzles to make, not tied to any game until a checkpoint uses
+    // one (it's copied into the hunt then). Their pictures belong to the organiser, not a game.
+    id: '013_puzzle_workshop',
+    sql: `
+create table workshop_puzzles (
+  id text primary key,
+  owner_id text not null references organisers(id) on delete cascade,
+  puzzle jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index workshop_puzzles_owner on workshop_puzzles (owner_id);
+alter table media alter column game_id drop not null;
+alter table media add column owner_id text references organisers(id) on delete cascade;
+alter table media add constraint media_belongs check (game_id is not null or owner_id is not null);
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

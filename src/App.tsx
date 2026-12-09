@@ -23,6 +23,7 @@ import { Scan, TagLanding } from './play/Scan';
 import { appFor, setApp } from './shared/install';
 import { Rehearsal } from './tools/Rehearsal';
 import { Home } from './Home';
+import { Workshop } from './workshop/Workshop';
 import { AccountAdmin, AccountSecurity, ForgotPassword, ResetPassword } from './auth/Account';
 import { RemoteSignInPhone } from './auth/RemoteSignIn';
 
@@ -92,6 +93,7 @@ export function App() {
         <Route path="/build" element={<GamesHome app="build" />} />
         <Route path="/build/games" element={<GamesHome app="build" />} />
         <Route path="/gm" element={<GamesHome app="gm" />} />
+        <Route path="/workshop" element={<Workshop />} />
         {/* Older links that didn't name a game: the same page in this device's last server game. */}
         <Route path="/test/rehearsal" element={<ToLastGm sub="rehearsal" />} />
         <Route path="/setup/walk" element={<ToLastGm sub="setup/walk" />} />

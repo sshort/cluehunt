@@ -4,7 +4,7 @@
 // game on this device, never in the hunt.
 import * as E from '../shared/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
@@ -47,7 +47,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const baseHunt = source === 'draft' ? db.draft : liveHunt(db);
   const chosenSet = baseHunt.clueSets?.find((s) => s.id === clueSetId);
   const hunt = effectiveHunt(chosenSet ? huntForClueSet(baseHunt, { id: '', name: '', code: '', wave: 1, session: 'live', clueSetId: chosenSet.id }) : baseHunt);
-  const puzzlePictures = usePictureData((baseHunt.puzzles ?? []).map((p) => (p.kind === 'jigsaw' ? p.picture : undefined)));
+  const puzzlePictures = usePictureData((baseHunt.puzzles ?? []).map((p) => (p.kind === 'jigsaw' || p.kind === 'tangram' ? p.picture : undefined)));
   const printables = [...printablesForHunt(baseHunt), ...puzzleFiles(baseHunt, puzzlePictures)];
   const view = printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
@@ -157,6 +157,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
       </div>
       {!!printables.length && (
         <div id="print-studio-downloads" role="tabpanel" aria-labelledby="print-studio-downloads-tab" hidden={view !== 'downloads'}>
+          <p className="small muted" style={{ margin: '0 0 12px' }}>Puzzles not at a checkpoint yet are under <b>Puzzles</b>. To make and test puzzles before a hunt needs them, use the <Link to="/workshop">Workshop</Link>; add one to this hunt from a checkpoint’s <i>At the checkpoint</i> tab.</p>
           <PrintableDownloads key={game.slug} files={printables} slug={game.slug} />
         </div>
       )}
