@@ -7,10 +7,14 @@ export const MAX_JOIN_CODES = 60;
 export const MIN_JOIN_CODE = 12;
 
 /** A new random join code: up to four letters of the card's name and eight random characters. */
-export function newJoinCode(label: string): string {
-  // "Team Red" → RED, but "Team 1" → TEAM rather than XXXX.
+/** A join code's first four letters, from the name on its card: "Team Red" → RED, but "Team 1" → TEAM rather than XXXX. */
+export function joinCodePrefix(label: string): string {
   const letters = (t: string) => t.replace(/[^a-z]/gi, '');
-  const prefix = (letters(label.replace(/^team\s+/i, '')) || letters(label) || 'TEAM').slice(0, 4).toUpperCase().padEnd(4, 'X');
+  return (letters(label.replace(/^team\s+/i, '')) || letters(label) || 'TEAM').slice(0, 4).toUpperCase().padEnd(4, 'X');
+}
+
+export function newJoinCode(label: string): string {
+  const prefix = joinCodePrefix(label);
   return `${prefix}-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('')}`;
 }
 

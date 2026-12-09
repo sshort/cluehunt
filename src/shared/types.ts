@@ -233,6 +233,7 @@ export interface PrintableFile {
   description?: string;
   group?: string;
   teamPack?: string; // files with the same name form one team's downloadable pack
+  spareFor?: string; // worked out, never stored: tagged for a team this hunt doesn't have (a bundled "Team C")
   checkpointId?: string; // adds the checkpoint name to the Downloadables label
 }
 

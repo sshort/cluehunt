@@ -3,6 +3,8 @@ import { printableAssetUrl, printableDownloadName } from '../shared/printableCat
 import type { PrintableFile } from '../shared/types';
 import { zipFiles } from '../shared/zip';
 
+const SPARE = 'Spare team files';
+
 export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; slug: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -11,10 +13,14 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
   const allPaths = [...new Set(files.map((file) => file.path))];
   const hasCarolFiles = files.some((file) => file.path.startsWith('/printables/christmas-carol/'));
   const hasPresentFiles = files.some((file) => file.path.startsWith('/printables/christmas-present/'));
-  const shared = files.filter((file) => !file.teamPack);
+  const shared = files.filter((file) => !file.teamPack && !file.spareFor);
+  const spare = files.filter((file) => file.spareFor);
   const packs = new Map<string, PrintableFile[]>();
   for (const file of files) if (file.teamPack) packs.set(file.teamPack, [...(packs.get(file.teamPack) ?? []), file]);
-  const sections = packs.size ? [{ name: 'Shared files', items: shared }, ...[...packs].map(([name, items]) => ({ name, items }))] : [{ name: 'Files', items: files }];
+  const sections = [
+    ...(packs.size || spare.length ? [{ name: 'Shared files', items: shared }, ...[...packs].map(([name, items]) => ({ name, items }))] : [{ name: 'Files', items: files }]),
+    ...(spare.length ? [{ name: SPARE, items: spare }] : []),
+  ].filter((s) => s.items.length);
   const toggle = (path: string) => setSelected((before) => before.includes(path) ? before.filter((p) => p !== path) : [...before, path]);
 
   const downloadZip = async (items: PrintableFile[], name = `${slug}-printables.zip`) => {
@@ -109,8 +115,9 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
               </>}
             </div>
             {pack && <span className="small muted">Includes the shared files above.</span>}
+            {name === SPARE && <span className="small muted">Made for teams this hunt doesn’t have ({[...new Set(items.map((f) => f.spareFor))].join(', ')}). Use them for an extra table, or give them to one of your teams on Builder → Teams.</span>}
             {[...groups].map(([group, groupFiles]) => <div key={group} className="col" style={{ gap: 8 }}>
-              {packs.size > 0 && <h4 style={{ fontSize: 13, fontWeight: 700 }}>{group}</h4>}
+              {(packs.size > 0 || spare.length > 0) && <h4 style={{ fontSize: 13, fontWeight: 700 }}>{group}</h4>}
               <div className="printable-grid">{groupFiles.map(renderFile)}</div>
             </div>)}
           </section>;
