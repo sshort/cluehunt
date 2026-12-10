@@ -4,7 +4,7 @@ import { goalProblems, goalSummary, huntGoal, missionLine, piecesTitle } from '.
 import { sealHunt } from './seal';
 import type { Hunt } from './types';
 
-const christmas = () => JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+const christmas = () => JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
 
 describe('the hunt’s goal', () => {
   it('the Christmas game: the cryptex on the phone, opened with 4286 from four checkpoints', () => {
