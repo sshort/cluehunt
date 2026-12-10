@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-10T16:38:59.801Z",
+  "exportedAt": "2026-12-10T17:16:42.543Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -77,6 +77,11 @@
           "A sixpence."
         ],
         "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "sixpence|a sixpence|silver sixpence|a silver sixpence|6d",
+          "prompt": "Ask the team: in the old days, what coin was hidden in the Christmas pudding for luck?"
+        },
         "estMin": 3,
         "findMe": "Open the mini-game from this clue",
         "hotCold": {
@@ -92,12 +97,7 @@
           "title": "Pull the Christmas Cracker",
           "prompt": "Tap PULL! while the needle is in the gold band. Make three good pulls in a row."
         },
-        "backupSpot": "The host can provide XMS-02",
-        "answer": {
-          "match": "list",
-          "value": "sixpence|a sixpence|silver sixpence|a silver sixpence|6d",
-          "prompt": "Ask the team: in the old days, what coin was hidden in the Christmas pudding for luck?"
-        }
+        "backupSpot": "The host can provide XMS-02"
       },
       {
         "id": "stop_mxeyt5uiof15",
@@ -134,20 +134,25 @@
           "x": 79,
           "y": 55
         },
-        "clue": "One last parcel needs wrapping. The symbol you found at Checkpoint 5 belongs here too. Complete the on-screen fold, then fold your paper parcel as a team and see what its windows reveal.",
+        "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Ask the host which symbol on the insert is your team’s.",
         "code": "XMS-07",
         "name": "Wrap the Last Present",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
-          "Your team-card riddle points to a symbol on the insert. Look for the short tick on the parcel.",
-          "Align that symbol with the tick. Put the insert letters down, fold the sides, bottom, then top, and turn the parcel over. Read the four windows from top to bottom.",
+          "Lay the parcel flat, windows up. Put the insert letters-down on the middle square, with its top edge on the upper fold line and your team’s symbol against the short tick just above it.",
+          "Fold the left and right flaps in, then the bottom, then the big top flap. Turn the parcel over and read the four windows from top to bottom.",
           "The windows spell ENVELOPE."
         ],
         "notes": [
           "Answer source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
-          "Two-to-four-team Cricut parcel net and team inserts: christmas-present-fold.md. Each team’s chosen symbol reveals ENVELOPE on its own insert; other symbols reveal real decoy words."
+          "Christmas kit parcel (hunts/christmas-present-fold.md): one Cricut-cut parcel net and one two-sided insert per team, in each team’s pack under Print → Downloads. Team Elves uses the holly, Team Reindeers the bell; each team’s clue names its symbol. The other symbols show decoy words (STOCKING, SNOWBALL, REINDEER)."
         ],
+        "answer": {
+          "match": "exact",
+          "value": "envelope",
+          "prompt": "Ask the team: fold your paper parcel. What do its windows spell?"
+        },
         "estMin": 6,
         "findMe": "Use your team’s paper parcel and insert",
         "letter": "I",
@@ -165,12 +170,7 @@
           "pattern": "candy"
         },
         "backupSpot": "The host can provide XMS-07",
-        "instruction": "Enter the word revealed by the windows of the folded parcel.",
-        "answer": {
-          "match": "exact",
-          "value": "envelope",
-          "prompt": "Ask the team: fold your paper parcel. What do its windows spell?"
-        }
+        "instruction": "Enter the word revealed by the windows of the folded parcel."
       },
       {
         "id": "great-wave",
@@ -521,6 +521,9 @@
               "threshold": 0.49
             },
             "puzzleId": "pz_mxhfvrmlqjg1ampl"
+          },
+          "present": {
+            "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Your team’s symbol is the holly."
           }
         }
       },
@@ -558,6 +561,9 @@
               "threshold": 0.5
             },
             "puzzleId": "pz_mxhfy5q61ldq2jda"
+          },
+          "present": {
+            "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Your team’s symbol is the bell."
           }
         }
       }
@@ -657,23 +663,19 @@
       },
       {
         "path": "/printables/christmas-present/christmas-present-net.svg",
-        "label": "Checkpoint 7 · Parcel net (cut and score)",
-        "checkpointId": ""
+        "label": "Checkpoint 7 · Parcel net (cut and score)"
       },
       {
         "path": "/printables/christmas-present/christmas-present-insert-back.svg",
-        "label": "Checkpoint 7 · Common symbol face",
-        "checkpointId": ""
+        "label": "Checkpoint 7 · Common symbol face"
       },
       {
         "path": "/printables/christmas-present/christmas-present-insert-holly.svg",
-        "label": "Checkpoint 7 · Team A hidden letter face",
-        "checkpointId": ""
+        "label": "Checkpoint 7 · Team A hidden letter face"
       },
       {
         "path": "/printables/christmas-present/christmas-present-insert-bell.svg",
-        "label": "Checkpoint 7 · Team B hidden letter face",
-        "checkpointId": ""
+        "label": "Checkpoint 7 · Team B hidden letter face"
       },
       {
         "path": "/printables/christmas-present/christmas-present-insert-mitten.svg",
