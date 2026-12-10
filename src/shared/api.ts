@@ -157,7 +157,7 @@ const org = (slug: string) => `/organiser/games/${s(slug)}`;
 export const orgStreamUrl = (slug: string) => `/api${org(slug)}/stream`;
 
 /** An API key as its owner sees it (the key itself is shown only when made). */
-export interface ApiKeyInfo { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null }
+export interface ApiKeyInfo { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null; canEdit: boolean }
 
 export const api = {
   snapshot: (slug: string, token?: string) => call<PlaySnapshot>('GET', `/play/${s(slug)}`, undefined, token),
@@ -185,7 +185,7 @@ export const api = {
   resetPassword: (token: string, password: string) => call<{ ok: true }>('POST', '/auth/reset-password', { token, password }),
   changePassword: (currentPassword: string, newPassword: string) => call<{ ok: true }>('POST', '/auth/change-password', { currentPassword, newPassword }),
   apiKeys: () => call<{ keys: ApiKeyInfo[] }>('GET', '/auth/api-keys'),
-  createApiKey: (name: string) => call<{ key: string; apiKey: ApiKeyInfo }>('POST', '/auth/api-keys', { name }),
+  createApiKey: (name: string, canEdit = false) => call<{ key: string; apiKey: ApiKeyInfo }>('POST', '/auth/api-keys', { name, canEdit }),
   revokeApiKey: (id: string) => call<{ ok: true }>('DELETE', `/auth/api-keys/${encodeURIComponent(id)}`),
   myGames: () => call<{ games: ServerGame[] }>('GET', '/organiser/games'),
   slugFree: (slug: string) => call<{ ok: boolean; problem: string | null }>('GET', `/organiser/slugs/${s(slug)}`),

@@ -1180,7 +1180,9 @@ describe('API keys and export', () => {
     expect((await call('GET', '/organiser/games/sedgeford/export?setup=0', { headers: auth })).json.setup).toBeUndefined();
 
     // Read-only, and only its owner's games; it can't manage keys.
+    expect(listed.json.keys[0].canEdit).toBe(false);
     expect((await call('PUT', '/organiser/games/sedgeford/draft', { headers: auth, body: { hunt: seedHunt() } })).status).toBe(403);
+    expect((await call('POST', '/organiser/games', { headers: auth, body: { title: 'Nope' } })).status).toBe(403);
     expect((await call('GET', '/auth/api-keys', { headers: auth })).status).toBe(401);
     await addOrganiser(db, 'stranger@example.com', 'Stranger', PW);
     const other = await login('stranger@example.com');
@@ -1190,5 +1192,44 @@ describe('API keys and export', () => {
     expect((await call('DELETE', `/auth/api-keys/${listed.json.keys[0].id}`, { cookie: owner })).status).toBe(200);
     expect((await call('GET', '/organiser/games', { headers: auth })).status).toBe(401);
     expect((await call('GET', '/organiser/games', { headers: { authorization: 'Bearer chk_nonsense' } })).status).toBe(401);
+  });
+
+  it('a key made to save hunts saves drafts, makes games and stores pictures, and nothing else', async () => {
+    const owner = await login('owner@example.com');
+    const made = await call('POST', '/auth/api-keys', { cookie: owner, body: { name: 'Push hunts', canEdit: true } });
+    expect(made.status).toBe(201);
+    expect(made.json.apiKey.canEdit).toBe(true);
+    const auth = { authorization: `Bearer ${made.json.key}` };
+
+    // Save a draft, with a conflict check like the Builder's.
+    const before = (await call('GET', '/organiser/games/sedgeford', { headers: auth })).json;
+    const hunt = { ...before.draft, title: 'The Sedgeford Hunt (pushed)' };
+    const saved = await call('PUT', '/organiser/games/sedgeford/draft', { headers: auth, body: { hunt, baseSavedAt: before.savedAt } });
+    expect(saved.status).toBe(200);
+    expect((await call('GET', '/organiser/games/sedgeford', { cookie: owner })).json.draft.title).toBe('The Sedgeford Hunt (pushed)');
+    expect((await call('PUT', '/organiser/games/sedgeford/draft', { headers: auth, body: { hunt, baseSavedAt: before.savedAt } })).status).toBe(409);
+    expect((await call('POST', '/organiser/games/sedgeford/media', { headers: auth, body: { type: 'image/png', data: PNG } })).status).toBe(201);
+    expect((await call('POST', '/organiser/games', { headers: auth, body: { title: 'Pushed game', slug: 'pushed-game' } })).status).toBe(201);
+
+    // Never publish, delete, change the link or people, or touch the live game.
+    for (const [method, path, body] of [
+      ['POST', '/organiser/games/sedgeford/publish', {}],
+      ['DELETE', '/organiser/games/pushed-game', undefined],
+      ['PATCH', '/organiser/games/pushed-game', { slug: 'other' }],
+      ['PUT', '/organiser/games/sedgeford/members', { email: 'x@example.com', role: 'editor' }],
+      ['PUT', '/organiser/games/sedgeford/state', { rehearsalNotes: 'x' }],
+      ['POST', '/organiser/games/sedgeford/events', { events: [] }],
+      ['POST', '/organiser/games/sedgeford/reset-live', {}],
+      ['POST', '/organiser/workshop', { puzzle: {} }],
+    ] as const) {
+      expect((await call(method, path, { headers: auth, ...(body ? { body } : {}) })).status, `${method} ${path}`).toBe(403);
+    }
+    expect((await call('GET', '/auth/api-keys', { headers: auth })).status).toBe(401);
+
+    // Only games its owner can edit.
+    await addOrganiser(db, 'stranger2@example.com', 'Stranger', PW);
+    const other = await login('stranger2@example.com');
+    const otherKey = (await call('POST', '/auth/api-keys', { cookie: other, body: { name: 'x', canEdit: true } })).json.key;
+    expect((await call('PUT', '/organiser/games/sedgeford/draft', { headers: { authorization: `Bearer ${otherKey}` }, body: { hunt } })).status).toBe(404);
   });
 });

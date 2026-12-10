@@ -228,6 +228,8 @@ export interface ApiKey {
   prefix: string;
   createdAt: string;
   lastUsedAt: string | null;
+  /** Can also save hunts: create games, save drafts and their pictures (never publish or delete). */
+  canEdit: boolean;
 }
 
 export const API_KEY_PREFIX = 'chk_';
@@ -235,32 +237,32 @@ export const MAX_API_KEYS = 10;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 
 /** Make a key for scripts. The key is returned once; only its hash is stored. */
-export async function createApiKey(q: Queryable, organiserId: string, name: string): Promise<{ key: string; apiKey: ApiKey }> {
+export async function createApiKey(q: Queryable, organiserId: string, name: string, canEdit = false): Promise<{ key: string; apiKey: ApiKey }> {
   const n = (await q.query<{ n: number }>('select count(*)::int as n from api_keys where organiser_id = $1', [organiserId])).rows[0].n;
   if (n >= MAX_API_KEYS) throw new AccountError(`You already have ${MAX_API_KEYS} API keys. Revoke one first.`);
   const key = API_KEY_PREFIX + randomBytes(32).toString('base64url');
   const id = randomUUID();
   const label = name.trim().slice(0, 60) || 'API key';
-  const row = (await q.query<{ created_at: string }>('insert into api_keys (id, organiser_id, name, prefix, token_hash) values ($1, $2, $3, $4, $5) returning created_at',
-    [id, organiserId, label, key.slice(0, 10), tokenHash(key)])).rows[0];
-  return { key, apiKey: { id, name: label, prefix: key.slice(0, 10), createdAt: iso(row.created_at)!, lastUsedAt: null } };
+  const row = (await q.query<{ created_at: string }>('insert into api_keys (id, organiser_id, name, prefix, token_hash, can_edit) values ($1, $2, $3, $4, $5, $6) returning created_at',
+    [id, organiserId, label, key.slice(0, 10), tokenHash(key), canEdit])).rows[0];
+  return { key, apiKey: { id, name: label, prefix: key.slice(0, 10), createdAt: iso(row.created_at)!, lastUsedAt: null, canEdit } };
 }
 
 export async function listApiKeys(q: Queryable, organiserId: string): Promise<ApiKey[]> {
-  const rows = (await q.query<{ id: string; name: string; prefix: string; created_at: string; last_used_at: string | null }>(
-    'select id, name, prefix, created_at, last_used_at from api_keys where organiser_id = $1 order by created_at', [organiserId])).rows;
-  return rows.map((r) => ({ id: r.id, name: r.name, prefix: r.prefix, createdAt: iso(r.created_at)!, lastUsedAt: iso(r.last_used_at) }));
+  const rows = (await q.query<{ id: string; name: string; prefix: string; created_at: string; last_used_at: string | null; can_edit: boolean }>(
+    'select id, name, prefix, created_at, last_used_at, can_edit from api_keys where organiser_id = $1 order by created_at', [organiserId])).rows;
+  return rows.map((r) => ({ id: r.id, name: r.name, prefix: r.prefix, createdAt: iso(r.created_at)!, lastUsedAt: iso(r.last_used_at), canEdit: r.can_edit }));
 }
 
 export async function revokeApiKey(q: Queryable, organiserId: string, id: string): Promise<boolean> {
   return (await q.query('delete from api_keys where id = $1 and organiser_id = $2 returning id', [id, organiserId])).rows.length > 0;
 }
 
-/** The organiser an API key belongs to (null: no such key). Notes when it was last used. */
-export async function apiKeyOrganiser(q: Queryable, key: string | undefined): Promise<Organiser | null> {
+/** The organiser an API key belongs to, and whether it can save hunts (null: no such key). Notes when it was last used. */
+export async function apiKeyOrganiser(q: Queryable, key: string | undefined): Promise<{ organiser: Organiser; canEdit: boolean } | null> {
   if (!key?.startsWith(API_KEY_PREFIX)) return null;
-  const row = (await q.query<Organiser & { keyId: string }>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", k.id as "keyId" from api_keys k join organisers o on o.id = k.organiser_id where k.token_hash = $1', [tokenHash(key)])).rows[0];
+  const row = (await q.query<Organiser & { keyId: string; canEdit: boolean }>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", k.id as "keyId", k.can_edit as "canEdit" from api_keys k join organisers o on o.id = k.organiser_id where k.token_hash = $1', [tokenHash(key)])).rows[0];
   if (!row) return null;
   await q.query('update api_keys set last_used_at = now() where id = $1', [row.keyId]);
-  return { id: row.id, email: row.email, name: row.name, siteAdmin: row.siteAdmin };
+  return { organiser: { id: row.id, email: row.email, name: row.name, siteAdmin: row.siteAdmin }, canEdit: row.canEdit };
 }

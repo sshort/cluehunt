@@ -143,12 +143,14 @@ export function AccountSecurity() {
 }
 
 /**
- * API keys for scripts: read-only (list your games, export them as hunt files). Each key is
- * shown once, when it's made; revoke one you no longer use.
+ * API keys for scripts: read-only (list your games, export them as hunt files), or, when made to,
+ * also saving hunts (new games, drafts). Each key is shown once, when it's made; revoke one you no
+ * longer use.
  */
 function ApiKeys() {
   const [keys, setKeys] = useState<ApiKeyInfo[] | null>(null);
   const [name, setName] = useState('');
+  const [canEdit, setCanEdit] = useState(false);
   const [fresh, setFresh] = useState('');
   const [message, setMessage] = useState('');
   const load = () => api.apiKeys().then((r) => setKeys(r.keys), (err: Error) => setMessage(err.message));
@@ -157,8 +159,8 @@ function ApiKeys() {
     event.preventDefault();
     setMessage('');
     try {
-      const r = await api.createApiKey(name || 'API key');
-      setFresh(r.key); setName('');
+      const r = await api.createApiKey(name || 'API key', canEdit);
+      setFresh(r.key); setName(''); setCanEdit(false);
       await load();
     } catch (err) { setMessage((err as Error).message); }
   };
@@ -169,7 +171,7 @@ function ApiKeys() {
   const when = (t: string | null) => (t ? new Date(t).toLocaleString() : 'never');
   return <section className="card r16" aria-label="API keys">
     <h2>API keys</h2>
-    <span className="small muted" style={{ lineHeight: 1.45 }}>For scripts, such as <code>npm run pull-hunts</code>, which saves your hunts into the code repository. A key is read-only: it can list and export the games you can open, but never change anything. Treat it like a password.</span>
+    <span className="small muted" style={{ lineHeight: 1.45 }}>For scripts, such as <code>npm run pull-hunts</code>, which saves your hunts into the code repository. A key reads: it can list and export the games you can open. A key that can also <b>save hunts</b> (for <code>npm run push-hunt</code>) can make games and save drafts of games you can edit, never publish, delete or change who can open them, or touch a live game. Treat a key like a password.</span>
     {fresh && <div className="note col" role="status" style={{ gap: 6, alignItems: 'stretch' }}>
       <b>Your new key: copy it now, it won’t be shown again.</b>
       <code style={{ wordBreak: 'break-all', userSelect: 'all', background: '#fff', padding: '6px 8px', borderRadius: 6 }}>{fresh}</code>
@@ -182,12 +184,14 @@ function ApiKeys() {
       {keys.map((k) => <div key={k.id} className="row wrap" style={{ gap: 10, alignItems: 'center', fontSize: 14 }}>
         <b style={{ flex: '1 1 140px' }}>{k.name}</b>
         <code className="small">{k.prefix}…</code>
+        <span className="small" style={{ fontWeight: 600, color: k.canEdit ? 'var(--brass-dark)' : 'var(--muted)' }}>{k.canEdit ? 'Reads and saves hunts' : 'Read-only'}</span>
         <span className="small muted">made {when(k.createdAt)} · last used {when(k.lastUsedAt)}</span>
         <button type="button" className="mini" style={{ color: 'var(--error)' }} onClick={() => void revoke(k)}>Revoke</button>
       </div>)}
     </div>}
     <form className="row wrap" style={{ gap: 8 }} onSubmit={(event) => void make(event)}>
       <input className="fld" style={{ flex: '1 1 200px' }} placeholder="What it’s for, e.g. Laptop hunt export" maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+      <label className="row small" style={{ gap: 6, alignItems: 'center' }}><input type="checkbox" checked={canEdit} onChange={(event) => setCanEdit(event.target.checked)} /> Can also save hunts</label>
       <button className="btn outline">Make a key</button>
     </form>
     {message && <span className="small err" role="alert">{message}</span>}
