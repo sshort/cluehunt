@@ -14,6 +14,7 @@ import { useHuntFiles } from './ImportExport';
 import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { CheckpointPuzzles, PuzzlesSection } from './Puzzles';
+import { puzzlePlayedBy } from '../shared/puzzles';
 import { PeopleCard } from './People';
 import { PhotoTab } from './PhotoTab';
 import { SightTab } from './SightTab';
@@ -261,14 +262,14 @@ function ClueSetsSection() {
   };
   return <div style={{ padding: '24px 28px', maxWidth: 1100, margin: '0 auto' }} className="col">
     <h1 className="display">Teams</h1>
-    <p className="muted" style={{ lineHeight: 1.5 }}>A team here is a version of the hunt plus the <b>join code</b> on its table card. Red and Blue can have their own clues, answers, jigsaw pictures or photos to find: set them on a checkpoint’s <b>Version</b> tabs; anything left blank uses the default. Guests who scan Red’s card join Red together and play Red’s clues. No players here; they appear in the Games Master on the day.</p>
+    <p className="muted" style={{ lineHeight: 1.5 }}>A team here is a version of the hunt plus the <b>join code</b> on its table card. Red and Blue can have their own clues, answers, physical puzzles, jigsaw pictures or photos to find: set them on a checkpoint’s <b>Version</b> tabs; anything left blank uses the default. Guests who scan Red’s card join Red together and play Red’s clues. No players here; they appear in the Games Master on the day.</p>
     <section className="card flush r16" aria-label="Builder teams">
       {!sets.length && <span className="small muted" style={{ display: 'block', padding: '16px 16px 4px' }}>No teams yet: everyone plays the same clues.</span>}
       {sets.length > 0 && <div className="scroll-x">
         <table>
           <thead><tr><th style={{ width: 56 }} /><th>Team</th><th>Own content</th><th>Join cards</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
           <tbody>{sets.map((team) => {
-            const custom = hunt.stops.filter((s) => overrideSummary(team.overrides[s.id])).length;
+            const custom = hunt.stops.filter((s) => overrideSummary(team.overrides[s.id], { hunt, stopId: s.id, teamId: team.id })).length;
             const cards = (hunt.joinCodes ?? []).filter((c) => c.clueSetId === team.id).length;
             const open = lookOpen === team.id;
             return <Fragment key={team.id}>
@@ -316,7 +317,7 @@ function ClueSetsSection() {
               <td>{E.stopLabel(hunt, i)}</td>
               <td>{st.name} <span className="small muted">{arrivalShort(st)}</span></td>
               {sets.map((t) => {
-                const what = overrideSummary(t.overrides[st.id]);
+                const what = overrideSummary(t.overrides[st.id], { hunt, stopId: st.id, teamId: t.id });
                 const missing = need && !(need === 'photo' ? t.overrides[st.id]?.photo?.target : t.overrides[st.id]?.sight?.refs.length);
                 return <td key={t.id}><Link to={O.build()} onClick={() => openAt(t.id, st.id)} aria-label={`${t.name}’s version of ${st.name}`} style={{ textDecoration: 'none', color: missing ? 'var(--error)' : what ? 'var(--green-hover)' : 'var(--muted)', fontWeight: what || missing ? 600 : 400 }}>{missing ? `⚠ needs a ${need}` : what || '—'}</Link></td>;
               })}
@@ -408,6 +409,8 @@ function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
   const name = team.name || 'this team';
   const section = (title: string, children: ReactNode) => <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 16 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>{title}</h2>{children}</div>;
   const arrivalOwn = (stop.type === 'Photo' && f.photo) || (stop.type === 'Sight' && f.sight);
+  // A physical puzzle this team plays here sets its answer (syncPuzzleAnswers), so it isn't edited here.
+  const puzzleSetsAnswer = (hunt.puzzles ?? []).some((p) => p.stopId === stop.id && puzzlePlayedBy(p, team.id, hunt));
   return <div className="col" style={{ gap: 18, margin: '-22px -24px -26px', padding: '22px 24px 26px', background: 'var(--tint)', borderRadius: '0 0 16px 16px' }}>
     <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
       <span className="grow" style={{ fontSize: 14 }}>Editing <b>{name}’s version</b> of this checkpoint. Anything left blank or unticked uses the <b>Default</b>. Its name, place, code, placement and hints are shared by every team.</span>
@@ -424,12 +427,13 @@ function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
         {override?.sight && <SightTab key={`${team.id}:${stop.id}`} stop={teamStop} hunt={hunt} teamId={team.id} />}
       </>}
     </>)}
-    {stop.type !== 'Lockbox' && (stop.challenge || f.answers) && section('At the checkpoint', <>
+    {stop.type !== 'Lockbox' && (stop.challenge || f.answers || hunt.puzzles?.length) && section('At the checkpoint', <>
+      {!isFinale(hunt, stop) && <CheckpointPuzzles stop={stop} team={team} />}
       {stop.challenge && <>
         <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.challenge} onChange={(e) => change((o) => { o.challenge = e.target.checked ? structuredClone(stop.challenge) : undefined; })} />Different mini-game for {name} (for example its own jigsaw picture)</label>
         {override?.challenge && <ChallengeEditor key={`${team.id}:${stop.id}`} stop={teamStop} edit={editMedia('challenge')} locked />}
       </>}
-      {f.answers && <>
+      {f.answers && !puzzleSetsAnswer && <>
         {stop.answer && <div className="small muted">Default question: {stop.answer.prompt} · Default answer: {stop.answer.value}</div>}
         <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.answer} onChange={(e) => change((o) => {
           o.answer = e.target.checked ? { value: stop.answer?.value ?? '', match: stop.answer?.match ?? 'exact', prompt: stop.answer?.prompt ?? 'What did you find?' } : undefined;
@@ -532,7 +536,7 @@ function StopsSection() {
         <div style={{ padding: '10px 24px 0' }}><SpotSummary stop={stop} onPlace={() => setTab('place')} /></div>
         {teams.length > 0 && <div role="tablist" aria-label="Whose version of this checkpoint" className="row wrap" style={{ padding: '14px 24px 0', gap: 6, alignItems: 'center' }}>
           <span className="small muted" style={{ marginRight: 4 }}>Version:</span>
-          {[{ id: '', name: 'Default', what: '' }, ...teams.map((t) => ({ id: t.id, name: t.name || 'Unnamed team', what: overrideSummary(t.overrides[stop.id]) }))].map((v) => (
+          {[{ id: '', name: 'Default', what: '' }, ...teams.map((t) => ({ id: t.id, name: t.name || 'Unnamed team', what: overrideSummary(t.overrides[stop.id], { hunt, stopId: stop.id, teamId: t.id }) }))].map((v) => (
             <button key={v.id || 'default'} role="tab" aria-selected={team?.id === v.id || (!team && !v.id)} className={(team?.id ?? '') === v.id ? 'primary-sm' : 'ghost'} style={{ padding: '6px 12px' }} title={v.what ? `Own ${v.what}` : v.id ? 'Uses the default' : 'What every team sees unless its own version changes it'} onClick={() => pickTeam(v.id)}>
               {v.name}{v.what && <span style={{ fontWeight: 400, opacity: 0.85, marginLeft: 6 }}>· own {v.what}</span>}
             </button>
@@ -571,8 +575,10 @@ function StopsSection() {
 
 type Edit = (fn: (s: Stop) => void) => void;
 
-function overrideSummary(o: ClueSetOverride | undefined): string {
-  return [o?.clue && 'clue', o?.answer && 'answer', o?.challenge && 'mini-game', o?.photo && 'photo', o?.sight && 'sight'].filter(Boolean).join(', ');
+/** What a team has of its own at a checkpoint: "clue, puzzle". With the hunt and checkpoint, a physical puzzle only some teams play counts. */
+function overrideSummary(o: ClueSetOverride | undefined, own?: { hunt: Hunt; stopId: string; teamId: string }): string {
+  const puzzle = own && (own.hunt.puzzles ?? []).some((p) => p.stopId === own.stopId && p.playedBy?.length && puzzlePlayedBy(p, own.teamId, own.hunt));
+  return [o?.clue && 'clue', puzzle ? 'puzzle' : o?.answer && 'answer', o?.challenge && 'mini-game', o?.photo && 'photo', o?.sight && 'sight'].filter(Boolean).join(', ');
 }
 
 function Field({ label, children, flex }: { label: string; children: ReactNode; flex?: string }) {

@@ -9,6 +9,12 @@ export interface PuzzleBase {
   stopId: string; // the checkpoint it's played at
   answer: string; // the default answer (tables playing the default clues, or a hunt with no Builder teams)
   teamAnswers?: Record<string, string>; // a Builder team's own answer; blank or missing uses the default
+  /**
+   * Who plays it at its checkpoint: '' for tables on the default clues, else Builder team ids. Missing
+   * or empty means everyone, so two teams can play different puzzles at one checkpoint. A hunt's copy
+   * only: Workshop puzzles have no teams.
+   */
+  playedBy?: string[];
   seed: string; // layouts come from it, so they stay the same until "Shuffle"
   /** A copy of a Workshop puzzle: which one, and the version copied (its updatedAt), to offer updates. */
   libraryId?: string;
