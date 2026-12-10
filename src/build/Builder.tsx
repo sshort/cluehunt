@@ -419,7 +419,7 @@ function StopsSection() {
   // Which version of the checkpoint is being edited: the default, or one Builder team's (kept while moving between checkpoints).
   const [teamId, setTeamId] = useState(() => sessionStorage.getItem('cluehunt.build.team') ?? '');
   const teams = hunt.clueSets ?? [];
-  const team = teams.find((t) => t.id === teamId);
+  const [opened, setOpened] = useState<string[]>([]); // checkpoints switched to "different for each team", before any team has its own
   const pickTeam = (id: string) => {
     setTeamId(id);
     sessionStorage.setItem('cluehunt.build.team', id);
@@ -432,6 +432,9 @@ function StopsSection() {
   const [listSel, setListSel] = useState<string | null>(null);
   const idx = Math.max(0, hunt.stops.findIndex((s) => s.id === selId));
   const stop = hunt.stops[idx];
+  // Most checkpoints are the same for every team: their team versions show only once one has its own, or when asked for.
+  const perTeam = !!stop && (teams.some((t) => t.overrides[stop.id]) || opened.includes(stop.id));
+  const team = perTeam ? teams.find((t) => t.id === teamId) : undefined;
   const pick = (id: string) => {
     setSelId(id);
     sessionStorage.setItem('cluehunt.build.sel', id);
@@ -499,13 +502,26 @@ function StopsSection() {
           </div>
         </div>
         <div style={{ padding: '10px 24px 0' }}><SpotSummary stop={stop} onPlace={() => setTab('place')} /></div>
-        {teams.length > 0 && <div role="tablist" aria-label="Whose version of this checkpoint" className="row wrap" style={{ padding: '14px 24px 0', gap: 6, alignItems: 'center' }}>
+        {teams.length > 0 && !perTeam && <div className="row wrap" style={{ padding: '14px 24px 0', gap: 10, alignItems: 'center' }}>
+          <span className="small muted">Same for every team.</span>
+          <button className="mini" onClick={() => setOpened((o) => [...o, stop.id])} title="Give some Builder teams their own clue, answer, puzzle or picture here">Different for each team…</button>
+        </div>}
+        {teams.length > 0 && perTeam && <div role="tablist" aria-label="Whose version of this checkpoint" className="row wrap" style={{ padding: '14px 24px 0', gap: 6, alignItems: 'center' }}>
           <span className="small muted" style={{ marginRight: 4 }}>Version:</span>
           {[{ id: '', name: 'Default', what: '' }, ...teams.map((t) => ({ id: t.id, name: t.name || 'Unnamed team', what: overrideSummary(t.overrides[stop.id], { hunt, stopId: stop.id, teamId: t.id }) }))].map((v) => (
             <button key={v.id || 'default'} role="tab" aria-selected={team?.id === v.id || (!team && !v.id)} className={(team?.id ?? '') === v.id ? 'primary-sm' : 'ghost'} style={{ padding: '6px 12px' }} title={v.what ? `Own ${v.what}` : v.id ? 'Uses the default' : 'What every team sees unless its own version changes it'} onClick={() => pickTeam(v.id)}>
               {v.name}{v.what && <span style={{ fontWeight: 400, opacity: 0.85, marginLeft: 6 }}>· own {v.what}</span>}
             </button>
           ))}
+          <button className="mini" style={{ marginLeft: 'auto' }} title="Every team sees the default here" onClick={() => {
+            const own = teams.filter((t) => t.overrides[stop.id]);
+            const their = (n: string) => (n.endsWith('s') ? `${n}’` : `${n}’s`);
+            const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] ?? '');
+            if (own.length && !confirm(`Make ${stop.name} the same for every team? This clears ${and(own.map((t) => `${their(t.name || 'Unnamed team')} own ${and((overrideSummary(t.overrides[stop.id]) || 'version').split(', '))}`))} here.`)) return;
+            if (own.length) set((h) => { for (const t of h.clueSets ?? []) delete t.overrides[stop.id]; });
+            setOpened((o) => o.filter((x) => x !== stop.id));
+            pickTeam('');
+          }}>Same for every team</button>
         </div>}
         {team ? <div className="col" style={{ padding: '22px 24px 26px', gap: 18 }}><TeamOverrideEditor stop={stop} team={team} /></div> : <>
         <div role="tablist" aria-label="Checkpoint settings" className="tabs" style={{ padding: '16px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
