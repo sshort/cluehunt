@@ -7,7 +7,10 @@ import { getEmbedder, loadImage } from '../components/embedder';
 import { SightScanner } from '../components/SightScanner';
 import { plannedGps } from '../shared/engine';
 import { storePicture } from '../shared/pictures';
-import { encodeEmbedding, ghostOutline, SIGHT_DEFAULTS, SIGHT_FP } from '../shared/sight';
+import { encodeEmbedding, SIGHT_DEFAULTS, SIGHT_FP } from '../shared/sight';
+import { traceGhost } from '../components/ghost';
+import { withRivals } from '../shared/clueSets';
+import { PictureTest } from './PictureTest';
 import { referenceViews } from '../components/sightViews';
 import { api } from '../shared/api';
 import { getDB, openGame, saveDraft } from '../shared/store';
@@ -46,19 +49,6 @@ async function fingerprint(img: HTMLImageElement): Promise<Pick<SightRef, 'emb' 
 
 const MAX_REFS = 4;
 const EMPTY: SightStop = { refs: [], showGhost: true, threshold: SIGHT_DEFAULTS.threshold, radiusM: SIGHT_DEFAULTS.radiusM };
-
-/** An outline of the picture as a transparent PNG (white edges), about 480 px across. */
-function traceGhost(img: HTMLImageElement): string {
-  const k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.naturalWidth * k);
-  c.height = Math.round(img.naturalHeight * k);
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(img, 0, 0, c.width, c.height);
-  const out = ghostOutline(ctx.getImageData(0, 0, c.width, c.height));
-  ctx.putImageData(new ImageData(out, c.width, c.height), 0, 0);
-  return c.toDataURL('image/png');
-}
 
 /** `teamId`: edit that Builder team's own sight for this checkpoint instead of the default. */
 export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamId?: string }) {
@@ -152,6 +142,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
     }
   };
   const spotUsed = !!stop.spotPhoto && sight.refs.some((r) => r.photo === stop.spotPhoto);
+  const baseStop = hunt.stops.find((s) => s.id === stop.id) ?? stop;
 
   return (
     <>
@@ -195,7 +186,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
 
       {trying && sight.refs.length > 0 && (
         <div className="col" style={{ gap: 6, maxWidth: 480 }}>
-          <SightScanner test hunt={hunt} stop={{ ...stop, sight }} onMatch={() => setSeen((n) => n + 1)} height={280} />
+          <SightScanner test hunt={hunt} stop={{ ...stop, sight: { ...sight, rivals: withRivals(hunt, baseStop, teamId ?? '').sight?.rivals } }} onMatch={() => setSeen((n) => n + 1)} height={280} />
           {seen > 0 && <span className="small ok">Recognised ✓ (players would have found it here)</span>}
           <span className="small muted">Point it at the real thing from where players stand, and at things nearby that it shouldn’t accept. Set “How strict” between the two scores.</span>
         </div>
@@ -215,6 +206,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
           Show players the outline
         </label>
       </div>
+      {sight.refs.length > 0 && <PictureTest kind="sight" hunt={hunt} stop={baseStop} teamId={teamId ?? ''} />}
       {!plannedGps(stop) && <span className="small muted">This checkpoint has no GPS location, so the camera opens anywhere. Set one in Placement (or with Set GPS here on a phone) to open it only nearby.</span>}
     </>
   );

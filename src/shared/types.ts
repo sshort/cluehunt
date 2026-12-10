@@ -21,6 +21,11 @@ export interface SightStop {
   showGhost: boolean;
   threshold: number; // similarity needed, about 0.6–0.85
   radiusM: number; // the scanner opens within this distance of the checkpoint's GPS
+  /**
+   * Fingerprints of this checkpoint's other versions (the default's, other Builder teams'): worked out
+   * for each team's copy (huntForClueSet), never stored, so a team's camera must tell its own apart.
+   */
+  rivals?: string[];
 }
 
 /** One photo a Photo stop knows: its fingerprint, shape, and a small thumbnail (Builder only). */
@@ -36,6 +41,14 @@ export interface PhotoStop {
   target?: PhotoRef;
   decoys: PhotoRef[];
   strictness: Strictness;
+  /** An outline of the photo (white edges, transparent PNG), laid over the frame to line it up. */
+  ghost?: string;
+  showGhost?: boolean;
+  /**
+   * This checkpoint's other versions' photos (the default's, other Builder teams'): worked out for
+   * each team's copy (huntForClueSet), never stored. Seeing one is no wrong guess: it's another team's.
+   */
+  rivals?: PhotoRef[];
 }
 export type MatchRule = 'exact' | 'list' | 'number';
 

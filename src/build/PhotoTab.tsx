@@ -1,9 +1,23 @@
 // Builder → stop → Photo: the photo players must find, decoys, strictness, and a
 // live camera meter for checking at the venue.
 import { useRef, useState } from 'react';
+import { traceGhost } from '../components/ghost';
 import { photoCandidates, photoFromFile, PhotoScanner } from '../components/PhotoScanner';
+import { withRivals } from '../shared/clueSets';
 import { THRESHOLDS, type Strictness } from '../shared/photomatch';
-import type { PhotoRef, PhotoStop, Stop } from '../shared/types';
+import type { Hunt, PhotoRef, PhotoStop, Stop } from '../shared/types';
+import { PictureTest } from './PictureTest';
+
+/** An outline of an image file (or a data URL), for the frame players fit the photo in. */
+async function ghostOf(src: File | string): Promise<string> {
+  const blob = typeof src === 'string' ? await (await fetch(src)).blob() : src;
+  const bmp = await createImageBitmap(blob);
+  try {
+    return traceGhost(bmp);
+  } finally {
+    bmp.close();
+  }
+}
 
 type Edit = (fn: (s: Stop) => void) => void;
 
@@ -22,8 +36,12 @@ function Thumb({ p, label, onRemove, onReplace }: { p: PhotoRef; label: string; 
   );
 }
 
-export function PhotoTab({ stop, edit }: { stop: Stop; edit: Edit }) {
+/** `hunt` and `teamId` ('' the default): to try it, and test pictures, against the checkpoint's other teams' photos too. */
+export function PhotoTab({ stop, edit, hunt, teamId = '' }: { stop: Stop; edit: Edit; hunt: Hunt; teamId?: string }) {
   const p = stop.photo ?? EMPTY;
+  const baseStop = hunt.stops.find((s) => s.id === stop.id) ?? stop;
+  // The photos the camera checks: this one's, its decoys, and (worked out) the other teams' versions.
+  const live = { ...p, rivals: withRivals(hunt, baseStop, teamId).photo?.rivals };
   const file = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState<'target' | 'decoy'>('target');
   const [err, setErr] = useState('');
@@ -44,8 +62,9 @@ export function PhotoTab({ stop, edit }: { stop: Stop; edit: Edit }) {
     setBusy(true);
     try {
       const refs = await Promise.all([...files].map(photoFromFile));
+      const ghost = adding === 'target' ? await ghostOf(files[0]).catch(() => undefined) : undefined;
       setPhoto((ph) => {
-        if (adding === 'target') ph.target = refs[0];
+        if (adding === 'target') { ph.target = refs[0]; if (ghost) ph.ghost = ghost; else delete ph.ghost; }
         else ph.decoys.push(...refs.slice(0, Math.max(0, 12 - ph.decoys.length)));
       });
     } catch (e) {
@@ -57,7 +76,7 @@ export function PhotoTab({ stop, edit }: { stop: Stop; edit: Edit }) {
   };
 
   const t = THRESHOLDS[p.strictness];
-  const name = (id: string) => (id === 't' ? 'Target photo' : `Decoy ${+id.slice(1) + 1}`);
+  const name = (id: string) => (id === 't' ? 'Target photo' : id.startsWith('r') ? `Another team’s photo ${+id.slice(1) + 1}` : `Decoy ${+id.slice(1) + 1}`);
   return (
     <div className="col" style={{ gap: 18 }}>
       <input ref={file} type="file" accept="image/*" multiple={adding === 'decoy'} hidden onChange={(e) => onFiles(e.target.files)} />
@@ -69,7 +88,7 @@ export function PhotoTab({ stop, edit }: { stop: Stop; edit: Edit }) {
         <div className="col" style={{ gap: 8 }}>
           <span className="lbl">Photo to find</span>
           {p.target
-            ? <Thumb p={p.target} label={p.target.label ?? 'Target photo'} onReplace={() => pick('target')} onRemove={() => setPhoto((ph) => { delete ph.target; })} />
+            ? <Thumb p={p.target} label={p.target.label ?? 'Target photo'} onReplace={() => pick('target')} onRemove={() => setPhoto((ph) => { delete ph.target; delete ph.ghost; })} />
             : <button className="primary-sm" onClick={() => pick('target')} disabled={busy}>{busy && adding === 'target' ? 'Reading…' : 'Upload the photo'}</button>}
         </div>
         <div className="col grow" style={{ gap: 8, minWidth: 260 }}>
@@ -81,6 +100,16 @@ export function PhotoTab({ stop, edit }: { stop: Stop; edit: Edit }) {
         </div>
       </div>
       {err && <div className="err">{err}</div>}
+
+      {p.target && <div className="row wrap" style={{ gap: 14, alignItems: 'center' }}>
+        {p.ghost && <img src={p.ghost} alt="Outline players see" style={{ width: 120, height: 90, objectFit: 'contain', borderRadius: 8, background: '#2B302D' }} />}
+        <label className="row" style={{ gap: 8, fontSize: 14 }}>
+          <input type="checkbox" checked={p.showGhost !== false} disabled={!p.ghost} onChange={(e) => setPhoto((ph) => { if (e.target.checked) delete ph.showGhost; else ph.showGhost = false; })} />
+          Show players the outline in the frame
+        </label>
+        <button className="mini" disabled={busy} onClick={() => { setErr(''); void ghostOf(p.target!.thumb!).then((g) => setPhoto((ph) => { ph.ghost = g; })).catch(() => setErr('Couldn’t trace the outline.')); }}>{p.ghost ? 'Trace again' : 'Trace the outline'}</button>
+        {!p.ghost && <span className="small muted">Photos added before outlines: trace it from the preview (or replace the photo for a sharper one).</span>}
+      </div>}
 
       <label className="lbl" style={{ maxWidth: 320 }}>How sure the match must be
         <select className="fld sm" value={p.strictness} onChange={(e) => setPhoto((ph) => { ph.strictness = e.target.value as Strictness; })}>
@@ -103,11 +132,11 @@ export function PhotoTab({ stop, edit }: { stop: Stop; edit: Edit }) {
           {meter && (
             <div className="row wrap" style={{ gap: 20, alignItems: 'flex-start' }}>
               <div style={{ flex: '1 1 300px', maxWidth: 420 }}>
-                <PhotoScanner candidates={photoCandidates(p)} aspect={p.target.aspect} strictness={p.strictness} hint="Fit the photo inside the frame" height={300}
+                <PhotoScanner candidates={photoCandidates(live)} aspect={p.target.aspect} strictness={p.strictness} hint="Fit the photo inside the frame" height={300} ghost={p.showGhost !== false ? p.ghost : undefined}
                   onScores={setScores} onMatch={(m) => setLastMatch(`${name(m.id)} · ${new Date().toLocaleTimeString()}`)} />
               </div>
               <div className="col" style={{ flex: '1 1 220px', gap: 8 }}>
-                {photoCandidates(p).map((c) => {
+                {photoCandidates(live).map((c) => {
                   const v = scores.get(c.id) ?? 0;
                   return (
                     <div key={c.id} className="col" style={{ gap: 3 }}>
@@ -125,6 +154,8 @@ export function PhotoTab({ stop, edit }: { stop: Stop; edit: Edit }) {
           )}
         </div>
       )}
+
+      {p.target && <PictureTest kind="photo" hunt={hunt} stop={baseStop} teamId={teamId} />}
 
       {big && (
         <div role="dialog" aria-label="Photo, full screen" onClick={() => setBig(null)} style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-out' }}>

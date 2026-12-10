@@ -73,10 +73,18 @@ export interface SightCandidate {
   refs: Float32Array[];
 }
 
-/** This stop's references, then every other Sight checkpoint's, to tell look-alikes apart. */
+/** This stop's references, then every other Sight checkpoint's and this one's other versions', to tell look-alikes apart. */
 export function sightCandidates(hunt: Hunt, stop: Stop): { target: SightCandidate; others: SightCandidate[] } {
   const of = (s: Stop): SightCandidate => ({ id: s.id, refs: (s.sight?.refs ?? []).flatMap((r) => [r.emb, ...(r.zoom ?? [])]).filter(validEmbedding).map(decodeEmbedding) });
-  return { target: of(stop), others: hunt.stops.filter((s) => s.id !== stop.id && s.type === 'Sight' && s.sight?.refs.length).map(of) };
+  const versions = (stop.sight?.rivals ?? []).filter(validEmbedding).map(decodeEmbedding);
+  return {
+    target: of(stop),
+    others: [
+      ...hunt.stops.filter((s) => s.id !== stop.id && s.type === 'Sight' && s.sight?.refs.length).map(of),
+      // This checkpoint's other versions (another team's picture): to beat by the same lead.
+      ...(versions.length ? [{ id: `${stop.id}:versions`, refs: versions }] : []),
+    ],
+  };
 }
 
 const best = (c: SightCandidate, live: Float32Array[]) => c.refs.reduce((m, r) => live.reduce((n, l) => Math.max(n, cosine(r, l)), m), 0);

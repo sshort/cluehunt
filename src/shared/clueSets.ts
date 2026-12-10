@@ -1,7 +1,7 @@
 import { normalizeCode } from './engine';
 import { mysteryWordProblem } from './mysteryWord';
 import { checkpointPuzzlesProblem, puzzlePlaced, puzzleProblem } from './puzzles';
-import type { ClueSet, Hunt, JoinCode, Team, TeamMark } from './types';
+import type { ClueSet, Hunt, JoinCode, PhotoRef, Stop, Team, TeamMark } from './types';
 
 export const MAX_CLUE_SETS = 6;
 export const MAX_JOIN_CODES = 60;
@@ -35,25 +35,60 @@ export function clueSetForTeam(hunt: Hunt, team: Team): ClueSet | undefined {
   return hunt.clueSets?.find((set) => set.id === team.clueSetId);
 }
 
-/** Resolve the team's checkpoint text, answers, mini-games and pictures before sealing or validating them. */
-export function huntForClueSet(hunt: Hunt, team: Team): Hunt {
-  const set = clueSetForTeam(hunt, team);
-  if (!set) return hunt;
+/** One version of a checkpoint: the default's (key '') or a Builder team's, with its own clue, answer and pictures. */
+export function stopVersion(hunt: Hunt, stop: Stop, key: string): Stop {
+  const override = key ? hunt.clueSets?.find((s) => s.id === key)?.overrides[stop.id] : undefined;
+  if (!override) return stop;
   return {
-    ...hunt,
-    stops: hunt.stops.map((stop) => {
-      const override = set.overrides[stop.id];
-      if (!override) return stop;
-      return {
-        ...stop,
-        ...(override.clue !== undefined ? { clue: override.clue } : {}),
-        ...(override.answer ? { answer: { ...override.answer } } : {}),
-        ...(override.challenge && stop.challenge ? { challenge: override.challenge } : {}),
-        ...(override.photo && stop.type === 'Photo' ? { photo: override.photo } : {}),
-        ...(override.sight && stop.type === 'Sight' ? { sight: override.sight } : {}),
-      };
-    }),
+    ...stop,
+    ...(override.clue !== undefined ? { clue: override.clue } : {}),
+    ...(override.answer ? { answer: { ...override.answer } } : {}),
+    ...(override.challenge && stop.challenge ? { challenge: override.challenge } : {}),
+    ...(override.photo && stop.type === 'Photo' ? { photo: override.photo } : {}),
+    ...(override.sight && stop.type === 'Sight' ? { sight: override.sight } : {}),
   };
+}
+
+/**
+ * A Sight or Photo checkpoint's other versions (the default's and each other Builder team's) whose
+ * picture differs from this one's, named: what this team's camera must not take for its own.
+ */
+export function rivalVersions(hunt: Hunt, stop: Stop, key: string): { key: string; name: string; sight?: Stop['sight']; photo?: Stop['photo'] }[] {
+  const sets = hunt.clueSets ?? [];
+  if (!sets.length || (stop.type !== 'Sight' && stop.type !== 'Photo')) return [];
+  const mine = stopVersion(hunt, stop, key);
+  const sig = (s: Stop) => (stop.type === 'Sight' ? s.sight?.refs[0]?.emb : s.photo?.target ? JSON.stringify(s.photo.target.sig.g.slice(0, 16)) : undefined);
+  const seen = new Set([sig(mine)]);
+  return [{ key: '', name: 'Default' }, ...sets.map((s) => ({ key: s.id, name: s.name || 'Unnamed team' }))].flatMap((v) => {
+    if (v.key === key) return [];
+    const other = stopVersion(hunt, stop, v.key);
+    const id = sig(other);
+    if (!id || seen.has(id)) return [];
+    seen.add(id);
+    return [{ ...v, ...(stop.type === 'Sight' ? { sight: other.sight } : { photo: other.photo }) }];
+  });
+}
+
+/** A version of a Sight or Photo checkpoint with its rivals attached (fingerprints only), for its camera. */
+export function withRivals(hunt: Hunt, stop: Stop, key: string): Stop {
+  const mine = stopVersion(hunt, stop, key);
+  const rivals = rivalVersions(hunt, stop, key);
+  if (!rivals.length) return mine;
+  if (mine.sight) return { ...mine, sight: { ...mine.sight, rivals: rivals.flatMap((r) => (r.sight?.refs ?? []).flatMap((ref) => [ref.emb, ...(ref.zoom ?? [])])) } };
+  if (mine.photo) return { ...mine, photo: { ...mine.photo, rivals: rivals.flatMap((r) => (r.photo?.target ? [{ sig: r.photo.target.sig, aspect: r.photo.target.aspect } satisfies PhotoRef] : [])) } };
+  return mine;
+}
+
+/**
+ * Resolve the team's checkpoint text, answers, mini-games and pictures before sealing or validating
+ * them. A Sight or Photo checkpoint also gets its other versions' pictures, so the team's camera
+ * doesn't take another team's picture for its own.
+ */
+export function huntForClueSet(hunt: Hunt, team: Team): Hunt {
+  if (!hunt.clueSets?.length) return hunt;
+  const key = clueSetForTeam(hunt, team)?.id ?? '';
+  const stops = hunt.stops.map((stop) => withRivals(hunt, stop, key));
+  return stops.every((s, i) => s === hunt.stops[i]) ? hunt : { ...hunt, stops };
 }
 
 export function unassignedTeams(hunt: Hunt, teams: Team[]): Team[] {

@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getEmbedder } from './embedder';
 import { cameraViews } from './sightViews';
+import { GhostOutline } from './ghost';
 import { cameraAllowed, openCamera, releaseCamera } from './camera';
 import { plannedGps } from '../shared/engine';
 import { meterPercent, SightMatcher, sightCandidates, sightFence, SIGHT_DEFAULTS, type Fence, type SightFrame } from '../shared/sight';
@@ -170,11 +171,3 @@ export function SightScanner({ hunt, stop, onMatch, onHelp, test = false, height
  * picture) used as a mask over bright yellow, thickened by a yellow spread and edged
  * in dark, so the lines show over a bright sky and a dark doorway alike.
  */
-function GhostOutline({ src }: { src: string }) {
-  const mask = `url(${JSON.stringify(src)})`;
-  return (
-    <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: 0.9, filter: 'drop-shadow(1px 0 0 #FFE14D) drop-shadow(-1px 0 0 #FFE14D) drop-shadow(0 1px 0 #FFE14D) drop-shadow(0 -1px 0 #FFE14D) drop-shadow(0 0 1.5px rgba(0,0,0,.9))' }}>
-      <div style={{ position: 'absolute', inset: 0, background: '#FFE14D', maskImage: mask, WebkitMaskImage: mask, maskSize: 'cover', WebkitMaskSize: 'cover', maskPosition: 'center', WebkitMaskPosition: 'center', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }} />
-    </div>
-  );
-}

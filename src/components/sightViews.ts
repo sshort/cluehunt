@@ -59,3 +59,12 @@ export function cameraViews(): (v: HTMLVideoElement) => HTMLCanvasElement[] {
     return outs;
   };
 }
+
+/** A still picture seen as a camera frame: the same square middles the scanner fingerprints (for testing with pictures). */
+export function pictureViews(img: HTMLImageElement): HTMLCanvasElement[] {
+  return LIVE_CROPS.map((k) => {
+    const c = canvas(SIDE, SIDE);
+    squareInto(c, img, img.naturalWidth, img.naturalHeight, k);
+    return c;
+  });
+}

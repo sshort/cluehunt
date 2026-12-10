@@ -373,7 +373,7 @@ function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
     {arrivalOwn && section('Arrival', <>
       {stop.type === 'Photo' && <>
         <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.photo} onChange={(e) => change((o) => { o.photo = e.target.checked ? { decoys: [], strictness: stop.photo?.strictness ?? 'normal' } : undefined; })} />Different photo to find for {name}</label>
-        {override?.photo && <PhotoTab key={`${team.id}:${stop.id}`} stop={teamStop} edit={editMedia('photo')} />}
+        {override?.photo && <PhotoTab key={`${team.id}:${stop.id}`} stop={teamStop} edit={editMedia('photo')} hunt={hunt} teamId={team.id} />}
       </>}
       {stop.type === 'Sight' && <>
         <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.sight} onChange={(e) => change((o) => { o.sight = e.target.checked ? { refs: [], showGhost: stop.sight?.showGhost ?? true, threshold: stop.sight?.threshold ?? SIGHT_DEFAULTS.threshold, radiusM: stop.sight?.radiusM ?? SIGHT_DEFAULTS.radiusM } : undefined; })} />Different thing to recognise for {name}</label>
@@ -667,7 +667,7 @@ function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; 
       )}
       {a === 'Photo' && <>
         {!stop.photo?.target && photoCovered(hunt, stop) && <div className="note"><span>Every team has its own photo here (its version), so a default isn’t needed. Add one only for teams you add later.</span></div>}
-        <PhotoTab stop={stop} edit={edit} />
+        <PhotoTab stop={stop} edit={edit} hunt={hunt} />
       </>}
       {a === 'Sight' && <>
         {!stop.sight?.refs.length && sightCovered(hunt, stop) && <div className="note"><span>Every team has its own view to recognise here (its version), so a default isn’t needed. Add one only for teams you add later.</span></div>}

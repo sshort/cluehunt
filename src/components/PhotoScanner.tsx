@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { describe, guideRect, PhotoMatcher, scoreFrame, type MatchEvent, type PhotoSig, type Strictness } from '../shared/photomatch';
 import type { PhotoRef } from '../shared/types';
 import { cameraFixText } from '../shared/permissionHelp';
+import { GhostOutline } from './ghost';
 
 export interface Candidate {
   id: string;
@@ -14,7 +15,7 @@ export interface Candidate {
 const FRAME_W = 240; // analysis width in pixels: enough detail, quick on a phone
 const TICK_MS = 220;
 
-export function PhotoScanner({ candidates, aspect, strictness, onMatch, onScores, paused = false, hint, height = 330 }: {
+export function PhotoScanner({ candidates, aspect, strictness, onMatch, onScores, paused = false, hint, height = 330, ghost }: {
   candidates: Candidate[];
   aspect: number; // the target's width / height, for the frame
   strictness: Strictness;
@@ -23,6 +24,7 @@ export function PhotoScanner({ candidates, aspect, strictness, onMatch, onScores
   paused?: boolean;
   hint: string;
   height?: number;
+  ghost?: string; // the photo's outline, drawn inside the frame to line it up
 }) {
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -103,7 +105,9 @@ export function PhotoScanner({ candidates, aspect, strictness, onMatch, onScores
       <video ref={video} className="cam-video" playsInline muted disablePictureInPicture disableRemotePlayback controls={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: state === 'running' ? 1 : 0 }} />
       {state !== 'running' && <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 50% 45%,#36413B 0%,#1B211E 70%)' }} />}
       {size.w > 0 && (
-        <div aria-hidden style={{ position: 'absolute', left: g.x, top: g.y, width: g.w, height: g.h, border: '3px solid #fff', borderRadius: 10, boxShadow: '0 0 0 9999px rgba(0,0,0,.35)' }} />
+        <div aria-hidden style={{ position: 'absolute', left: g.x, top: g.y, width: g.w, height: g.h, border: '3px solid #fff', borderRadius: 10, boxShadow: '0 0 0 9999px rgba(0,0,0,.35)' }}>
+          {ghost && state === 'running' && <GhostOutline src={ghost} fit="fill" />}
+        </div>
       )}
       {state !== 'running' && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -143,10 +147,11 @@ export async function photoFromFile(file: File): Promise<PhotoRef> {
   }
 }
 
-/** The candidates for a Photo stop: the target ('t') and each decoy ('d0', 'd1', …). */
-export function photoCandidates(p: { target?: PhotoRef; decoys: PhotoRef[] }): Candidate[] {
+/** The candidates for a Photo stop: the target ('t'), each decoy ('d0', 'd1', …) and each other version's photo ('r0', …). */
+export function photoCandidates(p: { target?: PhotoRef; decoys: PhotoRef[]; rivals?: PhotoRef[] }): Candidate[] {
   return [
     ...(p.target ? [{ id: 't', sig: p.target.sig, aspect: p.target.aspect }] : []),
     ...p.decoys.map((d, i) => ({ id: `d${i}`, sig: d.sig, aspect: d.aspect })),
+    ...(p.rivals ?? []).map((d, i) => ({ id: `r${i}`, sig: d.sig, aspect: d.aspect })),
   ];
 }
