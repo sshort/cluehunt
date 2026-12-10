@@ -59,6 +59,14 @@ export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
 export const SIGHT_DEFAULTS = { threshold: 0.5, radiusM: 25 } as const;
 /** How far the right checkpoint must lead every other Sight checkpoint. */
 export const SIGHT_LEAD = 0.1;
+/**
+ * How far a team's picture must lead another team's version of the same checkpoint. Those are often
+ * the same scene with different people (the Christmas hunt's two Team Jigsaw pictures score 0.79
+ * against each other), so a 0.1 lead failed most frames of a phone pointed at a screen. Measured on
+ * those two pictures in 54 simulated views each, plain and screen-like (colour cast, scan lines,
+ * glare): at 0.03 the right picture led in 54 and 47 views and the wrong one in none; at 0.1, 44 and 23.
+ */
+export const SIGHT_VERSION_LEAD = 0.03;
 /** The zoomed-in views stored with each reference: the middle 75% and 55% (then, with fp 2, square views). */
 export const ZOOMS = [0.75, 0.55] as const;
 /** Square middles of each camera frame, as fractions of its shorter side (src/components/sightViews.ts). */
@@ -71,6 +79,8 @@ export const SIGHT_FRAMES = 3;
 export interface SightCandidate {
   id: string; // the stop's id
   refs: Float32Array[];
+  lead?: number; // how far the target must lead it (default SIGHT_LEAD)
+  version?: boolean; // another team's version of the target's checkpoint
 }
 
 /** This stop's references, then every other Sight checkpoint's and this one's other versions', to tell look-alikes apart. */
@@ -82,7 +92,7 @@ export function sightCandidates(hunt: Hunt, stop: Stop): { target: SightCandidat
     others: [
       ...hunt.stops.filter((s) => s.id !== stop.id && s.type === 'Sight' && s.sight?.refs.length).map(of),
       // This checkpoint's other versions (another team's picture): to beat by the same lead.
-      ...(versions.length ? [{ id: `${stop.id}:versions`, refs: versions }] : []),
+      ...(versions.length ? [{ id: `${stop.id}:versions`, refs: versions, lead: SIGHT_VERSION_LEAD, version: true }] : []),
     ],
   };
 }
@@ -94,6 +104,8 @@ export interface SightFrame {
   rival: number; // the best other Sight checkpoint's
   matched: boolean; // held long enough: found
   near: boolean; // above the threshold this frame (for the meter)
+  /** Above the threshold but not far enough ahead of: another team's version, or another checkpoint. */
+  blocked?: 'version' | 'other';
 }
 
 /** Feed it each frame's embeddings (one per view); it says when the target has been seen for long enough. */
@@ -103,10 +115,12 @@ export class SightMatcher {
   feed(live: Float32Array | Float32Array[]): SightFrame {
     if (!Array.isArray(live)) live = [live];
     const score = best(this.target, live);
-    const rival = this.others.reduce((m, c) => Math.max(m, best(c, live)), 0);
-    const near = score >= this.threshold && score - rival >= SIGHT_LEAD;
+    const scores = this.others.map((c) => ({ c, s: best(c, live) }));
+    const rival = scores.reduce((m, x) => Math.max(m, x.s), 0);
+    const close = scores.find((x) => score - x.s < (x.c.lead ?? SIGHT_LEAD));
+    const near = score >= this.threshold && !close;
     this.streak = near ? this.streak + 1 : 0;
-    return { score, rival, near, matched: this.streak >= SIGHT_FRAMES };
+    return { score, rival, near, matched: this.streak >= SIGHT_FRAMES, ...(score >= this.threshold && close ? { blocked: close.c.version ? 'version' as const : 'other' as const } : {}) };
   }
   reset() {
     this.streak = 0;

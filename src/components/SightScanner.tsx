@@ -114,7 +114,8 @@ export function SightScanner({ hunt, stop, onMatch, onHelp, test = false, height
     );
   }
 
-  const pct = frame ? meterPercent(frame.score, threshold) : 0;
+  // A full bar means recognised: held back by a look-alike, it stops short.
+  const pct = frame ? (frame.blocked ? Math.min(85, meterPercent(frame.score, threshold)) : meterPercent(frame.score, threshold)) : 0;
   return (
     <div className="col" style={{ gap: 8 }}>
       <div style={{ position: 'relative', height, borderRadius: 18, overflow: 'hidden', background: '#1B1E1C' }}>
@@ -140,7 +141,7 @@ export function SightScanner({ hunt, stop, onMatch, onHelp, test = false, height
               <div style={{ width: `${pct}%`, height: '100%', background: frame?.near ? '#7BD88F' : '#E3B861', transition: 'width .3s' }} />
             </div>
             <span style={{ display: 'block', marginTop: 6, color: '#fff', fontSize: 13, textShadow: '0 1px 2px rgba(0,0,0,.6)' }}>
-              {frame?.near ? 'That’s it! Hold still…' : sight.ghost && ghostOn ? 'Line the outline up with what you see' : 'Point at it, from where you’re standing'}
+              {frame?.near ? 'That’s it! Hold still…' : frame?.blocked === 'version' ? 'That looks like another team’s picture. Check it’s yours, and fill the view with it' : frame?.blocked === 'other' ? 'That looks like another checkpoint. Get closer, and line it up' : sight.ghost && ghostOn ? 'Line the outline up with what you see' : 'Point at it, from where you’re standing'}
             </span>
           </div>
         )}
@@ -152,7 +153,7 @@ export function SightScanner({ hunt, stop, onMatch, onHelp, test = false, height
       )}
       {test && frame && (
         <span className="small" role="status" style={{ textAlign: 'center' }}>
-          Match {frame.score.toFixed(2)} (needs {threshold.toFixed(2)}) · best so far {bestScore.toFixed(2)} · nearest other Sight {frame.rival.toFixed(2)}{frame.near ? ' · recognised' : ''}
+          Match {frame.score.toFixed(2)} (needs {threshold.toFixed(2)}) · best so far {bestScore.toFixed(2)} · nearest other Sight or team’s version {frame.rival.toFixed(2)}{frame.near ? ' · recognised' : frame.blocked ? ` · held back: too close to ${frame.blocked === 'version' ? 'another team’s version' : 'another checkpoint'}` : ''}
         </span>
       )}
       {trouble && state === 'running' && (
