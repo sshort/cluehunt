@@ -138,6 +138,10 @@ export interface Stop {
   clue: string; // riddle shown to players
   code: string; // trigger code printed beside the QR and written to the NFC tag
   answer?: { value: string; match: MatchRule; prompt: string; hashes?: string[] }; // optional second step after finding · players' copy: value blank, hashes of each accepted form (seal.ts)
+  /** The physical puzzle the default clues play here: a puzzle's id, or 'none'. Missing: the first puzzle placed here. */
+  puzzleId?: string;
+  /** Printed on the default clues' team card for the puzzle here. */
+  cardText?: string;
   instruction?: string; // e.g. "Shine your UV torch on the card"
   digit?: number; // lockbox digit this stop unlocks (absent from players' copy: see sealedDigit)
   lock?: PhysicalLock; // the finale only: a real cryptex or padlock instead of the one on the phone
@@ -188,6 +192,10 @@ export interface ClueSetOverride {
   challenge?: Challenge; // its own mini-game (a different jigsaw picture, cipher word…)
   photo?: PhotoStop; // Photo stops: its own photo to find
   sight?: SightStop; // Sight stops: its own thing to recognise
+  /** The physical puzzle (Builder → Puzzles) this team plays here: a puzzle's id, or 'none'. Missing: the default's. */
+  puzzleId?: string;
+  /** Printed on this team's card for the puzzle here (a letter grid's riddle saying which grid is theirs). */
+  cardText?: string;
 }
 
 /**

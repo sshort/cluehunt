@@ -13,10 +13,10 @@ import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
 import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
-import { CheckpointPuzzles, PuzzlesSection } from './Puzzles';
+import { CheckpointPuzzles, PuzzlesSection, useLiftedDraft } from './Puzzles';
 import { MysteryWordSection } from './MysteryWord';
 import { GoalCard } from './GoalCard';
-import { puzzlePlayedBy } from '../shared/puzzles';
+import { checkpointWord, liftPuzzleTeams, puzzleAnswerOptional, puzzleFor } from '../shared/puzzles';
 import { letterStops, mysteryLetters, mysteryTitle, unscrambleStops } from '../shared/mysteryWord';
 import { PeopleCard } from './People';
 import { PhotoTab } from './PhotoTab';
@@ -48,9 +48,9 @@ const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']
 
 function useDraft() {
   const db = useDB();
-  const hunt = db.draft;
+  const hunt = useLiftedDraft(db.draft);
   const set = (fn: (h: Hunt) => void) => {
-    const next = structuredClone(hunt);
+    const next = liftPuzzleTeams(structuredClone(hunt));
     fn(next);
     saveDraft(next);
   };
@@ -362,8 +362,8 @@ function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
   const name = team.name || 'this team';
   const section = (title: string, children: ReactNode) => <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 16 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>{title}</h2>{children}</div>;
   const arrivalOwn = (stop.type === 'Photo' && f.photo) || (stop.type === 'Sight' && f.sight);
-  // A physical puzzle this team plays here sets its answer (syncPuzzleAnswers), so it isn't edited here.
-  const puzzleSetsAnswer = (hunt.puzzles ?? []).some((p) => p.stopId === stop.id && puzzlePlayedBy(p, team.id, hunt));
+  // The physical puzzle this team plays here shows its answer.
+  const puzzle = puzzleFor(hunt, stop.id, team.id);
   return <div className="col" style={{ gap: 18, margin: '-22px -24px -26px', padding: '22px 24px 26px', background: 'var(--tint)', borderRadius: '0 0 16px 16px' }}>
     <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
       <span className="grow" style={{ fontSize: 14 }}>Editing <b>{name}’s version</b> of this checkpoint. Anything left blank or unticked uses the <b>Default</b>. Its name, place, code, placement and hints are shared by every team.</span>
@@ -386,7 +386,7 @@ function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
         <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.challenge} onChange={(e) => change((o) => { o.challenge = e.target.checked ? structuredClone(stop.challenge) : undefined; })} />Different mini-game for {name} (for example its own jigsaw picture)</label>
         {override?.challenge && <ChallengeEditor key={`${team.id}:${stop.id}`} stop={teamStop} edit={editMedia('challenge')} locked />}
       </>}
-      {f.answers && !puzzleSetsAnswer && <>
+      {f.answers && <>
         {stop.answer && <div className="small muted">Default question: {stop.answer.prompt} · Default answer: {stop.answer.value}</div>}
         <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.answer} onChange={(e) => change((o) => {
           o.answer = e.target.checked ? { value: stop.answer?.value ?? '', match: stop.answer?.match ?? 'exact', prompt: stop.answer?.prompt ?? 'What did you find?' } : undefined;
@@ -397,6 +397,7 @@ function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
           <Field label="Match"><select className="fld sm" value={override.answer.match} onChange={(e) => change((o) => { o.answer = { ...o.answer!, match: e.target.value as MatchRule }; })}><option value="exact">Exact</option><option value="list">List</option><option value="number">Number</option></select></Field>
         </div>}
         {!stop.answer && override?.answer && <p className="small muted">This checkpoint has no default answer, so only {name} must answer it.</p>}
+        {puzzle && !puzzleAnswerOptional(puzzle) && <p className="small muted">{puzzle.name} shows {name} {override?.answer ? 'this' : 'the default'} answer{checkpointWord(hunt, stop.id, team.id) ? ` (${checkpointWord(hunt, stop.id, team.id)})` : ''}: letters only, so keep it one word.</p>}
       </>}
     </>)}
     <div className="note" style={{ background: '#fff' }}><span><b>{name} sees:</b> {override?.clue || stop.clue || 'No clue yet.'}</span></div>
@@ -409,7 +410,12 @@ function StopsSection() {
   const O = useOrgLinks();
   const { hunt, set } = useDraft();
   const [selId, setSelId] = useState(() => sessionStorage.getItem('cluehunt.build.sel') ?? hunt.stops[2]?.id ?? hunt.stops[0].id);
-  const [tabPicked, setTab] = useState<StopTab>('clue');
+  const [tabPicked, setTab] = useState<StopTab>(() => {
+    // Opened from a puzzle (Puzzles → its checkpoint): its Activity tab, once.
+    const asked = sessionStorage.getItem('cluehunt.build.tab');
+    sessionStorage.removeItem('cluehunt.build.tab');
+    return asked === 'activity' ? 'activity' : 'clue';
+  });
   // Which version of the checkpoint is being edited: the default, or one Builder team's (kept while moving between checkpoints).
   const [teamId, setTeamId] = useState(() => sessionStorage.getItem('cluehunt.build.team') ?? '');
   const teams = hunt.clueSets ?? [];
@@ -534,10 +540,9 @@ function StopsSection() {
 
 type Edit = (fn: (s: Stop) => void) => void;
 
-/** What a team has of its own at a checkpoint: "clue, puzzle". With the hunt and checkpoint, a physical puzzle only some teams play counts. */
-function overrideSummary(o: ClueSetOverride | undefined, own?: { hunt: Hunt; stopId: string; teamId: string }): string {
-  const puzzle = own && (own.hunt.puzzles ?? []).some((p) => p.stopId === own.stopId && p.playedBy?.length && puzzlePlayedBy(p, own.teamId, own.hunt));
-  return [o?.clue && 'clue', puzzle ? 'puzzle' : o?.answer && 'answer', o?.challenge && 'mini-game', o?.photo && 'photo', o?.sight && 'sight'].filter(Boolean).join(', ');
+/** What a team has of its own at a checkpoint: "clue, puzzle". */
+function overrideSummary(o: ClueSetOverride | undefined, _own?: { hunt: Hunt; stopId: string; teamId: string }): string {
+  return [o?.clue && 'clue', o?.puzzleId && 'puzzle', o?.answer && 'answer', o?.cardText && 'card', o?.challenge && 'mini-game', o?.photo && 'photo', o?.sight && 'sight'].filter(Boolean).join(', ');
 }
 
 function Field({ label, children, flex }: { label: string; children: ReactNode; flex?: string }) {
@@ -810,7 +815,7 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
           {stop.answer && <>
             <Field label="Question"><input className="fld sm" value={stop.answer.prompt} onChange={(e) => edit((s) => { s.answer!.prompt = e.target.value; })} /></Field>
             <div className="row wrap" style={{ gap: 16 }}>
-              <Field label="Correct answer"><input className="fld sm" value={stop.answer.value} onChange={(e) => edit((s) => { s.answer!.value = e.target.value; })} /></Field>
+              <Field label={puzzleFor(hunt, stop.id, '') && !puzzleAnswerOptional(puzzleFor(hunt, stop.id, '')!) ? `Correct answer (${puzzleFor(hunt, stop.id, '')!.name} shows it)` : 'Correct answer'}><input className="fld sm" value={stop.answer.value} onChange={(e) => edit((s) => { s.answer!.value = e.target.value; })} /></Field>
               <Field label="How to match it">
                 <select className="fld sm" value={stop.answer.match} onChange={(e) => edit((s) => { s.answer!.match = e.target.value as MatchRule; })}>
                   <option value="exact">Exact, ignore capitals</option>

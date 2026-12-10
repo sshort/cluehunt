@@ -3,6 +3,7 @@
 // Every mutation goes through the engine's commands. A game loaded from the
 // hunt server to play (meta.server) also sends this phone's events to the API
 // and fetches everyone else's (see "syncing a server game").
+import { liftPuzzleTeams } from './puzzles';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, ApiFailure, orgStreamUrl, type OrgSync, type PlaySnapshot, type PlaySync, type RunResults, type StatePatch } from './api';
 import type { Proof } from './challenges';
@@ -735,6 +736,7 @@ export function liveHunt(d: DB = db): Hunt {
 }
 
 export function saveDraft(h: Hunt) {
+  liftPuzzleTeams(h); // an older draft's puzzles: who plays them, and their answers, move to their checkpoints
   rememberDraft();
   update((d) => {
     d.draft = h;

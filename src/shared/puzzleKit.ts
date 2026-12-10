@@ -7,13 +7,13 @@ export interface PuzzleBase {
   id: string;
   name: string;
   stopId: string; // the checkpoint it's played at
-  answer: string; // the default answer (tables playing the default clues, or a hunt with no Builder teams)
-  teamAnswers?: Record<string, string>; // a Builder team's own answer; blank or missing uses the default
   /**
-   * Who plays it at its checkpoint: '' for tables on the default clues, else Builder team ids. Missing
-   * or empty means everyone, so two teams can play different puzzles at one checkpoint. A hunt's copy
-   * only: Workshop puzzles have no teams.
+   * A sample word, to preview the puzzle before it's at a checkpoint (and in the Workshop). At a
+   * checkpoint, each team's answer is the checkpoint's (its Version tab for a Builder team).
    */
+  answer: string;
+  /** Older hunts only (moved to the checkpoint by liftPuzzleTeams): each Builder team's answer, and who played it. */
+  teamAnswers?: Record<string, string>;
   playedBy?: string[];
   seed: string; // layouts come from it, so they stay the same until "Shuffle"
   /** A copy of a Workshop puzzle: which one, and the version copied (its updatedAt), to offer updates. */
@@ -27,6 +27,7 @@ export interface PuzzleVariant {
   name: string;
   team?: ClueSet;
   answer: string; // letters only
+  card?: string; // printed on its team card (the checkpoint's card text for this version)
 }
 
 /** Letters only, upper case: what players read off the puzzle. */
