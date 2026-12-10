@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-10T13:40:54.854Z",
+  "exportedAt": "2026-12-10T16:27:16.807Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -106,9 +106,9 @@
         "type": "Sight",
         "zone": "Christmas trail",
         "hints": [
-          "[HINT 1]",
-          "[HINT 2]",
-          "[HINT 3]"
+          "Make the jigsaw",
+          "Scan the jigsaw with your phone's camera",
+          ""
         ],
         "notes": [],
         "estMin": 6,
@@ -120,6 +120,7 @@
           "unlockMin": 0.5
         },
         "location": "[Location]",
+        "puzzleId": "none",
         "backupSpot": ""
       },
       {
@@ -182,9 +183,9 @@
           "x": 79,
           "y": 40.5
         },
-        "clue": "Build the dome, shine a torch through it and type the word that appears in its shadow.",
+        "clue": "Build your team’s dome from its paper strips, shine a torch through it and read the word that appears in its shadow.",
         "code": "XMS-05",
-        "name": "The Carol Code",
+        "name": "The Shadow Dome",
         "type": "Clue",
         "zone": "Christmas trail",
         "hints": [
@@ -193,10 +194,10 @@
           "The lit-up letters in the shadow spell the answer word."
         ],
         "notes": [
-          "Two-to-four-team Cricut table prop: christmas-carol-team-cards.svg, four symbol grids and four matching masks. See christmas-carol-mask.md for cutting instructions and the cross-grid answer key."
+          "Printed or Cricut table prop: one set of sliceform strips per team (Print → Downloads, team packs). Each team’s dome casts its own word: Team Elves ROBIN, Team Reindeers FROSTY. Needs a phone torch and a dim room."
         ],
         "estMin": 5,
-        "findMe": "Open the mini-game from this clue",
+        "findMe": "Your team’s dome strips are in your team pack on the table",
         "letter": "L",
         "hotCold": {
           "enabled": false,
@@ -205,7 +206,7 @@
         },
         "location": "At your table",
         "backupSpot": "The host can provide XMS-05",
-        "instruction": "The team-card riddle picks the correct grid. A wrong grid reveals a different Christmas word; align your team mask with the grid and enter the word you see."
+        "instruction": "Every team builds its own dome from its own strips, and each dome casts a different word. Use your team’s strips and enter the word your shadow spells."
       },
       {
         "id": "twelve-days",
@@ -216,7 +217,7 @@
         "clue": "The carol counts up from a partridge to the last gift. Recall or look up the final verse of “The Twelve Days of Christmas”, then name the performers in the twelfth gift.",
         "code": "XMS-06",
         "name": "The Twelfth Delivery",
-        "type": "Clue",
+        "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
           "The final gift is a group of musicians.",
@@ -238,6 +239,13 @@
           "unlockMin": 0.5
         },
         "location": "At your table or online",
+        "challenge": {
+          "kind": "chimes",
+          "notes": 6,
+          "title": "Carol Chimes",
+          "melody": "jingle",
+          "prompt": "Listen to the handbells, then ring the tune back in the same order."
+        },
         "backupSpot": "The host can provide XMS-06"
       },
       {
@@ -280,6 +288,45 @@
           "palette": "multicolour"
         },
         "backupSpot": "The host can provide XMS-04"
+      },
+      {
+        "id": "carol-code",
+        "map": {
+          "x": 21,
+          "y": 70
+        },
+        "clue": "The bell ringers have lost their music, but they remember how it goes. Listen to the handbells, ring the tune back in the same order, then name the carol they were playing.",
+        "code": "XMS-09",
+        "name": "The Carol Code",
+        "type": "Mini-game",
+        "zone": "Christmas trail",
+        "hints": [
+          "It’s a carol that starts with a single word calling everyone to listen.",
+          "Its first line is about angels singing.",
+          "It’s “Hark! The Herald Angels Sing”."
+        ],
+        "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "hark|hark the herald|hark the herald angels|hark the herald angels sing|hark the herald angels sing glory to the newborn king",
+          "prompt": "Which carol were the bells playing?"
+        },
+        "estMin": 3,
+        "findMe": "The handbells are on this screen",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 0.5
+        },
+        "location": "At your table or online",
+        "challenge": {
+          "kind": "chimes",
+          "notes": 8,
+          "title": "Carol Chimes",
+          "melody": "hark",
+          "prompt": "Listen to the handbells, then ring the tune back in the same order."
+        },
+        "backupSpot": "The host can provide XMS-09"
       },
       {
         "id": "present",
@@ -326,7 +373,7 @@
           "x": 50,
           "y": 60.5
         },
-        "clue": "You have reached Santa’s gift box. Enter the four digits earned along the way, in the order you collected them. At a table, the host may also put a small prize in a real box.",
+        "clue": "You have reached Santa's gift box, locked with a real cryptex. Unscramble the six letters you collected along the way into a festive word, turn the cryptex wheels to spell it, and open the box. Show the host what's inside.",
         "code": "XMS-08",
         "lock": {
           "kind": "cryptex",
@@ -337,9 +384,9 @@
         "type": "Lockbox",
         "zone": "Christmas trail",
         "hints": [
-          "Four earlier checkpoints awarded digits.",
-          "Check the world image, cracker, Japan image and carol cryptex, in that order.",
-          "The combination is 4286."
+          "Six checkpoints each gave you a letter: look at the letters row on your screen.",
+          "The letters spell a word you'd hear in a Christmas song, often sung twice before \"all the way\"",
+          "The word is JINGLE."
         ],
         "notes": [],
         "estMin": 3,
@@ -365,30 +412,22 @@
         "name": "Letter grid",
         "rows": 6,
         "seed": "mksjpqo2",
-        "answer": "",
+        "answer": "TINSEL",
         "decoys": "BELL, SNOW, NOEL",
         "sizeMm": 100,
         "stopId": "",
-        "shareGrids": true,
-        "teamAnswers": {
-          "cs_mxeyb61hb865ebe0": "TINSEL",
-          "cs_mxeybbw7gb2qf8u7": "SANTA"
-        }
+        "shareGrids": true
       },
       {
         "id": "pz_mxgkipb9yso1bxd6",
         "kind": "sliceform",
         "name": "Sliceform",
         "seed": "bcfbpzfd",
-        "answer": "",
+        "answer": "ROBIN",
         "cardMm": 0.4,
         "stopId": "carols",
         "strips": 6,
-        "widthMm": 160,
-        "teamAnswers": {
-          "cs_mxeyb61hb865ebe0": "ROBIN",
-          "cs_mxeybbw7gb2qf8u7": "FROSTY"
-        }
+        "widthMm": 160
       },
       {
         "id": "pz_mxhfvrmlqjg1ampl",
@@ -402,9 +441,6 @@
         "picture": "/api/media/m_4ecd9bec-d131-448c-a527-0c7767c94d35",
         "widthMm": 160,
         "heightMm": 120,
-        "playedBy": [
-          "cs_mxeyb61hb865ebe0"
-        ],
         "libraryAt": "2026-12-10T10:55:37.170Z",
         "libraryId": "lib_977b79ee-7433-4104-b807-18de3baa1a09",
         "guideLines": false,
@@ -422,9 +458,6 @@
         "picture": "/api/media/m_7bb7735f-0374-4e1f-bd6a-eab75f74fbff",
         "widthMm": 160,
         "heightMm": 120,
-        "playedBy": [
-          "cs_mxeybbw7gb2qf8u7"
-        ],
         "libraryAt": "2026-12-10T10:55:53.115Z",
         "libraryId": "lib_aef8f568-f82d-4a9e-86b7-cbecdd698f95",
         "guideLines": false,
@@ -453,7 +486,7 @@
             "answer": {
               "match": "exact",
               "value": "robin",
-              "prompt": "What word do the windows show?"
+              "prompt": "What word appears in the shadow?"
             }
           },
           "stop_mxeyt5uiof15": {
@@ -475,8 +508,9 @@
               "ghost": "/api/media/m_3b027f43-2f18-4c4b-8d78-d87d2b0fbf8d",
               "radiusM": 25,
               "showGhost": true,
-              "threshold": 0.5
-            }
+              "threshold": 0.49
+            },
+            "puzzleId": "pz_mxhfvrmlqjg1ampl"
           }
         }
       },
@@ -489,7 +523,7 @@
             "answer": {
               "match": "exact",
               "value": "frosty",
-              "prompt": "What word do the windows show?"
+              "prompt": "What word appears in the shadow?"
             }
           },
           "stop_mxeyt5uiof15": {
@@ -512,7 +546,8 @@
               "radiusM": 25,
               "showGhost": true,
               "threshold": 0.5
-            }
+            },
+            "puzzleId": "pz_mxhfy5q61ldq2jda"
           }
         }
       }
@@ -726,7 +761,7 @@
     },
     {
       "id": "si_twelve-days",
-      "item": "Nothing to place: the clue is on the phone",
+      "item": "Mini-game card or prop",
       "code": "XMS-06",
       "stopId": "twelve-days",
       "spot": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
