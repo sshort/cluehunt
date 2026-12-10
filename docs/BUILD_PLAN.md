@@ -1424,7 +1424,7 @@ the stop code and checked on the server by replaying the proof:
   spec:** the route must end on the chimney.
 - **Carol Chimes** (`chimes`; `melody` Jingle Bells / Deck the Halls / We Wish You a Merry
   Christmas / The Twelve Days of Christmas / Hark! The Herald Angels Sing / O Come, All Ye
-  Faithful / random, `notes` 4–10). Eight handbells (G to high G, synthesised); listen, then
+  Faithful / random; carols play in their own rhythm, a random tune evenly, `notes` 4–10). Eight handbells (G to high G, synthesised); listen, then
   ring the opening notes back. Proof: the bells rung.
 - **Wrapping Paper Fold** (`wrapping`; `flaps` 3–6, `pattern` candy cane / tartan / holly).
   Flaps stick out from the paper's sides; folding one lays it on top of those already folded.

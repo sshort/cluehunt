@@ -111,6 +111,13 @@ describe('Carol Chimes', () => {
     expect(X.chimesTune(ch('chimes', { melody: 'hark', notes: 8 }), 'any')).toEqual([0, 3, 3, 2, 3, 5, 5, 4]);
     expect(X.chimesTune(ch('chimes', { melody: 'faithful', notes: 6 }), 'any')).toEqual([3, 3, 0, 3, 4, 0]);
     expect(X.CHIMES_MELODIES.map((m) => m.label)).toContain('Hark! The Herald Angels Sing');
+    // Each carol has a length for every note, in its rhythm; a random tune's are even.
+    for (const m of X.CHIMES_MELODIES) {
+      const c = ch('chimes', { melody: m.value, notes: 10 });
+      expect(X.chimesBeats(c)).toHaveLength(X.chimesTune(c, 'k').length);
+    }
+    expect(X.chimesBeats(ch('chimes', { melody: 'jingle', notes: 4 }))).toEqual([1, 1, 2, 1]); // Jin-gle bells, jin…
+    expect(X.chimesBeats(ch('chimes', { melody: 'random', notes: 4 }))).toEqual([1, 1, 1, 1]);
   });
   it('refuses a wrong note', () => {
     const c = ch('chimes', { melody: 'wish', notes: 5 });
