@@ -83,7 +83,7 @@ export type ChallengeKind =
 
 export type CrackerSpeed = 'slow' | 'medium' | 'fast';
 export type LightsPalette = 'multicolour' | 'warm';
-export type ChimesMelody = 'jingle' | 'deck' | 'wish' | 'random';
+export type ChimesMelody = 'jingle' | 'deck' | 'wish' | 'twelve' | 'hark' | 'faithful' | 'random';
 export type WrapPattern = 'candy' | 'tartan' | 'holly';
 
 export type MarbleDir = 'up' | 'down' | 'left' | 'right';

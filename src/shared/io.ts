@@ -5,6 +5,7 @@
 // file, so it opens on any server). Never live data: no teams, players, events,
 // scheduled announcements, or setup and packing progress, going out or coming in.
 // Imports are checked and filled with defaults so a hand-edited file can't break play.
+import { isChimesMelody } from './xmas';
 import { JIGSAW_LIMITS } from './puzzleJigsaw';
 import { liftPuzzleTeams, PUZZLE_LIMITS, tidyPuzzleChoices, type MadePuzzle } from './puzzles';
 import { SCYTALE_LIMITS } from './puzzleScytale';
@@ -268,7 +269,7 @@ function cleanChallenge(v: unknown, warn: (w: string) => void, where: string): C
     ...(c.bulbs !== undefined ? { bulbs: Math.min(14, Math.max(6, Math.round(num(c.bulbs, 8)))) } : {}),
     ...(['multicolour', 'warm'].includes(c.palette) ? { palette: c.palette } : {}),
     ...(c.blocked !== undefined ? { blocked: Math.min(4, Math.max(0, Math.round(num(c.blocked, 2)))) } : {}),
-    ...(['jingle', 'deck', 'wish', 'random'].includes(c.melody) ? { melody: c.melody } : {}),
+    ...(isChimesMelody(c.melody) ? { melody: c.melody } : {}),
     ...(c.notes !== undefined ? { notes: Math.min(10, Math.max(4, Math.round(num(c.notes, 6)))) } : {}),
     ...(c.flaps !== undefined ? { flaps: Math.min(6, Math.max(3, Math.round(num(c.flaps, 4)))) } : {}),
     ...(['candy', 'tartan', 'holly'].includes(c.pattern) ? { pattern: c.pattern } : {}),

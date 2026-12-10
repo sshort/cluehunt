@@ -317,19 +317,26 @@ const MELODIES: Record<Exclude<ChimesMelody, 'random'>, { name: string; notes: n
   deck: { name: 'Deck the Halls', notes: [7, 6, 5, 4, 3, 4, 5, 3, 4, 5, 6, 4, 5, 4, 3, 2, 3] },
   // G C C D C B A A, A D D E D C B G, G E E F E D C A, G G A D B C
   wish: { name: 'We Wish You a Merry Christmas', notes: [0, 3, 3, 4, 3, 2, 1, 1, 1, 4, 4, 5, 4, 3, 2, 0, 0, 5, 5, 6, 5, 4, 3, 1, 0, 0, 1, 4, 2, 3] },
+  // On the first day of Christ-mas my true love sent to me: G G G C C C B C D E F D E
+  twelve: { name: 'The Twelve Days of Christmas', notes: [0, 0, 0, 3, 3, 3, 2, 3, 4, 5, 6, 4, 5] },
+  // Hark! the her-ald an-gels sing, Glo-ry to the new-born King: G C C B C E E D, G G G F E D E
+  hark: { name: 'Hark! The Herald Angels Sing', notes: [0, 3, 3, 2, 3, 5, 5, 4, 7, 7, 7, 6, 5, 4, 5] },
+  // O come, all ye faith-ful, joy-ful and tri-umph-ant: C C G C D G, E D E F E D
+  faithful: { name: 'O Come, All Ye Faithful', notes: [3, 3, 0, 3, 4, 0, 5, 4, 5, 6, 5, 4] },
 };
+const CAROLS = Object.keys(MELODIES) as Exclude<ChimesMelody, 'random'>[];
 export const CHIMES_MELODIES: { value: ChimesMelody; label: string }[] = [
-  { value: 'jingle', label: MELODIES.jingle.name },
-  { value: 'deck', label: MELODIES.deck.name },
-  { value: 'wish', label: MELODIES.wish.name },
+  ...CAROLS.map((value) => ({ value, label: MELODIES[value].name })),
   { value: 'random', label: 'Random tune' },
 ];
+/** Whether a value is one of the tunes (for reading hunt files). */
+export const isChimesMelody = (v: unknown): v is ChimesMelody => v === 'random' || CAROLS.includes(v as Exclude<ChimesMelody, 'random'>);
 
 export function chimesLength(c: Challenge): number {
   return clampInt(c.notes, 4, 10, 6);
 }
 export function chimesMelody(c: Challenge): ChimesMelody {
-  return c.melody === 'deck' || c.melody === 'wish' || c.melody === 'random' ? c.melody : 'jingle';
+  return isChimesMelody(c.melody) ? c.melody : 'jingle';
 }
 export function chimesMelodyName(c: Challenge): string {
   const m = chimesMelody(c);
