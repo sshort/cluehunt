@@ -142,6 +142,8 @@ export interface Stop {
   digit?: number; // lockbox digit this stop unlocks (absent from players' copy: see sealedDigit)
   lock?: PhysicalLock; // the finale only: a real cryptex or padlock instead of the one on the phone
   sealedDigit?: number[]; // players' copy: the digit, sealed per accepted answer form (seal.ts)
+  letter?: string; // one letter (A–Z) of the hunt's mystery word that this stop gives (absent from players' copy: see sealedLetter)
+  sealedLetter?: number[]; // players' copy: the letter (0–25), sealed per accepted answer form, like sealedDigit
   hints: [string, string, string];
   phaseId?: string; // no phase: always open
   gps?: StopGps;
@@ -166,6 +168,16 @@ export interface PhysicalLock {
   kind: 'cryptex' | 'padlock';
   wheels?: number; // how many number wheels it has (the Builder checks the digit count matches)
   finish: 'code' | 'word' | 'host';
+}
+
+/**
+ * A word (e.g. "Letters from Santa") whose letters some checkpoints give, one each, in no useful
+ * order; at `stopId` players unscramble them, and the word is that checkpoint's answer.
+ */
+export interface MysteryWord {
+  word: string; // letters only, upper case; blank in players' copy
+  stopId: string; // where it's asked for: its answer is the word
+  title?: string; // what players see it called; missing: "Letters from Santa"
 }
 
 /** What one Builder team sees differently at a checkpoint. Anything missing uses the checkpoint default. */
@@ -278,6 +290,7 @@ export interface Hunt {
   quickMessages?: QuickMessage[];
   /** Optional downloadable cut/print assets shown in Printables. Paths are served by this app. */
   printables?: PrintableFile[];
+  mysteryWord?: MysteryWord; // some checkpoints give letters; a later one asks for the word they make
   puzzles?: MadePuzzle[]; // puzzles to make (Builder → Puzzles): the app generates their print and cut files
   joinCodes?: JoinCode[]; // printable join codes (up to 60); a live team is made when one is first used
   clueSets?: ClueSet[]; // Builder teams (up to six); absent means every team uses the defaults

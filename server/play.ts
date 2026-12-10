@@ -79,11 +79,15 @@ export async function playSync(q: Queryable, slug: string, after: number, token:
   const cursor = rows.length ? Number(rows[rows.length - 1].seq) : after;
   const publicKinds = new Set(['wave', 'pause', 'resume', 'end', 'reveal', 'announce', 'join', 'solved', 'finale_open', 'hint', 'wrong', 'ping', 'gm_unlock', 'day']);
   const digits = new Map(g.hunt.stops.filter((s) => s.digit !== undefined).map((s) => [s.id, s.digit!]));
+  const letters = new Map(g.hunt.stops.filter((s) => s.letter).map((s) => [s.id, s.letter!]));
   const events = rows.filter((r) => r.team_id === player.team_id || publicKinds.has(r.kind)).map((r) => {
     const event = toEvent(r);
     if (r.team_id && r.team_id !== player.team_id) delete event.data;
-    // The phone's copy has sealed digits; a GM unlock of its own stop tells it the digit.
-    else if (r.kind === 'gm_unlock' && r.stop_id && digits.has(r.stop_id)) event.data = { ...(event.data ?? {}), digit: digits.get(r.stop_id)! };
+    // The phone's copy has sealed digits and letters; a GM unlock of its own stop tells it them.
+    else if (r.kind === 'gm_unlock' && r.stop_id) {
+      if (digits.has(r.stop_id)) event.data = { ...(event.data ?? {}), digit: digits.get(r.stop_id)! };
+      if (letters.has(r.stop_id)) event.data = { ...(event.data ?? {}), letter: letters.get(r.stop_id)! };
+    }
     return event;
   });
   return { version: g.version, cursor, more: rows.length === 5000, events, ...(await people(q, g.id, player.team_id, player.session)) };

@@ -1,4 +1,5 @@
 import { normalizeCode } from './engine';
+import { mysteryWordProblem } from './mysteryWord';
 import { checkpointPuzzlesProblem, puzzlePlaced, puzzleProblem } from './puzzles';
 import type { ClueSet, Hunt, JoinCode, Team, TeamMark } from './types';
 
@@ -69,6 +70,8 @@ export function clueSetPublishProblem(hunt: Hunt): string | null {
   }
   const placing = checkpointPuzzlesProblem(hunt);
   if (placing) return placing;
+  const mystery = mysteryWordProblem(hunt);
+  if (mystery) return mystery;
   const codes = hunt.joinCodes ?? [];
   if (codes.length > MAX_JOIN_CODES) return `Use at most ${MAX_JOIN_CODES} printed join codes.`;
   if (codes.length && hunt.features?.teams === false) return 'Turn on Teams before publishing printed join codes.';

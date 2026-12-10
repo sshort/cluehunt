@@ -33,6 +33,7 @@ function DoneBody() {
   const net = lines.reduce((a, b) => a + b.pts, 0);
   const slots = E.digitSlots(hunt);
   const digit = st.digits.find((d) => d.stop.id === stop.id);
+  const letter = st.letters.find((l) => l.stop.id === stop.id);
   const by = last.by && last.by !== me.player.id ? db.players.find((p) => p.id === last.by)?.name : null;
   const next = st.finished ? 'See how you did' : st.index === E.finaleIndex(hunt) ? 'On to the final clue' : 'Next clue';
 
@@ -54,6 +55,12 @@ function DoneBody() {
           </div>
           <div className="spread" style={{ fontWeight: 600 }}><span>{me.team.name} total</span><span>{st.score} pts</span></div>
         </div>
+        {letter && (
+          <div className="spread" style={{ background: '#34413A', borderRadius: 12, padding: '10px 12px' }}>
+            <span>{E.mysteryTitle(hunt)}: letter {st.letters.indexOf(letter) + 1} of {hunt.stops.filter(E.hasLetter).length}</span>
+            <b className="display" style={{ fontSize: 24, color: 'var(--brass)' }}>{letter.letter}</b>
+          </div>
+        )}
         {digit && (
           <div className="spread" style={{ background: '#34413A', borderRadius: 12, padding: '10px 12px' }}>
             <span>Cryptex digit #{slots.findIndex((s) => s.s.id === stop.id) + 1}</span>

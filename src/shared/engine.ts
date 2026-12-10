@@ -3,7 +3,7 @@
 import * as C from './challenges';
 import { effectiveHunt, featuresOf } from './features';
 import { haversineM } from './hotcold';
-import { sealedAnswerMatches, sealedComboMatches, unsealDigit } from './seal';
+import { sealedAnswerMatches, sealedComboMatches, unsealDigit, unsealLetter } from './seal';
 import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team, PhysicalLock } from './types';
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
@@ -58,6 +58,22 @@ function earnedDigit(hunt: Hunt, s: Stop, e: HuntEvent): number | null {
   if (typeof e.data?.digit === 'number') return e.data.digit;
   return hunt.seal ? unsealDigit(s, hunt.seal.salt, typeof e.data?.input === 'string' ? e.data.input : undefined) : null;
 }
+
+/** Whether a stop gives a letter of the mystery word (plain in the organiser's copy, sealed in a player's). */
+export function hasLetter(s: Stop): boolean {
+  return !!s.letter || !!s.sealedLetter?.length;
+}
+
+/** The letter a solving event earns, like earnedDigit. */
+function earnedLetter(hunt: Hunt, s: Stop, e: HuntEvent): string | null {
+  if (s.letter) return s.letter;
+  if (!s.sealedLetter?.length) return null;
+  if (typeof e.data?.letter === 'string') return e.data.letter;
+  return hunt.seal ? unsealLetter(s, hunt.seal.salt, typeof e.data?.input === 'string' ? e.data.input : undefined) : null;
+}
+
+/** What players call the mystery word. */
+export const mysteryTitle = (hunt: Hunt) => hunt.mysteryWord?.title?.trim() || 'Letters from Santa';
 
 /**
  * The checkpoints that give digits, in the organiser's order (Digit #1, #2, …), with
@@ -218,6 +234,7 @@ export interface TeamState {
   hintsShown: number; // for current stop
   solved: SolvedStop[];
   digits: { stop: Stop; index: number; digit: number }[];
+  letters: { stop: Stop; index: number; letter: string }[]; // mystery-word letters, in the order found
   score: number;
   breakdown: { label: string; pts: number; stopId?: string }[]; // stopId: the checkpoint the points were won or lost at
   hintsUsed: number;
@@ -248,6 +265,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     hintsShown: 0,
     solved: [],
     digits: [],
+    letters: [],
     score: 0,
     breakdown: [],
     hintsUsed: 0,
@@ -269,6 +287,8 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     st.breakdown.push({ label: `${cur.name} solved${viaGm ? ' (GM unlock)' : ''}`, pts: scoring.solvePts, stopId: cur.id });
     const digit = hasDigit(cur) ? earnedDigit(hunt, cur, e) : null;
     if (digit !== null) st.digits.push({ stop: cur, index: st.index, digit });
+    const letter = hasLetter(cur) ? earnedLetter(hunt, cur, e) : null;
+    if (letter) st.letters.push({ stop: cur, index: st.index, letter });
     st.index += 1;
     st.stop = hunt.stops[st.index] ?? null;
     st.arrivedAt = e.t;
