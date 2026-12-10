@@ -72,8 +72,9 @@ export function printablesForHunt(hunt: Hunt): PrintableFile[] {
     const label = checkpoint ? `Checkpoint ${checkpointIndex + 1} · ${itemLabel.startsWith(`${checkpoint.name} ·`) ? itemLabel : `${checkpoint.name} · ${itemLabel}`}` : itemLabel;
     const kind = known ? BUNDLED_KIND[known.checkpointId ?? ''] : 'Uploaded';
     const group = checkpoint ? `Checkpoint ${checkpointIndex + 1} · ${checkpoint.name}` : file.group?.replace(PLACE, '') || kind || 'Not at a checkpoint';
-    // A bundled file for a checkpoint the hunt no longer has (the Carol Code taken out) isn't wanted.
-    const unused = !!known && !checkpoint;
+    // A bundled file isn't wanted for a checkpoint the hunt no longer has (the Carol Code taken out), or
+    // one that now has its own made puzzle (Puzzles): that puzzle's files replace the bundled props.
+    const unused = !!known && (!checkpoint || !!hunt.puzzles?.some((p) => p.stopId === checkpoint.id));
     const rawPack = file.teamPack === undefined ? known?.teamPack : file.teamPack;
     // With Builder teams, a pack is one of them (by id, or by name). A bundled file still tagged for its
     // own table ("Team B") goes to the hunt's second team; with fewer teams than that, it's spare. With no
