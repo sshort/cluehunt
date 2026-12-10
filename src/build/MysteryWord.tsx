@@ -2,7 +2,7 @@
 // the rest none; a later checkpoint asks for the word they make, which becomes its answer.
 import { Link } from 'react-router-dom';
 import * as E from '../shared/engine';
-import { dealLetters, letterStops, letterTally, MYSTERY_LIMITS, mysteryLetters, mysteryTitle, mysteryWordProblem, spreadStops, syncMysteryWord, unscrambleStops } from '../shared/mysteryWord';
+import { dealLetters, letterStops, letterTally, MYSTERY_LIMITS, mysteryLetters, mysteryTitle, mysteryWordProblem, spreadStops, syncMysteryWord, unscrambleStops, wordOpensFinale } from '../shared/mysteryWord';
 import { rotates } from '../shared/routes';
 import { saveDraft, useDB } from '../shared/store';
 import type { Hunt } from '../shared/types';
@@ -71,7 +71,8 @@ export function MysteryWordCard() {
           </select>
         </label>
       </div>
-      <span className="small muted">Letters only ({MYSTERY_LIMITS.min}–{MYSTERY_LIMITS.max}). Players collect a letter at each checkpoint that gives one, see them on their clue screen in the order found, and type the word at the checkpoint that asks for it: it becomes that checkpoint’s answer. Repeated letters (the two Es in REINDEER) need a checkpoint each.</span>
+      {wordOpensFinale(hunt) && <span className="small">The finale’s {hunt.stops.find((s) => s.id === m.stopId)?.lock?.kind ?? 'cryptex'} has letter wheels: players set it to this word. Set the wheels on the finale’s At the checkpoint tab.</span>}
+      <span className="small muted">Letters only ({MYSTERY_LIMITS.min}–{MYSTERY_LIMITS.max}). Players collect a letter at each checkpoint that gives one, see them on their clue screen in the order found, and {wordOpensFinale(hunt) ? 'set the cryptex to the word' : 'type the word at the checkpoint that asks for it: it becomes that checkpoint’s answer'}. Repeated letters (the two Es in REINDEER) need a checkpoint each.</span>
 
       {word.length >= MYSTERY_LIMITS.min && <>
         <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>

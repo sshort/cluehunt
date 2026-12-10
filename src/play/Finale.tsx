@@ -26,7 +26,11 @@ function FinaleBody() {
   const { hunt, st } = teamState(db, me.team);
   const f = featuresOf(hunt);
   const digitStops = E.digitSlots(hunt);
-  const [wheels, setWheels] = useState<number[]>(() => digitStops.map(() => 0));
+  // Letter wheels open with the mystery word, one wheel per letter found on the way.
+  const letters = E.finaleOpensWithWord(hunt);
+  const letterTotal = hunt.stops.filter(E.hasLetter).length;
+  const symbols = letters ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : '0123456789';
+  const [wheels, setWheels] = useState<number[]>(() => Array.from({ length: letters ? letterTotal : digitStops.length }, () => 0));
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const atFinale = st.index === E.finaleIndex(hunt);
   const open = st.finished;
@@ -36,12 +40,12 @@ function FinaleBody() {
   const [shake, setShake] = useState(0);
   const spin = (i: number, d: number) => {
     fx.tick();
-    setWheels((w) => w.map((v, k) => (k === i ? (((v + d) % 10) + 10) % 10 : v)));
+    setWheels((w) => w.map((v, k) => (k === i ? (((v + d) % symbols.length) + symbols.length) % symbols.length : v)));
     setResult(null);
   };
 
   const tryIt = () => {
-    const r = finale(me, wheels.join(''));
+    const r = finale(me, wheels.map((v) => symbols[v]).join(''));
     if (r.ok) fx.grandFanfare();
     else {
       fx.fail();
@@ -62,9 +66,10 @@ function FinaleBody() {
       setResult({ ok: false, text: r.kind === 'wrong' ? 'That’s not the word inside. Check the spelling.' : r.reason ?? 'Not yet.' });
     }
   };
+  const what = letters ? `your ${letterTotal} letters, unscrambled into a word` : `your ${digitStops.length} digits, in the order listed below`;
   const lead = !lock
-    ? `Set the wheels to your ${digitStops.length} digits, in the order listed below.`
-    : `Set the real ${name} to your ${digitStops.length} digits, in the order listed below. ` + (lock.finish === 'code'
+    ? `Set the wheels to ${what}.`
+    : `Set the real ${name} to ${what}. ` + (lock.finish === 'code'
       ? 'Once it’s open, enter the same code here to record your finish.'
       : lock.finish === 'word' ? 'Once it’s open, type the word you find inside.' : 'Once it’s open, show the host: they’ll mark you finished.');
 
@@ -95,17 +100,24 @@ function FinaleBody() {
       )}
 
       {dial && <CryptexDevice
-        symbols="0123456789"
+        symbols={symbols}
         values={wheels}
-        ringLabel="Digit ring"
+        ringLabel={letters ? 'Letter ring' : 'Digit ring'}
         open={open}
         shake={shake}
         onTurn={spin}
         reveal={<><b className="display" style={{ fontStyle: 'normal', fontSize: 19 }}>It’s open!</b><br />{hunt.prize}</>}
       />}
-      {dial && !open && <span style={{ fontSize: 13, color: '#C9D0CB', textAlign: 'center', marginTop: -6 }}>Drag a ring up or down, or tap the number above or below the line.</span>}
+      {dial && !open && <span style={{ fontSize: 13, color: '#C9D0CB', textAlign: 'center', marginTop: -6 }}>Drag a ring up or down, or tap the {letters ? 'letter' : 'number'} above or below the line.</span>}
 
-      <section className="col" style={{ gap: 0 }}>
+      {letters && <section className="col" style={{ gap: 6 }}>
+        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#C9D0CB' }}>Your letters · {E.mysteryTitle(hunt)}</h2>
+        <div className="row wrap" style={{ gap: 6 }}>
+          {Array.from({ length: letterTotal }, (_, i) => <span key={i} className={`digit ${st.letters[i] ? 'got' : 'empty'}`}>{st.letters[i]?.letter ?? '?'}</span>)}
+        </div>
+        {st.letters.length < letterTotal && <span style={{ fontSize: 13, color: '#C9D0CB' }}>{letterTotal - st.letters.length} still to find: ask the Games Master if you’ve missed one.</span>}
+      </section>}
+      {!letters && <section className="col" style={{ gap: 0 }}>
         <h2 style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 600, color: '#C9D0CB' }}>Your digits</h2>
         {digitStops.map(({ s, i }, k) => {
           const got = st.digits.find((d) => d.stop.id === s.id);
@@ -116,7 +128,7 @@ function FinaleBody() {
             </div>
           );
         })}
-      </section>
+      </section>}
 
       {atFinale && !open && phase && <PhaseClosed block={phase} now={now} compact />}
       {!atFinale && !open && <div style={{ fontSize: 14, color: '#F4C7B8' }}>Finish the other checkpoints first. You’re on checkpoint {st.index + 1}.</div>}

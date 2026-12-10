@@ -2,7 +2,7 @@
 // none, and a later checkpoint asks players to unscramble them. The word is that checkpoint's
 // answer, so it's checked (and sealed on phones) like any other answer; each letter is sealed by
 // its own checkpoint's answer, like a cryptex digit (seal.ts).
-import { mysteryTitle } from './engine';
+import { finaleIndex, finaleOpensWithWord, mysteryTitle } from './engine';
 import { rotates } from './routes';
 import type { Hunt, Stop } from './types';
 
@@ -20,7 +20,14 @@ const PROMPT = 'Unscramble your letters: what’s the word?';
  * rotated routes: only the finale stays last for everyone there, and it's the combination lock.
  */
 export function unscrambleStops(hunt: Hunt): Stop[] {
-  return rotates(hunt) ? [] : hunt.stops.filter((s) => s.type !== 'Lockbox');
+  // A finale with letter wheels opens with the word itself; it comes last on every route, rotated or not.
+  const fin = finaleOpensWithWord(hunt) ? hunt.stops[finaleIndex(hunt)] : undefined;
+  return rotates(hunt) ? (fin ? [fin] : []) : hunt.stops.filter((s) => s.type !== 'Lockbox' || s === fin);
+}
+
+/** Whether the word opens the finale's letter wheels (rather than being a checkpoint's answer). */
+export function wordOpensFinale(hunt: Hunt): boolean {
+  return finaleOpensWithWord(hunt) && hunt.mysteryWord?.stopId === hunt.stops[finaleIndex(hunt)]?.id;
 }
 
 /** The checkpoints that can give a letter: every one reached before the word is asked for. */
@@ -79,7 +86,7 @@ export function syncMysteryWord(h: Hunt): Hunt {
   const m = h.mysteryWord;
   const stop = m && h.stops.find((s) => s.id === m.stopId);
   const word = mysteryLetters(m?.word ?? '');
-  if (!stop || !word) return h;
+  if (!stop || !word || stop.type === 'Lockbox') return h; // letter wheels: the cryptex checks the word
   stop.answer = { prompt: stop.answer?.prompt || PROMPT, value: word.toLowerCase(), match: 'exact' };
   h.features = { ...h.features, answers: true };
   return h;
@@ -88,19 +95,31 @@ export function syncMysteryWord(h: Hunt): Hunt {
 /** What stops the mystery word being published, if anything. */
 export function mysteryWordProblem(hunt: Hunt): string | null {
   const m = hunt.mysteryWord;
+  if (finaleOpensWithWord(hunt)) {
+    const fin = hunt.stops[finaleIndex(hunt)];
+    if (!m || m.stopId !== fin.id) return `The ${fin.lock?.kind ?? 'cryptex'} has letter wheels, so it opens with the mystery word: set the word up in Puzzles, asked for at the finale.`;
+    const digits = hunt.stops.filter((s) => s.digit !== undefined).length;
+    if (digits) return `The ${fin.lock?.kind ?? 'cryptex'} has letter wheels, so the checkpoints’ digits aren’t used: clear the ${digits} digit${digits === 1 ? '' : 's'} (At the checkpoint → Cryptex digit), or switch the wheels back to numbers.`;
+  }
   if (!m) return hunt.stops.some((s) => s.letter) ? 'Some checkpoints give a letter but the hunt has no mystery word. Set one up in Puzzles, or clear the letters.' : null;
   const name = mysteryTitle(hunt);
   const word = mysteryLetters(m.word);
   if (word.length < MYSTERY_LIMITS.min || word.length > MYSTERY_LIMITS.max) return `${name}: the word needs ${MYSTERY_LIMITS.min}–${MYSTERY_LIMITS.max} letters.`;
   const stop = hunt.stops.find((s) => s.id === m.stopId);
-  if (rotates(hunt)) return `${name}: it doesn’t work with rotated routes (Settings → Routes), as teams would reach the checkpoint that asks for the word before finding all the letters.`;
-  if (!stop || !unscrambleStops(hunt).some((s) => s.id === stop.id)) return `${name}: pick the checkpoint that asks for the word (not the combination lock).`;
+  const wheels = wordOpensFinale(hunt);
+  if (rotates(hunt) && !wheels) return `${name}: with rotated routes (Settings → Routes), teams would reach the checkpoint that asks for the word before finding all the letters. Ask for it at the finale instead, with letter wheels on its cryptex.`;
+  if (!stop || !unscrambleStops(hunt).some((s) => s.id === stop.id)) return `${name}: pick the checkpoint that asks for the word.`;
   if (stop.letter) return `${name}: ${stop.name} asks for the word, so it can’t give a letter too.`;
   const allowed = new Set(letterStops(hunt).map((s) => s.id));
   const late = hunt.stops.find((s) => s.letter && !allowed.has(s.id));
   if (late) return `${name}: ${late.name} gives a letter after the word is asked for at ${stop.name}.`;
   const { missing, extra } = letterTally(hunt);
   if (missing.length || extra.length) return `${name}: the letters given don’t make ${word}.${missing.length ? ` Still to give: ${missing.join(', ')}.` : ''}${extra.length ? ` Not in the word: ${extra.join(', ')}.` : ''}`;
+  if (wheels) {
+    const lock = stop.lock;
+    if (lock?.wheels !== undefined && lock.wheels !== word.length) return `${name}: your ${lock.kind} has ${lock.wheels} letter wheels but ${word} has ${word.length} letters.`;
+    return null;
+  }
   if (mysteryLetters(stop.answer?.value ?? '') !== word || stop.answer?.match !== 'exact') return `${name}: ${stop.name}’s answer must be ${word}.`;
   if (hunt.puzzles?.some((p) => p.stopId === stop.id)) return `${name}: ${stop.name} has a physical puzzle, which sets its answer. Ask for the word at another checkpoint.`;
   const team = hunt.clueSets?.find((c) => c.overrides[stop.id]?.answer);

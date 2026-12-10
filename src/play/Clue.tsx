@@ -168,7 +168,7 @@ function ClueBody() {
           ) : isFinale ? (
             <>
               <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>
-              <Link to={L.play('finale')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>{E.physicalLock(hunt) ? `Your digits for the ${E.lockName(hunt)}` : 'Open the cryptex'}</Link>
+              <Link to={L.play('finale')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>{E.physicalLock(hunt) ? `Your ${E.finaleOpensWithWord(hunt) ? 'letters' : 'digits'} for the ${E.lockName(hunt)}` : 'Open the cryptex'}</Link>
             </>
           ) : (st.found || stop.type === 'Clue') && stop.answer ? (
             <>
