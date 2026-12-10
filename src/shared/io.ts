@@ -547,7 +547,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       const teamPack = str(file.teamPack).trim().slice(0, 60);
       const checkpointId = str(file.checkpointId).trim();
       return label && /^\/printables\/[a-z0-9/_-]+\.(svg|pdf)$/i.test(path)
-        ? [{ label, path, ...(description ? { description } : {}), ...(group ? { group } : {}), ...(file.teamPack !== undefined ? { teamPack } : {}), ...(file.checkpointId !== undefined ? { checkpointId: ids.has(checkpointId) ? checkpointId : '' } : {}) }] : [];
+        ? [{ label, path, ...(description ? { description } : {}), ...(group ? { group } : {}), ...(file.teamPack !== undefined ? { teamPack } : {}), ...(file.checkpointId !== undefined ? { checkpointId: ids.has(checkpointId) ? checkpointId : '' } : {}), ...(file.hidden === true ? { hidden: true } : {}) }] : [];
     }).slice(0, 30) } : {}),
     ...(h.features && typeof h.features === 'object' ? { features: { ...cleanFeatures(h.features), ...(clueSets.length || joinCodes.length ? { teams: true } : {}) } } : {}),
     ...(obj(h.routes).rotate === true ? { routes: { rotate: true, ...(obj(h.routes).fixedFirst === true ? { fixedFirst: true } : {}), ...(obj(h.routes).alternate === true ? { alternate: true } : {}) } } : {}),

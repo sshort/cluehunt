@@ -400,7 +400,7 @@ export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}): 
         );
       }
     }
-    for (const file of out.slice(from)) file.kind = KIND_NAMES[p.kind];
+    for (const file of out.slice(from)) { file.kind = KIND_NAMES[p.kind]; file.puzzleId = p.id; }
   }
   return out;
 }
