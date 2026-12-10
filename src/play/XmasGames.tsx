@@ -348,6 +348,9 @@ export function SleighRoute({ c, seedKey, onDone, disabled }: Props) {
 
 /* ---------------- Carol Chimes ---------------- */
 
+/** A crotchet's length when the bells play the tune: about 115 beats a minute. */
+const BEAT_MS = 520;
+
 export function CarolChimes({ c, seedKey, onDone, disabled }: Props) {
   const tune = useMemo(() => X.chimesTune(c, seedKey), [c, seedKey]);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'input' | 'done'>('ready');
@@ -368,8 +371,15 @@ export function CarolChimes({ c, seedKey, onDone, disabled }: Props) {
     timers.current = [];
     setPhase('playing');
     setInput([]);
-    tune.forEach((b, i) => timers.current.push(window.setTimeout(() => ring(b, true), 400 + i * 480)));
-    timers.current.push(window.setTimeout(() => setPhase('input'), 400 + tune.length * 480));
+    // In the carol's rhythm: each note waits for the one before it to finish.
+    const beats = X.chimesBeats(c);
+    let at = 400;
+    tune.forEach((b, i) => {
+      const when = at;
+      timers.current.push(window.setTimeout(() => ring(b, true), when));
+      at += (beats[i] ?? 1) * BEAT_MS;
+    });
+    timers.current.push(window.setTimeout(() => setPhase('input'), at));
   };
 
   const tap = (b: number) => {

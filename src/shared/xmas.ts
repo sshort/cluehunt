@@ -310,30 +310,51 @@ export function sleighProblem(board: SleighBoard, path: unknown): string {
 export const BELL_NOTES = ['G', 'A', 'B', 'C', 'D', 'E', 'F', 'G′'];
 export const BELL_HZ = [196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0];
 
-const MELODIES: Record<Exclude<ChimesMelody, 'random'>, { name: string; notes: number[] }> = {
-  // E E E, E E E, E G C D E, F F F F F E E E E D D E D G
-  jingle: { name: 'Jingle Bells', notes: [5, 5, 5, 5, 5, 5, 5, 7, 3, 4, 5, 6, 6, 6, 6, 6, 5, 5, 5, 5, 4, 4, 5, 4, 7] },
+// Each tune: its bells, and how long each note lasts in beats (1 a crotchet), so it plays as it's sung.
+const MELODIES: Record<Exclude<ChimesMelody, 'random'>, { name: string; notes: number[]; beats: number[] }> = {
+  // E E E, E E E, E G C D E, F F F F F E E E E E D D E D G
+  jingle: { name: 'Jingle Bells', notes: [5, 5, 5, 5, 5, 5, 5, 7, 3, 4, 5, 6, 6, 6, 6, 6, 5, 5, 5, 5, 5, 4, 4, 5, 4, 7],
+    beats: [1, 1, 2, 1, 1, 2, 1, 1, 1.5, 0.5, 4, 1, 1, 1.5, 0.5, 1, 1, 1, 0.5, 0.5, 1, 1, 1, 1, 2, 2] },
   // G F E D C D E C, D E F D E D C B C
-  deck: { name: 'Deck the Halls', notes: [7, 6, 5, 4, 3, 4, 5, 3, 4, 5, 6, 4, 5, 4, 3, 2, 3] },
+  deck: { name: 'Deck the Halls', notes: [7, 6, 5, 4, 3, 4, 5, 3, 4, 5, 6, 4, 5, 4, 3, 2, 3],
+    beats: [1.5, 0.5, 1, 1, 1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 1.5, 0.5, 1, 1, 2] },
   // G C C D C B A A, A D D E D C B G, G E E F E D C A, G G A D B C
-  wish: { name: 'We Wish You a Merry Christmas', notes: [0, 3, 3, 4, 3, 2, 1, 1, 1, 4, 4, 5, 4, 3, 2, 0, 0, 5, 5, 6, 5, 4, 3, 1, 0, 0, 1, 4, 2, 3] },
+  wish: { name: 'We Wish You a Merry Christmas', notes: [0, 3, 3, 4, 3, 2, 1, 1, 1, 4, 4, 5, 4, 3, 2, 0, 0, 5, 5, 6, 5, 4, 3, 1, 0, 0, 1, 4, 2, 3],
+    beats: [1, 1, 0.5, 0.5, 0.5, 0.5, 1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5, 0.5, 1, 1, 1, 3] },
+  // On the first day of Christ-mas my true love sent to me: G G G C C C B C D E F D E
+  twelve: { name: 'The Twelve Days of Christmas', notes: [0, 0, 0, 3, 3, 3, 2, 3, 4, 5, 6, 4, 5],
+    beats: [0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 2] },
+  // Hark! the her-ald an-gels sing, Glo-ry to the new-born King: G C C B C E E D, G G G F E D E
+  hark: { name: 'Hark! The Herald Angels Sing', notes: [0, 3, 3, 2, 3, 5, 5, 4, 7, 7, 7, 6, 5, 4, 5],
+    beats: [1, 1, 1.5, 0.5, 1, 1, 1, 1, 1, 1, 1.5, 0.5, 1, 1, 2] },
+  // O come, all ye faith-ful, joy-ful and tri-umph-ant: C C G C D G, E D E F E D
+  faithful: { name: 'O Come, All Ye Faithful', notes: [3, 3, 0, 3, 4, 0, 5, 4, 5, 6, 5, 4],
+    beats: [1, 2, 1, 1, 2, 2, 1, 1, 1, 1, 2, 1] },
 };
+const CAROLS = Object.keys(MELODIES) as Exclude<ChimesMelody, 'random'>[];
 export const CHIMES_MELODIES: { value: ChimesMelody; label: string }[] = [
-  { value: 'jingle', label: MELODIES.jingle.name },
-  { value: 'deck', label: MELODIES.deck.name },
-  { value: 'wish', label: MELODIES.wish.name },
+  ...CAROLS.map((value) => ({ value, label: MELODIES[value].name })),
   { value: 'random', label: 'Random tune' },
 ];
+/** Whether a value is one of the tunes (for reading hunt files). */
+export const isChimesMelody = (v: unknown): v is ChimesMelody => v === 'random' || CAROLS.includes(v as Exclude<ChimesMelody, 'random'>);
 
 export function chimesLength(c: Challenge): number {
   return clampInt(c.notes, 4, 10, 6);
 }
 export function chimesMelody(c: Challenge): ChimesMelody {
-  return c.melody === 'deck' || c.melody === 'wish' || c.melody === 'random' ? c.melody : 'jingle';
+  return isChimesMelody(c.melody) ? c.melody : 'jingle';
 }
 export function chimesMelodyName(c: Challenge): string {
   const m = chimesMelody(c);
   return m === 'random' ? 'a random tune' : MELODIES[m].name;
+}
+
+/** How long each note of the tune lasts, in beats (1 a crotchet): the carol's rhythm; a random tune's are even. */
+export function chimesBeats(c: Challenge): number[] {
+  const len = chimesLength(c);
+  const m = chimesMelody(c);
+  return m === 'random' ? Array(len).fill(1) : MELODIES[m].beats.slice(0, len);
 }
 
 /** The notes to ring back: the start of the carol, or a seeded tune (no note three times running). */

@@ -12,7 +12,7 @@ describe('Christmas mini-games: every generated puzzle has a solution the server
     ...[2, 3, 5].flatMap((pulls) => (['slow', 'medium', 'fast'] as const).map((speed) => ch('cracker', { pulls, speed }))),
     ...[6, 8, 10, 14].map((bulbs) => ch('lights', { bulbs })),
     ...[4, 5, 6].flatMap((size) => [0, 2, 4].map((blocked) => ch('sleigh', { size, blocked }))),
-    ...(['jingle', 'deck', 'wish', 'random'] as const).flatMap((melody) => [4, 10].map((notes) => ch('chimes', { melody, notes }))),
+    ...(['jingle', 'deck', 'wish', 'twelve', 'hark', 'faithful', 'random'] as const).flatMap((melody) => [4, 10].map((notes) => ch('chimes', { melody, notes }))),
     ...[3, 4, 5, 6].map((flaps) => ch('wrapping', { flaps })),
   ];
   for (const c of cases) {
@@ -106,6 +106,18 @@ describe('Carol Chimes', () => {
   it('rings the start of the carol', () => {
     expect(X.chimesTune(ch('chimes', { melody: 'jingle', notes: 8 }), 'any')).toEqual([5, 5, 5, 5, 5, 5, 5, 7]);
     expect(X.chimesTune(ch('chimes', { melody: 'deck', notes: 4 }), 'any')).toEqual([7, 6, 5, 4]);
+    // On the first day of Christmas: G G G C C C B C …; Hark! the herald: G C C B C E E D …; O come, all ye faithful: C C G C D G …
+    expect(X.chimesTune(ch('chimes', { melody: 'twelve', notes: 10 }), 'any')).toEqual([0, 0, 0, 3, 3, 3, 2, 3, 4, 5]);
+    expect(X.chimesTune(ch('chimes', { melody: 'hark', notes: 8 }), 'any')).toEqual([0, 3, 3, 2, 3, 5, 5, 4]);
+    expect(X.chimesTune(ch('chimes', { melody: 'faithful', notes: 6 }), 'any')).toEqual([3, 3, 0, 3, 4, 0]);
+    expect(X.CHIMES_MELODIES.map((m) => m.label)).toContain('Hark! The Herald Angels Sing');
+    // Each carol has a length for every note, in its rhythm; a random tune's are even.
+    for (const m of X.CHIMES_MELODIES) {
+      const c = ch('chimes', { melody: m.value, notes: 10 });
+      expect(X.chimesBeats(c)).toHaveLength(X.chimesTune(c, 'k').length);
+    }
+    expect(X.chimesBeats(ch('chimes', { melody: 'jingle', notes: 4 }))).toEqual([1, 1, 2, 1]); // Jin-gle bells, jin…
+    expect(X.chimesBeats(ch('chimes', { melody: 'random', notes: 4 }))).toEqual([1, 1, 1, 1]);
   });
   it('refuses a wrong note', () => {
     const c = ch('chimes', { melody: 'wish', notes: 5 });
