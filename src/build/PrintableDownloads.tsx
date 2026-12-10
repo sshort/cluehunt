@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { isKitFile, printableAssetUrl, printableDownloadName } from '../shared/printableCatalog';
 import type { PrintableFile } from '../shared/types';
@@ -71,9 +71,8 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
     setError('');
     try {
       const entries = await Promise.all(items.map(async (file) => {
-        const response = await fetch(printableAssetUrl(file.path));
-        if (!response.ok) throw new Error(`Could not fetch ${file.label}.`);
-        return { name: printableDownloadName(file), data: new Uint8Array(await response.arrayBuffer()) };
+        const blob = await selfContained(printableAssetUrl(file.path)).catch(() => { throw new Error(`Could not fetch ${file.label}.`); });
+        return { name: printableDownloadName(file), data: new Uint8Array(await blob.arrayBuffer()) };
       }));
       const url = URL.createObjectURL(new Blob([zipFiles(entries)], { type: 'application/zip' }));
       const link = document.createElement('a');
@@ -88,6 +87,33 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
     }
   };
 
+  // A made puzzle's file is a data: URL, which browsers won't open in a new tab, and its pictures
+  // are links to this site, which a file on its own can't reach: either way a blank page. So a
+  // preview or download is built with its pictures inside, and opened or saved as a blob: URL.
+  const preview = (url: string) => (e: ReactMouseEvent) => {
+    if (!needsBuilding(url)) return;
+    e.preventDefault();
+    const tab = window.open('', '_blank'); // now, while it's still the click: a popup blocker allows it
+    if (tab) tab.opener = null;
+    void selfContained(url).then((blob) => {
+      const blobUrl = URL.createObjectURL(blob);
+      if (tab) tab.location.href = blobUrl; else window.open(blobUrl, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    }, () => { tab?.close(); setError('Could not open that file.'); });
+  };
+  const download = (url: string, name: string) => (e: ReactMouseEvent) => {
+    if (!needsBuilding(url)) return;
+    e.preventDefault();
+    void selfContained(url).then((blob) => {
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    }, () => setError('Could not prepare that download.'));
+  };
+
   // Under its checkpoint's heading, a card needn't repeat the checkpoint.
   const renderFile = (file: PrintableFile) => {
     const title = file.group && file.label.startsWith(`${file.group} · `) ? file.label.slice(file.group.length + 3) : file.label;
@@ -100,14 +126,14 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
         <b style={{ fontSize: 13, lineHeight: 1.3 }} title={file.label}>{title}</b>
       </label>
       <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginTop: 8 }}>
-        <a className="printable-thumb" href={assetUrl} target="_blank" rel="noreferrer" aria-label={`Preview ${file.label}`}>
+        <a className="printable-thumb" href={assetUrl} target="_blank" rel="noreferrer" onClick={preview(assetUrl)} aria-label={`Preview ${file.label}`}>
           {format === 'SVG' ? <img src={assetUrl} alt="" loading="lazy" /> : <span className="small">PDF</span>}
         </a>
         <div className="col" style={{ gap: 6, minWidth: 0 }}>
           <span className="small muted" style={{ lineHeight: 1.35 }}>{file.description || `Open the ${format} to inspect it at full size.`}</span>
           <div className="row wrap" style={{ gap: 9, fontSize: 12 }}>
-            <a href={assetUrl} target="_blank" rel="noreferrer">Full preview</a>
-            <a href={assetUrl} download={printableDownloadName(file)}>Download {format}</a>
+            <a href={assetUrl} target="_blank" rel="noreferrer" onClick={preview(assetUrl)}>Full preview</a>
+            <a href={assetUrl} download={printableDownloadName(file)} onClick={download(assetUrl, printableDownloadName(file))}>Download {format}</a>
           </div>
           {onAssign && !file.puzzleId && !file.hidden && <div className="row wrap" style={{ gap: 6 }}>
             {teams.length > 0 && <select className="fld sm" style={{ height: 28, width: 'auto', fontSize: 12 }} aria-label={`Which team gets ${title}`}
@@ -226,4 +252,44 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
       </div>
     </section>
   );
+}
+
+/** A data: URL's contents as a Blob (base64 or percent-encoded). */
+export function dataUrlBlob(url: string): Blob {
+  const comma = url.indexOf(',');
+  const head = url.slice(5, comma);
+  const body = url.slice(comma + 1);
+  const type = head.split(';')[0] || 'text/plain';
+  if (head.endsWith(';base64')) return new Blob([Uint8Array.from(atob(body), (c) => c.charCodeAt(0))], { type });
+  return new Blob([decodeURIComponent(body)], { type });
+}
+
+/** Made puzzles' files (data: URLs) need building before they open or save on their own. */
+const needsBuilding = (url: string) => url.startsWith('data:');
+
+const asDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result));
+  r.onerror = () => reject(r.error);
+  r.readAsDataURL(blob);
+});
+
+/** A file as a Blob that works on its own: an SVG's pictures on this site (/api/media/…) put inside it. */
+export async function selfContained(url: string): Promise<Blob> {
+  let blob: Blob;
+  if (url.startsWith('data:')) blob = dataUrlBlob(url);
+  else {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${r.status}`);
+    blob = await r.blob();
+  }
+  if (!blob.type.includes('svg')) return blob;
+  let text = await blob.text();
+  for (const ref of new Set(text.match(/\/api\/media\/[A-Za-z0-9_-]+/g) ?? [])) {
+    const r = await fetch(ref).catch(() => null);
+    if (!r?.ok) continue;
+    const inline = await asDataUrl(await r.blob());
+    text = text.replace(new RegExp(`(["'])${ref}\\1`, 'g'), (_, q: string) => `${q}${inline}${q}`);
+  }
+  return new Blob([text], { type: 'image/svg+xml' });
 }
