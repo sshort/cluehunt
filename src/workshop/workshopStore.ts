@@ -31,7 +31,7 @@ export function useWorkshop(): State {
 const replace = (item: WorkshopPuzzle) => set({ puzzles: (state.puzzles ?? []).map((x) => (x.id === item.id ? item : x)) });
 
 export async function addToWorkshop(puzzle: MadePuzzle): Promise<WorkshopPuzzle> {
-  const { libraryId: _l, libraryAt: _a, teamAnswers: _t, ...rest } = puzzle;
+  const { libraryId: _l, libraryAt: _a, teamAnswers: _t, playedBy: _p, ...rest } = puzzle;
   const item = await api.addWorkshopPuzzle({ ...rest, stopId: '' } as MadePuzzle);
   set({ puzzles: [item, ...(state.puzzles ?? [])] });
   return item;

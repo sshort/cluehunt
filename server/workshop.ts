@@ -26,7 +26,7 @@ const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : new Date(Stri
 function clean(raw: unknown, id: string): MadePuzzle {
   const p = cleanPuzzle(raw, new Set(), new Set());
   if (!p) throw new ApiError(400, 'That isn’t a puzzle the Workshop can make.');
-  const { libraryId: _l, libraryAt: _a, teamAnswers: _t, ...rest } = p;
+  const { libraryId: _l, libraryAt: _a, teamAnswers: _t, playedBy: _p, ...rest } = p;
   return { ...rest, id, stopId: '' } as MadePuzzle;
 }
 

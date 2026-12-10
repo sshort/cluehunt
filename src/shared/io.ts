@@ -282,10 +282,11 @@ export function cleanPuzzle(raw: unknown, stopIds: Set<string>, setIds: Set<stri
   const clamp = (v: unknown, lo: number, hi: number, d: number) => Math.round(Math.min(hi, Math.max(lo, num(v, d))));
   const ids = stopIds;
   const teamAnswers = Object.fromEntries(Object.entries(obj(p.teamAnswers)).filter(([k, v]) => setIds.has(k) && typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).trim().slice(0, 60)]));
+  const playedBy = setIds.size && Array.isArray(p.playedBy) ? [...new Set(p.playedBy.filter((k): k is string => typeof k === 'string' && (k === '' || setIds.has(k))))] : [];
   const base = {
     id: str(p.id).trim().slice(0, 64) || `pz_${Math.random().toString(36).slice(2, 10)}`,
     name: str(p.name).trim().slice(0, 60), stopId: ids.has(str(p.stopId)) ? str(p.stopId) : '', answer: str(p.answer).trim().slice(0, 60),
-    ...(Object.keys(teamAnswers).length ? { teamAnswers } : {}), seed: str(p.seed).trim().slice(0, 40) || Math.random().toString(36).slice(2, 10),
+    ...(Object.keys(teamAnswers).length ? { teamAnswers } : {}), ...(playedBy.length ? { playedBy } : {}), seed: str(p.seed).trim().slice(0, 40) || Math.random().toString(36).slice(2, 10),
     ...(/^lib_[A-Za-z0-9_-]{1,60}$/.test(str(p.libraryId)) ? { libraryId: str(p.libraryId), ...(str(p.libraryAt).trim() ? { libraryAt: str(p.libraryAt).trim().slice(0, 40) } : {}) } : {}),
   };
   if (p.kind === 'gridMask') return {
