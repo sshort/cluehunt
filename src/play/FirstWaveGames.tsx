@@ -273,28 +273,67 @@ export function CompassLock({ c, seedKey, onDone, disabled }: Props) {
   </div>;
 }
 
+/**
+ * A ball on a gentle dome: tilting the phone pushes it, it keeps rolling, and it drifts off the centre
+ * unless it's kept there, so holding it in the ring takes a steady hand. The tilt counts from how the
+ * phone was held when motion started. The on-screen sliders tilt it instead.
+ */
 export function SteadyHand({ c, onDone, disabled }: Props) {
   const motion = usePhoneOrientation();
   const [manual, setManual] = useState(false);
-  const [xy, setXy] = useState<[number, number]>([15, 15]);
+  const [xy, setXy] = useState<[number, number]>([0, 0]);
   const [solved, setSolved] = useState(false);
-  const point = manual ? xy : motion.level;
-  const good = point !== null && Math.abs(point[0]) <= C.steadyTolerance(c) && Math.abs(point[1]) <= C.steadyTolerance(c);
+  const [ball, setBall] = useState<[number, number]>([14, -11]);
+  const state = useRef({ pos: [14, -11] as [number, number], vel: [0, 0] as [number, number], zero: null as [number, number] | null, last: 0 });
+  const tilt = useRef<[number, number] | null>(null);
+  // The tilt pushing the ball: the sliders, or the phone relative to how it was first held.
+  if (manual) tilt.current = xy;
+  else if (motion.level) {
+    state.current.zero ??= motion.level;
+    tilt.current = [motion.level[0] - state.current.zero[0], motion.level[1] - state.current.zero[1]];
+  } else tilt.current = null;
+  const running = !disabled && !solved && tilt.current !== null;
+  const cRef = useRef(c);
+  cRef.current = c;
+  useEffect(() => {
+    if (!running) return;
+    let frame = 0;
+    const step = (now: number) => {
+      const s = state.current;
+      const dt = s.last ? Math.min(0.05, (now - s.last) / 1000) : 0;
+      s.last = now;
+      if (dt && tilt.current) {
+        const next = C.steadyStep(cRef.current, s.pos, s.vel, [Math.max(-30, Math.min(30, tilt.current[0])), Math.max(-30, Math.min(30, tilt.current[1]))], dt);
+        s.pos = next.pos;
+        s.vel = next.vel;
+        setBall(next.pos);
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(frame); state.current.last = 0; };
+  }, [running]);
+  const point = tilt.current === null ? null : ball;
+  const tol = C.steadyTolerance(c);
+  const good = point !== null && Math.abs(point[0]) <= tol && Math.abs(point[1]) <= tol;
   const progress = useHoldSamples(point === null ? null : [0, ...point] as [number, number, number], C.holdSeconds(c), 0,
-    (v) => Math.abs(v[1]) <= C.steadyTolerance(c) && Math.abs(v[2]) <= C.steadyTolerance(c),
+    (v) => Math.abs(v[1]) <= tol && Math.abs(v[2]) <= tol,
     (samples) => { if (C.steadyValid(c, samples)) { setSolved(true); onDone({ kind: 'steady', samples }); } }, disabled || solved);
+  // The centre ring drawn to match the tolerance (3 px a unit; the ball is 24 px across).
+  const ring = tol * 3 * 2 + 24;
   return <div className="col" style={{ gap: 12, alignItems: 'center' }}>
-    <div style={{ width: 220, height: 220, borderRadius: '50%', border: '10px solid var(--brass-dark)', background: 'radial-gradient(circle, #F2E7CE 0 21%, #B5C9BC 22% 25%, #2C3832 26%)', position: 'relative' }}>
-      <span style={{ position: 'absolute', left: `calc(50% + ${Math.max(-25, Math.min(25, point?.[0] ?? 15)) * 3}px - 12px)`, top: `calc(50% + ${Math.max(-25, Math.min(25, point?.[1] ?? 15)) * 3}px - 12px)`, width: 24, height: 24, borderRadius: '50%', background: good ? 'var(--green)' : 'var(--brass)', boxShadow: '0 2px 5px #0008', transition: 'left .1s, top .1s' }} />
+    <div style={{ width: 220, height: 220, borderRadius: '50%', border: '10px solid var(--brass-dark)', background: '#2C3832', position: 'relative' }}>
+      <span aria-hidden style={{ position: 'absolute', left: `calc(50% - ${ring / 2}px)`, top: `calc(50% - ${ring / 2}px)`, width: ring, height: ring, borderRadius: '50%', background: '#F2E7CE', boxShadow: '0 0 0 4px #B5C9BC' }} />
+      <span style={{ position: 'absolute', left: `calc(50% + ${ball[0] * 3}px - 12px)`, top: `calc(50% + ${ball[1] * 3}px - 12px)`, width: 24, height: 24, borderRadius: '50%', background: good ? 'var(--green)' : 'var(--brass)', boxShadow: '0 2px 5px #0008' }} />
     </div>
-    <span className="small" role="status">{solved ? 'Held steady!' : good ? `Keep it there · ${progress}%` : motion.message || 'Bring the bubble into the centre ring.'}</span>
+    <span className="small" role="status">{solved ? 'Held steady!' : good ? `Keep it there · ${progress}%` : tilt.current === null ? motion.message || 'Use motion (or the on-screen control) to start the ball rolling.' : 'Tilt to roll the ball into the centre ring, and keep it there.'}</span>
     <div className="row wrap" style={{ justifyContent: 'center' }}>
-      <button className="mini" disabled={disabled || solved} onClick={() => { setManual(false); void motion.request(); }}>Use motion</button>
+      <button className="mini" disabled={disabled || solved} onClick={() => { setManual(false); state.current.zero = null; void motion.request(); }}>Use motion</button>
       <button className="mini" disabled={disabled || solved} onClick={() => setManual(true)}>On-screen control</button>
     </div>
     {manual && <div className="col" style={{ width: '100%' }}>
-      <label className="lbl">Left / right<input type="range" min={-20} max={20} value={xy[0]} disabled={disabled || solved} onChange={(e) => setXy([Number(e.target.value), xy[1]])} /></label>
-      <label className="lbl">Up / down<input type="range" min={-20} max={20} value={xy[1]} disabled={disabled || solved} onChange={(e) => setXy([xy[0], Number(e.target.value)])} /></label>
+      <label className="lbl">Tilt left / right<input type="range" min={-20} max={20} value={xy[0]} disabled={disabled || solved} onChange={(e) => setXy([Number(e.target.value), xy[1]])} /></label>
+      <label className="lbl">Tilt up / down<input type="range" min={-20} max={20} value={xy[1]} disabled={disabled || solved} onChange={(e) => setXy([xy[0], Number(e.target.value)])} /></label>
     </div>}
   </div>;
 }

@@ -18,7 +18,7 @@ export const CHALLENGE_KINDS: { kind: ChallengeKind; name: string; blurb: string
   { kind: 'rhythm', name: 'Rhythm knock', blurb: 'Listen to a knock pattern, then tap it back' },
   { kind: 'scratch', name: 'Scratch card', blurb: 'Rub away the covering to reveal and enter a hidden code' },
   { kind: 'compass', name: 'Compass lock', blurb: 'Face the target bearing and hold steady for three seconds' },
-  { kind: 'steady', name: 'Steady hand', blurb: 'Keep the bubble inside the ring for three seconds' },
+  { kind: 'steady', name: 'Steady hand', blurb: 'Keep a rolling ball inside the centre ring for three seconds' },
   { kind: 'shake', name: 'Shake to charge', blurb: 'Shake the phone or tap to charge a device' },
   // Christmas set
   { kind: 'cracker', name: 'Cracker Snap', blurb: 'Pull the cracker while the swinging needle is in the gold band, one pull at a time' },
@@ -60,7 +60,7 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
     case 'compass':
       return { kind, title: 'Compass lock', prompt: 'Face the marked bearing and hold the needle steady.', holdSec: 3, tolerance: 15 };
     case 'steady':
-      return { kind, title: 'Steady hand', prompt: 'Hold the bubble in the centre ring.', holdSec: 3, tolerance: 5 };
+      return { kind, title: 'Steady hand', prompt: 'Tilt the phone to keep the rolling ball in the centre ring.', holdSec: 3, tolerance: 5, rollSpeed: 3 };
     case 'shake':
       return { kind, title: 'Shake to charge', prompt: 'Shake the phone to charge the device. Tap the button if motion is unavailable.', shakes: 6 };
     case 'cracker':
@@ -253,6 +253,44 @@ export function marbleSpeedLabel(c: Challenge): string {
 /** How long the ball takes per cell, from the stop's speed setting. */
 export function marbleRollMs(c: Challenge): number {
   return MARBLE_ROLL_MS[marbleSpeed(c) - 1];
+}
+
+/** Steady hand: how lively the ball is, 1 (gentlest) to 5 (wildest), from the same setting as the marble's speed. */
+export const STEADY_MOTION_LABELS = ['Gentlest', 'Gentle', 'Lively', 'Wobbly', 'Wildest'];
+export function steadyMotion(c: Challenge): number {
+  return marbleSpeed(c);
+}
+
+/**
+ * The steady hand ball's physics, per setting (gentlest to wildest): how hard a degree of tilt pushes
+ * it, how strongly it rolls off the centre (it sits on a gentle dome, so it never rests), how quickly
+ * it slows, and a little wobble.
+ */
+export const STEADY_PHYSICS = {
+  // Tuned with a simulated player (0.3 s to react, a slightly shaky hand), starting near the rim: a
+  // gentle player holds Gentlest to Lively in 6–9 s; Wobbly and Wildest need firm steering (5–6 s).
+  push: [1.8, 1.9, 2.0, 2.2, 2.4], // units/s² per degree of tilt
+  dome: [0.3, 0.7, 1.2, 1.9, 2.8], // units/s² per unit from the centre, outwards
+  drag: [3.0, 2.3, 1.7, 1.2, 0.8], // per second
+  wobble: [2, 5, 9, 14, 20], // units/s², random
+} as const;
+
+/** One step of the ball: position and velocity (units; the ring's edge is 25) after `dt` seconds of `tilt` (degrees). */
+export function steadyStep(c: Challenge, pos: [number, number], vel: [number, number], tilt: [number, number], dt: number, rand: () => number = Math.random): { pos: [number, number]; vel: [number, number] } {
+  const i = steadyMotion(c) - 1;
+  const P = STEADY_PHYSICS;
+  const a = [0, 1].map((k) => tilt[k] * P.push[i] + pos[k] * P.dome[i] + (rand() - 0.5) * P.wobble[i] - vel[k] * P.drag[i]);
+  let v: [number, number] = [vel[0] + a[0] * dt, vel[1] + a[1] * dt];
+  let p: [number, number] = [pos[0] + v[0] * dt, pos[1] + v[1] * dt];
+  const r = Math.hypot(p[0], p[1]);
+  if (r > 25) {
+    // Off the rim: back onto it, bouncing softly.
+    const n: [number, number] = [p[0] / r, p[1] / r];
+    p = [n[0] * 25, n[1] * 25];
+    const out = v[0] * n[0] + v[1] * n[1];
+    if (out > 0) v = [v[0] - 1.5 * out * n[0], v[1] - 1.5 * out * n[1]];
+  }
+  return { pos: p, vel: v };
 }
 
 const DIR_STEP: Record<MarbleDir, (n: number) => number> = {
