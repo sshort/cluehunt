@@ -5,6 +5,7 @@ import { teamMark } from '../shared/clueSets';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IconBulb, IconScan } from '../components/Icons';
+import { missionLine, piecesTitle } from '../shared/goal';
 import * as E from '../shared/engine';
 import { featuresOf, findItText } from '../shared/features';
 import { playerHelpChoices } from '../shared/messages';
@@ -23,10 +24,10 @@ function ClueText({ text }: { text: string }) {
 }
 
 /** The digits found so far, each in its own place in the combination (missing ones blank). */
-export function DigitsRow({ have, total }: { have: (number | undefined)[]; total: number }) {
+export function DigitsRow({ have, total, title = 'Lockbox digits' }: { have: (number | undefined)[]; total: number; title?: string }) {
   return (
-    <div className="row" aria-label={`Lockbox digits: ${have.filter((d) => d !== undefined).length} of ${total}`}>
-      <span className="small muted" style={{ marginRight: 4 }}>Lockbox digits</span>
+    <div className="row" aria-label={`${title}: ${have.filter((d) => d !== undefined).length} of ${total}`}>
+      <span className="small muted" style={{ marginRight: 4 }}>{title}</span>
       {Array.from({ length: total }, (_, i) => (
         <span key={i} className={`digit ${have[i] !== undefined ? 'got' : 'empty'}`}>{have[i] ?? '?'}</span>
       ))}
@@ -74,6 +75,7 @@ function ClueBody() {
   const letterTotal = hunt.mysteryWord ? hunt.stops.filter(E.hasLetter).length : 0;
   const stop = st.stop;
   const isFinale = st.index === E.finaleIndex(hunt);
+  const mission = missionLine(hunt);
   const phase = st.started && !st.finished ? E.phaseBlock(hunt, stop, clock(me.team) === null ? null : now) : null;
   const blocked = E.blockReason(st, session) ?? phase?.message ?? null;
 
@@ -127,8 +129,9 @@ function ClueBody() {
       </div>
       {f.sight && !st.finished && <SightReady hunt={hunt} />}
 
-      {letterTotal > 0 && <LettersRow title={E.mysteryTitle(hunt)} have={st.letters.map((l) => l.letter)} total={letterTotal} />}
-      {f.cryptex && digitTotal > 0 && <DigitsRow have={slots.map(({ s }) => st.digits.find((d) => d.stop.id === s.id)?.digit)} total={digitTotal} />}
+      {mission && !st.finished && <div className="small" style={{ fontWeight: 600, lineHeight: 1.4, color: 'var(--brass-text)' }}>{mission}</div>}
+      {letterTotal > 0 && <LettersRow title={E.finaleOpensWithWord(hunt) ? piecesTitle(hunt) : E.mysteryTitle(hunt)} have={st.letters.map((l) => l.letter)} total={letterTotal} />}
+      {f.cryptex && digitTotal > 0 && <DigitsRow title={piecesTitle(hunt)} have={slots.map(({ s }) => st.digits.find((d) => d.stop.id === s.id)?.digit)} total={digitTotal} />}
 
       {!st.started ? (
         <section className="card r16">

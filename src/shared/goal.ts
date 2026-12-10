@@ -1,0 +1,137 @@
+// The hunt's goal, worked out from what's set up (nothing stored): what teams open at the end
+// (a real lock or the cryptex on the phone, or no lock), what opens it (digits or the mystery
+// word), and which checkpoints give the pieces. The Builder, the checkpoint list and players'
+// screens all describe the goal in these same words.
+import { combination, finaleIndex, finaleOpensWithWord, hasDigit, hasLetter, digitSlots, mysteryTitle, physicalLock } from './engine';
+import { featuresOf } from './features';
+import { mysteryWordProblem } from './mysteryWord';
+import type { Hunt, PhysicalLock } from './types';
+
+export interface GoalPiece {
+  stopId: string;
+  index: number; // the checkpoint's place in the hunt
+  piece: string; // the digit or letter (blank in players' sealed copy)
+}
+
+export interface HuntGoal {
+  /** 'lock': the finale is a cryptex or padlock; 'finish': no lock, the last checkpoint ends it. */
+  kind: 'lock' | 'finish';
+  finale: { index: number; name: string };
+  lock: PhysicalLock | null; // a real lock; null: on the phone (or no lock)
+  device: 'cryptex' | 'padlock';
+  opensWith: 'digits' | 'word';
+  code: string; // what opens it: blank in players' copy, or not set yet
+  pieces: GoalPiece[]; // in combination order for digits, hunt order for letters
+  /** A mystery word asked for at an ordinary checkpoint (not on the finale's wheels). */
+  word: { title: string; index: number; name: string; pieces: GoalPiece[] } | null;
+}
+
+const letterPieces = (hunt: Hunt): GoalPiece[] => hunt.stops.flatMap((s, index) => (hasLetter(s) ? [{ stopId: s.id, index, piece: s.letter ?? '' }] : []));
+
+export function huntGoal(hunt: Hunt): HuntGoal {
+  const fi = finaleIndex(hunt);
+  const lockAtEnd = fi >= 0;
+  const last = lockAtEnd ? fi : hunt.stops.length - 1;
+  const lock = lockAtEnd ? physicalLock(hunt) : null;
+  const word = lockAtEnd && finaleOpensWithWord(hunt);
+  const m = hunt.mysteryWord;
+  const askAt = m && !word ? hunt.stops.findIndex((s) => s.id === m.stopId) : -1;
+  return {
+    kind: lockAtEnd ? 'lock' : 'finish',
+    finale: { index: last, name: hunt.stops[last]?.name ?? '' },
+    lock,
+    device: lock?.kind === 'padlock' ? 'padlock' : 'cryptex',
+    opensWith: word ? 'word' : 'digits',
+    code: lockAtEnd ? combination(hunt) : '',
+    pieces: !lockAtEnd ? [] : word ? letterPieces(hunt)
+      : digitSlots(hunt).map(({ s, i }) => ({ stopId: s.id, index: i, piece: s.digit !== undefined ? String(s.digit) : '' })),
+    word: askAt >= 0 ? { title: mysteryTitle(hunt), index: askAt, name: hunt.stops[askAt].name, pieces: letterPieces(hunt) } : null,
+  };
+}
+
+const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "the real cryptex", "the cryptex on their phones", "a real combination padlock". */
+function deviceName(g: HuntGoal, phones = 'their phones'): string {
+  if (!g.lock) return `the cryptex on ${phones}`;
+  return g.device === 'padlock' ? 'a real combination padlock' : 'a real cryptex';
+}
+
+/** The goal in a sentence or three, for the organiser (with the code and where each piece comes from). */
+export function goalSummary(hunt: Hunt): string[] {
+  const g = huntGoal(hunt);
+  const no = (i: number) => String(i + 1);
+  const out: string[] = [];
+  if (g.kind === 'finish') {
+    out.push(`No lock at the end: teams finish by solving the last checkpoint, ${no(g.finale.index)}. ${g.finale.name}.`);
+  } else {
+    const wheels = g.lock?.wheels ? ` (${g.lock.wheels} ${g.opensWith === 'word' ? 'letter' : 'number'} wheels)` : '';
+    const what = g.opensWith === 'word' ? (g.code ? `the word ${g.code}` : 'a word (not set yet)') : (g.code ? `the code ${g.code}` : 'a code (no digits yet)');
+    out.push(`Teams open ${deviceName(g)}${wheels} at checkpoint ${no(g.finale.index)}, ${g.finale.name}, with ${what}.`);
+    const from = g.pieces.map((p) => no(p.index));
+    if (g.pieces.length) out.push(g.opensWith === 'word'
+      ? `Its ${plural(g.pieces.length, 'letter')} come from checkpoint${from.length === 1 ? '' : 's'} ${list(from)}, in any order: players unscramble them.`
+      : `Its ${plural(g.pieces.length, 'digit')} come from checkpoint${from.length === 1 ? '' : 's'} ${list(from)}, in that order.`);
+    if (g.lock) out.push(g.lock.finish === 'code' ? 'A team’s finish is recorded when they enter the same code on the phone.'
+      : g.lock.finish === 'word' ? 'A team’s finish is recorded when they type the word they find inside.'
+      : 'The Games Master marks each team finished.');
+  }
+  if (g.word) out.push(`Along the way, ${g.word.title}: ${plural(g.word.pieces.length, 'checkpoint')} give a letter and checkpoint ${no(g.word.index)}, ${g.word.name}, asks for the word.`);
+  return out;
+}
+
+/** What's wrong with the goal as set up, for the organiser. Empty: it adds up. */
+export function goalProblems(hunt: Hunt): string[] {
+  const g = huntGoal(hunt);
+  const f = featuresOf(hunt);
+  const out: string[] = [];
+  if (f.cryptex && hunt.stops.at(-1)?.type !== 'Lockbox') out.push('The cryptex finale is on, but the last checkpoint isn’t a Lockbox, so there’s no lock at the end.');
+  if (g.kind === 'lock') {
+    if (g.opensWith === 'digits' && !g.pieces.length) out.push('No checkpoint gives a digit yet, so there’s no code to open it with.');
+    if (g.opensWith === 'word' && !g.code) out.push('The word isn’t set yet (Mystery word tab).');
+    if (g.lock?.wheels !== undefined && g.code && g.lock.wheels !== g.code.length) {
+      out.push(g.opensWith === 'word'
+        ? `The ${g.device} has ${g.lock.wheels} letter wheels but ${g.code} has ${g.code.length} letters.`
+        : `The ${g.device} has ${g.lock.wheels} wheels but ${plural(g.code.length, 'checkpoint gives', 'checkpoints give')} a digit.`);
+    }
+    const fin = hunt.stops[g.finale.index];
+    if (g.lock?.finish === 'word' && !fin.answer?.value.trim()) out.push('Teams finish by typing the word inside, but that word isn’t set.');
+  } else if (hunt.stops.some((s) => s.digit !== undefined)) {
+    out.push('Some checkpoints give a digit, but there’s no cryptex at the end to use them (Settings → Features → Cryptex finale).');
+  }
+  const m = mysteryWordProblem(hunt);
+  if (m) out.push(m);
+  return [...new Set(out)];
+}
+
+/** What a player is told they're doing: "Collect 4 digits to open the cryptex at the end." Null: nothing to collect. */
+export function missionLine(hunt: Hunt): string | null {
+  const g = huntGoal(hunt);
+  const where = g.finale.name ? ` at the end: ${g.finale.name}` : ' at the end';
+  const alsoWord = g.word?.pieces.length ? ` Also collect the ${g.word.title} letters for checkpoint ${g.word.index + 1}.` : '';
+  if (g.kind === 'lock' && g.pieces.length) {
+    const lock = g.lock ? (g.device === 'padlock' ? 'the real padlock' : 'the real cryptex') : 'the cryptex';
+    return g.opensWith === 'word'
+      ? `Your mission: collect ${plural(g.pieces.length, 'letter')}, then unscramble them to open ${lock}${where}.`
+      : `Your mission: collect ${plural(g.pieces.length, 'digit')} to open ${lock}${where}.${alsoWord}`;
+  }
+  if (g.word?.pieces.length) return `Your mission: collect ${plural(g.word.pieces.length, 'letter')} of the ${g.word.title}, then unscramble them at checkpoint ${g.word.index + 1}.`;
+  if (g.kind === 'lock') return `Your mission: reach ${g.lock ? 'the real ' + g.device : 'the cryptex'}${where}.`;
+  return null;
+}
+
+/** What the progress row on players' screens is called: "Code for the cryptex", or the word's title. */
+export function piecesTitle(hunt: Hunt): string {
+  const g = huntGoal(hunt);
+  return g.opensWith === 'word' ? `Letters for the ${g.device}` : `Code for the ${g.device}`;
+}
+
+/** Whether a checkpoint gives anything towards the goal, for its badge in the list. */
+export function piecesAt(hunt: Hunt, index: number): { digit?: string; letter?: string } {
+  const s = hunt.stops[index];
+  return {
+    ...(hasDigit(s) ? { digit: s.digit !== undefined ? String(s.digit) : '?' } : {}),
+    ...(hasLetter(s) ? { letter: s.letter ?? '?' } : {}),
+  };
+}

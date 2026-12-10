@@ -57,13 +57,13 @@ function DoneBody() {
         </div>
         {letter && (
           <div className="spread" style={{ background: '#34413A', borderRadius: 12, padding: '10px 12px' }}>
-            <span>{E.mysteryTitle(hunt)}: letter {st.letters.indexOf(letter) + 1} of {hunt.stops.filter(E.hasLetter).length}</span>
+            <span>{E.finaleOpensWithWord(hunt) ? `Letter ${st.letters.indexOf(letter) + 1} of ${hunt.stops.filter(E.hasLetter).length} for the ${E.lockName(hunt)}` : `${E.mysteryTitle(hunt)}: letter ${st.letters.indexOf(letter) + 1} of ${hunt.stops.filter(E.hasLetter).length}`}</span>
             <b className="display" style={{ fontSize: 24, color: 'var(--brass)' }}>{letter.letter}</b>
           </div>
         )}
         {digit && (
           <div className="spread" style={{ background: '#34413A', borderRadius: 12, padding: '10px 12px' }}>
-            <span>Cryptex digit #{slots.findIndex((s) => s.s.id === stop.id) + 1}</span>
+            <span>Digit {slots.findIndex((s) => s.s.id === stop.id) + 1} of {slots.length} for the {E.lockName(hunt)}</span>
             <b className="display" style={{ fontSize: 24, color: 'var(--brass)' }}>{digit.digit}</b>
           </div>
         )}
