@@ -17,6 +17,7 @@ import type { WorkshopPuzzle } from '../shared/api';
 import { addToWorkshop, useWorkshop } from '../workshop/workshopStore';
 import type { ClueSet, Hunt, Stop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
+import { MysteryWordCard } from './MysteryWord';
 import { PictureField } from './PictureField';
 
 function useDraftPuzzles() {
@@ -86,6 +87,7 @@ export function PuzzlesSection() {
       </div>
       {picking && <WorkshopPicker onClose={() => setPicking(false)} onPick={(w) => { const copy = fromWorkshop(w); set((h) => { (h.puzzles ??= []).push(copy); }); setOpen(copy.id); setPicking(false); }} />}
       <p className="muted" style={{ lineHeight: 1.5 }}>Physical mini-games: the app makes the print and cut files (for a Cricut, or a craft knife). Each Builder team gets its own variant, with its own answer if you like, so tables can’t copy each other. The puzzle sets its checkpoint’s answers, and its files appear on <b>Print → Downloads</b>, packed by team. A puzzle can wait here without a checkpoint; to make and test puzzles before any hunt, and reuse them, use the <Link to="/workshop">Workshop</Link>.</p>
+      <MysteryWordCard />
       {puzzles.map((p) => <HuntPuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} />)}
       {!puzzles.length && <span className="small muted">No puzzles yet.</span>}
       <div className="puzzle-kinds">

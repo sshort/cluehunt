@@ -34,6 +34,18 @@ export function DigitsRow({ have, total }: { have: (number | undefined)[]; total
   );
 }
 
+/** The mystery word's letters found so far, in the order found, then a ? for each still to find. */
+export function LettersRow({ title, have, total }: { title: string; have: string[]; total: number }) {
+  return (
+    <div className="row wrap" style={{ gap: 4 }} aria-label={`${title}: ${have.length} of ${total} letters${have.length ? `: ${have.join(' ')}` : ''}`}>
+      <span className="small muted" style={{ marginRight: 4 }}>{title}</span>
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={`digit ${have[i] ? 'got' : 'empty'}`}>{have[i] ?? '?'}</span>
+      ))}
+    </div>
+  );
+}
+
 export function Clue() {
   return (
     <PlayShell>
@@ -59,6 +71,7 @@ function ClueBody() {
   const total = hunt.stops.length;
   const slots = E.digitSlots(hunt);
   const digitTotal = slots.length;
+  const letterTotal = hunt.mysteryWord ? hunt.stops.filter(E.hasLetter).length : 0;
   const stop = st.stop;
   const isFinale = st.index === E.finaleIndex(hunt);
   const phase = st.started && !st.finished ? E.phaseBlock(hunt, stop, clock(me.team) === null ? null : now) : null;
@@ -114,6 +127,7 @@ function ClueBody() {
       </div>
       {f.sight && !st.finished && <SightReady hunt={hunt} />}
 
+      {letterTotal > 0 && <LettersRow title={E.mysteryTitle(hunt)} have={st.letters.map((l) => l.letter)} total={letterTotal} />}
       {f.cryptex && digitTotal > 0 && <DigitsRow have={slots.map(({ s }) => st.digits.find((d) => d.stop.id === s.id)?.digit)} total={digitTotal} />}
 
       {!st.started ? (

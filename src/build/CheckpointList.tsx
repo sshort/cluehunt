@@ -167,7 +167,7 @@ export function CheckpointList({ hunt, selectedId, onSelect, wide, onEditAll, ca
                 <span className="grow col" style={{ gap: 2, minWidth: 0 }}>
                   <span style={{ fontSize: 14, fontWeight: 600 }}>{s.name}{g && <span className="small muted" style={{ fontWeight: 400 }}> · 📍</span>}</span>
                   <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {s.type}{s.digit !== undefined ? ` · digit ${s.digit}` : ''}{s.findMe && !PLACEHOLDER.test(s.findMe) ? ` · ${s.findMe}` : ''}
+                    {s.type}{s.digit !== undefined ? ` · digit ${s.digit}` : ''}{s.letter ? ` · letter ${s.letter}` : ''}{s.findMe && !PLACEHOLDER.test(s.findMe) ? ` · ${s.findMe}` : ''}
                   </span>
                 </span>
                 {s.spotPhoto && <img src={s.spotPhoto} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, flex: 'none' }} />}

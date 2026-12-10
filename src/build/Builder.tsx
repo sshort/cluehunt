@@ -15,6 +15,7 @@ import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Gam
 import { MiniGamesSection } from './MiniGames';
 import { CheckpointPuzzles, PuzzlesSection } from './Puzzles';
 import { puzzlePlayedBy } from '../shared/puzzles';
+import { letterStops, mysteryLetters, mysteryTitle } from '../shared/mysteryWord';
 import { PeopleCard } from './People';
 import { PhotoTab } from './PhotoTab';
 import { SightTab } from './SightTab';
@@ -768,6 +769,23 @@ function FinaleLock({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }
   );
 }
 
+/** A checkpoint's part in the mystery word: the letter it gives, or that it asks for the word. */
+function MysteryWordHere({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
+  const O = useOrgLinks();
+  const name = mysteryTitle(hunt);
+  const asks = hunt.mysteryWord?.stopId === stop.id;
+  const can = letterStops(hunt).some((s) => s.id === stop.id);
+  if (!asks && !can && !stop.letter) return null;
+  return <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+    {asks ? <span className="small"><b>{name}:</b> players unscramble their letters here, so its answer is the word. Change the word and letters in <Link to={O.build('puzzles')}>Puzzles</Link>.</span> : <>
+      <Field label={`${name}: letter this checkpoint gives`}>
+        <input className="fld sm" maxLength={1} placeholder="None" value={stop.letter ?? ''} style={{ maxWidth: 120, textTransform: 'uppercase' }} onChange={(e) => edit((s) => { const v = mysteryLetters(e.target.value).slice(-1); if (v) s.letter = v; else delete s.letter; })} />
+      </Field>
+      <span className="small muted">{!can ? 'This checkpoint comes after the word is asked for, so its letter can’t be used: clear it.' : stop.letter ? `Players get ${stop.letter} here.` : 'Blank: no letter here.'} All the letters are in <Link to={O.build('puzzles')}>Puzzles</Link>.</span>
+    </>}
+  </div>;
+}
+
 /** Once there: the instruction, a mini-game, a question to answer, and the cryptex digit it gives. */
 function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
   const f = featuresOf(hunt);
@@ -819,6 +837,7 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
           </Field>
           <span className="small muted">{stop.digit !== undefined ? `Players get ${stop.digit} here: the ${ordinal(digitNo)} digit of the combination (digits go in checkpoint order).` : 'Blank: no digit here.'}</span>
         </div>}
+        {hunt.mysteryWord && <MysteryWordHere stop={stop} hunt={hunt} edit={edit} />}
       </>}
     </>
   );

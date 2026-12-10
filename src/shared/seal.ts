@@ -104,6 +104,8 @@ export function answerForms(answer: Answer): string[] {
 const hashOf = (salt: string, purpose: string, value: string) => sha256Hex(`cluehunt:${purpose}:${salt}:${value}`);
 /** 0–9 from the hash, to shift a digit by. */
 const keyDigit = (salt: string, value: string) => parseInt(hashOf(salt, 'digit', value).slice(0, 8), 16) % 10;
+/** 0–25 from the hash, to shift a letter by. */
+const keyLetter = (salt: string, value: string) => parseInt(hashOf(salt, 'letter', value).slice(0, 8), 16) % 26;
 
 /** Whether `input` matches a sealed answer. */
 export function sealedAnswerMatches(answer: Answer, salt: string, input: string): boolean {
@@ -122,15 +124,25 @@ export function sealedComboMatches(hunt: Hunt, combo: string): boolean {
  * opened (a wrong input, or nothing typed).
  */
 export function unsealDigit(stop: Stop, salt: string, input: string | undefined): number | null {
-  const seals = stop.sealedDigit;
+  return unseal(stop, stop.sealedDigit, salt, input, keyDigit, 10);
+}
+
+/** A sealed stop's mystery-word letter, opened the same way as its digit. */
+export function unsealLetter(stop: Stop, salt: string, input: string | undefined): string | null {
+  const n = unseal(stop, stop.sealedLetter, salt, input, keyLetter, 26);
+  return n === null ? null : String.fromCharCode(65 + n);
+}
+
+function unseal(stop: Stop, seals: number[] | undefined, salt: string, input: string | undefined, key: (salt: string, value: string) => number, mod: number): number | null {
   if (!seals?.length) return null;
   if (!stop.answer) {
     const code = stop.code.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    return (seals[0] - keyDigit(salt, code) + 10) % 10;
+    return (seals[0] - key(salt, code) + mod) % mod;
   }
   if (typeof input !== 'string') return null;
-  const i = stop.answer.hashes?.indexOf(hashOf(salt, 'answer', answerForm(stop.answer.match, input))) ?? -1;
-  return i < 0 ? null : (seals[i] - keyDigit(salt, answerForm(stop.answer.match, input)) + 10) % 10;
+  const form = answerForm(stop.answer.match, input);
+  const i = stop.answer.hashes?.indexOf(hashOf(salt, 'answer', form)) ?? -1;
+  return i < 0 ? null : (seals[i] - key(salt, form) + mod) % mod;
 }
 
 /**
@@ -152,11 +164,18 @@ export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
       const keys = s.answer ? forms : [s.code.toUpperCase().replace(/[^A-Z0-9]/g, '')];
       out.sealedDigit = keys.map((k) => (s.digit! + keyDigit(salt, k)) % 10);
     }
+    if (s.letter) {
+      delete out.letter;
+      const keys = s.answer ? forms : [s.code.toUpperCase().replace(/[^A-Z0-9]/g, '')];
+      out.sealedLetter = keys.map((k) => (s.letter!.charCodeAt(0) - 65 + keyLetter(salt, k)) % 26);
+    }
     return out;
   });
   // Players never see the site plan; don't make phones download it.
   const { sitePlan: _plan, printables: _printables, puzzles: _puzzles, clueSets: _clueSets, joinCodes: _joinCodes, ...rest } = hunt;
   // Phones show each team's symbol or logo (leaderboard, their own team), not its clues.
   const marks = Object.fromEntries((hunt.clueSets ?? []).filter((s) => s.symbol || s.logo).map((s) => [s.id, { ...(s.symbol ? { symbol: s.symbol } : {}), ...(s.logo ? { logo: s.logo } : {}) }]));
+  // The mystery word's name and where it's asked for; the word itself is that checkpoint's (sealed) answer.
+  if (hunt.mysteryWord) rest.mysteryWord = { ...hunt.mysteryWord, word: '' };
   return { ...rest, stops, ...(Object.keys(marks).length ? { teamMarks: marks } : {}), seal: { salt, combo: hashOf(salt, 'combo', combination) } };
 }

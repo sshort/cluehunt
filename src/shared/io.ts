@@ -419,6 +419,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       ...(ans && str(ans.value) ? { answer: { value: str(ans.value), match: ['exact', 'list', 'number'].includes(ans.match) ? ans.match : 'exact', prompt: str(ans.prompt, 'What did you find?') } } : {}),
       ...(str(s.instruction) ? { instruction: str(s.instruction) } : {}),
       ...(Number.isInteger(s.digit) && s.digit >= 0 && s.digit <= 9 ? { digit: s.digit } : {}),
+      ...(typeof s.letter === 'string' && /^[A-Za-z]$/.test(s.letter) ? { letter: s.letter.toUpperCase() } : {}),
       ...(type === 'Lockbox' && s.lock && ['cryptex', 'padlock'].includes(s.lock.kind) ? { lock: {
         kind: s.lock.kind,
         finish: ['code', 'word', 'host'].includes(s.lock.finish) ? s.lock.finish : 'code',
@@ -523,6 +524,12 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     ...(phases.length ? { phases } : {}),
     ...(clueSets.length ? { clueSets } : {}),
     ...(joinCodes.length ? { joinCodes } : {}),
+    ...(() => {
+      const m = obj(h.mysteryWord);
+      const word = str(m.word).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 20);
+      const title = str(m.title).trim().slice(0, 60);
+      return h.mysteryWord && ids.has(str(m.stopId)) ? { mysteryWord: { word, stopId: str(m.stopId), ...(title ? { title } : {}) } } : {};
+    })(),
     ...(Array.isArray(h.puzzles) ? (() => {
       const setIds = new Set(clueSets.map((s) => s.id));
       const puzzles = h.puzzles.flatMap((p: unknown) => { const x = cleanPuzzle(p, ids, setIds); return x ? [x] : []; }).slice(0, 30);

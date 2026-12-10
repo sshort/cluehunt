@@ -1209,8 +1209,8 @@ export const gm = {
     const { st } = ctx(team.id);
     if (!st.stop) return;
     // Players' phones hold the digit sealed by its answer, which a GM unlock doesn't have.
-    const digit = st.stop.digit;
-    append(team.session, [{ kind: 'gm_unlock', teamId: team.id, stopId: st.stop.id, data: digit !== undefined ? { reason, digit } : { reason } }]);
+    const { digit, letter } = st.stop;
+    append(team.session, [{ kind: 'gm_unlock', teamId: team.id, stopId: st.stop.id, data: { reason, ...(digit !== undefined ? { digit } : {}), ...(letter ? { letter } : {}) } }]);
   },
   grantHint(team: Team) {
     const { st } = ctx(team.id);
