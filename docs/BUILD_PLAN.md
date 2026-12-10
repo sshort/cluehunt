@@ -1630,8 +1630,12 @@ finding the stop, and then the stop carries on as usual (challenge, answer, digi
 
 Status: **First wave built** (see Phase 9). Marble run uses tilt where available and
 arrow/keyboard fallbacks. Rhythm knock and Scratch card are playable. Compass lock,
-Steady hand, and Shake to charge use phone sensors with on-screen fallbacks. The camera
-and location ideas below still need real-phone testing and proof design.
+Steady hand, and Shake to charge use phone sensors with on-screen fallbacks. Steady hand
+is a rolling ball on a gentle dome: tilt (from how the phone was held when motion started)
+pushes it, it never rests, and **Ball movement** (Gentlest to Wildest, the `rollSpeed`
+field) sets how hard tilt pushes it and how fast it drifts (`steadyStep` in
+`src/shared/challenges.ts`). The camera and location ideas below still need real-phone
+testing and proof design.
 
 | Game | First wave? | Why / why later |
 |---|---|---|

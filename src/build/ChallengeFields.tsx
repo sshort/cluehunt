@@ -48,7 +48,11 @@ export function CipherDialFields({ c, seedKey, edit }: { c: Challenge; seedKey: 
     case 'steady':
       return <>
         <Field label="Hold time (2–5 seconds)"><input className="fld sm" type="number" min={2} max={5} value={C.holdSeconds(c)} onChange={(e) => edit((x) => { x.holdSec = int(e.target.value, 2, 5); })} /></Field>
-        <Field label="Centre tolerance (2–12°)"><input className="fld sm" type="number" min={2} max={12} value={C.steadyTolerance(c)} onChange={(e) => edit((x) => { x.tolerance = int(e.target.value, 2, 12); })} /></Field>
+        <Field label="Centre ring size (2–12)"><input className="fld sm" type="number" min={2} max={12} value={C.steadyTolerance(c)} onChange={(e) => edit((x) => { x.tolerance = int(e.target.value, 2, 12); })} /></Field>
+        <Field label={`Ball movement: ${C.STEADY_MOTION_LABELS[C.steadyMotion(c) - 1]}`}>
+          <input type="range" min={1} max={5} step={1} value={C.steadyMotion(c)} onChange={(e) => edit((x) => { x.rollSpeed = int(e.target.value, 1, 5); })} />
+          <span className="small muted">How hard tilting pushes the ball and how quickly it rolls off the centre. Gentlest suits younger players.</span>
+        </Field>
       </>;
     case 'shake':
       return <Field label="Shakes or taps needed (4–10)"><input className="fld sm" type="number" min={4} max={10} value={C.shakeCount(c)} onChange={(e) => edit((x) => { x.shakes = int(e.target.value, 4, 10); })} /></Field>;

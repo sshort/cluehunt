@@ -97,7 +97,7 @@ export interface Challenge {
   rounds?: number; // sequence
   image?: string; // jigsaw picture URL (defaults to a generated one)
   allowTilt?: boolean; // marble: offer tilt controls when the device supports them
-  rollSpeed?: number; // marble: 1 (slowest) to 5 (fastest), default 3
+  rollSpeed?: number; // marble: 1 (slowest) to 5 (fastest); steady hand: how lively the ball is, 1 (gentlest) to 5 (wildest); default 3
   word?: string; // cipher hidden word or cryptex code (blank = picked from the stop code)
   shift?: number; // cipher: Caesar shift 1–25 (blank = picked from the stop code)
   showKey?: boolean; // cipher: show one letter pair (A = D) as the key; default on
