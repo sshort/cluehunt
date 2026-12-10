@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { TeamBadge } from '../components/TeamBadge';
 import * as E from '../shared/engine';
 import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
-import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleFiles, choosePuzzleFor, playedVersions, puzzlePlaced, puzzlePlayedBy, puzzleProblem, puzzleVariants, setPlayedBy, puzzleWord, svgDataUrl, syncPuzzleAnswers, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
+import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleFiles, choosePuzzleFor, playedVersions, puzzlePlaced, puzzleAnswerOptional, puzzlePlayedBy, puzzleProblem, puzzleVariants, setPlayedBy, puzzleWord, svgDataUrl, syncPuzzleAnswers, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
 import { SCYTALE_LIMITS, SCYTALE_OBJECTS, scytaleGeometry, scytaleLetters, scytalePieces, scytalePrintSvg, scytaleRead, scytaleSheetCount, type ScytalePuzzle } from '../shared/puzzleScytale';
 import { SLICEFORM_LIMITS, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformShadowSvg, sliceformSheetCount, sliceformSheetPreviewSvg, type SliceformPuzzle } from '../shared/puzzleSliceform';
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
@@ -178,7 +178,7 @@ export function WorkshopPicker({ onPick, onClose }: { onPick: (item: WorkshopPuz
 /** Every file this puzzle makes, to download (Print → Downloads has the hunt's together). */
 function PuzzleFileList({ p, hunt }: { p: MadePuzzle; hunt: Hunt }) {
   const pictures = usePictureData([p.kind === 'jigsaw' || p.kind === 'tangram' ? p.picture : undefined]);
-  if (puzzleProblem(p, hunt) || !puzzleVariants(p, hunt).every((v) => v.answer)) return null;
+  if (puzzleProblem(p, hunt) || !puzzleVariants(p, hunt).every((v) => v.answer || puzzleAnswerOptional(p))) return null;
   const files = puzzleFiles({ ...hunt, puzzles: [p] }, pictures);
   return (
     <details className="small">
@@ -259,7 +259,7 @@ export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, w
         </div>
 
         <div className="col" style={{ gap: 8 }}>
-          <label className="lbl" style={{ maxWidth: 360 }}>Answer{sets.length ? (variants.some((v) => !v.team) || !p.playedBy?.length ? ' (default)' : ' (teams without their own)') : ''}
+          <label className="lbl" style={{ maxWidth: 360 }}>Answer{sets.length ? (variants.some((v) => !v.team) || !p.playedBy?.length ? ' (default)' : ' (teams without their own)') : ''}{puzzleAnswerOptional(p) ? ' (optional)' : ''}
             <input className="fld sm" value={p.answer} placeholder="e.g. TINSEL" onChange={(e) => edit((x) => { x.answer = e.target.value; })} style={{ textTransform: 'uppercase', letterSpacing: '.08em' }} />
           </label>
           {variants.some((v) => v.team) && <div className="scroll-x"><table>
@@ -279,7 +279,7 @@ export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, w
 
         {problem && <div className="note small" role="status"><span><b>Not ready:</b> {problem.replace(/^[^:]+: /, '')}</span></div>}
 
-        {variant && variant.answer && !problem && (
+        {variant && (variant.answer || puzzleAnswerOptional(p)) && !problem && (
           <div className="col" style={{ gap: 10 }}>
             <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
               <span className="small" style={{ fontWeight: 600 }}>Preview</span>
@@ -472,7 +472,7 @@ function JigsawSettings({ p, edit }: { p: JigsawPuzzle; edit: EditFn<JigsawPuzzl
         <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.guideLines} onChange={(e) => edit((x) => { x.guideLines = e.target.checked; })} />Print the piece lines (to cut by hand)</label>
       </div>
     </div>
-    {!p.answerOnPicture && <span className="small muted" style={{ flex: '1 1 100%' }}>Without the answer on the picture, players need another way to it: write it on the back of the pieces, or ask a question about the picture.</span>}
+    {!p.answerOnPicture && <span className="small muted" style={{ flex: '1 1 100%' }}>Without the answer on the picture, the answer is optional. Give one if players find it another way (written on the back of the pieces, or a question about the picture); leave it blank when the picture is the clue itself, such as the thing a Sight checkpoint asks them to find. Then the puzzle sets no answer.</span>}
     {!fitsPrintThenCut(p) && <span className="small" style={{ flex: '1 1 100%', color: 'var(--brass-text)' }}>Bigger than Cricut Print Then Cut’s {PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm: fine to cut by hand, too big to print and cut on a Cricut.</span>}
   </>;
 }

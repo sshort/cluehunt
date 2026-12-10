@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { seedHunt } from '../../test/fixtures/sedgeford';
 import { clueSetPublishProblem } from './clueSets';
 import { cleanPuzzle } from './io';
+import { puzzleAnswerOptional, puzzleProblem } from './puzzles';
 import { checkpointPuzzlesProblem, choosePuzzleFor, puzzleFiles, puzzleVariants, setPlayedBy, syncPuzzleAnswers } from './puzzles';
 import type { Hunt } from './types';
 
@@ -81,5 +82,25 @@ describe('a different physical puzzle per team at one checkpoint', () => {
     const raw = { ...hunt().puzzles![0], playedBy: ['elves', 'gone', '', 7] };
     expect(cleanPuzzle(raw, new Set(), new Set(['elves', 'deer']))?.playedBy).toEqual(['elves', '']);
     expect(cleanPuzzle(raw, new Set(), new Set())?.playedBy).toBeUndefined();
+  });
+
+  it('a picture jigsaw with no word on it needs no answer: its picture is the clue (e.g. a Sight checkpoint’s thing to find)', () => {
+    const h = hunt();
+    const stop = h.stops[1];
+    delete stop.answer;
+    h.puzzles = [
+      { id: 'elves-j', kind: 'jigsaw', name: 'Elves Jigsaw', stopId: stop.id, playedBy: ['elves'], rows: 3, cols: 4, widthMm: 160, heightMm: 120, answer: '', answerOnPicture: false, guideLines: false, picture: '/api/media/m_1', seed: 'q' },
+      { id: 'deer-j', kind: 'jigsaw', name: 'Reindeer Jigsaw', stopId: stop.id, playedBy: ['deer'], rows: 3, cols: 4, widthMm: 160, heightMm: 120, answer: '', answerOnPicture: false, guideLines: false, picture: '/api/media/m_2', seed: 'r' },
+    ];
+    expect(puzzleAnswerOptional(h.puzzles[0])).toBe(true);
+    expect(puzzleProblem(h.puzzles[0], h)).toBeNull();
+    syncPuzzleAnswers(h);
+    expect(stop.answer).toBeUndefined();
+    expect(h.clueSets!.every((c) => !c.overrides[stop.id]?.answer)).toBe(true);
+    expect(puzzleFiles(h).filter((f) => f.teamPack).map((f) => f.teamPack)).toEqual(expect.arrayContaining(['Elves', 'Reindeers']));
+    expect(clueSetPublishProblem(h)).toBeNull();
+    // With the word printed across the picture, it needs one.
+    h.puzzles[0].kind === 'jigsaw' && (h.puzzles[0].answerOnPicture = true);
+    expect(puzzleProblem(h.puzzles[0], h)).toMatch(/give Elves an answer/);
   });
 });

@@ -202,10 +202,19 @@ export const puzzlePlaced = (p: MadePuzzle, hunt: Hunt) => hunt.stops.some((s) =
  * What's wrong with a puzzle, if anything, for the editor and publishing. Not being at a checkpoint
  * isn't a problem: it waits in the hunt (or the Workshop) until it's placed.
  */
+/**
+ * Whether a puzzle can do without an answer: a picture jigsaw or tangram with no word printed on
+ * it, whose picture is the clue itself (say, the thing a Sight checkpoint asks players to find).
+ * Then it sets no answer, and the checkpoint is solved some other way.
+ */
+export function puzzleAnswerOptional(p: MadePuzzle): boolean {
+  return (p.kind === 'jigsaw' && !p.answerOnPicture) || (p.kind === 'tangram' && p.face === 'picture' && !p.answerOnPicture);
+}
+
 export function puzzleProblem(p: MadePuzzle, hunt: Hunt): string | null {
   const variants = puzzleVariants(p, hunt);
   if (!variants.length) return `${p.name || 'A puzzle'}: it isn’t made for any team that plays this hunt. Tick who it’s for.`;
-  for (const v of variants) if (!v.answer) return `${p.name || 'A puzzle'}: give ${v.key ? v.name : 'it'} an answer (letters only).`;
+  if (!puzzleAnswerOptional(p)) for (const v of variants) if (!v.answer) return `${p.name || 'A puzzle'}: give ${v.key ? v.name : 'it'} an answer (letters only).`;
   const own = p.kind === 'jigsaw' ? jigsawProblem(p, variants)
     : p.kind === 'cipherWheel' ? wheelProblem(p, variants)
     : p.kind === 'tangram' ? tangramProblem(p, variants)
@@ -366,7 +375,7 @@ export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}): 
     const i = hunt.stops.findIndex((s) => s.id === p.stopId);
     const stop: Stop | undefined = hunt.stops[i];
     const place: PuzzlePlace = { where: stop ? `Checkpoint ${i + 1} · ${stop.name}` : 'Puzzles', ...(stop ? { checkpointId: stop.id } : {}) };
-    const variants = puzzleVariants(p, hunt).filter((v) => v.answer);
+    const variants = puzzleVariants(p, hunt).filter((v) => v.answer || puzzleAnswerOptional(p));
     if (p.kind === 'jigsaw') out.push(...jigsawFiles(p, variants, place, pictures));
     else if (p.kind === 'cipherWheel') out.push(...wheelFiles(p, variants, place));
     else if (p.kind === 'tangram') out.push(...tangramFiles(p, variants, place, pictures));
