@@ -47,6 +47,7 @@
 //   POST /api/organiser/games/:slug/copy-as-demo {slug}  owner: copy it, progress and all, as a demo game
 //   GET  /api/organiser/games/:slug/stream  server-sent events: `change` when the game changes (then sync)
 //   POST /api/organiser/import {slug, game}   move a device's game to the server
+//   API keys (Bearer chk_…): GET routes; a key made to edit also POST games, PUT draft, POST media
 import { fetchWebPicture, WebPictureError } from './webPicture';
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
@@ -391,7 +392,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const o = await signedIn(c);
     if (!o) return c.json({ error: 'Sign in first.' }, 401);
     const b = await body(c);
-    return c.json(await db.tx((q) => A.createApiKey(q, o.id, text(b.name, 60))), 201);
+    return c.json(await db.tx((q) => A.createApiKey(q, o.id, text(b.name, 60), b.canEdit === true)), 201);
   });
   app.delete('/auth/api-keys/:id', async (c) => {
     const o = await signedIn(c);
@@ -402,14 +403,26 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   /* ---------------- organiser: games ---------------- */
 
+  /** What an edit key may change: make a game, save its draft, store a picture for it. */
+  const KEY_WRITES: [string, RegExp][] = [
+    ['POST', /^\/organiser\/games$/],
+    ['PUT', /^\/organiser\/games\/[^/]+\/draft$/],
+    ['POST', /^\/organiser\/games\/[^/]+\/media$/],
+  ];
   app.use('/organiser/*', async (c, next) => {
-    // A script's API key (Authorization: Bearer chk_…) reads only: listing and exporting games.
+    // A script's API key (Authorization: Bearer chk_…) reads: listing and exporting games. A key made
+    // to edit can also save hunts (KEY_WRITES); nothing else, so never publish, delete, manage people
+    // or touch a live game. The game's own role check still applies (editors and owners).
     const bearer = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
     if (bearer) {
-      const o = await A.apiKeyOrganiser(db, bearer);
-      if (!o) return c.json({ error: 'That API key isn’t valid (revoked, or mistyped).' }, 401);
-      if (c.req.method !== 'GET') return c.json({ error: 'API keys are read-only.' }, 403);
-      c.set('organiser', o);
+      const k = await A.apiKeyOrganiser(db, bearer);
+      if (!k) return c.json({ error: 'That API key isn’t valid (revoked, or mistyped).' }, 401);
+      if (c.req.method !== 'GET') {
+        if (!k.canEdit) return c.json({ error: 'This API key is read-only.' }, 403);
+        const path = c.req.path.replace(/^\/api/, '');
+        if (!KEY_WRITES.some(([method, re]) => method === c.req.method && re.test(path))) return c.json({ error: 'API keys can only save hunts: publish, delete and other changes are done in the app.' }, 403);
+      }
+      c.set('organiser', k.organiser);
       return next();
     }
     const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));

@@ -266,6 +266,12 @@ create table api_keys (
 create index api_keys_organiser on api_keys (organiser_id);
 `,
   },
+  {
+    // An API key can also save hunts (create a game, save its draft and the draft's pictures) when
+    // it's made to: never publish, delete, manage people or touch a live game. Old keys stay read-only.
+    id: '015_api_key_edit',
+    sql: `alter table api_keys add column can_edit boolean not null default false;`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */
