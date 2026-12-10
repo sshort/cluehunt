@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-10T16:36:58.373Z",
+  "exportedAt": "2026-12-10T16:38:59.801Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -163,46 +163,6 @@
         "instruction": "Enter the word revealed by the windows of the folded parcel."
       },
       {
-        "id": "twelve-days",
-        "map": {
-          "x": 20.5,
-          "y": 54.5
-        },
-        "clue": "The carol counts up from a partridge to the last gift. Recall or look up the final verse of “The Twelve Days of Christmas”, then name the performers in the twelfth gift.",
-        "code": "XMS-06",
-        "name": "The Twelfth Delivery",
-        "type": "Mini-game",
-        "zone": "Christmas trail",
-        "hints": [
-          "The final gift is a group of musicians.",
-          "They play percussion instruments.",
-          "The line is “twelve drummers drumming”."
-        ],
-        "notes": [],
-        "answer": {
-          "match": "list",
-          "value": "drummers|drummers drumming|12 drummers drumming",
-          "prompt": "Who are performing in the twelfth gift?"
-        },
-        "estMin": 3,
-        "findMe": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
-        "letter": "J",
-        "hotCold": {
-          "enabled": false,
-          "radiusM": 30,
-          "unlockMin": 0.5
-        },
-        "location": "At your table or online",
-        "challenge": {
-          "kind": "sleigh",
-          "size": 5,
-          "title": "Sleigh Route",
-          "prompt": "Fly from the gate over every roof exactly once, one square at a time, and land on the chimney.",
-          "blocked": 2
-        },
-        "backupSpot": "The host can provide XMS-06"
-      },
-      {
         "id": "great-wave",
         "map": {
           "x": 79.5,
@@ -255,6 +215,46 @@
         },
         "location": "At your table or online",
         "backupSpot": "Enter XMS-03 on Scan if the camera cannot recognise the image"
+      },
+      {
+        "id": "twelve-days",
+        "map": {
+          "x": 20.5,
+          "y": 54.5
+        },
+        "clue": "The carol counts up from a partridge to the last gift. Recall or look up the final verse of “The Twelve Days of Christmas”, then name the performers in the twelfth gift.",
+        "code": "XMS-06",
+        "name": "The Twelfth Delivery",
+        "type": "Mini-game",
+        "zone": "Christmas trail",
+        "hints": [
+          "The final gift is a group of musicians.",
+          "They play percussion instruments.",
+          "The line is “twelve drummers drumming”."
+        ],
+        "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "drummers|drummers drumming|12 drummers drumming",
+          "prompt": "Who are performing in the twelfth gift?"
+        },
+        "estMin": 3,
+        "findMe": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
+        "letter": "J",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 0.5
+        },
+        "location": "At your table or online",
+        "challenge": {
+          "kind": "sleigh",
+          "size": 5,
+          "title": "Sleigh Route",
+          "prompt": "Fly from the gate over every roof exactly once, one square at a time, and land on the chimney.",
+          "blocked": 2
+        },
+        "backupSpot": "The host can provide XMS-06"
       },
       {
         "id": "carols",
@@ -751,20 +751,20 @@
       "status": "Not placed"
     },
     {
-      "id": "si_twelve-days",
-      "item": "Mini-game card or prop",
-      "code": "XMS-06",
-      "stopId": "twelve-days",
-      "spot": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
-      "route": "Christmas trail",
-      "status": "Not placed"
-    },
-    {
       "id": "si_great-wave",
       "item": "Nothing to place: the landmark itself (check it’s visible)",
       "code": "XMS-03",
       "stopId": "great-wave",
       "spot": "https://www.metmuseum.org/art/collection/search/45434",
+      "route": "Christmas trail",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_twelve-days",
+      "item": "Mini-game card or prop",
+      "code": "XMS-06",
+      "stopId": "twelve-days",
+      "spot": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
       "route": "Christmas trail",
       "status": "Not placed"
     },
