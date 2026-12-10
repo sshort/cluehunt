@@ -88,6 +88,14 @@ describe('printable descriptions and old Christmas copies', () => {
     expect(sheet.unused).toBeUndefined();
   });
 
+  it('a made puzzle at a checkpoint replaces its bundled files', () => {
+    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    hunt.puzzles = [{ id: 'pz', kind: 'sliceform', name: 'Torch shadow', stopId: 'carols', answer: 'STAR' } as unknown as NonNullable<Hunt['puzzles']>[number]];
+    const files = printablesForHunt(hunt);
+    expect(files.filter((f) => f.checkpointId === 'carols').every((f) => f.unused)).toBe(true);
+    expect(files.filter((f) => f.checkpointId === 'present').some((f) => f.unused)).toBe(false);
+  });
+
   it('gives the bundled table kits to Builder teams in order; kits beyond them are spare', () => {
     const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.clueSets = [{ id: 'e', name: 'Elves', overrides: {} }, { id: 'r', name: 'Reindeer', overrides: {} }];
