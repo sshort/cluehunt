@@ -172,13 +172,13 @@ export interface PhysicalLock {
 }
 
 /**
- * A word (e.g. "Letters from Santa") whose letters some checkpoints give, one each, in no useful
+ * A mystery word (players see "Mystery Word", or a title like "Letters from Santa") whose letters some checkpoints give, one each, in no useful
  * order; at `stopId` players unscramble them, and the word is that checkpoint's answer.
  */
 export interface MysteryWord {
   word: string; // letters only, upper case; blank in players' copy
   stopId: string; // where it's asked for: its answer is the word
-  title?: string; // what players see it called; missing: "Letters from Santa"
+  title?: string; // what players see it called; missing: "Mystery Word"
 }
 
 /** What one Builder team sees differently at a checkpoint. Anything missing uses the checkpoint default. */
@@ -268,6 +268,8 @@ export interface PrintableFile {
   group?: string;
   teamPack?: string; // files with the same name form one team's downloadable pack
   spareFor?: string; // worked out, never stored: tagged for a team this hunt doesn't have (a bundled "Team C")
+  unused?: boolean; // worked out, never stored: a bundled file whose checkpoint the hunt no longer has
+  kind?: string; // worked out, never stored: what it's for ("Jigsaw", "Carol masks"), for Downloads' filter
   checkpointId?: string; // adds the checkpoint name to the Downloadables label
   fileName?: string; // the name to save it as (generated files, whose path is a data URL)
 }

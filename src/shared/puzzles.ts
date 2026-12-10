@@ -369,9 +369,14 @@ ${riddle ? lines.slice(0, 4).map((l, i) => `<text x="7" y="${28 + i * 5.5}" font
  * Every file the hunt's puzzles make, for Print → Downloads, grouped by checkpoint and packed by team.
  * `pictures` holds uploaded pictures as data URLs, so a jigsaw's (or tangram's) print file carries its picture.
  */
+const KIND_NAMES: Record<MadePuzzle['kind'], string> = {
+  gridMask: 'Letter grid & mask', jigsaw: 'Jigsaw', tangram: 'QR tangram', scytale: 'Scytale', sliceform: 'Sliceform', cipherWheel: 'Cipher wheel',
+};
+
 export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}): PrintableFile[] {
   const out: PrintableFile[] = [];
   for (const p of hunt.puzzles ?? []) {
+    const from = out.length;
     const i = hunt.stops.findIndex((s) => s.id === p.stopId);
     const stop: Stop | undefined = hunt.stops[i];
     const place: PuzzlePlace = { where: stop ? `Checkpoint ${i + 1} · ${stop.name}` : 'Puzzles', ...(stop ? { checkpointId: stop.id } : {}) };
@@ -395,6 +400,7 @@ export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}): 
         );
       }
     }
+    for (const file of out.slice(from)) file.kind = KIND_NAMES[p.kind];
   }
   return out;
 }

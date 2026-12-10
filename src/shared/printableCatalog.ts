@@ -23,7 +23,7 @@ export const CHRISTMAS_PRINTABLES: PrintableFile[] = [
   ]),
   present('net', 'Parcel net', '150 × 225 mm Cricut file with staggered windows. Set red SCORE lines to Score, then Attach to CUT. Use with the current letter faces.'),
   present('insert-back', 'Common symbol face', '60 × 100 mm print. Glue one to the back of each team’s hidden letter face.'),
-  ...TEAMS.map(({ letter, seal }) => present(`insert-${seal}`, `Team ${letter} · hidden letter face`, '60 × 100 mm print with decoy letter rows. Pair with the common symbol face and the current parcel net.', `Team ${letter}`)),
+  ...TEAMS.map(({ letter, seal }) => present(`insert-${seal}`, `Team ${letter} ${seal} letter face`, '60 × 100 mm print with decoy letter rows. Pair with the common symbol face and the current parcel net.', `Team ${letter}`)),
 ];
 
 // Bump this when a bundled SVG changes. Static printable URLs can be cached for hours.
@@ -41,10 +41,19 @@ export function printableDownloadName(file: PrintableFile): string {
   return `${prefix}--${file.path.split('/').at(-1)}`;
 }
 
-export function printablesForHunt(hunt: Hunt): PrintableFile[] {
+/** What the hunt's downloadable files are, as stored: its own list, or the bundled Christmas files for an old copy. */
+export function storedPrintableFiles(hunt: Hunt): PrintableFile[] {
   const oldChristmasCopy = hunt.stops.some((s) => s.id === 'carols' && s.code === 'XMS-05')
     && hunt.stops.some((s) => s.id === 'present' && s.code === 'XMS-07');
-  const files = hunt.printables?.length ? hunt.printables : oldChristmasCopy ? CHRISTMAS_PRINTABLES : [];
+  return hunt.printables?.length ? hunt.printables : oldChristmasCopy ? CHRISTMAS_PRINTABLES : [];
+}
+
+const BUNDLED_KIND: Record<string, string> = { carols: 'Carol masks', present: 'Folded present' };
+/** "Checkpoint 8 · " (or the older "Stop 8 · ") at the start of a label or group, from when it was saved. */
+const PLACE = /^(?:Stop|Checkpoint) \d+ · /;
+
+export function printablesForHunt(hunt: Hunt): PrintableFile[] {
+  const files = storedPrintableFiles(hunt);
   const descriptions = new Map(CHRISTMAS_PRINTABLES.map((file) => [file.path, file]));
   return files.map((file) => {
     const known = descriptions.get(file.path);
@@ -55,18 +64,25 @@ export function printablesForHunt(hunt: Hunt): PrintableFile[] {
     const checkpointId = file.checkpointId === undefined ? inferredCheckpointId : file.checkpointId || undefined;
     const checkpointIndex = hunt.stops.findIndex((stop) => stop.id === checkpointId);
     const checkpoint = checkpointIndex >= 0 ? hunt.stops[checkpointIndex] : undefined;
-    const oldLabel = known ? file.label.replace(/^Stop ([57]) · /, 'Checkpoint $1 · ') : file.label;
     const originalName = known?.checkpointId === 'carols' ? 'The Carol Code' : known?.checkpointId === 'present' ? 'Wrap the Last Present' : '';
-    const itemLabel = oldLabel.replace(/^(?:Stop|Checkpoint) \d+ · /, '').replace(originalName ? `${originalName} · ` : /^$/, '');
-    const label = checkpoint ? `Checkpoint ${checkpointIndex + 1} · ${itemLabel.startsWith(`${checkpoint.name} ·`) ? itemLabel : `${checkpoint.name} · ${itemLabel}`}` : oldLabel;
-    const oldGroup = known ? file.group?.replace(/^Stop ([57]) · /, 'Checkpoint $1 · ') || known.group : file.group;
-    const group = checkpoint ? `Checkpoint ${checkpointIndex + 1} · ${checkpoint.name}` : oldGroup;
+    // The number saved in a label is from when it was saved: checkpoints move, so it's always worked out again.
+    const saved = file.label.replace(PLACE, '').replace(originalName ? `${originalName} · ` : /^$/, '');
+    // Older copies called each "Team A hidden letter face": spare, they'd all be "hidden letter face".
+    const itemLabel = known && /^Team [A-D](?: ·)? hidden letter face$/.test(saved) ? known.label : saved;
+    const label = checkpoint ? `Checkpoint ${checkpointIndex + 1} · ${itemLabel.startsWith(`${checkpoint.name} ·`) ? itemLabel : `${checkpoint.name} · ${itemLabel}`}` : itemLabel;
+    const kind = known ? BUNDLED_KIND[known.checkpointId ?? ''] : 'Uploaded';
+    const group = checkpoint ? `Checkpoint ${checkpointIndex + 1} · ${checkpoint.name}` : file.group?.replace(PLACE, '') || kind || 'Not at a checkpoint';
+    // A bundled file for a checkpoint the hunt no longer has (the Carol Code taken out) isn't wanted.
+    const unused = !!known && !checkpoint;
     const rawPack = file.teamPack === undefined ? known?.teamPack : file.teamPack;
-    // With Builder teams, a pack is one of them (by id, or by name for the bundled "Team A"…); a file
-    // tagged for any other team is spare, not a pack for a team that isn't there. With none, the
-    // tags are the hunt's own kit sets (the Christmas game's four tables).
+    // With Builder teams, a pack is one of them (by id, or by name). A bundled file still tagged for its
+    // own table ("Team B") goes to the hunt's second team; with fewer teams than that, it's spare. With no
+    // Builder teams, the tags are the hunt's own kit sets (the Christmas game's four tables).
     const sets = hunt.clueSets ?? [];
-    const team = rawPack ? sets.find((s) => s.id === rawPack) ?? sets.find((s) => s.name.trim().toLowerCase() === rawPack.trim().toLowerCase()) : undefined;
+    const bundledTable = known?.teamPack && rawPack === known.teamPack ? 'ABCD'.indexOf(rawPack.slice(-1)) : -1;
+    const team = rawPack
+      ? sets.find((s) => s.id === rawPack) ?? sets.find((s) => s.name.trim().toLowerCase() === rawPack.trim().toLowerCase()) ?? (bundledTable >= 0 ? sets[bundledTable] : undefined)
+      : undefined;
     const packName = !rawPack ? undefined : team ? team.name : sets.length ? undefined : rawPack;
     const spare = rawPack && !packName ? rawPack : undefined;
     // A bundled file says which of its four tables it was made for ("Team C mitten grid"). Unless it's
@@ -76,9 +92,11 @@ export function printablesForHunt(hunt: Hunt): PrintableFile[] {
     return { ...file,
       label: shown,
       ...(file.description ? {} : known?.description ? { description: known.description } : {}),
-      ...(group ? { group } : {}),
+      group,
       teamPack: packName,
       spareFor: spare,
+      ...(unused ? { unused } : {}),
+      ...(kind ? { kind } : {}),
       ...(checkpointId ? { checkpointId } : {}),
     };
   });

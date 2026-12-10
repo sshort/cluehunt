@@ -1,4 +1,4 @@
-// Builder → Puzzles: the mystery word ("Letters from Santa"). Some checkpoints give one letter each,
+// Builder → Mystery word: a word whose letters some checkpoints give, one each,
 // the rest none; a later checkpoint asks for the word they make, which becomes its answer.
 import { Link } from 'react-router-dom';
 import * as E from '../shared/engine';
@@ -25,11 +25,11 @@ export function MysteryWordCard() {
   if (!m) {
     const asks = unscrambleStops(hunt);
     return (
-      <div className="card r12 row wrap" style={{ gap: 12, padding: 14, alignItems: 'center' }}>
+      <div className="card r12 row wrap" style={{ flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center' }}>
         <button className="ghost" disabled={!asks.length} title={asks.some((s) => !s.answer) ? undefined : 'The checkpoint that asks for the word gets it as its answer, replacing its question: pick which on the card'} onClick={() => set((h) => { h.mysteryWord = { word: '', stopId: ([...asks].reverse().find((s) => !s.answer) ?? asks.at(-1)!).id }; })}>+ Mystery word</button>
         <span className="small muted" style={{ flex: '1 1 400px', lineHeight: 1.45 }}>
           {rotates(hunt) ? 'Not with rotated routes (Settings → Routes): teams would reach the checkpoint that asks for the word before finding every letter.'
-            : <>Letters from Santa: some checkpoints give a letter each (the rest give none), in no useful order; a later checkpoint asks players to unscramble them. Works alongside cryptex digits.</>}
+            : <>Some checkpoints give a letter each (the rest give none), in no useful order; a later checkpoint, or the finale’s letter cryptex, asks players to unscramble them. Works alongside cryptex digits.</>}
         </span>
       </div>
     );
@@ -45,13 +45,13 @@ export function MysteryWordCard() {
     <section className="card r16 col" style={{ gap: 14, padding: 20 }}>
       <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
         <b style={{ fontSize: 16 }}>{mysteryTitle(hunt)}</b>
-        <span className="small muted">Mystery word · {word.length ? `${word.length} letters` : 'no word yet'} · {given.length} checkpoint{given.length === 1 ? '' : 's'} give{given.length === 1 ? 's' : ''} a letter</span>
+        <span className="small muted">{m.title?.trim() ? 'Mystery word · ' : ''}{word.length ? `${word.length} letters` : 'no word yet'} · {given.length} checkpoint{given.length === 1 ? '' : 's'} give{given.length === 1 ? 's' : ''} a letter</span>
         <span className="grow" />
         <button className="mini" style={{ color: 'var(--error)' }} onClick={() => confirm('Remove the mystery word? Every checkpoint’s letter is cleared; the checkpoint that asked for it keeps its answer.') && set((h) => { delete h.mysteryWord; for (const s of h.stops) delete s.letter; })}>Remove</button>
       </div>
       <div className="row wrap" style={{ gap: '12px 20px' }}>
         <label className="lbl" style={{ flex: '1 1 220px' }}>What players see it called
-          <input className="fld sm" value={m.title ?? ''} placeholder="Letters from Santa" onChange={(e) => set((h) => { h.mysteryWord!.title = e.target.value || undefined; })} />
+          <input className="fld sm" value={m.title ?? ''} placeholder="Mystery Word (e.g. Letters from Santa)" onChange={(e) => set((h) => { h.mysteryWord!.title = e.target.value || undefined; })} />
         </label>
         <label className="lbl" style={{ flex: '1 1 200px' }}>The word
           <input className="fld sm" value={m.word} placeholder="e.g. REINDEER" maxLength={MYSTERY_LIMITS.max + 4} style={{ textTransform: 'uppercase', letterSpacing: '.08em' }} onChange={(e) => set((h) => { h.mysteryWord!.word = e.target.value; })} />
@@ -98,5 +98,16 @@ export function MysteryWordCard() {
       </>}
       {problem && word.length >= MYSTERY_LIMITS.min && <div className="note small" role="status"><span><b>Not ready:</b> {problem.replace(/^[^:]+: /, '')}</span></div>}
     </section>
+  );
+}
+
+/** The Builder's Mystery word tab. Nothing to print: it all happens on players' phones. */
+export function MysteryWordSection() {
+  return (
+    <div className="col" style={{ padding: '24px 28px', maxWidth: 1100, margin: '0 auto', gap: 16 }}>
+      <h1 className="display">Mystery word</h1>
+      <p className="muted" style={{ lineHeight: 1.5 }}>A word players collect one letter at a time: some checkpoints give a letter, and a later checkpoint (or a finale cryptex with letter wheels) asks for the word. There’s nothing to print or cut; the letters appear on players’ phones.</p>
+      <MysteryWordCard />
+    </div>
   );
 }
