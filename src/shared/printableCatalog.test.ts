@@ -88,6 +88,14 @@ describe('printable descriptions and old Christmas copies', () => {
     expect(sheet.unused).toBeUndefined();
   });
 
+  it('keeps a file the organiser marked not needed, hidden, through saving', () => {
+    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    hunt.printables = CHRISTMAS_PRINTABLES.map((f, i) => (i === 11 ? { ...f, hidden: true } : { ...f }));
+    expect(printablesForHunt(hunt)[11].hidden).toBe(true);
+    const parsed = parseHuntFile(JSON.stringify({ hunt }), hunt);
+    expect(parsed.ok && parsed.hunt.printables?.filter((f) => f.hidden).map((f) => f.path)).toEqual([CHRISTMAS_PRINTABLES[11].path]);
+  });
+
   it('a made puzzle at a checkpoint replaces its bundled files', () => {
     const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.puzzles = [{ id: 'pz', kind: 'sliceform', name: 'Torch shadow', stopId: 'carols', answer: 'STAR' } as unknown as NonNullable<Hunt['puzzles']>[number]];

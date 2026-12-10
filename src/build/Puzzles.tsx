@@ -3,7 +3,7 @@
 // it has one); the puzzle writes the answers into its checkpoint (syncPuzzleAnswers), and its files
 // appear on Print → Downloads, packed by team.
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { TeamBadge } from '../components/TeamBadge';
 import * as E from '../shared/engine';
 import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
@@ -69,7 +69,9 @@ export const kindLabel = (p: MadePuzzle) => KINDS.find((k) => k.kind === p.kind)
 export function PuzzlesSection() {
   const { hunt, set } = useDraftPuzzles();
   const puzzles = hunt.puzzles ?? [];
-  const [open, setOpen] = useState(puzzles[0]?.id ?? '');
+  const [params] = useSearchParams();
+  // ?open=<id> (from a file on Print → Downloads) opens that puzzle.
+  const [open, setOpen] = useState(() => puzzles.find((p) => p.id === params.get('open'))?.id ?? puzzles[0]?.id ?? '');
   const [picking, setPicking] = useState(false);
   const add = (make: (id: string) => MadePuzzle) => {
     const id = uid('pz');

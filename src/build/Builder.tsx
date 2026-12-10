@@ -340,7 +340,7 @@ function ClueSetsSection() {
       {(() => {
         // Files made for teams this hunt doesn't have (the Christmas files' Team C and D): hand each lot to a team in one go.
         const spare = new Map<string, number[]>();
-        printableFiles.forEach((file, i) => { if (file.spareFor && !file.unused) spare.set(file.spareFor, [...(spare.get(file.spareFor) ?? []), i]); });
+        printableFiles.forEach((file, i) => { if (file.spareFor && !file.unused && !file.hidden) spare.set(file.spareFor, [...(spare.get(file.spareFor) ?? []), i]); });
         if (!spare.size) return null;
         return <div className="note small col" style={{ gap: 8, alignItems: 'stretch' }}>
           <span><b>Spare kits.</b> The Christmas files come in four table kits; with {sets.length} team{sets.length === 1 ? '' : 's'}, these are left over. They stay out of the packs (Print → Downloads → Spare) unless you give them to a team.</span>
@@ -363,7 +363,7 @@ function ClueSetsSection() {
       })()}
       {printableFiles.map((file, i) => {
         // Spare kits are handed out above; a bundled file whose checkpoint is gone isn't offered.
-        if (file.spareFor || file.unused) return null;
+        if (file.spareFor || file.unused || file.hidden) return null;
         const current = file.teamPack ? sets.find((s) => s.name === file.teamPack)?.id ?? '' : '';
         const currentCheckpoint = file.checkpointId ?? '';
         const knownSet = sets.some((s) => s.id === current);

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { printableAssetUrl, printableDownloadName } from '../shared/printableCatalog';
 import type { PrintableFile } from '../shared/types';
 import { zipFiles } from '../shared/zip';
@@ -7,12 +8,18 @@ const SPARE = 'Spare team files';
 
 const isCutFile = (file: PrintableFile) => /cricut|cut file/i.test(`${file.label} ${file.description ?? ''}`);
 
-export function PrintableDownloads({ files: all, slug }: { files: PrintableFile[]; slug: string }) {
+/**
+ * `onHide` (the Builder's draft only): take a bundled or uploaded file off the list, or put it back.
+ * `puzzlesHref`: where a made puzzle's files are changed (they go when the puzzle does).
+ */
+export function PrintableDownloads({ files: all, slug, onHide, puzzlesHref }: { files: PrintableFile[]; slug: string; onHide?: (file: PrintableFile, hide: boolean) => void; puzzlesHref?: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // A bundled file for a checkpoint the hunt no longer has isn't offered at all.
-  const files = all.filter((file) => !file.unused);
+  // A bundled file for a checkpoint the hunt no longer has isn't offered at all; one the organiser
+  // removed waits under Removed, to put back.
+  const files = all.filter((file) => !file.unused && !file.hidden);
+  const removed = all.filter((file) => !file.unused && file.hidden);
   const hasCarolFiles = files.some((file) => file.path.startsWith('/printables/christmas-carol/'));
   const hasPresentFiles = files.some((file) => file.path.startsWith('/printables/christmas-present/'));
   const shared = files.filter((file) => !file.teamPack && !file.spareFor);
@@ -28,6 +35,7 @@ export function PrintableDownloads({ files: all, slug }: { files: PrintableFile[
     ...[...packs].map(([name, items]): [string, string, number] => [`pack:${name}`, name, shared.length + items.length]),
     ...(packs.size && shared.length ? [['shared', 'Shared only', shared.length] as [string, string, number]] : []),
     ...(spare.length ? [['spare', 'Spare', spare.length] as [string, string, number]] : []),
+    ...(removed.length ? [['removed', 'Removed', removed.length] as [string, string, number]] : []),
   ];
   const teamNow = teamChoices.some(([k]) => k === team) ? team : '';
   const byTeam = (file: PrintableFile) => teamNow === 'spare' ? !!file.spareFor
@@ -92,6 +100,15 @@ export function PrintableDownloads({ files: all, slug }: { files: PrintableFile[
             <a href={assetUrl} target="_blank" rel="noreferrer">Full preview</a>
             <a href={assetUrl} download={printableDownloadName(file)}>Download {format}</a>
           </div>
+          {/* Where it comes from, so a file nobody needs can be traced and taken off. */}
+          <div className="row wrap small muted" style={{ gap: 8, alignItems: 'center' }}>
+            <span>{file.puzzleId ? `From a ${file.kind ?? 'made'} puzzle` : file.kind === 'Uploaded' ? 'Uploaded file' : `Christmas kit · ${file.kind ?? 'bundled'}`}</span>
+            {file.puzzleId
+              ? puzzlesHref && <Link to={`${puzzlesHref}?open=${encodeURIComponent(file.puzzleId)}`}>Change or remove on Puzzles</Link>
+              : onHide && (file.hidden
+                ? <button type="button" className="mini" style={{ height: 26 }} onClick={() => onHide(file, false)}>Put back</button>
+                : <button type="button" className="mini" style={{ height: 26 }} title="Take it off Downloads and the team packs. It can be put back under Removed." onClick={() => onHide(file, true)}>Not needed</button>)}
+          </div>
         </div>
       </div>
     </article>;
@@ -132,7 +149,7 @@ export function PrintableDownloads({ files: all, slug }: { files: PrintableFile[
           <option value="print">To print</option>
           <option value="cut">Cut files (Cricut)</option>
         </select>
-        {visible.length < files.length && <span className="small muted">Showing {visible.length} of {files.length}</span>}
+        {teamNow !== 'removed' && visible.length < files.length && <span className="small muted">Showing {visible.length} of {files.length}</span>}
       </div>
       {teamNow === 'spare' && <span className="small muted">Made for teams this hunt doesn’t have ({[...new Set(spare.map((f) => f.spareFor))].join(', ')}): kits for an extra table. Give them to one of your teams on Builder → Teams if you like.</span>}
       {teamNow.startsWith('pack:') && <span className="small muted">Everything {teamNow.slice(5)} needs: their own files and the shared ones.</span>}
@@ -144,7 +161,11 @@ export function PrintableDownloads({ files: all, slug }: { files: PrintableFile[
         </button>
       </div>
       {error && <span className="small err" role="alert">{error}</span>}
-      <div className="printable-list col" style={{ gap: 22 }}>
+      {teamNow === 'removed' && <div className="col" style={{ gap: 8 }}>
+        <span className="small muted">Files you marked not needed: they’re left out of the lists and team packs.</span>
+        <div className="printable-grid">{removed.map(renderFile)}</div>
+      </div>}
+      <div className="printable-list col" style={{ gap: 22 }} hidden={teamNow === 'removed'}>
         {sections.map(({ name, items }) => {
           const pack = name !== 'Shared files' && packs.has(name);
           const zipItems = pack ? [...shared, ...packs.get(name)!] : items;
@@ -163,7 +184,17 @@ export function PrintableDownloads({ files: all, slug }: { files: PrintableFile[
             </div>
             {pack && <span className="small muted">The pack includes the shared files{teamNow ? '' : ' above'}.</span>}
             {ordered.map(([group, groupFiles]) => <div key={group} className="col" style={{ gap: 8 }}>
-              {(packs.size > 0 || spare.length > 0) && <h4 style={{ fontSize: 13, fontWeight: 700 }}>{group}</h4>}
+              {(() => {
+                // Every kit or uploaded file here, in every pack: one click when the checkpoint doesn't use them.
+                const here = files.filter((f) => (f.group || 'Files') === group && !f.puzzleId);
+                const heading = packs.size > 0 || spare.length > 0;
+                if (!heading && !(onHide && here.length > 1)) return null;
+                return <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+                  {heading && <h4 style={{ fontSize: 13, fontWeight: 700 }}>{group}</h4>}
+                  {onHide && here.length > 1 && <button type="button" className="mini" style={{ height: 26 }} title={`Take all ${here.length} kit or uploaded files for ${group} off Downloads and every team pack`}
+                    onClick={() => confirm(`Mark all ${here.length} kit or uploaded files for ${group} not needed (in every team’s pack)? They can be put back under Removed.`) && here.forEach((f) => onHide(f, true))}>None of these needed ({here.length})</button>}
+                </div>;
+              })()}
               <div className="printable-grid">{groupFiles.map(renderFile)}</div>
             </div>)}
           </section>;

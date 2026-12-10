@@ -8,12 +8,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
-import { printablesForHunt } from '../shared/printableCatalog';
+import { printablesForHunt, storedPrintableFiles } from '../shared/printableCatalog';
 import { puzzleFiles } from '../shared/puzzles';
 import { huntForClueSet, joinCodeCards } from '../shared/clueSets';
 import { JoinCardsSummary } from './JoinCodes';
 import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
-import { liveHunt, useDB, useOpenGame } from '../shared/store';
+import { getDB, liveHunt, saveDraft, useDB, useOpenGame } from '../shared/store';
+import { useOrgLinks } from '../play/GameRoutes';
+import type { PrintableFile } from '../shared/types';
 import { PrintableDownloads } from './PrintableDownloads';
 import { usePictureData } from './Puzzles';
 
@@ -49,6 +51,16 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const hunt = effectiveHunt(chosenSet ? huntForClueSet(baseHunt, { id: '', name: '', code: '', wave: 1, session: 'live', clueSetId: chosenSet.id }) : baseHunt);
   const puzzlePictures = usePictureData((baseHunt.puzzles ?? []).map((p) => (p.kind === 'jigsaw' || p.kind === 'tangram' ? p.picture : undefined)));
   const printables = [...printablesForHunt(baseHunt), ...puzzleFiles(baseHunt, puzzlePictures)];
+  const O = useOrgLinks();
+  // "Not needed" on a kit or uploaded file: kept in the draft's list, marked hidden (published with the rest).
+  const hideFile = (file: PrintableFile, hide: boolean) => {
+    const next = structuredClone(getDB().draft);
+    next.printables ??= storedPrintableFiles(next).map((f) => ({ ...f }));
+    const stored = next.printables.find((f) => f.path === file.path);
+    if (!stored) return;
+    if (hide) stored.hidden = true; else delete stored.hidden;
+    saveDraft(next);
+  };
   const view = printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
@@ -94,7 +106,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
       {!!printables.length && (
         <div role="tablist" aria-label="Print studio" className="tabs print-studio-tabs">
           <button type="button" role="tab" id="print-studio-print-tab" aria-controls="print-studio-print" aria-selected={view === 'print'} className={view === 'print' ? 'active' : ''} onClick={() => chooseView('print')}>Print</button>
-          <button type="button" role="tab" id="print-studio-downloads-tab" aria-controls="print-studio-downloads" aria-selected={view === 'downloads'} className={view === 'downloads' ? 'active' : ''} onClick={() => chooseView('downloads')}>Downloads ({printables.length})</button>
+          <button type="button" role="tab" id="print-studio-downloads-tab" aria-controls="print-studio-downloads" aria-selected={view === 'downloads'} className={view === 'downloads' ? 'active' : ''} onClick={() => chooseView('downloads')}>Downloads ({printables.filter((f) => !f.unused && !f.hidden).length})</button>
         </div>
       )}
       <div id="print-studio-print" role={printables.length ? 'tabpanel' : undefined} aria-labelledby={printables.length ? 'print-studio-print-tab' : undefined} hidden={view !== 'print'} className="split" style={{ alignItems: 'flex-start' }}>
@@ -158,7 +170,8 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
       {!!printables.length && (
         <div id="print-studio-downloads" role="tabpanel" aria-labelledby="print-studio-downloads-tab" hidden={view !== 'downloads'}>
           <p className="small muted" style={{ margin: '0 0 12px' }}>Puzzles not at a checkpoint yet are under <b>Puzzles</b>. To make and test puzzles before a hunt needs them, use the <Link to="/workshop">Workshop</Link>; add one to this hunt from a checkpoint’s <i>At the checkpoint</i> tab.</p>
-          <PrintableDownloads key={game.slug} files={printables} slug={game.slug} />
+          <PrintableDownloads key={game.slug} files={printables} slug={game.slug}
+            onHide={source === 'draft' ? hideFile : undefined} puzzlesHref={source === 'draft' ? O.build('puzzles') : undefined} />
         </div>
       )}
     </>

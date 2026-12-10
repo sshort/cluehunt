@@ -268,6 +268,8 @@ export interface PrintableFile {
   group?: string;
   teamPack?: string; // files with the same name form one team's downloadable pack
   spareFor?: string; // worked out, never stored: tagged for a team this hunt doesn't have (a bundled "Team C")
+  hidden?: boolean; // the organiser took it off Downloads ("Not needed"); kept, so it can be put back
+  puzzleId?: string; // worked out, never stored: the made puzzle it comes from
   unused?: boolean; // worked out, never stored: a bundled file whose checkpoint the hunt no longer has
   kind?: string; // worked out, never stored: what it's for ("Jigsaw", "Carol masks"), for Downloads' filter
   checkpointId?: string; // adds the checkpoint name to the Downloadables label
