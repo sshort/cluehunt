@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, type Account, type Organiser, type PasswordPolicy } from '../shared/api';
+import { api, type Account, type ApiKeyInfo, type Organiser, type PasswordPolicy } from '../shared/api';
 import { passwordProblem, ruleChecks } from '../shared/password';
 
 /** The password rule as a checklist that ticks off while someone types a new password. */
@@ -126,6 +126,7 @@ export function AccountSecurity() {
           <button className="btn" disabled={busy}>Change password</button>
         </form>
       </section>
+      <ApiKeys />
       <section className="card r16">
         <h2>Sign out</h2>
         <span className="small muted">Sign out of the Builder and Games Master on this device. Your other devices stay signed in.</span>
@@ -139,6 +140,58 @@ export function AccountSecurity() {
       {message && <div className="note" role="status">{message}</div>}
     </>}
   </Frame>;
+}
+
+/**
+ * API keys for scripts: read-only (list your games, export them as hunt files). Each key is
+ * shown once, when it's made; revoke one you no longer use.
+ */
+function ApiKeys() {
+  const [keys, setKeys] = useState<ApiKeyInfo[] | null>(null);
+  const [name, setName] = useState('');
+  const [fresh, setFresh] = useState('');
+  const [message, setMessage] = useState('');
+  const load = () => api.apiKeys().then((r) => setKeys(r.keys), (err: Error) => setMessage(err.message));
+  useEffect(() => { void load(); }, []);
+  const make = async (event: FormEvent) => {
+    event.preventDefault();
+    setMessage('');
+    try {
+      const r = await api.createApiKey(name || 'API key');
+      setFresh(r.key); setName('');
+      await load();
+    } catch (err) { setMessage((err as Error).message); }
+  };
+  const revoke = async (k: ApiKeyInfo) => {
+    if (!window.confirm(`Revoke “${k.name}”? Scripts using it stop working.`)) return;
+    try { await api.revokeApiKey(k.id); await load(); } catch (err) { setMessage((err as Error).message); }
+  };
+  const when = (t: string | null) => (t ? new Date(t).toLocaleString() : 'never');
+  return <section className="card r16" aria-label="API keys">
+    <h2>API keys</h2>
+    <span className="small muted" style={{ lineHeight: 1.45 }}>For scripts, such as <code>npm run pull-hunts</code>, which saves your hunts into the code repository. A key is read-only: it can list and export the games you can open, but never change anything. Treat it like a password.</span>
+    {fresh && <div className="note col" role="status" style={{ gap: 6, alignItems: 'stretch' }}>
+      <b>Your new key: copy it now, it won’t be shown again.</b>
+      <code style={{ wordBreak: 'break-all', userSelect: 'all', background: '#fff', padding: '6px 8px', borderRadius: 6 }}>{fresh}</code>
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="mini" onClick={() => void navigator.clipboard?.writeText(fresh)}>Copy</button>
+        <button type="button" className="mini" onClick={() => setFresh('')}>Done</button>
+      </div>
+    </div>}
+    {keys && keys.length > 0 && <div className="col" style={{ gap: 6 }}>
+      {keys.map((k) => <div key={k.id} className="row wrap" style={{ gap: 10, alignItems: 'center', fontSize: 14 }}>
+        <b style={{ flex: '1 1 140px' }}>{k.name}</b>
+        <code className="small">{k.prefix}…</code>
+        <span className="small muted">made {when(k.createdAt)} · last used {when(k.lastUsedAt)}</span>
+        <button type="button" className="mini" style={{ color: 'var(--error)' }} onClick={() => void revoke(k)}>Revoke</button>
+      </div>)}
+    </div>}
+    <form className="row wrap" style={{ gap: 8 }} onSubmit={(event) => void make(event)}>
+      <input className="fld" style={{ flex: '1 1 200px' }} placeholder="What it’s for, e.g. Laptop hunt export" maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+      <button className="btn outline">Make a key</button>
+    </form>
+    {message && <span className="small err" role="alert">{message}</span>}
+  </section>;
 }
 
 /** Site administrators: accounts, roles and the password rule. */

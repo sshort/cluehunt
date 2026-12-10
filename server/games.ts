@@ -5,9 +5,9 @@ import { cleanDay, normalizeCode, type EventDay } from '../src/shared/engine';
 import { featuresOf } from '../src/shared/features';
 import { clueSetPublishProblem } from '../src/shared/clueSets';
 import { blankHunt, refreshRehearsal, refreshSetup, rehearsalFor, setupFor } from '../src/shared/games';
-import { parseHuntFile } from '../src/shared/io';
+import { exportPackage, parseHuntFile } from '../src/shared/io';
 import { slugError, slugify, uniqueSlug } from '../src/shared/slug';
-import type { DB, Hunt, RehearsalCheck, SetupItem } from '../src/shared/types';
+import type { DB, Hunt, KitItem, RehearsalCheck, SetupItem } from '../src/shared/types';
 import type { Role } from './auth';
 import type { Db, Queryable } from './db';
 
@@ -139,6 +139,22 @@ export async function gameDetail(q: Queryable, game: GameRow & { role: Role }) {
     savedAt: isoOrNull(draft.saved_at),
     versions: versions.map((v) => ({ version: v.version, publishedAt: isoOrNull(v.published_at) })),
   };
+}
+
+/**
+ * The game's design as a hunt file, like the Builder's Export whole game: the draft, its setup
+ * plan and kit list (`withSetup`), and its uploaded pictures inside the file. Never teams or progress.
+ */
+export async function exportGame(q: Queryable, game: GameRow, withSetup = true): Promise<string> {
+  const hunt = (await q.query<{ hunt: Hunt }>('select hunt from hunt_drafts where game_id = $1', [game.id])).rows[0].hunt;
+  const st = withSetup ? (await q.query<{ setup: SetupItem[]; kit: KitItem[] }>('select setup, kit from game_state where game_id = $1', [game.id])).rows[0] : undefined;
+  const pkg = st ? { hunt, setup: st.setup, kit: st.kit } : { hunt };
+  return exportPackage(pkg, async (url) => {
+    const id = url.match(/^\/api\/media\/([^/?#]+)/)?.[1];
+    const m = id ? await media(q, id) : null;
+    if (!m) throw new Error('missing');
+    return `data:${m.contentType};base64,${Buffer.from(m.bytes).toString('base64')}`;
+  });
 }
 
 /**

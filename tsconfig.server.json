@@ -5,5 +5,5 @@
     "types": ["node"],
     "jsx": "react-jsx"
   },
-  "include": ["server"]
+  "include": ["server", "scripts"]
 }

@@ -1147,3 +1147,48 @@ describe('Builder teams', () => {
     }
   });
 });
+
+describe('API keys and export', () => {
+  // A 1×1 PNG.
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  it('a key lists and exports games read-only, pictures inside; revoked, it stops', async () => {
+    const owner = await login('owner@example.com');
+    expect((await call('POST', '/auth/api-keys', { body: { name: 'laptop' } })).status).toBe(401);
+    const made = await call('POST', '/auth/api-keys', { cookie: owner, body: { name: 'Laptop export' } });
+    expect(made.status).toBe(201);
+    const key = made.json.key as string;
+    expect(key).toMatch(/^chk_/);
+    const listed = await call('GET', '/auth/api-keys', { cookie: owner });
+    expect(listed.json.keys).toHaveLength(1);
+    expect(JSON.stringify(listed.json)).not.toContain(key);
+    const auth = { authorization: `Bearer ${key}` };
+
+    // A picture in the draft travels inside the file.
+    const pic = await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'image/png', data: PNG } });
+    expect(pic.status).toBe(201);
+    await db.query(`update hunt_drafts set hunt = jsonb_set(hunt, '{sitePlan}', to_jsonb($1::text)) where game_id = (select id from games where slug = 'sedgeford')`, [pic.json.url]);
+
+    const games = await call('GET', '/organiser/games', { headers: auth });
+    expect(games.status).toBe(200);
+    expect(games.json.games.map((g: { slug: string }) => g.slug)).toContain('sedgeford');
+    const exported = await call('GET', '/organiser/games/sedgeford/export', { headers: auth });
+    expect(exported.status).toBe(200);
+    expect(exported.json).toMatchObject({ format: 'cluehunt.hunt', hunt: { title: 'The Sedgeford Hunt', sitePlan: pic.json.url } });
+    expect(exported.json.setup.length).toBeGreaterThan(0);
+    expect(exported.json.media[pic.json.url]).toBe(`data:image/png;base64,${PNG}`);
+    expect((await call('GET', '/organiser/games/sedgeford/export?setup=0', { headers: auth })).json.setup).toBeUndefined();
+
+    // Read-only, and only its owner's games; it can't manage keys.
+    expect((await call('PUT', '/organiser/games/sedgeford/draft', { headers: auth, body: { hunt: seedHunt() } })).status).toBe(403);
+    expect((await call('GET', '/auth/api-keys', { headers: auth })).status).toBe(401);
+    await addOrganiser(db, 'stranger@example.com', 'Stranger', PW);
+    const other = await login('stranger@example.com');
+    const otherKey = (await call('POST', '/auth/api-keys', { cookie: other, body: { name: 'x' } })).json.key;
+    expect((await call('GET', '/organiser/games/sedgeford/export', { headers: { authorization: `Bearer ${otherKey}` } })).status).toBe(404);
+
+    expect((await call('DELETE', `/auth/api-keys/${listed.json.keys[0].id}`, { cookie: owner })).status).toBe(200);
+    expect((await call('GET', '/organiser/games', { headers: auth })).status).toBe(401);
+    expect((await call('GET', '/organiser/games', { headers: { authorization: 'Bearer chk_nonsense' } })).status).toBe(401);
+  });
+});

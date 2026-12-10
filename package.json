@@ -9,6 +9,7 @@
     "build": "tsc -p . && vite build",
     "build:server": "tsc -p tsconfig.server.json && esbuild server/main.ts server/cli.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist-server --external:pg-native --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "cli": "tsx server/cli.ts",
+    "pull-hunts": "tsx scripts/pull-hunts.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -p . && tsc -p tsconfig.server.json"
