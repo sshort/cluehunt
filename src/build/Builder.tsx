@@ -366,7 +366,7 @@ function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
   const puzzle = puzzleFor(hunt, stop.id, team.id);
   return <div className="col" style={{ gap: 18, margin: '-22px -24px -26px', padding: '22px 24px 26px', background: 'var(--tint)', borderRadius: '0 0 16px 16px' }}>
     <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
-      <span className="grow" style={{ fontSize: 14 }}>Editing <b>{name}’s version</b> of this checkpoint. Anything left blank or unticked uses the <b>Default</b>. Its name, place, code, placement and hints are shared by every team.</span>
+      <span className="grow" style={{ fontSize: 14 }}>Editing <b>{name}’s version</b> of this checkpoint. Anything left blank or unticked uses the <b>Default</b>. Its name, place, code and placement are shared by every team.</span>
       {override && <button className="mini" style={{ color: 'var(--error)' }} onClick={() => confirm(`Clear ${name}’s version of ${stop.name}? ${name} will see the default here.`) && change((o) => { for (const k of Object.keys(o)) delete (o as Record<string, unknown>)[k]; })}>Clear {name}’s version</button>}
     </div>
     {section('Clue', <Field label={`Clue for ${name} (blank uses the default)`}><textarea className="fld" rows={4} placeholder={stop.clue} value={override?.clue ?? ''} onChange={(e) => change((o) => { o.clue = e.target.value || undefined; })} /></Field>)}
@@ -399,6 +399,15 @@ function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
         {!stop.answer && override?.answer && <p className="small muted">This checkpoint has no default answer, so only {name} must answer it.</p>}
         {puzzle && !puzzleAnswerOptional(puzzle) && <p className="small muted">{puzzle.name} shows {name} {override?.answer ? 'this' : 'the default'} answer{checkpointWord(hunt, stop.id, team.id) ? ` (${checkpointWord(hunt, stop.id, team.id)})` : ''}: letters only, so keep it one word.</p>}
       </>}
+    </>)}
+    {f.hints && section('Hints', <>
+      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!override?.hints} onChange={(e) => change((o) => { o.hints = e.target.checked ? ['', '', ''] : undefined; })} />Different hints for {name} (when its question or answer is its own, so a hint doesn’t give away another team’s)</label>
+      {override?.hints && [0, 1, 2].map((i) => (
+        <div key={i} className="row" style={{ gap: 10 }}>
+          <span style={{ width: 56, fontSize: 13, fontWeight: 600, flex: 'none' }}>Hint {i + 1}</span>
+          <input className="fld sm grow" aria-label={`${name}’s hint ${i + 1}`} placeholder={stop.hints[i] ? `Blank uses the default: ${stop.hints[i]}` : 'Blank: no hint here'} value={override.hints![i] ?? ''} onChange={(e) => change((o) => { const h = [...(o.hints ?? ['', '', ''])]; h[i] = e.target.value; o.hints = h; })} />
+        </div>
+      ))}
     </>)}
     <div className="note" style={{ background: '#fff' }}><span><b>{name} sees:</b> {override?.clue || stop.clue || 'No clue yet.'}</span></div>
   </div>;
@@ -558,7 +567,7 @@ type Edit = (fn: (s: Stop) => void) => void;
 
 /** What a team has of its own at a checkpoint: "clue, puzzle". */
 function overrideSummary(o: ClueSetOverride | undefined, _own?: { hunt: Hunt; stopId: string; teamId: string }): string {
-  return [o?.clue && 'clue', o?.puzzleId && 'puzzle', o?.answer && 'answer', o?.cardText && 'card', o?.challenge && 'mini-game', o?.photo && 'photo', o?.sight && 'sight'].filter(Boolean).join(', ');
+  return [o?.clue && 'clue', o?.puzzleId && 'puzzle', o?.answer && 'answer', o?.hints?.some((h) => h.trim()) && 'hints', o?.cardText && 'card', o?.challenge && 'mini-game', o?.photo && 'photo', o?.sight && 'sight'].filter(Boolean).join(', ');
 }
 
 function Field({ label, children, flex }: { label: string; children: ReactNode; flex?: string }) {

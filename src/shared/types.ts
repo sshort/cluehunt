@@ -209,6 +209,8 @@ export interface ClueSetOverride {
   puzzleId?: string;
   /** Printed on this team's card for the puzzle here (a letter grid's riddle saying which grid is theirs). */
   cardText?: string;
+  /** This team's three hints, in order; a blank one uses the default's hint in that place. */
+  hints?: string[];
 }
 
 /**

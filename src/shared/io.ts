@@ -488,10 +488,13 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       const sight = override.sight && stop.type === 'Sight' ? cleanSight(override.sight) : undefined;
       const puzzleId = str(override.puzzleId).trim().slice(0, 64);
       const cardText = str(override.cardText).trim().slice(0, 160);
-      if (clue || override.answer || challenge || photo || sight || puzzleId || cardText) overrides[stopId] = {
+      const own = Array.isArray(override.hints) ? [0, 1, 2].map((k) => str(override.hints[k]).trim()) : [];
+      const hints = own.some(Boolean) ? own : undefined;
+      if (clue || override.answer || challenge || photo || sight || puzzleId || cardText || hints) overrides[stopId] = {
         ...(puzzleId ? { puzzleId } : {}),
         ...(cardText ? { cardText } : {}),
         ...(clue ? { clue } : {}),
+        ...(hints ? { hints } : {}),
         ...(override.answer ? { answer: { value: str(answer.value), prompt: str(answer.prompt, stop.answer?.prompt ?? 'What did you find?'), match: ['exact', 'list', 'number'].includes(answer.match) ? answer.match : 'exact' } } : {}),
         ...(challenge ? { challenge } : {}),
         ...(photo ? { photo } : {}),
