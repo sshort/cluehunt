@@ -379,9 +379,39 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return c.json({ ok: true });
   });
 
+  /* ---------------- API keys (managed when signed in, never with a key) ---------------- */
+
+  const signedIn = async (c: Context<Env>) => A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
+  app.get('/auth/api-keys', async (c) => {
+    const o = await signedIn(c);
+    if (!o) return c.json({ error: 'Sign in first.' }, 401);
+    return c.json({ keys: await A.listApiKeys(db, o.id) });
+  });
+  app.post('/auth/api-keys', async (c) => {
+    const o = await signedIn(c);
+    if (!o) return c.json({ error: 'Sign in first.' }, 401);
+    const b = await body(c);
+    return c.json(await db.tx((q) => A.createApiKey(q, o.id, text(b.name, 60))), 201);
+  });
+  app.delete('/auth/api-keys/:id', async (c) => {
+    const o = await signedIn(c);
+    if (!o) return c.json({ error: 'Sign in first.' }, 401);
+    if (!(await A.revokeApiKey(db, o.id, c.req.param('id')))) return c.json({ error: 'No such key.' }, 404);
+    return c.json({ ok: true });
+  });
+
   /* ---------------- organiser: games ---------------- */
 
   app.use('/organiser/*', async (c, next) => {
+    // A script's API key (Authorization: Bearer chk_…) reads only: listing and exporting games.
+    const bearer = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
+    if (bearer) {
+      const o = await A.apiKeyOrganiser(db, bearer);
+      if (!o) return c.json({ error: 'That API key isn’t valid (revoked, or mistyped).' }, 401);
+      if (c.req.method !== 'GET') return c.json({ error: 'API keys are read-only.' }, 403);
+      c.set('organiser', o);
+      return next();
+    }
     const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
     if (!o) return c.json({ error: 'Sign in first.' }, 401);
     c.set('organiser', o);
@@ -410,6 +440,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/organiser/slugs/:slug', async (c) => {
     const problem = await G.slugProblem(db, c.req.param('slug'));
     return c.json({ ok: !problem, problem });
+  });
+
+  // The game as a hunt file (?setup=0: the hunt alone), for scripts that keep hunts in a repo.
+  app.get('/organiser/games/:slug/export', async (c) => {
+    const game = await G.gameFor(db, c.req.param('slug'), me(c).id, A.ROLES);
+    const text = await G.exportGame(db, game, c.req.query('setup') !== '0');
+    return c.body(text, 200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="${game.slug}.hunt.json"`, 'cache-control': 'no-store' });
   });
 
   app.get('/organiser/games/:slug', async (c) => {

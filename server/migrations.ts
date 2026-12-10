@@ -249,6 +249,23 @@ alter table media add column owner_id text references organisers(id) on delete c
 alter table media add constraint media_belongs check (game_id is not null or owner_id is not null);
 `,
   },
+  {
+    // API keys: read-only access for scripts (e.g. exporting hunts into the repo). Only the
+    // SHA-256 of a key is kept; the key itself is shown once, when it's made.
+    id: '014_api_keys',
+    sql: `
+create table api_keys (
+  id text primary key,
+  organiser_id text not null references organisers(id) on delete cascade,
+  name text not null,
+  prefix text not null,
+  token_hash text not null unique,
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz
+);
+create index api_keys_organiser on api_keys (organiser_id);
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */
