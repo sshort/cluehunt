@@ -85,6 +85,7 @@ textarea.fld { height: auto; padding: 12px; line-height: 1.5; resize: vertical; 
 .brass-btn { height: 38px; padding: 0 14px; border-radius: 9px; border: 0; background: var(--brass); color: #2A1E06; font-weight: 600; }
 .mini { height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--field); background: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .mini:hover:not(:disabled) { background: var(--paper); }
+.mini[aria-pressed="true"], .mini[aria-pressed="true"]:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: #fff; }
 .chip { font-size: 12px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--field); background: #fff; }
 .chip.on { background: var(--tint); border-color: var(--green); color: var(--green-hover); font-weight: 600; }
 .tag { font-size: 11px; font-weight: 600; letter-spacing: .06em; border-radius: 6px; padding: 4px 8px; background: var(--sand); color: #4A524D; text-transform: uppercase; }

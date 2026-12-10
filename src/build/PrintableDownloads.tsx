@@ -5,22 +5,47 @@ import { zipFiles } from '../shared/zip';
 
 const SPARE = 'Spare team files';
 
-export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; slug: string }) {
+const isCutFile = (file: PrintableFile) => /cricut|cut file/i.test(`${file.label} ${file.description ?? ''}`);
+
+export function PrintableDownloads({ files: all, slug }: { files: PrintableFile[]; slug: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const chosen = files.filter((file) => selected.includes(file.path));
-  const allPaths = [...new Set(files.map((file) => file.path))];
+  // A bundled file for a checkpoint the hunt no longer has isn't offered at all.
+  const files = all.filter((file) => !file.unused);
   const hasCarolFiles = files.some((file) => file.path.startsWith('/printables/christmas-carol/'));
   const hasPresentFiles = files.some((file) => file.path.startsWith('/printables/christmas-present/'));
   const shared = files.filter((file) => !file.teamPack && !file.spareFor);
   const spare = files.filter((file) => file.spareFor);
   const packs = new Map<string, PrintableFile[]>();
   for (const file of files) if (file.teamPack) packs.set(file.teamPack, [...(packs.get(file.teamPack) ?? []), file]);
+  // Filters: whose files (all teams, one team with the shared files it needs too, only shared, spare) and what kind.
+  const [team, setTeam] = useState('');
+  const [kind, setKind] = useState('');
+  const [use, setUse] = useState<'' | 'print' | 'cut'>('');
+  const teamChoices: [string, string, number][] = [
+    ['', 'All teams', shared.length + [...packs.values()].reduce((n, items) => n + items.length, 0)],
+    ...[...packs].map(([name, items]): [string, string, number] => [`pack:${name}`, name, shared.length + items.length]),
+    ...(packs.size && shared.length ? [['shared', 'Shared only', shared.length] as [string, string, number]] : []),
+    ...(spare.length ? [['spare', 'Spare', spare.length] as [string, string, number]] : []),
+  ];
+  const teamNow = teamChoices.some(([k]) => k === team) ? team : '';
+  const byTeam = (file: PrintableFile) => teamNow === 'spare' ? !!file.spareFor
+    : file.spareFor ? false
+    : teamNow === 'shared' ? !file.teamPack
+    : teamNow.startsWith('pack:') ? !file.teamPack || file.teamPack === teamNow.slice(5)
+    : true;
+  const kinds = [...new Set(files.filter(byTeam).map((file) => file.kind || 'Other'))];
+  const kindNow = kinds.includes(kind) ? kind : '';
+  const shows = (file: PrintableFile) => byTeam(file)
+    && (!kindNow || (file.kind || 'Other') === kindNow)
+    && (!use || (use === 'cut') === isCutFile(file));
+  const visible = files.filter(shows);
+  const chosen = files.filter((file) => selected.includes(file.path));
   const sections = [
     ...(packs.size || spare.length ? [{ name: 'Shared files', items: shared }, ...[...packs].map(([name, items]) => ({ name, items }))] : [{ name: 'Files', items: files }]),
     ...(spare.length ? [{ name: SPARE, items: spare }] : []),
-  ].filter((s) => s.items.length);
+  ].map((section) => ({ ...section, items: section.items.filter(shows) })).filter((s) => s.items.length);
   const toggle = (path: string) => setSelected((before) => before.includes(path) ? before.filter((p) => p !== path) : [...before, path]);
 
   const downloadZip = async (items: PrintableFile[], name = `${slug}-printables.zip`) => {
@@ -46,14 +71,16 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
     }
   };
 
+  // Under its checkpoint's heading, a card needn't repeat the checkpoint.
   const renderFile = (file: PrintableFile) => {
+    const title = file.group && file.label.startsWith(`${file.group} · `) ? file.label.slice(file.group.length + 3) : file.label;
     const checked = selected.includes(file.path);
     const format = file.path.toLowerCase().endsWith('.pdf') ? 'PDF' : 'SVG';
     const assetUrl = printableAssetUrl(file.path);
     return <article key={file.path} className={`printable-file${checked ? ' selected' : ''}`}>
       <label className="row" style={{ alignItems: 'flex-start', cursor: 'pointer' }}>
         <input type="checkbox" checked={checked} onChange={() => toggle(file.path)} style={{ marginTop: 2 }} />
-        <b style={{ fontSize: 13, lineHeight: 1.3 }}>{file.label}</b>
+        <b style={{ fontSize: 13, lineHeight: 1.3 }} title={file.label}>{title}</b>
       </label>
       <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginTop: 8 }}>
         <a className="printable-thumb" href={assetUrl} target="_blank" rel="noreferrer" aria-label={`Preview ${file.label}`}>
@@ -77,8 +104,8 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
         <span className="small muted">Open a full preview or select several files to download in one ZIP.</span>
       </div>
       {(hasCarolFiles || hasPresentFiles) && (
-        <section className="col" style={{ gap: 8 }} aria-label="Recommended Cricut materials">
-          <h3 style={{ fontSize: 14 }}>Recommended materials</h3>
+        <details className="col" style={{ gap: 8 }} aria-label="Recommended Cricut materials">
+          <summary style={{ fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Recommended materials</summary>
           <div className="printable-materials">
             {hasCarolFiles && <>
               <div><b>Carol masks</b><span>Dark, opaque matte cardstock, about 216 gsm (80 lb), so other grid letters stay hidden.</span></div>
@@ -90,10 +117,27 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
             </>}
           </div>
           <p className="small muted">Print at 100% size. Use a StandardGrip mat for 216 gsm cardstock and a scoring tool that fits your machine. Test one complete set before cutting for every team. <a href="https://help.cricut.com/hc/en-us/articles/20870548437527-Cricut-Cardstock-Instructions" target="_blank" rel="noreferrer">Cricut cardstock guide</a></p>
-        </section>
+        </details>
       )}
+      <div className="row wrap" style={{ gap: '8px 14px', alignItems: 'center' }} role="group" aria-label="Filter the files">
+        {teamChoices.length > 1 && <div className="row wrap" style={{ gap: 6 }}>
+          {teamChoices.map(([key, name, n]) => <button key={key} type="button" className="mini" aria-pressed={teamNow === key} onClick={() => setTeam(key)}>{name} ({n})</button>)}
+        </div>}
+        {kinds.length > 1 && <select className="fld sm" style={{ width: 'auto', height: 32 }} aria-label="Type of file" value={kindNow} onChange={(e) => setKind(e.target.value)}>
+          <option value="">Every type</option>
+          {kinds.map((k) => <option key={k} value={k}>{k}</option>)}
+        </select>}
+        <select className="fld sm" style={{ width: 'auto', height: 32 }} aria-label="Print or cut" value={use} onChange={(e) => setUse(e.target.value as '' | 'print' | 'cut')}>
+          <option value="">Print and cut files</option>
+          <option value="print">To print</option>
+          <option value="cut">Cut files (Cricut)</option>
+        </select>
+        {visible.length < files.length && <span className="small muted">Showing {visible.length} of {files.length}</span>}
+      </div>
+      {teamNow === 'spare' && <span className="small muted">Made for teams this hunt doesn’t have ({[...new Set(spare.map((f) => f.spareFor))].join(', ')}): kits for an extra table. Give them to one of your teams on Builder → Teams if you like.</span>}
+      {teamNow.startsWith('pack:') && <span className="small muted">Everything {teamNow.slice(5)} needs: their own files and the shared ones.</span>}
       <div className="row wrap" style={{ gap: 6 }}>
-        <button type="button" className="mini" onClick={() => setSelected(allPaths)} disabled={chosen.length === files.length}>Select all</button>
+        <button type="button" className="mini" onClick={() => setSelected((before) => [...new Set([...before, ...visible.map((file) => file.path)])])} disabled={visible.every((file) => selected.includes(file.path))}>Select {visible.length < files.length ? 'these' : 'all'}</button>
         <button type="button" className="mini" onClick={() => setSelected([])} disabled={!chosen.length}>Clear</button>
         <button type="button" className="primary-sm" onClick={() => void downloadZip(chosen)} disabled={!chosen.length || busy}>
           {busy ? 'Preparing ZIP…' : `Download selected (${chosen.length})`}
@@ -103,9 +147,12 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
       <div className="printable-list col" style={{ gap: 22 }}>
         {sections.map(({ name, items }) => {
           const pack = name !== 'Shared files' && packs.has(name);
-          const zipItems = pack ? [...shared, ...items] : items;
+          const zipItems = pack ? [...shared, ...packs.get(name)!] : items;
           const groups = new Map<string, PrintableFile[]>();
           for (const file of items) groups.set(file.group || 'Files', [...(groups.get(file.group || 'Files') ?? []), file]);
+          // In checkpoint order (the bundled files come before the puzzles' own); the rest after.
+          const at = (group: string) => Number(group.match(/^Checkpoint (\d+) · /)?.[1] ?? 1e6);
+          const ordered = [...groups].sort(([a], [b]) => at(a) - at(b));
           return <section key={name} className="col" style={{ gap: 10 }} aria-label={name}>
             <div className="row wrap" style={{ gap: 8 }}>
               <h3 style={{ fontSize: 16, fontWeight: 650, marginRight: 'auto' }}>{name}</h3>
@@ -114,9 +161,8 @@ export function PrintableDownloads({ files, slug }: { files: PrintableFile[]; sl
                 <button type="button" className="mini" disabled={busy} onClick={() => void downloadZip(zipItems, `${slug}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-pack.zip`)}>Download pack ({zipItems.length})</button>
               </>}
             </div>
-            {pack && <span className="small muted">Includes the shared files above.</span>}
-            {name === SPARE && <span className="small muted">Made for teams this hunt doesn’t have ({[...new Set(items.map((f) => f.spareFor))].join(', ')}). Use them for an extra table, or give them to one of your teams on Builder → Teams.</span>}
-            {[...groups].map(([group, groupFiles]) => <div key={group} className="col" style={{ gap: 8 }}>
+            {pack && <span className="small muted">The pack includes the shared files{teamNow ? '' : ' above'}.</span>}
+            {ordered.map(([group, groupFiles]) => <div key={group} className="col" style={{ gap: 8 }}>
               {(packs.size > 0 || spare.length > 0) && <h4 style={{ fontSize: 13, fontWeight: 700 }}>{group}</h4>}
               <div className="printable-grid">{groupFiles.map(renderFile)}</div>
             </div>)}

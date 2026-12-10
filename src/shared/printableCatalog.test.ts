@@ -63,14 +63,41 @@ describe('printable descriptions and old Christmas copies', () => {
   });
 
   it('keeps a game’s custom label and fills in known preview details', () => {
-    const hunt = blankHunt('Example');
+    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.printables = [{ label: 'My parcel cut file', path: CHRISTMAS_PRINTABLES[9].path }];
-    expect(printablesForHunt(hunt)[0]).toMatchObject({ label: 'My parcel cut file', group: 'Checkpoint 7 · Folded present' });
+    expect(printablesForHunt(hunt)[0]).toMatchObject({ label: 'Checkpoint 7 · Wrap the Last Present · My parcel cut file', group: 'Checkpoint 7 · Wrap the Last Present', kind: 'Folded present' });
   });
 
-  it('updates older Christmas download labels without changing custom labels', () => {
-    const hunt = blankHunt('Example');
+  it('updates older Christmas download labels to where the checkpoint is now', () => {
+    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    hunt.stops.splice(1, 1); // the Carol Code moves up to checkpoint 4
     hunt.printables = [{ label: 'Stop 5 · Team A holly grid', path: CHRISTMAS_PRINTABLES[1].path, group: 'Stop 5 · Carol masks' }];
-    expect(printablesForHunt(hunt)[0]).toMatchObject({ label: 'Checkpoint 5 · Team A holly grid', group: 'Checkpoint 5 · Carol masks' });
+    expect(printablesForHunt(hunt)[0]).toMatchObject({ label: 'Checkpoint 4 · The Carol Code · Team A holly grid', group: 'Checkpoint 4 · The Carol Code' });
+  });
+
+  it('drops bundled files whose checkpoint is gone, and a saved checkpoint number with it', () => {
+    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    hunt.stops = hunt.stops.filter((s) => s.id !== 'present');
+    hunt.printables = [
+      { label: 'Checkpoint 8 · Wrap the Last Present · Parcel net', path: CHRISTMAS_PRINTABLES[9].path, group: 'Checkpoint 8 · Wrap the Last Present', checkpointId: '' },
+      { label: 'Checkpoint 8 · Score sheet', path: '/printables/custom/score.svg', group: 'Checkpoint 8 · Score sheet', checkpointId: '' },
+    ];
+    const [net, sheet] = printablesForHunt(hunt);
+    expect(net.unused).toBe(true);
+    expect(sheet).toMatchObject({ label: 'Score sheet', group: 'Score sheet', kind: 'Uploaded' });
+    expect(sheet.unused).toBeUndefined();
+  });
+
+  it('gives the bundled table kits to Builder teams in order; kits beyond them are spare', () => {
+    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    hunt.clueSets = [{ id: 'e', name: 'Elves', overrides: {} }, { id: 'r', name: 'Reindeer', overrides: {} }];
+    const files = printablesForHunt(hunt);
+    expect(files.filter((f) => f.teamPack === 'Elves').map((f) => f.path.split('-').at(-1))).toEqual(['holly.svg', 'holly.svg', 'holly.svg']);
+    expect(files.filter((f) => f.teamPack === 'Reindeer')).toHaveLength(3);
+    expect([...new Set(files.map((f) => f.spareFor).filter(Boolean))]).toEqual(['Team C', 'Team D']);
+    expect(files.find((f) => f.path.endsWith('grid-holly.svg'))?.label).toMatch(/· holly grid$/);
+    // One the organiser made shared stays shared.
+    hunt.printables = CHRISTMAS_PRINTABLES.map((f, i) => (i === 1 ? { ...f, teamPack: '' } : { ...f }));
+    expect(printablesForHunt(hunt)[1].teamPack).toBeUndefined();
   });
 });

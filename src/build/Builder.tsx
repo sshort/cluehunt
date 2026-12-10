@@ -14,6 +14,7 @@ import { useHuntFiles } from './ImportExport';
 import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { CheckpointPuzzles, PuzzlesSection } from './Puzzles';
+import { MysteryWordSection } from './MysteryWord';
 import { puzzlePlayedBy } from '../shared/puzzles';
 import { letterStops, mysteryLetters, mysteryTitle, unscrambleStops } from '../shared/mysteryWord';
 import { PeopleCard } from './People';
@@ -31,7 +32,7 @@ import { mapsPointUrl } from '../shared/gmaps';
 import { loopIndices, routeLengths } from '../shared/routes';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { CheckpointList, SpotSummary } from './CheckpointList';
-import { printablesForHunt } from '../shared/printableCatalog';
+import { printablesForHunt, storedPrintableFiles } from '../shared/printableCatalog';
 import { joinCodePrefix, MAX_CLUE_SETS, MAX_JOIN_CODES, newJoinCode, TEAM_SYMBOLS } from '../shared/clueSets';
 import { storePicture } from '../shared/pictures';
 import { TeamBadge } from '../components/TeamBadge';
@@ -108,6 +109,7 @@ export function BuildHeader() {
         <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Checkpoints</NavLink>
         <NavLink to={O.build('teams')}>Teams</NavLink>
         <NavLink to={O.build('puzzles')}>Puzzles</NavLink>
+        <NavLink to={O.build('word')}>Mystery word</NavLink>
         {f.phases && <NavLink to={O.build('phases')}>Phases</NavLink>}
         <NavLink to={O.build('messages')}>Messages</NavLink>
         <NavLink to={O.build('map')}>Venue map</NavLink>
@@ -143,6 +145,7 @@ export function Builder({ section: forced }: { section?: string } = {}) {
       </SettingsLayout>}
       {section === 'minigames' && <MiniGamesSection />}
       {section === 'puzzles' && <PuzzlesSection />}
+      {section === 'word' && <MysteryWordSection />}
       {section === 'teams' && <ClueSetsSection />}
       {section === 'print' && <div style={{ padding: '24px 28px', maxWidth: 1400, margin: '0 auto' }}><PrintStudio source="draft" /></div>}
     </div>
@@ -199,9 +202,9 @@ function LogoUpload({ onPicked }: { onPicked: (url: string) => void }) {
   </>;
 }
 
-/** The files as the hunt stores them: without what's worked out for showing (spareFor). */
-function storedPrintables(files: PrintableFile[]): PrintableFile[] {
-  return files.map(({ spareFor: _spare, ...f }) => ({ ...f }));
+/** The files as the hunt stores them, to change one: in the same order as printablesForHunt, nothing worked out. */
+function storedPrintables(hunt: Hunt): PrintableFile[] {
+  return storedPrintableFiles(hunt).map((f) => ({ ...f }));
 }
 
 function ClueSetsSection() {
@@ -327,23 +330,23 @@ function ClueSetsSection() {
         </table>
       </div>
     </section>}
-    {sets.length > 0 && printableFiles.length > 0 && <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
+    {sets.length > 0 && printableFiles.some((f) => !f.unused) && <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
       <h2 style={{ fontSize: 17 }}>Downloadable team packs</h2>
       <p className="small muted">Give each downloadable file to a team, or leave it shared. Each team pack ZIP also includes the shared files.</p>
       {(() => {
         // Files made for teams this hunt doesn't have (the Christmas files' Team C and D): hand each lot to a team in one go.
         const spare = new Map<string, number[]>();
-        printableFiles.forEach((file, i) => { if (file.spareFor) spare.set(file.spareFor, [...(spare.get(file.spareFor) ?? []), i]); });
+        printableFiles.forEach((file, i) => { if (file.spareFor && !file.unused) spare.set(file.spareFor, [...(spare.get(file.spareFor) ?? []), i]); });
         if (!spare.size) return null;
         return <div className="note small col" style={{ gap: 8, alignItems: 'stretch' }}>
-          <span><b>Files made for teams you don’t have.</b> Give each set to one of your teams, or leave them spare for an extra table.</span>
+          <span><b>Spare kits.</b> The Christmas files come in four table kits; with {sets.length} team{sets.length === 1 ? '' : 's'}, these are left over. They stay out of the packs (Print → Downloads → Spare) unless you give them to a team.</span>
           {[...spare].map(([made, idx]) => <div key={made} className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
             <span style={{ flex: '1 1 220px' }}>Made for “{made}” · {idx.length} file{idx.length === 1 ? '' : 's'}</span>
             <select className="fld sm" style={{ flex: '0 1 220px' }} aria-label={`Give the files made for ${made} to`} value="" onChange={(e) => {
               const to = e.target.value;
               if (!to) return;
               set((h) => {
-                h.printables ??= storedPrintables(printableFiles);
+                h.printables ??= storedPrintables(h);
                 for (const i of idx) h.printables[i].teamPack = to === '*' ? '' : to;
               });
             }}>
@@ -355,13 +358,15 @@ function ClueSetsSection() {
         </div>;
       })()}
       {printableFiles.map((file, i) => {
-        const current = hunt.printables?.[i]?.teamPack ?? (file.teamPack ? sets.find((s) => s.name === file.teamPack)?.id ?? file.teamPack : file.spareFor) ?? '';
-        const currentCheckpoint = hunt.printables?.[i]?.checkpointId ?? file.checkpointId ?? '';
+        // Spare kits are handed out above; a bundled file whose checkpoint is gone isn't offered.
+        if (file.spareFor || file.unused) return null;
+        const current = file.teamPack ? sets.find((s) => s.name === file.teamPack)?.id ?? '' : '';
+        const currentCheckpoint = file.checkpointId ?? '';
         const knownSet = sets.some((s) => s.id === current);
         return <div key={file.path} className="row wrap" style={{ gap: 10 }}>
-          <span style={{ flex: '1 1 280px', fontSize: 13 }}>{file.label}{file.spareFor && !knownSet && <span className="small muted"> · made for {file.spareFor}</span>}</span>
+          <span style={{ flex: '1 1 280px', fontSize: 13 }}>{file.label}</span>
           <select className="fld sm" style={{ flex: '0 1 180px' }} value={current} onChange={(e) => set((h) => {
-            h.printables ??= storedPrintables(printableFiles);
+            h.printables ??= storedPrintables(h);
             h.printables[i].teamPack = e.target.value;
           })}>
             {current && !knownSet && <option value={current}>Not given to a team</option>}
@@ -369,7 +374,7 @@ function ClueSetsSection() {
             {sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <select className="fld sm" style={{ flex: '0 1 220px' }} value={currentCheckpoint} onChange={(e) => set((h) => {
-            h.printables ??= storedPrintables(printableFiles);
+            h.printables ??= storedPrintables(h);
             h.printables[i].checkpointId = e.target.value;
           })}>
             <option value="">No checkpoint</option>
@@ -765,7 +770,7 @@ function FinaleLock({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }
         {radio(`wheels-${stop.id}`, !letters, () => setLetters(false), 'Numbers: the checkpoints’ digits, in checkpoint order')}
         {radio(`wheels-${stop.id}`, letters, () => setLetters(true), `Letters: the ${mysteryTitle(hunt)} word`)}
       </div>}
-      {letters && <span className="small muted">Checkpoints give letters instead of digits; players unscramble them on the wheels. Set the word and which checkpoints give its letters in <Link to={O.build('puzzles')}>Puzzles</Link>.{combo ? '' : ' No word yet.'}</span>}
+      {letters && <span className="small muted">Checkpoints give letters instead of digits; players unscramble them on the wheels. Set the word and which checkpoints give its letters on the <Link to={O.build('word')}>Mystery word</Link> tab.{combo ? '' : ' No word yet.'}</span>}
       {letters && hunt.stops.some((s) => s.digit !== undefined) && <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
         <span className="err" style={{ flex: '1 1 300px' }}>{hunt.stops.filter((s) => s.digit !== undefined).length} checkpoints still give a digit, which letter wheels don’t use.</span>
         <button className="mini" onClick={() => set((h) => { for (const s of h.stops) delete s.digit; })}>Clear the digits</button>
@@ -780,7 +785,7 @@ function FinaleLock({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }
           </label>
         </div>
         {lock.wheels !== undefined && lock.wheels !== combo.length && (letters
-          ? <div className="err">Your {name} has {lock.wheels} {wheelName} wheels but the word {combo ? `${combo} has ${combo.length} letters` : 'isn’t set yet'}. Use a {lock.wheels}-letter word (Puzzles → {mysteryTitle(hunt)}).</div>
+          ? <div className="err">Your {name} has {lock.wheels} {wheelName} wheels but the word {combo ? `${combo} has ${combo.length} letters` : 'isn’t set yet'}. Use a {lock.wheels}-letter word (the Mystery word tab).</div>
           : <div className="err">Your {name} has {lock.wheels} wheels but {combo.length} checkpoint{combo.length === 1 ? ' gives' : 's give'} a digit. Give exactly {lock.wheels} checkpoints a digit (At the checkpoint → Cryptex digit).</div>
         )}
         <span className="small" style={{ fontWeight: 600 }}>How a team’s finish is recorded</span>
@@ -809,11 +814,11 @@ function MysteryWordHere({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: E
   const can = letterStops(hunt).some((s) => s.id === stop.id);
   if (!asks && !can && !stop.letter) return null;
   return <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-    {asks ? <span className="small"><b>{name}:</b> players unscramble their letters here, so its answer is the word. Change the word and letters in <Link to={O.build('puzzles')}>Puzzles</Link>.</span> : <>
+    {asks ? <span className="small"><b>{name}:</b> players unscramble their letters here, so its answer is the word. Change the word and letters on the <Link to={O.build('word')}>Mystery word</Link> tab.</span> : <>
       <Field label={`${name}: letter this checkpoint gives`}>
         <input className="fld sm" maxLength={1} placeholder="None" value={stop.letter ?? ''} style={{ maxWidth: 120, textTransform: 'uppercase' }} onChange={(e) => edit((s) => { const v = mysteryLetters(e.target.value).slice(-1); if (v) s.letter = v; else delete s.letter; })} />
       </Field>
-      <span className="small muted">{!can ? 'This checkpoint comes after the word is asked for, so its letter can’t be used: clear it.' : stop.letter ? `Players get ${stop.letter} here.` : 'Blank: no letter here.'} All the letters are in <Link to={O.build('puzzles')}>Puzzles</Link>.</span>
+      <span className="small muted">{!can ? 'This checkpoint comes after the word is asked for, so its letter can’t be used: clear it.' : stop.letter ? `Players get ${stop.letter} here.` : 'Blank: no letter here.'} All the letters are on the <Link to={O.build('word')}>Mystery word</Link> tab.</span>
     </>}
   </div>;
 }

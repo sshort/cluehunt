@@ -73,7 +73,7 @@ function earnedLetter(hunt: Hunt, s: Stop, e: HuntEvent): string | null {
 }
 
 /** What players call the mystery word. */
-export const mysteryTitle = (hunt: Hunt) => hunt.mysteryWord?.title?.trim() || 'Letters from Santa';
+export const mysteryTitle = (hunt: Hunt) => hunt.mysteryWord?.title?.trim() || 'Mystery Word';
 
 /**
  * The checkpoints that give digits, in the organiser's order (Digit #1, #2, …), with
