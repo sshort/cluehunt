@@ -64,6 +64,11 @@ function ScanBody() {
   const onPhoto = (id: string) => {
     if (!photoStop) return;
     if (id === 't') return submit(photoStop.code);
+    if (id.startsWith('r')) {
+      // Another team's version of this checkpoint: no wrong guess, just not theirs.
+      setResult({ ok: false, title: 'That’s another team’s', text: 'That picture belongs to another team. Find your own team’s.' });
+      return;
+    }
     if (decoysSeen.current.has(id)) return;
     decoysSeen.current.add(id);
     const r = photoDecoy(me, +id.slice(1));
@@ -108,7 +113,7 @@ function ScanBody() {
           {helpAsked && <span className="small ok" role="status" style={{ textAlign: 'center' }}>Help is on its way: the Games Master has your message.</span>}
         </>
       ) : usePhoto && photoStop
-        ? <PhotoScanner key={photoStop.id} candidates={photoCandidates(photoStop.photo!)} aspect={photoStop.photo!.target!.aspect} strictness={photoStop.photo!.strictness} hint="Fit the photo inside the frame and hold still" onMatch={(m) => onPhoto(m.id)} paused={!!result?.ok} />
+        ? <PhotoScanner key={photoStop.id} candidates={photoCandidates(photoStop.photo!)} aspect={photoStop.photo!.target!.aspect} strictness={photoStop.photo!.strictness} hint={photoStop.photo!.ghost && photoStop.photo!.showGhost !== false ? 'Line the outline up inside the frame and hold still' : 'Fit the photo inside the frame and hold still'} ghost={photoStop.photo!.showGhost !== false ? photoStop.photo!.ghost : undefined} onMatch={(m) => onPhoto(m.id)} paused={!!result?.ok} />
         : f.qr && <>
           <Scanner hint="Point at a QR card, plaque or label" onResult={submit} paused={!!result?.ok} />
           <span className="small muted" style={{ textAlign: 'center' }}>Not reading? Your phone’s own camera app scans the card too: tap the link it shows.</span>

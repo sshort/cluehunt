@@ -184,7 +184,8 @@ function cleanPhotoRef(v: unknown): PhotoRef | null {
   return {
     sig: { v: 1, g, h, c, cn: Math.max(0, num(sig.cn, 0)) },
     aspect,
-    ...(thumb.startsWith('data:image/') && thumb.length < 200_000 ? { thumb } : {}),
+    // Inline, or stored as one of the game's pictures (the server moves inline pictures out on save).
+    ...((thumb.startsWith('data:image/') && thumb.length < 200_000) || /^\/api\/media\/[A-Za-z0-9_-]+$/.test(thumb) ? { thumb } : {}),
     ...(str(r.label) ? { label: str(r.label).slice(0, 120) } : {}),
   };
 }
@@ -199,6 +200,8 @@ function cleanPhoto(v: unknown, warn: (m: string) => void, where: string): Photo
     ...(target ? { target } : {}),
     decoys: decoys.filter((d): d is PhotoRef => !!d).slice(0, 12),
     strictness: ['relaxed', 'normal', 'strict'].includes(p.strictness) ? p.strictness : 'normal',
+    ...(cleanPicture(p.ghost) ? { ghost: cleanPicture(p.ghost) } : {}),
+    ...(p.showGhost === false ? { showGhost: false } : {}),
   };
 }
 
