@@ -66,15 +66,15 @@
           "x": 79.5,
           "y": 7
         },
-        "clue": "The first delivery is a Christmas cracker. Pull it in the app to collect the next digit. At a table, you can pull a real cracker too; the online puzzle is enough to continue.",
+        "clue": "The first delivery is a Christmas cracker. Pull it in the app, then ask the team the question it gives you. At a table, you can pull a real cracker too.",
         "code": "XMS-02",
         "name": "A Cracker to Start",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
-          "Open the cracker puzzle from this clue.",
-          "Time each tap while the needle is inside the gold band.",
-          "Three successful pulls in a row complete the cracker."
+          "Ask the oldest person in your team.",
+          "It was small, silver and worth half a shilling.",
+          "A sixpence."
         ],
         "notes": [],
         "estMin": 3,
@@ -92,7 +92,12 @@
           "title": "Pull the Christmas Cracker",
           "prompt": "Tap PULL! while the needle is in the gold band. Make three good pulls in a row."
         },
-        "backupSpot": "The host can provide XMS-02"
+        "backupSpot": "The host can provide XMS-02",
+        "answer": {
+          "match": "list",
+          "value": "sixpence|a sixpence|silver sixpence|a silver sixpence|6d",
+          "prompt": "Ask the team: in the old days, what coin was hidden in the Christmas pudding for luck?"
+        }
       },
       {
         "id": "stop_mxeyt5uiof15",
@@ -129,7 +134,7 @@
           "x": 79,
           "y": 55
         },
-        "clue": "One last parcel needs wrapping. The symbol you found at Checkpoint 5 belongs here too. Complete the on-screen fold, then see what your paper parcel’s windows reveal.",
+        "clue": "One last parcel needs wrapping. The symbol you found at Checkpoint 5 belongs here too. Complete the on-screen fold, then fold your paper parcel as a team and see what its windows reveal.",
         "code": "XMS-07",
         "name": "Wrap the Last Present",
         "type": "Mini-game",
@@ -137,7 +142,7 @@
         "hints": [
           "Your team-card riddle points to a symbol on the insert. Look for the short tick on the parcel.",
           "Align that symbol with the tick. Put the insert letters down, fold the sides, bottom, then top, and turn the parcel over. Read the four windows from top to bottom.",
-          "The accepted answer is ENVELOPE."
+          "The windows spell ENVELOPE."
         ],
         "notes": [
           "Answer source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
@@ -160,7 +165,12 @@
           "pattern": "candy"
         },
         "backupSpot": "The host can provide XMS-07",
-        "instruction": "Enter the word revealed by the windows of the folded parcel."
+        "instruction": "Enter the word revealed by the windows of the folded parcel.",
+        "answer": {
+          "match": "exact",
+          "value": "envelope",
+          "prompt": "Ask the team: fold your paper parcel. What do its windows spell?"
+        }
       },
       {
         "id": "great-wave",
@@ -222,21 +232,21 @@
           "x": 20.5,
           "y": 54.5
         },
-        "clue": "The carol counts up from a partridge to the last gift. Recall or look up the final verse of “The Twelve Days of Christmas”, then name the performers in the twelfth gift.",
+        "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together, all twelve days, and name the performers in the twelfth gift.",
         "code": "XMS-06",
         "name": "The Twelfth Delivery",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
-          "The final gift is a group of musicians.",
-          "They play percussion instruments.",
+          "Sing it as a team, from the first day: the twelfth gift comes last.",
+          "The final gift is a group of musicians who play percussion.",
           "The line is “twelve drummers drumming”."
         ],
         "notes": [],
         "answer": {
           "match": "list",
-          "value": "drummers|drummers drumming|12 drummers drumming",
-          "prompt": "Who are performing in the twelfth gift?"
+          "value": "drummers|drummers drumming|12 drummers drumming|twelve drummers drumming|12 drummers|twelve drummers|the drummers",
+          "prompt": "Ask the team: who is performing in the twelfth gift?"
         },
         "estMin": 3,
         "findMe": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
@@ -293,23 +303,23 @@
           "x": 21,
           "y": 39.5
         },
-        "clue": "The tree lights are knotted. Untangle them in the app, then investigate the 1882 Christmas tree lit by Edward H. Johnson. How many electric bulbs did he wire around it?",
+        "clue": "The tree lights are knotted. Untangle them in the app, then ask the team how trees were lit before electric fairy lights.",
         "code": "XMS-04",
         "name": "Untangle the Lights",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
-          "The tree was one of the first to use electric lights instead of candles.",
-          "The Library of Congress has a short history of electric Christmas lights.",
-          "He wired 80 bulbs. Source: https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/ ."
+          "Ask the oldest person in your team.",
+          "They were lit with a match, and you’d keep a bucket of water nearby.",
+          "Candles."
         ],
         "notes": [
           "Answer source: https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/"
         ],
         "answer": {
-          "match": "number",
-          "value": "80",
-          "prompt": "How many bulbs did Johnson put on his 1882 Christmas tree?"
+          "match": "list",
+          "value": "candles|candle|wax candles|candlelight",
+          "prompt": "Ask the team: before electric fairy lights, what did people put on the tree to light it?"
         },
         "estMin": 5,
         "findMe": "https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/",
@@ -348,7 +358,7 @@
         "answer": {
           "match": "list",
           "value": "hark|hark the herald|hark the herald angels|hark the herald angels sing|hark the herald angels sing glory to the newborn king",
-          "prompt": "Which carol were the bells playing?"
+          "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
         },
         "estMin": 3,
         "findMe": "The handbells are on this screen",
