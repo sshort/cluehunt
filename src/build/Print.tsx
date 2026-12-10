@@ -8,7 +8,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
-import { printablesForHunt, storedPrintableFiles } from '../shared/printableCatalog';
+import { isKitFile, printablesForHunt, storedPrintableFiles } from '../shared/printableCatalog';
 import { puzzleFiles } from '../shared/puzzles';
 import { huntForClueSet, joinCodeCards } from '../shared/clueSets';
 import { JoinCardsSummary } from './JoinCodes';
@@ -53,14 +53,26 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const printables = [...printablesForHunt(baseHunt), ...puzzleFiles(baseHunt, puzzlePictures)];
   const O = useOrgLinks();
   // "Not needed" on a kit or uploaded file: kept in the draft's list, marked hidden (published with the rest).
-  const hideFile = (file: PrintableFile, hide: boolean) => {
+  const changeFile = (file: PrintableFile, fn: (stored: PrintableFile) => void) => {
     const next = structuredClone(getDB().draft);
     next.printables ??= storedPrintableFiles(next).map((f) => ({ ...f }));
     const stored = next.printables.find((f) => f.path === file.path);
     if (!stored) return;
-    if (hide) stored.hidden = true; else delete stored.hidden;
+    fn(stored);
     saveDraft(next);
   };
+  const hideFile = (file: PrintableFile, hide: boolean) => changeFile(file, (f) => {
+    if (hide) f.hidden = true;
+    else {
+      delete f.hidden;
+      if (isKitFile(f.path) && f.checkpointId === '') delete f.checkpointId; // back to its own checkpoint
+    }
+  });
+  // A kit or uploaded file's team ('' shared: an explicit choice, so a bundled "Team A" file stays shared) and checkpoint.
+  const assignFile = (file: PrintableFile, change: { teamPack?: string; checkpointId?: string }) => changeFile(file, (f) => {
+    if (change.teamPack !== undefined) f.teamPack = change.teamPack;
+    if (change.checkpointId !== undefined) f.checkpointId = change.checkpointId;
+  });
   const view = printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
@@ -171,7 +183,10 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
         <div id="print-studio-downloads" role="tabpanel" aria-labelledby="print-studio-downloads-tab" hidden={view !== 'downloads'}>
           <p className="small muted" style={{ margin: '0 0 12px' }}>Puzzles not at a checkpoint yet are under <b>Puzzles</b>. To make and test puzzles before a hunt needs them, use the <Link to="/workshop">Workshop</Link>; add one to this hunt from a checkpoint’s <i>At the checkpoint</i> tab.</p>
           <PrintableDownloads key={game.slug} files={printables} slug={game.slug}
-            onHide={source === 'draft' ? hideFile : undefined} puzzlesHref={source === 'draft' ? O.build('puzzles') : undefined} />
+            onHide={source === 'draft' ? hideFile : undefined} puzzlesHref={source === 'draft' ? O.build('puzzles') : undefined}
+            onAssign={source === 'draft' ? assignFile : undefined}
+            teams={(baseHunt.clueSets ?? []).map((t) => ({ id: t.id, name: t.name }))}
+            checkpoints={baseHunt.stops.map((st, i) => ({ id: st.id, label: `${i + 1}. ${st.name}` }))} />
         </div>
       )}
     </>

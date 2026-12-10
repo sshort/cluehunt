@@ -33,14 +33,13 @@ import { mapsPointUrl } from '../shared/gmaps';
 import { loopIndices, routeLengths } from '../shared/routes';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { CheckpointList, SpotSummary } from './CheckpointList';
-import { printablesForHunt, storedPrintableFiles } from '../shared/printableCatalog';
 import { joinCodePrefix, MAX_CLUE_SETS, MAX_JOIN_CODES, newJoinCode, TEAM_SYMBOLS } from '../shared/clueSets';
 import { storePicture } from '../shared/pictures';
 import { TeamBadge } from '../components/TeamBadge';
 import { JoinCodesTable } from './JoinCodes';
 import { SIGHT_DEFAULTS } from '../shared/sight';
 import { useWide } from '../components/useWide';
-import type { ChallengeKind, ClueSet, ClueSetOverride, Features, Hunt, MatchRule, Phase, PrintableFile, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
+import type { ChallengeKind, ClueSet, ClueSetOverride, Features, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
 
@@ -206,17 +205,11 @@ function LogoUpload({ onPicked }: { onPicked: (url: string) => void }) {
 /** "the mystery word", or "the Letters from Santa word" when it has its own title. */
 const wordName = (hunt: Hunt) => (hunt.mysteryWord?.title?.trim() ? `the ${mysteryTitle(hunt)} word` : 'the mystery word');
 
-/** The files as the hunt stores them, to change one: in the same order as printablesForHunt, nothing worked out. */
-function storedPrintables(hunt: Hunt): PrintableFile[] {
-  return storedPrintableFiles(hunt).map((f) => ({ ...f }));
-}
-
 function ClueSetsSection() {
   const { db, hunt, set } = useDraft();
   const O = useOrgLinks();
   const f = featuresOf(hunt);
   const sets = hunt.clueSets ?? [];
-  const printableFiles = printablesForHunt(hunt);
   const add = () => {
     if (sets.length >= MAX_CLUE_SETS) return;
     set((h) => {
@@ -334,59 +327,9 @@ function ClueSetsSection() {
         </table>
       </div>
     </section>}
-    {sets.length > 0 && printableFiles.some((f) => !f.unused) && <section className="card r16 col" style={{ padding: 20, gap: 12 }}>
-      <h2 style={{ fontSize: 17 }}>Downloadable team packs</h2>
-      <p className="small muted">Give each downloadable file to a team, or leave it shared. Each team pack ZIP also includes the shared files.</p>
-      {(() => {
-        // Files made for teams this hunt doesn't have (the Christmas files' Team C and D): hand each lot to a team in one go.
-        const spare = new Map<string, number[]>();
-        printableFiles.forEach((file, i) => { if (file.spareFor && !file.unused && !file.hidden) spare.set(file.spareFor, [...(spare.get(file.spareFor) ?? []), i]); });
-        if (!spare.size) return null;
-        return <div className="note small col" style={{ gap: 8, alignItems: 'stretch' }}>
-          <span><b>Spare kits.</b> The Christmas files come in four table kits; with {sets.length} team{sets.length === 1 ? '' : 's'}, these are left over. They stay out of the packs (Print → Downloads → Spare) unless you give them to a team.</span>
-          {[...spare].map(([made, idx]) => <div key={made} className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
-            <span style={{ flex: '1 1 220px' }}>Made for “{made}” · {idx.length} file{idx.length === 1 ? '' : 's'}</span>
-            <select className="fld sm" style={{ flex: '0 1 220px' }} aria-label={`Give the files made for ${made} to`} value="" onChange={(e) => {
-              const to = e.target.value;
-              if (!to) return;
-              set((h) => {
-                h.printables ??= storedPrintables(h);
-                for (const i of idx) h.printables[i].teamPack = to === '*' ? '' : to;
-              });
-            }}>
-              <option value="">Leave spare</option>
-              {sets.map((s) => <option key={s.id} value={s.id}>Give to {s.name}</option>)}
-              <option value="*">Make them shared</option>
-            </select>
-          </div>)}
-        </div>;
-      })()}
-      {printableFiles.map((file, i) => {
-        // Spare kits are handed out above; a bundled file whose checkpoint is gone isn't offered.
-        if (file.spareFor || file.unused || file.hidden) return null;
-        const current = file.teamPack ? sets.find((s) => s.name === file.teamPack)?.id ?? '' : '';
-        const currentCheckpoint = file.checkpointId ?? '';
-        const knownSet = sets.some((s) => s.id === current);
-        return <div key={file.path} className="row wrap" style={{ gap: 10 }}>
-          <span style={{ flex: '1 1 280px', fontSize: 13 }}>{file.label}</span>
-          <select className="fld sm" style={{ flex: '0 1 180px' }} value={current} onChange={(e) => set((h) => {
-            h.printables ??= storedPrintables(h);
-            h.printables[i].teamPack = e.target.value;
-          })}>
-            {current && !knownSet && <option value={current}>Not given to a team</option>}
-            <option value="">Shared</option>
-            {sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-          <select className="fld sm" style={{ flex: '0 1 220px' }} value={currentCheckpoint} onChange={(e) => set((h) => {
-            h.printables ??= storedPrintables(h);
-            h.printables[i].checkpointId = e.target.value;
-          })}>
-            <option value="">No checkpoint</option>
-            {hunt.stops.map((stop, index) => <option key={stop.id} value={stop.id}>{index + 1}. {stop.name}</option>)}
-          </select>
-        </div>;
-      })}
-    </section>}
+    {sets.length > 0 && <div className="note small" style={{ lineHeight: 1.5 }}>
+      <span><b>What each team prints:</b> <Link to={`${O.build('print')}?tab=downloads`}>Print → Downloads</Link> (pick a team to see its pack). Your puzzles go to teams with <b>Made for</b> on <Link to={O.build('puzzles')}>Puzzles</Link>; the Christmas kit’s files are given to a team on their cards in Downloads.</span>
+    </div>}
   </div>;
 }
 

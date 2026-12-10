@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { printableAssetUrl, printableDownloadName } from '../shared/printableCatalog';
+import { isKitFile, printableAssetUrl, printableDownloadName } from '../shared/printableCatalog';
 import type { PrintableFile } from '../shared/types';
 import { zipFiles } from '../shared/zip';
 
@@ -10,9 +10,18 @@ const isCutFile = (file: PrintableFile) => /cricut|cut file/i.test(`${file.label
 
 /**
  * `onHide` (the Builder's draft only): take a bundled or uploaded file off the list, or put it back.
+ * `onAssign`, with `teams` and `checkpoints`: which team's pack a kit or uploaded file is in, and its checkpoint.
  * `puzzlesHref`: where a made puzzle's files are changed (they go when the puzzle does).
  */
-export function PrintableDownloads({ files: all, slug, onHide, puzzlesHref }: { files: PrintableFile[]; slug: string; onHide?: (file: PrintableFile, hide: boolean) => void; puzzlesHref?: string }) {
+export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams = [], checkpoints = [], puzzlesHref }: {
+  files: PrintableFile[]; slug: string;
+  onHide?: (file: PrintableFile, hide: boolean) => void;
+  /** The Builder's draft only: give a kit or uploaded file to a team ('' shared) or a checkpoint ('' none). */
+  onAssign?: (file: PrintableFile, change: { teamPack?: string; checkpointId?: string }) => void;
+  teams?: { id: string; name: string }[];
+  checkpoints?: { id: string; label: string }[];
+  puzzlesHref?: string;
+}) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -100,6 +109,21 @@ export function PrintableDownloads({ files: all, slug, onHide, puzzlesHref }: { 
             <a href={assetUrl} target="_blank" rel="noreferrer">Full preview</a>
             <a href={assetUrl} download={printableDownloadName(file)}>Download {format}</a>
           </div>
+          {onAssign && !file.puzzleId && !file.hidden && <div className="row wrap" style={{ gap: 6 }}>
+            {teams.length > 0 && <select className="fld sm" style={{ height: 28, width: 'auto', fontSize: 12 }} aria-label={`Which team gets ${title}`}
+              value={file.teamPack ? teams.find((t) => t.name === file.teamPack)?.id ?? '' : file.spareFor ? '__spare' : ''}
+              onChange={(e) => { if (e.target.value !== '__spare') onAssign(file, { teamPack: e.target.value }); }}>
+              <option value="">For: every team (shared)</option>
+              {teams.map((t) => <option key={t.id} value={t.id}>For: {t.name}</option>)}
+              {file.spareFor && <option value="__spare">Spare (made for {file.spareFor})</option>}
+            </select>}
+            {checkpoints.length > 0 && <select className="fld sm" style={{ height: 28, width: 'auto', fontSize: 12 }} aria-label={`Which checkpoint ${title} is for`}
+              value={file.checkpointId ?? ''} onChange={(e) => onAssign(file, { checkpointId: e.target.value })}>
+              {/* A kit file always belongs to a checkpoint: Not needed takes one off. */}
+              {(!isKitFile(file.path) || !file.checkpointId) && <option value="">No checkpoint</option>}
+              {checkpoints.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>}
+          </div>}
           {/* Where it comes from, so a file nobody needs can be traced and taken off. */}
           <div className="row wrap small muted" style={{ gap: 8, alignItems: 'center' }}>
             <span>{file.puzzleId ? `From a ${file.kind ?? 'made'} puzzle` : file.kind === 'Uploaded' ? 'Uploaded file' : `Christmas kit · ${file.kind ?? 'bundled'}`}</span>

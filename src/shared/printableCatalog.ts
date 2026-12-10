@@ -30,6 +30,9 @@ export const CHRISTMAS_PRINTABLES: PrintableFile[] = [
 const CHRISTMAS_PRINTABLE_VERSION = '9e7dcad';
 const bundledPaths = new Set(CHRISTMAS_PRINTABLES.map((file) => file.path));
 
+/** One of the Christmas kit's bundled files (not uploaded for this hunt, not a made puzzle's). */
+export const isKitFile = (path: string) => bundledPaths.has(path);
+
 export function printableAssetUrl(path: string): string {
   return bundledPaths.has(path) ? `${path}?v=${CHRISTMAS_PRINTABLE_VERSION}` : path;
 }
@@ -61,7 +64,10 @@ export function printablesForHunt(hunt: Hunt): PrintableFile[] {
       const match = file.label.match(/^(?:Stop|Checkpoint) (\d+) · /);
       return match ? hunt.stops[Number(match[1]) - 1]?.id : undefined;
     })();
-    const checkpointId = file.checkpointId === undefined ? inferredCheckpointId : file.checkpointId || undefined;
+    // A kit file saved with no checkpoint ('', how Builder → Teams once took a file off): removed, so it
+    // shows under Removed to put back, still labelled with its own checkpoint.
+    const cleared = !!known && file.checkpointId === '';
+    const checkpointId = cleared ? known.checkpointId : file.checkpointId === undefined ? inferredCheckpointId : file.checkpointId || undefined;
     const checkpointIndex = hunt.stops.findIndex((stop) => stop.id === checkpointId);
     const checkpoint = checkpointIndex >= 0 ? hunt.stops[checkpointIndex] : undefined;
     const originalName = known?.checkpointId === 'carols' ? 'The Carol Code' : known?.checkpointId === 'present' ? 'Wrap the Last Present' : '';
@@ -97,6 +103,7 @@ export function printablesForHunt(hunt: Hunt): PrintableFile[] {
       teamPack: packName,
       spareFor: spare,
       ...(unused ? { unused } : {}),
+      ...(cleared ? { hidden: true } : {}),
       ...(kind ? { kind } : {}),
       ...(checkpointId ? { checkpointId } : {}),
     };

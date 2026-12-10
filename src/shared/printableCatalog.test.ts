@@ -96,6 +96,16 @@ describe('printable descriptions and old Christmas copies', () => {
     expect(parsed.ok && parsed.hunt.printables?.filter((f) => f.hidden).map((f) => f.path)).toEqual([CHRISTMAS_PRINTABLES[11].path]);
   });
 
+  it('a kit file saved with no checkpoint counts as removed, labelled with its own checkpoint', () => {
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    hunt.printables = CHRISTMAS_PRINTABLES.map((f, i) => (i === 10 ? { ...f, checkpointId: '' } : { ...f }));
+    expect(printablesForHunt(hunt)[10]).toMatchObject({ hidden: true, checkpointId: 'present', group: 'Checkpoint 7 · Wrap the Last Present' });
+    expect(printablesForHunt(hunt)[10].unused).toBeUndefined();
+    // An uploaded file with no checkpoint is just that.
+    hunt.printables[0] = { label: 'Menu', path: '/printables/custom/menu.svg', checkpointId: '' };
+    expect(printablesForHunt(hunt)[0].hidden).toBeUndefined();
+  });
+
   it('a made puzzle at a checkpoint replaces its bundled files', () => {
     const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.puzzles = [{ id: 'pz', kind: 'sliceform', name: 'Torch shadow', stopId: 'carols', answer: 'STAR' } as unknown as NonNullable<Hunt['puzzles']>[number]];
