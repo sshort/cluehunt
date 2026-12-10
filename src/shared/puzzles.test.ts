@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seedHunt } from '../../test/fixtures/sedgeford';
 import { clueSetPublishProblem } from './clueSets';
 import { parseHuntFile } from './io';
-import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, puzzleFiles, puzzleProblem, puzzleVariants, syncPuzzleAnswers, type GridMaskPuzzle } from './puzzles';
+import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, liftPuzzleTeams, puzzleFiles, puzzleProblem, puzzleVariants, type GridMaskPuzzle } from './puzzles';
 import { jigsawCuts, jigsawCutSvg, jigsawPrintSvg, type JigsawPuzzle } from './puzzleJigsaw';
 import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytalePieces, scytaleRead, type ScytalePuzzle } from './puzzleScytale';
 import { sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
@@ -12,10 +12,19 @@ import { wheelDecode, wheelLayout, type CipherWheelPuzzle } from './puzzleWheel'
 import { sealHunt } from './seal';
 import type { Hunt } from './types';
 
+/** A checkpoint's answer (and a Builder team's own): what its puzzle shows. */
+const answer = (value: string) => ({ prompt: 'What word?', value, match: 'exact' as const });
+const setWord = (h: Hunt, stopId: string, value: string, key = '') => {
+  if (!key) h.stops.find((s) => s.id === stopId)!.answer = answer(value);
+  else h.clueSets!.find((s) => s.id === key)!.overrides[stopId] = { answer: answer(value) };
+};
+
 const hunt = (): Hunt => {
   const h = seedHunt();
   h.clueSets = [{ id: 'elves', name: 'Elves', symbol: '🧝', overrides: {} }, { id: 'deer', name: 'Reindeers', overrides: {} }];
-  h.puzzles = [{ id: 'pz1', kind: 'gridMask', name: 'Carol grid', stopId: h.stops[1].id, rows: 6, cols: 6, sizeMm: 100, answer: 'Tinsel!', teamAnswers: { deer: 'sleigh' }, seed: 'abc' }];
+  h.puzzles = [{ id: 'pz1', kind: 'gridMask', name: 'Carol grid', stopId: h.stops[1].id, rows: 6, cols: 6, sizeMm: 100, answer: 'Tinsel!', seed: 'abc' }];
+  setWord(h, h.stops[1].id, 'tinsel');
+  setWord(h, h.stops[1].id, 'sleigh', 'deer');
   return h;
 };
 
@@ -43,31 +52,42 @@ describe('Letter grid and mask puzzles', () => {
     expect(files).toHaveLength(6);
     expect(files.filter((f) => f.teamPack === 'Reindeers').map((f) => f.fileName)).toEqual(['carol-grid-reindeers-grid.svg', 'carol-grid-reindeers-mask.svg']);
   });
-  it('writes the answers into the checkpoint and the teams’ versions', () => {
-    const h = syncPuzzleAnswers(hunt());
+  it('an older hunt’s puzzle answers move onto the checkpoint and the teams’ versions', () => {
+    const h = seedHunt();
+    h.clueSets = [{ id: 'elves', name: 'Elves', overrides: {} }, { id: 'deer', name: 'Reindeers', overrides: {} }];
+    h.puzzles = [{ id: 'pz1', kind: 'gridMask', name: 'Carol grid', stopId: h.stops[1].id, rows: 6, cols: 6, sizeMm: 100, answer: 'Tinsel!', teamAnswers: { deer: 'sleigh' }, seed: 'abc' }];
+    // Read before moving: the same answers.
+    expect(puzzleVariants(h.puzzles[0], h).map((v) => v.answer)).toEqual(['TINSEL', 'SLEIGH']);
+    liftPuzzleTeams(h);
     const stop = h.stops[1];
     expect(stop.answer).toMatchObject({ value: 'tinsel', match: 'exact' });
     expect(h.clueSets![1].overrides[stop.id].answer).toMatchObject({ value: 'sleigh' });
     expect(h.clueSets![0].overrides[stop.id]).toBeUndefined();
-    delete h.puzzles![0].teamAnswers;
-    syncPuzzleAnswers(h);
-    expect(h.clueSets![1].overrides[stop.id]).toBeUndefined();
+    expect(h.puzzles[0].teamAnswers).toBeUndefined();
+    expect(puzzleVariants(h.puzzles[0], h).map((v) => v.answer)).toEqual(['TINSEL', 'SLEIGH']);
   });
   it('blocks publishing an unfinished puzzle, and survives a hunt file', () => {
     const h = hunt();
-    h.puzzles![0].answer = '';
-    expect(clueSetPublishProblem(h)).toMatch(/Elves/);
-    h.puzzles![0].answer = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const stopId = h.stops[1].id;
+    setWord(h, stopId, '');
+    expect(clueSetPublishProblem(h)).toMatch(/Elves has no answer at checkpoint/);
+    setWord(h, stopId, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
     expect(clueSetPublishProblem(h)).toMatch(/bigger grid/);
     // Not at a checkpoint yet: kept for later, so it doesn't block publishing.
     expect(clueSetPublishProblem({ ...h, puzzles: [{ ...h.puzzles![0], stopId: '' }] })).toBeNull();
-    const parsed = parseHuntFile(JSON.stringify({ hunt: { ...hunt(), puzzles: [{ ...hunt().puzzles![0], rows: 99, teamAnswers: { deer: 'sleigh', ghost: 'x' } }, { kind: 'nope' }] } }), seedHunt());
-    expect(parsed.ok && parsed.hunt.puzzles).toEqual([{ ...hunt().puzzles![0], rows: 12, teamAnswers: { deer: 'sleigh' } }]);
+    const parsed = parseHuntFile(JSON.stringify({ hunt: { ...hunt(), puzzles: [{ ...hunt().puzzles![0], rows: 99 }, { kind: 'nope' }] } }), seedHunt());
+    expect(parsed.ok && parsed.hunt.puzzles).toEqual([{ ...hunt().puzzles![0], rows: 12 }]);
+    // An older file's team answers land on the checkpoint.
+    const old = parseHuntFile(JSON.stringify({ hunt: { ...hunt(), puzzles: [{ ...hunt().puzzles![0], answer: 'tinsel', teamAnswers: { deer: 'bauble', ghost: 'x' } }] } }), seedHunt());
+    expect(old.ok && old.hunt.puzzles![0].teamAnswers).toBeUndefined();
+    expect(old.ok && old.hunt.clueSets![1].overrides[h.stops[1].id].answer?.value).toBe('bauble');
   });
   it('shared grids: every mask reads its answer on its own grid and a decoy word on the others (the Carol Code)', () => {
     const h = seedHunt();
     const p: GridMaskPuzzle = { id: 'pz', kind: 'gridMask', name: 'Carol Code', stopId: h.stops[0].id, rows: 4, cols: 4, sizeMm: 100, answer: 'star', seed: 's1', shareGrids: true, decoys: 'bell, noel, snow' };
     h.puzzles = [p];
+    setWord(h, p.stopId, 'star');
+    liftPuzzleTeams(h);
     const vs = puzzleVariants(p, h);
     expect(vs.map((v) => v.name)).toEqual(['Kit A', 'Kit B', 'Kit C', 'Kit D']);
     const kits = gridKits(p, vs);
@@ -88,6 +108,8 @@ describe('Letter grid and mask puzzles', () => {
     const h = hunt();
     const j: JigsawPuzzle = { id: 'j', kind: 'jigsaw', name: 'Reindeer jigsaw', stopId: h.stops[2].id, rows: 3, cols: 4, widthMm: 160, heightMm: 120, answer: 'antler', answerOnPicture: true, guideLines: false, seed: 'q' };
     h.puzzles = [j];
+    setWord(h, j.stopId, 'antler');
+    liftPuzzleTeams(h);
     expect(puzzleProblem(j, h)).toMatch(/picture/);
     j.picture = 'data:image/png;base64,AAAA';
     expect(puzzleProblem(j, h)).toBeNull();
@@ -102,16 +124,19 @@ describe('Letter grid and mask puzzles', () => {
     const h = hunt();
     const w: CipherWheelPuzzle = { id: 'w', kind: 'cipherWheel', name: 'Wheel', stopId: h.stops[2].id, sizeMm: 140, answer: 'mistletoe', teamAnswers: { deer: 'sleigh' }, seed: 'z' };
     h.puzzles = [w];
+    liftPuzzleTeams(h);
     const [elves, deer] = puzzleVariants(w, h).map((v) => ({ v, l: wheelLayout(w, v) }));
     expect(wheelDecode(elves.l, elves.l.code)).toBe('MISTLETOE');
     expect(wheelDecode(deer.l, deer.l.code)).toBe('SLEIGH');
     expect(wheelDecode(deer.l, elves.l.code)).not.toBe('MISTLETOE');
     expect([...elves.l.inner].sort().join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
-    expect(puzzleProblem({ ...w, answer: 'abcdefghijklmnopqrstuvwxyz' }, h)).toMatch(/too long/);
+    setWord(h, w.stopId, 'abcdefghijklmnopqrstuvwxyz');
+    expect(puzzleProblem(w, h)).toMatch(/too long/);
+    setWord(h, w.stopId, 'mistletoe');
     expect(puzzleFiles(h)).toHaveLength(5); // wheel + card per team, one shared cut file
   });
   it('keeps puzzles, answers and all, off players’ phones', () => {
-    expect(sealHunt(syncPuzzleAnswers(hunt()), 'salt', '').puzzles).toBeUndefined();
+    expect(sealHunt(hunt(), 'salt', '').puzzles).toBeUndefined();
   });
   it('hidden orientation: the mask spells the answer only the right way round, of eight', () => {
     const turns = maskTurns(4);
@@ -121,6 +146,7 @@ describe('Letter grid and mask puzzles', () => {
     const h = hunt();
     const p: GridMaskPuzzle = { ...(h.puzzles![0] as GridMaskPuzzle), hideOrientation: true };
     h.puzzles = [p];
+    liftPuzzleTeams(h);
     for (const kit of gridKits(p, puzzleVariants(p, h))) {
       expect(maskReads(kit, kit)).toBe(kit.v.answer);
       for (const t of maskTurns(p.rows).slice(1)) {
@@ -136,8 +162,10 @@ describe('Letter grid and mask puzzles', () => {
   it('hidden orientation with shared grids: no wrong way round, on any grid, reads a word', () => {
     const h = seedHunt();
     const base: GridMaskPuzzle = { id: 'pz', kind: 'gridMask', name: 'Carol Code', stopId: h.stops[0].id, rows: 4, cols: 4, sizeMm: 100, answer: 'star', seed: 's1', shareGrids: true, decoys: 'bell, noel, snow' };
+    setWord(h, base.stopId, 'star');
     const p = { ...base, hideOrientation: true };
     h.puzzles = [p];
+    liftPuzzleTeams(h);
     const kits = gridKits(p, puzzleVariants(p, h));
     const words = ['STAR', 'BELL', 'NOEL', 'SNOW'];
     for (const m of kits) {
@@ -156,6 +184,7 @@ describe('Letter grid and mask puzzles', () => {
     const h = hunt();
     const p: TangramPuzzle = { id: 'pz2', kind: 'tangram', name: 'Tangram', stopId: h.stops[2].id, face: 'qr', sizeMm: 120, answer: 'manacles', teamAnswers: { deer: 'stocks' }, answerOnPicture: true, guideLines: false, seed: 's' };
     h.puzzles = [p];
+    liftPuzzleTeams(h);
     expect(puzzleProblem(p, h)).toBeNull();
     const [elves, deer] = puzzleVariants(p, h);
     expect(tangramPrintSvg(p, elves)).not.toBe(tangramPrintSvg(p, deer));
@@ -163,7 +192,9 @@ describe('Letter grid and mask puzzles', () => {
     expect((tangramCutSvg(p).match(/stroke="#e00000"/g) ?? []).length).toBe(6); // the square and five inner lines
     expect(puzzleFiles(h).filter((f) => f.teamPack === 'Reindeers').map((f) => f.fileName)).toEqual(['tangram-reindeers-qr.svg', 'tangram-reindeers-pieces.svg']);
     // Too small to scan; a picture face needs a picture.
-    expect(puzzleProblem({ ...p, sizeMm: 60, answer: 'averyveryverylonganswerindeed' }, h)).toMatch(/too fine to scan/);
+    setWord(h, p.stopId, 'averyveryverylonganswerindeed');
+    expect(puzzleProblem({ ...p, sizeMm: 60 }, h)).toMatch(/too fine to scan/);
+    setWord(h, p.stopId, 'manacles');
     expect(puzzleProblem({ ...p, face: 'picture' }, h)).toMatch(/add a picture/);
     // It survives a hunt file.
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [p] }), seedHunt());
@@ -175,6 +206,7 @@ describe('Letter grid and mask puzzles', () => {
     for (const o of [...SCYTALE_OBJECTS, { label: 'bollard', object: 'the bollard', diameterMm: 110 }]) {
       const p: ScytalePuzzle = { id: 'pz3', kind: 'scytale', name: 'Wrap', stopId: h.stops[2].id, diameterMm: o.diameterMm, object: o.object, answer: 'manacles', teamAnswers: { deer: 'pillory' }, seed: 'q' };
       h.puzzles = [p];
+      liftPuzzleTeams(h);
       expect(puzzleProblem(p, h)).toBeNull();
       const g = scytaleGeometry(p);
       for (const v of puzzleVariants(p, h)) {
@@ -204,6 +236,7 @@ describe('Letter grid and mask puzzles', () => {
     for (const [widthMm, strips] of [[160, 6], [120, 4], [130, 8]]) {
       const p: SliceformPuzzle = { id: 'pz4', kind: 'sliceform', name: 'Dome', stopId: h.stops[3].id, widthMm, strips, cardMm: 0.4, answer: 'bury', teamAnswers: { deer: 'odiham'.slice(0, sliceformMaxLetters(widthMm)) }, seed: 's' };
       h.puzzles = [p];
+      liftPuzzleTeams(h);
       expect(puzzleProblem(p, h)).toBeNull();
       const g = sliceformGeometry(p);
       const layouts = puzzleVariants(p, h).map((v) => {
@@ -234,7 +267,8 @@ describe('Letter grid and mask puzzles', () => {
       expect(sliceformSheetCount(p)).toBeLessThanOrEqual(5);
     }
     const p = h.puzzles![0] as SliceformPuzzle;
-    expect(puzzleProblem({ ...p, widthMm: 100, answer: 'christmas' }, h)).toMatch(/too long/);
+    setWord(h, p.stopId, 'christmas');
+    expect(puzzleProblem({ ...p, widthMm: 100 }, h)).toMatch(/too long/);
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, cardMm: 9, strips: 3, marked: true }] }), seedHunt());
     expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'sliceform', widthMm: 130, strips: 4, cardMm: 1, marked: true });
   });

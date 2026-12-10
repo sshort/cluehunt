@@ -6,7 +6,7 @@
 // scheduled announcements, or setup and packing progress, going out or coming in.
 // Imports are checked and filled with defaults so a hand-edited file can't break play.
 import { JIGSAW_LIMITS } from './puzzleJigsaw';
-import { PUZZLE_LIMITS, type MadePuzzle } from './puzzles';
+import { liftPuzzleTeams, PUZZLE_LIMITS, tidyPuzzleChoices, type MadePuzzle } from './puzzles';
 import { SCYTALE_LIMITS } from './puzzleScytale';
 import { SLICEFORM_LIMITS } from './puzzleSliceform';
 import { TANGRAM_LIMITS } from './puzzleTangram';
@@ -450,6 +450,8 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         return {};
       })(),
       map: { x: num(map.x, 50), y: num(map.y, 35) },
+      ...(str(s.puzzleId).trim() ? { puzzleId: str(s.puzzleId).trim().slice(0, 64) } : {}),
+      ...(str(s.cardText).trim() ? { cardText: str(s.cardText).trim().slice(0, 160) } : {}),
       notes: Array.isArray(s.notes) ? s.notes.map((x: unknown) => str(x)).filter(Boolean) : [],
     });
     if (stops[stops.length - 1].challenge === undefined) delete stops[stops.length - 1].challenge;
@@ -480,7 +482,11 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       const challenge = override.challenge && stop.challenge ? cleanChallenge(override.challenge, warn, where) : undefined;
       const photo = override.photo && stop.type === 'Photo' ? cleanPhoto(override.photo, warn, where) : undefined;
       const sight = override.sight && stop.type === 'Sight' ? cleanSight(override.sight) : undefined;
-      if (clue || override.answer || challenge || photo || sight) overrides[stopId] = {
+      const puzzleId = str(override.puzzleId).trim().slice(0, 64);
+      const cardText = str(override.cardText).trim().slice(0, 160);
+      if (clue || override.answer || challenge || photo || sight || puzzleId || cardText) overrides[stopId] = {
+        ...(puzzleId ? { puzzleId } : {}),
+        ...(cardText ? { cardText } : {}),
         ...(clue ? { clue } : {}),
         ...(override.answer ? { answer: { value: str(answer.value), prompt: str(answer.prompt, stop.answer?.prompt ?? 'What did you find?'), match: ['exact', 'list', 'number'].includes(answer.match) ? answer.match : 'exact' } } : {}),
         ...(challenge ? { challenge } : {}),
@@ -593,5 +599,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
   const left = root.format === FORMAT ? mediaRefs({ hunt, setup }).length : 0;
   if (left) warn(`${left} picture${left === 1 ? ' is' : 's are'} only a link to another server and may not show here; upload ${left === 1 ? 'it' : 'them'} again`);
 
+  liftPuzzleTeams(hunt); // older files kept who plays each puzzle, and its answers, on the puzzle
+  tidyPuzzleChoices(hunt);
   return { ok: true, hunt, setup: setup && plannedSetup(setup), kit: kit && plannedKit(kit), warnings };
 }

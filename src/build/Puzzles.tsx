@@ -1,13 +1,14 @@
 // Builder → Puzzles: physical mini-games the app makes the files for: a letter grid and mask, a
-// jigsaw, a cipher wheel, a QR tangram, a scytale and a torch-shadow sliceform. Each Builder team gets its own variant (layout, and its own answer if
-// it has one); the puzzle writes the answers into its checkpoint (syncPuzzleAnswers), and its files
-// appear on Print → Downloads, packed by team.
-import { useEffect, useState, type ReactNode } from 'react';
+// jigsaw, a cipher wheel, a QR tangram, a scytale and a torch-shadow sliceform. A puzzle is only a
+// design: its checkpoint says who plays it, each team's answer and what its team card says (the
+// Version tabs), and each team that plays it gets its own variant. Its files appear on Print →
+// Downloads, packed by team.
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { TeamBadge } from '../components/TeamBadge';
 import * as E from '../shared/engine';
 import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
-import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleFiles, choosePuzzleFor, playedVersions, puzzlePlaced, puzzleAnswerOptional, puzzlePlayedBy, puzzleProblem, puzzleVariants, setPlayedBy, puzzleWord, svgDataUrl, syncPuzzleAnswers, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
+import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleFiles, choosePuzzleFor, checkpointCard, hasPuzzleTeams, liftPuzzleTeams, placePuzzle, puzzleFor, puzzleHasTeamCard, puzzlesAt, puzzlePlaced, puzzleAnswerOptional, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, tidyPuzzleChoices, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
 import { SCYTALE_LIMITS, SCYTALE_OBJECTS, scytaleGeometry, scytaleLetters, scytalePieces, scytalePrintSvg, scytaleRead, scytaleSheetCount, type ScytalePuzzle } from '../shared/puzzleScytale';
 import { SLICEFORM_LIMITS, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformShadowSvg, sliceformSheetCount, sliceformSheetPreviewSvg, type SliceformPuzzle } from '../shared/puzzleSliceform';
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
@@ -21,11 +22,12 @@ import { PictureField } from './PictureField';
 
 function useDraftPuzzles() {
   const db = useDB();
-  const hunt = db.draft;
+  const hunt = useLiftedDraft(db.draft);
   const set = (fn: (h: Hunt) => void) => {
-    const next = structuredClone(hunt);
+    const next = liftPuzzleTeams(structuredClone(hunt));
     fn(next);
-    saveDraft(syncPuzzleAnswers(next));
+    tidyPuzzleChoices(next);
+    saveDraft(next);
   };
   return { hunt, set };
 }
@@ -87,7 +89,7 @@ export function PuzzlesSection() {
         <Link to="/workshop" className="mini">Open the Workshop</Link>
       </div>
       {picking && <WorkshopPicker onClose={() => setPicking(false)} onPick={(w) => { const copy = fromWorkshop(w); set((h) => { (h.puzzles ??= []).push(copy); }); setOpen(copy.id); setPicking(false); }} />}
-      <p className="muted" style={{ lineHeight: 1.5 }}>Physical mini-games: the app makes the print and cut files (for a Cricut, or a craft knife). Each Builder team gets its own variant, with its own answer if you like, so tables can’t copy each other. The puzzle sets its checkpoint’s answers, and its files appear on <b>Print → Downloads</b>, packed by team. A puzzle can wait here without a checkpoint; to make and test puzzles before any hunt, and reuse them, use the <Link to="/workshop">Workshop</Link>.</p>
+      <p className="muted" style={{ lineHeight: 1.5 }}>Physical mini-games: the app makes the print and cut files (for a Cricut, or a craft knife). A puzzle here is only its design. Its checkpoint says who plays it, each team’s answer and what goes on its team card (each Builder team’s <b>Version</b> tab), and every team that plays it gets its own variant, so tables can’t copy each other. Its files appear on <b>Print → Downloads</b>, packed by team. A puzzle can wait here without a checkpoint; to make and test puzzles before any hunt, and reuse them, use the <Link to="/workshop">Workshop</Link>.</p>
       {puzzles.map((p) => <HuntPuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} />)}
       {!puzzles.length && <span className="small muted">No puzzles yet.</span>}
       <div className="puzzle-kinds">
@@ -109,8 +111,9 @@ const clampMm = (v: string, lo: number, hi: number, d: number) => Math.round(Mat
 function HuntPuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onToggle: () => void }) {
   const { hunt, set } = useDraftPuzzles();
   const edit: EditFn<MadePuzzle> = (fn) => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) fn(x); });
-  const remove = () => confirm(`Remove ${p.name} from this hunt? Its checkpoint keeps the answers it set.${p.libraryId ? ' The Workshop keeps its copy.' : ''}`) && set((h) => { h.puzzles = h.puzzles?.filter((x) => x.id !== p.id); if (!h.puzzles?.length) delete h.puzzles; });
-  return <PuzzleCard p={p} hunt={hunt} edit={edit} onRemove={remove} open={open} onToggle={onToggle} actions={<WorkshopLink p={p} edit={edit} />} />;
+  const remove = () => confirm(`Remove ${p.name} from this hunt? Its checkpoint keeps its answers.${p.libraryId ? ' The Workshop keeps its copy.' : ''}`) && set((h) => { h.puzzles = h.puzzles?.filter((x) => x.id !== p.id); if (!h.puzzles?.length) delete h.puzzles; });
+  const place = (stopId: string) => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) placePuzzle(h, x, stopId); });
+  return <PuzzleCard p={p} hunt={hunt} edit={edit} onPlace={place} onRemove={remove} open={open} onToggle={onToggle} actions={<WorkshopLink p={p} edit={edit} />} />;
 }
 
 /** A hunt's copy of a Workshop puzzle, made from the Workshop's: a new id, its checkpoint, a note of the version. */
@@ -126,8 +129,8 @@ function WorkshopLink({ p, edit }: { p: MadePuzzle; edit: EditFn<MadePuzzle> }) 
   if (p.libraryId) {
     if (item && item.updatedAt > (p.libraryAt ?? '')) return (
       <button className="mini" title={`Changed in the Workshop${item.mine ? '' : ` by ${item.ownerName}`} since you added it`}
-        onClick={() => confirm(`Update ${p.name} from the Workshop? Its settings, answer and layout change to the Workshop’s; it stays at its checkpoint, and Builder teams keep their own answers. Anything already printed won’t match.`)
-          && edit((x) => { const { teamAnswers, playedBy, stopId, id } = x; Object.assign(x, structuredClone(item.puzzle), { id, stopId, ...(teamAnswers ? { teamAnswers } : {}), ...(playedBy ? { playedBy } : {}), libraryId: item.id, libraryAt: item.updatedAt }); })}>
+        onClick={() => confirm(`Update ${p.name} from the Workshop? Its settings and layout change to the Workshop’s; it stays at its checkpoint, which keeps every team’s answer. Anything already printed won’t match.`)
+          && edit((x) => { const { stopId, id } = x; Object.assign(x, structuredClone(item.puzzle), { id, stopId, libraryId: item.id, libraryAt: item.updatedAt }); })}>
         Update from the Workshop
       </button>
     );
@@ -179,7 +182,7 @@ export function WorkshopPicker({ onPick, onClose }: { onPick: (item: WorkshopPuz
 function PuzzleFileList({ p, hunt }: { p: MadePuzzle; hunt: Hunt }) {
   const pictures = usePictureData([p.kind === 'jigsaw' || p.kind === 'tangram' ? p.picture : undefined]);
   if (puzzleProblem(p, hunt) || !puzzleVariants(p, hunt).every((v) => v.answer || puzzleAnswerOptional(p))) return null;
-  const files = puzzleFiles({ ...hunt, puzzles: [p] }, pictures);
+  const files = puzzleFiles(hunt.puzzles?.some((x) => x.id === p.id) ? hunt : { ...hunt, puzzles: [...(hunt.puzzles ?? []), p] }, pictures, p.id);
   return (
     <details className="small">
       <summary style={{ cursor: 'pointer', fontWeight: 600 }}>All files ({files.length})</summary>
@@ -194,8 +197,8 @@ function PuzzleFileList({ p, hunt }: { p: MadePuzzle; hunt: Hunt }) {
  * One puzzle's card: its settings, answer, previews, files and how to make it. In a hunt (`placeable`)
  * it's played at one of the hunt's checkpoints; in the Workshop there's no hunt yet.
  */
-export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, workshop = false, readOnly = false }: {
-  p: MadePuzzle; hunt: Hunt; edit: EditFn<MadePuzzle>; onRemove?: () => void; open: boolean; onToggle: () => void; actions?: ReactNode; workshop?: boolean; readOnly?: boolean;
+export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, actions, workshop = false, readOnly = false }: {
+  p: MadePuzzle; hunt: Hunt; edit: EditFn<MadePuzzle>; onPlace?: (stopId: string) => void; onRemove?: () => void; open: boolean; onToggle: () => void; actions?: ReactNode; workshop?: boolean; readOnly?: boolean;
 }) {
   const O = useOrgLinks();
   const variants = puzzleVariants(p, hunt);
@@ -203,6 +206,7 @@ export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, w
   const variant = variants.find((v) => v.key === shown) ?? variants[0];
   const problem = puzzleProblem(p, hunt);
   const stopIndex = hunt.stops.findIndex((s) => s.id === p.stopId);
+  const placed = !workshop && stopIndex >= 0;
   const sets = hunt.clueSets ?? [];
   const pictures = usePictureData([p.kind === 'jigsaw' || p.kind === 'tangram' ? p.picture : undefined]);
   const summary = p.kind === 'gridMask' ? `${p.rows} × ${p.cols} · ${p.sizeMm} mm`
@@ -232,25 +236,12 @@ export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, w
         <div className="row wrap" style={{ gap: '12px 20px' }}>
           <label className="lbl" style={{ flex: '1 1 200px' }}>Name<input className="fld sm" value={p.name} onChange={(e) => edit((x) => { x.name = e.target.value; })} /></label>
           {!workshop && <label className="lbl" style={{ flex: '1 1 260px' }}>Played at
-            <select className="fld sm" value={p.stopId} onChange={(e) => edit((x) => { x.stopId = e.target.value; })}>
+            <select className="fld sm" value={p.stopId} onChange={(e) => (onPlace ? onPlace(e.target.value) : edit((x) => { x.stopId = e.target.value; }))}>
               <option value="">Not at a checkpoint yet (kept for later)</option>
               {hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, i)}. {s.name}</option>)}
             </select>
           </label>}
-          {!workshop && sets.length > 0 && <fieldset className="lbl" style={{ flex: '1 1 100%', border: 0, padding: 0, margin: 0 }}>
-            <legend className="lbl" style={{ padding: 0 }}>Made for</legend>
-            <div className="row wrap" style={{ gap: '6px 16px' }}>
-              {playedVersions(hunt).map((v) => {
-                const on = puzzlePlayedBy(p, v.key, hunt);
-                return <label key={v.key || 'default'} className="row small" style={{ gap: 6 }}>
-                  <input type="checkbox" checked={on} disabled={on && variants.length === 1} onChange={(e) => edit((x) => setPlayedBy(x, v.key, e.target.checked, hunt))} />
-                  {v.team && <TeamBadge mark={v.team} size={16} />}{v.name}
-                </label>;
-              })}
-            </div>
-            <span className="small muted">Untick a team to give it a different puzzle at this checkpoint (or none): pick it on the checkpoint’s Version tab for that team.</span>
-          </fieldset>}
-          {p.kind === 'gridMask' && <GridSettings p={p} edit={edit as EditFn<GridMaskPuzzle>} variants={variants} />}
+          {p.kind === 'gridMask' && <GridSettings p={p} edit={edit as EditFn<GridMaskPuzzle>} variants={variants} teams={sets.length > 0} />}
           {p.kind === 'jigsaw' && <JigsawSettings p={p} edit={edit as EditFn<JigsawPuzzle>} />}
           {p.kind === 'cipherWheel' && <WheelSettings p={p} edit={edit as EditFn<CipherWheelPuzzle>} />}
           {p.kind === 'tangram' && <TangramSettings p={p} edit={edit as EditFn<TangramPuzzle>} />}
@@ -258,24 +249,23 @@ export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, w
           {p.kind === 'sliceform' && <SliceformSettings p={p} edit={edit as EditFn<SliceformPuzzle>} />}
         </div>
 
-        <div className="col" style={{ gap: 8 }}>
-          <label className="lbl" style={{ maxWidth: 360 }}>Answer{sets.length ? (variants.some((v) => !v.team) || !p.playedBy?.length ? ' (default)' : ' (teams without their own)') : ''}{puzzleAnswerOptional(p) ? ' (optional)' : ''}
+        {placed ? <div className="col" style={{ gap: 8 }}>
+          <span className="small" style={{ fontWeight: 600 }}>Who plays it, and their answers</span>
+          {variants.length ? <div className="scroll-x"><table>
+            <thead><tr><th>{sets.length ? 'Team' : 'Played by'}</th><th>Answer</th>{puzzleHasTeamCard(p) && <th>On its team card</th>}</tr></thead>
+            <tbody>{variants.map((v) => <tr key={v.key}>
+              <td><span className="row" style={{ gap: 8 }}>{v.team && <TeamBadge mark={v.team} size={22} />}{v.name}</span></td>
+              <td style={{ letterSpacing: '.08em' }}>{v.answer || <span className="muted">{puzzleAnswerOptional(p) ? 'none (optional)' : 'none yet'}</span>}</td>
+              {puzzleHasTeamCard(p) && <td className="small">{v.card || <span className="muted">its symbol</span>}</td>}
+            </tr>)}</tbody>
+          </table></div> : <span className="small" style={{ color: 'var(--brass-text)' }}>Nobody plays it at this checkpoint yet.</span>}
+          <span className="small muted">Players type {reads}. Who plays it, each team’s answer{puzzleHasTeamCard(p) ? ' and its team card' : ''} are set on <Link to={O.build()} onClick={() => openCheckpoint(p.stopId)}>checkpoint {E.stopLabel(hunt, stopIndex)}</Link>{sets.length ? ' (each Builder team on its Version tab)' : ''}, not here.</span>
+        </div> : <div className="col" style={{ gap: 8 }}>
+          <label className="lbl" style={{ maxWidth: 360 }}>Sample word{puzzleAnswerOptional(p) ? ' (optional)' : ''}
             <input className="fld sm" value={p.answer} placeholder="e.g. TINSEL" onChange={(e) => edit((x) => { x.answer = e.target.value; })} style={{ textTransform: 'uppercase', letterSpacing: '.08em' }} />
           </label>
-          {variants.some((v) => v.team) && <div className="scroll-x"><table>
-            <thead><tr><th>Builder team</th><th>Its answer</th><th>Letters</th></tr></thead>
-            <tbody>{sets.filter((t) => workshop || puzzlePlayedBy(p, t.id, hunt)).map((t) => {
-              const v = variants.find((x) => x.key === t.id);
-              return <tr key={t.id}>
-                <td><span className="row" style={{ gap: 8 }}><TeamBadge mark={t} size={22} />{t.name}</span></td>
-                <td><input className="fld sm" aria-label={`Answer for ${t.name}`} value={p.teamAnswers?.[t.id] ?? ''} placeholder={`Same as the default${puzzleWord(p.answer) ? ` (${puzzleWord(p.answer)})` : ''}`} style={{ textTransform: 'uppercase', letterSpacing: '.08em' }}
-                  onChange={(e) => edit((x) => { x.teamAnswers = { ...x.teamAnswers, [t.id]: e.target.value }; if (!e.target.value.trim()) delete x.teamAnswers[t.id]; if (!Object.keys(x.teamAnswers).length) delete x.teamAnswers; })} /></td>
-                <td className="small muted">{v?.answer.length ?? 0}</td>
-              </tr>;
-            })}</tbody>
-          </table></div>}
-          <span className="small muted">Letters only; spaces and punctuation are dropped. Players type {reads}{workshop ? '. In a hunt, it becomes its checkpoint’s answer (Builder teams can have their own)' : stopIndex >= 0 ? <>: it becomes the answer on <Link to={O.build()}>checkpoint {E.stopLabel(hunt, stopIndex)}</Link>{sets.length ? ' and each team’s version of it' : ''}</> : ': it becomes the answer of the checkpoint you put it at. Until then it isn’t played, and doesn’t stop you publishing'}.</span>
-        </div>
+          <span className="small muted">Letters only, to preview it. Players type {reads}. {workshop ? 'In a hunt, the answer is its checkpoint’s (and each Builder team’s own, on its Version tab).' : 'Once it’s at a checkpoint, the answer is the checkpoint’s (a checkpoint with no answer yet takes this word), and each Builder team’s is on its Version tab. Until then it isn’t played, and doesn’t stop you publishing.'}</span>
+        </div>}
 
         {problem && <div className="note small" role="status"><span><b>Not ready:</b> {problem.replace(/^[^:]+: /, '')}</span></div>}
 
@@ -345,83 +335,118 @@ export function PuzzleCard({ p, hunt, edit, onRemove, open, onToggle, actions, w
   );
 }
 
-/** Who plays it, when it's only some of the hunt's versions: "Red, Default clues"; '' when everyone does. */
+/** The draft as it reads after an older hunt's puzzle teams move to their checkpoints (saved on the next edit). */
+export function useLiftedDraft(draft: Hunt): Hunt {
+  return useMemo(() => (hasPuzzleTeams(draft) ? liftPuzzleTeams(structuredClone(draft)) : draft), [draft]);
+}
+
+/** Open a checkpoint in the Builder (its Activity tab, or a Builder team's version of it). */
+export function openCheckpoint(stopId: string, teamId = '') {
+  sessionStorage.setItem('cluehunt.build.sel', stopId);
+  sessionStorage.setItem('cluehunt.build.team', teamId);
+  sessionStorage.setItem('cluehunt.build.tab', 'activity');
+}
+
+/** Who plays a puzzle at its checkpoint: "Team Elves, Default clues"; '' for nobody. */
 export function playedByNames(p: MadePuzzle, hunt: Hunt): string {
-  if (!hunt.clueSets?.length || !p.playedBy?.length) return '';
-  return playedVersions(hunt).filter((v) => puzzlePlayedBy(p, v.key, hunt)).map((v) => v.name).join(', ') || 'nobody who plays';
+  return puzzleVariants(p, hunt).map((v) => v.name).join(', ');
 }
 
 /**
- * A checkpoint's physical puzzles (its At the checkpoint tab): what's here, and adding one, from
- * this hunt's puzzles not at a checkpoint yet or from the Workshop (copied into the hunt). On a
- * Builder team's Version tab (`team`), which of them that team gets, or another, or none.
+ * A checkpoint's physical puzzles (its At the checkpoint tab): what's here and who plays each, and
+ * adding one, from this hunt's puzzles not at a checkpoint yet or from the Workshop (copied into the
+ * hunt). On a Builder team's Version tab (`team`), which puzzle that team plays, and what its team
+ * card says. The answers are the checkpoint's own (and each team's, on its Version tab).
  */
 export function CheckpointPuzzles({ stop, team }: { stop: Stop; team?: ClueSet }) {
   const { hunt, set } = useDraftPuzzles();
   const O = useOrgLinks();
   const [picking, setPicking] = useState(false);
-  const here = (hunt.puzzles ?? []).filter((p) => p.stopId === stop.id);
+  const here = puzzlesAt(hunt, stop.id);
   const waiting = (hunt.puzzles ?? []).filter((p) => !puzzlePlaced(p, hunt));
-  const place = (id: string) => set((h) => { const x = h.puzzles?.find((p) => p.id === id); if (x) x.stopId = stop.id; });
+  const sets = hunt.clueSets ?? [];
+  const key = team?.id ?? '';
+  const mine = puzzleFor(hunt, stop.id, key);
+  const cardText = (value: string) => set((h) => {
+    if (team) { const t = h.clueSets?.find((x) => x.id === team.id); if (t) (t.overrides[stop.id] ??= {}).cardText = value; }
+    else { const s = h.stops.find((x) => x.id === stop.id); if (s) s.cardText = value; }
+  });
+  const cardBox = mine && puzzleHasTeamCard(mine) && (
+    <label className="lbl" style={{ maxWidth: 560 }}>On {team ? `${team.name || 'this team'}’s` : sets.length ? 'the default clues’' : 'the'} team card ({mine.name})
+      <input className="fld sm" maxLength={160} value={(team ? team.overrides[stop.id]?.cardText : stop.cardText) ?? ''} placeholder={team && stop.cardText ? `Same as the default: ${stop.cardText}` : 'e.g. Choose the grid with the symbol that rings on the sleigh.'} onChange={(e) => cardText(e.target.value)} />
+      <span className="small muted">Printed on the card that says which grid is theirs. Blank {team && stop.cardText ? 'uses the default’s' : 'shows their grid’s symbol'} ({checkpointCard(hunt, stop.id, key) || 'the symbol'}).</span>
+    </label>
+  );
   if (team) {
     const name = team.name || 'this team';
-    const theirs = here.filter((p) => puzzlePlayedBy(p, team.id, hunt));
     const choose = (id: string) => set((h) => choosePuzzleFor(h, stop.id, team.id, id));
+    const followsDefault = team.overrides[stop.id]?.puzzleId === undefined;
     return (
       <div className="col" style={{ gap: 8 }}>
         <label className="lbl" style={{ maxWidth: 460 }}>Physical puzzle for {name}
-          <select className="fld sm" value={theirs[0]?.id ?? ''} onChange={(e) => choose(e.target.value)}>
-            <option value="">{here.length ? `None for ${name} (give it its own question below)` : 'None'}</option>
-            {here.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}{!puzzlePlayedBy(p, team.id, hunt) ? ` (now for ${playedByNames(p, hunt) || 'everyone'})` : ''}</option>)}
+          <select className="fld sm" value={mine?.id ?? ''} onChange={(e) => choose(e.target.value)}>
+            <option value="">None for {name}{here.length ? ' (give it its own question below)' : ''}</option>
+            {here.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}</option>)}
             {waiting.length > 0 && <optgroup label="This hunt’s puzzles not at a checkpoint">{waiting.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}</option>)}</optgroup>}
           </select>
         </label>
-        {theirs.map((p) => {
-          const word = puzzleVariants(p, hunt).find((v) => v.key === team.id)?.answer;
-          const others = playedByNames(p, hunt);
-          return <div key={p.id} className="note small" role="note"><span><b>{name} gets:</b> {nameAndKind(p)}{word ? ` · answer ${word}` : ''}. {!others ? 'Every team plays it here.' : others === (team.name || 'Unnamed team') ? `Only ${name} plays it here.` : `Played here by ${others}.`} It sets {name}’s answer: change it in <Link to={O.build('puzzles')}>Puzzles</Link>.</span></div>;
-        })}
-        {theirs.length > 1 && <span className="small" style={{ color: 'var(--brass-text)' }}>{name} gets {theirs.length} puzzles here; they need the same answer.</span>}
+        {mine && <div className="note small" role="note"><span><b>{name} plays:</b> {nameAndKind(mine)}{followsDefault ? ' (the default’s)' : ''}. It shows {name}’s answer below; change the puzzle itself in <Link to={`${O.build('puzzles')}?open=${mine.id}`}>Puzzles</Link>.</span></div>}
+        {cardBox}
         <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
           <button className="mini" onClick={() => setPicking((x) => !x)}>A different one from the Workshop…</button>
-          <span className="small muted">Picking a puzzle for {name} takes {name} off the checkpoint’s other puzzles; the other teams keep theirs.</span>
+          <span className="small muted">The other teams keep theirs.</span>
         </div>
         {picking && <WorkshopPicker onClose={() => setPicking(false)} onPick={(w) => { const copy = fromWorkshop(w); set((h) => { (h.puzzles ??= []).push(copy); choosePuzzleFor(h, stop.id, team.id, copy.id); }); setPicking(false); }} />}
       </div>
     );
   }
+  // No Builder teams: one puzzle per checkpoint, so a new one replaces it (the old one is kept for later).
+  const add = (h: Hunt, id: string) => {
+    const x = h.puzzles?.find((p) => p.id === id);
+    if (!x) return;
+    if (!h.clueSets?.length) for (const old of puzzlesAt(h, stop.id)) placePuzzle(h, old, '');
+    placePuzzle(h, x, stop.id);
+  };
   return (
     <div className="col" style={{ gap: 8 }}>
       {here.map((p) => {
         const who = playedByNames(p, hunt);
         return (
           <div key={p.id} className="note small" role="note" style={{ alignItems: 'center' }}>
-            <span style={{ flex: 1 }}><b>Physical puzzle{who ? ` for ${who}` : ''}:</b> {nameAndKind(p)}{p.answer ? ` · answer ${puzzleWord(p.answer)}` : ''}. {who ? `It sets the answer for ${who}` : `It sets this checkpoint’s answer${hunt.clueSets?.length ? ' and each team’s' : ''}`}: change it in <Link to={O.build('puzzles')}>Puzzles</Link>, not below.{hunt.clueSets?.length ? ' A team’s Version tab picks a different puzzle for it.' : ''}</span>
-            <button className="mini" onClick={() => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) { x.stopId = ''; delete x.playedBy; } })} title="It stays in the hunt’s Puzzles, for later">Take off this checkpoint</button>
+            <span style={{ flex: 1 }}><b>Physical puzzle:</b> {nameAndKind(p)}. {sets.length ? (who ? `Played here by ${who}.` : 'Nobody plays it here yet: pick it on a team’s Version tab.') : `It shows this checkpoint’s answer${stop.answer?.value ? ` (${puzzleWord(stop.answer.value)})` : ''}: set it below.`} Change the puzzle itself in <Link to={`${O.build('puzzles')}?open=${p.id}`}>Puzzles</Link>.</span>
+            <button className="mini" onClick={() => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) placePuzzle(h, x, ''); })} title="It stays in the hunt’s Puzzles, for later">Take off this checkpoint</button>
           </div>
         );
       })}
+      {sets.length > 0 && here.length > 0 && <label className="lbl" style={{ maxWidth: 460 }}>Default: the puzzle for teams without their own choice
+        <select className="fld sm" value={mine?.id ?? ''} onChange={(e) => set((h) => choosePuzzleFor(h, stop.id, '', e.target.value))}>
+          <option value="">None</option>
+          {here.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}</option>)}
+        </select>
+        <span className="small muted">Each Builder team’s Version tab can pick another puzzle here, or none. The answer below is the default’s; a team’s own is on its Version tab.</span>
+      </label>}
+      {cardBox}
       <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
-        <span className="small" style={{ fontWeight: 600 }}>{here.length ? 'Another physical puzzle' : 'Physical puzzle (print and cut)'}</span>
+        <span className="small" style={{ fontWeight: 600 }}>{here.length ? (sets.length ? 'Another physical puzzle (for a team to pick)' : 'A different physical puzzle') : 'Physical puzzle (print and cut)'}</span>
         {waiting.length > 0 && (
-          <select className="fld sm" style={{ maxWidth: 300 }} value="" aria-label="Use one of this hunt’s puzzles" onChange={(e) => e.target.value && place(e.target.value)}>
+          <select className="fld sm" style={{ maxWidth: 300 }} value="" aria-label="Use one of this hunt’s puzzles" onChange={(e) => { const id = e.target.value; if (id) set((h) => add(h, id)); }}>
             <option value="">This hunt’s puzzles…</option>
             {waiting.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}</option>)}
           </select>
         )}
         <button className="mini" onClick={() => setPicking((x) => !x)}>From the Workshop…</button>
       </div>
-      {picking && <WorkshopPicker onClose={() => setPicking(false)} onPick={(w) => { set((h) => { (h.puzzles ??= []).push(fromWorkshop(w, stop.id)); }); setPicking(false); }} />}
+      {picking && <WorkshopPicker onClose={() => setPicking(false)} onPick={(w) => { const copy = fromWorkshop(w); set((h) => { (h.puzzles ??= []).push(copy); add(h, copy.id); }); setPicking(false); }} />}
     </div>
   );
 }
 
 /* ---------------- settings per kind ---------------- */
 
-function GridSettings({ p, edit, variants }: { p: GridMaskPuzzle; edit: EditFn<GridMaskPuzzle>; variants: PuzzleVariant[] }) {
+function GridSettings({ p, edit, variants, teams }: { p: GridMaskPuzzle; edit: EditFn<GridMaskPuzzle>; variants: PuzzleVariant[]; teams: boolean }) {
   const sizes = Array.from({ length: PUZZLE_LIMITS.maxCells - PUZZLE_LIMITS.minCells + 1 }, (_, i) => i + PUZZLE_LIMITS.minCells);
   const kits = p.shareGrids ? gridKits(p, variants) : [];
-  const noTeams = variants.every((v) => !v.team);
+  const noTeams = !teams;
   return <>
     <label className="lbl" style={{ flex: '0 1 100px' }}>Rows<select className="fld sm" value={p.rows} onChange={(e) => edit((x) => { x.rows = +e.target.value; if (x.hideOrientation) x.cols = x.rows; })}>{sizes.map((v) => <option key={v}>{v}</option>)}</select></label>
     <label className="lbl" style={{ flex: '0 1 100px' }}>Columns<select className="fld sm" value={p.cols} onChange={(e) => edit((x) => { x.cols = +e.target.value; if (x.hideOrientation) x.rows = x.cols; })}>{sizes.map((v) => <option key={v}>{v}</option>)}</select></label>
@@ -440,8 +465,8 @@ function GridSettings({ p, edit, variants }: { p: GridMaskPuzzle; edit: EditFn<G
           {noTeams && <label className="lbl" style={{ flex: '0 1 120px' }}>Table kits<select className="fld sm" value={p.kits ?? 4} onChange={(e) => edit((x) => { x.kits = +e.target.value; })}>{[2, 3, 4, 5, 6].map((k) => <option key={k}>{k}</option>)}</select></label>}
           <label className="lbl" style={{ flex: '1 1 320px' }}>Decoy words (blank for a built-in list)<input className="fld sm" value={p.decoys ?? ''} placeholder="e.g. BELL, NOEL, SNOW" onChange={(e) => edit((x) => { x.decoys = e.target.value || undefined; })} /></label>
         </div>
-        <span className="small muted">{noTeams ? 'With no Builder teams, every kit has the same answer; what differs is which grid is theirs.' : 'One kit per Builder team.'} Decoys need the same number of letters as the answer they stand in for.</span>
-        <div className="scroll-x"><table>
+        <span className="small muted">{noTeams ? 'With no Builder teams, every kit has the same answer; what differs is which grid is theirs.' : 'One kit per Builder team that plays it, each with its own symbol. What each team’s card says is on its checkpoint’s Version tab.'} Decoys need the same number of letters as the answer they stand in for.</span>
+        {noTeams ? <div className="scroll-x"><table>
           <thead><tr><th>Grid</th><th>Kit</th><th>Riddle on its team card (blank shows the symbol)</th></tr></thead>
           <tbody>{kits.map((k) => (
             <tr key={k.v.key}>
@@ -451,7 +476,7 @@ function GridSettings({ p, edit, variants }: { p: GridMaskPuzzle; edit: EditFn<G
                 onChange={(e) => edit((x) => { x.riddles = { ...x.riddles, [k.v.key]: e.target.value }; if (!e.target.value.trim()) delete x.riddles[k.v.key]; if (!Object.keys(x.riddles).length) delete x.riddles; })} /></td>
             </tr>
           ))}</tbody>
-        </table></div>
+        </table></div> : <div className="row wrap small" style={{ gap: 14 }}>{kits.map((k) => <span key={k.v.key}><span style={{ fontSize: 18, color: '#a93232' }}>{k.mark}</span> {k.v.name}</span>)}</div>}
       </>}
     </div>
   </>;

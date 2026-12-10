@@ -5,7 +5,8 @@
 // letters, and a card mask with windows; laid on the grid, the windows show the answer, read left to
 // right and top to bottom. Each Builder team gets its own variant (its own layout, and its own answer
 // if it has one). With shared grids every table gets every grid, and a wrong grid shows a decoy word.
-// The puzzle sets its checkpoint's answers (syncPuzzleAnswers), so the paper and the check agree.
+// A puzzle is only a design: its checkpoint says who plays it (Stop.puzzleId, and each Builder team's
+// Version tab), each version's answer and the text on its team card, so the paper and the check agree.
 import { CUT, esc, fileSlug as slug, LETTERS, n, puzzleFile, puzzleWord, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import { jigsawFiles, jigsawProblem, type JigsawPuzzle } from './puzzleJigsaw';
 import { scytaleFiles, scytaleProblem, type ScytalePuzzle } from './puzzleScytale';
@@ -29,7 +30,7 @@ export interface GridMaskPuzzle extends PuzzleBase {
   hideOrientation?: boolean;
   kits?: number; // shared grids in a hunt without Builder teams: how many table kits (2–6)
   decoys?: string; // words the wrong grids show, comma separated; blank uses a built-in list
-  riddles?: Record<string, string>; // a kit's team-card riddle that picks its grid, by variant key
+  riddles?: Record<string, string>; // no Builder teams: a table kit's team-card riddle, by kit key (kit-1…); a team's is its checkpoint's card text
 }
 
 export type MadePuzzle = GridMaskPuzzle | JigsawPuzzle | CipherWheelPuzzle | TangramPuzzle | ScytalePuzzle | SliceformPuzzle;
@@ -41,10 +42,8 @@ export const PUZZLE_LIMITS = { minCells: 4, maxCells: 12, minMm: 60, maxMm: 200 
 export const KIT_MARKS = ['★', '♥', '♣', '♦', '♠', '☀'];
 const kitName = (i: number) => `Kit ${String.fromCharCode(65 + i)}`;
 
-/** Whether a puzzle is played by this version of the hunt ('' the default clues, else a Builder team's id). */
-export function puzzlePlayedBy(p: MadePuzzle, key: string, hunt: Hunt): boolean {
-  return !hunt.clueSets?.length || !p.playedBy?.length || p.playedBy.includes(key);
-}
+/** A version's choice of no puzzle at a checkpoint (Stop.puzzleId, ClueSetOverride.puzzleId). */
+export const NO_PUZZLE = 'none';
 
 /** Every version of the hunt someone plays: each Builder team, and the default clues when any table plays them. */
 export function playedVersions(hunt: Hunt): { key: string; name: string; team?: ClueSet }[] {
@@ -54,16 +53,71 @@ export function playedVersions(hunt: Hunt): { key: string; name: string; team?: 
   return defaultPlayed ? [{ key: '', name: sets.length ? 'Default clues' : 'Every team' }, ...teams] : teams;
 }
 
+/** The puzzles placed at a checkpoint, in the hunt's order. */
+export const puzzlesAt = (hunt: Hunt, stopId: string) => (hunt.puzzles ?? []).filter((p) => p.stopId === stopId);
+
 /**
- * Every variant to make: one per Builder team it's made for, plus the default when anyone plays the
- * default clues (and it's made for them). A letter grid with shared grids and no Builder teams makes
- * table kits (Kit A, Kit B, …) instead.
+ * The physical puzzle one version of the hunt plays at a checkpoint ('' the default clues, else a
+ * Builder team's id). The default: the checkpoint's choice, else the first puzzle placed there. A
+ * Builder team: its Version tab's choice, else the default's.
+ */
+export function puzzleFor(hunt: Hunt, stopId: string, key: string): MadePuzzle | undefined {
+  const h = lifted(hunt);
+  const here = puzzlesAt(h, stopId);
+  if (!here.length) return undefined;
+  const pick = (id: string | undefined) => (id === NO_PUZZLE ? null : here.find((p) => p.id === id));
+  const own = key ? pick(h.clueSets?.find((s) => s.id === key)?.overrides[stopId]?.puzzleId) : undefined;
+  if (own !== undefined) return own ?? undefined;
+  const def = pick(h.stops.find((s) => s.id === stopId)?.puzzleId);
+  return def === null ? undefined : def ?? here[0];
+}
+
+/** The word a version of the hunt answers at a checkpoint (its puzzle shows it): letters only, upper case. */
+export function checkpointWord(hunt: Hunt, stopId: string, key: string): string {
+  const stop = hunt.stops.find((s) => s.id === stopId);
+  const a = (key ? hunt.clueSets?.find((s) => s.id === key)?.overrides[stopId]?.answer : undefined) ?? stop?.answer;
+  if (!a) return '';
+  return puzzleWord(a.match === 'list' ? a.value.split(/[,|]/)[0] ?? '' : a.value);
+}
+
+/** What a version's team card says at a checkpoint (the checkpoint's card text, or its Version tab's). */
+export function checkpointCard(hunt: Hunt, stopId: string, key: string): string {
+  const own = key ? hunt.clueSets?.find((s) => s.id === key)?.overrides[stopId]?.cardText : undefined;
+  return (own ?? hunt.stops.find((s) => s.id === stopId)?.cardText ?? '').trim();
+}
+
+/** Whether a puzzle prints a card for each team (that the checkpoint's card text goes on). */
+export const puzzleHasTeamCard = (p: MadePuzzle) => p.kind === 'gridMask' && !!p.shareGrids;
+
+/** Whether a puzzle is played by this version of the hunt at its checkpoint. */
+export function puzzlePlayedBy(p: MadePuzzle, key: string, hunt: Hunt): boolean {
+  return puzzleFor(hunt, p.stopId, key)?.id === p.id;
+}
+
+/**
+ * Every variant to make: one per version of the hunt that plays it at its checkpoint, with that
+ * version's answer and card text from the checkpoint. Not at a checkpoint: one sample, with the
+ * puzzle's sample word. A letter grid with shared grids and no Builder teams makes table kits
+ * (Kit A, Kit B, …) instead.
  */
 export function puzzleVariants(p: MadePuzzle, hunt: Hunt): PuzzleVariant[] {
-  const def = puzzleWord(p.answer);
-  if (p.kind === 'gridMask' && p.shareGrids && !hunt.clueSets?.length) return Array.from({ length: Math.min(6, Math.max(2, p.kits ?? 4)) }, (_, i) => ({ key: `kit-${i + 1}`, name: kitName(i), answer: def }));
-  return playedVersions(hunt).filter((v) => puzzlePlayedBy(p, v.key, hunt))
-    .map((v) => ({ ...v, answer: v.team ? puzzleWord(p.teamAnswers?.[v.key] ?? '') || def : def }));
+  const h = lifted(hunt);
+  const stop = h.stops.find((s) => s.id === p.stopId);
+  // An older hunt, read as moved: its puzzle's sample word may come from a team's answer.
+  const sample = puzzleWord(h === hunt ? p.answer : h.puzzles?.find((x) => x.id === p.id)?.answer ?? p.answer);
+  if (p.kind === 'gridMask' && p.shareGrids && !h.clueSets?.length) {
+    const word = stop ? checkpointWord(h, stop.id, '') : sample;
+    return Array.from({ length: Math.min(6, Math.max(2, p.kits ?? 4)) }, (_, i) => ({ key: `kit-${i + 1}`, name: kitName(i), answer: word, ...(p.riddles?.[`kit-${i + 1}`]?.trim() ? { card: p.riddles[`kit-${i + 1}`].trim() } : {}) }));
+  }
+  if (!stop) {
+    // A shared grid needs one kit per team to preview: every Builder team, with the sample word.
+    if (p.kind === 'gridMask' && p.shareGrids) return (h.clueSets ?? []).map((team) => ({ key: team.id, name: team.name || 'Unnamed team', team, answer: sample }));
+    return [{ key: '', name: 'Sample', answer: sample }];
+  }
+  return playedVersions(h).filter((v) => puzzleFor(h, stop.id, v.key)?.id === p.id).map((v) => {
+    const card = checkpointCard(h, stop.id, v.key);
+    return { ...v, answer: checkpointWord(h, stop.id, v.key), ...(card ? { card } : {}) };
+  });
 }
 
 /** One table's kit: its grid's letters and mark, and its mask's windows (in reading order). */
@@ -212,9 +266,14 @@ export function puzzleAnswerOptional(p: MadePuzzle): boolean {
 }
 
 export function puzzleProblem(p: MadePuzzle, hunt: Hunt): string | null {
-  const variants = puzzleVariants(p, hunt);
-  if (!variants.length) return `${p.name || 'A puzzle'}: it isn’t made for any team that plays this hunt. Tick who it’s for.`;
-  if (!puzzleAnswerOptional(p)) for (const v of variants) if (!v.answer) return `${p.name || 'A puzzle'}: give ${v.key ? v.name : 'it'} an answer (letters only).`;
+  const h = lifted(hunt);
+  const variants = puzzleVariants(p, h);
+  const i = h.stops.findIndex((s) => s.id === p.stopId);
+  const where = i >= 0 ? `checkpoint ${stopLabel(h, i)}` : '';
+  if (!variants.length) return `${p.name || 'A puzzle'}: it’s at ${where}, but nobody who plays this hunt plays it there. Pick it for a team on the checkpoint’s Version tab, or take it off the checkpoint.`;
+  if (!puzzleAnswerOptional(p)) for (const v of variants) if (!v.answer) return `${p.name || 'A puzzle'}: ${where
+    ? `${v.team ? `${v.name} has` : 'the checkpoint has'} no answer at ${where}. Set it on the checkpoint${v.team ? `’s ${v.name} Version tab` : ''} (letters only).`
+    : 'give it a sample word to preview it (letters only).'}`;
   const own = p.kind === 'jigsaw' ? jigsawProblem(p, variants)
     : p.kind === 'cipherWheel' ? wheelProblem(p, variants)
     : p.kind === 'tangram' ? tangramProblem(p, variants)
@@ -225,58 +284,98 @@ export function puzzleProblem(p: MadePuzzle, hunt: Hunt): string | null {
 }
 
 /**
- * Who gets which puzzle at each checkpoint, for publishing: once a checkpoint's puzzles are made for
- * particular teams, every team playing it needs one, and two for the same team must agree on its answer.
+ * Who gets which puzzle at each checkpoint, for publishing: where some teams play a puzzle, a
+ * Builder team with none needs its own question there (it would otherwise answer the default's).
  */
 export function checkpointPuzzlesProblem(hunt: Hunt): string | null {
-  if (!hunt.clueSets?.length) return null;
-  for (const [i, stop] of hunt.stops.entries()) {
-    const here = (hunt.puzzles ?? []).filter((p) => p.stopId === stop.id);
-    if (!here.some((p) => p.playedBy?.length)) continue;
-    const where = `Checkpoint ${stopLabel(hunt, i)} (${stop.name})`;
-    for (const v of playedVersions(hunt)) {
-      const theirs = here.filter((p) => puzzlePlayedBy(p, v.key, hunt));
-      // No puzzle: fine if the team has its own question there (the default clues use the checkpoint's).
-      if (!theirs.length && v.team && !v.team.overrides[stop.id]?.answer) return `${where}: ${v.name} has no physical puzzle there, so it would have to answer ${stop.answer?.value ? `“${stop.answer.value}”` : 'the default question'} without one. Pick its puzzle on its Version tab, or give it its own question and answer there.`;
-      const words = [...new Set(theirs.map((p) => puzzleVariants(p, hunt).find((x) => x.key === v.key)?.answer ?? ''))];
-      if (words.length > 1) return `${where}: ${v.name} gets ${theirs.length} puzzles with different answers (${words.join(', ')}). Give them the same answer, or take ${v.name} off one.`;
+  const h = lifted(hunt);
+  if (!h.clueSets?.length) return null;
+  for (const [i, stop] of h.stops.entries()) {
+    if (!puzzlesAt(h, stop.id).length) continue;
+    const where = `Checkpoint ${stopLabel(h, i)} (${stop.name})`;
+    for (const v of playedVersions(h)) {
+      if (!v.team || puzzleFor(h, stop.id, v.key) || v.team.overrides[stop.id]?.answer) continue;
+      if (!puzzleFor(h, stop.id, '')) continue; // nobody on the default either: the default question stands
+      return `${where}: ${v.name} has no physical puzzle there, so it would have to answer ${stop.answer?.value ? `“${stop.answer.value}”` : 'the default question'} without one. Pick its puzzle on its Version tab, or give it its own question and answer there.`;
     }
   }
   return null;
 }
 
-/** Tick or untick who plays a puzzle. Someone always does: unticking the last is ignored. */
-export function setPlayedBy(p: MadePuzzle, key: string, on: boolean, hunt: Hunt): void {
-  const all = playedVersions(hunt).map((v) => v.key);
-  const now = p.playedBy?.length ? p.playedBy : all;
-  const next = on ? [...new Set([...now, key])] : now.filter((k) => k !== key);
-  if (!next.length) return;
-  if (all.every((k) => next.includes(k))) delete p.playedBy;
-  else p.playedBy = next;
+/** The default's puzzle at a checkpoint, written down, so a puzzle placed there doesn't change it. */
+function pinDefault(h: Hunt, stop: Stop): void {
+  const here = puzzlesAt(h, stop.id);
+  if (!here.length) return;
+  stop.puzzleId = puzzleFor(h, stop.id, '')?.id ?? NO_PUZZLE;
+}
+
+/** Forget written-down choices that say what they'd be anyway (or name a puzzle no longer there). */
+export function tidyPuzzleChoices(h: Hunt): void {
+  for (const stop of h.stops) {
+    const here = puzzlesAt(h, stop.id);
+    const valid = (id?: string) => id === NO_PUZZLE || here.some((p) => p.id === id);
+    if (!here.length || !valid(stop.puzzleId) || stop.puzzleId === here[0].id) delete stop.puzzleId;
+    const def = puzzleFor(h, stop.id, '')?.id ?? NO_PUZZLE;
+    for (const set of h.clueSets ?? []) {
+      const o = set.overrides[stop.id];
+      if (!o) continue;
+      if (o.puzzleId !== undefined && (!here.length || !valid(o.puzzleId) || o.puzzleId === def)) delete o.puzzleId;
+      if (o.cardText !== undefined && !o.cardText.trim()) delete o.cardText;
+      if (Object.values(o).every((v) => v === undefined || v === '')) delete set.overrides[stop.id];
+    }
+    if (stop.cardText !== undefined && !stop.cardText.trim()) delete stop.cardText;
+  }
 }
 
 /**
  * Give one version of the hunt (key: '' the default clues, else a Builder team's id) the puzzle
- * `puzzleId` at a checkpoint, or none (''): it comes off the checkpoint's other puzzles, and one
- * nobody plays any more leaves the checkpoint (it stays in the hunt's Puzzles). A puzzle brought to a
- * checkpoint that already has one is for this version only; the first puzzle there is for everyone.
+ * `puzzleId` at a checkpoint, or none (''). A puzzle not at a checkpoint yet comes here; the other
+ * versions keep theirs, and the one it played leaves the checkpoint if nobody plays it now.
  */
 export function choosePuzzleFor(h: Hunt, stopId: string, key: string, puzzleId: string): void {
-  const all = playedVersions(h).map((v) => v.key);
-  const here = (h.puzzles ?? []).filter((p) => p.stopId === stopId);
-  for (const p of here) {
-    if (p.id === puzzleId || !puzzlePlayedBy(p, key, h)) continue;
-    const left = (p.playedBy?.length ? p.playedBy : all).filter((k) => k !== key);
-    if (left.length) p.playedBy = left;
-    else { p.stopId = ''; delete p.playedBy; }
+  const stop = h.stops.find((s) => s.id === stopId);
+  if (!stop) return;
+  const before = puzzleFor(h, stopId, key);
+  const pick = puzzleId ? h.puzzles?.find((p) => p.id === puzzleId) : undefined;
+  if (pick && pick.stopId !== stopId) placePuzzle(h, pick, stopId);
+  const value = pick?.id ?? NO_PUZZLE;
+  if (!key) {
+    // Teams following the default keep their puzzle.
+    for (const set of h.clueSets ?? []) {
+      const was = puzzleFor(h, stopId, set.id)?.id ?? NO_PUZZLE;
+      const o = (set.overrides[stopId] ??= {});
+      o.puzzleId ??= was;
+    }
+    stop.puzzleId = value;
+  } else {
+    const set = h.clueSets?.find((s) => s.id === key);
+    if (set) (set.overrides[stopId] ??= {}).puzzleId = value;
   }
-  const pick = h.puzzles?.find((p) => p.id === puzzleId);
-  if (pick && pick.stopId !== stopId) {
-    pick.stopId = stopId;
-    if (here.length) pick.playedBy = [key];
-    else delete pick.playedBy;
-  } else if (pick) setPlayedBy(pick, key, true, h);
-  for (const p of h.puzzles ?? []) if (p.stopId === stopId && p.playedBy && all.every((k) => p.playedBy!.includes(k))) delete p.playedBy;
+  tidyPuzzleChoices(h);
+  // The puzzle it played, if nobody plays it now, goes back to the hunt's Puzzles (kept for later).
+  if (before && before.id !== pick?.id && !puzzleVariants(before, h).length) placePuzzle(h, before, '');
+}
+
+/**
+ * Put a puzzle at a checkpoint (or none, ''): the versions there keep the puzzles they play. A
+ * checkpoint with no answer yet takes the puzzle's sample word.
+ */
+export function placePuzzle(h: Hunt, p: MadePuzzle, stopId: string): void {
+  const to = h.stops.find((s) => s.id === stopId);
+  if (to) {
+    pinDefault(h, to);
+    for (const set of h.clueSets ?? []) {
+      const was = puzzleFor(h, to.id, set.id)?.id;
+      if (was) (set.overrides[to.id] ??= {}).puzzleId ??= was;
+    }
+  }
+  p.stopId = to ? to.id : '';
+  if (to && !puzzlesAt(h, to.id).some((x) => x.id !== p.id)) delete to.puzzleId; // the only one: everyone's
+  if (to && !to.answer?.value?.trim() && puzzleWord(p.answer) && !puzzleAnswerOptional(p)) {
+    to.answer = { prompt: to.answer?.prompt || 'What word does the puzzle show?', value: puzzleWord(p.answer).toLowerCase(), match: 'exact' };
+    h.features = { ...h.features, answers: true };
+  }
+  tidyPuzzleChoices(h);
 }
 
 function gridProblem(p: GridMaskPuzzle, variants: PuzzleVariant[]): string | null {
@@ -351,7 +450,7 @@ ${p.hideOrientation ? '' : `<g id="label">${label(p, `${p.name} · ${kit.v.name}
 
 /** Shared grids: the card that tells a table which grid is theirs, by riddle (or by its mark). 120 × 50 mm. */
 export function teamCardSvg(p: GridMaskPuzzle, kit: GridKit, stopNo?: string): string {
-  const riddle = p.riddles?.[kit.v.key]?.trim();
+  const riddle = kit.v.card?.trim();
   const words = (riddle ?? '').split(/\s+/);
   const lines: string[] = [];
   for (const w of words) if (lines.length && (lines[lines.length - 1] + ' ' + w).length <= 44) lines[lines.length - 1] += ' ' + w; else lines.push(w);
@@ -366,16 +465,19 @@ ${riddle ? lines.slice(0, 4).map((l, i) => `<text x="7" y="${28 + i * 5.5}" font
 }
 
 /**
- * Every file the hunt's puzzles make, for Print → Downloads, grouped by checkpoint and packed by team.
+ * Every file the hunt's puzzles at checkpoints make, for Print → Downloads, grouped by checkpoint and
+ * packed by team (`only`: one puzzle's, placed or not).
  * `pictures` holds uploaded pictures as data URLs, so a jigsaw's (or tangram's) print file carries its picture.
  */
 const KIND_NAMES: Record<MadePuzzle['kind'], string> = {
   gridMask: 'Letter grid & mask', jigsaw: 'Jigsaw', tangram: 'QR tangram', scytale: 'Scytale', sliceform: 'Sliceform', cipherWheel: 'Cipher wheel',
 };
 
-export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}): PrintableFile[] {
+export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}, only?: string): PrintableFile[] {
   const out: PrintableFile[] = [];
   for (const p of hunt.puzzles ?? []) {
+    // A puzzle not at a checkpoint isn't played, so it isn't in anyone's pack (its own card still lists its sample's files).
+    if (only ? p.id !== only : !puzzlePlaced(p, hunt)) continue;
     const from = out.length;
     const i = hunt.stops.findIndex((s) => s.id === p.stopId);
     const stop: Stop | undefined = hunt.stops[i];
@@ -405,42 +507,83 @@ export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}): 
   return out;
 }
 
+/* ---------------- older hunts ---------------- */
+
+const legacyPlayedBy = (p: MadePuzzle, key: string, h: Hunt) => !h.clueSets?.length || !p.playedBy?.length || p.playedBy.includes(key);
+const teamRiddles = (p: MadePuzzle) => p.kind === 'gridMask' && !!p.riddles && Object.keys(p.riddles).some((k) => !k.startsWith('kit-'));
+
+/** Whether a hunt still keeps who plays its puzzles, and their answers, on the puzzles (before liftPuzzleTeams). */
+export const hasPuzzleTeams = (h: Hunt) => !!h.puzzles?.some((p) => p.playedBy || p.teamAnswers || teamRiddles(p));
+
 /**
- * Write each puzzle's answers into its checkpoint: the default answer on the checkpoint, and a
- * Builder team's own answer on its version of it. Returns the hunt changed in place.
+ * Move what older hunts kept on each puzzle onto its checkpoint: each version's answer (as the
+ * puzzle used to write it), which puzzle each version plays (Stop.puzzleId, and a Builder team's
+ * Version tab) and a team card's riddle (card text). Changes the hunt in place; does nothing to a
+ * hunt already moved.
  */
-export function syncPuzzleAnswers(h: Hunt): Hunt {
+export function liftPuzzleTeams(h: Hunt): Hunt {
+  if (!hasPuzzleTeams(h)) return h;
   for (const stop of h.stops) {
-    const here = (h.puzzles ?? []).filter((p) => p.stopId === stop.id);
+    const here = puzzlesAt(h, stop.id);
     if (!here.length) continue;
-    // A version's answer comes from the first puzzle here made for it (publishing refuses two that disagree).
+    const old = (key: string) => here.find((p) => legacyPlayedBy(p, key, h));
+    // Answers, as the puzzle wrote them into its checkpoint.
     const answerFor = (key: string) => {
-      for (const p of here) {
-        if (!puzzlePlayedBy(p, key, h)) continue;
-        const own = key ? puzzleWord(p.teamAnswers?.[key] ?? '') : '';
-        if (own || puzzleWord(p.answer)) return own || puzzleWord(p.answer);
+      for (const p of here.filter((x) => legacyPlayedBy(x, key, h))) {
+        const word = (key ? puzzleWord(p.teamAnswers?.[key] ?? '') : '') || puzzleWord(p.answer);
+        if (word) return word;
       }
       return '';
     };
     const prompt = stop.answer?.prompt || 'What word do the windows show?';
-    // The checkpoint's own answer is the default clues' puzzle's. With none for them here, the organiser's
-    // own answer stays (or, with none, a team's, so the checkpoint has one).
-    const fromDefault = here.some((p) => puzzlePlayedBy(p, '', h));
+    const fromDefault = here.some((p) => legacyPlayedBy(p, '', h));
     const checkpointWord = fromDefault ? answerFor('') : puzzleWord(stop.answer?.value ?? '') ? '' : (h.clueSets ?? []).map((s) => answerFor(s.id)).find(Boolean) ?? '';
     if (checkpointWord) stop.answer = { prompt, value: checkpointWord.toLowerCase(), match: 'exact' };
     const def = puzzleWord(stop.answer?.value ?? '');
     for (const set of h.clueSets ?? []) {
-      if (!here.some((p) => puzzlePlayedBy(p, set.id, h))) continue; // no puzzle here: its own question, if any, is the organiser's
+      if (!here.some((p) => legacyPlayedBy(p, set.id, h))) continue;
       const own = answerFor(set.id);
-      const o = set.overrides[stop.id];
-      if (own && own !== def) set.overrides[stop.id] = { ...o, answer: { prompt, value: own.toLowerCase(), match: 'exact' } };
-      else if (o?.answer) {
-        const { answer: _gone, ...rest } = o;
-        if (Object.keys(rest).length) set.overrides[stop.id] = rest;
-        else delete set.overrides[stop.id];
+      if (own && own !== def) set.overrides[stop.id] = { ...set.overrides[stop.id], answer: { prompt, value: own.toLowerCase(), match: 'exact' } };
+      else if (set.overrides[stop.id]?.answer) delete set.overrides[stop.id].answer;
+    }
+    // Who plays which.
+    const defPuzzle = old('');
+    if (!defPuzzle) stop.puzzleId = NO_PUZZLE;
+    else if (defPuzzle !== here[0]) stop.puzzleId = defPuzzle.id;
+    for (const set of h.clueSets ?? []) {
+      const theirs = old(set.id)?.id ?? NO_PUZZLE;
+      if (theirs !== (defPuzzle?.id ?? NO_PUZZLE)) (set.overrides[stop.id] ??= {}).puzzleId = theirs;
+    }
+    // Riddles on team cards.
+    for (const p of here) {
+      if (p.kind !== 'gridMask' || !p.riddles) continue;
+      for (const [k, r] of Object.entries(p.riddles)) {
+        if (k.startsWith('kit-') || !r.trim()) continue;
+        if (!k) stop.cardText ??= r.trim();
+        else { const set = h.clueSets?.find((s) => s.id === k); if (set && legacyPlayedBy(p, k, h)) (set.overrides[stop.id] ??= {}).cardText ??= r.trim(); }
       }
     }
   }
-  if (h.puzzles?.length) h.features = { ...h.features, answers: true };
+  for (const p of h.puzzles ?? []) {
+    // A puzzle kept for later keeps a team's word as its sample.
+    if (!puzzleWord(p.answer) && p.teamAnswers) p.answer = Object.values(p.teamAnswers).find((w) => puzzleWord(w)) ?? '';
+    delete p.playedBy;
+    delete p.teamAnswers;
+    if (p.kind === 'gridMask' && p.riddles) {
+      for (const k of Object.keys(p.riddles)) if (!k.startsWith('kit-')) delete p.riddles[k];
+      if (!Object.keys(p.riddles).length) delete p.riddles;
+    }
+  }
+  if (h.puzzles?.some((p) => puzzlePlaced(p, h))) h.features = { ...h.features, answers: true };
+  tidyPuzzleChoices(h);
   return h;
+}
+
+// An older hunt, read as if moved (a copy, once per hunt object), so every reader sees one shape.
+const liftedCopies = new WeakMap<Hunt, Hunt>();
+function lifted(h: Hunt): Hunt {
+  if (!hasPuzzleTeams(h)) return h;
+  let copy = liftedCopies.get(h);
+  if (!copy) liftedCopies.set(h, (copy = liftPuzzleTeams(structuredClone(h))));
+  return copy;
 }
