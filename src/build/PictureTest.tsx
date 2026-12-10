@@ -7,10 +7,10 @@ import { getEmbedder, loadImage } from '../components/embedder';
 import { pictureViews } from '../components/sightViews';
 import { rivalVersions, stopVersion } from '../shared/clueSets';
 import { guideRect, scoreFrame, THRESHOLDS } from '../shared/photomatch';
-import { cosine, decodeEmbedding, SIGHT_DEFAULTS, SIGHT_LEAD, validEmbedding } from '../shared/sight';
+import { cosine, decodeEmbedding, SIGHT_DEFAULTS, SIGHT_LEAD, SIGHT_VERSION_LEAD, validEmbedding } from '../shared/sight';
 import type { Hunt, Stop } from '../shared/types';
 
-interface Score { name: string; score: number }
+interface Score { name: string; score: number; lead?: number }
 interface Tested { id: string; url: string; label: string; own: number; others: Score[]; pass: boolean; why: string }
 
 const refsOf = (s: Stop['sight']) => (s?.refs ?? []).flatMap((r) => [r.emb, ...(r.zoom ?? [])]).filter(validEmbedding).map(decodeEmbedding);
@@ -34,14 +34,15 @@ export function PictureTest({ kind, hunt, stop, teamId }: { kind: 'sight' | 'pho
     const threshold = mine.sight?.threshold || SIGHT_DEFAULTS.threshold;
     const own = best(refsOf(mine.sight));
     const others: Score[] = [
-      ...rivals.map((r) => ({ name: `${their(r.name)} version of this checkpoint`, score: best(refsOf(r.sight)) })),
-      ...hunt.stops.filter((s) => s.id !== stop.id && s.type === 'Sight').map((s) => ({ name: s.name, score: best(refsOf(stopVersion(hunt, s, teamId).sight)) })).filter((x) => x.score > 0),
+      ...rivals.map((r) => ({ name: `${their(r.name)} version of this checkpoint`, score: best(refsOf(r.sight)), lead: SIGHT_VERSION_LEAD })),
+      ...hunt.stops.filter((s) => s.id !== stop.id && s.type === 'Sight').map((s) => ({ name: s.name, score: best(refsOf(stopVersion(hunt, s, teamId).sight)), lead: SIGHT_LEAD })).filter((x) => x.score > 0),
     ].sort((a, b) => b.score - a.score);
     const top = others[0];
-    const pass = own >= threshold && (!top || own - top.score >= SIGHT_LEAD);
+    const close = others.find((o) => own - o.score < (o.lead ?? SIGHT_LEAD));
+    const pass = own >= threshold && !close;
     const why = pass ? `Would match: ${pct(own)} (needs ${pct(threshold)}), ${top ? `${Math.round((own - top.score) * 100)} points ahead of ${top.name}` : 'nothing else close'}.`
       : own < threshold ? `Wouldn’t match: ${pct(own)}, below ${pct(threshold)}.`
-      : `Wouldn’t match: ${pct(own)} is too close to ${top!.name} (${pct(top!.score)}); it needs a ${Math.round(SIGHT_LEAD * 100)}-point lead.`;
+      : `Wouldn’t match: ${pct(own)} is too close to ${close!.name} (${pct(close!.score)}); it needs a ${Math.round((close!.lead ?? SIGHT_LEAD) * 100)}-point lead.`;
     return { own, others, pass, why };
   }
 

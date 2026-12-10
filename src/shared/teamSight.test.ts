@@ -73,3 +73,17 @@ describe('Photo: another team’s photo is a rival, not a decoy', () => {
     expect(elves.photo!.rivals).toEqual([{ sig: ref(2).sig, aspect: 1.5 }]);
   });
 });
+
+describe('how far a team’s picture must lead the other teams’', () => {
+  it('a little (another team’s version) but a lot (another checkpoint), and says which held it back', () => {
+    const v = (x: number) => Float32Array.from([x, Math.sqrt(1 - x * x)]); // cosine with [1, 0] is x
+    const target = { id: 'a', refs: [Float32Array.from([1, 0])] };
+    const live = [Float32Array.from([1, 0])];
+    const version = { id: 'a:versions', refs: [v(0.95)], lead: 0.03, version: true };
+    expect(new SightMatcher(target, [version], 0.5).feed(live)).toMatchObject({ near: true }); // 5 points ahead of the other team: enough
+    const close = { ...version, refs: [v(0.99)] };
+    expect(new SightMatcher(target, [close], 0.5).feed(live)).toMatchObject({ near: false, blocked: 'version' });
+    const checkpoint = { id: 'b', refs: [v(0.95)] };
+    expect(new SightMatcher(target, [checkpoint], 0.5).feed(live)).toMatchObject({ near: false, blocked: 'other' });
+  });
+});
