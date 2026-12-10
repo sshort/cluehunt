@@ -89,6 +89,9 @@ textarea.fld { height: auto; padding: 12px; line-height: 1.5; resize: vertical; 
 .chip { font-size: 12px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--field); background: #fff; }
 .chip.on { background: var(--tint); border-color: var(--green); color: var(--green-hover); font-weight: 600; }
 .tag { font-size: 11px; font-weight: 600; letter-spacing: .06em; border-radius: 6px; padding: 4px 8px; background: var(--sand); color: #4A524D; text-transform: uppercase; }
+.piece-badge { flex: none; font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 6px; border-radius: 5px; background: #F3E6C4; color: var(--brass-text); letter-spacing: .04em; }
+.piece-badge.letter { background: #DCEBF3; color: #24536B; }
+.piece-badge.lock { background: var(--ink); color: var(--bg); }
 .tag.green { background: var(--tint); color: var(--green-hover); }
 .pill { font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; white-space: nowrap; display: inline-block; }
 .note { display: flex; gap: 10px; align-items: flex-start; background: var(--paper); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: var(--body); }

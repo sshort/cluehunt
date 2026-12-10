@@ -15,6 +15,7 @@ import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Gam
 import { MiniGamesSection } from './MiniGames';
 import { CheckpointPuzzles, PuzzlesSection } from './Puzzles';
 import { MysteryWordSection } from './MysteryWord';
+import { GoalCard } from './GoalCard';
 import { puzzlePlayedBy } from '../shared/puzzles';
 import { letterStops, mysteryLetters, mysteryTitle, unscrambleStops } from '../shared/mysteryWord';
 import { PeopleCard } from './People';
@@ -201,6 +202,9 @@ function LogoUpload({ onPicked }: { onPicked: (url: string) => void }) {
     {err && <span className="small err" role="alert">{err}</span>}
   </>;
 }
+
+/** "the mystery word", or "the Letters from Santa word" when it has its own title. */
+const wordName = (hunt: Hunt) => (hunt.mysteryWord?.title?.trim() ? `the ${mysteryTitle(hunt)} word` : 'the mystery word');
 
 /** The files as the hunt stores them, to change one: in the same order as printablesForHunt, nothing worked out. */
 function storedPrintables(hunt: Hunt): PrintableFile[] {
@@ -507,7 +511,12 @@ function StopsSection() {
       onEditAll={(id) => { pick(id); setTab('clue'); setPhoneEditor(true); window.scrollTo(0, 0); }}
     />
   );
-  if (!wide && !phoneEditor) return <div style={{ padding: '14px 14px 0' }}>{list}</div>;
+  const goal = (
+    <GoalCard hunt={hunt}
+      onOpenFinale={() => { pick(hunt.stops[hunt.stops.length - 1].id); setTab('activity'); setPhoneEditor(true); }}
+      onOpenStop={(id) => { if (wide) pick(id); else setListSel(id); }} />
+  );
+  if (!wide && !phoneEditor) return <div className="col" style={{ padding: '14px 14px 0', gap: 12 }}>{goal}{list}</div>;
 
   const warnings = featureWarnings(hunt);
   return (
@@ -518,6 +527,7 @@ function StopsSection() {
         <Link to={O.build('features')} style={{ fontWeight: 600 }}>Review features</Link>
       </div>
     )}
+    {wide && <div style={{ maxWidth: 1224, margin: '16px auto 0' }}>{goal}</div>}
     <div className="row wrap" style={{ gap: wide ? 28 : 12, padding: wide ? '24px 28px' : '14px 10px', maxWidth: 1280, margin: '0 auto', alignItems: 'flex-start' }}>
       {wide ? <div style={{ flex: '1 1 280px', maxWidth: 340 }}>{list}</div> : (
         <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => { setPhoneEditor(false); setListSel(stop.id); }}>← Checkpoints</button>
@@ -768,7 +778,7 @@ function FinaleLock({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }
       {(!lock || lock.kind === 'cryptex') && <div className="row wrap" role="radiogroup" aria-label="The cryptex wheels" style={{ gap: '6px 16px' }}>
         <span className="small" style={{ fontWeight: 600 }}>Its wheels</span>
         {radio(`wheels-${stop.id}`, !letters, () => setLetters(false), 'Numbers: the checkpoints’ digits, in checkpoint order')}
-        {radio(`wheels-${stop.id}`, letters, () => setLetters(true), `Letters: the ${mysteryTitle(hunt)} word`)}
+        {radio(`wheels-${stop.id}`, letters, () => setLetters(true), `Letters: ${wordName(hunt)}`)}
       </div>}
       {letters && <span className="small muted">Checkpoints give letters instead of digits; players unscramble them on the wheels. Set the word and which checkpoints give its letters on the <Link to={O.build('word')}>Mystery word</Link> tab.{combo ? '' : ' No word yet.'}</span>}
       {letters && hunt.stops.some((s) => s.digit !== undefined) && <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
@@ -840,7 +850,7 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
       {finale ? (
         <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
           <h2 style={{ fontSize: 15, fontWeight: 600 }}>The cryptex</h2>
-          <span className="small muted">{stop.opensWith === 'word' ? `Players open it with the ${mysteryTitle(hunt)} word, unscrambled from their letters.` : 'Players open it with the digits from earlier checkpoints, in checkpoint order.'}</span>
+          <span className="small muted">{stop.opensWith === 'word' ? `Players open it with ${wordName(hunt)}, unscrambled from their letters.` : 'Players open it with the digits from earlier checkpoints, in checkpoint order.'}</span>
           <FinaleLock stop={stop} hunt={hunt} edit={edit} />
           {stop.challenge && <>
             <span className="small muted">The finale goes straight to the cryptex, so the {stop.challenge.title} set here is ignored.</span>

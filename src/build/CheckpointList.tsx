@@ -6,6 +6,7 @@
 // phones never receive them (sealHunt drops them).
 import { useEffect, useRef, useState } from 'react';
 import * as E from '../shared/engine';
+import { huntGoal } from '../shared/goal';
 import { sampleGps } from '../shared/hotcold';
 import { mapsPointUrl } from '../shared/gmaps';
 import { PictureField } from './PictureField';
@@ -41,6 +42,7 @@ export function CheckpointList({ hunt, selectedId, onSelect, wide, onEditAll, ca
   const scrollTo = useRef<string | null>(null);
   const labels = hunt.stops.map((_, i) => E.stopLabel(hunt, i));
   const last = hunt.stops.length - 1;
+  const goal = huntGoal(hunt);
 
   useEffect(() => {
     if (!scrollTo.current) return;
@@ -165,9 +167,16 @@ export function CheckpointList({ hunt, selectedId, onSelect, wide, onEditAll, ca
               <button className={`listbtn ${s.id === selectedId ? 'sel' : ''}`} style={{ flex: 1, minWidth: 0, width: 'auto' }} onClick={() => onSelect(!wide && s.id === selectedId ? null : s.id)}>
                 <span className="dot">{labels[i]}</span>
                 <span className="grow col" style={{ gap: 2, minWidth: 0 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600 }}>{s.name}{g && <span className="small muted" style={{ fontWeight: 400 }}> · 📍</span>}</span>
+                  <span className="row" style={{ gap: 6, minWidth: 0 }}>
+                    <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}{g && <span className="small muted" style={{ fontWeight: 400 }}> · 📍</span>}</span>
+                    {/* What it gives towards the goal: a digit, a letter, or (the finale) what opens it. */}
+                    {s.digit !== undefined && <span className="piece-badge" title={`Gives digit ${s.digit} of the code`}>{s.digit}</span>}
+                    {s.letter && <span className="piece-badge letter" title={`Gives the letter ${s.letter}`}>{s.letter}</span>}
+                    {goal.kind === 'lock' && i === goal.finale.index && <span className="piece-badge lock" title={`Opens with ${goal.code || 'nothing yet'}`}>🔒 {goal.code || '?'}</span>}
+                    {goal.word && i === goal.word.index && <span className="piece-badge letter" title={`Asks for the ${goal.word.title}`}>? word</span>}
+                  </span>
                   <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {s.type}{s.digit !== undefined ? ` · digit ${s.digit}` : ''}{s.letter ? ` · letter ${s.letter}` : ''}{s.findMe && !PLACEHOLDER.test(s.findMe) ? ` · ${s.findMe}` : ''}
+                    {s.type}{s.findMe && !PLACEHOLDER.test(s.findMe) ? ` · ${s.findMe}` : ''}
                   </span>
                 </span>
                 {s.spotPhoto && <img src={s.spotPhoto} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, flex: 'none' }} />}
