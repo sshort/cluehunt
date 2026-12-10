@@ -154,7 +154,8 @@ describe('a different physical puzzle per team at one checkpoint', () => {
 
 describe('older hunts: who plays each puzzle, its answers and riddles move to the checkpoint', () => {
   it('the Christmas hunt as it was on the server reads the same after moving', () => {
-    const before = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    // Saved from hunts/christmas-table.hunt.json before the move (pictures left out).
+    const before = JSON.parse(readFileSync('test/fixtures/christmas-table-before-lift.hunt.json', 'utf8')).hunt as Hunt;
     expect(hasPuzzleTeams(before)).toBe(true);
     const sum = (h: Hunt) => (h.puzzles ?? []).map((p) => `${p.name}: ${puzzleVariants(p, h).map((v) => `${v.name}=${v.answer}`).join(' ')}`);
     const was = sum(before);

@@ -1,0 +1,630 @@
+{
+ "hunt": {
+  "date": "",
+  "prize": "You opened Santa’s gift box. Merry Christmas!",
+  "stops": [
+   {
+    "id": "blue-marble",
+    "map": {
+     "x": 21.5,
+     "y": 7
+    },
+    "clue": "Santa has a world of deliveries to make. Use another PC, tablet or phone to find NASA’s Apollo 17 photograph nicknamed “The Blue Marble”. Scan the picture that you find using the camera on this device, then tell me the name of the large island near the middle of the photo.",
+    "code": "XMS-01",
+    "name": "Santa’s Whole World",
+    "type": "Sight",
+    "zone": "Christmas trail",
+    "hints": [
+     "Search NASA for Apollo 17’s “Blue Marble” photograph.",
+     "Display the photograph on another screen and look east of Africa.",
+     "Image: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If the camera cannot recognise the image, enter XMS-01 on Scan."
+    ],
+    "notes": [
+     "NASA image: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/"
+    ],
+    "answer": {
+     "match": "list",
+     "value": "madagascar",
+     "prompt": "Which large island lies east of Africa in this view?"
+    },
+    "estMin": 4,
+    "findMe": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
+    "letter": "G",
+    "hotCold": {
+     "enabled": false,
+     "radiusM": 30,
+     "unlockMin": 0.5
+    },
+    "location": "At your table or online",
+    "backupSpot": "Enter XMS-01 on Scan if the camera cannot recognise the image"
+   },
+   {
+    "id": "cracker",
+    "map": {
+     "x": 79.5,
+     "y": 7
+    },
+    "clue": "The first delivery is a Christmas cracker. Pull it in the app to collect the next digit. At a table, you can pull a real cracker too; the online puzzle is enough to continue.",
+    "code": "XMS-02",
+    "name": "A Cracker to Start",
+    "type": "Mini-game",
+    "zone": "Christmas trail",
+    "hints": [
+     "Open the cracker puzzle from this clue.",
+     "Time each tap while the needle is inside the gold band.",
+     "Three successful pulls in a row complete the cracker."
+    ],
+    "notes": [],
+    "estMin": 3,
+    "findMe": "Open the mini-game from this clue",
+    "hotCold": {
+     "enabled": false,
+     "radiusM": 30,
+     "unlockMin": 0.5
+    },
+    "location": "At your table or online",
+    "challenge": {
+     "kind": "cracker",
+     "pulls": 3,
+     "speed": "medium",
+     "title": "Pull the Christmas Cracker",
+     "prompt": "Tap PULL! while the needle is in the gold band. Make three good pulls in a row."
+    },
+    "backupSpot": "The host can provide XMS-02"
+   },
+   {
+    "id": "stop_mxeyt5uiof15",
+    "map": {
+     "x": 21,
+     "y": 23
+    },
+    "clue": "Solve the team jigsaw and the use your camera to scan it.",
+    "code": "CP-01",
+    "name": "Team Jigsaw",
+    "type": "Sight",
+    "zone": "Christmas trail",
+    "hints": [
+     "[HINT 1]",
+     "[HINT 2]",
+     "[HINT 3]"
+    ],
+    "notes": [],
+    "estMin": 6,
+    "findMe": "",
+    "letter": "N",
+    "hotCold": {
+     "enabled": false,
+     "radiusM": 30,
+     "unlockMin": 0.5
+    },
+    "location": "[Location]",
+    "backupSpot": ""
+   },
+   {
+    "id": "great-wave",
+    "map": {
+     "x": 79.5,
+     "y": 22.5
+    },
+    "clue": "Santa’s route crosses Japan. Use another PC, tablet or phone to find Hokusai’s woodblock print in The Met’s collection where a great wave curls above small boats. Scan the picture that you find using the camera on this device, then tell me the name of the mountain beneath the wave.",
+    "code": "XMS-03",
+    "name": "Christmas in Japan",
+    "type": "Sight",
+    "zone": "Christmas trail",
+    "hints": [
+     "Search The Met collection for Hokusai’s Great Wave.",
+     "Look for a small white mountain under the wave.",
+     "Image: https://www.metmuseum.org/art/collection/search/45434 . If the camera cannot recognise the image, enter XMS-03 on Scan."
+    ],
+    "notes": [
+     "Public-domain artwork, The Met: https://www.metmuseum.org/art/collection/search/45434"
+    ],
+    "answer": {
+     "match": "list",
+     "value": "mount fuji|fuji",
+     "prompt": "Which mountain appears small beneath the wave?"
+    },
+    "estMin": 4,
+    "findMe": "https://www.metmuseum.org/art/collection/search/45434",
+    "letter": "E",
+    "hotCold": {
+     "enabled": false,
+     "radiusM": 30,
+     "unlockMin": 0.5
+    },
+    "location": "At your table or online",
+    "backupSpot": "Enter XMS-03 on Scan if the camera cannot recognise the image"
+   },
+   {
+    "id": "carols",
+    "map": {
+     "x": 79,
+     "y": 40.5
+    },
+    "clue": "Build the dome, shine a torch through it and type the word that appears in its shadow.",
+    "code": "XMS-05",
+    "name": "The Carol Code",
+    "type": "Clue",
+    "zone": "Christmas trail",
+    "hints": [
+     "Slot every strip into the rails to build the dome. Then darken the room, hold a phone torch about a metre in front of it and look at the shadow on the wall behind.",
+     "Only a few holes line up through every strip. If the shadow is just random dots, turn one strip around: each strip only lets the word through one way round. Move the torch a little closer or further until the letters are sharp.",
+     "The lit-up letters in the shadow spell the answer word."
+    ],
+    "notes": [
+     "Two-to-four-team Cricut table prop: christmas-carol-team-cards.svg, four symbol grids and four matching masks. See christmas-carol-mask.md for cutting instructions and the cross-grid answer key."
+    ],
+    "estMin": 5,
+    "findMe": "Open the mini-game from this clue",
+    "letter": "L",
+    "hotCold": {
+     "enabled": false,
+     "radiusM": 30,
+     "unlockMin": 0.5
+    },
+    "location": "At your table",
+    "backupSpot": "The host can provide XMS-05",
+    "instruction": "The team-card riddle picks the correct grid. A wrong grid reveals a different Christmas word; align your team mask with the grid and enter the word you see."
+   },
+   {
+    "id": "twelve-days",
+    "map": {
+     "x": 20.5,
+     "y": 54.5
+    },
+    "clue": "The carol counts up from a partridge to the last gift. Recall or look up the final verse of “The Twelve Days of Christmas”, then name the performers in the twelfth gift.",
+    "code": "XMS-06",
+    "name": "The Twelfth Delivery",
+    "type": "Clue",
+    "zone": "Christmas trail",
+    "hints": [
+     "The final gift is a group of musicians.",
+     "They play percussion instruments.",
+     "The line is “twelve drummers drumming”."
+    ],
+    "notes": [],
+    "answer": {
+     "match": "list",
+     "value": "drummers|drummers drumming|12 drummers drumming",
+     "prompt": "Who are performing in the twelfth gift?"
+    },
+    "estMin": 3,
+    "findMe": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
+    "letter": "J",
+    "hotCold": {
+     "enabled": false,
+     "radiusM": 30,
+     "unlockMin": 0.5
+    },
+    "location": "At your table or online",
+    "backupSpot": "The host can provide XMS-06"
+   },
+   {
+    "id": "lights",
+    "map": {
+     "x": 21,
+     "y": 39.5
+    },
+    "clue": "The tree lights are knotted. Untangle them in the app, then investigate the 1882 Christmas tree lit by Edward H. Johnson. How many electric bulbs did he wire around it?",
+    "code": "XMS-04",
+    "name": "Untangle the Lights",
+    "type": "Mini-game",
+    "zone": "Christmas trail",
+    "hints": [
+     "The tree was one of the first to use electric lights instead of candles.",
+     "The Library of Congress has a short history of electric Christmas lights.",
+     "He wired 80 bulbs. Source: https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/ ."
+    ],
+    "notes": [
+     "Answer source: https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/"
+    ],
+    "answer": {
+     "match": "number",
+     "value": "80",
+     "prompt": "How many bulbs did Johnson put on his 1882 Christmas tree?"
+    },
+    "estMin": 5,
+    "findMe": "https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/",
+    "hotCold": {
+     "enabled": false,
+     "radiusM": 30,
+     "unlockMin": 0.5
+    },
+    "location": "At your table or online",
+    "challenge": {
+     "kind": "lights",
+     "bulbs": 8,
+     "title": "Untangle the Fairy Lights",
+     "prompt": "Drag the bulbs until no wires cross. Crossed wires flicker; clear ones glow.",
+     "palette": "multicolour"
+    },
+    "backupSpot": "The host can provide XMS-04"
+   },
+   {
+    "id": "present",
+    "map": {
+     "x": 79,
+     "y": 55
+    },
+    "clue": "One last parcel needs wrapping. The symbol you found at Checkpoint 5 belongs here too. Complete the on-screen fold, then see what your paper parcel’s windows reveal.",
+    "code": "XMS-07",
+    "name": "Wrap the Last Present",
+    "type": "Mini-game",
+    "zone": "Christmas trail",
+    "hints": [
+     "Your team-card riddle points to a symbol on the insert. Look for the short tick on the parcel.",
+     "Align that symbol with the tick. Put the insert letters down, fold the sides, bottom, then top, and turn the parcel over. Read the four windows from top to bottom.",
+     "The accepted answer is ENVELOPE."
+    ],
+    "notes": [
+     "Answer source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
+     "Two-to-four-team Cricut parcel net and team inserts: christmas-present-fold.md. Each team’s chosen symbol reveals ENVELOPE on its own insert; other symbols reveal real decoy words."
+    ],
+    "estMin": 6,
+    "findMe": "Use your team’s paper parcel and insert",
+    "letter": "I",
+    "hotCold": {
+     "enabled": false,
+     "radiusM": 30,
+     "unlockMin": 0.5
+    },
+    "location": "At your table",
+    "challenge": {
+     "kind": "wrapping",
+     "flaps": 4,
+     "title": "Wrap Santa’s Present",
+     "prompt": "Tap the flaps to fold them. Match the finished parcel: a flap folded later lies on top.",
+     "pattern": "candy"
+    },
+    "backupSpot": "The host can provide XMS-07",
+    "instruction": "Enter the word revealed by the windows of the folded parcel."
+   },
+   {
+    "id": "gift-box",
+    "map": {
+     "x": 50,
+     "y": 60.5
+    },
+    "clue": "You have reached Santa’s gift box. Enter the four digits earned along the way, in the order you collected them. At a table, the host may also put a small prize in a real box.",
+    "code": "XMS-08",
+    "lock": {
+     "kind": "cryptex",
+     "finish": "host",
+     "wheels": 6
+    },
+    "name": "The Christmas Gift Box",
+    "type": "Lockbox",
+    "zone": "Christmas trail",
+    "hints": [
+     "Four earlier checkpoints awarded digits.",
+     "Check the world image, cracker, Japan image and carol cryptex, in that order.",
+     "The combination is 4286."
+    ],
+    "notes": [],
+    "estMin": 3,
+    "findMe": "The finale opens on your screen; a physical gift box is optional",
+    "hotCold": {
+     "enabled": false,
+     "radiusM": 30,
+     "unlockMin": 0.5
+    },
+    "location": "At your table or online",
+    "opensWith": "word",
+    "backupSpot": "The host can provide XMS-08"
+   }
+  ],
+  "title": "The Christmas Table & Online Hunt",
+  "venue": "At a table or online",
+  "couple": "",
+  "puzzles": [
+   {
+    "id": "pz_mxg3ebzeo3aqssa6",
+    "cols": 6,
+    "kind": "gridMask",
+    "name": "Letter grid",
+    "rows": 6,
+    "seed": "mksjpqo2",
+    "answer": "",
+    "decoys": "BELL, SNOW, NOEL",
+    "sizeMm": 100,
+    "stopId": "",
+    "shareGrids": true,
+    "teamAnswers": {
+     "cs_mxeyb61hb865ebe0": "TINSEL",
+     "cs_mxeybbw7gb2qf8u7": "SANTA"
+    }
+   },
+   {
+    "id": "pz_mxgkipb9yso1bxd6",
+    "kind": "sliceform",
+    "name": "Sliceform",
+    "seed": "bcfbpzfd",
+    "answer": "",
+    "cardMm": 0.4,
+    "stopId": "carols",
+    "strips": 6,
+    "widthMm": 160,
+    "teamAnswers": {
+     "cs_mxeyb61hb865ebe0": "ROBIN",
+     "cs_mxeybbw7gb2qf8u7": "FROSTY"
+    }
+   },
+   {
+    "id": "pz_mxhfvrmlqjg1ampl",
+    "cols": 5,
+    "kind": "jigsaw",
+    "name": "Elves Jigsaw",
+    "rows": 4,
+    "seed": "ng8nwvzv",
+    "answer": "",
+    "stopId": "stop_mxeyt5uiof15",
+    "picture": "/api/media/m_4ecd9bec-d131-448c-a527-0c7767c94d35",
+    "widthMm": 160,
+    "heightMm": 120,
+    "playedBy": [
+     "cs_mxeyb61hb865ebe0"
+    ],
+    "libraryAt": "2026-12-10T10:55:37.170Z",
+    "libraryId": "lib_977b79ee-7433-4104-b807-18de3baa1a09",
+    "guideLines": false,
+    "answerOnPicture": false
+   },
+   {
+    "id": "pz_mxhfy5q61ldq2jda",
+    "cols": 5,
+    "kind": "jigsaw",
+    "name": "Reindeer Jigsaw",
+    "rows": 4,
+    "seed": "gpv4n8ef",
+    "answer": "",
+    "stopId": "stop_mxeyt5uiof15",
+    "picture": "/api/media/m_7bb7735f-0374-4e1f-bd6a-eab75f74fbff",
+    "widthMm": 160,
+    "heightMm": 120,
+    "playedBy": [
+     "cs_mxeybbw7gb2qf8u7"
+    ],
+    "libraryAt": "2026-12-10T10:55:53.115Z",
+    "libraryId": "lib_aef8f568-f82d-4a9e-86b7-cbecdd698f95",
+    "guideLines": false,
+    "answerOnPicture": false
+   }
+  ],
+  "scoring": {
+   "solvePts": 50,
+   "hintCosts": [
+    0,
+    10,
+    25
+   ],
+   "pingShowSec": 20,
+   "flagAfterMin": 10,
+   "wrongPenalty": 5,
+   "pingCooldownSec": 15
+  },
+  "clueSets": [
+   {
+    "id": "cs_mxeyb61hb865ebe0",
+    "name": "Team Elves",
+    "symbol": "🧝",
+    "overrides": {
+     "carols": {
+      "answer": {
+       "match": "exact",
+       "value": "robin",
+       "prompt": "What word do the windows show?"
+      }
+     },
+     "stop_mxeyt5uiof15": {
+      "sight": {
+       "refs": [
+        {
+         "fp": 2,
+         "emb": "/P/8DQ38/wcGBP3+AQj9//wHAP3+/v7/A/8BAwMAAP4C/f7+/fz8/PwCAQIAA////QgB//78Af8AAP/9/f3+Bvz8//0F/gD+AwL+/v79/f/+AP3+/vz8/QAAAP4BEAT8/gD//gP+/f3+/vz9AgD//AL+//wFAP3+/fwA/AD9/QD/CwIB//z9/AP+//3+APz9/gEBDP/8AP4A/fwB/fz9////AgD8AAsI/f79/P38//7//QD9/P3//AP/BAAB/f39AP39/fz9/QkC/f0B/QIEAf8E/gMACQIC/f39/AH9/f39/QD8/f4A/f79AgD8/QD9//4A/AAE/v4F/QD9///8AP3+/v3+/QD8Agj+/QAB/f8B//4A/f78A/4A/v78APwG/QT9AgAA//wLAf0KDAYJ/v78Af3///0KAAL8EQEEAP8N///8/f8A/AT/CPwB/v//AAL9/f3/AAD9A/z8/f79BwYN/gX8AAAG/f7/DAT9Bf0B/QED/v4B/QH+/wD8/AT9A/0C/gQEBvwD/gL+DAD9Agf8AAj8Bf79/P0BAP3/Bfz9Bf4A/wT+/P79/Ar8///8Bf3+AAj+/AL+/Qb+AAP9AP79/Ar9Avz9/P38/P3+/Qn9/v0EDAEDCwABBv/8//0BBf/+AP0JAwAXAPwF/v79Av39//8F/P3+/QH+/f38/AgG/P79/gD9/wT+AP0AAP7//gAA//7//AMN/gj9AAMGAAkCCQj+AwAB/gAF/vz8BP/+AAT/AA79Avz8/PwCBf78/QIC/Pz9/gD9/QQA/gH9/QX//wIA/f4BAv0E/v79/f79/f0ACf0KBP3+/gAD/f79/P4H///9/f39/f38/AX+/QAC//0ACf8A/AP+CQb+/v/8/QAD/QAA/AD/ABP////9Av39/f8C/f8A/f39AQD9CwD9/f0T/Q/+/fz8//3+//0ABf7+/QT9AQQA///9/vz8//7+/P4B/QT8/v////wCAQL9Bf78/w0C/AAB/P39/f/+AP39AQME/PwBAgH9/AQA/gH9AAD/BP38/v78BwP9/AD8/gb9BwMABvwB/Qb//wwBAv79Avz8/PwLBwAN/f7+/P38/P0E//wC/QgC/f///AUT/AAICAD+Av8A/wD+/gAAAPwE//z/Av0ABgAO/gD+/QQDBAIA/wH+AP8A/P/+/P0P/v0AAgD9/fz9AP3+/P/9AQIB/fz//f/9AAYB/f0A/P39//z9/v0H/f79/v///P0H/f3+BAn8/gD9AvwA//38/P/9AP39/P39BP4E/P8D/f3+/gD9AAH9/QAH/f78DQD//Af9/f4F/QkAAP39/vz9AP79/gD9Cf38//0LAgH8Af/9/QAADAD9/gAA/wf9/g==",
+         "zoom": [
+          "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"
+         ],
+         "photo": "/api/media/m_527ec454-75db-4612-a4e6-41ea9ed85a6d"
+        }
+       ],
+       "ghost": "/api/media/m_3b027f43-2f18-4c4b-8d78-d87d2b0fbf8d",
+       "radiusM": 25,
+       "showGhost": true,
+       "threshold": 0.5
+      }
+     }
+    }
+   },
+   {
+    "id": "cs_mxeybbw7gb2qf8u7",
+    "name": "Team Reindeers",
+    "symbol": "🦌",
+    "overrides": {
+     "carols": {
+      "answer": {
+       "match": "exact",
+       "value": "frosty",
+       "prompt": "What word do the windows show?"
+      }
+     },
+     "stop_mxeyt5uiof15": {
+      "sight": {
+       "refs": [
+        {
+         "fp": 2,
+         "emb": "/f/9CRH9/QoHAP7+/wL9AP0O/v7/B/3/BP8J/gkEAP4H/QAD/f39/v3/AwUAAf7//Qf9/f39//4A//7//f3/B//9Af3//gL9Av8BCP3//QT9AP39AP39/f0GAgAACgH9/QD+/QD//v7+Af39A/0A/QAB/f4E//3+/QEA/f/9/gAACQEC//39/wQC/v39AP39/wP+CQT9AQAA/f0DAP///gP/A//+/wYE/QH9/v79Af8A/QD9/f3+/QD/CAUB/QD+AAAC/v39/QcI/v3//f4EA/8B/gQACgAG/f3+/v79/f3//QH9//8A/f3+AP/9/v/9Af8L/f0F/f0D/QD+/QH9AAIC/f39/QT+AxAB/f4G/gMC/f4AAf79AP0A///9//0I/f/9AAAA//0J//0JCAUK/QL9AgH+Av4KAAL9Df4BAQASAAL+/QAF/QcCA/0A/gD/AAT9/f8DAAH9B/39/f39BAQH/Qr9/wAG/f//CgD9Cv0A/wYB/f0B/QD9//3+/gcCBv7//QEIBAAF/QL9Af/9Awb9/QT9Cf39/f0H/v/+Bv3/Af8A/v/9/f79/QwABP39Af0FAQf9/QEA/Qn+/gT9//3//Q/9/v3//v39/f7+/ggAAP4AFAMADwMDAgL9AP0BAv/9AAIIBwANAP4EAv//AP0B/f8IAP4C/gL9/v/9/ggA/f7+AAD9/QX+AP4AAQAF/gAABf/+/gELAwb+/QQE/gcDAQf9/gD9//4A/f4EA//+/gf/BQv9Av39/f8GAf39/QIB/f79/gD9AAcA/f79/QQBAAX/AP0AA/4G/f/9/QH9/f0BBv0I/gH9/gH+///9/f0DAP0A/f3+/f39/QP//QAB/QEACP4A/gQABAr9/QX9/v4A/f4B/QACABT//wD9Bf3+/f/+/QEAAP0B/QH9FAD//f0R/Qr//f/9//8I/f0ABQD+/QH9BAUA/QH+//39Af39/f3//QH//f79//3/AgH/Cf/9/QsC/f8B/f79/QD9Av3+/gMA/f0J///+/f4E///9AAP9Bf79/v79AgX+/QD9/QX9/gH+Df4E/g79/wwDAP/9EP39/f4KBwAL/f3+/f39/f0EAAAI/wb+AP4A/QEL/gABBwAA//0AAQH+AQQE/v0E//7+AQAACAEGAAMA/f4BDAD+/gIAAQEAAgMA/QcQ//3+AwD+/f7+//79/QL9/wUD/f0A//39/wIC/f8C/f3/AP39/f7//f39//39/f4OA/79BQL9/gD9CgD+A/39/f/9AP/+/f39Bf0E/QAB/v/+/QD9AwL9/QAH//79CAT+AAf+Af4D/QUAAAH+/f0BAP39/wb9Bv3/BP0K//3+AP79/gAACAD+/gAA/Q0AAA==",
+         "zoom": [
+          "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"
+         ],
+         "photo": "/api/media/m_18061a17-7eee-4da9-a8b9-de7e698cfa84"
+        }
+       ],
+       "ghost": "/api/media/m_847c87ad-2ddf-428c-8de7-f690b5788b28",
+       "radiusM": 25,
+       "showGhost": true,
+       "threshold": 0.5
+      }
+     }
+    }
+   }
+  ],
+  "features": {
+   "ar": false,
+   "qr": false,
+   "nfc": false,
+   "cache": false,
+   "hints": true,
+   "photo": true,
+   "sight": true,
+   "staff": false,
+   "teams": true,
+   "phases": false,
+   "answers": true,
+   "cryptex": true,
+   "hotCold": false,
+   "challenges": {
+    "dial": true,
+    "shake": true,
+    "button": true,
+    "chimes": true,
+    "cipher": true,
+    "jigsaw": true,
+    "lights": true,
+    "marble": true,
+    "rhythm": true,
+    "sleigh": true,
+    "steady": true,
+    "compass": true,
+    "cracker": true,
+    "cryptex": true,
+    "scratch": true,
+    "sequence": true,
+    "switches": true,
+    "wrapping": true
+   },
+   "starterKey": false,
+   "leaderboard": true
+  },
+  "joinCodes": [
+   {
+    "code": "REIN-WQTUQGQJ",
+    "label": "Team Reindeers",
+    "clueSetId": "cs_mxeybbw7gb2qf8u7"
+   },
+   {
+    "code": "ELVE-24R6Z37E",
+    "label": "Team Elves",
+    "clueSetId": "cs_mxeyb61hb865ebe0"
+   }
+  ],
+  "windowEnd": "23:59",
+  "printables": [
+   {
+    "path": "/printables/christmas-carol/christmas-carol-team-cards.svg",
+    "label": "Checkpoint 5 · Team riddle cards",
+    "checkpointId": ""
+   },
+   {
+    "path": "/printables/christmas-carol/christmas-carol-grid-holly.svg",
+    "label": "Checkpoint 5 · Team A holly grid",
+    "checkpointId": ""
+   },
+   {
+    "path": "/printables/christmas-carol/christmas-carol-mask-holly.svg",
+    "label": "Checkpoint 5 · Team A holly mask",
+    "checkpointId": ""
+   },
+   {
+    "path": "/printables/christmas-carol/christmas-carol-grid-bell.svg",
+    "label": "Checkpoint 5 · Team B bell grid",
+    "checkpointId": ""
+   },
+   {
+    "path": "/printables/christmas-carol/christmas-carol-mask-bell.svg",
+    "label": "Checkpoint 5 · Team B bell mask",
+    "checkpointId": ""
+   },
+   {
+    "path": "/printables/christmas-carol/christmas-carol-grid-mitten.svg",
+    "label": "Checkpoint 5 · Team C mitten grid"
+   },
+   {
+    "path": "/printables/christmas-carol/christmas-carol-mask-mitten.svg",
+    "label": "Checkpoint 5 · Team C mitten mask"
+   },
+   {
+    "path": "/printables/christmas-carol/christmas-carol-grid-snowflake.svg",
+    "label": "Checkpoint 5 · Team D snowflake grid"
+   },
+   {
+    "path": "/printables/christmas-carol/christmas-carol-mask-snowflake.svg",
+    "label": "Checkpoint 5 · Team D snowflake mask"
+   },
+   {
+    "path": "/printables/christmas-present/christmas-present-net.svg",
+    "label": "Checkpoint 7 · Parcel net (cut and score)",
+    "checkpointId": ""
+   },
+   {
+    "path": "/printables/christmas-present/christmas-present-insert-back.svg",
+    "label": "Checkpoint 7 · Common symbol face",
+    "checkpointId": ""
+   },
+   {
+    "path": "/printables/christmas-present/christmas-present-insert-holly.svg",
+    "label": "Checkpoint 7 · Team A hidden letter face",
+    "checkpointId": ""
+   },
+   {
+    "path": "/printables/christmas-present/christmas-present-insert-bell.svg",
+    "label": "Checkpoint 7 · Team B hidden letter face",
+    "checkpointId": ""
+   },
+   {
+    "path": "/printables/christmas-present/christmas-present-insert-mitten.svg",
+    "label": "Checkpoint 7 · Team C hidden letter face"
+   },
+   {
+    "path": "/printables/christmas-present/christmas-present-insert-snowflake.svg",
+    "label": "Checkpoint 7 · Team D hidden letter face"
+   }
+  ],
+  "starterKey": "NOEL",
+  "mysteryWord": {
+   "word": "JINGLE",
+   "title": "Letters from Santa",
+   "stopId": "gift-box"
+  },
+  "sitePlanFit": "fit",
+  "windowStart": "00:00",
+  "hideTopAfter": "23:59",
+  "quickMessages": [
+   {
+    "id": "qm-hint",
+    "for": "team",
+    "text": "{team}, stuck at {checkpoint}? Tap Hint on your clue screen; the first one is free.",
+    "label": "Try a hint"
+   },
+   {
+    "id": "qm-sight",
+    "for": "team",
+    "text": "At {checkpoint}, show the image on a second screen. If the camera struggles, type the checkpoint code shown in the final hint.",
+    "label": "Sight backup"
+   },
+   {
+    "id": "qm-finale",
+    "for": "all",
+    "text": "The last gift is ready. Enter your four digits in the order you earned them.",
+    "label": "Gift box"
+   }
+  ]
+ }
+}
