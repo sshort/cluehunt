@@ -18,6 +18,7 @@ import * as E from '../shared/engine';
 import type { Hunt } from '../shared/types';
 import { featuresOf } from '../shared/features';
 import { teamMark, unassignedTeams } from '../shared/clueSets';
+import { AssignWaiting } from './AssignWaiting';
 import { TeamBadge } from '../components/TeamBadge';
 import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, runResults, update, useDB, useNow, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -243,7 +244,7 @@ export function GamesMaster() {
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
           <InstallButton className="ghost dark" />
           <button className="ghost dark" onClick={() => setJoinQr(true)}>Join QR</button>
-          {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} disabled={!clueSetReady} title={!clueSetReady ? 'Every joined team needs a Builder team (Teams page) before this wave starts.' : states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
+          {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} disabled={!clueSetReady} title={!clueSetReady ? 'Everyone in this wave needs a team first: put solo players in a team, and choose the version each team plays (see above).' : states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
           {!clueSetReady && <Link to={O.gm('teams')} className="small" style={{ color: 'var(--brass-text)' }}>{(() => {
             if (!missingClueSets.length) return 'Wait for a team to join with its team code';
             const solo = missingClueSets.filter((t) => isSoloCode(t.code)).length;
@@ -268,6 +269,7 @@ export function GamesMaster() {
         </div>
       )}
       <DeviceOnlyNote />
+      <AssignWaiting />
       {sampleTeams > 0 && (
         <div role="note" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '8px 24px', textAlign: 'center', lineHeight: 1.45 }}>
           <b style={{ fontWeight: 600 }}>This game still has the sample’s made-up teams and progress.</b>{' '}
