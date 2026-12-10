@@ -22,6 +22,23 @@ describe('Builder teams', () => {
     expect(unassignedTeams(hunt, [team, { ...team, id: 'other', clueSetId: undefined }]).map((t) => t.id)).toEqual(['other']);
   });
 
+  it('gives a team its own hints, a blank one falling back to the default, kept through a hunt file and sealing', () => {
+    const hunt = seedHunt();
+    const stop = hunt.stops[0];
+    stop.hints = ['Default one', 'Default two', 'Default three'];
+    hunt.clueSets = [{ id: 'holly', name: 'Holly', overrides: { [stop.id]: { hints: ['Holly one', '  ', 'Holly three'] } } }];
+    expect(huntForClueSet(hunt, team).stops[0].hints).toEqual(['Holly one', 'Default two', 'Holly three']);
+    expect(huntForClueSet(hunt, { ...team, clueSetId: undefined }).stops[0].hints).toEqual(['Default one', 'Default two', 'Default three']);
+    expect(sealHunt(huntForClueSet(hunt, team), 'salt', 'WORD').stops[0].hints).toEqual(['Holly one', 'Default two', 'Holly three']);
+    const parsed = parseHuntFile(JSON.stringify({ hunt }), hunt);
+    expect(parsed.ok && parsed.hunt.clueSets?.[0].overrides[stop.id].hints).toEqual(['Holly one', '', 'Holly three']);
+    // All blank: no hints of its own, so nothing is kept.
+    hunt.clueSets[0].overrides[stop.id].hints = ['', ' ', ''];
+    expect(huntForClueSet(hunt, team).stops[0].hints).toEqual(['Default one', 'Default two', 'Default three']);
+    const blank = parseHuntFile(JSON.stringify({ hunt }), hunt);
+    expect(blank.ok && blank.hunt.clueSets?.[0].overrides[stop.id]).toBeUndefined();
+  });
+
   it('gives each team its own jigsaw picture, and several live teams can share one Builder team', () => {
     const hunt = seedHunt();
     const stop = hunt.stops[0];

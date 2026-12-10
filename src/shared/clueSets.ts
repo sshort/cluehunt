@@ -43,6 +43,7 @@ export function stopVersion(hunt: Hunt, stop: Stop, key: string): Stop {
     ...stop,
     ...(override.clue !== undefined ? { clue: override.clue } : {}),
     ...(override.answer ? { answer: { ...override.answer } } : {}),
+    ...(override.hints?.some((h) => h.trim()) ? { hints: stop.hints.map((h, i) => override.hints![i]?.trim() || h) as Stop['hints'] } : {}),
     ...(override.challenge && stop.challenge ? { challenge: override.challenge } : {}),
     ...(override.photo && stop.type === 'Photo' ? { photo: override.photo } : {}),
     ...(override.sight && stop.type === 'Sight' ? { sight: override.sight } : {}),
