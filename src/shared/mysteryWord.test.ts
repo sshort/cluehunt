@@ -116,4 +116,62 @@ describe('mystery word', () => {
     expect(r.hunt.mysteryWord).toEqual({ word: 'SNOW', stopId: 'firepit' });
     expect(r.hunt.stops.filter((s) => s.letter).map((s) => s.letter).join('')).toBe('WOSN');
   });
+
+  describe('a finale with letter wheels', () => {
+    /** SNOW opens the finale cryptex; no checkpoint gives a digit. */
+    const wheels = (): Hunt => {
+      const h = seedHunt();
+      h.phases = [];
+      for (const s of h.stops) delete s.digit;
+      const fin = h.stops.at(-1)!;
+      fin.opensWith = 'word';
+      h.mysteryWord = { word: 'snow', stopId: fin.id };
+      const at = (id: string, letter: string) => { h.stops.find((s) => s.id === id)!.letter = letter; };
+      at('kitchen', 'W'); at('drawing', 'O'); at('ww-hall', 'S'); at('pool', 'N');
+      return syncMysteryWord(h);
+    };
+
+    it('opens with the word, on the phone and sealed', () => {
+      const h = wheels();
+      expect(h.stops.at(-1)!.answer).toBeUndefined(); // the cryptex checks the word, not an answer box
+      expect(E.combination(h)).toBe('SNOW');
+      expect(mysteryWordProblem(h)).toBeNull();
+      expect(clueSetPublishProblem(h)).toBeNull();
+      const copy = sealHunt(h, 'game-123', E.combination(h));
+      expect(JSON.stringify(copy)).not.toMatch(/snow/i);
+      const g = playThrough(copy, { drawing: '7', 'ww-sitting': '3', bar: '1', lake: '9' });
+      const { ss, st } = g.state();
+      expect(st.letters.map((l) => l.letter).join('')).toBe('WOSN');
+      const wrong = E.tryFinale(copy, st, ss, 'WONS', 'p1');
+      expect(wrong).toMatchObject({ ok: false, reason: expect.stringMatching(/letters in another order/) });
+      expect(E.tryFinale(copy, st, ss, 'snow', 'p1').ok).toBe(true);
+    });
+
+    it('works with rotated routes, as the finale stays last', () => {
+      const h = wheels();
+      h.routes = { rotate: true };
+      expect(mysteryWordProblem(h)).toBeNull();
+    });
+
+    it('refuses digits, a missing word or a lock with the wrong number of wheels', () => {
+      let h = wheels();
+      h.stops[2].digit = 7;
+      expect(mysteryWordProblem(h)).toMatch(/letter wheels, so the checkpoints’ digits aren’t used/);
+      h = wheels();
+      h.mysteryWord!.stopId = 'firepit';
+      expect(mysteryWordProblem(h)).toMatch(/opens with the mystery word/);
+      h = wheels();
+      h.stops.at(-1)!.lock = { kind: 'cryptex', finish: 'code', wheels: 5 };
+      expect(mysteryWordProblem(h)).toMatch(/5 letter wheels but SNOW has 4 letters/);
+      h.stops.at(-1)!.lock!.wheels = 4;
+      expect(mysteryWordProblem(h)).toBeNull();
+    });
+
+    it('survives a hunt file', () => {
+      const r = parseHuntFile(JSON.stringify({ hunt: wheels() }), seedHunt());
+      if (!r.ok) throw new Error(r.error);
+      expect(r.hunt.stops.at(-1)!.opensWith).toBe('word');
+      expect(E.combination(r.hunt)).toBe('SNOW');
+    });
+  });
 });

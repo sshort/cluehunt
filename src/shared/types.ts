@@ -141,6 +141,7 @@ export interface Stop {
   instruction?: string; // e.g. "Shine your UV torch on the card"
   digit?: number; // lockbox digit this stop unlocks (absent from players' copy: see sealedDigit)
   lock?: PhysicalLock; // the finale only: a real cryptex or padlock instead of the one on the phone
+  opensWith?: 'word'; // the finale only: its wheels are letters, set to the mystery word (missing: number wheels, the checkpoints' digits)
   sealedDigit?: number[]; // players' copy: the digit, sealed per accepted answer form (seal.ts)
   letter?: string; // one letter (A–Z) of the hunt's mystery word that this stop gives (absent from players' copy: see sealedLetter)
   sealedLetter?: number[]; // players' copy: the letter (0–25), sealed per accepted answer form, like sealedDigit

@@ -420,6 +420,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       ...(str(s.instruction) ? { instruction: str(s.instruction) } : {}),
       ...(Number.isInteger(s.digit) && s.digit >= 0 && s.digit <= 9 ? { digit: s.digit } : {}),
       ...(typeof s.letter === 'string' && /^[A-Za-z]$/.test(s.letter) ? { letter: s.letter.toUpperCase() } : {}),
+      ...(type === 'Lockbox' && s.opensWith === 'word' ? { opensWith: 'word' as const } : {}),
       ...(type === 'Lockbox' && s.lock && ['cryptex', 'padlock'].includes(s.lock.kind) ? { lock: {
         kind: s.lock.kind,
         finish: ['code', 'word', 'host'].includes(s.lock.finish) ? s.lock.finish : 'code',

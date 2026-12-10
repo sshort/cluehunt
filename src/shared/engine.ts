@@ -85,7 +85,14 @@ export function digitSlots(hunt: Hunt): { s: Stop; i: number }[] {
   return hunt.stops.map((s, i) => ({ s, i })).filter(({ s }) => hasDigit(s)).sort((a, b) => at(a.i) - at(b.i));
 }
 
+/** Whether the finale's wheels are letters, set to the mystery word (else numbers: the checkpoints' digits). */
+export function finaleOpensWithWord(hunt: Hunt): boolean {
+  return hunt.stops[finaleIndex(hunt)]?.opensWith === 'word';
+}
+
+/** What opens the finale: the mystery word on letter wheels, or the digits in checkpoint order. */
 export function combination(hunt: Hunt): string {
+  if (finaleOpensWithWord(hunt)) return (hunt.mysteryWord?.word ?? '').toUpperCase().replace(/[^A-Z]/g, '');
   return digitSlots(hunt).filter(({ s }) => s.digit !== undefined).map(({ s }) => String(s.digit)).join('');
 }
 
@@ -701,8 +708,10 @@ export function tryFinale(hunt: Hunt, st: TeamState, session: SessionState, comb
   if (fin.lock?.finish === 'word') return { ok: false, reason: `Open the ${lockName(hunt)}, then type the word you find inside.`, events: [] };
   if (fin.lock?.finish === 'host') return { ok: false, reason: `Show the host your open ${lockName(hunt)}: they’ll mark you finished.`, events: [] };
   const base = { teamId: st.team.id, playerId, stopId: fin.id };
+  const word = fin.opensWith === 'word';
+  if (word) combo = combo.toUpperCase().replace(/[^A-Z]/g, '');
   if (hunt.seal ? sealedComboMatches(hunt, combo) : combo === combination(hunt)) return { ok: true, events: [{ ...base, kind: 'finale_open', data: { combo } }] };
-  return { ok: false, reason: 'Not quite. Check the order of your digits.', events: [{ ...base, kind: 'finale_wrong', data: { combo } }] };
+  return { ok: false, reason: word ? 'Not quite. Try your letters in another order.' : 'Not quite. Check the order of your digits.', events: [{ ...base, kind: 'finale_wrong', data: { combo } }] };
 }
 
 /* ---------------- reports ---------------- */
