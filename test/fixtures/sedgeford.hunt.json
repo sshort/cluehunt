@@ -1,0 +1,710 @@
+{
+  "format": "cluehunt.hunt",
+  "version": 2,
+  "exportedAt": "2026-12-04T11:44:00.916Z",
+  "hunt": {
+    "title": "The Sedgeford Hunt",
+    "couple": "[COUPLE NAMES]",
+    "date": "[DATE]",
+    "venue": "Sedgeford Hall Estate",
+    "sitePlan": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%2070%22%3E%3Crect%20width%3D%22100%22%20height%3D%2270%22%20fill%3D%22%23EEF1EC%22%2F%3E%3Cg%20font-family%3D%22Inter%2Csans-serif%22%20font-size%3D%222.4%22%20fill%3D%22%233E4842%22%3E%3Cpath%20d%3D%22M66%2030%20Q80%2026%2097%2034%20L97%2068%20L60%2068%20Q58%2050%2066%2030z%22%20fill%3D%22%23E1EAD9%22%20%2F%3E%3Cellipse%20cx%3D%2285%22%20cy%3D%2254%22%20rx%3D%2211%22%20ry%3D%227%22%20fill%3D%22%23CFE0E6%22%20stroke%3D%22%23B5CDD6%22%20stroke-width%3D%22.4%22%20%2F%3E%3Ctext%20x%3D%2279%22%20y%3D%2264.5%22%3EPrivate%20lake%3C%2Ftext%3E%3Ctext%20x%3D%2270%22%20y%3D%2233%22%3EParkland%3C%2Ftext%3E%3Crect%20x%3D%224%22%20y%3D%229%22%20width%3D%2220%22%20height%3D%2227%22%20rx%3D%221.5%22%20fill%3D%22%23DDE5DF%22%20%2F%3E%3Ctext%20x%3D%225.5%22%20y%3D%2212.5%22%3EWest%20Wing%3C%2Ftext%3E%3Crect%20x%3D%2226%22%20y%3D%229%22%20width%3D%2236%22%20height%3D%2228%22%20rx%3D%221.5%22%20fill%3D%22%23DDE5DF%22%20%2F%3E%3Ctext%20x%3D%2227.5%22%20y%3D%2212.5%22%3EMain%20Hall%3C%2Ftext%3E%3Crect%20x%3D%2253%22%20y%3D%2236%22%20width%3D%2210%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%23E6EEE7%22%20stroke%3D%22%23C9D6CC%22%20stroke-width%3D%22.4%22%20%2F%3E%3Crect%20x%3D%224%22%20y%3D%2242%22%20width%3D%2216%22%20height%3D%2212%22%20rx%3D%221%22%20fill%3D%22%23D9E3E6%22%20%2F%3E%3Ctext%20x%3D%225.5%22%20y%3D%2245.5%22%3EPool%20house%3C%2Ftext%3E%3Crect%20x%3D%2224%22%20y%3D%2241%22%20width%3D%2220%22%20height%3D%2213%22%20rx%3D%221%22%20fill%3D%22%23EDE6D6%22%20%2F%3E%3Ctext%20x%3D%2225.5%22%20y%3D%2244.5%22%3ECourtyard%3C%2Ftext%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2258%22%20r%3D%224.5%22%20fill%3D%22none%22%20stroke%3D%22%23B9895A%22%20stroke-width%3D%22.6%22%20stroke-dasharray%3D%221%201%22%20%2F%3E%3Cpath%20d%3D%22M20%2048%20H24%20M44%2050%20Q60%2052%2074%2052%22%20stroke%3D%22%23C9C2B2%22%20stroke-width%3D%22.8%22%20fill%3D%22none%22%20stroke-dasharray%3D%221.5%201%22%20%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+    "starterKey": "LOVE",
+    "windowStart": "18:30",
+    "windowEnd": "20:00",
+    "hideTopAfter": "21:00",
+    "prize": "Collect your prize under the dining table and join the toast.",
+    "hotColdView": "radar",
+    "scoring": {
+      "solvePts": 50,
+      "hintCosts": [
+        0,
+        10,
+        25
+      ],
+      "wrongPenalty": 5,
+      "flagAfterMin": 12,
+      "pingShowSec": 20,
+      "pingCooldownSec": 15
+    },
+    "phases": [
+      {
+        "id": "house",
+        "name": "The House",
+        "beforeMsg": "",
+        "betweenMsg": "",
+        "afterMsg": ""
+      },
+      {
+        "id": "grounds",
+        "name": "The Grounds",
+        "beforeMsg": "The garden opens when the drinks reception moves outside.",
+        "betweenMsg": "The courtyard bar is closed for the speeches. Enjoy them!",
+        "afterMsg": "The grounds are closed after dark. Head back inside."
+      },
+      {
+        "id": "finale",
+        "name": "The Finale",
+        "beforeMsg": "Keep your digits safe and gather in the Dining Room for the toast.",
+        "betweenMsg": "",
+        "afterMsg": ""
+      }
+    ],
+    "quickMessages": [
+      {
+        "id": "qm-hint",
+        "for": "team",
+        "label": "Try a hint",
+        "text": "{team}, you’ve been at {stop} a while. Tap “Hint” on your clue screen for a nudge."
+      },
+      {
+        "id": "qm-close",
+        "for": "team",
+        "label": "You’re close",
+        "text": "You’re very close! Look carefully around {stop}: high, low and behind things."
+      },
+      {
+        "id": "qm-coming",
+        "for": "team",
+        "label": "Help is coming",
+        "text": "Help is on the way. Stay where you are and we’ll find you."
+      },
+      {
+        "id": "qm-checking",
+        "for": "team",
+        "label": "Checking the tag",
+        "text": "We’re checking the tag at {stop}. If it won’t scan, type the code printed beside it on the Scan screen."
+      },
+      {
+        "id": "qm-unlocked",
+        "for": "team",
+        "label": "Unlocked for you",
+        "text": "We’ve unlocked that stop for you. Your next clue is ready."
+      },
+      {
+        "id": "qm-bar",
+        "for": "all",
+        "label": "Bar closing",
+        "text": "The courtyard bar closes for speeches at 19:45. Stop 9 reopens at 20:00."
+      },
+      {
+        "id": "qm-speeches",
+        "for": "all",
+        "label": "Speeches soon",
+        "text": "Speeches start in 10 minutes. Please make your way to the Dining Room; the hunt pauses until they’re over."
+      },
+      {
+        "id": "qm-last",
+        "for": "all",
+        "label": "15 minutes left",
+        "text": "Fifteen minutes left! Head for the cryptex in the Dining Room."
+      },
+      {
+        "id": "qm-weather",
+        "for": "all",
+        "label": "Rain plan",
+        "text": "Rain on the way: outdoor stops are paused. Stay inside and keep going with the house stops."
+      }
+    ],
+    "stops": [
+      {
+        "id": "kitchen",
+        "name": "Main Hall Kitchen",
+        "location": "Main Hall · Kitchen",
+        "zone": "Main Hall",
+        "type": "QR",
+        "clue": "To start your quest, seek out the heart of the house,\nWhere warmth radiates—not a fire, nor a mouse.\nIt’s heavy and cast-iron, always ready to bake,\nLook near its warm doors for the next step to take.",
+        "code": "KIT-01",
+        "hints": [
+          "Think cooking, not fireplaces.",
+          "It’s the big cast-iron range in the Main Hall Kitchen.",
+          "Check the jars and utensil pots beside the Aga."
+        ],
+        "findMe": "Taped to the side of a jar/utensil pot near the Aga (away from heat)",
+        "backupSpot": "Kitchen table, under the fruit bowl",
+        "estMin": 5,
+        "map": {
+          "x": 36,
+          "y": 20
+        },
+        "phaseId": "house",
+        "notes": [],
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "snooker",
+        "name": "The Snooker Room",
+        "location": "Main Hall · Snooker Room",
+        "zone": "Main Hall",
+        "type": "NFC",
+        "clue": "Step away from the ovens and follow the cue,\nTo a room made for potting the red, pink, and blue.\nFind the baize-covered table where champions play,\nCheck under the pockets to find your next way.",
+        "code": "SNK-02",
+        "challenge": {
+          "kind": "switches",
+          "title": "Light the pockets",
+          "prompt": "Each switch lights its pocket and flips the ones beside it. Light all six pockets to rack up your clue.",
+          "size": 6
+        },
+        "hints": [
+          "Red, pink and blue are ball colours.",
+          "Head to the Snooker Room.",
+          "Feel inside or under the table pockets."
+        ],
+        "findMe": "Tucked just inside or underneath one of the snooker table pockets",
+        "backupSpot": "Cue rack on the wall",
+        "estMin": 5,
+        "map": {
+          "x": 48,
+          "y": 15
+        },
+        "phaseId": "house",
+        "notes": [],
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "drawing",
+        "name": "The Theatre / Drawing Room",
+        "location": "Main Hall · Drawing Room",
+        "zone": "Main Hall",
+        "type": "QR",
+        "clue": "No actors tread boards here, though “Theatre”’s the name,\nWhere curtains divide off the space for a game.\nSeek the grand drawing room where the open fire glows,\nAnd search near the hearth where the mantelpiece goes.",
+        "code": "DRW-03",
+        "answer": {
+          "value": "7",
+          "match": "number",
+          "prompt": "What number is on the brass card?"
+        },
+        "instruction": "The card here carries Digit #1 for the cryptex.",
+        "digit": 7,
+        "hints": [
+          "It’s called the Theatre, but no plays happen there.",
+          "The Drawing Room with the open fire.",
+          "Check the mantelpiece and the fireplace tools."
+        ],
+        "findMe": "On the mantelpiece or beside the fireplace tools",
+        "backupSpot": "Side table by the window",
+        "estMin": 6,
+        "map": {
+          "x": 56,
+          "y": 26
+        },
+        "phaseId": "house",
+        "notes": [],
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "conservatory",
+        "name": "The Conservatory",
+        "location": "Main Hall · Conservatory",
+        "zone": "Main Hall",
+        "type": "QR",
+        "clue": "From panelled old walls to a room full of light,\nSurrounded by glass, looking out left and right.\nStep into the space where the indoors meets green,\nLook under a seat where the garden is seen.",
+        "code": "CON-04",
+        "challenge": {
+          "kind": "jigsaw",
+          "title": "Glasshouse jigsaw",
+          "prompt": "Tap two tiles to swap them. Rebuild the picture to open the clue.",
+          "size": 3
+        },
+        "hints": [
+          "A room made almost entirely of glass.",
+          "The Conservatory.",
+          "Look under the chairs and plant pots."
+        ],
+        "findMe": "Taped underneath one of the conservatory chairs or plant pots",
+        "backupSpot": "Windowsill by the garden door",
+        "estMin": 5,
+        "map": {
+          "x": 58,
+          "y": 40
+        },
+        "phaseId": "house",
+        "notes": [],
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "link",
+        "name": "Galley / West Snug Door",
+        "location": "Ground floor link door",
+        "zone": "Main Hall",
+        "type": "NFC",
+        "clue": "Two halves of a mansion made into one whole,\nFind the ground-floor connection to reach your next goal.\nSlip between Kitchen and Snug through the secret-style link,\nAnd check by the doorway before you can blink.",
+        "code": "LNK-05",
+        "challenge": {
+          "kind": "button",
+          "title": "The secret door",
+          "prompt": "Press and hold to ease the hidden link door open.",
+          "holdSec": 3
+        },
+        "hints": [
+          "The house is two halves joined together.",
+          "Find the ground-floor door between the Galley kitchen and the West Snug.",
+          "Behind the doorstop or along the door frame."
+        ],
+        "findMe": "Tucked behind the doorstop or frame of the ground-floor link door",
+        "backupSpot": "Light switch plate beside the door",
+        "estMin": 6,
+        "map": {
+          "x": 27,
+          "y": 22
+        },
+        "phaseId": "house",
+        "notes": [],
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "ww-sitting",
+        "name": "West Wing Sitting Room",
+        "location": "West Wing · Sitting Room",
+        "zone": "West Wing",
+        "type": "QR",
+        "clue": "Now you’re in the West Wing, where panelled walls stand,\nAnd a wood-burning stove warms the room close at hand.\nLook down at the rug—rich and red on the floor—\nOr check in the log basket right by the door.",
+        "code": "WWS-06",
+        "answer": {
+          "value": "3",
+          "match": "number",
+          "prompt": "What number is on the brass card?"
+        },
+        "instruction": "The card here carries Digit #2 for the cryptex.",
+        "digit": 3,
+        "hints": [
+          "Panelled walls and a wood-burning stove, in the West Wing.",
+          "The West Wing Sitting Room.",
+          "Under the edge of the red rug, or in the log basket."
+        ],
+        "findMe": "Under the edge of the red rug or inside the log basket",
+        "backupSpot": "Bookshelf, second shelf",
+        "estMin": 6,
+        "map": {
+          "x": 14,
+          "y": 16
+        },
+        "phaseId": "house",
+        "notes": [],
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "ww-hall",
+        "name": "West Wing Entrance Hall",
+        "location": "West Wing · Entrance Hall",
+        "zone": "West Wing",
+        "type": "NFC",
+        "clue": "Look up to the ceiling where daylight pours through,\nA bright, airy hall with a vertical view.\nNear a basket of wicker or table and lamp,\nYour next cryptic message is waiting on camp.",
+        "code": "WWH-07",
+        "challenge": {
+          "kind": "sequence",
+          "title": "Skylight sequence",
+          "prompt": "Watch the skylight panes glow, then tap them back in the same order.",
+          "rounds": 4
+        },
+        "hints": [
+          "Look up for a skylight.",
+          "The West Wing Entrance Hall.",
+          "Inside a wicker basket or under a lamp base."
+        ],
+        "findMe": "Inside a wicker basket or under a lamp base beneath the skylight",
+        "backupSpot": "Coat stand by the door",
+        "estMin": 5,
+        "map": {
+          "x": 10,
+          "y": 30
+        },
+        "phaseId": "house",
+        "notes": [],
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "pool",
+        "name": "Indoor Pool Entrance",
+        "location": "Pool house · exterior door",
+        "zone": "Grounds",
+        "type": "QR",
+        "clue": "Twelve metres by eight of warm water inside,\nWith a sauna nearby where the steam likes to hide.\nDon’t splash in just yet—keep your boots on the ground,\nJust outside the pool doors, the next clue is found.",
+        "code": "POL-08",
+        "hints": [
+          "Twelve metres by eight of warm water.",
+          "The indoor pool, but stay outside!",
+          "The exterior door handle, or the bench nearby."
+        ],
+        "findMe": "Taped inside the exterior door handle or under a nearby bench",
+        "backupSpot": "Planter beside the pool doors",
+        "estMin": 6,
+        "map": {
+          "x": 12,
+          "y": 50
+        },
+        "phaseId": "grounds",
+        "notes": [],
+        "gps": {
+          "lat": 52.909853,
+          "lng": 0.553637,
+          "by": "estimate"
+        },
+        "hotCold": {
+          "enabled": true,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "bar",
+        "name": "Courtyard Bar & BBQ",
+        "location": "Courtyard · outdoor bar",
+        "zone": "Grounds",
+        "type": "Live staff",
+        "clue": "Step out to the gravel where borders bloom bright,\nAnd a rustic wood bar serves the guests day and night.\nBeside the brick grill where the charcoal is laid,\nFind the next hidden note in the outdoor bar’s shade.",
+        "code": "BAR-09",
+        "answer": {
+          "value": "1",
+          "match": "number",
+          "prompt": "What did the napkin reveal?"
+        },
+        "instruction": "Tell the bartender “Sedgeford sunset”, then shine your mini UV torch on the napkin to reveal Digit #3.",
+        "digit": 1,
+        "hints": [
+          "Gravel, flowers and a brick grill.",
+          "The Courtyard outdoor bar & BBQ.",
+          "Behind a bar shelf or under the wooden counter. The password is “Sedgeford sunset”."
+        ],
+        "findMe": "Tucked behind a bar shelf or under the edge of the wooden counter",
+        "backupSpot": "Bartender holds a spare card",
+        "estMin": 8,
+        "map": {
+          "x": 34,
+          "y": 48
+        },
+        "phaseId": "grounds",
+        "notes": [],
+        "gps": {
+          "lat": 52.909906,
+          "lng": 0.55462,
+          "by": "estimate"
+        },
+        "hotCold": {
+          "enabled": true,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "firepit",
+        "name": "Corten Steel Firepit",
+        "location": "Garden · firepit circle",
+        "zone": "Grounds",
+        "type": "QR + NFC",
+        "clue": "When evening draws in and the stars start to show,\nGuests gather around this rusted-steel glow.\nSearch the circle of seating built around the fire’s heart,\nFor the clue that will send you to the woodland part.",
+        "code": "FIR-10",
+        "hints": [
+          "Rusted steel that glows at night.",
+          "The Corten steel firepit.",
+          "Under one of the benches around it."
+        ],
+        "findMe": "Under one of the surrounding garden benches/seats",
+        "backupSpot": "Log store next to the firepit",
+        "estMin": 6,
+        "map": {
+          "x": 50,
+          "y": 58
+        },
+        "phaseId": "grounds",
+        "notes": [],
+        "gps": {
+          "lat": 52.909637,
+          "lng": 0.555335,
+          "by": "estimate"
+        },
+        "hotCold": {
+          "enabled": true,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "lake",
+        "name": "Private Lake Viewpoint",
+        "location": "Parkland · lake bank",
+        "zone": "Grounds",
+        "type": "Hidden cache",
+        "clue": "Look out past the meadows where wild deer may graze,\nTo the glassy still water reflecting the rays.\nFollow the path toward the edge of the lake,\n(Keep dry on the bank!) for the next clue to take.",
+        "code": "LAK-11",
+        "answer": {
+          "value": "9",
+          "match": "number",
+          "prompt": "What digit is on the scroll in the cache?"
+        },
+        "instruction": "Open the magnetic nano-cache: the micro-scroll carries Digit #4. Stay on the bank.",
+        "digit": 9,
+        "hints": [
+          "Deer graze; still water reflects the sky.",
+          "The private lake viewpoint. Stay on the bank.",
+          "Fence post, tree trunk or bench overlooking the water."
+        ],
+        "findMe": "Attached to a fence post, tree trunk, or bench overlooking the water",
+        "backupSpot": "Gate post at the start of the lake path",
+        "estMin": 10,
+        "map": {
+          "x": 84,
+          "y": 52
+        },
+        "phaseId": "grounds",
+        "notes": [],
+        "gps": {
+          "lat": 52.909799,
+          "lng": 0.556856,
+          "by": "estimate"
+        },
+        "hotCold": {
+          "enabled": true,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      },
+      {
+        "id": "cryptex",
+        "name": "Venue Cryptex",
+        "location": "Main Hall · Dining Room",
+        "zone": "Main Hall",
+        "type": "Lockbox",
+        "clue": "You’ve wandered the parkland and searched every wing,\nNow return to the table fit for a king.\nWhere thirty can dine in the grandest of halls,\nLook beneath the main table—the final prize calls!",
+        "code": "CRY-12",
+        "instruction": "Set the cryptex to your four digits, in stop order.",
+        "hints": [
+          "A table fit for a king.",
+          "The Main Hall Dining Room, the 30-seater table.",
+          "Underneath the centre of the grand dining table."
+        ],
+        "findMe": "Taped under the centre of the grand 30-seater dining table",
+        "backupSpot": "Games Master holds the spare code card",
+        "estMin": 6,
+        "map": {
+          "x": 44,
+          "y": 32
+        },
+        "phaseId": "finale",
+        "notes": [],
+        "hotCold": {
+          "enabled": false,
+          "unlockMin": 0.5,
+          "radiusM": 30
+        }
+      }
+    ]
+  },
+  "setup": [
+    {
+      "id": "si_kitchen",
+      "item": "QR card",
+      "code": "KIT-01",
+      "stopId": "kitchen",
+      "spot": "Taped to the side of a jar/utensil pot near the Aga (away from heat)",
+      "route": "Main Hall",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_snooker",
+      "item": "NFC tag",
+      "code": "SNK-02",
+      "stopId": "snooker",
+      "spot": "Tucked just inside or underneath one of the snooker table pockets",
+      "route": "Main Hall",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_drawing",
+      "item": "QR card",
+      "code": "DRW-03",
+      "stopId": "drawing",
+      "spot": "On the mantelpiece or beside the fireplace tools",
+      "route": "Main Hall",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_conservatory",
+      "item": "QR card",
+      "code": "CON-04",
+      "stopId": "conservatory",
+      "spot": "Taped underneath one of the conservatory chairs or plant pots",
+      "route": "Main Hall",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_link",
+      "item": "NFC tag",
+      "code": "LNK-05",
+      "stopId": "link",
+      "spot": "Tucked behind the doorstop or frame of the ground-floor link door",
+      "route": "Main Hall",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_ww-sitting",
+      "item": "QR card",
+      "code": "WWS-06",
+      "stopId": "ww-sitting",
+      "spot": "Under the edge of the red rug or inside the log basket",
+      "route": "West Wing",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_ww-hall",
+      "item": "NFC tag",
+      "code": "WWH-07",
+      "stopId": "ww-hall",
+      "spot": "Inside a wicker basket or under a lamp base beneath the skylight",
+      "route": "West Wing",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_pool",
+      "item": "QR card",
+      "code": "POL-08",
+      "stopId": "pool",
+      "spot": "Taped inside the exterior door handle or under a nearby bench",
+      "route": "Grounds",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_bar",
+      "item": "Staff cheat sheet",
+      "code": "BAR-09",
+      "stopId": "bar",
+      "spot": "Tucked behind a bar shelf or under the edge of the wooden counter",
+      "route": "Grounds",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_firepit",
+      "item": "QR plaque + NFC tag",
+      "code": "FIR-10",
+      "stopId": "firepit",
+      "spot": "Under one of the surrounding garden benches/seats",
+      "route": "Grounds",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_lake",
+      "item": "Nano-cache",
+      "code": "LAK-11",
+      "stopId": "lake",
+      "spot": "Attached to a fence post, tree trunk, or bench overlooking the water",
+      "route": "Grounds",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_cryptex",
+      "item": "Venue cryptex",
+      "code": "Combination 7319",
+      "stopId": "cryptex",
+      "spot": "Taped under the centre of the grand 30-seater dining table",
+      "route": "Main Hall",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_napkins",
+      "item": "UV napkins + torches",
+      "code": "8 sets",
+      "stopId": "bar",
+      "spot": "Under the bar in the labelled box",
+      "route": "Grounds",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_cards",
+      "item": "Team cards",
+      "code": "8 cards",
+      "stopId": null,
+      "spot": "One per reception table",
+      "route": "Main Hall",
+      "status": "Not placed"
+    }
+  ],
+  "kit": [
+    {
+      "id": "k0",
+      "name": "NFC stickers (NTAG213; on-metal for the firepit)",
+      "qty": 6,
+      "packed": false
+    },
+    {
+      "id": "k1",
+      "name": "QR cards and plaques",
+      "qty": 8,
+      "packed": false
+    },
+    {
+      "id": "k2",
+      "name": "Weighted plaque stands",
+      "qty": 2,
+      "packed": false
+    },
+    {
+      "id": "k3",
+      "name": "Nano-cache containers (magnetic)",
+      "qty": 2,
+      "packed": false
+    },
+    {
+      "id": "k4",
+      "name": "Mini UV torches",
+      "qty": 8,
+      "packed": false
+    },
+    {
+      "id": "k5",
+      "name": "Cryptex with spare code card",
+      "qty": 1,
+      "packed": false
+    },
+    {
+      "id": "k6",
+      "name": "Brass digit cards",
+      "qty": 3,
+      "packed": false
+    },
+    {
+      "id": "k7",
+      "name": "Team cards",
+      "qty": 8,
+      "packed": false
+    },
+    {
+      "id": "k8",
+      "name": "Staff cheat sheets",
+      "qty": 2,
+      "packed": false
+    },
+    {
+      "id": "k9",
+      "name": "Test phones (iPhone + Android)",
+      "qty": 2,
+      "packed": false
+    }
+  ]
+}

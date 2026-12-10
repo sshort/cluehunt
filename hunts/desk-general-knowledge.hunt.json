@@ -1,64 +1,29 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-07T17:57:32.091Z",
+  "exportedAt": "2026-12-10T13:40:56.111Z",
   "hunt": {
-    "title": "The Online Curiosity Trail",
-    "couple": "",
     "date": "",
-    "venue": "Online · play at your desk",
-    "starterKey": "DESK",
-    "windowStart": "00:00",
-    "windowEnd": "23:59",
-    "hideTopAfter": "23:59",
     "prize": "You found every online treasure. Well played!",
-    "scoring": {
-      "solvePts": 50,
-      "hintCosts": [
-        0,
-        10,
-        25
-      ],
-      "wrongPenalty": 5,
-      "flagAfterMin": 12,
-      "pingShowSec": 20,
-      "pingCooldownSec": 60
-    },
-    "features": {
-      "qr": false,
-      "nfc": false,
-      "staff": false,
-      "cache": false,
-      "photo": false,
-      "sight": true,
-      "answers": true,
-      "hints": true,
-      "hotCold": false,
-      "leaderboard": true,
-      "teams": true,
-      "phases": false,
-      "starterKey": false,
-      "cryptex": false,
-      "ar": false
-    },
     "stops": [
       {
         "id": "blue-marble",
-        "name": "The Blue Marble",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Sight",
-        "clue": "A crew travelling to the Moon photographed their whole home world in 1972. Use another PC, tablet or phone to find the famous round image in NASA’s collection. Scan the picture that you find using the camera on this device, then tell me the name of the large island east of Africa.",
-        "code": "DESK-01",
-        "answer": {
-          "value": "madagascar",
-          "match": "list",
-          "prompt": "Which large island lies east of Africa in this view?"
+        "map": {
+          "x": 12,
+          "y": 45
         },
+        "clue": "A crew travelling to the Moon photographed their whole home world in 1972. Find the famous round image in NASA’s collection. Show the image to the Sight camera from another screen.",
+        "code": "DESK-01",
+        "name": "The Blue Marble",
+        "type": "Sight",
+        "zone": "At your desk",
         "hints": [
           "Search NASA for the Apollo 17 image nicknamed “The Blue Marble”.",
           "The NASA Science page has a large printable image; display it on another screen.",
-          "The image is at https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If the camera cannot recognise it, enter backup code DESK-01 on the Scan screen."
+          "The image is at https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/ . If Sight cannot recognise it, enter backup code DESK-01 on the Scan screen."
+        ],
+        "notes": [
+          "NASA image and caption: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/"
         ],
         "sight": {
           "refs": [
@@ -71,75 +36,75 @@
               "photo": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a030000/a030600/a030613/blue_marble_apollo_17_19721207_print.jpg"
             }
           ],
+          "radiusM": 25,
           "showGhost": false,
-          "threshold": 0.45,
-          "radiusM": 25
+          "threshold": 0.45
         },
-        "findMe": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
-        "backupSpot": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
+        "answer": {
+          "match": "list",
+          "value": "madagascar",
+          "prompt": "Which large island lies east of Africa in this view?"
+        },
         "estMin": 4,
+        "findMe": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 12,
-          "y": 45
-        },
-        "notes": [
-          "NASA image and caption: https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/"
-        ]
+        "location": "Online",
+        "backupSpot": "https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/"
       },
       {
         "id": "rosetta",
-        "name": "The Rosetta Stone",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
+        "map": {
+          "x": 23,
+          "y": 45
+        },
         "clue": "A stone carries the same decree in three writing systems. In a British Museum guide, identify the one described as cursive Egyptian.",
         "code": "DESK-02",
-        "answer": {
-          "value": "demotic",
-          "match": "list",
-          "prompt": "What is that script called?"
-        },
+        "name": "The Rosetta Stone",
+        "type": "Clue",
+        "zone": "At your desk",
         "hints": [
           "Search the British Museum for a Rosetta Stone guide.",
           "The Room 4 Touch Tour Guide lists all three scripts.",
           "The answer is Demotic. The guide is at https://www.britishmuseum.org/sites/default/files/2023-11/Room-4-Touch-Tour-Guide.pdf#page=17 ."
         ],
-        "findMe": "https://www.britishmuseum.org/sites/default/files/2023-11/Room-4-Touch-Tour-Guide.pdf#page=17",
-        "backupSpot": "https://www.britishmuseum.org/sites/default/files/2023-11/Room-4-Touch-Tour-Guide.pdf#page=17",
+        "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "demotic",
+          "prompt": "What is that script called?"
+        },
         "estMin": 4,
+        "findMe": "https://www.britishmuseum.org/sites/default/files/2023-11/Room-4-Touch-Tour-Guide.pdf#page=17",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 23,
-          "y": 45
-        },
-        "notes": []
+        "location": "Online",
+        "backupSpot": "https://www.britishmuseum.org/sites/default/files/2023-11/Room-4-Touch-Tour-Guide.pdf#page=17"
       },
       {
         "id": "great-wave",
-        "name": "The Great Wave",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Sight",
-        "clue": "Use another PC, tablet or phone to find the woodblock print in The Met’s collection where a claw of water looms over small boats. Scan the picture that you find using the camera on this device, then tell me the name of the mountain beneath the wave.",
-        "code": "DESK-03",
-        "answer": {
-          "value": "mount fuji|fuji",
-          "match": "list",
-          "prompt": "Which mountain appears small beneath the wave?"
+        "map": {
+          "x": 34,
+          "y": 45
         },
+        "clue": "Find the woodblock print in The Met’s collection where a claw of water looms over small boats. Show the artwork to the Sight camera from another screen.",
+        "code": "DESK-03",
+        "name": "The Great Wave",
+        "type": "Sight",
+        "zone": "At your desk",
         "hints": [
           "The artist is Hokusai, and the work is known as The Great Wave.",
           "Look beneath the wave for a small white triangle.",
-          "The artwork is at https://www.metmuseum.org/art/collection/search/45434 . If the camera cannot recognise it, enter backup code DESK-03 on the Scan screen."
+          "The artwork is at https://www.metmuseum.org/art/collection/search/45434 . If Sight cannot recognise it, enter backup code DESK-03 on the Scan screen."
+        ],
+        "notes": [
+          "Public-domain artwork, The Met: https://www.metmuseum.org/art/collection/search/45434"
         ],
         "sight": {
           "refs": [
@@ -152,360 +117,395 @@
               "photo": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/45434/134438/main-image"
             }
           ],
+          "radiusM": 25,
           "showGhost": false,
-          "threshold": 0.45,
-          "radiusM": 25
+          "threshold": 0.45
         },
-        "findMe": "https://www.metmuseum.org/art/collection/search/45434",
-        "backupSpot": "https://www.metmuseum.org/art/collection/search/45434",
+        "answer": {
+          "match": "list",
+          "value": "mount fuji|fuji",
+          "prompt": "Which mountain appears small beneath the wave?"
+        },
         "estMin": 4,
+        "findMe": "https://www.metmuseum.org/art/collection/search/45434",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 34,
-          "y": 45
-        },
-        "notes": [
-          "Public-domain artwork, The Met: https://www.metmuseum.org/art/collection/search/45434"
-        ]
+        "location": "Online",
+        "backupSpot": "https://www.metmuseum.org/art/collection/search/45434"
       },
       {
         "id": "apollo-safe",
-        "name": "Three Days in July",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Mini-game",
+        "map": {
+          "x": 85,
+          "y": 75
+        },
         "clue": "The first crewed Moon landing followed a launch and ended with a splashdown, all in one July. Find NASA’s Apollo 11 dates for launch, lunar landing and return to Earth. Use the day of the month from each, in that order, to open the safe.",
         "code": "DESK-04",
+        "name": "Three Days in July",
+        "type": "Mini-game",
+        "zone": "At your desk",
         "hints": [
           "The mission is Apollo 11; all three events happened in July 1969.",
           "NASA’s mission summary lists the three dates together. Read just the day numbers, not the month or year.",
           "Set the dial to 16, 20, 24. Source: https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html ."
         ],
-        "findMe": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html",
-        "backupSpot": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html",
-        "estMin": 6,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 85,
-          "y": 75
-        },
         "notes": [
           "Source for the lock code: https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html"
         ],
+        "estMin": 6,
+        "findMe": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 0.5
+        },
+        "location": "Online",
         "challenge": {
           "kind": "dial",
           "title": "The Apollo Safe",
+          "clicks": true,
           "prompt": "Set the three July day numbers for launch, Moon landing and return, in that order.",
           "target": [
             16,
             20,
             24
-          ],
-          "clicks": true
-        }
+          ]
+        },
+        "backupSpot": "https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo11info.html"
       },
       {
         "id": "meridian",
-        "name": "Where the World Starts",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
+        "map": {
+          "x": 70,
+          "y": 20
+        },
         "clue": "Delegates from many nations met to agree one line from which the whole world would measure longitude, and they chose one running through a London observatory. Find the observatory’s own story and work out when they voted.",
         "code": "DESK-05",
-        "answer": {
-          "value": "1884",
-          "match": "number",
-          "prompt": "In what year did the delegates vote?"
-        },
+        "name": "Where the World Starts",
+        "type": "Clue",
+        "zone": "At your desk",
         "hints": [
           "The line is the Prime Meridian at Greenwich.",
           "Royal Museums Greenwich explains why the line runs through Greenwich.",
           "It was 1884. See https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich ."
         ],
-        "findMe": "https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich",
-        "backupSpot": "https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich",
+        "notes": [],
+        "answer": {
+          "match": "number",
+          "value": "1884",
+          "prompt": "In what year did the delegates vote?"
+        },
         "estMin": 4,
+        "findMe": "https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 70,
-          "y": 20
-        },
-        "notes": []
+        "location": "Online",
+        "backupSpot": "https://www.rmg.co.uk/stories/time/what-prime-meridian-why-it-greenwich"
       },
       {
         "id": "bluestones",
-        "name": "Stones That Travelled",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
+        "map": {
+          "x": 30,
+          "y": 70
+        },
         "clue": "The smaller stones of a famous Wiltshire circle were brought more than 150 miles to stand there. Find the circle’s guardians’ account of how it was built and name the hills they came from.",
         "code": "DESK-06",
-        "answer": {
-          "value": "preseli|preseli hills|mynydd preseli|preseli mountains",
-          "match": "list",
-          "prompt": "From which hills in Wales did the smaller stones come?"
-        },
+        "name": "Stones That Travelled",
+        "type": "Clue",
+        "zone": "At your desk",
         "hints": [
           "The circle is Stonehenge, looked after by English Heritage.",
           "Read about the smaller stones, known as bluestones.",
           "The Preseli Hills in south-west Wales. See https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/ ."
         ],
-        "findMe": "https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/",
-        "backupSpot": "https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/",
+        "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "preseli|preseli hills|mynydd preseli|preseli mountains",
+          "prompt": "From which hills in Wales did the smaller stones come?"
+        },
         "estMin": 4,
+        "findMe": "https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 30,
-          "y": 70
-        },
-        "notes": []
+        "location": "Online",
+        "backupSpot": "https://www.english-heritage.org.uk/visit/places/stonehenge/history-and-stories/building-stonehenge/"
       },
       {
         "id": "whale",
-        "name": "A Giant in the Hall",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
+        "map": {
+          "x": 55,
+          "y": 60
+        },
         "clue": "The largest animal that has ever lived now dives from the ceiling of a London museum’s great hall, renamed to mark its species’ recovery. Find the museum’s page about the display and take its measurements.",
         "code": "DESK-07",
-        "answer": {
-          "value": "25.2",
-          "match": "number",
-          "prompt": "How long is the skeleton, in metres?"
-        },
+        "name": "A Giant in the Hall",
+        "type": "Clue",
+        "zone": "At your desk",
         "hints": [
           "It is the blue whale skeleton at the Natural History Museum.",
           "The museum calls her Hope; she hangs in Hintze Hall.",
           "She is 25.2 metres long. See https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html ."
         ],
-        "findMe": "https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html",
-        "backupSpot": "https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html",
+        "notes": [],
+        "answer": {
+          "match": "number",
+          "value": "25.2",
+          "prompt": "How long is the skeleton, in metres?"
+        },
         "estMin": 4,
+        "findMe": "https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 55,
-          "y": 60
-        },
-        "notes": []
+        "location": "Online",
+        "backupSpot": "https://www.nhm.ac.uk/discover/hope-the-blue-whale-display.html"
       },
       {
         "id": "voyage-cryptex",
-        "name": "The Ship That Came Home",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Mini-game",
+        "map": {
+          "x": 85,
+          "y": 35
+        },
         "clue": "Five ships left Spain on a voyage that became the first circumnavigation of the globe. Only one of the original fleet completed the circuit. Find an online history of Magellan’s expedition and set the surviving ship’s eight-letter name on the cryptex.",
         "code": "DESK-08",
+        "name": "The Ship That Came Home",
+        "type": "Mini-game",
+        "zone": "At your desk",
         "hints": [
           "Magellan did not command the ship when it returned; Juan Sebastián Elcano did.",
           "The opening summary of World History Encyclopedia’s Magellan article names the only ship to finish.",
           "The ship was VICTORIA. Source: https://www.worldhistory.org/Ferdinand_Magellan/ ."
         ],
-        "findMe": "https://www.worldhistory.org/Ferdinand_Magellan/",
-        "backupSpot": "https://www.worldhistory.org/Ferdinand_Magellan/",
-        "estMin": 6,
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "map": {
-          "x": 85,
-          "y": 35
-        },
         "notes": [
           "Source for the lock code: https://www.worldhistory.org/Ferdinand_Magellan/"
         ],
+        "estMin": 6,
+        "findMe": "https://www.worldhistory.org/Ferdinand_Magellan/",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 0.5
+        },
+        "location": "Online",
         "challenge": {
           "kind": "cryptex",
+          "word": "VICTORIA",
           "title": "The Explorer’s Cryptex",
-          "prompt": "Set the eight letters of the ship that completed the first circumnavigation.",
-          "word": "VICTORIA"
-        }
+          "prompt": "Set the eight letters of the ship that completed the first circumnavigation."
+        },
+        "backupSpot": "https://www.worldhistory.org/Ferdinand_Magellan/"
       },
       {
         "id": "globe",
-        "name": "Fire on Bankside",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
+        "map": {
+          "x": 80,
+          "y": 45
+        },
         "clue": "On a summer afternoon in 1613, a stage effect went wrong and a Bankside playhouse burned to the ground. Find the rebuilt theatre’s history and name the play that was on.",
         "code": "DESK-09",
-        "answer": {
-          "value": "henry viii|henry 8|henry the eighth|all is true",
-          "match": "list",
-          "prompt": "Which play was being performed when it burned?"
-        },
+        "name": "Fire on Bankside",
+        "type": "Clue",
+        "zone": "At your desk",
         "hints": [
           "The playhouse was Shakespeare’s Globe.",
           "Small cannons were fired during the performance and burning wadding caught the thatch.",
           "It was Henry VIII. See https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/ ."
         ],
-        "findMe": "https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/",
-        "backupSpot": "https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/",
+        "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "henry viii|henry 8|henry the eighth|all is true",
+          "prompt": "Which play was being performed when it burned?"
+        },
         "estMin": 4,
+        "findMe": "https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 80,
-          "y": 45
-        },
-        "notes": []
+        "location": "Online",
+        "backupSpot": "https://www.shakespearesglobe.com/discover/shakespeares-world/the-globe/"
       },
       {
         "id": "penicillin",
-        "name": "A Lucky Mould",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
+        "map": {
+          "x": 40,
+          "y": 25
+        },
         "clue": "A London scientist came back from holiday to a mouldy dish and an unexpected discovery. Years later, a piece of fruit from a market helped turn it into a medicine. Find a London science museum’s account and name the fruit.",
         "code": "DESK-10",
-        "answer": {
-          "value": "cantaloupe|cantaloupe melon|melon",
-          "match": "list",
-          "prompt": "Which fruit carried the mould that made six times more of the drug?"
-        },
+        "name": "A Lucky Mould",
+        "type": "Clue",
+        "zone": "At your desk",
         "hints": [
           "The scientist was Alexander Fleming, and the discovery was penicillin.",
           "Search the Science Museum for how penicillin was developed.",
           "It was a cantaloupe melon. See https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed ."
         ],
-        "findMe": "https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed",
-        "backupSpot": "https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed",
+        "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "cantaloupe|cantaloupe melon|melon",
+          "prompt": "Which fruit carried the mould that made six times more of the drug?"
+        },
         "estMin": 4,
+        "findMe": "https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 40,
-          "y": 25
-        },
-        "notes": []
+        "location": "Online",
+        "backupSpot": "https://www.sciencemuseum.org.uk/objects-and-stories/how-was-penicillin-developed"
       },
       {
         "id": "scotsman",
-        "name": "Full Steam Ahead",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
+        "map": {
+          "x": 65,
+          "y": 80
+        },
         "clue": "A famous steam locomotive, now in the national collection in York, passed a speed milestone on a special test run. Find the museum’s history of the engine and say when it happened.",
         "code": "DESK-11",
-        "answer": {
-          "value": "1934",
-          "match": "number",
-          "prompt": "In what year was it officially clocked at 100 mph?"
-        },
+        "name": "Full Steam Ahead",
+        "type": "Clue",
+        "zone": "At your desk",
         "hints": [
           "The locomotive is Flying Scotsman.",
           "The National Railway Museum tells its history.",
           "It was 1934. See https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman ."
         ],
-        "findMe": "https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman",
-        "backupSpot": "https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman",
+        "notes": [],
+        "answer": {
+          "match": "number",
+          "value": "1934",
+          "prompt": "In what year was it officially clocked at 100 mph?"
+        },
         "estMin": 4,
+        "findMe": "https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 65,
-          "y": 80
-        },
-        "notes": []
+        "location": "Online",
+        "backupSpot": "https://www.railwaymuseum.org.uk/objects-and-stories/history-flying-scotsman"
       },
       {
         "id": "curiosity-cracker",
-        "name": "A Snap Before the Finish",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Mini-game",
+        "map": {
+          "x": 85,
+          "y": 55
+        },
         "clue": "A small celebration before the final lock: open the on-screen cracker and time each pull while the needle crosses the gold band.",
         "code": "DESK-12",
+        "name": "A Snap Before the Finish",
+        "type": "Mini-game",
+        "zone": "At your desk",
         "hints": [
           "Watch the needle before tapping PULL!",
           "Tap while the needle is inside the gold band; a miss lets you retry that pull.",
           "Complete all three pulls in the on-screen Cracker Snap game to continue."
         ],
-        "findMe": "Open the mini-game from this clue",
-        "backupSpot": "Open the mini-game from this clue",
+        "notes": [],
         "estMin": 3,
+        "findMe": "Open the mini-game from this clue",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 85,
-          "y": 55
-        },
-        "notes": [],
+        "location": "Online",
         "challenge": {
           "kind": "cracker",
-          "title": "Cracker Snap",
-          "prompt": "Tap PULL! while the swinging needle is in the gold band. Complete three pulls.",
           "pulls": 3,
-          "speed": "medium"
-        }
+          "speed": "medium",
+          "title": "Cracker Snap",
+          "prompt": "Tap PULL! while the swinging needle is in the gold band. Complete three pulls."
+        },
+        "backupSpot": "Open the mini-game from this clue"
       },
       {
         "id": "wimbledon",
-        "name": "Anyone for Tennis?",
-        "location": "Online",
-        "zone": "At your desk",
-        "type": "Clue",
+        "map": {
+          "x": 15,
+          "y": 40
+        },
         "clue": "A London croquet club took up a new lawn game and, in 1877, held a championship for it. Find the tournament’s own history of its first decade and name the first champion.",
         "code": "DESK-13",
-        "answer": {
-          "value": "spencer gore|gore|spencer w gore",
-          "match": "list",
-          "prompt": "Who won the first championship?"
-        },
+        "name": "Anyone for Tennis?",
+        "type": "Clue",
+        "zone": "At your desk",
         "hints": [
           "The championship is Wimbledon.",
           "Look at the 1870s on Wimbledon’s history pages.",
           "It was Spencer Gore. See https://www.wimbledon.com/en_GB/about/history/1870s ."
         ],
-        "findMe": "https://www.wimbledon.com/en_GB/about/history/1870s",
-        "backupSpot": "https://www.wimbledon.com/en_GB/about/history/1870s",
+        "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "spencer gore|gore|spencer w gore",
+          "prompt": "Who won the first championship?"
+        },
         "estMin": 4,
+        "findMe": "https://www.wimbledon.com/en_GB/about/history/1870s",
         "hotCold": {
           "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
+          "radiusM": 30,
+          "unlockMin": 0.5
         },
-        "map": {
-          "x": 15,
-          "y": 40
-        },
-        "notes": []
+        "location": "Online",
+        "backupSpot": "https://www.wimbledon.com/en_GB/about/history/1870s"
       }
-    ]
+    ],
+    "title": "The Online Curiosity Trail",
+    "venue": "Online · play at your desk",
+    "couple": "",
+    "scoring": {
+      "solvePts": 50,
+      "hintCosts": [
+        0,
+        10,
+        25
+      ],
+      "pingShowSec": 20,
+      "flagAfterMin": 12,
+      "wrongPenalty": 5,
+      "pingCooldownSec": 60
+    },
+    "features": {
+      "ar": false,
+      "qr": false,
+      "nfc": false,
+      "cache": false,
+      "hints": true,
+      "photo": false,
+      "sight": true,
+      "staff": false,
+      "teams": true,
+      "phases": false,
+      "answers": true,
+      "cryptex": false,
+      "hotCold": false,
+      "starterKey": false,
+      "leaderboard": true
+    },
+    "windowEnd": "23:59",
+    "starterKey": "DESK",
+    "windowStart": "00:00",
+    "hideTopAfter": "23:59"
   },
   "setup": [
     {

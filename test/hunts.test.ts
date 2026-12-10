@@ -6,6 +6,7 @@ import { solve } from '../src/shared/challenges';
 import * as E from '../src/shared/engine';
 import { effectiveHunt } from '../src/shared/features';
 import { blankHunt } from '../src/shared/games';
+import { huntForClueSet } from '../src/shared/clueSets';
 import { parseHuntFile } from '../src/shared/io';
 import type { HuntEvent, Team } from '../src/shared/types';
 
@@ -47,18 +48,21 @@ describe('Christmas table and online hunt', () => {
   const raw = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8'));
   const hunt = raw.hunt;
 
-  it('has eight checkpoints with two Sights and four Christmas puzzles', () => {
-    expect(hunt.stops).toHaveLength(8);
+  it('has nine checkpoints, two teams, and a real letter cryptex opened with JINGLE', () => {
+    expect(hunt.stops).toHaveLength(9);
     expect(hunt.stops.map((s: { type: string }) => s.type)).toEqual([
-      'Sight', 'Mini-game', 'Sight', 'Mini-game', 'Mini-game', 'Clue', 'Mini-game', 'Lockbox',
+      'Sight', 'Mini-game', 'Sight', 'Sight', 'Clue', 'Clue', 'Mini-game', 'Mini-game', 'Lockbox',
     ]);
-    expect(hunt.stops.filter((s: { type: string }) => s.type === 'Sight')
-      .every((s: { sight: { refs: unknown[] }; hints: string[]; code: string }) => s.sight.refs.length > 0 && s.hints[2].includes(s.code))).toBe(true);
-    expect(hunt.stops.flatMap((s: { challenge?: { kind: string } }) => s.challenge?.kind ?? [])).toEqual([
-      'cracker', 'lights', 'cryptex', 'wrapping',
-    ]);
-    expect(hunt.stops.flatMap((s: { digit?: number }) => s.digit ?? [])).toEqual([4, 2, 8, 6]);
-    expect(hunt.features).toMatchObject({ sight: true, qr: false, nfc: false, staff: false, cache: false, phases: false });
+    expect(hunt.clueSets.map((c: { name: string }) => c.name)).toEqual(['Team Elves', 'Team Reindeers']);
+    expect(hunt.stops.flatMap((s: { challenge?: { kind: string } }) => s.challenge?.kind ?? [])).toEqual(['cracker', 'lights', 'wrapping']);
+    // No digits: six checkpoints give the letters of JINGLE, which the real cryptex's six letter wheels take.
+    expect(hunt.stops.flatMap((s: { digit?: number }) => s.digit ?? [])).toEqual([]);
+    expect(hunt.mysteryWord).toMatchObject({ word: 'JINGLE', stopId: 'gift-box' });
+    expect(hunt.stops.flatMap((s: { letter?: string }) => s.letter ?? []).sort().join('')).toBe([...'JINGLE'].sort().join(''));
+    const fin = hunt.stops.at(-1);
+    expect(fin).toMatchObject({ opensWith: 'word', lock: { kind: 'cryptex', wheels: 6 } });
+    // Checkpoint 5 is a sliceform with each team's own answer.
+    expect(hunt.puzzles.find((p: { stopId: string }) => p.stopId === 'carols')?.kind).toBe('sliceform');
   });
 
   it('keeps answer words out of player-facing clues', () => {
@@ -154,8 +158,10 @@ describe.each(files)('hunts/%s', (file) => {
     expect((raw.setup ?? []).every((s: { status: string }) => s.status === 'Not placed')).toBe(true);
   });
 
-  it('plays from the first stop to the open cryptex', () => {
-    const hunt = effectiveHunt(r.hunt);
+  // With Builder teams, each team plays its own version; otherwise the default clues.
+  const versions = r.hunt.clueSets?.length ? r.hunt.clueSets.map((c) => ({ name: c.name, id: c.id })) : [{ name: 'default clues', id: '' }];
+  it.each(versions)('plays from the first stop to the open cryptex ($name)', ({ id }) => {
+    const hunt = effectiveHunt(id ? huntForClueSet(r.hunt, { ...team, clueSetId: id }) : r.hunt);
     const events: HuntEvent[] = [{ id: 'w', t: 1, kind: 'wave', session: 'live', data: { n: 1 } }];
     let t = 1;
     const state = () => {
@@ -187,8 +193,16 @@ describe.each(files)('hunts/%s', (file) => {
     }
     const { ss, st } = state();
     if (E.finaleIndex(hunt) >= 0) {
-      expect(E.tryFinale(hunt, st, ss, '0'.repeat(digits.length), 'p1', null).ok).toBe(false);
-      const fin = E.tryFinale(hunt, st, ss, digits.join(''), 'p1', null);
+      const combo = E.combination(hunt);
+      if (!E.finaleOpensWithWord(hunt)) expect(combo).toBe(digits.join(''));
+      expect(E.tryFinale(hunt, st, ss, (E.finaleOpensWithWord(hunt) ? 'Q' : '0').repeat(combo.length), 'p1', null).ok).toBe(false);
+      const fin = E.tryFinale(hunt, st, ss, combo, 'p1', null);
+      // A real lock the host checks: the right code says so, and the Games Master marks the finish.
+      if (E.physicalLock(hunt)?.finish === 'host') {
+        expect(fin.ok).toBe(false);
+        expect(fin.reason).toMatch(/host/);
+        return;
+      }
       expect(fin.ok, fin.reason).toBe(true);
       push(fin.events);
     }

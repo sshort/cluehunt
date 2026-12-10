@@ -1,7 +1,7 @@
-// Test fixture: the Sedgeford example hunt (hunts/sedgeford.hunt.json,
-// the same file organisers import) plus made-up teams, players, events and
+// Test fixture: the Sedgeford example hunt (a frozen copy of hunts/sedgeford.hunt.json,
+// kept here so edits to the live example don't move the tests) plus made-up teams, players, events and
 // setup progress, so tests have a game in full swing. Not part of the app.
-import example from '../../hunts/sedgeford.hunt.json';
+import example from './sedgeford.hunt.json';
 import { toLocalInput } from '../../src/shared/engine';
 import { blankHunt } from '../../src/shared/games';
 import { parseHuntFile } from '../../src/shared/io';

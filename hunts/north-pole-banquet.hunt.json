@@ -1,17 +1,325 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-04T12:10:49.403Z",
+  "exportedAt": "2026-12-10T13:40:55.345Z",
   "hunt": {
-    "title": "The North Pole Banquet Mystery",
-    "couple": "",
     "date": "",
-    "venue": "A Christmas dinner table",
-    "starterKey": "NOEL",
-    "windowStart": "19:00",
-    "windowEnd": "20:30",
-    "hideTopAfter": "19:45",
     "prize": "The cryptex is open: Santa’s banquet prize is yours. Merry Christmas!",
+    "stops": [
+      {
+        "id": "welcome-cracker",
+        "map": {
+          "x": 20,
+          "y": 30
+        },
+        "clue": "Snap! Your cracker popped open. Before the feast begins, check your table’s centrepiece. Count how many red berries sit on the main holly sprig, then look beneath the vessel holding them for your next lead.",
+        "code": "CRACK1",
+        "name": "The Welcome Cracker",
+        "type": "QR",
+        "zone": "The table",
+        "digit": 7,
+        "hints": [
+          "Look right in the middle of the dining table.",
+          "Focus on the greenery around the main candle or floral arrangement.",
+          "Count only the bright red berries: there are 7 in total."
+        ],
+        "notes": [],
+        "answer": {
+          "match": "number",
+          "value": "7",
+          "prompt": "How many red berries are on the centrepiece holly sprig?"
+        },
+        "estMin": 5,
+        "findMe": "Printed QR card tucked inside each team’s Christmas cracker (or its napkin ring)",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 4
+        },
+        "location": "Guest place settings",
+        "challenge": {
+          "kind": "cracker",
+          "pulls": 3,
+          "speed": "medium",
+          "title": "Pull the Royal Cracker",
+          "prompt": "Tap PULL! while the red needle is in the gold band. Three good pulls in a row and it snaps; a slip starts again."
+        },
+        "backupSpot": "Spare cracker cards in the host’s apron pocket"
+      },
+      {
+        "id": "yule-log",
+        "map": {
+          "x": 50,
+          "y": 40
+        },
+        "clue": "You found the hidden manifest! On the gift tag inside this envelope is a list of four Christmas songs, each missing its first word. Take the first letter of each missing word, in order, to spell a festive four-letter word, then set it on the cryptex:\n1. _____ Night, Holy Night\n2. _____ First Noel\n3. _____ in a Manger\n4. _____ the Red-Nosed Reindeer",
+        "code": "HOLLY2",
+        "name": "Beneath the Yule Log",
+        "type": "Hidden cache",
+        "zone": "The table",
+        "digit": 2,
+        "hints": [
+          "Fill in the very first word of each of the four carols.",
+          "The missing words are Silent, The, Away and Rudolph.",
+          "Take the first letter of each word: set the rings to STAR."
+        ],
+        "notes": [],
+        "estMin": 6,
+        "findMe": "A small festive envelope taped to the underside of the centrepiece dish or cake stand",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 4
+        },
+        "location": "Centrepiece platter",
+        "challenge": {
+          "kind": "cryptex",
+          "word": "STAR",
+          "title": "Cryptex",
+          "prompt": "Set the letter rings to the code from your clue or prop, then open the lock.",
+          "tumblers": 4
+        },
+        "backupSpot": "Second envelope under the bread board",
+        "instruction": "Open the envelope, enter the code printed inside (HOLLY2), then set the word on the cryptex."
+      },
+      {
+        "id": "tangled-tree",
+        "map": {
+          "x": 85,
+          "y": 70
+        },
+        "clue": "Cheers! Now the tree is in a terrible tangle. Find the ornament on the tree that isn’t really an ornament, untangle its lights, then read the scrambled word on its tag: L E T S N I T.",
+        "code": "TREE4",
+        "name": "The Tangled Tree",
+        "type": "Mini-game",
+        "zone": "The room",
+        "hints": [
+          "The odd ornament is a card with a QR code, on the side of the tree facing the table.",
+          "The word is something you drape over the branches.",
+          "TINSEL."
+        ],
+        "notes": [],
+        "answer": {
+          "match": "exact",
+          "value": "TINSEL",
+          "prompt": "Unscramble the tag. What sparkly word is it?"
+        },
+        "estMin": 7,
+        "findMe": "A QR card hung on the tree like an ornament, on the side facing the table, with a little tag tied to it",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 4
+        },
+        "location": "The Christmas tree",
+        "challenge": {
+          "kind": "lights",
+          "bulbs": 8,
+          "title": "Untangle the Fairy Lights",
+          "prompt": "The elves knotted the tree lights. Drag the bulbs until no wires cross; crossed wires flicker, clear ones glow.",
+          "palette": "multicolour"
+        },
+        "backupSpot": "Spare ornament card in the tree skirt"
+      },
+      {
+        "id": "sommelier",
+        "map": {
+          "x": 85,
+          "y": 20
+        },
+        "clue": "The star has guided you to the toast. Find the keeper of the bubbles, raise your glass, and ask nicely for a drop of Christmas cheer. Their riddle card reads:\n“I have a neck but no head, I wear a cap, and I go pop at midnight. What am I?”",
+        "code": "CHEERS",
+        "name": "The Sommelier’s Toast",
+        "type": "Live staff",
+        "zone": "The room",
+        "digit": 9,
+        "hints": [
+          "Think about what the sommelier is holding.",
+          "It has a cork for a cap, and pops at New Year.",
+          "A bottle (of champagne)."
+        ],
+        "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "bottle|a bottle|champagne bottle|champagne|bottle of champagne|bottle of fizz",
+          "prompt": "What am I?"
+        },
+        "estMin": 6,
+        "findMe": "Whoever is pouring the drinks. Brief them: when a team raises a glass and asks for “a drop of Christmas cheer”, whisper the password CHEERS and hand over a riddle card",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 4
+        },
+        "location": "Drinks station · host’s seat",
+        "backupSpot": "If the pourer is busy, the host gives the password",
+        "instruction": "Raise a glass to the sommelier and ask for “a drop of Christmas cheer”. Type the password they whisper."
+      },
+      {
+        "id": "flight-plan",
+        "map": {
+          "x": 50,
+          "y": 85
+        },
+        "clue": "Tinsel up, lights on! Santa’s pilot has lost his flight plan somewhere over the rooftops. Play the sleigh route to plot it again, then answer his question.",
+        "code": "SLEIGH5",
+        "name": "Santa’s Flight Plan",
+        "type": "Mini-game",
+        "zone": "The room",
+        "hints": [
+          "Stuck on the route? Start along the edges, or tap New layout for a fresh map.",
+          "His partner is Donner, which means “thunder”.",
+          "Blitzen."
+        ],
+        "notes": [],
+        "answer": {
+          "match": "exact",
+          "value": "Blitzen",
+          "prompt": "Which of Santa’s reindeer has a name meaning “lightning” in German?"
+        },
+        "estMin": 7,
+        "findMe": "Nothing to hide: the sleigh route opens straight from the clue",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 4
+        },
+        "location": "At the table",
+        "challenge": {
+          "kind": "sleigh",
+          "size": 5,
+          "title": "Plot the Sleigh Route",
+          "prompt": "Fly from the gate over every roof exactly once, one square at a time, and land on the chimney. Trees block the way.",
+          "blocked": 2
+        },
+        "backupSpot": "If a phone struggles, the host can unlock the stop from the Games Master"
+      },
+      {
+        "id": "bell-ringers",
+        "map": {
+          "x": 30,
+          "y": 55
+        },
+        "clue": "Dash away to the table! Every napkin has a ring, but only one of them jingles. Find it, ring back the carol, and answer the question on its band.",
+        "code": "BELLS6",
+        "name": "The Bell Ringers",
+        "type": "Mini-game",
+        "zone": "The table",
+        "digit": 4,
+        "hints": [
+          "Gently shake the napkin rings and listen.",
+          "The drummers come on the very last day.",
+          "Twelve drummers drumming: 12."
+        ],
+        "notes": [],
+        "answer": {
+          "match": "exact",
+          "value": "snow",
+          "prompt": "In “The Twelve Days of Christmas”, how many drummers are drumming?"
+        },
+        "estMin": 6,
+        "findMe": "A QR code printed on a paper band inside one napkin ring, the one with a little bell tied to it",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 4
+        },
+        "location": "Napkin rings",
+        "challenge": {
+          "kind": "chimes",
+          "notes": 8,
+          "title": "Ring in the Carol",
+          "melody": "jingle",
+          "prompt": "Listen to the handbells, then ring the tune back in the same order."
+        },
+        "backupSpot": "Spare band in the host’s napkin ring"
+      },
+      {
+        "id": "last-present",
+        "map": {
+          "x": 70,
+          "y": 85
+        },
+        "clue": "Ding dong! One present under the tree has a gold tag and isn’t wrapped properly. Fold it neatly, then unscramble the word on the tag: G N I K C O T S.",
+        "code": "WRAP7",
+        "name": "The Last Present",
+        "type": "Mini-game",
+        "zone": "The room",
+        "hints": [
+          "Look under the tree for the gift with a gold tag.",
+          "You hang it on the mantelpiece on Christmas Eve.",
+          "STOCKING."
+        ],
+        "notes": [],
+        "answer": {
+          "match": "exact",
+          "value": "STOCKING",
+          "prompt": "What does the tag spell?"
+        },
+        "estMin": 7,
+        "findMe": "A small wrapped present under the tree with a gold gift tag; the QR code is on the back of the tag",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 4
+        },
+        "location": "Under the tree · gift with a gold tag",
+        "challenge": {
+          "kind": "wrapping",
+          "flaps": 4,
+          "title": "Wrap Santa’s Present",
+          "prompt": "Tap the flaps to fold them. Match the picture of the finished parcel: a flap folded later lies on top.",
+          "pattern": "candy"
+        },
+        "backupSpot": "Spare gift tag in the host’s pocket"
+      },
+      {
+        "id": "banquet-cryptex",
+        "map": {
+          "x": 50,
+          "y": 15
+        },
+        "clue": "The mystery is solved and the banquet can begin! At the head of the table waits Santa’s cryptex. Set it to the four digits you gathered, in the order you found them.",
+        "code": "NORTH8",
+        "name": "The Banquet Cryptex",
+        "type": "Lockbox",
+        "zone": "The table",
+        "hints": [
+          "Your digits came from the cracker, the Yule log, the sommelier and the bell ringers.",
+          "In stop order: cracker, Yule log, sommelier, bells.",
+          "The combination is 7 · 2 · 9 · 4."
+        ],
+        "notes": [],
+        "estMin": 5,
+        "findMe": "A four-digit cryptex or gift box at the head of the table, tied with red ribbon",
+        "hotCold": {
+          "enabled": false,
+          "radiusM": 30,
+          "unlockMin": 4
+        },
+        "location": "Head of the table",
+        "backupSpot": "Host keeps the combination card and a manual release",
+        "instruction": "Set the cryptex to your four digits in stop order."
+      }
+    ],
+    "title": "The North Pole Banquet Mystery",
+    "venue": "A Christmas dinner table",
+    "couple": "",
+    "puzzles": [
+      {
+        "id": "pz_mxgn18jf5wihjqnl",
+        "kind": "sliceform",
+        "name": "Sliceform",
+        "seed": "0q8h9yb3",
+        "answer": "Snow",
+        "cardMm": 0.4,
+        "stopId": "",
+        "strips": 6,
+        "widthMm": 160,
+        "libraryAt": "2026-12-09T21:25:22.564Z",
+        "libraryId": "lib_fd28684a-c09f-4435-8d54-0b29fce6fb1d"
+      }
+    ],
     "scoring": {
       "solvePts": 100,
       "hintCosts": [
@@ -19,385 +327,93 @@
         15,
         30
       ],
-      "wrongPenalty": 15,
-      "flagAfterMin": 10,
       "pingShowSec": 20,
-      "pingCooldownSec": 15
+      "flagAfterMin": 10,
+      "wrongPenalty": 15,
+      "pingCooldownSec": 60
     },
+    "features": {
+      "ar": false,
+      "qr": true,
+      "nfc": false,
+      "cache": true,
+      "hints": true,
+      "photo": false,
+      "staff": true,
+      "teams": true,
+      "phases": false,
+      "answers": true,
+      "cryptex": true,
+      "hotCold": false,
+      "challenges": {
+        "dial": false,
+        "shake": false,
+        "button": false,
+        "chimes": true,
+        "cipher": false,
+        "jigsaw": false,
+        "lights": true,
+        "marble": false,
+        "rhythm": false,
+        "sleigh": true,
+        "steady": false,
+        "compass": false,
+        "cracker": true,
+        "cryptex": true,
+        "scratch": false,
+        "sequence": false,
+        "switches": false,
+        "wrapping": true
+      },
+      "starterKey": true,
+      "leaderboard": true
+    },
+    "windowEnd": "20:30",
+    "starterKey": "NOEL",
+    "windowStart": "19:00",
+    "hideTopAfter": "19:45",
     "quickMessages": [
       {
         "id": "qm-hint",
         "for": "team",
-        "label": "Try a hint",
-        "text": "{team}, stuck at {stop}? Tap “Hint” on your clue screen; the first one is free."
+        "text": "{team}, stuck at {stop}? Tap “Hint” on your clue screen; the first one is free.",
+        "label": "Try a hint"
       },
       {
         "id": "qm-close",
         "for": "team",
-        "label": "You’re close",
-        "text": "You’re close! {stop} is nearby. Look under, behind and inside."
+        "text": "You’re close! {stop} is nearby. Look under, behind and inside.",
+        "label": "You’re close"
       },
       {
         "id": "qm-code",
         "for": "team",
-        "label": "Type the code",
-        "text": "If the camera won’t read the card at {stop}, type the code printed on it."
+        "text": "If the camera won’t read the card at {stop}, type the code printed on it.",
+        "label": "Type the code"
       },
       {
         "id": "qm-sommelier",
         "for": "team",
-        "label": "Ask the sommelier",
-        "text": "Raise a glass to whoever is pouring and ask for “a drop of Christmas cheer”."
+        "text": "Raise a glass to whoever is pouring and ask for “a drop of Christmas cheer”.",
+        "label": "Ask the sommelier"
       },
       {
         "id": "qm-start",
         "for": "all",
-        "label": "Let the mystery begin",
-        "text": "Take your seats, pull your crackers and scan the card inside. The North Pole Banquet Mystery begins!"
+        "text": "Take your seats, pull your crackers and scan the card inside. The North Pole Banquet Mystery begins!",
+        "label": "Let the mystery begin"
       },
       {
         "id": "qm-food",
         "for": "all",
-        "label": "Food is coming",
-        "text": "Dinner is on its way to the table. Keep your digits safe and carry on between courses."
+        "text": "Dinner is on its way to the table. Keep your digits safe and carry on between courses.",
+        "label": "Food is coming"
       },
       {
         "id": "qm-last",
         "for": "all",
-        "label": "10 minutes left",
-        "text": "Ten minutes left! Head for the cryptex at the head of the table with your four digits."
-      }
-    ],
-    "features": {
-      "qr": true,
-      "nfc": false,
-      "staff": true,
-      "cache": true,
-      "photo": false,
-      "challenges": {
-        "button": false,
-        "switches": false,
-        "jigsaw": false,
-        "sequence": false,
-        "marble": false,
-        "cipher": false,
-        "dial": false,
-        "rhythm": false,
-        "scratch": false,
-        "compass": false,
-        "steady": false,
-        "shake": false,
-        "cryptex": true,
-        "cracker": true,
-        "lights": true,
-        "sleigh": true,
-        "chimes": true,
-        "wrapping": true
-      },
-      "answers": true,
-      "hints": true,
-      "hotCold": false,
-      "leaderboard": true,
-      "teams": true,
-      "phases": false,
-      "starterKey": true,
-      "cryptex": true,
-      "ar": false
-    },
-    "stops": [
-      {
-        "backupSpot": "Spare cracker cards in the host’s apron pocket",
-        "id": "welcome-cracker",
-        "name": "The Welcome Cracker",
-        "location": "Guest place settings",
-        "zone": "The table",
-        "type": "QR",
-        "code": "CRACK1",
-        "digit": 7,
-        "estMin": 5,
-        "challenge": {
-          "kind": "cracker",
-          "title": "Pull the Royal Cracker",
-          "prompt": "Tap PULL! while the red needle is in the gold band. Three good pulls in a row and it snaps; a slip starts again.",
-          "pulls": 3,
-          "speed": "medium"
-        },
-        "findMe": "Printed QR card tucked inside each team’s Christmas cracker (or its napkin ring)",
-        "clue": "Snap! Your cracker popped open. Before the feast begins, check your table’s centrepiece. Count how many red berries sit on the main holly sprig, then look beneath the vessel holding them for your next lead.",
-        "answer": {
-          "value": "7",
-          "match": "number",
-          "prompt": "How many red berries are on the centrepiece holly sprig?"
-        },
-        "hints": [
-          "Look right in the middle of the dining table.",
-          "Focus on the greenery around the main candle or floral arrangement.",
-          "Count only the bright red berries: there are 7 in total."
-        ],
-        "map": {
-          "x": 20,
-          "y": 30
-        },
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "notes": []
-      },
-      {
-        "backupSpot": "Second envelope under the bread board",
-        "id": "yule-log",
-        "name": "Beneath the Yule Log",
-        "location": "Centrepiece platter",
-        "zone": "The table",
-        "type": "Hidden cache",
-        "code": "HOLLY2",
-        "digit": 2,
-        "estMin": 6,
-        "findMe": "A small festive envelope taped to the underside of the centrepiece dish or cake stand",
-        "instruction": "Open the envelope, enter the code printed inside (HOLLY2), then set the word on the cryptex.",
-        "clue": "You found the hidden manifest! On the gift tag inside this envelope is a list of four Christmas songs, each missing its first word. Take the first letter of each missing word, in order, to spell a festive four-letter word, then set it on the cryptex:\n1. _____ Night, Holy Night\n2. _____ First Noel\n3. _____ in a Manger\n4. _____ the Red-Nosed Reindeer",
-        "hints": [
-          "Fill in the very first word of each of the four carols.",
-          "The missing words are Silent, The, Away and Rudolph.",
-          "Take the first letter of each word: set the rings to STAR."
-        ],
-        "map": {
-          "x": 50,
-          "y": 40
-        },
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "notes": [],
-        "challenge": {
-          "kind": "cryptex",
-          "title": "The Carol Cryptex",
-          "prompt": "Spell the word from the carols’ missing first letters on the rings, then open the cryptex.",
-          "word": "STAR"
-        }
-      },
-      {
-        "backupSpot": "If the pourer is busy, the host gives the password",
-        "id": "sommelier",
-        "name": "The Sommelier’s Toast",
-        "location": "Drinks station · host’s seat",
-        "zone": "The room",
-        "type": "Live staff",
-        "code": "CHEERS",
-        "digit": 9,
-        "estMin": 6,
-        "findMe": "Whoever is pouring the drinks. Brief them: when a team raises a glass and asks for “a drop of Christmas cheer”, whisper the password CHEERS and hand over a riddle card",
-        "instruction": "Raise a glass to the sommelier and ask for “a drop of Christmas cheer”. Type the password they whisper below.",
-        "clue": "The star has guided you to the toast. Find the keeper of the bubbles, raise your glass, and ask nicely for a drop of Christmas cheer. They’ll whisper a password and hand you a riddle card.",
-        "answer": {
-          "value": "bottle|a bottle|champagne bottle|champagne|bottle of champagne|bottle of fizz",
-          "match": "list",
-          "prompt": "The riddle card reads: “I have a neck but no head, I wear a cap, and I go pop at midnight.” What am I?"
-        },
-        "hints": [
-          "Think about what the sommelier is holding.",
-          "It has a cork for a cap, and pops at New Year.",
-          "A bottle (of champagne)."
-        ],
-        "map": {
-          "x": 85,
-          "y": 20
-        },
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "notes": []
-      },
-      {
-        "backupSpot": "Spare ornament card in the tree skirt",
-        "id": "tangled-tree",
-        "name": "The Tangled Tree",
-        "location": "The Christmas tree",
-        "zone": "The room",
-        "type": "QR",
-        "code": "TREE4",
-        "estMin": 7,
-        "challenge": {
-          "kind": "lights",
-          "title": "Untangle the Fairy Lights",
-          "prompt": "The elves knotted the tree lights. Drag the bulbs until no wires cross; crossed wires flicker, clear ones glow.",
-          "bulbs": 8,
-          "palette": "multicolour"
-        },
-        "findMe": "A QR card hung on the tree like an ornament, on the side facing the table, with a little tag tied to it",
-        "clue": "Cheers! Now the tree is in a terrible tangle. Find the ornament on the tree that isn’t really an ornament, untangle its lights, then read the scrambled word on its tag: L E T S N I T.",
-        "answer": {
-          "value": "TINSEL",
-          "match": "exact",
-          "prompt": "Unscramble the tag. What sparkly word is it?"
-        },
-        "hints": [
-          "The odd ornament is a card with a QR code, on the side of the tree facing the table.",
-          "The word is something you drape over the branches.",
-          "TINSEL."
-        ],
-        "map": {
-          "x": 85,
-          "y": 70
-        },
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "notes": []
-      },
-      {
-        "backupSpot": "If a phone struggles, the host can unlock the stop from the Games Master",
-        "id": "flight-plan",
-        "name": "Santa’s Flight Plan",
-        "location": "At the table",
-        "zone": "The room",
-        "type": "Mini-game",
-        "code": "SLEIGH5",
-        "estMin": 7,
-        "challenge": {
-          "kind": "sleigh",
-          "title": "Plot the Sleigh Route",
-          "prompt": "Fly from the gate over every roof exactly once, one square at a time, and land on the chimney. Trees block the way.",
-          "size": 5,
-          "blocked": 2
-        },
-        "findMe": "Nothing to hide: the sleigh route opens straight from the clue",
-        "clue": "Tinsel up, lights on! Santa’s pilot has lost his flight plan somewhere over the rooftops. Play the sleigh route to plot it again, then answer his question.",
-        "answer": {
-          "value": "Blitzen",
-          "match": "exact",
-          "prompt": "Which of Santa’s reindeer has a name meaning “lightning” in German?"
-        },
-        "hints": [
-          "Stuck on the route? Start along the edges, or tap New layout for a fresh map.",
-          "His partner is Donner, which means “thunder”.",
-          "Blitzen."
-        ],
-        "map": {
-          "x": 50,
-          "y": 85
-        },
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "notes": []
-      },
-      {
-        "backupSpot": "Spare band in the host’s napkin ring",
-        "id": "bell-ringers",
-        "name": "The Bell Ringers",
-        "location": "Napkin rings",
-        "zone": "The table",
-        "type": "QR",
-        "code": "BELLS6",
-        "digit": 4,
-        "estMin": 6,
-        "challenge": {
-          "kind": "chimes",
-          "title": "Ring in the Carol",
-          "prompt": "Listen to the handbells, then ring the tune back in the same order.",
-          "melody": "jingle",
-          "notes": 8
-        },
-        "findMe": "A QR code printed on a paper band inside one napkin ring, the one with a little bell tied to it",
-        "clue": "Dash away to the table! Every napkin has a ring, but only one of them jingles. Find it, ring back the carol, and answer the question on its band.",
-        "answer": {
-          "value": "12",
-          "match": "number",
-          "prompt": "In “The Twelve Days of Christmas”, how many drummers are drumming?"
-        },
-        "hints": [
-          "Gently shake the napkin rings and listen.",
-          "The drummers come on the very last day.",
-          "Twelve drummers drumming: 12."
-        ],
-        "map": {
-          "x": 30,
-          "y": 55
-        },
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "notes": []
-      },
-      {
-        "backupSpot": "Spare gift tag in the host’s pocket",
-        "id": "last-present",
-        "name": "The Last Present",
-        "location": "Under the tree · gift with a gold tag",
-        "zone": "The room",
-        "type": "QR",
-        "code": "WRAP7",
-        "estMin": 7,
-        "challenge": {
-          "kind": "wrapping",
-          "title": "Wrap Santa’s Present",
-          "prompt": "Tap the flaps to fold them. Match the picture of the finished parcel: a flap folded later lies on top.",
-          "flaps": 4,
-          "pattern": "candy"
-        },
-        "findMe": "A small wrapped present under the tree with a gold gift tag; the QR code is on the back of the tag",
-        "clue": "Ding dong! One present under the tree has a gold tag and isn’t wrapped properly. Fold it neatly, then unscramble the word on the tag: G N I K C O T S.",
-        "answer": {
-          "value": "STOCKING",
-          "match": "exact",
-          "prompt": "What does the tag spell?"
-        },
-        "hints": [
-          "Look under the tree for the gift with a gold tag.",
-          "You hang it on the mantelpiece on Christmas Eve.",
-          "STOCKING."
-        ],
-        "map": {
-          "x": 70,
-          "y": 85
-        },
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "notes": []
-      },
-      {
-        "backupSpot": "Host keeps the combination card and a manual release",
-        "id": "banquet-cryptex",
-        "name": "The Banquet Cryptex",
-        "location": "Head of the table",
-        "zone": "The table",
-        "type": "Lockbox",
-        "code": "NORTH8",
-        "estMin": 5,
-        "findMe": "A four-digit cryptex or gift box at the head of the table, tied with red ribbon",
-        "instruction": "Set the cryptex to your four digits in stop order.",
-        "clue": "The mystery is solved and the banquet can begin! At the head of the table waits Santa’s cryptex. Set it to the four digits you gathered, in the order you found them.",
-        "hints": [
-          "Your digits came from the cracker, the Yule log, the sommelier and the bell ringers.",
-          "In stop order: cracker, Yule log, sommelier, bells.",
-          "The combination is 7 · 2 · 9 · 4."
-        ],
-        "map": {
-          "x": 50,
-          "y": 15
-        },
-        "hotCold": {
-          "enabled": false,
-          "unlockMin": 0.5,
-          "radiusM": 30
-        },
-        "notes": []
+        "text": "Ten minutes left! Head for the cryptex at the head of the table with your four digits.",
+        "label": "10 minutes left"
       }
     ]
   },
@@ -413,55 +429,64 @@
     },
     {
       "id": "si_yule-log",
-      "item": "Envelope with the HOLLY2 card and the carol gift tag",
+      "item": "Cache container",
       "code": "HOLLY2",
       "stopId": "yule-log",
-      "spot": "Taped under the centrepiece dish",
+      "spot": "A small festive envelope taped to the underside of the centrepiece dish or cake stand",
       "route": "The table",
       "status": "Not placed"
     },
     {
       "id": "si_sommelier",
-      "item": "Riddle cards for the sommelier, plus the briefing",
+      "item": "Staff cheat sheet",
       "code": "CHEERS",
       "stopId": "sommelier",
-      "spot": "With whoever pours the drinks",
+      "spot": "Whoever is pouring the drinks. Brief them: when a team raises a glass and asks for “a drop of Christmas cheer”, whisper the password CHEERS and hand over a riddle card",
       "route": "The room",
       "status": "Not placed"
     },
     {
       "id": "si_tangled-tree",
-      "item": "QR ornament card with the TINSEL tag",
+      "item": "Mini-game card or prop",
       "code": "TREE4",
       "stopId": "tangled-tree",
-      "spot": "On the tree, facing the table",
+      "spot": "A QR card hung on the tree like an ornament, on the side facing the table, with a little tag tied to it",
+      "route": "The room",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_flight-plan",
+      "item": "Mini-game card or prop",
+      "code": "SLEIGH5",
+      "stopId": "flight-plan",
+      "spot": "Nothing to hide: the sleigh route opens straight from the clue",
       "route": "The room",
       "status": "Not placed"
     },
     {
       "id": "si_bell-ringers",
-      "item": "Napkin-ring band with QR code and a little bell",
+      "item": "Mini-game card or prop",
       "code": "BELLS6",
       "stopId": "bell-ringers",
-      "spot": "One napkin ring at the table",
+      "spot": "A QR code printed on a paper band inside one napkin ring, the one with a little bell tied to it",
       "route": "The table",
       "status": "Not placed"
     },
     {
       "id": "si_last-present",
-      "item": "Small wrapped gift with a gold QR tag",
+      "item": "Mini-game card or prop",
       "code": "WRAP7",
       "stopId": "last-present",
-      "spot": "Under the tree",
+      "spot": "A small wrapped present under the tree with a gold gift tag; the QR code is on the back of the tag",
       "route": "The room",
       "status": "Not placed"
     },
     {
       "id": "si_banquet-cryptex",
-      "item": "Cryptex set to 7294, with the prize inside",
-      "code": "Combination 7294",
+      "item": "Cryptex",
+      "code": "Combination: digits in checkpoint order",
       "stopId": "banquet-cryptex",
-      "spot": "Head of the table",
+      "spot": "A four-digit cryptex or gift box at the head of the table, tied with red ribbon",
       "route": "The table",
       "status": "Not placed"
     },
@@ -478,56 +503,56 @@
   "kit": [
     {
       "id": "k_1",
-      "name": "Christmas crackers (one per team, plus spares)",
       "qty": 6,
+      "name": "Christmas crackers (one per team, plus spares)",
       "packed": false
     },
     {
       "id": "k_2",
-      "name": "Printed QR cards and labels (all stops, plus spares)",
       "qty": 1,
+      "name": "Printed QR cards and labels (all stops, plus spares)",
       "packed": false
     },
     {
       "id": "k_3",
-      "name": "Festive envelopes and gift tags",
       "qty": 4,
+      "name": "Festive envelopes and gift tags",
       "packed": false
     },
     {
       "id": "k_4",
-      "name": "Small bell and ribbon for the napkin ring",
       "qty": 1,
+      "name": "Small bell and ribbon for the napkin ring",
       "packed": false
     },
     {
       "id": "k_5",
-      "name": "Small wrapped present with a gold tag",
       "qty": 1,
+      "name": "Small wrapped present with a gold tag",
       "packed": false
     },
     {
       "id": "k_6",
-      "name": "Four-digit cryptex or lockbox",
       "qty": 1,
+      "name": "Four-digit cryptex or lockbox",
       "packed": false
     },
     {
       "id": "k_7",
-      "name": "Prize for the cryptex",
       "qty": 1,
+      "name": "Prize for the cryptex",
       "packed": false
     },
     {
       "id": "k_8",
-      "name": "Sticky tack and double-sided tape",
       "qty": 1,
+      "name": "Sticky tack and double-sided tape",
       "packed": false
     },
     {
       "id": "k_9",
-      "name": "Pens for the riddle cards",
       "qty": 4,
+      "name": "Pens for the riddle cards",
       "packed": false
     }
   ]

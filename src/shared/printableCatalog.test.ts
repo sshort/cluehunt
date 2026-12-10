@@ -16,7 +16,7 @@ describe('printable descriptions and old Christmas copies', () => {
   });
 
   it('groups four Christmas packs with three team files and three shared files', () => {
-    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     const files = printablesForHunt(hunt);
     expect(files.filter((f) => !f.teamPack)).toHaveLength(3);
     expect(files.every((f) => f.label.includes(f.checkpointId === 'carols' ? 'The Carol Code' : 'Wrap the Last Present'))).toBe(true);
@@ -27,7 +27,7 @@ describe('printable descriptions and old Christmas copies', () => {
   });
 
   it('with Builder teams, bundled files for teams the hunt doesn’t have are spare, not packs', () => {
-    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.clueSets = [{ id: 'a', name: 'Team A', overrides: {} }, { id: 'b', name: 'team b', overrides: {} }];
     const files = printablesForHunt(hunt);
     expect([...new Set(files.map((f) => f.teamPack).filter(Boolean))]).toEqual(['Team A', 'team b']);
@@ -51,7 +51,7 @@ describe('printable descriptions and old Christmas copies', () => {
   });
 
   it('shows the bundled files for an older copy with no download metadata', () => {
-    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     delete hunt.printables;
     expect(printablesForHunt(hunt)).toHaveLength(15);
     expect(printablesForHunt(blankHunt('Another game'))).toEqual([]);
@@ -63,20 +63,20 @@ describe('printable descriptions and old Christmas copies', () => {
   });
 
   it('keeps a game’s custom label and fills in known preview details', () => {
-    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.printables = [{ label: 'My parcel cut file', path: CHRISTMAS_PRINTABLES[9].path }];
     expect(printablesForHunt(hunt)[0]).toMatchObject({ label: 'Checkpoint 7 · Wrap the Last Present · My parcel cut file', group: 'Checkpoint 7 · Wrap the Last Present', kind: 'Folded present' });
   });
 
   it('updates older Christmas download labels to where the checkpoint is now', () => {
-    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.stops.splice(1, 1); // the Carol Code moves up to checkpoint 4
     hunt.printables = [{ label: 'Stop 5 · Team A holly grid', path: CHRISTMAS_PRINTABLES[1].path, group: 'Stop 5 · Carol masks' }];
     expect(printablesForHunt(hunt)[0]).toMatchObject({ label: 'Checkpoint 4 · The Carol Code · Team A holly grid', group: 'Checkpoint 4 · The Carol Code' });
   });
 
   it('drops bundled files whose checkpoint is gone, and a saved checkpoint number with it', () => {
-    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.stops = hunt.stops.filter((s) => s.id !== 'present');
     hunt.printables = [
       { label: 'Checkpoint 8 · Wrap the Last Present · Parcel net', path: CHRISTMAS_PRINTABLES[9].path, group: 'Checkpoint 8 · Wrap the Last Present', checkpointId: '' },
@@ -89,7 +89,7 @@ describe('printable descriptions and old Christmas copies', () => {
   });
 
   it('keeps a file the organiser marked not needed, hidden, through saving', () => {
-    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.printables = CHRISTMAS_PRINTABLES.map((f, i) => (i === 11 ? { ...f, hidden: true } : { ...f }));
     expect(printablesForHunt(hunt)[11].hidden).toBe(true);
     const parsed = parseHuntFile(JSON.stringify({ hunt }), hunt);
@@ -97,7 +97,7 @@ describe('printable descriptions and old Christmas copies', () => {
   });
 
   it('a made puzzle at a checkpoint replaces its bundled files', () => {
-    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.puzzles = [{ id: 'pz', kind: 'sliceform', name: 'Torch shadow', stopId: 'carols', answer: 'STAR' } as unknown as NonNullable<Hunt['puzzles']>[number]];
     const files = printablesForHunt(hunt);
     expect(files.filter((f) => f.checkpointId === 'carols').every((f) => f.unused)).toBe(true);
@@ -105,7 +105,7 @@ describe('printable descriptions and old Christmas copies', () => {
   });
 
   it('gives the bundled table kits to Builder teams in order; kits beyond them are spare', () => {
-    const hunt = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.clueSets = [{ id: 'e', name: 'Elves', overrides: {} }, { id: 'r', name: 'Reindeer', overrides: {} }];
     const files = printablesForHunt(hunt);
     expect(files.filter((f) => f.teamPack === 'Elves').map((f) => f.path.split('-').at(-1))).toEqual(['holly.svg', 'holly.svg', 'holly.svg']);
