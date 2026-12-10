@@ -3,16 +3,10 @@ import { Link } from 'react-router-dom';
 import { featuresOf } from '../shared/features';
 import * as E from '../shared/engine';
 import { gm, isSoloCode, liveHunt, uid, update, useDB } from '../shared/store';
-import type { Player, Team } from '../shared/types';
+import type { Team } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { GmPage } from './GmShell';
-
-/** A live team's join code: four letters from its name, then eight random characters. */
-function teamCode(name: string): string {
-  const prefix = name.replace(/^team\s+/i, '').replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase().padEnd(4, 'X');
-  const random = Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
-  return `${prefix}-${random}`;
-}
+import { teamCode, useTeamMoves } from './teamMoves';
 
 /** Teams and their join codes belong to the current run, not the hunt draft. */
 export function Teams() {
@@ -23,8 +17,7 @@ export function Teams() {
   const started = E.sessionState(db.events, 'live').wavesStarted;
   const [name, setName] = useState('');
   const [wave, setWave] = useState(3);
-  const [moving, setMoving] = useState('');
-  const [error, setError] = useState('');
+  const { move, intoNewTeam, moving, error, setError } = useTeamMoves();
   const live = db.teams.filter((t) => t.session === 'live' && !t.bot);
   const add = () => {
     if (!name.trim()) return;
@@ -43,41 +36,19 @@ export function Teams() {
     const err = await gm.removeTeam(t.id);
     if (err) setError(err);
   };
-  const move = async (p: Player, teamId: string) => {
-    setMoving(p.id);
-    setError('');
-    const err = await gm.movePlayer(p.id, teamId);
-    setMoving('');
-    if (err) setError(err);
-  };
-  // A solo player put into a Builder team nobody plays yet: a live team named after it ("Red"),
-  // in the player's wave, so the leaderboard shows the team, and others can be moved in after.
-  const intoNewTeam = async (p: Player, from: Team, setId: string) => {
-    const set = clueSets.find((s) => s.id === setId);
-    if (!set) return;
-    const taken = new Set(db.teams.filter((t) => t.session === 'live').map((t) => t.name.trim().toLowerCase()));
-    let teamName = set.name;
-    for (let n = 2; taken.has(teamName.toLowerCase()); n++) teamName = `${set.name} ${n}`;
-    const team: Team = { id: uid('t'), name: teamName, code: teamCode(teamName), wave: from.wave, session: 'live', clueSetId: set.id };
-    setMoving(p.id);
-    setError('');
-    const err = (await gm.addTeam(team)) ?? (await gm.movePlayer(p.id, team.id));
-    setMoving('');
-    if (err) setError(err);
-  };
   return <GmPage title="Teams" actions={<Link className="ghost dark" to={`${O.gm('print')}?pack=player`}>Print team cards</Link>}>
     <div className="col" style={{ maxWidth: 960, gap: 16 }}>
       {!teamsOn && <div className="note">Teams are switched off in the published hunt. Everyone joins solo; publish a hunt with Teams enabled to use these codes.</div>}
       <section className="card flush r16">
         <div className="spread" style={{ padding: '16px 16px 8px' }}><h2 style={{ fontSize: 16, fontWeight: 600 }}>Teams</h2><span className="small muted">Codes go on the team cards</span></div>
-        {clueSets.length > 0 && <p className="small muted" style={{ padding: '0 16px 8px' }}>This hunt has Builder teams with their own clues and pictures. Choose which one each team plays, and move players between teams, before its wave starts.</p>}
+        {clueSets.length > 0 && <p className="small muted" style={{ padding: '0 16px 8px' }}>This hunt has Builder teams with their own clues and pictures. Choose which one each team plays, and put every solo player in a team, before its wave starts: a wave can’t start until everyone in it has a Builder team.</p>}
         {error && <div className="err" role="alert" style={{ margin: '0 16px 8px' }}>{error}</div>}
         {unused.length > 0 && <p className="small muted" style={{ padding: '0 16px 8px' }}>Printed codes not used yet (each becomes a team when its first player joins): {unused.map((c) => `${c.label} · ${c.code}`).join(', ')}</p>}
         <div className="scroll-x">
           <table>
             <thead><tr><th>Team</th><th>Code</th><th>Wave</th>{clueSets.length > 0 && <th>Plays</th>}<th>Players</th><th></th></tr></thead>
             <tbody>{live.map((t) => <tr key={t.id}>
-              <td><b style={{ fontWeight: 600 }}>{t.name}</b>{isSoloCode(t.code) && clueSets.length > 0 && !started.has(t.wave) && <div className="small" style={{ color: 'var(--brass-text)' }}>Joined solo: put them in a team so the leaderboard shows the team</div>}</td>
+              <td><b style={{ fontWeight: 600 }}>{t.name}</b>{isSoloCode(t.code) && clueSets.length > 0 && !started.has(t.wave) && <div className="small" style={{ color: 'var(--brass-text)' }}>Joined solo: put them in a team. Their wave can’t start until you do.</div>}</td>
               <td style={{ letterSpacing: '.06em' }}>{t.code}</td>
               <td><select className="fld sm" style={{ width: 80, height: 34 }} value={t.wave} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.wave = +e.target.value; })}>
                 {[1, 2, 3, 4].map((w) => <option key={w} value={w}>{w}</option>)}
