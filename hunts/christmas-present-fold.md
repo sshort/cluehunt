@@ -1,6 +1,6 @@
-# Fold-and-reveal present for checkpoint 7
+# Fold-and-reveal present: Wrap the Last Present
 
-This table puzzle supports **two to four teams**. Each team uses the same Cricut-cut parcel net and symbol face, but a different hidden letter face. The symbol from its team card at checkpoint 5 selects the alignment. The windows zigzag across the folded net; extra letter rows on the insert make the flat face harder to read. After folding and turning the parcel over, the matching symbol reveals **ENVELOPE**, the answer accepted by the app. Other symbols reveal real Christmas words.
+This table puzzle supports **two to four teams**. Each team uses the same Cricut-cut parcel net and symbol face, but a different hidden letter face. Each team's clue names its symbol (in the Christmas hunt, Team Elves has the holly and Team Reindeers the bell), and that symbol sets the alignment. The windows zigzag across the folded net; extra letter rows on the insert make the flat face harder to read. After folding and turning the parcel over, the matching symbol reveals **ENVELOPE**, the answer accepted by the app. Other symbols reveal real Christmas words.
 
 ## Make one per team
 
@@ -11,13 +11,13 @@ This table puzzle supports **two to four teams**. Each team uses the same Cricut
 
 ## Player action
 
-Lay the parcel net flat with the cut windows facing up. Use the symbol identified by the riddle on your team card from checkpoint 5. Put the insert **letters down** on the central square. Keep its top edge against the upper score line and align your team's symbol with the short score tick just above that line. Fold the left and right flaps inward, then the bottom flap, then the large top flap. Close with a sticker. Turn the parcel over and read the four windows from top to bottom. Enter the revealed word after completing the in-app wrapping mini-game.
+Lay the parcel net flat with the cut windows facing up. Use the symbol your team's clue names. Put the insert **letters down** on the central square. Keep its top edge against the upper score line and align your team's symbol with the short score tick just above that line. Fold the left and right flaps inward, then the bottom flap, then the large top flap. Close with a sticker. Turn the parcel over and read the four windows from top to bottom. Enter the revealed word after completing the in-app wrapping mini-game.
 
 ## Host check
 
 The common symbol face has four marks from left to right: holly, bell, mitten, snowflake. Because the printed faces are glued back-to-back, their horizontal positions reverse on the hidden letter face.
 
-| Team card | Matching symbol → accepted word | Other symbols reveal |
+| Team | Matching symbol → accepted word | Other symbols reveal |
 | --- | --- | --- |
 | A | Holly → ENVELOPE | Bell → STOCKING, Mitten → SNOWBALL, Snowflake → REINDEER |
 | B | Bell → ENVELOPE | Holly → STOCKING, Mitten → SNOWBALL, Snowflake → REINDEER |

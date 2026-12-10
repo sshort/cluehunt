@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-10T16:38:59.801Z",
+  "exportedAt": "2026-12-10T17:33:22.185Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -66,17 +66,22 @@
           "x": 79.5,
           "y": 7
         },
-        "clue": "The first delivery is a Christmas cracker. Pull it in the app to collect the next digit. At a table, you can pull a real cracker too; the online puzzle is enough to continue.",
+        "clue": "The first delivery is a Christmas cracker. Pull it in the app, then ask the team the question it gives you. At a table, you can pull a real cracker too.",
         "code": "XMS-02",
         "name": "A Cracker to Start",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
-          "Open the cracker puzzle from this clue.",
-          "Time each tap while the needle is inside the gold band.",
-          "Three successful pulls in a row complete the cracker."
+          "Ask the oldest person in your team.",
+          "It was small, silver and worth half a shilling.",
+          "A sixpence."
         ],
         "notes": [],
+        "answer": {
+          "match": "list",
+          "value": "sixpence|a sixpence|silver sixpence|a silver sixpence|6d",
+          "prompt": "Ask the team: in the old days, what coin was hidden in the Christmas pudding for luck?"
+        },
         "estMin": 3,
         "findMe": "Open the mini-game from this clue",
         "hotCold": {
@@ -129,20 +134,25 @@
           "x": 79,
           "y": 55
         },
-        "clue": "One last parcel needs wrapping. The symbol you found at Checkpoint 5 belongs here too. Complete the on-screen fold, then see what your paper parcel’s windows reveal.",
+        "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Ask the host which symbol on the insert is your team’s.",
         "code": "XMS-07",
         "name": "Wrap the Last Present",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
-          "Your team-card riddle points to a symbol on the insert. Look for the short tick on the parcel.",
-          "Align that symbol with the tick. Put the insert letters down, fold the sides, bottom, then top, and turn the parcel over. Read the four windows from top to bottom.",
-          "The accepted answer is ENVELOPE."
+          "Lay the parcel flat, windows up. Put the insert letters-down on the middle square, with its top edge on the upper fold line and your team’s symbol against the short tick just above it.",
+          "Fold the left and right flaps in, then the bottom, then the big top flap. Turn the parcel over and read the four windows from top to bottom.",
+          "The windows spell ENVELOPE."
         ],
         "notes": [
           "Answer source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
-          "Two-to-four-team Cricut parcel net and team inserts: christmas-present-fold.md. Each team’s chosen symbol reveals ENVELOPE on its own insert; other symbols reveal real decoy words."
+          "Christmas kit parcel (hunts/christmas-present-fold.md): one Cricut-cut parcel net and one two-sided insert per team, in each team’s pack under Print → Downloads. Team Elves uses the holly, Team Reindeers the bell; each team’s clue names its symbol. The other symbols show decoy words (STOCKING, SNOWBALL, REINDEER)."
         ],
+        "answer": {
+          "match": "exact",
+          "value": "envelope",
+          "prompt": "Ask the team: fold your paper parcel. What do its windows spell?"
+        },
         "estMin": 6,
         "findMe": "Use your team’s paper parcel and insert",
         "letter": "I",
@@ -222,21 +232,21 @@
           "x": 20.5,
           "y": 54.5
         },
-        "clue": "The carol counts up from a partridge to the last gift. Recall or look up the final verse of “The Twelve Days of Christmas”, then name the performers in the twelfth gift.",
+        "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together, all twelve days, and name the performers in the twelfth gift.",
         "code": "XMS-06",
         "name": "The Twelfth Delivery",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
-          "The final gift is a group of musicians.",
-          "They play percussion instruments.",
+          "Sing it as a team, from the first day: the twelfth gift comes last.",
+          "The final gift is a group of musicians who play percussion.",
           "The line is “twelve drummers drumming”."
         ],
         "notes": [],
         "answer": {
           "match": "list",
-          "value": "drummers|drummers drumming|12 drummers drumming",
-          "prompt": "Who are performing in the twelfth gift?"
+          "value": "drummers|drummers drumming|12 drummers drumming|twelve drummers drumming|12 drummers|twelve drummers|the drummers",
+          "prompt": "Ask the team: who is performing in the twelfth gift?"
         },
         "estMin": 3,
         "findMe": "The clue is on this screen; a carol lyric sheet can be an optional table prop",
@@ -293,23 +303,23 @@
           "x": 21,
           "y": 39.5
         },
-        "clue": "The tree lights are knotted. Untangle them in the app, then investigate the 1882 Christmas tree lit by Edward H. Johnson. How many electric bulbs did he wire around it?",
+        "clue": "The tree lights are knotted. Untangle them in the app, then ask the team how trees were lit before electric fairy lights.",
         "code": "XMS-04",
         "name": "Untangle the Lights",
         "type": "Mini-game",
         "zone": "Christmas trail",
         "hints": [
-          "The tree was one of the first to use electric lights instead of candles.",
-          "The Library of Congress has a short history of electric Christmas lights.",
-          "He wired 80 bulbs. Source: https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/ ."
+          "Ask the oldest person in your team.",
+          "They were lit with a match, and you’d keep a bucket of water nearby.",
+          "Candles."
         ],
         "notes": [
           "Answer source: https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/"
         ],
         "answer": {
-          "match": "number",
-          "value": "80",
-          "prompt": "How many bulbs did Johnson put on his 1882 Christmas tree?"
+          "match": "list",
+          "value": "candles|candle|wax candles|candlelight",
+          "prompt": "Ask the team: before electric fairy lights, what did people put on the tree to light it?"
         },
         "estMin": 5,
         "findMe": "https://www.loc.gov/everyday-mysteries/browse-all-questions/item/who-invented-electric-christmas-lights/",
@@ -348,7 +358,7 @@
         "answer": {
           "match": "list",
           "value": "hark|hark the herald|hark the herald angels|hark the herald angels sing|hark the herald angels sing glory to the newborn king",
-          "prompt": "Which carol were the bells playing?"
+          "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
         },
         "estMin": 3,
         "findMe": "The handbells are on this screen",
@@ -489,6 +499,9 @@
               "prompt": "What word appears in the shadow?"
             }
           },
+          "present": {
+            "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Your team’s symbol is the holly."
+          },
           "stop_mxeyt5uiof15": {
             "sight": {
               "refs": [
@@ -526,6 +539,9 @@
               "prompt": "What word appears in the shadow?"
             }
           },
+          "present": {
+            "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Your team’s symbol is the bell."
+          },
           "stop_mxeyt5uiof15": {
             "sight": {
               "refs": [
@@ -548,6 +564,63 @@
               "threshold": 0.5
             },
             "puzzleId": "pz_mxhfy5q61ldq2jda"
+          },
+          "cracker": {
+            "answer": {
+              "match": "list",
+              "value": "wish|a wish|make a wish|makes a wish|they make a wish|make wishes|wishes",
+              "prompt": "Ask the team: when the family stirs the Christmas pudding mixture, what does each person do as they stir?"
+            },
+            "hints": [
+              "Ask the oldest person in your team.",
+              "You do it with your eyes closed, and you mustn’t tell anyone what it was.",
+              "Each person makes a wish."
+            ]
+          },
+          "twelve-days": {
+            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together and name the gift on the fifth day.",
+            "answer": {
+              "match": "list",
+              "value": "five gold rings|5 gold rings|gold rings|five golden rings|golden rings|rings",
+              "prompt": "Ask the team: what was given on the fifth day?"
+            },
+            "hints": [
+              "Sing it as a team, from the first day.",
+              "It’s the gift everyone sings loudest and slowest.",
+              "Five gold rings."
+            ]
+          },
+          "lights": {
+            "clue": "The tree lights are knotted. Untangle them in the app, then ask the team about Christmas stockings in the old days.",
+            "answer": {
+              "match": "list",
+              "value": "orange|an orange|oranges|tangerine|a tangerine|satsuma|a satsuma|clementine|a clementine|mandarin|a mandarin",
+              "prompt": "Ask the team: in the old days, what fruit went in the toe of a Christmas stocking?"
+            },
+            "hints": [
+              "Ask the oldest person in your team.",
+              "It’s round and citrus, and it was a real treat.",
+              "An orange (a tangerine or satsuma counts too)."
+            ]
+          },
+          "carol-code": {
+            "challenge": {
+              "kind": "chimes",
+              "notes": 8,
+              "title": "Carol Chimes",
+              "melody": "faithful",
+              "prompt": "Listen to the handbells, then ring the tune back in the same order."
+            },
+            "answer": {
+              "match": "list",
+              "value": "o come all ye faithful|come all ye faithful|all ye faithful|o come all ye faithful joyful and triumphant|adeste fideles|adeste fidelis",
+              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
+            },
+            "hints": [
+              "It’s a carol that calls everyone to come along.",
+              "Its first line ends “joyful and triumphant”.",
+              "It’s “O Come, All Ye Faithful”."
+            ]
           }
         }
       }
@@ -647,23 +720,19 @@
       },
       {
         "path": "/printables/christmas-present/christmas-present-net.svg",
-        "label": "Checkpoint 7 · Parcel net (cut and score)",
-        "checkpointId": ""
+        "label": "Checkpoint 7 · Parcel net (cut and score)"
       },
       {
         "path": "/printables/christmas-present/christmas-present-insert-back.svg",
-        "label": "Checkpoint 7 · Common symbol face",
-        "checkpointId": ""
+        "label": "Checkpoint 7 · Common symbol face"
       },
       {
         "path": "/printables/christmas-present/christmas-present-insert-holly.svg",
-        "label": "Checkpoint 7 · Team A hidden letter face",
-        "checkpointId": ""
+        "label": "Checkpoint 7 · Team A hidden letter face"
       },
       {
         "path": "/printables/christmas-present/christmas-present-insert-bell.svg",
-        "label": "Checkpoint 7 · Team B hidden letter face",
-        "checkpointId": ""
+        "label": "Checkpoint 7 · Team B hidden letter face"
       },
       {
         "path": "/printables/christmas-present/christmas-present-insert-mitten.svg",
