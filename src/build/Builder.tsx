@@ -14,10 +14,11 @@ import { useHuntFiles } from './ImportExport';
 import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { CheckpointPuzzles, PuzzlesSection, useLiftedDraft } from './Puzzles';
-import { MysteryWordSection } from './MysteryWord';
+import { GoalSection } from './Goal';
+import { goalSummary } from '../shared/goal';
 import { GoalCard } from './GoalCard';
 import { checkpointWord, liftPuzzleTeams, puzzleAnswerOptional, puzzleFor } from '../shared/puzzles';
-import { letterStops, mysteryLetters, mysteryTitle, unscrambleStops } from '../shared/mysteryWord';
+import { letterStops, mysteryLetters, mysteryTitle } from '../shared/mysteryWord';
 import { PeopleCard } from './People';
 import { PhotoTab } from './PhotoTab';
 import { SightTab } from './SightTab';
@@ -107,9 +108,9 @@ export function BuildHeader() {
       </div>
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
         <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Checkpoints</NavLink>
+        <NavLink to={O.build('goal')}>Goal</NavLink>
         <NavLink to={O.build('teams')}>Teams</NavLink>
         <NavLink to={O.build('puzzles')}>Puzzles</NavLink>
-        <NavLink to={O.build('word')}>Mystery word</NavLink>
         {f.phases && <NavLink to={O.build('phases')}>Phases</NavLink>}
         <NavLink to={O.build('messages')}>Messages</NavLink>
         <NavLink to={O.build('map')}>Venue map</NavLink>
@@ -145,7 +146,8 @@ export function Builder({ section: forced }: { section?: string } = {}) {
       </SettingsLayout>}
       {section === 'minigames' && <MiniGamesSection />}
       {section === 'puzzles' && <PuzzlesSection />}
-      {section === 'word' && <MysteryWordSection />}
+      {section === 'goal' && <GoalSection />}
+      {section === 'word' && <Navigate to={O.build('goal')} replace />}
       {section === 'teams' && <ClueSetsSection />}
       {section === 'print' && <div style={{ padding: '24px 28px', maxWidth: 1400, margin: '0 auto' }}><PrintStudio source="draft" /></div>}
     </div>
@@ -203,7 +205,6 @@ function LogoUpload({ onPicked }: { onPicked: (url: string) => void }) {
 }
 
 /** "the mystery word", or "the Letters from Santa word" when it has its own title. */
-const wordName = (hunt: Hunt) => (hunt.mysteryWord?.title?.trim() ? `the ${mysteryTitle(hunt)} word` : 'the mystery word');
 
 function ClueSetsSection() {
   const { db, hunt, set } = useDraft();
@@ -474,7 +475,6 @@ function StopsSection() {
   );
   const goal = (
     <GoalCard hunt={hunt}
-      onOpenFinale={() => { pick(hunt.stops[hunt.stops.length - 1].id); setTab('activity'); setPhoneEditor(true); }}
       onOpenStop={(id) => { if (wide) pick(id); else setListSel(id); }} />
   );
   if (!wide && !phoneEditor) return <div className="col" style={{ padding: '14px 14px 0', gap: 12 }}>{goal}{list}</div>;
@@ -708,87 +708,6 @@ function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; 
   );
 }
 
-/** The finale's lock: the cryptex on the phone, or a real cryptex or padlock (and how a team's finish is recorded). */
-function FinaleLock({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
-  const O = useOrgLinks();
-  const { set } = useDraft();
-  const lock = stop.lock;
-  const combo = E.combination(hunt);
-  const name = lock?.kind === 'padlock' ? 'padlock' : 'cryptex';
-  const letters = stop.opensWith === 'word';
-  const wheelName = letters ? 'letter' : 'number';
-  // Letter wheels open with the mystery word: it's asked for here, at the finale.
-  const setLetters = (on: boolean) => {
-    const m = hunt.mysteryWord;
-    const elsewhere = m && m.stopId !== stop.id ? hunt.stops.find((s) => s.id === m.stopId) : undefined;
-    if (on && elsewhere && !confirm(`${mysteryTitle(hunt)} is asked for at ${elsewhere.name}. Ask for it here instead, on the ${name}’s letter wheels? ${elsewhere.name} keeps its current answer; change it on its At the checkpoint tab.`)) return;
-    set((h) => {
-      const fin = h.stops.find((s) => s.id === stop.id)!;
-      if (on) {
-        fin.opensWith = 'word';
-        h.mysteryWord = { ...(h.mysteryWord ?? { word: '' }), stopId: fin.id };
-      } else {
-        delete fin.opensWith;
-        if (h.mysteryWord?.stopId === fin.id) { const ask = unscrambleStops(h).at(-1); if (ask) h.mysteryWord.stopId = ask.id; }
-      }
-    });
-  };
-  const setFinish = (finish: 'code' | 'word' | 'host') => edit((s) => {
-    s.lock = { ...(s.lock ?? { kind: 'cryptex' }), finish };
-    if (finish === 'word') s.answer = s.answer ?? { value: '', match: 'list', prompt: 'The word inside' };
-    else s.answer = undefined; // only a word finish uses an answer at the finale
-  });
-  const radio = (name: string, checked: boolean, onChange: () => void, label: string) => (
-    <label className="row small" style={{ gap: 6 }}><input type="radio" name={name} checked={checked} onChange={onChange} />{label}</label>
-  );
-  return (
-    <div className="col" style={{ gap: 10 }}>
-      <div className="row wrap" role="radiogroup" aria-label="The finale lock" style={{ gap: '6px 16px' }}>
-        {radio(`lock-${stop.id}`, !lock, () => edit((s) => { s.lock = undefined; s.answer = undefined; }), 'On the phone')}
-        {radio(`lock-${stop.id}`, lock?.kind === 'cryptex', () => edit((s) => { s.lock = { finish: 'code', ...s.lock, kind: 'cryptex' }; }), 'A real cryptex')}
-        {radio(`lock-${stop.id}`, lock?.kind === 'padlock', () => edit((s) => { s.lock = { finish: 'code', ...s.lock, kind: 'padlock' }; }), 'A real combination padlock')}
-      </div>
-      {(!lock || lock.kind === 'cryptex') && <div className="row wrap" role="radiogroup" aria-label="The cryptex wheels" style={{ gap: '6px 16px' }}>
-        <span className="small" style={{ fontWeight: 600 }}>Its wheels</span>
-        {radio(`wheels-${stop.id}`, !letters, () => setLetters(false), 'Numbers: the checkpoints’ digits, in checkpoint order')}
-        {radio(`wheels-${stop.id}`, letters, () => setLetters(true), `Letters: ${wordName(hunt)}`)}
-      </div>}
-      {letters && <span className="small muted">Checkpoints give letters instead of digits; players unscramble them on the wheels. Set the word and which checkpoints give its letters on the <Link to={O.build('word')}>Mystery word</Link> tab.{combo ? '' : ' No word yet.'}</span>}
-      {letters && hunt.stops.some((s) => s.digit !== undefined) && <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
-        <span className="err" style={{ flex: '1 1 300px' }}>{hunt.stops.filter((s) => s.digit !== undefined).length} checkpoints still give a digit, which letter wheels don’t use.</span>
-        <button className="mini" onClick={() => set((h) => { for (const s of h.stops) delete s.digit; })}>Clear the digits</button>
-      </div>}
-      {!lock && letters && combo && <span className="small">The cryptex on the phone opens with <b style={{ letterSpacing: '.08em' }}>{combo}</b>.</span>}
-      {lock && <>
-        <div className="row wrap" style={{ gap: 12, alignItems: 'center' }}>
-          <span style={{ background: 'var(--sand)', borderRadius: 10, padding: '6px 12px', fontSize: 14 }}>Set your {name} to <b style={{ letterSpacing: '.08em' }}>{combo || (letters ? '(no word yet)' : '(no digits yet)')}</b></span>
-          <label className="row small" style={{ gap: 6, textTransform: 'none' }}>{letters ? 'Letter' : 'Number'} wheels on it
-            <input className="fld sm" type="number" min={2} max={10} style={{ width: 70 }} value={lock.wheels ?? ''} placeholder="4"
-              onChange={(e) => { const n = parseInt(e.target.value, 10); edit((s) => { if (s.lock) { if (n >= 2 && n <= 10) s.lock.wheels = n; else delete s.lock.wheels; } }); }} />
-          </label>
-        </div>
-        {lock.wheels !== undefined && lock.wheels !== combo.length && (letters
-          ? <div className="err">Your {name} has {lock.wheels} {wheelName} wheels but the word {combo ? `${combo} has ${combo.length} letters` : 'isn’t set yet'}. Use a {lock.wheels}-letter word (the Mystery word tab).</div>
-          : <div className="err">Your {name} has {lock.wheels} wheels but {combo.length} checkpoint{combo.length === 1 ? ' gives' : 's give'} a digit. Give exactly {lock.wheels} checkpoints a digit (At the checkpoint → Cryptex digit).</div>
-        )}
-        <span className="small" style={{ fontWeight: 600 }}>How a team’s finish is recorded</span>
-        <div className="col" role="radiogroup" aria-label="How a team’s finish is recorded" style={{ gap: 6 }}>
-          {radio(`finish-${stop.id}`, lock.finish === 'code', () => setFinish('code'), 'They enter the same code on the phone')}
-          {radio(`finish-${stop.id}`, lock.finish === 'word', () => setFinish('word'), `They type a word they find inside the ${name === 'padlock' ? 'box' : 'cryptex'}`)}
-          {radio(`finish-${stop.id}`, lock.finish === 'host', () => setFinish('host'), 'The host marks them finished (Games Master → Finished)')}
-        </div>
-        {lock.finish === 'word' && (
-          <Field label="The word inside">
-            <input className="fld sm" value={stop.answer?.value ?? ''} placeholder="e.g. TREASURE" onChange={(e) => edit((s) => { s.answer = { value: e.target.value, match: 'list', prompt: 'The word inside' }; })} />
-            <span className="small muted">Write it on a card inside. Spelling variants: separate them with commas. Case doesn’t matter.</span>
-            {!stop.answer?.value.trim() && <span className="err">Add the word, or teams can’t finish.</span>}
-          </Field>
-        )}
-      </>}
-    </div>
-  );
-}
-
 /** A checkpoint's part in the mystery word: the letter it gives, or that it asks for the word. */
 function MysteryWordHere({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
   const O = useOrgLinks();
@@ -797,17 +716,18 @@ function MysteryWordHere({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: E
   const can = letterStops(hunt).some((s) => s.id === stop.id);
   if (!asks && !can && !stop.letter) return null;
   return <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-    {asks ? <span className="small"><b>{name}:</b> players unscramble their letters here, so its answer is the word. Change the word and letters on the <Link to={O.build('word')}>Mystery word</Link> tab.</span> : <>
+    {asks ? <span className="small"><b>{name}:</b> players unscramble their letters here, so its answer is the word. Change the word and letters on the <Link to={O.build('goal')}>Goal</Link> tab.</span> : <>
       <Field label={`${name}: letter this checkpoint gives`}>
         <input className="fld sm" maxLength={1} placeholder="None" value={stop.letter ?? ''} style={{ maxWidth: 120, textTransform: 'uppercase' }} onChange={(e) => edit((s) => { const v = mysteryLetters(e.target.value).slice(-1); if (v) s.letter = v; else delete s.letter; })} />
       </Field>
-      <span className="small muted">{!can ? 'This checkpoint comes after the word is asked for, so its letter can’t be used: clear it.' : stop.letter ? `Players get ${stop.letter} here.` : 'Blank: no letter here.'} All the letters are on the <Link to={O.build('word')}>Mystery word</Link> tab.</span>
+      <span className="small muted">{!can ? 'This checkpoint comes after the word is asked for, so its letter can’t be used: clear it.' : stop.letter ? `Players get ${stop.letter} here.` : 'Blank: no letter here.'} All the letters are on the <Link to={O.build('goal')}>Goal</Link> tab.</span>
     </>}
   </div>;
 }
 
 /** Once there: the instruction, a mini-game, a question to answer, and the cryptex digit it gives. */
 function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
+  const O = useOrgLinks();
   const f = featuresOf(hunt);
   const finale = isFinale(hunt, stop);
   const digitNo = hunt.stops.slice(0, hunt.stops.findIndex((s) => s.id === stop.id) + 1).filter((s) => s.digit !== undefined).length;
@@ -822,9 +742,9 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
       </Field>
       {finale ? (
         <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600 }}>The cryptex</h2>
-          <span className="small muted">{stop.opensWith === 'word' ? `Players open it with ${wordName(hunt)}, unscrambled from their letters.` : 'Players open it with the digits from earlier checkpoints, in checkpoint order.'}</span>
-          <FinaleLock stop={stop} hunt={hunt} edit={edit} />
+          <h2 style={{ fontSize: 15, fontWeight: 600 }}>The goal</h2>
+          <span className="small" style={{ lineHeight: 1.5 }}>{goalSummary(hunt).join(' ')}</span>
+          <Link className="mini" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} to={O.build('goal')}>Change the lock and what opens it on the Goal tab</Link>
           {stop.challenge && <>
             <span className="small muted">The finale goes straight to the cryptex, so the {stop.challenge.title} set here is ignored.</span>
             <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => edit((s) => { s.challenge = undefined; })}>Remove the mini-game</button>

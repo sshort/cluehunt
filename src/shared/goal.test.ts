@@ -46,7 +46,7 @@ describe('the hunt’s goal', () => {
     const h = christmas();
     h.features = { ...h.features, cryptex: false };
     expect(huntGoal(h).kind).toBe('finish');
-    expect(goalProblems(h).join(' ')).toContain('no cryptex at the end');
+    expect(goalProblems(h).join(' ')).toContain('no lock at the end to use them');
     for (const s of h.stops) delete s.digit;
     h.mysteryWord = { word: 'NOEL', stopId: 'twelve-days' };
     ['N', 'O', 'E', 'L'].forEach((l, i) => { h.stops[i].letter = l; });

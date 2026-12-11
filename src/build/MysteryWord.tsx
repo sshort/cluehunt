@@ -1,4 +1,4 @@
-// Builder → Mystery word: a word whose letters some checkpoints give, one each,
+// Builder → Goal: the mystery word, a word whose letters some checkpoints give, one each,
 // the rest none; a later checkpoint asks for the word they make, which becomes its answer.
 import { Link } from 'react-router-dom';
 import * as E from '../shared/engine';
@@ -56,7 +56,7 @@ export function MysteryWordCard() {
         <label className="lbl" style={{ flex: '1 1 200px' }}>The word
           <input className="fld sm" value={m.word} placeholder="e.g. REINDEER" maxLength={MYSTERY_LIMITS.max + 4} style={{ textTransform: 'uppercase', letterSpacing: '.08em' }} onChange={(e) => set((h) => { h.mysteryWord!.word = e.target.value; })} />
         </label>
-        <label className="lbl" style={{ flex: '1 1 260px' }}>Asked for at
+        {!wordOpensFinale(hunt) && <label className="lbl" style={{ flex: '1 1 260px' }}>Asked for at
           <select className="fld sm" value={m.stopId} onChange={(e) => {
             const to = hunt.stops.find((s) => s.id === e.target.value);
             if (to?.answer?.value && !(word && mysteryLetters(to.answer.value) === word) && !confirm(`${to.name} already asks “${to.answer.prompt}” (answer: ${to.answer.value}). Replace that with the mystery word?`)) return;
@@ -69,9 +69,9 @@ export function MysteryWordCard() {
           }}>
             {unscrambleStops(hunt).map((s) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, index(s.id))}. {s.name}</option>)}
           </select>
-        </label>
+        </label>}
       </div>
-      {wordOpensFinale(hunt) && <span className="small">The finale’s {hunt.stops.find((s) => s.id === m.stopId)?.lock?.kind ?? 'cryptex'} has letter wheels: players set it to this word. Set the wheels on the finale’s At the checkpoint tab.</span>}
+      {wordOpensFinale(hunt) && <span className="small">The lock at the end has letter wheels: players set it to this word.</span>}
       <span className="small muted">Letters only ({MYSTERY_LIMITS.min}–{MYSTERY_LIMITS.max}). Players collect a letter at each checkpoint that gives one, see them on their clue screen in the order found, and {wordOpensFinale(hunt) ? 'set the cryptex to the word' : 'type the word at the checkpoint that asks for it: it becomes that checkpoint’s answer'}. Repeated letters (the two Es in REINDEER) need a checkpoint each.</span>
 
       {word.length >= MYSTERY_LIMITS.min && <>
@@ -98,16 +98,5 @@ export function MysteryWordCard() {
       </>}
       {problem && word.length >= MYSTERY_LIMITS.min && <div className="note small" role="status"><span><b>Not ready:</b> {problem.replace(/^[^:]+: /, '')}</span></div>}
     </section>
-  );
-}
-
-/** The Builder's Mystery word tab. Nothing to print: it all happens on players' phones. */
-export function MysteryWordSection() {
-  return (
-    <div className="col" style={{ padding: '24px 28px', maxWidth: 1100, margin: '0 auto', gap: 16 }}>
-      <h1 className="display">Mystery word</h1>
-      <p className="muted" style={{ lineHeight: 1.5 }}>A word players collect one letter at a time: some checkpoints give a letter, and a later checkpoint (or a finale cryptex with letter wheels) asks for the word. There’s nothing to print or cut; the letters appear on players’ phones.</p>
-      <MysteryWordCard />
-    </div>
   );
 }
