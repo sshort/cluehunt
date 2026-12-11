@@ -13,6 +13,11 @@ import { useOrgLinks } from '../play/GameRoutes';
 import { TeamBadge } from '../components/TeamBadge';
 import { PictureTest } from './PictureTest';
 import { openCheckpointAt } from './Issues';
+import { isCutFile } from './PrintableDownloads';
+import { printFile } from './printFile';
+
+/** A picture the Cricut prints (Print Then Cut, with its registration marks), rather than the browser. */
+const printThenCut = (p: MadePuzzle) => (p.kind === 'jigsaw' || p.kind === 'tangram') && !p.guideLines;
 
 type Ticks = Record<string, string>; // "<step>|<team key>" → the fingerprint it was made from
 const storeKey = (id: string) => `cluehunt.make.${id}`;
@@ -83,7 +88,11 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop }: 
               {s.material && <p className="small muted"><b>{s.material.item}:</b> {s.material.advice}</p>}
               {s.warning && <p className="small" style={{ color: 'var(--brass-text)' }}>{s.warning}</p>}
               {s.files.length > 0 && <div className="row wrap" style={{ gap: 6 }}>
-                {s.files.map((f) => <a key={f.fileName + f.label} className="btn sm ghost" href={f.path} download={f.fileName} title={f.description}>Download {short(f)}</a>)}
+                {s.files.map((f) => <span key={f.fileName + f.label} className="row" style={{ gap: 0 }}>
+                  <a className="btn sm ghost" href={f.path} download={f.fileName} title={f.description}>Download {short(f)}</a>
+                  {!isCutFile(f) && <button type="button" className="btn sm ghost" style={{ marginLeft: 4 }} onClick={() => void printFile(f)} aria-label={`Print ${short(f)}`}
+                    title={printThenCut(p) ? 'Prints it here at its real size, to cut by hand. For Cricut Print Then Cut, print it from Design Space instead: that adds the marks the Cricut reads.' : 'Prints it at its real size: keep the print dialog’s scale at 100% (no “fit to page”).'}>Print</button>}
+                </span>)}
               </div>}
               {s.check && <Check p={p} hunt={hunt} variants={variants} these={these} kind={s.check} workshop={workshop} onArrival={(key) => openCheckpointAt(p.stopId, 'arrival', key)} arrivalHref={O.build()} />}
             </li>
