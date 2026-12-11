@@ -8,7 +8,7 @@ import { zipFiles } from '../shared/zip';
 
 const SPARE = 'Spare team files';
 
-const isCutFile = (file: PrintableFile) => /cricut|cut file/i.test(`${file.label} ${file.description ?? ''}`);
+export const isCutFile = (file: PrintableFile) => /cricut|cut file/i.test(`${file.label} ${file.description ?? ''}`);
 
 /**
  * `onHide` (the Builder's draft only): take a bundled or uploaded file off the list, or put it back.
