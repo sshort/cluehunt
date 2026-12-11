@@ -6,8 +6,9 @@ import { clueSetPublishProblem } from './clueSets';
 import { plannedGps } from './engine';
 import { featuresForStopType, featuresOf, gameWarnings, type WarningFix } from './features';
 import { goalProblems } from './goal';
-import { puzzlePlaced, puzzleProblem } from './puzzles';
+import { puzzlePlaced, puzzleProblem, puzzlesAt } from './puzzles';
 import { stalePuzzleRefs } from './sightPuzzle';
+import { isKitFile, printablesForHunt } from './printableCatalog';
 import type { Hunt, Stop } from './types';
 
 export type IssueFix = WarningFix | { stopId: string; tab: 'clue' | 'place' } | 'puzzles' | 'teams' | 'print';
@@ -24,6 +25,8 @@ export interface Issue {
   fingerprints?: boolean;
   /** Fixed by making reference photos again from their puzzles' pictures now (sightPuzzle.ts). */
   puzzlePictures?: boolean;
+  /** Fixed by keeping these puzzles in the Workshop and taking them out of the hunt. */
+  toWorkshop?: string[];
 }
 
 const plural = (n: number, one: string, many: string) => `${n} checkpoint${n > 1 ? 's' : ''} ${n > 1 ? many : one}`;
@@ -89,6 +92,34 @@ export function huntIssues(h: Hunt): Issue[] {
       fix: { stopId: first.stopId, tab: 'arrival', ...(first.teamId ? { teamId: first.teamId } : {}) },
       puzzlePictures: true,
     });
+  }
+
+  // A puzzle in the hunt but at no checkpoint isn't played: keep spare puzzles in the Workshop instead.
+  const orphans = (h.puzzles ?? []).filter((p) => !puzzlePlaced(p, h));
+  if (orphans.length) out.push({
+    text: `${orphans.length > 1 ? `${orphans.length} puzzles aren’t` : `${orphans[0].name || 'A puzzle'} isn’t`} at a checkpoint${orphans.length > 1 ? ` (${orphans.map((p) => p.name || 'unnamed').join(', ')})` : ''}, so nobody plays ${orphans.length > 1 ? 'them' : 'it'}: place ${orphans.length > 1 ? 'them' : 'it'} at a checkpoint, or keep ${orphans.length > 1 ? 'them' : 'it'} in the Workshop`,
+    fix: 'puzzles', toWorkshop: orphans.map((p) => p.id),
+  });
+
+  // A checkpoint still using the Christmas kit's bundled print files: they're only on Print → Downloads,
+  // so the checkpoint doesn't show its physical puzzle. A made puzzle shows there (and replaces them).
+  const kitAt = new Map<string, Set<string>>();
+  for (const f of printablesForHunt(h)) {
+    if (!isKitFile(f.path) || f.unused || f.hidden || !f.checkpointId || puzzlesAt(h, f.checkpointId).length) continue;
+    kitAt.set(f.checkpointId, (kitAt.get(f.checkpointId) ?? new Set()).add(f.kind ?? ''));
+  }
+  for (const [stopId, kinds] of kitAt) {
+    const stop = h.stops.find((s) => s.id === stopId)!;
+    if (kinds.has('Folded present')) out.push({
+      text: `${stop.name} uses the Christmas kit’s bundled parcel files, which only show on Print → Downloads: make it a Folded parcel puzzle, so the checkpoint shows it`,
+      fix: { stopId, tab: 'activity' },
+      quickFix: { label: 'Make it a Folded parcel', apply: (x) => {
+        const s = x.stops.find((y) => y.id === stopId);
+        const answer = (s?.answer?.value ?? '').toUpperCase().replace(/[^A-Z]/g, '');
+        (x.puzzles ??= []).push({ id: `pz_parcel_${Math.random().toString(36).slice(2, 8)}`, kind: 'parcel', name: 'Parcel', stopId, answer, seed: Math.random().toString(36).slice(2, 10), decoys: 'STOCKING, SNOWBALL, REINDEER' });
+      } },
+    });
+    if (kinds.has('Carol masks')) out.push({ text: `${stop.name} uses the Christmas kit’s bundled mask and grid files, which only show on Print → Downloads: make it a Letter grid & mask puzzle on Puzzles, so the checkpoint shows it`, fix: 'puzzles' });
   }
 
   for (const p of goalProblems(h)) out.push({ text: p, fix: 'goal' });
