@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-11T11:22:28.000Z",
+  "exportedAt": "2026-12-11T11:23:34.000Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -626,14 +626,14 @@
           },
           "carol-code": {
             "hints": [
-              "It’s a carol that calls everyone to come along.",
-              "Its first line ends “joyful and triumphant”.",
-              "It’s “O Come, All Ye Faithful”."
+              "Name the carol first: its first line ends “joyful and triumphant”.",
+              "Sing the first verse together: “O come ye, O come ye to…”",
+              "Bethlehem."
             ],
             "answer": {
               "match": "list",
-              "value": "o come all ye faithful|come all ye faithful|all ye faithful|o come all ye faithful joyful and triumphant|adeste fideles|adeste fidelis",
-              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
+              "value": "bethlehem|to bethlehem",
+              "prompt": "Ask the team: name the carol, then sing it. “O come ye, O come ye to…” where?"
             },
             "challenge": {
               "kind": "chimes",
