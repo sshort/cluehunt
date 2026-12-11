@@ -5,10 +5,10 @@
 <text x='180' y='12' font-family='Arial,Helvetica,sans-serif' font-size='8' text-anchor='middle' font-weight='bold' fill='#1F2A24'>What you make: the wrapper, then one insert card per team</text>
 <g transform='translate(10 30)'>
 <path d='M25 0H125V100H150V200H125V225H25V200H0V100H25Z' fill='#fdf8ec' stroke='#1F2A24' stroke-width='0.6'/>
-<rect x='66' y='114' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
-<rect x='74' y='134' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
-<rect x='64' y='154' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
-<rect x='72' y='174' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<rect x='72' y='114' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<rect x='64' y='134' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<rect x='74' y='154' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<rect x='66' y='174' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
 <circle cx='75' cy='108' r='4' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
 <path d='M25 100H125 M25 200H125 M25 100V200 M125 100V200 M75 94V100' stroke='#cc3333' stroke-width='0.6' stroke-dasharray='2 1.2' fill='none'/>
 <text x='75' y='50' font-family='Arial,Helvetica,sans-serif' font-size='6' text-anchor='middle' font-weight='normal' fill='#6b7670'>top flap</text>
