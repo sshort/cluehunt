@@ -59,7 +59,6 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, ed
 }) {
   const O = useOrgLinks();
   const [team, setTeam] = useState('');
-  const [cricut, setCricut] = useState<{ step: string; file: PrintableFile } | null>(null);
   const v = variants.length > 1 ? variants.find((x) => x.key === team) : variants[0];
   const these = v ? [v] : variants;
   const steps = makeSteps(p, variants, filesFor(files, v), sight);
@@ -96,13 +95,11 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, ed
               {s.files.length > 0 && <div className="row wrap" style={{ gap: 6 }}>
                 {s.files.map((f) => <span key={f.fileName + f.label} className="row" style={{ gap: 0 }}>
                   <a className="btn sm ghost" href={f.path} download={f.fileName} title={f.description}>Download {short(f)}</a>
-                  {(isCutFile(f) || printThenCut(p)) && <button type="button" className="btn sm ghost" style={{ marginLeft: 4 }} aria-label={`Open ${short(f)} in Cricut Design Space`}
-                    title="Downloads it and opens the Cricut Design Space app, with how to upload it" onClick={() => { downloadFile(f); openDesignSpace(); setCricut({ step: s.id, file: f }); }}>Cricut</button>}
                   {!isCutFile(f) && <button type="button" className="btn sm ghost" style={{ marginLeft: 4 }} onClick={() => void printFile(f)} aria-label={`Print ${short(f)}`}
                     title={printThenCut(p) ? 'Prints it here at its real size, to cut by hand. For Cricut Print Then Cut, print it from Design Space instead: that adds the marks the Cricut reads.' : 'Prints it at its real size: keep the print dialog’s scale at 100% (no “fit to page”).'}>Print</button>}
                 </span>)}
               </div>}
-              {cricut?.step === s.id && <CricutHelp file={cricut.file} step={s} onClose={() => setCricut(null)} />}
+              <UploadHelp files={s.files.filter((f) => isCutFile(f) || printThenCut(p))} />
               {s.check && <Check p={p} hunt={hunt} variants={variants} these={these} kind={s.check} workshop={workshop} onArrival={(key) => openCheckpointAt(p.stopId, 'arrival', key)} arrivalHref={O.build()} />}
             </li>
           );
@@ -135,46 +132,26 @@ function Check({ p, hunt, variants, these, kind, workshop, onArrival, arrivalHre
 }
 
 /**
- * The Design Space app (Windows and Mac) answers cricut: links; this one opens its design screen. Cricut
- * has none that loads a file, and design.cricut.com is only a page about the app.
+ * How to get a step's Cricut files into Design Space. Cricut lets no other app put a file on its canvas,
+ * so it's upload by hand: these steps, and each file's size to check.
  */
-const DESIGN_SPACE = 'cricut://design-space';
-/** Open the app in place: a new tab would stay blank. The browser may ask first. */
-function openDesignSpace() {
-  const a = document.createElement('a');
-  a.href = DESIGN_SPACE;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
-function downloadFile(f: PrintableFile) {
-  const a = document.createElement('a');
-  a.href = f.path;
-  a.download = f.fileName ?? 'puzzle.svg';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
-
-/** Cricut doesn't let other sites send it a file, so: downloaded, Design Space opened, and how to upload it. */
-function CricutHelp({ file, step, onClose }: { file: PrintableFile; step: MakeStep; onClose: () => void }) {
-  const size = svgSizeMm(file.path);
+function UploadHelp({ files }: { files: PrintableFile[] }) {
+  if (!files.length) return null;
   const inches = (mm: number) => (mm / 25.4).toFixed(2);
   return (
-    <div className="note small" role="status" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-        <b style={{ flex: 1 }}>Into Cricut Design Space</b>
-        <button type="button" className="mini" onClick={onClose}>Done</button>
-      </div>
-      <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
-        <li><b>{file.fileName}</b> is in your Downloads folder, and Design Space is opening (your browser may ask first: allow it). Nothing? <a href={DESIGN_SPACE}>Open it again</a>, or start Cricut Design Space yourself.</li>
-        <li><b>The file doesn’t appear by itself:</b> Cricut lets no other app put a file on its canvas. In Design Space start a new project, then <b>Upload</b> → <b>Upload Image</b> → <b>Browse</b>, and choose {file.fileName} from Downloads. Upload it, select it and <b>Add to Canvas</b>.</li>
-        {size && <li>Check its size on the canvas: <b>{size.w} × {size.h} mm</b> ({inches(size.w)} × {inches(size.h)} in). If it differs, unlock the size and type it in.</li>}
-        <li>Then: {step.text}</li>
+    <details className="small">
+      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Getting {files.length > 1 ? 'them' : 'it'} into Cricut Design Space</summary>
+      <ol style={{ margin: '6px 0 0', paddingLeft: 20, lineHeight: 1.6 }}>
+        <li>Download {files.length > 1 ? 'the files' : 'the file'} above.</li>
+        <li>In Cricut Design Space, start a new project, then <b>Upload</b> → <b>Upload Image</b> → <b>Browse</b>, and choose {files.length > 1 ? 'a file' : 'it'} from your Downloads folder. Upload it, select it and <b>Add to Canvas</b>.{files.length > 1 ? ' Do the same for each file.' : ''}</li>
+        <li>Check the size on the canvas{files.length > 1 ? ', file by file' : ''}; if it differs, unlock the size and type it in:
+          <ul style={{ margin: '2px 0 0', paddingLeft: 18 }}>
+            {files.map((f) => { const z = svgSizeMm(f.path); return <li key={f.fileName + f.label}>{f.fileName}: {z ? <b>{z.w} × {z.h} mm ({inches(z.w)} × {inches(z.h)} in)</b> : 'as set in the step'}</li>; })}
+          </ul>
+        </li>
+        <li>Then follow the step above. Uploads stay in Design Space’s <b>Uploads</b>, and a saved project keeps the canvas for next time.</li>
       </ol>
-    </div>
+    </details>
   );
 }
 
