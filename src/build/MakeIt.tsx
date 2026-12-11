@@ -61,15 +61,14 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop }: 
   return (
     <section className="col make-it" aria-label="Make it" style={{ gap: 10 }}>
       <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
-        <h3 style={{ fontSize: 15, fontWeight: 650, margin: 0 }}>Make it</h3>
-        <span className="grow" />
+        <span className="small muted" style={{ flex: '1 1 260px' }}>Print, cut, put together and test it. Tick each step as you go: ticks stay on this device.</span>
         {variants.length > 1 && <>
           <span className="small muted">Making for</span>
           <button type="button" className="mini" aria-pressed={!v} onClick={() => setTeam('')}>All teams</button>
           {variants.map((x) => <button key={x.key} type="button" className="mini" aria-pressed={x.key === v?.key} onClick={() => setTeam(x.key)}>{x.team && <TeamBadge mark={x.team} size={16} />} {x.name}</button>)}
         </>}
       </div>
-      {!files.length && <span className="small" style={{ color: 'var(--brass-text)' }}>No files yet: sort out what’s not ready above.</span>}
+      {!files.length && <span className="small" style={{ color: 'var(--brass-text)' }}>No files yet: it’s not ready. See Design it.</span>}
       <ol className="make-steps">
         {steps.map((s, i) => {
           const st = stateOf(s);

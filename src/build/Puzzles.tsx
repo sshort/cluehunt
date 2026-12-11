@@ -99,7 +99,7 @@ export function PuzzlesSection() {
       </div>
       {picking && <WorkshopPicker onClose={() => setPicking(false)} onPick={(w) => { const copy = fromWorkshop(w); set((h) => { (h.puzzles ??= []).push(copy); }); setOpen(copy.id); setPicking(false); }} />}
       <p className="muted" style={{ lineHeight: 1.5 }}>Physical mini-games: the app makes the print and cut files (for a Cricut, or a craft knife). A puzzle here is only its design. Its checkpoint says who plays it, each team’s answer and what goes on its team card (each Builder team’s <b>Version</b> tab), and every team that plays it gets its own variant, so tables can’t copy each other. Its files appear on <b>Print → Downloads</b>, packed by team. A puzzle can wait here without a checkpoint; to make and test puzzles before any hunt, and reuse them, use the <Link to="/workshop">Workshop</Link>.</p>
-      {puzzles.map((p) => <HuntPuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} />)}
+      {puzzles.map((p) => <HuntPuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} startOn={params.get('tab') === 'make' && p.id === params.get('open') ? 'make' : undefined} />)}
       {!puzzles.length && <span className="small muted">No puzzles yet.</span>}
       <div className="puzzle-kinds">
         {KINDS.map((k) => (
@@ -192,14 +192,14 @@ export async function moveToWorkshop(ids: string[]): Promise<string[]> {
 }
 
 /** A puzzle in this hunt: the card, editing the draft. */
-function HuntPuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onToggle: () => void }) {
+function HuntPuzzleCard({ p, open, onToggle, startOn }: { p: MadePuzzle; open: boolean; onToggle: () => void; startOn?: 'make' }) {
   const { hunt, set } = useDraftPuzzles();
   const edit: EditFn<MadePuzzle> = (fn) => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) fn(x); });
   const remove = () => confirm(`Remove ${p.name} from this hunt? Its checkpoint keeps its answers.${p.libraryId ? ' The Workshop keeps its copy.' : ''}`) && set((h) => { h.puzzles = h.puzzles?.filter((x) => x.id !== p.id); if (!h.puzzles?.length) delete h.puzzles; });
   const place = (stopId: string) => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) placePuzzle(h, x, stopId); });
   const placed = hunt.stops.some((s) => s.id === p.stopId);
   const move = <button className="mini" title="Not at a checkpoint, it isn’t played: keep it in your Workshop and take it out of this hunt" onClick={() => void moveToWorkshop([p.id]).then((failed) => { if (failed.length) alert(failed.join(' ')); })}>Move to the Workshop</button>;
-  return <PuzzleCard p={p} hunt={hunt} edit={edit} onPlace={place} onRemove={remove} open={open} onToggle={onToggle} actions={placed ? <WorkshopLink p={p} edit={edit} /> : move} />;
+  return <PuzzleCard p={p} hunt={hunt} edit={edit} onPlace={place} onRemove={remove} open={open} onToggle={onToggle} startOn={startOn} actions={placed ? <WorkshopLink p={p} edit={edit} /> : move} />;
 }
 
 /** A hunt's copy of a Workshop puzzle, made from the Workshop's: a new id, its checkpoint, a note of the version. */
@@ -286,9 +286,14 @@ function makeFiles(p: MadePuzzle, hunt: Hunt, pictures: Record<string, string>):
  * One puzzle's card: its settings, answer, previews, files and how to make it. In a hunt (`placeable`)
  * it's played at one of the hunt's checkpoints; in the Workshop there's no hunt yet.
  */
-export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, actions, workshop = false, readOnly = false }: {
+export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, actions, workshop = false, readOnly = false, startOn }: {
   p: MadePuzzle; hunt: Hunt; edit: EditFn<MadePuzzle>; onPlace?: (stopId: string) => void; onRemove?: () => void; open: boolean; onToggle: () => void; actions?: ReactNode; workshop?: boolean; readOnly?: boolean;
+  /** Open on Make it (a link from Print → Downloads), not Design. */
+  startOn?: 'make';
 }) {
+  // An open card is either its design (settings, answers, preview) or making it (steps, files, test).
+  const [view, setView] = useState<'design' | 'make'>(startOn ?? 'design');
+  const openOn = (next: 'design' | 'make') => { setView(next); if (!open) onToggle(); };
   const O = useOrgLinks();
   const variants = puzzleVariants(p, hunt);
   const [shown, setShown] = useState('');
@@ -324,10 +329,16 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
         {problem && !open && <span className="small" style={{ color: 'var(--brass-text)' }}>⚠ needs attention</span>}
         <span className="grow" />
         {actions}
-        <button className="mini" aria-expanded={open} onClick={onToggle}>{open ? 'Close' : readOnly ? 'Look' : 'Edit'}</button>
+        {!open && <button className="mini" onClick={() => openOn('make')} title="Print, cut, put together and test it, step by step">Make it</button>}
+        <button className="mini" aria-expanded={open} onClick={open ? onToggle : () => openOn('design')}>{open ? 'Close' : readOnly ? 'Look' : 'Edit'}</button>
         {onRemove && <button className="mini" style={{ color: 'var(--error)' }} onClick={onRemove}>Remove</button>}
       </div>
-      {open && <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {open && <div role="tablist" aria-label={`${p.name}: design or make it`} className="tabs">
+        <button type="button" role="tab" aria-selected={view === 'design'} className={view === 'design' ? 'active' : ''} onClick={() => setView('design')}>{readOnly ? 'Design' : 'Design it'}</button>
+        <button type="button" role="tab" aria-selected={view === 'make'} className={view === 'make' ? 'active' : ''} onClick={() => setView('make')}>Make it{progress.started ? ` · ${progress.made} of ${progress.steps.length}` : ''}</button>
+      </div>}
+      {open && view === 'make' && <MakeIt p={p} hunt={hunt} variants={variants} files={makeFiles(p, hunt, pictures)} progress={progress} sight={sight} workshop={workshop} />}
+      {open && view === 'design' && <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="row wrap" style={{ gap: '12px 20px' }}>
           <label className="lbl" style={{ flex: '1 1 200px' }}>Name<input className="fld sm" value={p.name} onChange={(e) => edit((x) => { x.name = e.target.value; })} /></label>
           {!workshop && <label className="lbl" style={{ flex: '1 1 260px' }}>Played at
@@ -385,7 +396,6 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
           </div>
         )}
 
-        <MakeIt p={p} hunt={hunt} variants={variants} files={makeFiles(p, hunt, pictures)} progress={progress} sight={sight} workshop={workshop} />
       </fieldset>}
     </section>
   );
