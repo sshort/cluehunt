@@ -12,7 +12,7 @@ This table puzzle supports **two to four teams**. Each team gets two things: a *
 
    ![Glue a team's letter side behind a symbol side to make its insert card](img/parcel-2-insert.svg)
 
-4. Make one sample and check the matching symbol before preparing the full set. Use the current wrapper and insert cards together; older straight-window wrappers will not line up with these letter sides. If the windows do not show the expected word, check the print scaling, that the top edges are level, and which two sides were glued together.
+4. Make one sample and check the matching symbol before preparing the full set. Use the current wrapper and insert cards together. Wrappers cut before 11 December 2026 had their windows mirrored left to right and will not line up: cut them again. Older straight-window wrappers will not line up either. If the windows do not show the expected word, check the print scaling, that the top edges are level, and which two sides were glued together.
 
 ## Player action
 

@@ -24,7 +24,9 @@ def text(x, y, s, size=5, anchor='middle', weight='normal', fill=INK):
     return f"<text x='{x}' y='{y}' {FONT} font-size='{size}' text-anchor='{anchor}' font-weight='{weight}' fill='{fill}'>{s}</text>"
 def card(x, y, content):
     return f"<svg x='{x}' y='{y}' width='60' height='100' viewBox='0 0 60 100'>{content}</svg>"
-WINDOWS = [(66, 114), (74, 134), (64, 154), (72, 174)]
+# The four square windows' top-left corners, from the wrapper's cut file.
+NET = open(f'{P}/christmas-present-net.svg').read()
+WINDOWS = [(int(x), int(y)) for x, y, r in re.findall(r'M(\d+) (\d+)H(\d+)V\d+H\d+Z', NET) if int(r) - int(x) == 12]
 def wrapper(dx, dy, labels=True, insert=None):
     out = [f"<g transform='translate({dx} {dy})'>",
            f"<path d='M25 0H125V100H150V200H125V225H25V200H0V100H25Z' fill='{PAPER}' stroke='{INK}' stroke-width='0.6'/>"]
