@@ -15,6 +15,8 @@ import { FeaturesSection, GameBar, GameLinkCard } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { CheckpointPuzzles, PuzzlesSection, useLiftedDraft } from './Puzzles';
 import { GoalSection } from './Goal';
+import { IssuesSection, useIssueLink } from './Issues';
+import { huntIssues } from '../shared/issues';
 import { goalSummary } from '../shared/goal';
 import { GoalCard } from './GoalCard';
 import { checkpointWord, liftPuzzleTeams, puzzleAnswerOptional, puzzleFor } from '../shared/puzzles';
@@ -26,7 +28,7 @@ import { PrintStudio } from './Print';
 import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
 import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
-import { challengeKinds, featuresForStopType, featuresOf, featureWarnings, photoCovered, sightCovered } from '../shared/features';
+import { challengeKinds, featuresForStopType, featuresOf, photoCovered, sightCovered } from '../shared/features';
 import { discardUnpublished, getDB, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame } from '../shared/store';
 import { moveStop } from '../shared/games';
 import { gameMessages, standardMessagesFor } from '../shared/messages';
@@ -66,6 +68,7 @@ export function BuildHeader() {
   const dirty = useMemo(() => !live || JSON.stringify(live.hunt) !== JSON.stringify(db.draft), [db.draft, live]);
   const [flash, setFlash] = useState('');
   const f = featuresOf(db.draft);
+  const issueCount = useMemo(() => huntIssues(db.draft).length, [db.draft]);
   const [publishing, setPublishing] = useState(false);
   const cloud = useCloudStatus();
   // Only owners and editors open the Builder; the server refuses changes from anyone else.
@@ -108,6 +111,7 @@ export function BuildHeader() {
         <NavLink to={O.build('messages')}>Messages</NavLink>
         <NavLink to={O.build('map')}>Venue map</NavLink>
         <NavLink to={O.build('print')}>Print</NavLink>
+        {issueCount > 0 && <NavLink to={O.build('issues')} className={({ isActive }) => `issues-tab${isActive ? ' active' : ''}`}>Issues · {issueCount}</NavLink>}
         <NavLink to={O.build('settings')} className={() => (SETTINGS.some(([k]) => k === section) ? 'active' : '')}>Settings</NavLink>
       </nav>
       <StorageFullNote />
@@ -140,6 +144,7 @@ export function Builder({ section: forced }: { section?: string } = {}) {
       {section === 'minigames' && <MiniGamesSection />}
       {section === 'puzzles' && <PuzzlesSection />}
       {section === 'goal' && <GoalSection />}
+      {section === 'issues' && <IssuesSection />}
       {section === 'word' && <Navigate to={O.build('goal')} replace />}
       {section === 'teams' && <ClueSetsSection />}
       {section === 'print' && <div style={{ padding: '24px 28px', maxWidth: 1400, margin: '0 auto' }}><PrintStudio source="draft" /></div>}
@@ -412,12 +417,13 @@ function TeamOverrideEditor({ stop, team }: { stop: Stop; team: ClueSet }) {
 function StopsSection() {
   const O = useOrgLinks();
   const { hunt, set } = useDraft();
+  const issueLink = useIssueLink();
   const [selId, setSelId] = useState(() => sessionStorage.getItem('cluehunt.build.sel') ?? hunt.stops[2]?.id ?? hunt.stops[0].id);
   const [tabPicked, setTab] = useState<StopTab>(() => {
-    // Opened from a puzzle (Puzzles → its checkpoint): its Activity tab, once.
+    // Opened at one of its tabs (Puzzles → its checkpoint, Issues → Open), once.
     const asked = sessionStorage.getItem('cluehunt.build.tab');
     sessionStorage.removeItem('cluehunt.build.tab');
-    return asked === 'activity' ? 'activity' : 'clue';
+    return asked === 'activity' || asked === 'arrival' || asked === 'place' ? asked : 'clue';
   });
   // Which version of the checkpoint is being edited: the default, or one Builder team's (kept while moving between checkpoints).
   const [teamId, setTeamId] = useState(() => sessionStorage.getItem('cluehunt.build.team') ?? '');
@@ -472,13 +478,19 @@ function StopsSection() {
   );
   if (!wide && !phoneEditor) return <div className="col" style={{ padding: '14px 14px 0', gap: 12 }}>{goal}{list}</div>;
 
-  const warnings = featureWarnings(hunt);
+  const issues = huntIssues(hunt);
+  const top = issues[0];
+  const open = top && issueLink(top.fix, hunt);
   return (
     <>
-    {warnings.length > 0 && (
+    {top && (
       <div className="note" style={{ maxWidth: 1224, margin: '16px auto 0', background: '#FBF5E8', color: 'var(--brass-text)' }}>
-        <span className="grow">{warnings[0]}{warnings.length > 1 ? ` (and ${warnings.length - 1} more)` : ''}</span>
-        <Link to={O.build('features')} style={{ fontWeight: 600 }}>Review features</Link>
+        <span className="grow">{top.text}{issues.length > 1 ? ` (and ${issues.length - 1} more)` : ''}</span>
+        {/* Here, its checkpoint opens in place; anything else, the page that fixes it. */}
+        {typeof top.fix !== 'string'
+          ? <button className="ghost sm" style={{ fontWeight: 600 }} onClick={() => { const fx = top.fix as { stopId: string; tab: StopTab; teamId?: string }; pick(fx.stopId); pickTeam(fx.teamId ?? ''); setTab(fx.tab); }}>{open.label}</button>
+          : <button className="ghost sm" style={{ fontWeight: 600 }} onClick={open.go}>{open.label}</button>}
+        <Link to={O.build('issues')} style={{ fontWeight: 600 }}>{issues.length > 1 ? `All ${issues.length} issues` : 'Issues'}</Link>
       </div>
     )}
     {wide && <div style={{ maxWidth: 1224, margin: '16px auto 0' }}>{goal}</div>}

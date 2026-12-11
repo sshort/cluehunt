@@ -266,8 +266,9 @@ export function FeaturesSection() {
       </section>
       {warnings.length > 0 && (
         <section className="card r16" style={{ borderColor: '#C9A867', background: '#FBF5E8' }}>
-          <h2 style={{ fontSize: 15, fontWeight: 600, color: 'var(--brass-text)' }}>Checkpoints using something that’s switched off</h2>
+          <h2 style={{ fontSize: 15, fontWeight: 600, color: 'var(--brass-text)' }}>Things to sort out</h2>
           <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6, fontSize: 14 }}>{warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+          <Link to={O.build('issues')} style={{ fontWeight: 600 }}>Fix them on Issues</Link>
         </section>
       )}
     </div>

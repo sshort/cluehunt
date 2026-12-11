@@ -1,0 +1,90 @@
+// Everything in a draft for the organiser to sort out, in one list for Builder → Issues: switched-off
+// features, missing photos, the goal, puzzles, and what stops publishing. Each says where it's fixed,
+// and many can be fixed with one tap (`quickFix`); old Sight fingerprints are fixed by the page itself
+// (`fingerprints`), since that needs the recognition model in the browser.
+import { clueSetPublishProblem } from './clueSets';
+import { plannedGps } from './engine';
+import { featuresForStopType, featuresOf, gameWarnings, type WarningFix } from './features';
+import { goalProblems } from './goal';
+import { puzzlePlaced, puzzleProblem } from './puzzles';
+import type { Hunt, Stop } from './types';
+
+export type IssueFix = WarningFix | { stopId: string; tab: 'clue' | 'place' } | 'puzzles' | 'teams' | 'print';
+
+export interface Issue {
+  text: string;
+  /** Where it's fixed: a checkpoint's tab, or a Builder page. */
+  fix: IssueFix;
+  /** Publishing is refused until it's fixed. */
+  blocks?: boolean;
+  /** One tap fixes it: changes the draft. */
+  quickFix?: { label: string; apply: (h: Hunt) => void };
+  /** Fixed by updating Sight reference photos' fingerprints. */
+  fingerprints?: boolean;
+}
+
+const plural = (n: number, one: string, many: string) => `${n} checkpoint${n > 1 ? 's' : ''} ${n > 1 ? many : one}`;
+const at = (stops: Stop[], tab: 'clue' | 'place' | 'arrival' | 'activity'): IssueFix => (stops[0] ? { stopId: stops[0].id, tab } as IssueFix : 'features');
+/** The finale: the last checkpoint when it's the Lockbox (it has its own screens). */
+const isFinale = (h: Hunt, s: Stop) => s === h.stops.at(-1) && s.type === 'Lockbox';
+
+export function huntIssues(h: Hunt): Issue[] {
+  const f = featuresOf(h);
+  const out: Issue[] = [];
+  const turnOn = (label: string, change: (f: ReturnType<typeof featuresOf>) => void) => ({ label, apply: (x: Hunt) => { const next = structuredClone(featuresOf(x)); change(next); x.features = next; } });
+
+  for (const w of gameWarnings(h)) {
+    const issue: Issue = { text: w.text, fix: w.fix };
+    if (/type that’s switched off/.test(w.text)) issue.quickFix = { label: 'Switch on what they need', apply: (x) => { x.features = x.stops.reduce((ff, s) => featuresForStopType(ff, s.type), featuresOf(x)); } };
+    else if (/switched-off mini-game/.test(w.text)) issue.quickFix = turnOn('Switch on those mini-games', (ff) => { for (const s of h.stops) if (s.challenge) ff.challenges[s.challenge.kind] = true; });
+    else if (/an answer: |need Answers switched on/.test(w.text)) issue.quickFix = turnOn('Switch on Answers', (ff) => { ff.answers = true; });
+    else if (/need Teams switched on/.test(w.text)) issue.quickFix = turnOn('Switch on Teams', (ff) => { ff.teams = true; });
+    else if (/hot or cold: /.test(w.text)) issue.quickFix = turnOn('Switch on Hot or cold', (ff) => { ff.hotCold = true; });
+    else if (/belong(s)? to a phase/.test(w.text)) issue.quickFix = turnOn('Switch on Phases', (ff) => { ff.phases = true; });
+    else if (/final Lockbox has a link mini-game/.test(w.text)) issue.quickFix = { label: 'Set it to Clue only', apply: (x) => { delete x.stops[x.stops.length - 1].challenge; } };
+    else if (/older fingerprints/.test(w.text)) issue.fingerprints = true;
+    // The Goal list says the same, with more on what to do.
+    else if (/isn’t a Lockbox/.test(w.text)) continue;
+    out.push(issue);
+  }
+
+  // Checkpoints players would arrive at with nothing to do.
+  // (A Mini-game checkpoint with no game is in the warnings above.)
+  // With Builder teams, every team's version needs something (its own, or the default's).
+  const busy = (s: Stop, o?: { answer?: unknown; challenge?: unknown }) => !!(f.answers && (o?.answer ?? s.answer)) || !!(o?.challenge ?? s.challenge);
+  const sets = h.clueSets ?? [];
+  const idle = h.stops.filter((s) => !isFinale(h, s) && s.type === 'Clue'
+    && (sets.length ? sets.some((c) => !busy(s, c.overrides[s.id])) : !busy(s)));
+  if (idle.length) out.push({ text: `${plural(idle.length, 'has', 'have')} nothing for players to do: with no arrival check, ask a question or add a mini-game`, fix: at(idle, 'activity') });
+
+  const noClue = h.stops.filter((s) => !s.clue?.trim());
+  if (noClue.length) out.push({ text: `${plural(noClue.length, 'has', 'have')} no clue: players reach ${noClue.length > 1 ? 'them' : 'it'} with nothing to go on`, fix: at(noClue, 'clue') });
+
+  // A code typed on the phone opens the first checkpoint with it: a second one could never be reached that way.
+  const byCode = new Map<string, Stop[]>();
+  for (const s of h.stops) if (s.code?.trim()) byCode.set(s.code.trim().toUpperCase(), [...(byCode.get(s.code.trim().toUpperCase()) ?? []), s]);
+  const twice = [...byCode.entries()].filter(([, ss]) => ss.length > 1);
+  for (const [code, ss] of twice) out.push({ text: `${ss.length} checkpoints use the code ${code} (${ss.map((s) => s.name).join(', ')}): each needs its own`, fix: { stopId: ss[1].id, tab: 'clue' } });
+
+  if (f.hotCold) {
+    const noGps = h.stops.filter((s) => s.hotCold.enabled && !plannedGps(s));
+    if (noGps.length) out.push({ text: `${plural(noGps.length, 'uses', 'use')} hot or cold with no real GPS location: set one in Placement or on the route walk, or the meter has no target`, fix: at(noGps, 'place') });
+  }
+
+  for (const p of goalProblems(h)) out.push({ text: p, fix: 'goal' });
+
+  for (const p of (h.puzzles ?? []).filter((x) => puzzlePlaced(x, h))) {
+    const problem = puzzleProblem(p, h);
+    if (problem) out.push({ text: problem, fix: 'puzzles', blocks: true });
+  }
+
+  // What publishing refuses (only its first): unless it's already listed above.
+  const block = clueSetPublishProblem(h);
+  if (block) {
+    const known = out.find((i) => block.includes(i.text) || i.text.includes(block));
+    if (known) known.blocks = true;
+    else out.push({ text: block, fix: /join code/i.test(block) ? 'print' : /has no physical puzzle/.test(block) ? 'teams' : 'goal', blocks: true });
+  }
+  // Blocking first.
+  return [...out.filter((i) => i.blocks), ...out.filter((i) => !i.blocks)];
+}

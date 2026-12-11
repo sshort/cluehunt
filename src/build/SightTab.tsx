@@ -47,6 +47,25 @@ async function fingerprint(img: HTMLImageElement): Promise<Pick<SightRef, 'emb' 
   return { emb: encodeEmbedding(embedder.embed(img)), zoom: referenceViews(img).map((c) => encodeEmbedding(embedder.embed(c))), fp: SIGHT_FP };
 }
 
+/**
+ * Reference photos fingerprinted again where they're older than SIGHT_FP. Each on its own: one photo
+ * that can't be read doesn't stop the others (`failed` says which, by view number).
+ */
+export async function freshFingerprints(refs: SightRef[]): Promise<{ refs: SightRef[]; failed: string[] }> {
+  const done = new Map<string, Awaited<ReturnType<typeof fingerprint>> & { photo: string }>();
+  const failed: string[] = [];
+  for (const [i, r] of refs.entries()) {
+    if (!r.photo || r.fp === SIGHT_FP || done.has(r.photo)) continue;
+    try {
+      const { img, photo } = await readablePhoto(r.photo);
+      done.set(r.photo, { ...(await fingerprint(img)), photo });
+    } catch (e) {
+      failed.push(`View ${i + 1}: ${e instanceof Error ? e.message : 'couldn’t load it.'}`);
+    }
+  }
+  return { refs: refs.map((r) => (r.photo && done.has(r.photo) ? { ...r, ...done.get(r.photo)! } : r)), failed };
+}
+
 const MAX_REFS = 4;
 const EMPTY: SightStop = { refs: [], showGhost: true, threshold: SIGHT_DEFAULTS.threshold, radiusM: SIGHT_DEFAULTS.radiusM };
 
@@ -121,19 +140,8 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
     setErr('');
     setBusy('Updating the fingerprints… (the first time loads about 8 MB)');
     try {
-      // Each view on its own: one photo that can't be read doesn't stop the others.
-      const done = new Map<string, Awaited<ReturnType<typeof fingerprint>> & { photo: string }>();
-      const failed: string[] = [];
-      for (const [i, r] of sight.refs.entries()) {
-        if (!r.photo || r.fp === SIGHT_FP || done.has(r.photo)) continue;
-        try {
-          const { img, photo } = await readablePhoto(r.photo);
-          done.set(r.photo, { ...(await fingerprint(img)), photo });
-        } catch (e) {
-          failed.push(`View ${i + 1}: ${e instanceof Error ? e.message : 'couldn’t load it.'}`);
-        }
-      }
-      if (done.size) setSight((s) => { s.refs = s.refs.map((r) => (r.photo && done.has(r.photo) ? { ...r, ...done.get(r.photo)! } : r)); });
+      const { refs, failed } = await freshFingerprints(sight.refs);
+      setSight((s) => { s.refs = refs; });
       if (failed.length) setErr(failed.join(' '));
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Couldn’t update the fingerprints.');
