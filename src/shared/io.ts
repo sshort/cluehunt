@@ -291,6 +291,17 @@ export function cleanPuzzle(raw: unknown, stopIds: Set<string>, setIds: Set<stri
     id: str(p.id).trim().slice(0, 64) || `pz_${Math.random().toString(36).slice(2, 10)}`,
     name: str(p.name).trim().slice(0, 60), stopId: ids.has(str(p.stopId)) ? str(p.stopId) : '', answer: str(p.answer).trim().slice(0, 60),
     ...(Object.keys(teamAnswers).length ? { teamAnswers } : {}), ...(playedBy.length ? { playedBy } : {}), seed: str(p.seed).trim().slice(0, 40) || Math.random().toString(36).slice(2, 10),
+    ...(() => {
+      // The card chosen for each part: a weight (gsm), a thickness (mm) and what it is, any of them.
+      const materials = Object.fromEntries(Object.entries(obj(p.materials)).filter(([k]) => /^[a-z]{1,20}$/.test(k)).map(([k, v]) => {
+        const m = obj(v);
+        const gsm = Math.round(num(m.gsm, 0));
+        const mm = Math.round(num(m.mm, 0) * 100) / 100;
+        const note = str(m.note).trim().slice(0, 80);
+        return [k, { ...(gsm >= 40 && gsm <= 2000 ? { gsm } : {}), ...(mm > 0 && mm <= 10 ? { mm } : {}), ...(note ? { note } : {}) }];
+      }).filter(([, m]) => Object.keys(m).length));
+      return Object.keys(materials).length ? { materials } : {};
+    })(),
     ...(/^lib_[A-Za-z0-9_-]{1,60}$/.test(str(p.libraryId)) ? { libraryId: str(p.libraryId), ...(str(p.libraryAt).trim() ? { libraryAt: str(p.libraryAt).trim().slice(0, 40) } : {}) } : {}),
   };
   if (p.kind === 'gridMask') return {

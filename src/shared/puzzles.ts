@@ -7,6 +7,7 @@
 // if it has one). With shared grids every table gets every grid, and a wrong grid shows a decoy word.
 // A puzzle is only a design: its checkpoint says who plays it (Stop.puzzleId, and each Builder team's
 // Version tab), each version's answer and the text on its team card, so the paper and the check agree.
+import { materialText, partOfFile } from './printMaterials';
 import { CUT, esc, fileSlug as slug, LETTERS, n, puzzleFile, puzzleWord, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import { jigsawFiles, jigsawProblem, type JigsawPuzzle } from './puzzleJigsaw';
 import { scytaleFiles, scytaleProblem, type ScytalePuzzle } from './puzzleScytale';
@@ -502,7 +503,12 @@ export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}, o
         );
       }
     }
-    for (const file of out.slice(from)) { file.kind = KIND_NAMES[p.kind]; file.puzzleId = p.id; }
+    for (const file of out.slice(from)) {
+      file.kind = KIND_NAMES[p.kind]; file.puzzleId = p.id;
+      // The card the organiser chose for this part, so whoever prints it from a team pack sees it too.
+      const own = materialText(p.materials?.[partOfFile(p.kind, file.fileName)]);
+      if (own) file.description = `${file.description ? `${file.description} ` : ''}Use: ${own}`;
+    }
   }
   return out;
 }

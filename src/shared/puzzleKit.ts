@@ -3,6 +3,13 @@
 // puzzleWheel.ts); this one imports none of them.
 import type { ClueSet, PrintableFile } from './types';
 
+/** The card or paper an organiser makes one part of a puzzle from, in place of the suggestion: a weight, a thickness, or both, and what it is. */
+export interface PuzzleMaterial {
+  gsm?: number;
+  mm?: number;
+  note?: string; // e.g. "black matte card"
+}
+
 export interface PuzzleBase {
   id: string;
   name: string;
@@ -16,6 +23,8 @@ export interface PuzzleBase {
   teamAnswers?: Record<string, string>;
   playedBy?: string[];
   seed: string; // layouts come from it, so they stay the same until "Shuffle"
+  /** Card or paper chosen for each of its parts (printMaterials' PUZZLE_PARTS), shown on Downloads and its files. */
+  materials?: Record<string, PuzzleMaterial>;
   /** A copy of a Workshop puzzle: which one, and the version copied (its updatedAt), to offer updates. */
   libraryId?: string;
   libraryAt?: string;

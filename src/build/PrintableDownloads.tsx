@@ -2,6 +2,7 @@ import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { isKitFile, printableAssetUrl, printableDownloadName } from '../shared/printableCatalog';
 import { materialsFor } from '../shared/printMaterials';
+import type { MadePuzzle } from '../shared/puzzles';
 import type { PrintableFile } from '../shared/types';
 import { zipFiles } from '../shared/zip';
 
@@ -14,7 +15,7 @@ const isCutFile = (file: PrintableFile) => /cricut|cut file/i.test(`${file.label
  * `onAssign`, with `teams` and `checkpoints`: which team's pack a kit or uploaded file is in, and its checkpoint.
  * `puzzlesHref`: where a made puzzle's files are changed (they go when the puzzle does).
  */
-export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams = [], checkpoints = [], puzzlesHref }: {
+export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams = [], checkpoints = [], puzzlesHref, puzzles = [] }: {
   files: PrintableFile[]; slug: string;
   onHide?: (file: PrintableFile, hide: boolean) => void;
   /** The Builder's draft only: give a kit or uploaded file to a team ('' shared) or a checkpoint ('' none). */
@@ -22,6 +23,8 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
   teams?: { id: string; name: string }[];
   checkpoints?: { id: string; label: string }[];
   puzzlesHref?: string;
+  /** The hunt's made puzzles: each one's own card or paper, for Recommended materials. */
+  puzzles?: MadePuzzle[];
 }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -58,7 +61,7 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
     && (!use || (use === 'cut') === isCutFile(file));
   const visible = files.filter(shows);
   // Advice for the files of the team chosen (or spare), whatever type is picked below.
-  const materials = materialsFor(files.filter(byTeam));
+  const materials = materialsFor(files.filter(byTeam), puzzles);
   const chosen = files.filter((file) => selected.includes(file.path));
   const sections = [
     ...(packs.size || spare.length ? [{ name: 'Shared files', items: shared }, ...[...packs].map(([name, items]) => ({ name, items }))] : [{ name: 'Files', items: files }]),

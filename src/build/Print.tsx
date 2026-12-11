@@ -182,7 +182,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
       {!!printables.length && (
         <div id="print-studio-downloads" role="tabpanel" aria-labelledby="print-studio-downloads-tab" hidden={view !== 'downloads'}>
           <p className="small muted" style={{ margin: '0 0 12px' }}>Puzzles not at a checkpoint yet are under <b>Puzzles</b>. To make and test puzzles before a hunt needs them, use the <Link to="/workshop">Workshop</Link>; add one to this hunt from a checkpoint’s <i>At the checkpoint</i> tab.</p>
-          <PrintableDownloads key={game.slug} files={printables} slug={game.slug}
+          <PrintableDownloads key={game.slug} files={printables} slug={game.slug} puzzles={baseHunt.puzzles ?? []}
             onHide={source === 'draft' ? hideFile : undefined} puzzlesHref={source === 'draft' ? O.build('puzzles') : undefined}
             onAssign={source === 'draft' ? assignFile : undefined}
             teams={(baseHunt.clueSets ?? []).map((t) => ({ id: t.id, name: t.name }))}
