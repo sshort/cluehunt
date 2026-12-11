@@ -63,6 +63,17 @@ export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export const n = (v: number) => Math.round(v * 100) / 100;
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export const svgDataUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+
+/** An SVG's printed size, from its width and height in mm. */
+export function svgSizeMm(path: string): { w: number; h: number } | null {
+  const comma = path.indexOf(',');
+  if (!path.startsWith('data:image/svg+xml') || comma < 0) return null;
+  const head = decodeURIComponent(path.slice(comma + 1, comma + 1 + 600));
+  const w = /<svg[^>]*\swidth="([\d.]+)mm"/.exec(head)?.[1];
+  const h = /<svg[^>]*\sheight="([\d.]+)mm"/.exec(head)?.[1];
+  return w && h ? { w: +w, h: +h } : null;
+}
+
 export const fileSlug = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'puzzle';
 /** Cut lines: one colour, no fill, so a Cricut cuts every shape. */
 export const CUT = 'fill="none" stroke="#e00000" stroke-width="0.25"';
