@@ -342,6 +342,7 @@ export interface Hunt {
   planRooms?: PlanRoom[]; // room names on the main plan
   planGeo?: GeoAnchor[]; // the main plan lined up with the real map
   moreFloors?: PlanFloor[]; // more plans: upstairs, the garden, …
+  trackTeams?: boolean; // phones share their team's position with the Games Master during play (players are told)
   playerPlan?: boolean; // players can open the plan pictures (no checkpoint pins) // missing: worked out from what the hunt has (venueMapStyle)
   sitePlanFit?: 'shape' | 'fill' | 'fit'; // how the plan fills the map (SiteMap PlanFit); missing: its own shape
   /** Optional: teams start at different points on the checkpoint loop (routes.ts). Missing: everyone follows the list in order. */
@@ -416,6 +417,7 @@ export type EventKind =
   | 'finale_wrong'
   | 'finale_open'
   | 'help' // player asks the Games Master for help
+  | 'where' // where the team is (data: lat, lng, acc), when the hunt shares positions (trackTeams)
   // overrides (Games Master)
   | 'gm_unlock'
   | 'gm_hint'

@@ -17,12 +17,13 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export interface MapMark { lat: number; lng: number; label: string; title?: string; ghost?: boolean }
 
 /** A team's piece, beside the checkpoint it's at. */
-export interface MapTeam { key: string; stopId: string; color: string; label: string; icon?: string; image?: string; flagged?: boolean }
+export interface MapTeam { key: string; stopId: string; color: string; label: string; icon?: string; image?: string; flagged?: boolean; at?: { lat: number; lng: number; acc: number; t: number } }
 
 /** Pin sizes on the real map, in pixels: the same Checkpoint dots setting as the site plan's. */
 const PIN_PX: Record<Exclude<PinSize, 'off'>, number> = { xsmall: 14, small: 20, medium: 26, large: 32 };
 
-export default function LocationMap({ hunt, selectedId, onSelect, editable = true, height = 360, teams = [], findBox = true, pins = 'small', onPickPlace, marks = [], help }: {
+export default function LocationMap({ hunt, selectedId, onSelect, editable = true, height = 360, teams = [], findBox = true, pins = 'small', onPickPlace, marks = [], help, focus = false, showMe = false }: {
+  focus?: boolean; showMe?: boolean;
   onPickPlace?: (lat: number, lng: number) => void; marks?: MapMark[]; help?: ReactNode;
   pins?: PinSize; hunt: Hunt; selectedId?: string; onSelect?: (id: string) => void; editable?: boolean; height?: number | string; teams?: MapTeam[]; findBox?: boolean;
 }) {
@@ -95,6 +96,16 @@ export default function LocationMap({ hunt, selectedId, onSelect, editable = tru
     // Team pieces in a row beside their checkpoint's pin.
     const seen = new Map<string, number>();
     for (const t of teams) {
+      if (t.at) {
+        // Where its phones last said it was (hunts that share positions).
+        const mins = Math.max(0, Math.round((Date.now() - t.at.t) / 60_000));
+        const inner = t.image ? `<img src="${esc(t.image)}" alt="">` : esc(t.icon || '');
+        L.marker([t.at.lat, t.at.lng], {
+          icon: L.divIcon({ className: `map-team live${t.flagged ? ' flagged' : ''}${mins >= 5 ? ' stale' : ''}`, html: `<span style="border-color:${esc(t.color)}${t.icon || t.image ? '' : `;background:${esc(t.color)}`}">${inner}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
+          title: `${t.label} · seen ${mins ? `${mins} min ago` : 'just now'} (±${t.at.acc} m)${t.flagged ? ' · needs attention' : ''}`, keyboard: false, zIndexOffset: 2500,
+        }).addTo(g);
+        continue;
+      }
       const s = hunt.stops.find((x) => x.id === t.stopId);
       const at = s && E.stopGps(s);
       if (!at) continue;
@@ -107,11 +118,30 @@ export default function LocationMap({ hunt, selectedId, onSelect, editable = tru
       }).addTo(g);
     }
     // The first time there's something to show: frame it.
-    if (!fitted.current && pts.length) {
+    const chosen = focus && hunt.stops.find((x) => x.id === selectedId);
+    const chosenAt = chosen && E.stopGps(chosen);
+    if (!fitted.current && chosenAt) {
+      fitted.current = true;
+      m.setView([chosenAt.lat, chosenAt.lng], 18);
+    } else if (!fitted.current && pts.length) {
       fitted.current = true;
       if (pts.length === 1) m.setView(pts[0], 18); else m.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 19 });
     }
   }, [hunt, selectedId, editable, teams, pins, marks]);
+
+  // This device, as a blue dot (the crew phone on the setup walk).
+  useEffect(() => {
+    if (!showMe || !('geolocation' in navigator)) return;
+    let dot: L.CircleMarker | null = null;
+    const id = navigator.geolocation.watchPosition((p) => {
+      const m = map.current;
+      if (!m) return;
+      const at: L.LatLngExpression = [p.coords.latitude, p.coords.longitude];
+      if (dot) dot.setLatLng(at);
+      else dot = L.circleMarker(at, { radius: 7, color: '#fff', weight: 2, fillColor: '#2a6fdb', fillOpacity: 1 }).bindTooltip('You').addTo(m);
+    }, () => undefined, { enableHighAccuracy: true, maximumAge: 5000 });
+    return () => { navigator.geolocation.clearWatch(id); dot?.remove(); };
+  }, [showMe]);
 
   // Choosing another checkpoint with a location: bring it into view.
   useEffect(() => {

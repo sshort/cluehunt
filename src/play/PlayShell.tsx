@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, NavLink } from 'react-router-dom';
 import { IconClue, IconInfo, IconMeter, IconRanks, IconScan } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
@@ -7,7 +7,7 @@ import * as E from '../shared/engine';
 import { buzz, fx } from '../shared/feedback';
 import { useInstall } from '../shared/install';
 import { useOnline } from '../shared/offline';
-import { teamState, useDB, useMe, useNow, usePendingSync } from '../shared/store';
+import { shareWhere, teamState, useDB, useMe, useNow, usePendingSync } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import type { HuntEvent } from '../shared/types';
 
@@ -54,6 +54,27 @@ export function FeatureGate({ on, children }: { on: boolean; children: ReactNode
 }
 
 /** Player layout: needs a joined player; shows the tab bar and GM messages. */
+/**
+ * Hunts that share positions (trackTeams): while the team is playing, this phone tells the Games Master
+ * where it is about once a minute, unless a teammate's phone just did. Only while the hunt is open on
+ * screen: nothing runs in the background.
+ */
+function useShareWhere(active: boolean, me: ReturnType<typeof useMe>, events: HuntEvent[]) {
+  const latest = useRef({ me, events });
+  latest.current = { me, events };
+  useEffect(() => {
+    if (!active || !('geolocation' in navigator)) return;
+    const id = navigator.geolocation.watchPosition((p) => {
+      const { me: m, events: ev } = latest.current;
+      if (!m) return;
+      const now = Date.now();
+      const recent = ev.some((e) => e.kind === 'where' && e.teamId === m.team.id && now - e.t < E.WHERE_EVERY_MS);
+      if (!recent) shareWhere(m, { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy });
+    }, () => undefined, { enableHighAccuracy: false, maximumAge: 30_000, timeout: 60_000 });
+    return () => navigator.geolocation.clearWatch(id);
+  }, [active]);
+}
+
 export function PlayShell({ children, dark = false, tabs = true }: { children: ReactNode; dark?: boolean; tabs?: boolean }) {
   const me = useMe();
   const pending = usePendingSync();
@@ -71,6 +92,9 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
   useEffect(() => {
     if (next && next.id !== toast?.id) setToast(next);
   }, [next, toast?.id]);
+
+  const sharing = !!ctx?.hunt.trackTeams && ctx.st.started && !ctx.st.finished && !ctx.session.ended && !ctx.session.paused;
+  useShareWhere(sharing, me, db.events);
 
   // The hunt's time limit: a banner for the last 15 minutes, and a sounded alert once at each warning.
   const left = ctx && !ctx.session.ended ? E.timeLeftMs(ctx.hunt, ctx.st, now, E.eventDay(ctx.hunt, db.events).timeLimitMin) : null;
@@ -114,6 +138,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
     <div className="phone">
       <div className="phone-inner" style={dark ? { background: 'var(--ink)' } : undefined}>
         {banner}
+        {sharing && <div className="sharing-where" role="note">📍 Sharing your team’s location with the Games Master while you play</div>}
         {toast && (
           <div className="toast" role="status">
             <div className="grow">

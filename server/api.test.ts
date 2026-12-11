@@ -669,6 +669,22 @@ describe('play', () => {
     expect((await call('GET', '/play/sedgeford/events')).status).toBe(403);
   });
 
+  it('keeps team positions only when the hunt shares them, at most one a team every 40 s, and from other teams', async () => {
+    const a = (await call('POST', '/play/sedgeford/join', { body: { name: 'Walker', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const b = (await call('POST', '/play/sedgeford/join', { body: { name: 'Watcher', mode: 'solo', starterKey: 'LOVE' } })).json;
+    const where = (id: string) => ({ id, t: Date.now(), kind: 'where', session: 'live', teamId: a.team.id, playerId: a.player.id, data: { lat: 52.94, lng: 0.55, acc: 9, extra: 'dropped' } });
+    const send = async (id: string) => (await call('POST', '/play/sedgeford/events', { headers: { authorization: `Bearer ${a.token}` }, body: { events: [where(id)] } })).json;
+    expect(await send('e_where_off')).toEqual({ stored: 0, rejected: ['e_where_off'] });
+    await db.query(`update hunt_versions set hunt = jsonb_set(hunt, '{trackTeams}', 'true') where game_id = (select id from games where slug = 'sedgeford')`);
+    expect(await send('e_where_1')).toEqual({ stored: 1 });
+    expect(await send('e_where_2')).toEqual({ stored: 0, rejected: ['e_where_2'] }); // too soon after the last
+    const own = (await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${a.token}` } })).json;
+    expect(own.events.find((e: { id: string }) => e.id === 'e_where_1').data).toEqual({ lat: 52.94, lng: 0.55, acc: 9 });
+    const other = (await call('GET', '/play/sedgeford', { headers: { authorization: `Bearer ${b.token}` } })).json;
+    expect(other.events.some((e: { id: string }) => e.id === 'e_where_1')).toBe(false);
+    await db.query(`update hunt_versions set hunt = hunt - 'trackTeams' where game_id = (select id from games where slug = 'sedgeford')`);
+  });
+
   it('lets a Games Master revoke a player token', async () => {
     const joined = (await call('POST', '/play/sedgeford/join', { body: { name: 'Revoke me', mode: 'solo', starterKey: 'LOVE' } })).json;
     const owner = await login('owner@example.com');
