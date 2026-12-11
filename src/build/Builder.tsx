@@ -30,7 +30,7 @@ import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from
 import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresForStopType, featuresOf, photoCovered, sightCovered } from '../shared/features';
-import { discardUnpublished, getDB, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame } from '../shared/store';
+import { discardUnpublished, getDB, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame, syncCloud } from '../shared/store';
 import { notePhotoPlace, PhotoPlaceOffer } from './photoPlace';
 import { parseLocation } from '../shared/locate';
 
@@ -960,6 +960,59 @@ function HintsTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
   );
 }
 
+/**
+ * "Set on my phone": a QR code for this checkpoint's route walk page. Scan it, walk to the spot, set the
+ * location there; this page checks the server every few seconds while the code is showing, so it
+ * appears here when the phone saves it.
+ */
+function PhoneLocate({ stop }: { stop: Stop }) {
+  const O = useOrgLinks();
+  const game = useOpenGame();
+  const [open, setOpen] = useState(false);
+  const g = E.stopGps(stop);
+  const mark = `${g?.lat},${g?.lng},${g?.at}`;
+  const [shownFor, setShownFor] = useState(mark);
+  const [got, setGot] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    const t = setInterval(() => void syncCloud(game.id), 3000);
+    return () => clearInterval(t);
+  }, [open, game.id]);
+  // The phone saved it: say so, and put the code away.
+  if (open && mark !== shownFor && g && g.by === 'walk') {
+    setShownFor(mark);
+    setOpen(false);
+    setGot(`Saved from your phone${g.acc !== undefined ? `: ±${Math.round(g.acc)} m` : ''}.`);
+  }
+  const url = `${location.origin}${O.build('walk')}?stop=${encodeURIComponent(stop.id)}`;
+  if (!open) {
+    return (
+      <div className="col" style={{ gap: 4 }}>
+        <button type="button" className="mini" onClick={() => { setShownFor(mark); setGot(''); setOpen(true); }} title="Show a QR code to set this location with your phone at the spot">📱 Set on my phone</button>
+        {got && <span className="small ok" role="status">{got}</span>}
+      </div>
+    );
+  }
+  return (
+    <div className="card r12 phone-locate" style={{ padding: 12, gap: 8, flex: '1 1 100%' }}>
+      <div className="row" style={{ gap: 14, alignItems: 'center' }}>
+        <Qr text={url} size={132} label={`Set ${stop.name}’s location on a phone`} />
+        <div className="col small" style={{ gap: 6, lineHeight: 1.45 }}>
+          <b>Set {stop.name}’s location on your phone</b>
+          <span>1. Scan this with the phone’s camera (it needs to be signed in as you).</span>
+          <span>2. At the hiding spot, tap <b>Set GPS location here</b> and keep still until it settles.</span>
+          <span>3. Tap <b>Save this location</b>. It shows up here within a few seconds.</span>
+          {!game.cloud && <span className="err">This game isn’t on the hunt server, so the phone can’t share it.</span>}
+        </div>
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        <span className="small muted" style={{ flex: 1 }}>Waiting for the phone… <button type="button" className="linklike" onClick={() => void navigator.clipboard?.writeText(url)}>Copy the link</button> to send it instead. <a className="phone-link" href={url} target="_blank" rel="noreferrer" hidden>{url}</a></span>
+        <button type="button" className="mini" onClick={() => setOpen(false)}>Done</button>
+      </div>
+    </div>
+  );
+}
+
 /** A pasted map link, coordinates or Plus Code, as the checkpoint's location. */
 function PasteLocation({ stop }: { stop: Stop }) {
   const [text, setText] = useState('');
@@ -1012,7 +1065,10 @@ function GpsFields({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
       <Suspense fallback={<div className="location-map" style={{ height: 320 }} />}>
         <LocationMap hunt={hunt} selectedId={stop.id} height={320} />
       </Suspense>
-      <PasteLocation stop={stop} />
+      <div className="row wrap" style={{ gap: 8, alignItems: 'flex-start' }}>
+        <div style={{ flex: '1 1 260px' }}><PasteLocation stop={stop} /></div>
+        <PhoneLocate stop={stop} />
+      </div>
       <div className="row wrap" style={{ gap: 16 }}>
         <Field label="Latitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lat} placeholder="Decimal degrees, north +" onChange={(e) => setLat(e.target.value)} onBlur={commit} /></Field>
         <Field label="Longitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lng} placeholder="Decimal degrees, east +" onChange={(e) => setLng(e.target.value)} onBlur={commit} /></Field>
