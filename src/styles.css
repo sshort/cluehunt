@@ -358,3 +358,6 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .map-mark span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #b3261e; color: #fff; font: 700 11px/1 system-ui, sans-serif; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 .map-mark.ghost span { background: rgba(255,255,255,.85); color: #b3261e; border: 2px dashed #b3261e; width: 18px; height: 18px; font-size: 9px; }
 .align-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+.sharing-where { font-size: 11.5px; text-align: center; padding: 3px 10px; background: var(--tint, #eef4ef); color: var(--green-hover, #24553e); flex: none; }
+.map-team.live span { box-shadow: 0 0 0 3px rgba(255,255,255,.8), 0 1px 6px rgba(0,0,0,.4); }
+.map-team.stale { opacity: .5; }

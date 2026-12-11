@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
 import { PinSizePicker, usePinSize, type MapDot, type PinSize } from '../components/SiteMap';
 import { FloorPlan } from '../components/FloorPlan';
+import { planGeo } from '../shared/planGeo';
 import type { MapTeam } from '../build/LocationMap';
 
 const LocationMap = lazy(() => import('../build/LocationMap'));
@@ -34,7 +35,7 @@ function VenueMap({ hunt, dots, teams, pins, children }: { hunt: Hunt; dots: Map
     return () => { window.removeEventListener('keydown', esc); document.removeEventListener('fullscreenchange', out); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); };
   }, [full]);
   const h = full ? 'calc(100vh - 90px)' : 300;
-  const noGps = view === 'gps' && !hunt.stops.some((s) => E.stopGps(s));
+  const noGps = view === 'gps' && !hunt.stops.some((s) => E.stopGps(s)) && !teams.some((t) => t.at);
   return (
     <section ref={box} className={full ? 'card venue-full' : 'card'} aria-label="Venue map">
       <div className="spread wrap">
@@ -203,8 +204,19 @@ export function GamesMaster() {
   const [pieceFor, setPieceFor] = useState<string | null>(null);
   const digitTotal = hunt.stops.filter(E.hasDigit).length;
   const dots: MapDot[] = playing.filter((s) => !s.stop!.map.unplaced).map((s) => ({ key: s.team.id, floor: E.floorOf(hunt, s.stop!), x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), ...(logoOf(s.team.id) ? { image: logoOf(s.team.id) } : {}), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
+  // Hunts sharing positions, with a lined-up plan: a team's piece goes where it was last seen, not its checkpoint.
+  if (hunt.trackTeams) {
+    const geos = new Map(E.floorsOf(hunt).map((f) => [f.id, planGeo(f.geo)] as const));
+    const seen = E.lastPositions(db.events, 'live');
+    for (const d of dots) {
+      const at = seen.get(d.key); const geo = geos.get(d.floor ?? '');
+      const p = at && geo?.toPlan(at.lat, at.lng);
+      if (p && p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 70) { d.x = p.x; d.y = p.y; d.label += ` · seen ${Math.max(0, Math.round((Date.now() - at!.t) / 60_000))} min ago`; }
+    }
+  }
   // The same pieces on the real map: beside their checkpoint's GPS pin.
-  const mapTeams: MapTeam[] = playing.map((s) => ({ key: s.team.id, stopId: s.stop!.id, color: colorFor(s.team.id), label: `${s.team.name} · ${s.stop!.name}`, icon: pieces.get(s.team.id), image: logoOf(s.team.id) || undefined, flagged: dots.find((d) => d.key === s.team.id)?.flagged }));
+  const seenAt = hunt.trackTeams ? E.lastPositions(db.events, 'live') : new Map();
+  const mapTeams: MapTeam[] = playing.map((s) => ({ ...(seenAt.get(s.team.id) ? { at: seenAt.get(s.team.id) } : {}), key: s.team.id, stopId: s.stop!.id, color: colorFor(s.team.id), label: `${s.team.name} · ${s.stop!.name}`, icon: pieces.get(s.team.id), image: logoOf(s.team.id) || undefined, flagged: dots.find((d) => d.key === s.team.id)?.flagged }));
   const audit = db.events.filter((e) => e.session === 'live' && AUDIT_KINDS.has(e.kind)).slice(-30).reverse();
 
   const quick = gameMessages(hunt.quickMessages);

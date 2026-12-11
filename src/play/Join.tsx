@@ -247,6 +247,7 @@ export function Join() {
             <button className="btn outline" disabled={busy} onClick={() => void begin(true)}>No, I’m a different {sameName}</button>
           </section>
         )}
+        {hunt.trackTeams && <div className="note small" role="note" style={{ lineHeight: 1.45 }}>📍 <span>For safety, this hunt shares where each team is with the Games Master while you play (about once a minute, only while the hunt is open on your phone, never with other teams). Your phone will ask to share its location.</span></div>}
         <span className="small muted" style={{ marginTop: 'auto', lineHeight: 1.45, textAlign: 'center' }}>Join while you have signal or the venue Wi-Fi. The hunt is then saved on this phone, so tags and puzzles still open in spots with no signal. Use this same browser for the whole hunt.</span>
         <button className="btn big" disabled={busy} onClick={() => void begin()}>{busy ? 'Joining…' : mode === 'rejoin' ? 'Carry on' : 'Begin the hunt'}</button>
         {offerInstall ? (

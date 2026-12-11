@@ -2,7 +2,7 @@
 // The same list serves both ends of the day:
 //   setup:   place → scan to register → set GPS → photo
 //   pack up: find it (its photo, spot and map link) → collected
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { tagUrl } from '../components/Qr';
 import { Scanner } from '../components/Scanner';
@@ -11,7 +11,8 @@ import * as E from '../shared/engine';
 import { mapsPointUrl } from '../shared/gmaps';
 import { haversineM, sampleGps } from '../shared/hotcold';
 import { liveHunt, setStopGps, update, useDB, useOpenGame } from '../shared/store';
-import type { DB, SetupItem } from '../shared/types';
+import type { DB, Hunt, SetupItem, Stop } from '../shared/types';
+import { FloorPlan } from '../components/FloorPlan';
 import { Phone } from '../play/PlayShell';
 import { useOrgLinks } from '../play/GameRoutes';
 import { DayViews } from '../gm/CrewDay';
@@ -47,6 +48,27 @@ export function itemPicture(db: DB, i: SetupItem): { src: string; label: string 
   if (i.photo) return { src: i.photo, label: 'Photo taken at setup' };
   const sp = db.draft.stops.find((s) => s.id === i.stopId)?.spotPhoto;
   return sp ? { src: sp, label: 'Spot photo from the Builder' } : undefined;
+}
+
+const LocationMap = lazy(() => import('../build/LocationMap'));
+
+/** Where the item goes: the real map zoomed to it (with this phone as a blue dot), or its pin on the plan. */
+function WhereItGoes({ hunt, stop }: { hunt: Hunt; stop: Stop }) {
+  const [floor, setFloor] = useState(() => E.floorOf(hunt, stop));
+  const style = E.venueMapStyle(hunt);
+  const g = E.stopGps(stop);
+  const desk = E.gpsFromDesk(E.plannedGps(stop));
+  const onMap = style !== 'plan' && !!g;
+  const onPlan = style !== 'gps' && !stop.map.unplaced && E.floorsOf(hunt).some((f) => f.plan);
+  if (!onMap && !onPlan) return null;
+  return (
+    <details className="where-goes" open>
+      <summary className="small" style={{ fontWeight: 600 }}>Where it goes{desk ? ' · placed from a desk: confirm with Set GPS here' : ''}</summary>
+      {onMap
+        ? <Suspense fallback={<div className="location-map" style={{ height: 200 }} />}><LocationMap hunt={hunt} selectedId={stop.id} editable={false} findBox={false} help={null} focus showMe pins="xsmall" height={200} /></Suspense>
+        : <FloorPlan hunt={hunt} floor={floor} onFloor={setFloor} selected={stop.id} pins="small" height={200} />}
+    </details>
+  );
 }
 
 export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
@@ -234,6 +256,7 @@ export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
           ) : !packup && (
             <div className="small muted" style={{ padding: '14px 12px', borderRadius: 12, border: '1px dashed #BDB6A6', textAlign: 'center' }}>No photo of the spot yet: take one below once it’s placed.</div>
           )}
+          {draftStop && <WhereItGoes hunt={db.draft} stop={draftStop} />}
           {!packup && stop?.type === 'Mini-game' && stop.challenge && (
             <div className="note" style={{ flexDirection: 'column', gap: 2 }}>
               <span>No tag here: players open the mini-game from their clue.</span>

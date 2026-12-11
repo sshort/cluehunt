@@ -13,7 +13,31 @@ export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 export const EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['join', 'found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal', 'day']);
 
 /** What a player's phone records (and may send to the server). The rest come from the Games Master. */
-export const PLAYER_EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help']);
+export const PLAYER_EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'where']);
+
+/** How often a phone shares where its team is, at most (the server drops more frequent ones). */
+export const WHERE_EVERY_MS = 60_000;
+export const WHERE_MIN_GAP_MS = 40_000;
+
+/** A shared position worth keeping: a real place with a sensible accuracy. */
+export function whereData(d: unknown): { lat: number; lng: number; acc: number } | null {
+  const o = d && typeof d === 'object' ? d as Record<string, unknown> : {};
+  const { lat, lng, acc } = o;
+  if (typeof lat !== 'number' || typeof lng !== 'number' || typeof acc !== 'number') return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || !(acc > 0 && acc < 5000)) return null;
+  return { lat: +lat.toFixed(6), lng: +lng.toFixed(6), acc: Math.round(acc) };
+}
+
+/** Each team's latest shared position in a session. */
+export function lastPositions(events: HuntEvent[], session: SessionKind): Map<string, { lat: number; lng: number; acc: number; t: number }> {
+  const out = new Map<string, { lat: number; lng: number; acc: number; t: number }>();
+  for (const e of events) {
+    if (e.kind !== 'where' || e.session !== session || !e.teamId) continue;
+    const w = whereData(e.data);
+    if (w && (out.get(e.teamId)?.t ?? 0) <= e.t) out.set(e.teamId, { ...w, t: e.t });
+  }
+  return out;
+}
 
 const MIN = 60_000;
 

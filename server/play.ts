@@ -369,6 +369,13 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
     // A dry run (test session, usually another day) ignores phase times, as the phone does.
     const when = p.session === 'test' ? null : Math.min(now + CLOCK_DRIFT_MS, Math.max(now - OFFLINE_GRACE_MS, e.t));
     let valid = true;
+    if (e.kind === 'where') {
+      // Only when the hunt shares positions, and at most one a team every 40 s; the data kept is just the place.
+      const w = E.whereData(e.data);
+      const last = prior.filter((x) => x.kind === 'where' && x.teamId === p.team_id).at(-1);
+      valid = g.hunt.trackTeams === true && !!w && (!last || now - last.t >= E.WHERE_MIN_GAP_MS);
+      if (valid) e.data = w!;
+    }
     if (e.kind === 'found') valid = typeof e.data?.code === 'string' && E.submitCode(hunt, st, session, e.data.code, p.id, when).events.some((x) => x.kind === 'found' && x.stopId === e.stopId);
     if (e.kind === 'challenge') {
       try {

@@ -582,6 +582,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     ...(cleanAnchors(h.planGeo) ? { planGeo: cleanAnchors(h.planGeo) } : {}),
     ...(cleanFloors(h.moreFloors) ? { moreFloors: cleanFloors(h.moreFloors) } : {}),
     ...(h.playerPlan === true ? { playerPlan: true } : {}),
+    ...(h.trackTeams === true ? { trackTeams: true } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
     ...(Array.isArray(h.printables) ? { printables: h.printables.map(obj).flatMap((file: Record<string, unknown>) => {
       const label = str(file.label).trim().slice(0, 80);

@@ -86,3 +86,15 @@ describe('floors and room names', () => {
     expect(shown.stops[0].map).toEqual({ x: 50, y: 35 });
   });
 });
+
+describe('sharing where teams are', () => {
+  it('keeps only sensible positions, and each team’s latest', () => {
+    expect(E.whereData({ lat: 52.94, lng: 0.55, acc: 12.4 })).toEqual({ lat: 52.94, lng: 0.55, acc: 12 });
+    expect(E.whereData({ lat: 95, lng: 0.55, acc: 12 })).toBeNull();
+    expect(E.whereData({ lat: 52.94, lng: 0.55 })).toBeNull();
+    const ev = (t: number, teamId: string, lat: number, session: 'live' | 'test' = 'live') => ({ id: `w${t}${teamId}`, t, kind: 'where' as const, session, teamId, data: { lat, lng: 0.5, acc: 10 } });
+    const seen = E.lastPositions([ev(1, 'a', 52.1), ev(3, 'a', 52.3), ev(2, 'a', 52.2), ev(5, 'b', 52.5, 'test')], 'live');
+    expect(seen.get('a')).toEqual({ lat: 52.3, lng: 0.5, acc: 10, t: 3 });
+    expect(seen.has('b')).toBe(false);
+  });
+});

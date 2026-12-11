@@ -1194,6 +1194,11 @@ export function finale(me: { player: Player; team: Team }, combo: string) {
   return r;
 }
 
+/** Share where the team is (hunts with trackTeams on): the Games Master's map shows it. */
+export function shareWhere(me: { player: Player; team: Team }, fix: { lat: number; lng: number; acc: number }) {
+  append(me.team.session, [{ kind: 'where', teamId: me.team.id, playerId: me.player.id, data: { lat: +fix.lat.toFixed(6), lng: +fix.lng.toFixed(6), acc: Math.round(fix.acc) } }]);
+}
+
 export function askForHelp(me: { player: Player; team: Team }, stopId: string | undefined, text: string) {
   append(me.team.session, [{ kind: 'help', teamId: me.team.id, playerId: me.player.id, stopId, data: { text } }]);
 }

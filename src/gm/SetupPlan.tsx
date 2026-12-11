@@ -149,7 +149,7 @@ export function SetupPlan() {
                               {r.gpsCheck?.outcome === 'confirmed' ? `Confirmed · ${r.gpsCheck.distM} m` : r.gpsCheck?.outcome === 'updated' ? `Moved ${r.gpsCheck.distM} m` : 'Set on site'} · ±{Math.round(r.gps.acc)} m{gpsFuzzy.includes(r) ? ' · retake' : ' ✓'}
                             </span>
                           ) : planFor(r) ? (
-                            <span style={{ color: 'var(--brass-text)' }}>Planned ({E.GPS_SOURCE[planFor(r)!.by].toLowerCase()}) · confirm</span>
+                            <span style={{ color: 'var(--brass-text)' }}>Planned ({E.GPS_SOURCE[planFor(r)!.by].toLowerCase()}) · {E.gpsFromDesk(planFor(r)) ? <b>confirm on site: set from a desk</b> : 'confirm'}</span>
                           ) : E.gpsRequired(hunt, r) ? (
                             <span style={{ color: 'var(--error)', fontWeight: 600 }}>Required: not set</span>
                           ) : (
