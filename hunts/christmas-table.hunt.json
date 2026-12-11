@@ -499,36 +499,8 @@
               "prompt": "What word appears in the shadow?"
             }
           },
-          "lights": {
-            "answer": {
-              "match": "list",
-              "value": "candles|candle|wax candles|candlelight",
-              "prompt": "Ask the team: before electric fairy lights, what did people put on the tree to light it?"
-            }
-          },
-          "cracker": {
-            "answer": {
-              "match": "list",
-              "value": "sixpence|a sixpence|silver sixpence|a silver sixpence|6d",
-              "prompt": "Ask the team: in the old days, what coin was hidden in the Christmas pudding for luck?"
-            }
-          },
           "present": {
             "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Your team’s symbol is the holly."
-          },
-          "carol-code": {
-            "answer": {
-              "match": "list",
-              "value": "hark|hark the herald|hark the herald angels|hark the herald angels sing|hark the herald angels sing glory to the newborn king",
-              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
-            }
-          },
-          "twelve-days": {
-            "answer": {
-              "match": "list",
-              "value": "drummers|drummers drumming|12 drummers drumming|twelve drummers drumming|12 drummers|twelve drummers|the drummers",
-              "prompt": "Ask the team: who is performing in the twelfth gift?"
-            }
           },
           "stop_mxeyt5uiof15": {
             "sight": {
