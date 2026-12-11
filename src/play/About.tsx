@@ -15,7 +15,24 @@ import { RejoinCode } from './Join';
 import { PlayShell } from './PlayShell';
 import { SiteMap } from '../components/SiteMap';
 import { FloorTabs } from '../components/FloorPlan';
+import { useThemeChoice, type ThemeChoice } from './theme';
 import type { Hunt } from '../shared/types';
+
+/** How this phone looks: the hunt's choice, or this player's own. */
+function LookCard({ hunt }: { hunt: Hunt }) {
+  const [choice, setChoice] = useThemeChoice();
+  const huntsName = E.PLAYER_THEMES.find(([v]) => v === E.playerThemeOf(hunt))![1];
+  const options: [ThemeChoice, string][] = [['hunt', `The hunt’s (${huntsName})`], ...E.PLAYER_THEMES.map(([v, label]) => [v, label] as [ThemeChoice, string])];
+  return (
+    <section className="card r16" style={{ gap: 8 }}>
+      <span style={{ fontSize: 15, fontWeight: 600 }}>Screen</span>
+      <div className="row wrap" role="radiogroup" aria-label="How this phone looks" style={{ gap: 6 }}>
+        {options.map(([v, label]) => <button key={v} type="button" className="mini" aria-pressed={choice === v} onClick={() => setChoice(v)}>{label}</button>)}
+      </div>
+      <span className="small muted">Outdoor is easiest to read in sunshine; Indoor is dark, for dim rooms. Only this phone changes.</span>
+    </section>
+  );
+}
 
 /** The venue's plan, when the hunt lets players open it: the pictures and room names, never the checkpoints. */
 function VenuePlan({ hunt }: { hunt: Hunt }) {
@@ -90,6 +107,8 @@ function AboutBody() {
       {hunt.playerPlan && E.floorsOf(hunt).some((f) => f.plan) && <VenuePlan hunt={hunt} />}
 
       <InstallCard />
+
+      <LookCard hunt={hunt} />
 
       <section className="card r16" style={{ gap: 8 }}>
         <div className="row" style={{ gap: 8 }}>

@@ -9,6 +9,7 @@ import { useInstall } from '../shared/install';
 import { useOnline } from '../shared/offline';
 import { shareWhere, teamState, useDB, useMe, useNow, usePendingSync } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
+import { usePlayerTheme } from './theme';
 import type { HuntEvent } from '../shared/types';
 
 const SEEN = 'cluehunt.seen.v1';
@@ -28,15 +29,16 @@ function InstallBanner() {
   );
 }
 
-export function Phone({ children, banner }: { children: ReactNode; banner?: ReactNode }) {
+/** A phone-shaped page. `theme`: a player page's look (organisers' phone pages leave it out). */
+export function Phone({ children, banner, theme }: { children: ReactNode; banner?: ReactNode; theme?: 'outdoor' | 'indoor' }) {
   const online = useOnline();
   const pending = usePendingSync();
   return (
-    <div className="phone">
+    <div className="phone" data-theme={theme}>
       <div className="phone-inner">
         {banner}
         {!online && (
-          <div className="mode-banner" role="status" style={{ background: '#E8E3D6', color: 'var(--body)', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>
+          <div className="mode-banner" role="status" style={{ background: 'var(--sand)', color: 'var(--body)', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>
             No signal. Scans, puzzles and hints keep working on this phone and catch up when you’re back in signal.
             {pending > 0 && ` ${pending} ${pending === 1 ? 'update' : 'updates'} saved here, waiting to send.`}
           </div>
@@ -85,6 +87,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
   const [toast, setToast] = useState<HuntEvent | null>(null);
 
   const ctx = me ? teamState(db, me.team) : null;
+  const theme = usePlayerTheme(ctx?.hunt);
   const incoming = ctx ? [...ctx.session.announcements.filter((a) => a.t >= (ctx.st.startedAt ?? 0) - 3600_000), ...ctx.st.messages].sort((a, b) => a.t - b.t) : [];
   const unseen = incoming.filter((e) => !seen.includes(e.id));
   const next = unseen[0] ?? null;
@@ -135,8 +138,8 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
   ) : null;
 
   return (
-    <div className="phone">
-      <div className="phone-inner" style={dark ? { background: 'var(--ink)' } : undefined}>
+    <div className="phone" data-theme={theme}>
+      <div className={dark ? 'phone-inner keep-light' : 'phone-inner'} style={dark ? { background: 'var(--ink)' } : undefined}>
         {banner}
         {sharing && <div className="sharing-where" role="note">📍 Sharing your team’s location with the Games Master while you play</div>}
         {toast && (
@@ -158,7 +161,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
           </div>
         )}
         <InstallBanner />
-        {pending > 0 && <div className="mode-banner" role="status" style={{ background: '#E8E3D6', color: 'var(--body)', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>{pending} {pending === 1 ? 'action is' : 'actions are'} provisional until the hunt server checks {pending === 1 ? 'it' : 'them'}.</div>}
+        {pending > 0 && <div className="mode-banner" role="status" style={{ background: 'var(--sand)', color: 'var(--body)', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>{pending} {pending === 1 ? 'action is' : 'actions are'} provisional until the hunt server checks {pending === 1 ? 'it' : 'them'}.</div>}
         {children}
         {tabs && (
           <nav aria-label="Hunt" className="tabbar">

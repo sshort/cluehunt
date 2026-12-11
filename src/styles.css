@@ -362,3 +362,49 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .sharing-where { font-size: 11.5px; text-align: center; padding: 3px 10px; background: var(--tint, #eef4ef); color: var(--green-hover, #24553e); flex: none; }
 .map-team.live span { box-shadow: 0 0 0 3px rgba(255,255,255,.8), 0 1px 6px rgba(0,0,0,.4); }
 .map-team.stale { opacity: .5; }
+
+/* ---- Players' phones: Outdoor (daylight contrast) and Indoor (dark). Set on .phone by usePlayerTheme. ---- */
+.phone[data-theme="outdoor"] {
+  --bg: #FFFFFF; --paper: #FFFFFF; --sand: #EEEAE0; --line: #D9D3C4; --border: #B9B2A2; --field: #8E877A;
+  --ink: #0E1411; --body: #1C2420; --muted: #3B4540; --green: #24583F; --green-hover: #173D2B;
+  --brass-text: #4A3208; --error: #8E2F1D;
+}
+.phone[data-theme="outdoor"] .phone-inner { background: #fff; }
+.phone[data-theme="outdoor"] .phone-body { font-weight: 500; }
+.phone[data-theme="outdoor"] .card { border-color: var(--border); }
+.phone[data-theme="outdoor"] .tabbar a { font-weight: 600; }
+
+.phone[data-theme="indoor"] {
+  color-scheme: dark;
+  --bg: #121815; --card: #1B2420; --paper: #182019; --sand: #25302A; --tint: #1E3529; --line: #2A3530; --border: #35423B; --field: #4B5A52;
+  --ink: #F2EEE4; --body: #D7DDD8; --muted: #A7B2AB; --green: #3B8560; --green-hover: #2F6B4F;
+  --brass-fill: #4A3A1A; --brass-text: #EAC982; --warn-bg: #362B18; --error: #F29A84; --error-bg: #3A211B;
+  background: #0B0F0D; color: var(--ink);
+}
+.phone[data-theme="indoor"] .phone-inner { background: var(--bg); }
+.phone[data-theme="indoor"] :is(.fld, .ghost, .mini, .chip, .tabbar) { background: var(--card); color: var(--ink); }
+.phone[data-theme="indoor"] .tag { color: var(--body); }
+.phone[data-theme="indoor"] .ok { color: #86D1A8; }
+.phone[data-theme="indoor"] .err { color: var(--error); }
+.phone[data-theme="indoor"] a:not(.btn):not(.primary-sm):not(.ghost) { color: #8FD3AE; }
+.phone[data-theme="indoor"] .tabbar a { color: var(--muted); }
+.phone[data-theme="indoor"] .tabbar a.active { color: var(--ink); }
+.phone[data-theme="indoor"] .location-map { filter: brightness(.8) contrast(1.05); }
+.phone[data-theme="indoor"] img { filter: none; }
+
+/* Puzzles, mini-games, the cryptex and screens drawn dark already: their own original colours, in any theme. */
+.phone[data-theme] .keep-light {
+  color-scheme: light;
+  --bg: #F5F3EE; --card: #FFFFFF; --border: #DDD8CC; --field: #CFC9BB; --line: #ECE8DF; --ink: #1F2A24; --muted: #5B6660; --body: #3E4842;
+  --green: #2F6B4F; --green-hover: #1F4A36; --tint: #E4EFE8; --sand: #EFEBE2; --paper: #F7F4EC; --brass-fill: #E9D9B4; --brass-text: #5E4210;
+  --error: #A3402D; --error-bg: #FBF1EE; --warn-bg: #F3E6C6;
+  color: var(--ink);
+}
+.phone[data-theme] .keep-light:not(.phone-inner) { background: var(--bg); }
+.phone[data-theme="indoor"] .keep-light :is(.fld, .ghost, .mini, .chip) { background: #fff; color: var(--ink); }
+.phone[data-theme="indoor"] .keep-light .ok { color: var(--green); }
+.phone[data-theme="indoor"] .keep-light a:not(.btn):not(.primary-sm):not(.ghost) { color: var(--green); }
+.phone[data-theme="indoor"] .segmented button[aria-pressed="true"] { background: var(--card); color: var(--ink); }
+.phone[data-theme="indoor"] .segmented button { color: var(--muted); }
+.phone[data-theme="indoor"] .keep-light .segmented button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+.phone[data-theme="indoor"] .mini[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }

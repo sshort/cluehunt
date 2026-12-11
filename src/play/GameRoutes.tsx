@@ -10,6 +10,7 @@ import { BUILD_SECTIONS, buildPath, GM_PAGES, gmPath, joinPath, parseGameLink, p
 import { api, ApiFailure } from '../shared/api';
 import { followDeviceGame, playCopy, openServerGame, switchGame, useOpenGame, startCloudSync, gameForCode, gameForJoinCode, loadServerGame, openGame, openGameBySlug, pruneMissingPlayCopies, startSync, useGames, useContinuable, useLastPlayed, useTab, wantsServerCopy, type LoadResult } from '../shared/store';
 import { Phone } from './PlayShell';
+import { usePlayerTheme } from './theme';
 import { CloudStatusPill } from '../components/CloudStatus';
 
 /** Links within the game this page belongs to. */
@@ -60,8 +61,9 @@ export function GameScope() {
 }
 
 function Loading() {
+  const theme = usePlayerTheme(null);
   return (
-    <Phone>
+    <Phone theme={theme}>
       <div className="phone-body" style={{ padding: '28px 24px 20px', justifyContent: 'center', alignItems: 'center' }}>
         <span className="muted" role="status">Loading the hunt…</span>
       </div>
@@ -251,6 +253,7 @@ function GameNotFound({ slug, offline }: { slug: string; offline: boolean }) {
 
 /** "Which hunt?": a game link (typed or scanned) or a team code / starter key. */
 export function PickGame({ note }: { note?: ReactNode }) {
+  const theme = usePlayerTheme(null);
   const nav = useNavigate();
   const last = useContinuable();
   const { games } = useGames();
@@ -288,7 +291,7 @@ export function PickGame({ note }: { note?: ReactNode }) {
   };
 
   return (
-    <Phone>
+    <Phone theme={theme}>
       <div className="phone-body" style={{ padding: '28px 24px 20px' }}>
         <div className="col" style={{ gap: 6 }}>
           <div className="eyebrow">WELCOME, GUESTS</div>

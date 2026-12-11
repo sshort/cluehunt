@@ -72,6 +72,9 @@ export interface PlanFloor { id: string; name: string; plan?: string; fit?: 'sha
 /** The same spot on a plan (x, y) and on the real map: two or more line the plan up with the map. */
 export interface GeoAnchor { x: number; y: number; lat: number; lng: number }
 
+/** Players' phones: Outdoor (high contrast for daylight), Indoor (dark, for dim rooms), or Automatic (each phone's own setting). */
+export type PlayerTheme = 'outdoor' | 'indoor' | 'auto';
+
 /** How the venue is mapped: a real map from GPS, a site plan picture, or both. */
 export type VenueMapStyle = 'gps' | 'plan' | 'both';
 
@@ -343,7 +346,8 @@ export interface Hunt {
   planGeo?: GeoAnchor[]; // the main plan lined up with the real map
   moreFloors?: PlanFloor[]; // more plans: upstairs, the garden, …
   trackTeams?: boolean; // phones share their team's position with the Games Master during play (players are told)
-  playerPlan?: boolean; // players can open the plan pictures (no checkpoint pins) // missing: worked out from what the hunt has (venueMapStyle)
+  playerPlan?: boolean;
+  playerTheme?: PlayerTheme; // how players' phones look; missing: from the venue (playerThemeOf) // players can open the plan pictures (no checkpoint pins) // missing: worked out from what the hunt has (venueMapStyle)
   sitePlanFit?: 'shape' | 'fill' | 'fit'; // how the plan fills the map (SiteMap PlanFit); missing: its own shape
   /** Optional: teams start at different points on the checkpoint loop (routes.ts). Missing: everyone follows the list in order. */
   routes?: RouteSettings;

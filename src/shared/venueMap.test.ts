@@ -98,3 +98,16 @@ describe('sharing where teams are', () => {
     expect(seen.has('b')).toBe(false);
   });
 });
+
+describe('players’ screens', () => {
+  it('defaults to Outdoor for GPS or hot-or-cold venues and Indoor otherwise, until chosen, and keeps the choice', () => {
+    const h = fresh();
+    expect(E.playerThemeOf(h)).toBe('indoor');
+    h.stops[0].gps = { lat: 52.9, lng: 0.5, by: 'walk' };
+    expect(E.playerThemeOf(h)).toBe('outdoor');
+    h.playerTheme = 'auto';
+    const r = parseHuntFile(exportHunt(h), h);
+    if (!r.ok) throw new Error('did not parse');
+    expect(r.hunt.playerTheme).toBe('auto');
+  });
+});

@@ -174,7 +174,7 @@ export function RadarBody() {
     <div className="phone-body">
       <div className="spread">
         <h1 className="display" style={{ fontSize: 24 }}>Radar</h1>
-        <span style={{ fontSize: 12, fontWeight: 600, background: '#fff', border: '1px solid var(--border)', borderRadius: 999, padding: '6px 10px' }}>{mine ? <span style={{ color: 'var(--green-hover)' }}><span className="live-dot" key={mine.t}>●</span> Live</span> : 'Free · no points lost'}</span>
+        <span style={{ fontSize: 12, fontWeight: 600, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 999, padding: '6px 10px' }}>{mine ? <span style={{ color: 'var(--green-hover)' }}><span className="live-dot" key={mine.t}>●</span> Live</span> : 'Free · no points lost'}</span>
       </div>
 
       <RadarScope reading={reading} heading={compass.heading} measuring={tracking && !mine} radiusM={stop?.hotCold.radiusM ?? 30} spreadDeg={spread} />

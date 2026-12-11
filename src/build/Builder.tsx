@@ -1597,6 +1597,18 @@ function MapSection() {
         </div>
         <span className="small muted">The Games Master’s map and each checkpoint’s Placement tab follow this.{hunt.venueMap ? '' : ' (Chosen from what this hunt has: pick one to keep it.)'}</span>
       </section>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Players’ screens</h2>
+        <div className="row wrap" role="radiogroup" aria-label="How players’ phones look" style={{ gap: 10 }}>
+          {E.PLAYER_THEMES.map(([v, label, tip]) => (
+            <label key={v} className={`choice-card${E.playerThemeOf(hunt) === v ? ' on' : ''}`}>
+              <input type="radio" name="player-theme" checked={E.playerThemeOf(hunt) === v} onChange={() => set((h) => { h.playerTheme = v; })} />
+              <span><b>{label}</b><span className="small muted">{tip}</span></span>
+            </label>
+          ))}
+        </div>
+        <span className="small muted">Puzzles, mini-games and the finale keep their own colours. Players can change it for their own phone on the About tab.{hunt.playerTheme ? '' : ' (Chosen from the venue: outdoor for GPS, indoor otherwise. Pick one to keep it.)'}</span>
+      </section>
       {style !== 'plan' && <section className="card r16">
         <div className="spread wrap">
           <h2 style={{ fontSize: 16, fontWeight: 600 }}>Checkpoints on the map</h2>

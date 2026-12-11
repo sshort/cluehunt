@@ -123,7 +123,7 @@ function ClueBody() {
           </div>
           <div className="bar" style={{ width: 150, height: 6 }}><div style={{ width: `${(st.index / total) * 100}%` }} /></div>
         </div>
-        <div style={{ fontSize: 13, fontWeight: 600, background: '#fff', border: '1px solid var(--border)', borderRadius: 999, padding: '6px 12px', whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: 13, fontWeight: 600, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 999, padding: '6px 12px', whiteSpace: 'nowrap' }}>
           {E.fmtDuration(E.elapsedMs(st, now))} · {st.score} pts
         </div>
       </div>
@@ -213,7 +213,7 @@ function ClueBody() {
             const revealed = i < st.hintsShown;
             const nextUp = i === st.hintsShown;
             return (
-              <div key={i} style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 12, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, minHeight: 50 }}>
+              <div key={i} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, minHeight: 50 }}>
                 <span className="small muted" style={{ fontWeight: 600, width: 46, flex: 'none' }}>Hint {i + 1}</span>
                 {revealed ? (
                   <span style={{ fontSize: 14, flex: 1, lineHeight: 1.4 }}>{h}</span>
