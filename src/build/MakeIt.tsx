@@ -49,7 +49,9 @@ export type MakeProgress = ReturnType<typeof useMakeProgress>;
 /** "Made 2 of 5", for a puzzle card's header: nothing until a step is ticked. */
 export function MadeSoFar({ progress }: { progress: MakeProgress }) {
   if (!progress.started) return null;
-  return <span className="small muted">· Made {progress.made} of {progress.steps.length}{progress.changed && <span style={{ color: 'var(--brass-text)' }}> · changed since: make it again</span>}</span>;
+  return <span className={`status-chip${progress.changed ? ' warn' : progress.made === progress.steps.length ? ' ok' : ''}`} title={progress.changed ? 'The puzzle changed since you ticked some steps: make those again' : undefined}>
+    {progress.changed ? 'Changed: make again' : progress.made === progress.steps.length ? 'Made' : `Made ${progress.made} of ${progress.steps.length}`}
+  </span>;
 }
 
 export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, edit }: {
@@ -92,13 +94,14 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, ed
               <p className="small">{s.text}</p>
               {s.material && <p className="small muted"><b>{s.material.item}:</b> {s.material.advice}</p>}
               {s.warning && <p className="small" style={{ color: 'var(--brass-text)' }}>{s.warning}</p>}
-              {s.files.length > 0 && <div className="row wrap" style={{ gap: 6 }}>
-                {s.files.map((f) => <span key={f.fileName + f.label} className="row" style={{ gap: 0 }}>
-                  <a className="btn sm ghost" href={f.path} download={f.fileName} title={f.description}>Download {short(f)}</a>
-                  {!isCutFile(f) && <button type="button" className="btn sm ghost" style={{ marginLeft: 4 }} onClick={() => void printFile(f)} aria-label={`Print ${short(f)}`}
+              {s.files.length > 0 && <ul className="make-files">
+                {s.files.map((f) => <li key={f.fileName + f.label}>
+                  <span title={f.description}>{short(f).charAt(0).toUpperCase() + short(f).slice(1)}</span>
+                  <a className="mini" href={f.path} download={f.fileName} aria-label={`Download ${short(f)}`} title={f.description}>Download</a>
+                  {!isCutFile(f) && <button type="button" className="mini" onClick={() => void printFile(f)} aria-label={`Print ${short(f)}`}
                     title={printThenCut(p) ? 'Prints it here at its real size, to cut by hand. For Cricut Print Then Cut, print it from Design Space instead: that adds the marks the Cricut reads.' : 'Prints it at its real size: keep the print dialog’s scale at 100% (no “fit to page”).'}>Print</button>}
-                </span>)}
-              </div>}
+                </li>)}
+              </ul>}
               <UploadHelp files={s.files.filter((f) => isCutFile(f) || printThenCut(p))} />
               {s.check && <Check p={p} hunt={hunt} variants={variants} these={these} kind={s.check} workshop={workshop} onArrival={(key) => openCheckpointAt(p.stopId, 'arrival', key)} arrivalHref={O.build()} />}
             </li>
