@@ -16,6 +16,7 @@ import { CHALLENGE_KINDS, DIAL_NUMBERS, cleanCipherWord } from './challenges';
 import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
 import { SIGHT_DEFAULTS, validEmbedding } from './sight';
+import { MATERIAL_LIMITS } from './printMaterials';
 import type { Challenge, ClueSet, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
@@ -307,7 +308,7 @@ export function cleanPuzzle(raw: unknown, stopIds: Set<string>, setIds: Set<stri
         const gsm = Math.round(num(m.gsm, 0));
         const mm = Math.round(num(m.mm, 0) * 100) / 100;
         const note = str(m.note).trim().slice(0, 80);
-        return [k, { ...(gsm >= 40 && gsm <= 2000 ? { gsm } : {}), ...(mm > 0 && mm <= 10 ? { mm } : {}), ...(note ? { note } : {}) }];
+        return [k, { ...(gsm >= MATERIAL_LIMITS.minGsm && gsm <= MATERIAL_LIMITS.maxGsm ? { gsm } : {}), ...(mm > 0 && mm <= MATERIAL_LIMITS.maxMm ? { mm } : {}), ...(note ? { note } : {}) }];
       }).filter(([, m]) => Object.keys(m).length));
       return Object.keys(materials).length ? { materials } : {};
     })(),

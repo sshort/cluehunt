@@ -99,6 +99,7 @@ export function BuildHeader() {
           {cloud.cloud && <span title={cloud.lastSync ? `Last synced ${new Date(cloud.lastSync).toLocaleTimeString()}` : undefined}> · {cloud.waiting ? 'saving to the server…' : 'on the server'}</span>}
         </span>
         <div className="row wrap" style={{ marginLeft: 'auto', gap: 8 }}>
+          {canEdit && <SaveStatus savedAt={db.draftSavedAt} cloud={cloud} />}
           {canEdit && <DraftUndo live={!!live} dirty={dirty} cloud={cloud.cloud} />}
           <Link to={O.build('playtest')} className="ghost">Playtest</Link>
           {canEdit && <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>}
@@ -1490,6 +1491,33 @@ function StarterCard({ hunt }: { hunt: Hunt }) {
  * Undo and redo edits to the draft (also Ctrl/⌘+Z, Ctrl+Y / ⇧⌘Z outside text boxes), and a Reset menu:
  * throw away unpublished changes, or start this device's copy again from the hunt server.
  */
+/**
+ * Edits save as you go: this says so, beside Publish. "Saving…" while the draft is on its way to the
+ * server, "Saved" (bold for a moment after each edit), or why it isn't.
+ */
+function SaveStatus({ savedAt, cloud }: { savedAt: number; cloud: ReturnType<typeof useCloudStatus> }) {
+  const [fresh, setFresh] = useState(false);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setFresh(true);
+    const t = setTimeout(() => setFresh(false), 2000);
+    return () => clearTimeout(t);
+  }, [savedAt]);
+  const [text, tone] = !cloud.cloud ? ['Saved on this device', 'ok']
+    : cloud.signedOut ? ['Not saved: sign in again', 'warn']
+    : cloud.conflict ? ['Not saved: someone else changed the draft', 'warn']
+    : cloud.waiting && cloud.error ? ['Not saved yet: retrying', 'warn']
+    : cloud.waiting ? ['Saving…', 'busy']
+    : ['Saved', 'ok'];
+  return (
+    <span role="status" aria-live="polite" className="small" title={cloud.error ?? (cloud.lastSync ? `Saved to the server at ${new Date(cloud.lastSync).toLocaleTimeString()}. Edits save as you go; Publish makes them live.` : 'Edits save as you go; Publish makes them live.')}
+      style={{ alignSelf: 'center', fontWeight: fresh || tone === 'warn' ? 650 : 500, color: tone === 'warn' ? 'var(--brass-text)' : tone === 'ok' ? 'var(--green)' : 'var(--muted)' }}>
+      {tone === 'ok' ? '✓ ' : ''}{text}
+    </span>
+  );
+}
+
 function DraftUndo({ live, dirty, cloud }: { live: boolean; dirty: boolean; cloud: boolean }) {
   const h = useDraftHistory();
   const [busy, setBusy] = useState(false);

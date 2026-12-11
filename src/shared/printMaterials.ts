@@ -49,6 +49,9 @@ export function partOfFile(kind: MadePuzzle['kind'], fileName = ''): string {
   return PUZZLE_PARTS[kind][0].key;
 }
 
+/** What the hunt server keeps for a part's card (io.ts): a weight, or a thickness up to this. */
+export const MATERIAL_LIMITS = { minGsm: 40, maxGsm: 2000, maxMm: 10 } as const;
+
 /** "Black matte card, 350 gsm, 0.45 mm thick": an organiser's choice in words. Empty: none made. */
 export function materialText(m: PuzzleMaterial | undefined): string {
   if (!m) return '';
