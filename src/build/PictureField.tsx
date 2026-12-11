@@ -6,7 +6,7 @@ import { storePicture, type PictureUpload } from '../shared/pictures';
 /** Where pictures picked inside it are uploaded, instead of the open game (the Workshop sets it). */
 export const PictureUploadTo = createContext<PictureUpload | undefined>(undefined);
 
-export function PictureField({ label, value, onChange, maxSide = 1600, placeholder = 'https://…/photo.jpg', allowUrl = true, flex }: { flex?: string; label: string; value?: string; onChange: (url: string | undefined) => void; maxSide?: number; placeholder?: string; allowUrl?: boolean }) {
+export function PictureField({ label, value, onChange, maxSide = 1600, placeholder = 'https://…/photo.jpg', allowUrl = true, flex, onFile }: { flex?: string; onFile?: (f: File) => void; label: string; value?: string; onChange: (url: string | undefined) => void; maxSide?: number; placeholder?: string; allowUrl?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const uploadTo = useContext(PictureUploadTo);
   const [busy, setBusy] = useState(false);
@@ -14,6 +14,7 @@ export function PictureField({ label, value, onChange, maxSide = 1600, placehold
   const shown = value && /^(https:|data:image\/|\/api\/media\/)/.test(value) ? value : '';
   const pick = async (f: File | undefined) => {
     if (!f) return;
+    onFile?.(f); // the original, before it's resized (which drops where it was taken)
     setBusy(true);
     setErr('');
     try {

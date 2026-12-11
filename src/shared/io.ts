@@ -473,7 +473,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         // The stop's location; older files kept it as the hot-or-cold target.
         const g = obj(s.gps);
         if (typeof g.lat === 'number' && typeof g.lng === 'number' && Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180) {
-          return { gps: { lat: g.lat, lng: g.lng, by: ['walk', 'setup', 'manual', 'estimate'].includes(g.by) ? g.by : 'manual', ...(typeof g.acc === 'number' ? { acc: g.acc } : {}), ...(typeof g.at === 'number' ? { at: g.at } : {}) } };
+          return { gps: { lat: g.lat, lng: g.lng, by: ['walk', 'setup', 'manual', 'estimate', 'map', 'photo'].includes(g.by) ? g.by : 'manual', ...(typeof g.acc === 'number' ? { acc: g.acc } : {}), ...(typeof g.at === 'number' ? { at: g.at } : {}) } };
         }
         if (typeof hc.lat === 'number' && typeof hc.lng === 'number') return { gps: { lat: hc.lat, lng: hc.lng, by: 'manual' as const } };
         return {};

@@ -807,7 +807,9 @@ export function plannedGps(stop: Stop | null | undefined): StopGps | undefined {
   return g && g.by !== 'estimate' ? g : undefined;
 }
 
-export const GPS_SOURCE: Record<StopGps['by'], string> = { walk: 'Route walk', setup: 'Set on site', manual: 'Typed in', estimate: 'Estimate from site plan' };
+export const GPS_SOURCE: Record<StopGps['by'], string> = { walk: 'Route walk', setup: 'Set on site', manual: 'Typed in', estimate: 'Estimate from site plan', map: 'Placed on the map', photo: 'From a photo' };
+/** Set from a desk, not by a phone at the spot: fine for planning; confirm on site for hot or cold. */
+export const gpsFromDesk = (g: StopGps | undefined) => !!g && (g.by === 'map' || g.by === 'manual' || g.by === 'photo');
 
 /** How far a setup reading may be from the plan and still count as the same spot. */
 export function confirmToleranceM(planned: StopGps, readingAcc: number): number {

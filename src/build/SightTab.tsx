@@ -13,6 +13,7 @@ import { withRivals } from '../shared/clueSets';
 import { puzzleFor } from '../shared/puzzles';
 import { puzzlePicture } from '../shared/sightPuzzle';
 import { PictureTest } from './PictureTest';
+import { notePhotoPlace, PhotoPlaceOffer } from './photoPlace';
 import { referenceViews } from '../components/sightViews';
 import { api } from '../shared/api';
 import { getDB, openGame, saveDraft } from '../shared/store';
@@ -117,6 +118,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
   };
   const onFile = async (f: File | undefined) => {
     if (!f) return;
+    void notePhotoPlace(stop.id, f, 'reference photo');
     setErr('');
     setBusy('Saving the photo…');
     try {
@@ -195,6 +197,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
         </div>
       )}
 
+      <PhotoPlaceOffer stop={stop} />
       <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFile(e.target.files?.[0])} />
       <div className="row wrap" style={{ gap: 8 }}>
         <button className="ghost" disabled={!!busy || sight.refs.length >= MAX_REFS} onClick={() => file.current?.click()}>{sight.refs.length ? '+ Take another view' : '+ Take a reference photo'}</button>
