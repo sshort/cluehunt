@@ -1,0 +1,65 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { cleanPuzzle } from './io';
+import { PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelFiles, parcelLetters, parcelProblem, parcelRead, parcelSymbol, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
+import type { PuzzleVariant } from './puzzleKit';
+
+const p: ParcelPuzzle = { id: 'pz1', kind: 'parcel', name: 'Parcel', stopId: 'present', answer: '', seed: 'seed-1', decoys: 'STOCKING, SNOWBALL' };
+const v = (key: string, answer: string): PuzzleVariant => ({ key, name: key || 'Default', answer });
+const two = [v('elves', 'ENVELOPE'), v('reindeers', 'ENVELOPE')];
+
+describe('folded parcel', () => {
+  it('gives each team its own symbol, in order', () => {
+    expect(two.map((x) => parcelSymbol(two, x).key)).toEqual(['holly', 'bell']);
+  });
+
+  it('spells each team’s answer under its own symbol, and other words under the rest', () => {
+    for (const team of [...two, v('x', 'ROBIN'), v('y', 'CAT')]) {
+      const vs = team.key === 'x' || team.key === 'y' ? [team] : two;
+      const mine = parcelSymbol(vs, team).key;
+      const reads = PARCEL_SYMBOLS.map((s) => parcelRead(p, vs, team, s.key));
+      expect(reads[PARCEL_SYMBOLS.findIndex((s) => s.key === mine)]).toBe(team.answer);
+      // The others: real words of the same length, never an answer, all different.
+      const others = PARCEL_SYMBOLS.filter((s) => s.key !== mine).map((s) => parcelRead(p, vs, team, s.key));
+      expect(others.every((w) => w.length === team.answer.length && w !== team.answer && !w.includes('?'))).toBe(true);
+      expect(new Set(others).size).toBe(3);
+    }
+    // The organiser's decoys come first.
+    expect(PARCEL_SYMBOLS.map((s) => parcelRead(p, two, two[0], s.key)).slice(1, 3)).toEqual(['STOCKING', 'SNOWBALL']);
+  });
+
+  it('reads the windows from the back: the letter side’s places mirror the wrapper’s windows', () => {
+    // The wrapper's windows, across from the tick on its front.
+    const svg = parcelWrapperSvg(p, 8);
+    const windows = [...svg.matchAll(/M([\d.]+) ([\d.]+)H([\d.]+)V/g)].filter(([, x, , r]) => +r - +x === 12).map(([, x, y]) => [+x + 6 - 75, +y + 6 - 100]);
+    expect(windows).toEqual(PARCEL_WINDOWS.map((w) => [w.dx, w.y + 0]));
+    // Holly (x 10 on the symbol side) is at 50 on the letter side; a window right of the tick shows letters left of it.
+    const letters = parcelLetters(p, two, two[0]);
+    expect(letters.find((l) => l.y === 20 && l.text === 'EN')?.x).toBe(50 - 3);
+    expect(letters.find((l) => l.y === 40 && l.text === 'VE')?.x).toBe(50 + 5);
+  });
+
+  it('matches the Christmas kit’s corrected wrapper', () => {
+    const kit = readFileSync('public/printables/christmas-present/christmas-present-net.svg', 'utf8');
+    const centres = (svg: string) => [...svg.matchAll(/M([\d.]+) ([\d.]+)H([\d.]+)V/g)].filter(([, x, , r]) => +r - +x === 12).map(([, x, y]) => [+x + 6, +y + 6]);
+    expect(centres(parcelWrapperSvg(p, 8))).toEqual(centres(kit));
+  });
+
+  it('wants 3–8 letters, at most four teams, and one wrapper for all', () => {
+    expect(parcelProblem(p, two)).toBeNull();
+    expect(parcelProblem(p, [v('a', 'AB')])).toMatch(/3–8 letters/);
+    expect(parcelProblem(p, ['a', 'b', 'c', 'd', 'e'].map((k) => v(k, 'ROBIN')))).toMatch(/at most 4 teams/);
+    expect(parcelProblem(p, [v('a', 'ROBIN'), v('b', 'ENVELOPE')])).toMatch(/same number of windows/);
+    expect(parcelProblem(p, [v('a', 'ROBIN'), v('b', 'ROBINS')])).toBeNull();
+  });
+
+  it('makes a wrapper and a symbol side for everyone, and a letter side per team', () => {
+    const files = parcelFiles(p, two, { where: 'Checkpoint 7 · Wrap the Last Present', checkpointId: 'present' });
+    expect(files.map((f) => f.fileName)).toEqual(['parcel-wrapper.svg', 'parcel-symbols.svg', 'parcel-elves-letters.svg', 'parcel-reindeers-letters.svg']);
+    expect(files[2].label).toMatch(/letter side \(holly\)/);
+  });
+
+  it('keeps its decoys through a hunt file', () => {
+    expect(cleanPuzzle({ ...p, decoys: 'stocking, snow-ball <b>' }, new Set(['present']), new Set())).toMatchObject({ kind: 'parcel', decoys: 'STOCKING, SNOW BALL  B' });
+  });
+});

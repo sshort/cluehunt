@@ -14,6 +14,7 @@ import { scytaleFiles, scytaleProblem, type ScytalePuzzle } from './puzzleScytal
 import { sliceformFiles, sliceformProblem, type SliceformPuzzle } from './puzzleSliceform';
 import { tangramFiles, tangramProblem, type TangramPuzzle } from './puzzleTangram';
 import { wheelFiles, wheelProblem, type CipherWheelPuzzle } from './puzzleWheel';
+import { parcelFiles, parcelProblem, type ParcelPuzzle } from './puzzleParcel';
 import { stopLabel } from './engine';
 import type { ClueSet, Hunt, PrintableFile, Stop } from './types';
 
@@ -34,7 +35,7 @@ export interface GridMaskPuzzle extends PuzzleBase {
   riddles?: Record<string, string>; // no Builder teams: a table kit's team-card riddle, by kit key (kit-1…); a team's is its checkpoint's card text
 }
 
-export type MadePuzzle = GridMaskPuzzle | JigsawPuzzle | CipherWheelPuzzle | TangramPuzzle | ScytalePuzzle | SliceformPuzzle;
+export type MadePuzzle = GridMaskPuzzle | JigsawPuzzle | CipherWheelPuzzle | TangramPuzzle | ScytalePuzzle | SliceformPuzzle | ParcelPuzzle;
 export type { PuzzleVariant } from './puzzleKit';
 export { puzzleWord, svgDataUrl } from './puzzleKit';
 
@@ -277,6 +278,7 @@ export function puzzleProblem(p: MadePuzzle, hunt: Hunt): string | null {
     : 'give it a sample word to preview it (letters only).'}`;
   const own = p.kind === 'jigsaw' ? jigsawProblem(p, variants)
     : p.kind === 'cipherWheel' ? wheelProblem(p, variants)
+    : p.kind === 'parcel' ? parcelProblem(p, variants)
     : p.kind === 'tangram' ? tangramProblem(p, variants)
     : p.kind === 'scytale' ? scytaleProblem(p, variants)
     : p.kind === 'sliceform' ? sliceformProblem(p, variants)
@@ -471,7 +473,7 @@ ${riddle ? lines.slice(0, 4).map((l, i) => `<text x="7" y="${28 + i * 5.5}" font
  * `pictures` holds uploaded pictures as data URLs, so a jigsaw's (or tangram's) print file carries its picture.
  */
 const KIND_NAMES: Record<MadePuzzle['kind'], string> = {
-  gridMask: 'Letter grid & mask', jigsaw: 'Jigsaw', tangram: 'QR tangram', scytale: 'Scytale', sliceform: 'Sliceform', cipherWheel: 'Cipher wheel',
+  gridMask: 'Letter grid & mask', jigsaw: 'Jigsaw', tangram: 'QR tangram', scytale: 'Scytale', sliceform: 'Sliceform', cipherWheel: 'Cipher wheel', parcel: 'Folded parcel',
 };
 
 export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}, only?: string): PrintableFile[] {
@@ -486,6 +488,7 @@ export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}, o
     const variants = puzzleVariants(p, hunt).filter((v) => v.answer || puzzleAnswerOptional(p));
     if (p.kind === 'jigsaw') out.push(...jigsawFiles(p, variants, place, pictures));
     else if (p.kind === 'cipherWheel') out.push(...wheelFiles(p, variants, place));
+    else if (p.kind === 'parcel') out.push(...parcelFiles(p, variants, place));
     else if (p.kind === 'tangram') out.push(...tangramFiles(p, variants, place, pictures));
     else if (p.kind === 'scytale') out.push(...scytaleFiles(p, variants, place));
     else if (p.kind === 'sliceform') out.push(...sliceformFiles(p, variants, place));

@@ -146,7 +146,7 @@
         ],
         "notes": [
           "Answer source: https://corporate.hallmark.com/about/hallmark-cards-company/history/early-innovation-1910s-30s/",
-          "Christmas kit parcel (hunts/christmas-present-fold.md): one Cricut-cut parcel net and one two-sided insert per team, in each team’s pack under Print → Downloads. Team Elves uses the holly, Team Reindeers the bell; each team’s clue names its symbol. The other symbols show decoy words (STOCKING, SNOWBALL, REINDEER)."
+          "Folded parcel (Builder → Puzzles): one wrapper and one two-sided insert card per team, in each team’s pack under Print → Downloads. Team Elves uses the holly, Team Reindeers the bell; each team’s clue names its symbol. The other symbols show STOCKING, SNOWBALL and REINDEER."
         ],
         "answer": {
           "match": "exact",
@@ -472,6 +472,15 @@
         "libraryId": "lib_aef8f568-f82d-4a9e-86b7-cbecdd698f95",
         "guideLines": false,
         "answerOnPicture": false
+      },
+      {
+        "id": "pz_parcel",
+        "kind": "parcel",
+        "name": "Parcel",
+        "stopId": "present",
+        "answer": "ENVELOPE",
+        "seed": "xmas-parcel",
+        "decoys": "STOCKING, SNOWBALL, REINDEER"
       }
     ],
     "scoring": {

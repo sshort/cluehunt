@@ -12,6 +12,7 @@ import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns,
 import { SCYTALE_LIMITS, SCYTALE_OBJECTS, scytaleGeometry, scytaleLetters, scytalePieces, scytalePrintSvg, scytaleRead, scytaleSheetCount, type ScytalePuzzle } from '../shared/puzzleScytale';
 import { SLICEFORM_LIMITS, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformShadowSvg, sliceformSheetCount, sliceformSheetPreviewSvg, type SliceformPuzzle } from '../shared/puzzleSliceform';
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
+import { PARCEL_LIMITS, PARCEL_SYMBOLS, parcelDecoys, parcelLettersSvg, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from '../shared/puzzleParcel';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { saveDraft, uid, useDB } from '../shared/store';
 import { partAdvice, PUZZLE_PARTS } from '../shared/printMaterials';
@@ -64,6 +65,7 @@ export const KINDS: { kind: MadePuzzle['kind']; label: string; blurb: string; ma
   { kind: 'tangram', label: 'QR tangram', blurb: 'The seven tangram pieces cut from a square printed with the answer as a QR code (or a picture). Put the square back together and scan it in the app.', make: (id) => ({ id, kind: 'tangram', name: 'QR tangram', stopId: '', face: 'qr', sizeMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: newSeed() }) },
   { kind: 'scytale', label: 'Scytale (wrap strip)', blurb: 'A strip of jumbled letters that only reads when wound round the right thing: a pencil, a can, a drainpipe at the checkpoint. You give its diameter.', make: (id) => ({ id, kind: 'scytale', name: 'Scytale', stopId: '', diameterMm: 8, object: 'a pencil', answer: '', seed: newSeed() }) },
   { kind: 'sliceform', label: 'Sliceform (torch shadow)', blurb: 'Slotted card strips that build a dome. Each strip is just random holes; built the right way round, a torch shone through it lights up the answer in its shadow.', make: (id) => ({ id, kind: 'sliceform', name: 'Sliceform', stopId: '', widthMm: 160, strips: 6, cardMm: 0.4, answer: '', seed: newSeed() }) },
+  { kind: 'parcel', label: 'Folded parcel', blurb: 'A card wrapper with windows and a two-sided insert card per team. Teams line their symbol up with a tick, fold the wrapper round the card and turn it over: the windows spell the answer. Other symbols spell decoy words.', make: (id) => ({ id, kind: 'parcel', name: 'Folded parcel', stopId: '', answer: '', seed: newSeed() }) },
   { kind: 'cipherWheel', label: 'Cipher wheel', blurb: 'Two card discs joined with a paper fastener, and a coded message card: set the key, decode the answer. Each team’s wheel is scrambled differently.', make: (id) => ({ id, kind: 'cipherWheel', name: 'Cipher wheel', stopId: '', sizeMm: 140, answer: '', seed: newSeed() }) },
 ];
 /** "Carol grid · Letter grid & mask", or just the name when it already says what it is. */
@@ -266,12 +268,14 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
     : p.kind === 'tangram' ? `${p.face === 'qr' ? 'QR code' : 'picture'} · ${p.sizeMm} mm`
     : p.kind === 'scytale' ? `round ${p.object} · ${p.diameterMm} mm`
     : p.kind === 'sliceform' ? `${p.strips} strips · ${p.widthMm} mm`
+    : p.kind === 'parcel' ? `${Math.min(4, Math.max(1, variants.length))} team symbol${variants.length > 1 ? 's' : ''} · 150 × 225 mm wrapper`
     : `${p.sizeMm} mm wheel`;
   const reads = p.kind === 'gridMask' ? 'what the windows show'
     : p.kind === 'jigsaw' ? 'the word on the finished picture'
     : p.kind === 'tangram' ? (p.face === 'qr' ? 'the word in the code (or scan it in the app)' : 'the word on the finished picture')
     : p.kind === 'scytale' ? 'the word that lines up along the wound strip'
     : p.kind === 'sliceform' ? 'the word lit up in its shadow'
+    : p.kind === 'parcel' ? 'what the windows spell, with the team’s symbol under the tick'
     : 'the decoded message';
   return (
     <section className="card r16 col" style={{ gap: 14, padding: 20 }}>
@@ -296,6 +300,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
           {p.kind === 'gridMask' && <GridSettings p={p} edit={edit as EditFn<GridMaskPuzzle>} variants={variants} teams={sets.length > 0} />}
           {p.kind === 'jigsaw' && <JigsawSettings p={p} edit={edit as EditFn<JigsawPuzzle>} />}
           {p.kind === 'cipherWheel' && <WheelSettings p={p} edit={edit as EditFn<CipherWheelPuzzle>} />}
+          {p.kind === 'parcel' && <ParcelSettings p={p} edit={edit as EditFn<ParcelPuzzle>} />}
           {p.kind === 'tangram' && <TangramSettings p={p} edit={edit as EditFn<TangramPuzzle>} />}
           {p.kind === 'scytale' && <ScytaleSettings p={p} edit={edit as EditFn<ScytalePuzzle>} />}
           {p.kind === 'sliceform' && <SliceformSettings p={p} edit={edit as EditFn<SliceformPuzzle>} />}
@@ -334,6 +339,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
             {p.kind === 'gridMask' && <GridPreview p={p} v={variant} variants={variants} />}
             {p.kind === 'jigsaw' && <JigsawPreview p={p} v={variant} picture={p.picture ? pictures[p.picture] ?? p.picture : undefined} />}
             {p.kind === 'cipherWheel' && <WheelPreview p={p} v={variant} />}
+            {p.kind === 'parcel' && <ParcelPreview p={p} v={variant} variants={variants} />}
             {p.kind === 'tangram' && <TangramPreview p={p} v={variant} picture={p.picture ? pictures[p.picture] ?? p.picture : undefined} />}
             {p.kind === 'scytale' && <ScytalePreview p={p} v={variant} />}
             {p.kind === 'sliceform' && <SliceformPreview p={p} v={variant} />}
@@ -357,6 +363,13 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
               <li>Put the stuck sheet on the mat and let Design Space read the marks and cut the pieces through both layers. Use a fresh blade (a knife blade for chipboard).</li>
               <li><b>By hand:</b> tick <i>Print the piece lines</i>, print on sticker paper, stick it onto the card and cut along the white lines with a craft knife.</li>
               <li>Bag each team’s pieces separately; pieces from two teams’ jigsaws don’t fit together.</li>
+            </>}
+            {p.kind === 'parcel' && <>
+              <li>Upload the <b>wrapper</b> SVG to Cricut Design Space and keep it at 150 × 225 mm. Set the blue dashed lines to <i>Score</i> (a scoring stylus or wheel) and the red lines to <i>Cut</i>, then <i>Attach</i> them. Cut one per team from opaque card.</li>
+              <li>Print a <b>symbol side</b> for each team, and each team’s own <b>letter side</b>, at 100% (each 60 × 100 mm).</li>
+              <li>Glue each letter side to a symbol side, plain backs together and top edges level, so both printed sides face out. Trim to the border. Keep the letter sides out of sight.</li>
+              <li>Tell each team its symbol in its clue ({variants.slice(0, 4).map((x) => `${x.name}: the ${parcelSymbol(variants, x).name}`).join(', ') || 'the first team: the holly'}). Hand out the wrapper and insert card <b>symbol side up</b>.</li>
+              <li>Players lay the card symbol side up on the wrapper’s central square, top edge on the top fold, their symbol under the tick; fold the sides in, then the bottom and the top; turn it over and read the windows top to bottom. Make one yourself first.</li>
             </>}
             {p.kind === 'cipherWheel' && <>
               <li>Print each team’s <b>wheel</b> at 100% on white card (about 250 gsm). Cut out both discs: with the <b>wheel cut file</b> (Print Then Cut, attached to the wheel), a circle cutter or scissors.</li>
@@ -557,6 +570,15 @@ function JigsawSettings({ p, edit }: { p: JigsawPuzzle; edit: EditFn<JigsawPuzzl
   </>;
 }
 
+function ParcelSettings({ p, edit }: { p: ParcelPuzzle; edit: EditFn<ParcelPuzzle> }) {
+  return <>
+    <label className="lbl" style={{ flex: '1 1 320px' }}>Words the other symbols show (optional)
+      <input className="fld sm" value={p.decoys ?? ''} placeholder="e.g. STOCKING, SNOWBALL, REINDEER" maxLength={200} onChange={(e) => edit((x) => { x.decoys = e.target.value || undefined; })} />
+      <span className="small muted">Real words the same length as the answer, so a team on the wrong symbol reads a believable word. Blank, or too few: common words are picked. Answers are {PARCEL_LIMITS.minAnswer}–{PARCEL_LIMITS.maxAnswer} letters, for up to {PARCEL_LIMITS.maxTeams} teams.</span>
+    </label>
+  </>;
+}
+
 function WheelSettings({ p, edit }: { p: CipherWheelPuzzle; edit: EditFn<CipherWheelPuzzle> }) {
   return <>
     <label className="lbl" style={{ flex: '0 1 150px' }}>Wheel size (mm)<input className="fld sm" type="number" min={WHEEL_LIMITS.minMm} max={WHEEL_LIMITS.maxMm} value={p.sizeMm} onChange={(e) => edit((x) => { x.sizeMm = clampMm(e.target.value, WHEEL_LIMITS.minMm, WHEEL_LIMITS.maxMm, 140); })} /></label>
@@ -719,6 +741,25 @@ function WheelPreview({ p, v }: { p: CipherWheelPuzzle; v: PuzzleVariant }) {
     <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
       <Fig src={wheel} alt={`${v.name}’s wheel`} w={w} h={Math.round((w * H) / W)} caption={<>Wheel (print) · <a href={cut} download={`${p.name}-wheel-cut.svg`.toLowerCase().replace(/[^a-z0-9.]+/g, '-')}>cut file</a></>} file={fileName(p, v, 'wheel')} />
       <Fig src={card} alt={`${v.name}’s message card`} w={240} h={140} caption={<>Message card · decodes to <b style={{ letterSpacing: '.08em', color: 'var(--ink)' }}>{wheelDecode(layout, layout.code)}</b></>} file={fileName(p, v, 'card')} />
+    </div>
+  );
+}
+
+/** The wrapper, the two sides of this team's insert card, and what each symbol reads. */
+function ParcelPreview({ p, v, variants }: { p: ParcelPuzzle; v: PuzzleVariant; variants: PuzzleVariant[] }) {
+  const mine = parcelSymbol(variants, v);
+  const decoys = parcelDecoys(p, variants, v);
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
+        <Fig src={svgDataUrl(parcelWrapperSvg(p, v.answer.length))} alt="The wrapper" w={160} h={240} caption="Wrapper (cut and score)" file={fileName(p, v, 'wrapper')} />
+        <Fig src={svgDataUrl(parcelSymbolsSvg())} alt="The symbol side" w={120} h={200} caption="Symbol side (every team)" file={fileName(p, v, 'symbols')} />
+        <Fig src={svgDataUrl(parcelLettersSvg(p, variants, v))} alt={`${v.name}’s letter side`} w={120} h={200} caption={<>{v.name}’s letter side · symbol: <b>{mine.name}</b></>} file={fileName(p, v, 'letters')} />
+      </div>
+      <span className="small">Folded with each symbol under the tick, {v.name}’s windows read: {PARCEL_SYMBOLS.map((s, i) => {
+        const read = parcelRead(p, variants, v, s.key);
+        return <span key={s.key}>{i ? ' · ' : ''}{s.name} <b style={{ letterSpacing: '.08em', color: s.key === mine.key ? 'var(--green-hover)' : 'var(--ink)' }}>{read}</b>{s.key === mine.key ? (read === v.answer ? ' ✓' : ' ⚠') : decoys.get(s.key) === read ? '' : ' ⚠'}</span>;
+      })}</span>
     </div>
   );
 }
