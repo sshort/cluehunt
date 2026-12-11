@@ -182,7 +182,7 @@ function WorkshopLink({ p, edit }: { p: MadePuzzle; edit: EditFn<MadePuzzle> }) 
     if (item && item.updatedAt > (p.libraryAt ?? '')) return (
       <button className="mini" title={`Changed in the Workshop${item.mine ? '' : ` by ${item.ownerName}`} since you added it`}
         onClick={() => confirm(`Update ${p.name} from the Workshop? Its settings and layout change to the Workshop’s; it stays at its checkpoint, which keeps every team’s answer. Anything already printed won’t match.`)
-          && edit((x) => { const { stopId, id } = x; Object.assign(x, structuredClone(item.puzzle), { id, stopId, libraryId: item.id, libraryAt: item.updatedAt }); })}>
+          && edit((x) => { const { stopId, id } = x; delete x.materials; Object.assign(x, structuredClone(item.puzzle), { id, stopId, libraryId: item.id, libraryAt: item.updatedAt }); })}>
         Update from the Workshop
       </button>
     );
