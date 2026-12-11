@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-10T17:33:22.185Z",
+  "exportedAt": "2026-12-11T10:05:51.261Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -499,8 +499,36 @@
               "prompt": "What word appears in the shadow?"
             }
           },
+          "lights": {
+            "answer": {
+              "match": "list",
+              "value": "candles|candle|wax candles|candlelight",
+              "prompt": "Ask the team: before electric fairy lights, what did people put on the tree to light it?"
+            }
+          },
+          "cracker": {
+            "answer": {
+              "match": "list",
+              "value": "sixpence|a sixpence|silver sixpence|a silver sixpence|6d",
+              "prompt": "Ask the team: in the old days, what coin was hidden in the Christmas pudding for luck?"
+            }
+          },
           "present": {
             "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Your team’s symbol is the holly."
+          },
+          "carol-code": {
+            "answer": {
+              "match": "list",
+              "value": "hark|hark the herald|hark the herald angels|hark the herald angels sing|hark the herald angels sing glory to the newborn king",
+              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
+            }
+          },
+          "twelve-days": {
+            "answer": {
+              "match": "list",
+              "value": "drummers|drummers drumming|12 drummers drumming|twelve drummers drumming|12 drummers|twelve drummers|the drummers",
+              "prompt": "Ask the team: who is performing in the twelfth gift?"
+            }
           },
           "stop_mxeyt5uiof15": {
             "sight": {
@@ -539,8 +567,65 @@
               "prompt": "What word appears in the shadow?"
             }
           },
+          "lights": {
+            "clue": "The tree lights are knotted. Untangle them in the app, then ask the team about Christmas stockings in the old days.",
+            "hints": [
+              "Ask the oldest person in your team.",
+              "It’s round and citrus, and it was a real treat.",
+              "An orange (a tangerine or satsuma counts too)."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "orange|an orange|oranges|tangerine|a tangerine|satsuma|a satsuma|clementine|a clementine|mandarin|a mandarin",
+              "prompt": "Ask the team: in the old days, what fruit went in the toe of a Christmas stocking?"
+            }
+          },
+          "cracker": {
+            "hints": [
+              "Ask the oldest person in your team.",
+              "You do it with your eyes closed, and you mustn’t tell anyone what it was.",
+              "Each person makes a wish."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "wish|a wish|make a wish|makes a wish|they make a wish|make wishes|wishes",
+              "prompt": "Ask the team: when the family stirs the Christmas pudding mixture, what does each person do as they stir?"
+            }
+          },
           "present": {
             "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Your team’s symbol is the bell."
+          },
+          "carol-code": {
+            "hints": [
+              "It’s a carol that calls everyone to come along.",
+              "Its first line ends “joyful and triumphant”.",
+              "It’s “O Come, All Ye Faithful”."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "o come all ye faithful|come all ye faithful|all ye faithful|o come all ye faithful joyful and triumphant|adeste fideles|adeste fidelis",
+              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
+            },
+            "challenge": {
+              "kind": "chimes",
+              "notes": 8,
+              "title": "Carol Chimes",
+              "melody": "faithful",
+              "prompt": "Listen to the handbells, then ring the tune back in the same order."
+            }
+          },
+          "twelve-days": {
+            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together and name the gift on the fifth day.",
+            "hints": [
+              "Sing it as a team, from the first day.",
+              "It’s the gift everyone sings loudest and slowest.",
+              "Five gold rings."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "five gold rings|5 gold rings|gold rings|five golden rings|golden rings|rings",
+              "prompt": "Ask the team: what was given on the fifth day?"
+            }
           },
           "stop_mxeyt5uiof15": {
             "sight": {
@@ -564,63 +649,6 @@
               "threshold": 0.5
             },
             "puzzleId": "pz_mxhfy5q61ldq2jda"
-          },
-          "cracker": {
-            "answer": {
-              "match": "list",
-              "value": "wish|a wish|make a wish|makes a wish|they make a wish|make wishes|wishes",
-              "prompt": "Ask the team: when the family stirs the Christmas pudding mixture, what does each person do as they stir?"
-            },
-            "hints": [
-              "Ask the oldest person in your team.",
-              "You do it with your eyes closed, and you mustn’t tell anyone what it was.",
-              "Each person makes a wish."
-            ]
-          },
-          "twelve-days": {
-            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together and name the gift on the fifth day.",
-            "answer": {
-              "match": "list",
-              "value": "five gold rings|5 gold rings|gold rings|five golden rings|golden rings|rings",
-              "prompt": "Ask the team: what was given on the fifth day?"
-            },
-            "hints": [
-              "Sing it as a team, from the first day.",
-              "It’s the gift everyone sings loudest and slowest.",
-              "Five gold rings."
-            ]
-          },
-          "lights": {
-            "clue": "The tree lights are knotted. Untangle them in the app, then ask the team about Christmas stockings in the old days.",
-            "answer": {
-              "match": "list",
-              "value": "orange|an orange|oranges|tangerine|a tangerine|satsuma|a satsuma|clementine|a clementine|mandarin|a mandarin",
-              "prompt": "Ask the team: in the old days, what fruit went in the toe of a Christmas stocking?"
-            },
-            "hints": [
-              "Ask the oldest person in your team.",
-              "It’s round and citrus, and it was a real treat.",
-              "An orange (a tangerine or satsuma counts too)."
-            ]
-          },
-          "carol-code": {
-            "challenge": {
-              "kind": "chimes",
-              "notes": 8,
-              "title": "Carol Chimes",
-              "melody": "faithful",
-              "prompt": "Listen to the handbells, then ring the tune back in the same order."
-            },
-            "answer": {
-              "match": "list",
-              "value": "o come all ye faithful|come all ye faithful|all ye faithful|o come all ye faithful joyful and triumphant|adeste fideles|adeste fidelis",
-              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
-            },
-            "hints": [
-              "It’s a carol that calls everyone to come along.",
-              "Its first line ends “joyful and triumphant”.",
-              "It’s “O Come, All Ye Faithful”."
-            ]
           }
         }
       }
@@ -858,6 +886,15 @@
     {
       "id": "si_carol-code",
       "item": "Mini-game card or prop",
+      "code": "XMS-09",
+      "stopId": "carol-code",
+      "spot": "The handbells are on this screen",
+      "route": "Christmas trail",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_carol-code__cs_mxeybbw7gb2qf8u7",
+      "item": "Mini-game card or prop for Team Reindeers",
       "code": "XMS-09",
       "stopId": "carol-code",
       "spot": "The handbells are on this screen",
