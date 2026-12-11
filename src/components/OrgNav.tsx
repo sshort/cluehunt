@@ -1,6 +1,7 @@
 // The organiser apps' top bar, the same on every organiser page: the Builder, the Workshop and the
 // Games Master, then installing and your account. Inside a game, the Builder and the Games Master
-// open that game. The player app (/g/…, /play) has its own screens and never shows it.
+// open that game; Player opens its player app in a new window. The player app (/g/…, /play) has its
+// own screens and never shows this bar.
 //
 // It offers only what you may use (the server checks again): signed out, just Sign in. Signed in,
 // any organiser can make games (the Builder) and keep puzzles (the Workshop). In a game, the Builder
@@ -9,7 +10,7 @@
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import { useOrganiser } from '../auth/organiser';
 import { api } from '../shared/api';
-import { buildPath, gmPath } from '../shared/slug';
+import { buildPath, gmPath, joinPath } from '../shared/slug';
 import { useOpenGame } from '../shared/store';
 import { InstallButton } from './InstallButton';
 
@@ -34,6 +35,8 @@ export function OrgNav() {
         {signedIn && <NavLink to="/workshop" className={() => on('/workshop')}>Workshop</NavLink>}
         <NavLink to={gm} className={() => on('/gm')}>{role === 'crew' ? 'Setup' : 'Games Master'}</NavLink>
       </>}
+      {/* The player app, in its own window so the organiser page stays put: this game's join page, or any game's. */}
+      <a href={slug ? joinPath(slug) : '/play/join'} target="_blank" rel="noopener" title={slug ? 'Open this game’s player app in a new window' : 'Open the player app in a new window'}>Player ↗</a>
       <span className="grow" />
       <InstallButton className="org-install" />
       {signedIn ? <>
