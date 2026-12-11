@@ -56,27 +56,42 @@ export function FeatureChecklist({ value, onChange, compact = false, goalTab }: 
 }
 
 /** Pick a game to edit (and play on this device), or start a new one. */
-export function GameSwitcher() {
+/**
+ * Which game: the same picker in the Builder and the Games Master. The hunt server's games this
+ * device has opened (the full list is on each app's games page): in the Builder those you can edit,
+ * in the Games Master every one you have a role in. The Builder can also make a new game.
+ */
+export function GameSwitcher({ app = 'build' }: { app?: 'build' | 'gm' }) {
   const { games } = useGames();
   const open = useOpenGame();
   const nav = useNavigate();
   const [creating, setCreating] = useState(false);
-  // The hunt server's games this device has opened; the full list is on Games.
-  const mine = games.filter((g) => g.cloud && (g.cloud.role === 'owner' || g.cloud.role === 'editor'));
+  const mine = games.filter((g) => g.cloud && (app === 'gm' || g.cloud.role === 'owner' || g.cloud.role === 'editor'));
+  const shown = mine.some((g) => g.id === open.id) ? open.id : '';
   return (
     <span className="row" style={{ gap: 8 }}>
-      <select className="fld sm game-select" aria-label="Open game" value={open.cloud ? open.id : ''} onChange={(e) => {
-        if (e.target.value === '*') return nav('/build/games');
+      <select className="fld sm game-select" aria-label="Open game" value={shown} onChange={(e) => {
+        if (e.target.value === '*') return nav(app === 'gm' ? '/gm' : '/build/games');
         const g = games.find((x) => x.id === e.target.value);
-        if (g) nav(buildPath(g.slug));
+        // The setup role's Games Master is Setup.
+        if (g) nav(app === 'gm' ? gmPath(g.slug, g.cloud?.role === 'crew' ? 'setup' : '') : buildPath(g.slug));
       }}>
-        {!open.cloud && <option value="">Pick a game…</option>}
+        {!shown && <option value="">Pick a game…</option>}
         {mine.map((g) => <option key={g.id} value={g.id}>{g.title} · {g.slug}</option>)}
         <option value="*">All your games…</option>
       </select>
-      <button className="ghost" onClick={() => setCreating(true)}>+ New game</button>
+      {app === 'build' && <button className="ghost" onClick={() => setCreating(true)}>+ New game</button>}
       {creating && <NewGameDialog onClose={() => setCreating(false)} />}
     </span>
+  );
+}
+
+/** The row under the organiser bar in the Builder and the Games Master: which game. */
+export function GameBar({ app }: { app: 'build' | 'gm' }) {
+  return (
+    <div className="row wrap game-bar">
+      <GameSwitcher app={app} />
+    </div>
   );
 }
 

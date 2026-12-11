@@ -11,7 +11,7 @@ import { PinSizePicker, SiteMap, usePinSize } from '../components/SiteMap';
 
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
-import { FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
+import { FeaturesSection, GameBar, GameLinkCard } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { CheckpointPuzzles, PuzzlesSection, useLiftedDraft } from './Puzzles';
 import { GoalSection } from './Goal';
@@ -82,10 +82,7 @@ export function BuildHeader() {
     <>
     <header style={{ background: '#fff', borderBottom: '1px solid var(--border)' }}>
       <OrgNav />
-      {/* Which game, or a new one. */}
-      <div className="row wrap" style={{ gap: '8px 16px', padding: '8px 28px', background: 'var(--paper)', borderBottom: '1px solid var(--line)' }}>
-        <GameSwitcher />
-      </div>
+      <GameBar app="build" />
       {/* This game: its draft, playtest and publish. */}
       <div className="row wrap" style={{ gap: '12px 20px', padding: '12px 28px 6px' }}>
         <b style={{ fontSize: 16 }}>{db.draft.title || 'Untitled hunt'}</b>

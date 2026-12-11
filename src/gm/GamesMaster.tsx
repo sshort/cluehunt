@@ -1,3 +1,4 @@
+import { GameBar } from '../build/Games';
 import { OrgNav } from '../components/OrgNav';
 import { api } from '../shared/api';
 import { cleanSlugInput, gmPath } from '../shared/slug';
@@ -230,6 +231,7 @@ export function GamesMaster() {
         />
       )}
       <OrgNav />
+      <GameBar app="gm" />
       <header className="desk-header dark">
         <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: status[1], padding: '5px 10px', borderRadius: 999 }}>{status[0]}</span>

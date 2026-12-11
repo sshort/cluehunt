@@ -129,6 +129,8 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .desk { min-height: 100vh; }
 .desk-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 24px; background: #fff; border-bottom: 1px solid var(--border); }
 .desk-header.dark { background: var(--ink); color: var(--bg); border: 0; }
+/* Which game, under the organiser bar: the same in the Builder and the Games Master. */
+.game-bar { gap: 8px 16px; padding: 8px 24px; background: var(--paper); border-bottom: 1px solid var(--line); }
 /* The organiser apps' top bar (OrgNav): the same on every organiser page, above each app's own header. */
 .org-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 24px; background: #141C18; color: #DCE3DE; font-size: 13px; }
 .org-nav a, .org-nav button { color: #C9D0CB; text-decoration: none; font-weight: 500; padding: 5px 10px; border-radius: 7px; border: 0; background: transparent; font-size: 13px; height: auto; cursor: pointer; }
@@ -199,7 +201,6 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .gm-tabs a { color: #C9D0CB; text-decoration: none; font-size: 14px; font-weight: 500; padding: 7px 12px; border-radius: 8px; }
 .gm-tabs a:hover { color: #fff; background: #2C3A33; }
 .gm-tabs a.active { color: var(--ink); background: var(--bg); font-weight: 600; }
-.gm-tabs .gm-switch { margin-left: auto; font-size: 13px; text-decoration: underline; }
 .gm-team-dot { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 50%; }
 /* A phone page inside the Games Master frame: the header and tabs take the top. */
 .gm-phone .phone, .gm-phone .phone-inner { min-height: auto; }
