@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-11T11:23:34.000Z",
+  "exportedAt": "2026-12-11T11:25:59.059Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -637,7 +637,7 @@
             },
             "challenge": {
               "kind": "chimes",
-              "notes": 8,
+              "notes": 6,
               "title": "Carol Chimes",
               "melody": "faithful",
               "prompt": "Listen to the handbells, then ring the tune back in the same order."
