@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-11T11:14:28.426Z",
+  "exportedAt": "2026-12-11T11:25:59.059Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -514,14 +514,14 @@
           },
           "cracker": {
             "hints": [
-              "Ask the oldest person in your team.",
-              "Someone turns the lights off just before the pudding comes to the table.",
-              "Brandy."
+              "Think of the very end of A Christmas Carol, when Scrooge wakes up a changed man.",
+              "He sends a boy to the poulterer’s for the biggest bird in the window.",
+              "The prize turkey."
             ],
             "answer": {
               "match": "list",
-              "value": "brandy|some brandy|warm brandy|rum|whisky|whiskey",
-              "prompt": "Ask the team: what is poured over the Christmas pudding and set alight before it’s served?"
+              "value": "turkey|a turkey|the turkey|prize turkey|a prize turkey|the prize turkey|the big turkey",
+              "prompt": "Ask the team: at the end of A Christmas Carol, what does Scrooge send to the Cratchits?"
             }
           },
           "present": {
@@ -529,20 +529,20 @@
           },
           "carol-code": {
             "hints": [
-              "It’s a carol about decorating the house.",
-              "Its first line is about boughs of holly, and it has a lot of “fa la la”.",
-              "It’s “Deck the Halls”."
+              "Name the carol first: its first line is about angels singing.",
+              "Sing the first verse together: “Peace on earth and mercy mild, God and sinners…”",
+              "Reconciled."
             ],
             "answer": {
               "match": "list",
-              "value": "deck the halls|deck the hall|deck the halls with boughs of holly|deck the hall with boughs of holly|fa la la",
-              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
+              "value": "reconciled|reconcile|be reconciled",
+              "prompt": "Ask the team: name the carol, then sing it. “Peace on earth and mercy mild, God and sinners…” what?"
             },
             "challenge": {
               "kind": "chimes",
-              "notes": 8,
+              "notes": 6,
               "title": "Carol Chimes",
-              "melody": "deck",
+              "melody": "hark",
               "prompt": "Listen to the handbells, then ring the tune back in the same order."
             }
           },
@@ -612,13 +612,13 @@
           "cracker": {
             "hints": [
               "Ask the oldest person in your team.",
-              "You do it with your eyes closed, and you mustn’t tell anyone what it was.",
-              "Each person makes a wish."
+              "It’s the bird the Cratchits were eating before Scrooge changed his ways.",
+              "A goose."
             ],
             "answer": {
               "match": "list",
-              "value": "wish|a wish|make a wish|makes a wish|they make a wish|make wishes|wishes",
-              "prompt": "Ask the team: when the family stirs the Christmas pudding mixture, what does each person do as they stir?"
+              "value": "goose|a goose|geese|roast goose|a roast goose",
+              "prompt": "Ask the team: before turkey, which bird was the usual English Christmas roast?"
             }
           },
           "present": {
@@ -626,18 +626,18 @@
           },
           "carol-code": {
             "hints": [
-              "It’s a carol that calls everyone to come along.",
-              "Its first line ends “joyful and triumphant”.",
-              "It’s “O Come, All Ye Faithful”."
+              "Name the carol first: its first line ends “joyful and triumphant”.",
+              "Sing the first verse together: “O come ye, O come ye to…”",
+              "Bethlehem."
             ],
             "answer": {
               "match": "list",
-              "value": "o come all ye faithful|come all ye faithful|all ye faithful|o come all ye faithful joyful and triumphant|adeste fideles|adeste fidelis",
-              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
+              "value": "bethlehem|to bethlehem",
+              "prompt": "Ask the team: name the carol, then sing it. “O come ye, O come ye to…” where?"
             },
             "challenge": {
               "kind": "chimes",
-              "notes": 8,
+              "notes": 6,
               "title": "Carol Chimes",
               "melody": "faithful",
               "prompt": "Listen to the handbells, then ring the tune back in the same order."
