@@ -352,9 +352,10 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
                 : <li>Players line up the triangle cut in the mask with the triangle printed on the grid.</li>}
             </>}
             {p.kind === 'jigsaw' && <>
-              <li><b>With a Cricut (Print Then Cut):</b> upload the <b>picture</b> SVG to Design Space, then the <b>pieces</b> SVG; set both to {p.widthMm} × {p.heightMm} mm, line them up, select both and <i>Attach</i>. Design Space prints the picture with registration marks, then cuts the pieces. {fitsPrintThenCut(p) ? '' : <b>At this size it’s bigger than Print Then Cut allows ({PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm): make it smaller, or cut by hand.</b>}</li>
-              <li>Use photo paper or thin card (up to about 200 gsm); mount it on a cereal-box-weight backing first if you want sturdier pieces, and use a fresh blade.</li>
-              <li><b>By hand:</b> tick <i>Print the piece lines</i>, print the picture at 100% and cut along the white lines with a craft knife or scissors.</li>
+              <li><b>With a Cricut (Print Then Cut):</b> upload the <b>picture</b> SVG to Design Space, then the <b>pieces</b> SVG; set both to {p.widthMm} × {p.heightMm} mm, line them up, select both and <i>Attach</i>. {fitsPrintThenCut(p) ? '' : <b>At this size it’s bigger than Print Then Cut allows ({PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm): make it smaller, or cut by hand. </b>}</li>
+              <li>Print the picture, with its registration marks, on full-sheet <b>sticker paper</b>. Peel it and stick the whole sheet smoothly onto the <b>backing card</b> (the same size), with no bubbles, so the marks are still on top.</li>
+              <li>Put the stuck sheet on the mat and let Design Space read the marks and cut the pieces through both layers. Use a fresh blade (a knife blade for chipboard).</li>
+              <li><b>By hand:</b> tick <i>Print the piece lines</i>, print on sticker paper, stick it onto the card and cut along the white lines with a craft knife.</li>
               <li>Bag each team’s pieces separately; pieces from two teams’ jigsaws don’t fit together.</li>
             </>}
             {p.kind === 'cipherWheel' && <>

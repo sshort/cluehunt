@@ -17,7 +17,8 @@ export const PUZZLE_PARTS: Record<MadePuzzle['kind'], { key: string; item: strin
     { key: 'pieces', item: 'Sliceform strips and rails', advice: 'Black, opaque card at the thickness set on the puzzle (about 300 gsm). The slots are cut to fit it, so test-fit two pieces first. A torch casts the shadow.' },
   ],
   jigsaw: [
-    { key: 'picture', item: 'Jigsaw picture', advice: 'Photo paper or 200–300 gsm matte card. For sturdier pieces, glue the print to thin card or chipboard before cutting it up.' },
+    { key: 'picture', item: 'Jigsaw picture sticker', advice: 'Full-sheet printable matte sticker paper. Print the picture with its registration marks, then stick the whole sheet smoothly onto the backing card, with no bubbles.' },
+    { key: 'backing', item: 'Jigsaw backing card', advice: 'Plain 250–300 gsm card the same size as the sticker sheet. For sturdier pieces, 1–1.5 mm chipboard with a Cricut Maker’s knife blade.' },
   ],
   tangram: [
     { key: 'pieces', item: 'Tangram', advice: 'White matte 220–300 gsm card: stiff enough to lie flat, and matte so a QR code scans without glare.' },
@@ -39,6 +40,7 @@ const CUT_KINDS = new Set<MadePuzzle['kind']>(['gridMask', 'sliceform']);
 /** Which part of its puzzle a generated file is, from its file name. */
 export function partOfFile(kind: MadePuzzle['kind'], fileName = ''): string {
   if (kind === 'gridMask') return /-mask\.svg$/.test(fileName) ? 'mask' : 'grid';
+  if (kind === 'jigsaw') return /-pieces\.svg$/.test(fileName) ? 'backing' : 'picture';
   return PUZZLE_PARTS[kind][0].key;
 }
 

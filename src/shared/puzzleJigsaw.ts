@@ -102,8 +102,8 @@ export function jigsawFiles(p: JigsawPuzzle, variants: PuzzleVariant[], place: P
   return variants.flatMap((v) => {
     const base = `${fileSlug(p.name)}-${fileSlug(v.name)}`;
     return [
-      puzzleFile(place, `${p.name} · ${v.name} picture`, jigsawPrintSvg(p, v, picture), `${base}-picture.svg`, `${size}. Print at 100% on photo paper or card${p.guideLines ? '; cut along the white lines' : ''}.`, v.team),
-      puzzleFile(place, `${p.name} · ${v.name} pieces`, jigsawCutSvg(p, v), `${base}-pieces.svg`, `${size}. Cricut cut file: attach it to the picture for Print Then Cut.`, v.team),
+      puzzleFile(place, `${p.name} · ${v.name} picture`, jigsawPrintSvg(p, v, picture), `${base}-picture.svg`, `${size}. Print at 100% on sticker paper and stick it onto the backing card${p.guideLines ? ', then cut along the white lines' : ''}.`, v.team),
+      puzzleFile(place, `${p.name} · ${v.name} pieces`, jigsawCutSvg(p, v), `${base}-pieces.svg`, `${size}. Cricut cut file: attach it to the picture for Print Then Cut, and cut the sticker and its backing card together.`, v.team),
     ];
   });
 }
