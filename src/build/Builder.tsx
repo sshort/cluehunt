@@ -1,3 +1,4 @@
+import { sameJson } from '../shared/sameJson';
 import { OrgNav } from '../components/OrgNav';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -65,7 +66,8 @@ export function BuildHeader() {
   const section = useParams().section ?? 'stops';
   const db = useDB();
   const live = db.versions[db.versions.length - 1];
-  const dirty = useMemo(() => !live || JSON.stringify(live.hunt) !== JSON.stringify(db.draft), [db.draft, live]);
+  // Key order aside: the server stores the published version with its keys reordered.
+  const dirty = useMemo(() => !live || !sameJson(live.hunt, db.draft), [db.draft, live]);
   const [flash, setFlash] = useState('');
   const f = featuresOf(db.draft);
   const issueCount = useMemo(() => huntIssues(db.draft).length, [db.draft]);
