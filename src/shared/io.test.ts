@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blankHunt, dbFromPackage } from './games';
-import { exportPackage, FORMAT_VERSION, mediaRefs, parseHuntFile, type HuntPackage } from './io';
+import { cleanPuzzle, exportPackage, FORMAT_VERSION, mediaRefs, parseHuntFile, type HuntPackage } from './io';
 import type { SetupItem } from './types';
 
 // A 1×1 PNG.
@@ -94,5 +94,13 @@ describe('hunt file package', () => {
     const parsed = parseHuntFile(text, blankHunt('x'));
     if (!parsed.ok) throw new Error(parsed.error);
     expect(parsed.hunt.printables).toEqual([{ label: 'Cut template', path: '/printables/christmas-present/christmas-present-net.svg' }]);
+  });
+});
+
+describe('a made puzzle’s card or paper', () => {
+  it('keeps each part’s weight, thickness and note, and drops what makes no sense', () => {
+    const p = cleanPuzzle({ kind: 'jigsaw', name: 'J', materials: { picture: { gsm: 350, note: ' matte photo card ' }, extra: { mm: 0.5 }, bad: { gsm: 5 }, 'Not A Key': { gsm: 200 } } }, new Set(), new Set());
+    expect(p?.materials).toEqual({ picture: { gsm: 350, note: 'matte photo card' }, extra: { mm: 0.5 } });
+    expect(cleanPuzzle({ kind: 'jigsaw', name: 'J' }, new Set(), new Set())).not.toHaveProperty('materials');
   });
 });
