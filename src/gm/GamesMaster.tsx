@@ -7,7 +7,8 @@ import { GmNav } from './GmShell';
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
-import { PinSizePicker, SiteMap, usePinSize, type MapDot, type PinSize } from '../components/SiteMap';
+import { PinSizePicker, usePinSize, type MapDot, type PinSize } from '../components/SiteMap';
+import { FloorPlan } from '../components/FloorPlan';
 import type { MapTeam } from '../build/LocationMap';
 
 const LocationMap = lazy(() => import('../build/LocationMap'));
@@ -20,6 +21,7 @@ function VenueMap({ hunt, dots, teams, pins, children }: { hunt: Hunt; dots: Map
   const style = E.venueMapStyle(hunt);
   const [show, setShow] = useState<'plan' | 'gps'>(style === 'gps' ? 'gps' : 'plan');
   const [full, setFull] = useState(false);
+  const [floor, setFloor] = useState('');
   const box = useRef<HTMLElement>(null);
   const view = style === 'both' ? show : style;
   useEffect(() => {
@@ -32,7 +34,6 @@ function VenueMap({ hunt, dots, teams, pins, children }: { hunt: Hunt; dots: Map
     return () => { window.removeEventListener('keydown', esc); document.removeEventListener('fullscreenchange', out); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); };
   }, [full]);
   const h = full ? 'calc(100vh - 90px)' : 300;
-  const labels = hunt.stops.map((_, i) => E.stopLabel(hunt, i));
   const noGps = view === 'gps' && !hunt.stops.some((s) => E.stopGps(s));
   return (
     <section ref={box} className={full ? 'card venue-full' : 'card'} aria-label="Venue map">
@@ -42,15 +43,15 @@ function VenueMap({ hunt, dots, teams, pins, children }: { hunt: Hunt; dots: Map
           {style === 'both' && <div className="row" role="radiogroup" aria-label="Which map" style={{ gap: 4 }}>
             {(['plan', 'gps'] as const).map((v) => <button key={v} type="button" className={`mini${show === v ? ' on' : ''}`} aria-pressed={show === v} onClick={() => setShow(v)}>{v === 'plan' ? 'Site plan' : 'Map'}</button>)}
           </div>}
-          {view === 'plan' && <PinSizePicker view="gm" />}
+          <PinSizePicker view="gm" />
           <button type="button" className="mini" onClick={() => setFull(!full)}>{full ? 'Close' : '⛶ Full screen'}</button>
         </div>
       </div>
       {view === 'plan'
-        ? <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={labels} dots={dots} height={full ? window.innerHeight - 90 : 300} pins={pins} />
+        ? <FloorPlan hunt={hunt} floor={floor} onFloor={setFloor} dots={dots} height={full ? window.innerHeight - 130 : 300} pins={pins} />
         : noGps
           ? <div className="note">No checkpoint has a GPS location yet: set them in the Builder’s Venue map.</div>
-          : <Suspense fallback={<div className="location-map" style={{ height: h }} />}><LocationMap key={full ? 'full' : 'small'} hunt={hunt} teams={teams} editable={false} findBox={false} height={h} /></Suspense>}
+          : <Suspense fallback={<div className="location-map" style={{ height: h }} />}><LocationMap key={full ? 'full' : 'small'} hunt={hunt} teams={teams} editable={false} findBox={false} height={h} pins={pins} /></Suspense>}
       {!full && children}
     </section>
   );
@@ -201,7 +202,7 @@ export function GamesMaster() {
   const logoOf = (id: string) => marks.get(id)?.logo;
   const [pieceFor, setPieceFor] = useState<string | null>(null);
   const digitTotal = hunt.stops.filter(E.hasDigit).length;
-  const dots: MapDot[] = playing.filter((s) => !s.stop!.map.unplaced).map((s) => ({ key: s.team.id, x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), ...(logoOf(s.team.id) ? { image: logoOf(s.team.id) } : {}), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
+  const dots: MapDot[] = playing.filter((s) => !s.stop!.map.unplaced).map((s) => ({ key: s.team.id, floor: E.floorOf(hunt, s.stop!), x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), ...(logoOf(s.team.id) ? { image: logoOf(s.team.id) } : {}), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
   // The same pieces on the real map: beside their checkpoint's GPS pin.
   const mapTeams: MapTeam[] = playing.map((s) => ({ key: s.team.id, stopId: s.stop!.id, color: colorFor(s.team.id), label: `${s.team.name} · ${s.stop!.name}`, icon: pieces.get(s.team.id), image: logoOf(s.team.id) || undefined, flagged: dots.find((d) => d.key === s.team.id)?.flagged }));
   const audit = db.events.filter((e) => e.session === 'live' && AUDIT_KINDS.has(e.kind)).slice(-30).reverse();

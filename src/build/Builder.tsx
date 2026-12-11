@@ -7,8 +7,9 @@ import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, ta
 import { starterPath } from '../shared/joinScan';
 import { joinPath } from '../shared/slug';
 import { PictureField } from './PictureField';
+import { FloorPlan, FloorTabs } from '../components/FloorPlan';
 import { StorageFullNote } from '../components/StorageFull';
-import { PinSizePicker, SiteMap, usePinSize } from '../components/SiteMap';
+import { PinSizePicker, usePinSize, type PlanFit } from '../components/SiteMap';
 
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
@@ -1042,6 +1043,7 @@ function PasteLocation({ stop }: { stop: Stop }) {
 
 /** The stop's GPS location: on the map, pasted, typed, from a photo, or read on site (the route walk, setup). */
 function GpsFields({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
+  const [mapPins] = usePinSize('builder');
   const O = useOrgLinks();
   const g = E.stopGps(stop);
   const [lat, setLat] = useState(g ? String(g.lat) : '');
@@ -1063,7 +1065,7 @@ function GpsFields({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
       </div>
       <PhotoPlaceOffer stop={stop} />
       <Suspense fallback={<div className="location-map" style={{ height: 320 }} />}>
-        <LocationMap hunt={hunt} selectedId={stop.id} height={320} />
+        <LocationMap hunt={hunt} selectedId={stop.id} height={320} pins={mapPins} />
       </Suspense>
       <div className="row wrap" style={{ gap: 8, alignItems: 'flex-start' }}>
         <div style={{ flex: '1 1 260px' }}><PasteLocation stop={stop} /></div>
@@ -1085,6 +1087,9 @@ function GpsFields({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
 function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
   const [builderPins] = usePinSize('builder');
   const mapStyle = E.venueMapStyle(hunt);
+  const [floor, setFloor] = useState(() => E.floorOf(hunt, stop));
+  const [floorFor, setFloorFor] = useState(stop.id);
+  if (floorFor !== stop.id) { setFloorFor(stop.id); setFloor(E.floorOf(hunt, stop)); }
   const hc = stop.hotCold;
   return (
     <>
@@ -1094,7 +1099,8 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
       <div className="row wrap"><Field label={stop.type === 'Live staff' ? 'Manual code (the staff password)' : 'Manual code'} flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
       {mapStyle !== 'gps' && <div className="col" style={{ gap: 8 }}>
         <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>{stop.map.unplaced ? 'Not on the plan yet: click where it goes' : 'Click to move it'}</span></span>
-        <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} pins={builderPins} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} onMovePin={(_, x, y) => edit((s) => { s.map = { x, y }; })} draggable={[stop.id]} />
+        <FloorPlan hunt={hunt} floor={floor} onFloor={setFloor} selected={stop.id} pins={builderPins} height={220} onPick={(x, y) => edit((s) => { E.pinStop(hunt, s, floor, x, y); })} onMovePin={(_, x, y) => edit((s) => { E.pinStop(hunt, s, floor, x, y); })} draggable={[stop.id]} />
+        {E.floorsOf(hunt).length > 1 && <span className="small muted">Pick a floor, then click where it goes on it.</span>}
       </div>}
       {mapStyle === 'plan'
         ? <details className="gps-optional" open={stop.hotCold.enabled || !!E.plannedGps(stop)}>
@@ -1383,6 +1389,107 @@ function MessagesSection() {
   );
 }
 
+const FITS: [PlanFit, string, string][] = [['shape', 'Its own shape', 'The map takes the picture’s shape: no borders, nothing cut off'], ['fill', 'Fill the frame', 'Crops the picture’s edges to fill the map'], ['fit', 'Whole picture in the frame', 'Shows all of it, with borders where the shapes differ']];
+
+/** The site plan editor: its floors (each a picture), room names, and the checkpoints' pins. */
+function PlanCard({ hunt, set, sel, setSel, picker }: { hunt: Hunt; set: (fn: (h: Hunt) => void) => void; sel: string; setSel: (id: string) => void; picker: ReactNode }) {
+  const [builderPins] = usePinSize('builder');
+  const chosen = hunt.stops.find((s) => s.id === sel);
+  const [floor, setFloor] = useState(() => (chosen ? E.floorOf(hunt, chosen) : ''));
+  const [rooms, setRooms] = useState(false);
+  const [note, setNote] = useState('');
+  const floors = E.floorsOf(hunt);
+  const f = floors.find((x) => x.id === floor) ?? floors[0];
+  // Picking a checkpoint on another floor: show that floor.
+  const [seen, setSeen] = useState(sel);
+  if (seen !== sel) { setSeen(sel); if (chosen && !chosen.map.unplaced) setFloor(E.floorOf(hunt, chosen)); }
+  const place = (id: string, x: number, y: number) => {
+    const s = hunt.stops.find((t) => t.id === id);
+    const near = E.roomAt(f, x, y);
+    // What placing it does to its location, worked out on a copy (the draft updates after).
+    const took = s && E.pinStop(hunt, { ...s, map: { ...s.map } }, f.id, x, y);
+    set((h) => { E.placeOnPlan(h, id, f.id, x, y); });
+    setNote(took ? `In the ${took}: set as ${s!.name}’s location.` : near && s ? `In the ${near.name}. ${s.name}’s location stays “${s.location}”.` : '');
+  };
+  const addFloor = () => {
+    const name = prompt('Name the new floor or area (e.g. First floor, Garden):', floors.length === 1 ? 'First floor' : '')?.trim();
+    if (!name) return;
+    const id = uid('floor');
+    set((h) => { if (!h.sitePlanName) h.sitePlanName = 'Ground floor'; h.moreFloors = [...(h.moreFloors ?? []), { id, name }]; });
+    setFloor(id);
+  };
+  const removeFloor = () => {
+    const n = hunt.stops.filter((s) => E.floorOf(hunt, s) === f.id).length;
+    if (!confirm(`Remove ${f.name}?${n ? ` Its ${n} checkpoint${n === 1 ? '' : 's'} go back to the tray, to place again.` : ''}`)) return;
+    set((h) => {
+      h.moreFloors = (h.moreFloors ?? []).filter((x) => x.id !== f.id);
+      if (!h.moreFloors.length) { delete h.moreFloors; delete h.sitePlanName; }
+      h.stops.forEach((s) => { if (s.map.floor === f.id) s.map = { x: 50, y: 35, unplaced: true }; });
+    });
+    setFloor('');
+  };
+  const onRoomClick = (i: number) => {
+    const r = f.rooms![i];
+    const name = prompt(`Rename “${r.name}” (clear it to remove the room):`, r.name);
+    if (name === null) return;
+    set((h) => { const list = [...(E.floorsOf(h).find((x) => x.id === f.id)?.rooms ?? [])]; if (name.trim()) list[i] = { ...r, name: name.trim().slice(0, 40) }; else list.splice(i, 1); E.patchFloor(h, f.id, { rooms: list }); });
+  };
+  return (
+    <section className="card r16">
+      <div className="spread wrap">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Site plan</h2>
+        {picker}
+      </div>
+      <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+        <FloorTabs hunt={hunt} floor={f.id} onFloor={setFloor} />
+        <button type="button" className="mini" onClick={addFloor}>+ Add a floor</button>
+      </div>
+      {floors.length > 1 && (
+        <div className="row wrap" style={{ gap: 10, alignItems: 'flex-end' }}>
+          <Field label="Floor name" flex="0 1 240px"><input className="fld sm" value={f.name} onChange={(e) => set((h) => E.patchFloor(h, f.id, { name: e.target.value }))} /></Field>
+          {f.id && <button type="button" className="mini" style={{ color: 'var(--error)' }} onClick={removeFloor}>Remove this floor</button>}
+        </div>
+      )}
+      <PictureField key={f.id || 'main'} label={`${floors.length > 1 ? `${f.name}: plan picture` : 'Site plan picture'}: the venue’s map, a floor plan (an SVG drawing is fine) or a photo of it`} value={f.plan} allowUrl={false} maxSide={2400} onChange={(url) => set((h) => E.patchFloor(h, f.id, { plan: url }))} />
+      {f.plan && (
+        <div className="row wrap" role="radiogroup" aria-label="How the picture fills the map" style={{ gap: '6px 16px', alignItems: 'center' }}>
+          <span className="small" style={{ fontWeight: 600 }}>Picture:</span>
+          {FITS.map(([v, label, tip]) => (
+            <label key={v} className="row small" style={{ gap: 6 }} title={tip}>
+              <input type="radio" name={`plan-fit-${f.id || 'main'}`} checked={(f.fit ?? 'shape') === v} onChange={() => set((h) => E.patchFloor(h, f.id, { fit: v }))} />{label}
+            </label>
+          ))}
+        </div>
+      )}
+      <PlaceTray hunt={hunt} stops={E.offPlan(hunt)} sel={sel} onPick={setSel} what="plan" />
+      <div className="row wrap" style={{ gap: 14, alignItems: 'center' }}>
+        <PinSizePicker view="builder" />
+        <label className="row small" style={{ gap: 6 }} title="Click the plan to name a room there; placing a pin near a named room makes it the checkpoint’s location">
+          <input type="checkbox" checked={rooms} onChange={(e) => setRooms(e.target.checked)} />Name rooms{f.rooms?.length ? ` (${f.rooms.length})` : ''}
+        </label>
+      </div>
+      {rooms && <div className="note small">Naming rooms: click the plan where a room is and type its name; click a name to change or remove it. Untick <b>Name rooms</b> to place checkpoints again. A pin placed near a named room takes the room as its location.</div>}
+      <FloorPlan hunt={hunt} floor={f.id} onFloor={setFloor} tabs={false} showRooms selected={sel} pins={builderPins} height={460}
+        onRoom={rooms ? onRoomClick : undefined}
+        onPick={(x, y) => {
+          if (rooms) {
+            const name = prompt('Room name:')?.trim();
+            if (name) set((h) => E.patchFloor(h, f.id, { rooms: [...(E.floorsOf(h).find((z) => z.id === f.id)?.rooms ?? []), { name: name.slice(0, 40), x, y }] }));
+            return;
+          }
+          place(sel, x, y);
+        }}
+        onMovePin={rooms ? undefined : (id, x, y) => { setSel(id); place(id, x, y); }} onSelect={setSel} />
+      {note && <span className="small ok" role="status">{note}</span>}
+      <label className="row small" style={{ gap: 8, alignItems: 'flex-start' }}>
+        <input type="checkbox" checked={!!hunt.playerPlan} onChange={(e) => set((h) => { if (e.target.checked) h.playerPlan = true; else delete h.playerPlan; })} style={{ marginTop: 3 }} />
+        <span><b>Players can open the plan</b> <span className="muted">(the pictures and room names only: never the checkpoint pins). Handy in a big house; leave it off if the plan gives spots away.</span></span>
+      </label>
+      <span className="small muted">Drag a pin to move it, or click a pin to select it and then click the plan where it goes. The Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
+    </section>
+  );
+}
+
 /** Checkpoints not placed yet, as buttons: pick one, then click the map or plan to put it there. */
 function PlaceTray({ hunt, stops, sel, onPick, what }: { hunt: Hunt; stops: Stop[]; sel: string; onPick: (id: string) => void; what: string }) {
   if (!stops.length) return <span className="small ok">Every checkpoint is on the {what}.</span>;
@@ -1396,9 +1503,9 @@ function PlaceTray({ hunt, stops, sel, onPick, what }: { hunt: Hunt; stops: Stop
 }
 
 function MapSection() {
-  const [builderPins] = usePinSize('builder');
   const O = useOrgLinks();
   const { hunt, set } = useDraft();
+  const [mapPins] = usePinSize('builder');
   const [sel, setSel] = useState(hunt.stops[0].id);
   const idx = hunt.stops.findIndex((s) => s.id === sel);
   const style = E.venueMapStyle(hunt);
@@ -1427,8 +1534,9 @@ function MapSection() {
           {picker}
         </div>
         <PlaceTray hunt={hunt} stops={E.offMap(hunt)} sel={sel} onPick={setSel} what="map" />
+        <PinSizePicker view="builder" />
         <Suspense fallback={<div className="location-map" style={{ height: 460 }} />}>
-          <LocationMap hunt={hunt} selectedId={sel} onSelect={setSel} height={460} />
+          <LocationMap hunt={hunt} selectedId={sel} onSelect={setSel} height={460} pins={mapPins} />
         </Suspense>
         <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
           <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold checkpoints still need one` : ''}</span>
@@ -1437,28 +1545,7 @@ function MapSection() {
         <GoogleMapsPanel hunt={hunt} />
         <span className="small muted">Each checkpoint’s Placement tab can also take a pasted map link, the place its photo was taken, or a reading from your phone at the spot.</span>
       </section>}
-      {style !== 'gps' && <section className="card r16">
-        <div className="spread wrap">
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Site plan</h2>
-          {style === 'plan' ? picker : <span className="small muted">Placing {E.stopLabel(hunt, idx)} · {hunt.stops[idx]?.name}</span>}
-        </div>
-        <PictureField label="Site plan picture: the venue’s map or a photo of it (only organisers see it)" value={hunt.sitePlan} allowUrl={false} maxSide={2400} onChange={(url) => set((h) => { if (url) h.sitePlan = url; else delete h.sitePlan; })} />
-        {hunt.sitePlan && (
-          <div className="row wrap" role="radiogroup" aria-label="How the picture fills the map" style={{ gap: '6px 16px', alignItems: 'center' }}>
-            <span className="small" style={{ fontWeight: 600 }}>Picture:</span>
-            {([['shape', 'Its own shape', 'The map takes the picture’s shape: no borders, nothing cut off'], ['fill', 'Fill the frame', 'Crops the picture’s edges to fill the map'], ['fit', 'Whole picture in the frame', 'Shows all of it, with borders where the shapes differ']] as const).map(([v, label, tip]) => (
-              <label key={v} className="row small" style={{ gap: 6 }} title={tip}>
-                <input type="radio" name="plan-fit" checked={(hunt.sitePlanFit ?? 'shape') === v} onChange={() => set((h) => { if (v === 'shape') delete h.sitePlanFit; else h.sitePlanFit = v; })} />{label}
-              </label>
-            ))}
-          </div>
-        )}
-        <PlaceTray hunt={hunt} stops={E.offPlan(hunt)} sel={sel} onPick={setSel} what="plan" />
-        <PinSizePicker view="builder" />
-        <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} pins={builderPins} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })}
-          onMovePin={(id, x, y) => { setSel(id); set((h) => { const s = h.stops.find((x) => x.id === id); if (s) s.map = { x, y }; }); }} onSelect={setSel} />
-        <span className="small muted">Drag a pin to move it, or click a pin to select it and then click the plan where it goes. Players only ever see found checkpoints and their current zone; the Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
-      </section>}
+      {style !== 'gps' && <PlanCard hunt={hunt} set={set} sel={sel} setSel={setSel} picker={style === 'plan' ? picker : <span className="small muted">Placing {E.stopLabel(hunt, idx)} · {hunt.stops[idx]?.name}</span>} />}
     </Section>
   );
 }

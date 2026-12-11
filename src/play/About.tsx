@@ -13,6 +13,38 @@ import { isSoloCode, leave, teamState, useDB, useMe } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { RejoinCode } from './Join';
 import { PlayShell } from './PlayShell';
+import { SiteMap } from '../components/SiteMap';
+import { FloorTabs } from '../components/FloorPlan';
+import type { Hunt } from '../shared/types';
+
+/** The venue's plan, when the hunt lets players open it: the pictures and room names, never the checkpoints. */
+function VenuePlan({ hunt }: { hunt: Hunt }) {
+  const [open, setOpen] = useState(false);
+  const [floor, setFloor] = useState('');
+  const floors = E.floorsOf(hunt).filter((f) => f.plan);
+  const f = floors.find((x) => x.id === floor) ?? floors[0];
+  const plan = (
+    <div className="col" style={{ gap: 8 }}>
+      <FloorTabs hunt={{ ...hunt, stops: [] }} floor={f.id} onFloor={setFloor} count={false} />
+      <SiteMap plan={f.plan} fit={f.fit} stops={[]} labels={[]} rooms={f.rooms} pins="off" height={open ? window.innerHeight - 120 : 260} />
+    </div>
+  );
+  return (
+    <section className="card r16" style={{ gap: 8 }}>
+      <div className="spread">
+        <span style={{ fontSize: 15, fontWeight: 600 }}>Venue plan</span>
+        <button type="button" className="mini" onClick={() => setOpen(true)}>Full screen</button>
+      </div>
+      {plan}
+      {open && (
+        <div className="venue-full" role="dialog" aria-label="Venue plan">
+          <div className="spread"><b style={{ fontSize: 18 }}>{hunt.venue || 'Venue plan'}</b><button type="button" className="mini" onClick={() => setOpen(false)}>Close</button></div>
+          {plan}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export function About() {
   return (
@@ -54,6 +86,8 @@ function AboutBody() {
         </span>
         {me.team.code && <RejoinCode code={me.team.code} />}
       </section>
+
+      {hunt.playerPlan && E.floorsOf(hunt).some((f) => f.plan) && <VenuePlan hunt={hunt} />}
 
       <InstallCard />
 

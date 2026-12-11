@@ -4,7 +4,7 @@ import * as C from './challenges';
 import { effectiveHunt, featuresOf } from './features';
 import { haversineM } from './hotcold';
 import { sealedAnswerMatches, sealedComboMatches, unsealDigit, unsealLetter } from './seal';
-import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team, PhysicalLock, VenueMapStyle } from './types';
+import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team, PhysicalLock, VenueMapStyle, PlanFloor, PlanRoom } from './types';
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
@@ -820,6 +820,55 @@ export const VENUE_MAP_STYLES: [VenueMapStyle, string, string][] = [
   ['plan', 'Site plan picture', 'A house, hall or table: your own picture of the venue, with pins on it'],
   ['both', 'Both', 'A site plan and a real map: each checkpoint on both'],
 ];
+/** Every plan picture: the main one (id '') then any more floors. */
+export function floorsOf(h: Hunt): PlanFloor[] {
+  const more = h.moreFloors ?? [];
+  return [{ id: '', name: h.sitePlanName || (more.length ? 'Ground floor' : 'Site plan'), plan: h.sitePlan, fit: h.sitePlanFit, rooms: h.planRooms }, ...more];
+}
+/** Which plan a checkpoint is on (one on a removed floor counts as the main plan). */
+export function floorOf(h: Hunt, s: Stop): string {
+  const f = s.map.floor ?? '';
+  return f && (h.moreFloors ?? []).some((x) => x.id === f) ? f : '';
+}
+/** Change a plan's details, wherever they're kept. */
+export function patchFloor(h: Hunt, id: string, patch: Partial<Omit<PlanFloor, 'id'>>) {
+  if (!id) {
+    const set = <K extends keyof Hunt>(k: K, v: Hunt[K] | undefined) => { if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) delete h[k]; else h[k] = v; };
+    if ('name' in patch) set('sitePlanName', patch.name);
+    if ('plan' in patch) set('sitePlan', patch.plan);
+    if ('fit' in patch) set('sitePlanFit', patch.fit === 'shape' ? undefined : patch.fit);
+    if ('rooms' in patch) set('planRooms', patch.rooms);
+    return;
+  }
+  const f = h.moreFloors?.find((x) => x.id === id);
+  if (f) Object.assign(f, patch);
+}
+/** The room named nearest a point on a plan, if one is close (within 12 of 100). */
+export function roomAt(floor: PlanFloor, x: number, y: number): PlanRoom | undefined {
+  let best: PlanRoom | undefined; let d = 12;
+  for (const r of floor.rooms ?? []) { const k = Math.hypot(r.x - x, r.y - y); if (k < d) { d = k; best = r; } }
+  return best;
+}
+
+/**
+ * Put a checkpoint's pin on a plan. Near a named room, the room becomes its location, if the location
+ * is still a placeholder, empty, or another room's name (the pin moved rooms). Returns that room's name.
+ */
+export function placeOnPlan(h: Hunt, stopId: string, floorId: string, x: number, y: number): string | undefined {
+  const s = h.stops.find((t) => t.id === stopId);
+  return s && pinStop(h, s, floorId, x, y);
+}
+/** placeOnPlan for a checkpoint in hand (`h` is only read, for its floors and rooms). */
+export function pinStop(h: Hunt, s: Stop, floorId: string, x: number, y: number): string | undefined {
+  s.map = { x, y, ...(floorId ? { floor: floorId } : {}) };
+  const floors = floorsOf(h);
+  const room = roomAt(floors.find((f) => f.id === floorId) ?? floors[0], x, y);
+  const loc = s.location.trim();
+  const roomNames = new Set(floors.flatMap((f) => (f.rooms ?? []).map((r) => r.name)));
+  if (room && (!loc || /^\[.*\]$/.test(loc) || roomNames.has(loc))) { s.location = room.name; return room.name; }
+  return undefined;
+}
+
 /** Checkpoints not on the site plan yet (added since the plan was drawn). */
 export const offPlan = (h: Hunt) => h.stops.filter((s) => s.map.unplaced);
 /** Checkpoints without a real GPS location yet. */

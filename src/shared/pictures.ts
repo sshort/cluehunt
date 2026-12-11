@@ -5,7 +5,7 @@ import { api } from './api';
 import { openGame } from './store';
 
 export interface Shrunk {
-  type: 'image/jpeg';
+  type: 'image/jpeg' | 'image/png';
   base64: string;
   dataUrl: string;
   bytes: number;
@@ -28,6 +28,38 @@ export async function shrinkPicture(file: Blob, maxSide = 1600, quality = 0.82):
   return { type: 'image/jpeg', base64, dataUrl, bytes: Math.floor((base64.length * 3) / 4) };
 }
 
+const MAX_BYTES = 1_400_000; // under the server's 1.5 MB, with room to spare
+
+/**
+ * A drawing (SVG), as a sharp picture: drawn at up to 3200 px and kept as PNG (crisp lines), smaller
+ * or as JPEG if that's too big. Never stored as SVG: one can carry scripts.
+ */
+export async function rasterizeSvg(file: Blob, longSide = 3200): Promise<Shrunk> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const w = img.naturalWidth || 1000; const h = img.naturalHeight || 1000;
+    for (const [side, type] of [[longSide, 'image/png'], [2400, 'image/png'], [2400, 'image/jpeg'], [1800, 'image/jpeg']] as const) {
+      const scale = side / Math.max(w, h);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL(type, 0.9);
+      const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+      const bytes = Math.floor((base64.length * 3) / 4);
+      if (bytes <= MAX_BYTES || side === 1800) return { type, base64, dataUrl, bytes };
+    }
+    throw new Error('unreachable'); // the last size always returns
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /**
  * Store a picture for the open game; returns the URL to put in the hunt.
  * Throws an Error with a message to show if it can't.
@@ -36,10 +68,10 @@ export async function shrinkPicture(file: Blob, maxSide = 1600, quality = 0.82):
 export type PictureUpload = (type: string, base64: string) => Promise<{ url: string }>;
 
 export async function storePicture(file: Blob, maxSide = 1600, upload?: PictureUpload): Promise<string> {
-  if (!file.type.startsWith('image/')) throw new Error('Pick a picture file (JPEG, PNG, WebP or HEIC).');
+  if (!file.type.startsWith('image/')) throw new Error('Pick a picture file (JPEG, PNG, WebP, HEIC or an SVG drawing).');
   let pic: Shrunk;
   try {
-    pic = await shrinkPicture(file, maxSide);
+    pic = file.type === 'image/svg+xml' ? await rasterizeSvg(file) : await shrinkPicture(file, maxSide);
   } catch {
     throw new Error('This browser can’t read that picture. Try a JPEG or PNG.');
   }

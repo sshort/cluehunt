@@ -17,7 +17,7 @@ import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
 import { SIGHT_DEFAULTS, validEmbedding } from './sight';
 import { MATERIAL_LIMITS } from './printMaterials';
-import type { Challenge, ClueSet, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType } from './types';
+import type { Challenge, ClueSet, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType, PlanFloor, PlanRoom } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
 export const FORMAT_VERSION = 2;
@@ -478,7 +478,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         if (typeof hc.lat === 'number' && typeof hc.lng === 'number') return { gps: { lat: hc.lat, lng: hc.lng, by: 'manual' as const } };
         return {};
       })(),
-      map: { x: num(map.x, 50), y: num(map.y, 35), ...(map.unplaced === true ? { unplaced: true as const } : {}) },
+      map: { x: num(map.x, 50), y: num(map.y, 35), ...(map.unplaced === true ? { unplaced: true as const } : {}), ...(typeof map.floor === 'string' && /^[\w-]{1,40}$/.test(map.floor) ? { floor: map.floor } : {}) },
       ...(str(s.puzzleId).trim() ? { puzzleId: str(s.puzzleId).trim().slice(0, 64) } : {}),
       ...(str(s.cardText).trim() ? { cardText: str(s.cardText).trim().slice(0, 160) } : {}),
       notes: Array.isArray(s.notes) ? s.notes.map((x: unknown) => str(x)).filter(Boolean) : [],
@@ -577,6 +577,10 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     ...(cleanPicture(h.sitePlan, true) ? { sitePlan: cleanPicture(h.sitePlan, true) } : {}),
     ...(h.sitePlanFit === 'fill' || h.sitePlanFit === 'fit' ? { sitePlanFit: h.sitePlanFit } : {}),
     ...(h.venueMap === 'gps' || h.venueMap === 'plan' || h.venueMap === 'both' ? { venueMap: h.venueMap } : {}),
+    ...(typeof h.sitePlanName === 'string' && h.sitePlanName.trim() ? { sitePlanName: h.sitePlanName.trim().slice(0, 40) } : {}),
+    ...(cleanRooms(h.planRooms) ? { planRooms: cleanRooms(h.planRooms) } : {}),
+    ...(cleanFloors(h.moreFloors) ? { moreFloors: cleanFloors(h.moreFloors) } : {}),
+    ...(h.playerPlan === true ? { playerPlan: true } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
     ...(Array.isArray(h.printables) ? { printables: h.printables.map(obj).flatMap((file: Record<string, unknown>) => {
       const label = str(file.label).trim().slice(0, 80);
@@ -635,4 +639,31 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
   liftPuzzleTeams(hunt); // older files kept who plays each puzzle, and its answers, on the puzzle
   tidyPuzzleChoices(hunt);
   return { ok: true, hunt, setup: setup && plannedSetup(setup), kit: kit && plannedKit(kit), warnings };
+}
+
+/** Room names on a plan: up to 40, each a short name at a point in the plan's 100 × 70 space. */
+function cleanRooms(v: unknown): PlanRoom[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.flatMap((r) => {
+    const o = r && typeof r === 'object' ? r as Record<string, unknown> : {};
+    const name = typeof o.name === 'string' ? o.name.trim().slice(0, 40) : '';
+    return name && Number.isFinite(o.x) && Number.isFinite(o.y) ? [{ name, x: Math.max(0, Math.min(100, o.x as number)), y: Math.max(0, Math.min(1000, o.y as number)) }] : [];
+  }).slice(0, 40);
+  return out.length ? out : undefined;
+}
+
+/** More plan pictures (floors): up to 8. */
+function cleanFloors(v: unknown): PlanFloor[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const seen = new Set<string>();
+  const out = v.flatMap((f): PlanFloor[] => {
+    const o = f && typeof f === 'object' ? f as Record<string, unknown> : {};
+    const id = typeof o.id === 'string' && /^[\w-]{1,40}$/.test(o.id) ? o.id : '';
+    if (!id || seen.has(id)) return [];
+    seen.add(id);
+    const plan = cleanPicture(o.plan, true);
+    const rooms = cleanRooms(o.rooms);
+    return [{ id, name: typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 40) : 'Floor', ...(plan ? { plan } : {}), ...(o.fit === 'fill' || o.fit === 'fit' ? { fit: o.fit } : {}), ...(rooms ? { rooms } : {}) }];
+  }).slice(0, 8);
+  return out.length ? out : undefined;
 }

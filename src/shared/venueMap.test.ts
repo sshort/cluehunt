@@ -32,3 +32,57 @@ describe('how a venue is mapped', () => {
     expect(E.offMap(back.hunt).length).toBe(back.hunt.stops.length);
   });
 });
+
+import { sealHunt } from './seal';
+
+describe('floors and room names', () => {
+  const withFloors = () => {
+    const h = fresh();
+    h.sitePlan = 'data:image/png;base64,AAAA';
+    h.planRooms = [{ name: 'Kitchen', x: 30, y: 30 }, { name: 'Utility', x: 60, y: 30 }];
+    h.moreFloors = [{ id: 'floor_up', name: 'First floor', rooms: [{ name: 'Bedroom 1', x: 20, y: 20 }] }];
+    return h;
+  };
+  it('lists the main plan first, then more floors; a pin on a removed floor counts as the main plan', () => {
+    const h = withFloors();
+    expect(E.floorsOf(h).map((f) => f.name)).toEqual(['Ground floor', 'First floor']);
+    h.stops[0].map = { x: 1, y: 1, floor: 'floor_gone' };
+    expect(E.floorOf(h, h.stops[0])).toBe('');
+  });
+  it('names a checkpoint’s location after the room its pin is placed in, without overwriting a real one', () => {
+    const h = withFloors();
+    const s = h.stops[0];
+    s.location = '[Location]';
+    expect(E.placeOnPlan(h, s.id, '', 31, 32)).toBe('Kitchen');
+    expect(s.location).toBe('Kitchen');
+    expect(E.placeOnPlan(h, s.id, '', 61, 29)).toBe('Utility'); // moved rooms: follows
+    expect(E.placeOnPlan(h, s.id, 'floor_up', 21, 21)).toBe('Bedroom 1');
+    expect(s.map).toEqual({ x: 21, y: 21, floor: 'floor_up' });
+    s.location = 'Under the stairs';
+    expect(E.placeOnPlan(h, s.id, '', 30, 30)).toBeUndefined();
+    expect(s.location).toBe('Under the stairs');
+  });
+  it('keeps floors and rooms through a save, and renames the main plan via patchFloor', () => {
+    const h = withFloors();
+    E.patchFloor(h, '', { name: 'Downstairs' });
+    E.patchFloor(h, 'floor_up', { fit: 'fit' });
+    const r = parseHuntFile(exportHunt(h), h);
+    if (!r.ok) throw new Error('did not parse');
+    expect(r.hunt.sitePlanName).toBe('Downstairs');
+    expect(r.hunt.planRooms).toHaveLength(2);
+    expect(r.hunt.moreFloors).toEqual([{ id: 'floor_up', name: 'First floor', fit: 'fit', rooms: [{ name: 'Bedroom 1', x: 20, y: 20 }] }]);
+  });
+  it('gives players the plan only when offered, and never where the pins are', () => {
+    const h = withFloors();
+    h.stops[0].map = { x: 12, y: 34 };
+    const hidden = sealHunt(h, 'salt', '1234');
+    expect(hidden.sitePlan).toBeUndefined();
+    expect(hidden.moreFloors).toBeUndefined();
+    expect(hidden.stops[0].map).toEqual({ x: 50, y: 35 });
+    h.playerPlan = true;
+    const shown = sealHunt(h, 'salt', '1234');
+    expect(shown.sitePlan).toBe(h.sitePlan);
+    expect(shown.moreFloors?.[0].name).toBe('First floor');
+    expect(shown.stops[0].map).toEqual({ x: 50, y: 35 });
+  });
+});
