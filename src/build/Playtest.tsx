@@ -1,4 +1,5 @@
 // Tabletop playtest: runs the real engine against the draft, in memory only.
+import { OrgNav } from '../components/OrgNav';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconAR, IconNfc, IconPerson, IconScan } from '../components/Icons';
@@ -93,6 +94,7 @@ export function Playtest() {
 
   return (
     <div className="desk">
+      <OrgNav />
       <header className="desk-header">
         <Link to={O.build()} className="desk-title">Hunt Builder</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', background: 'var(--warn-bg)', color: 'var(--brass-text)', padding: '5px 10px', borderRadius: 999 }}>PLAYTEST · NOTHING IS SAVED TO THE LIVE HUNT</span>

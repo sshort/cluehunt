@@ -1,3 +1,4 @@
+import { OrgNav } from '../components/OrgNav';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, type Account, type ApiKeyInfo, type Organiser, type PasswordPolicy } from '../shared/api';
@@ -13,13 +14,12 @@ function RuleChecklist({ policy, password }: { policy: PasswordPolicy; password:
 }
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
-  return <main className="desk-main" style={{ maxWidth: 600, margin: '0 auto', padding: '40px 20px' }}>
+  return <><OrgNav /><main className="desk-main" style={{ maxWidth: 600, margin: '0 auto', padding: '40px 20px' }}>
     <div className="col" style={{ gap: 16 }}>
-      <Link to="/build/games" className="small">← Back to games</Link>
       <h1 className="display" style={{ fontSize: 32 }}>{title}</h1>
       {children}
     </div>
-  </main>;
+  </main></>;
 }
 
 function usePolicy() {

@@ -1,4 +1,4 @@
-import { InstallButton } from '../components/InstallButton';
+import { OrgNav } from '../components/OrgNav';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
@@ -11,7 +11,7 @@ import { PinSizePicker, SiteMap, usePinSize } from '../components/SiteMap';
 
 import { ChallengeWidget } from '../play/Challenge';
 import { useHuntFiles } from './ImportExport';
-import { AccountLinks, FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
+import { FeaturesSection, GameLinkCard, GameSwitcher } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { CheckpointPuzzles, PuzzlesSection, useLiftedDraft } from './Puzzles';
 import { GoalSection } from './Goal';
@@ -81,14 +81,10 @@ export function BuildHeader() {
   return (
     <>
     <header style={{ background: '#fff', borderBottom: '1px solid var(--border)' }}>
-      {/* The app: which game, a new one, installing, your account. */}
+      <OrgNav />
+      {/* Which game, or a new one. */}
       <div className="row wrap" style={{ gap: '8px 16px', padding: '8px 28px', background: 'var(--paper)', borderBottom: '1px solid var(--line)' }}>
-        <Link to="/build/games" className="desk-title" style={{ fontSize: 18, textDecoration: 'none' }} title="All your games">Builder</Link>
         <GameSwitcher />
-        <span className="row wrap" style={{ marginLeft: 'auto', gap: 8 }}>
-          <InstallButton />
-          <AccountLinks />
-        </span>
       </div>
       {/* This game: its draft, playtest and publish. */}
       <div className="row wrap" style={{ gap: '12px 20px', padding: '12px 28px 6px' }}>

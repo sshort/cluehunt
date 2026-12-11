@@ -2,9 +2,10 @@
 // keep them for any hunt. Kept on the hunt server against your account; the puzzles of people you
 // share a game with are listed too (use or copy them; only their owner changes them). A hunt uses
 // one by copying it in, from its checkpoint or its Puzzles tab.
+import { OrgNav } from '../components/OrgNav';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AccountLinks, useOrganiser } from '../build/Games';
+import { useOrganiser } from '../build/Games';
 import { PictureUploadTo } from '../build/PictureField';
 import { KINDS, PuzzleCard, type EditFn } from '../build/Puzzles';
 import { api } from '../shared/api';
@@ -19,14 +20,10 @@ export function Workshop() {
   const signedIn = !!who && who !== 'offline';
   return (
     <div className="desk">
+      <OrgNav />
       <header className="desk-header">
         <Link to="/workshop" className="desk-title">Workshop</Link>
         <span style={{ fontSize: 14, color: 'var(--muted)' }}>Puzzles to make, for any hunt</span>
-        <span className="row small" style={{ gap: 8, marginLeft: 'auto' }}>
-          <Link to="/build" className="mini">Builder</Link>
-          <Link to="/gm" className="mini">Games Master</Link>
-          <AccountLinks />
-        </span>
       </header>
       <div className="desk-main" style={{ maxWidth: 1100 }}>
         {who === undefined ? <span className="muted">Loading…</span>
