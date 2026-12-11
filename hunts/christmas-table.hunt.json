@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-11T11:14:28.426Z",
+  "exportedAt": "2026-12-11T11:21:01.000Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -514,14 +514,14 @@
           },
           "cracker": {
             "hints": [
-              "Ask the oldest person in your team.",
-              "Someone turns the lights off just before the pudding comes to the table.",
-              "Brandy."
+              "Think of the very end of A Christmas Carol, when Scrooge wakes up a changed man.",
+              "He sends a boy to the poulterer’s for the biggest bird in the window.",
+              "The prize turkey."
             ],
             "answer": {
               "match": "list",
-              "value": "brandy|some brandy|warm brandy|rum|whisky|whiskey",
-              "prompt": "Ask the team: what is poured over the Christmas pudding and set alight before it’s served?"
+              "value": "turkey|a turkey|the turkey|prize turkey|a prize turkey|the prize turkey|the big turkey",
+              "prompt": "Ask the team: at the end of A Christmas Carol, what does Scrooge send to the Cratchits?"
             }
           },
           "present": {
@@ -612,13 +612,13 @@
           "cracker": {
             "hints": [
               "Ask the oldest person in your team.",
-              "You do it with your eyes closed, and you mustn’t tell anyone what it was.",
-              "Each person makes a wish."
+              "It’s the bird the Cratchits were eating before Scrooge changed his ways.",
+              "A goose."
             ],
             "answer": {
               "match": "list",
-              "value": "wish|a wish|make a wish|makes a wish|they make a wish|make wishes|wishes",
-              "prompt": "Ask the team: when the family stirs the Christmas pudding mixture, what does each person do as they stir?"
+              "value": "goose|a goose|geese|roast goose|a roast goose",
+              "prompt": "Ask the team: before turkey, which bird was the usual English Christmas roast?"
             }
           },
           "present": {
