@@ -94,7 +94,7 @@ export interface MapDot {
  * `onPick`: a click on the plan (moves the selected pin). `onMovePin`: a pin dragged to a new place,
  * saved once on release; `draggable` limits which pins can be dragged (default: all). `onSelect`: a pin clicked.
  */
-export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selected, onPick, onMovePin, onSelect, draggable, height = 240, pins = 'small', rooms = [], onRoom }: { rooms?: PlanRoom[]; onRoom?: (i: number) => void; plan?: string; fit?: PlanFit; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; onMovePin?: (stopId: string, x: number, y: number) => void; onSelect?: (stopId: string) => void; draggable?: string[]; height?: number | string; pins?: PinSize }) {
+export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selected, onPick, onMovePin, onSelect, draggable, height = 240, pins = 'small', rooms = [], onRoom, marks = [] }: { marks?: { x: number; y: number; label: string; ghost?: boolean }[]; rooms?: PlanRoom[]; onRoom?: (i: number) => void; plan?: string; fit?: PlanFit; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; onMovePin?: (stopId: string, x: number, y: number) => void; onSelect?: (stopId: string) => void; draggable?: string[]; height?: number | string; pins?: PinSize }) {
   const hasPlan = showable(plan);
   const shaped = hasPlan && fit === 'shape';
   // Pins live in a 100 × 70 space; a shaped map is 100 × H, so heights scale by H / 70.
@@ -171,6 +171,12 @@ export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selecte
           </g>
         );
       })}
+      {marks.map((k, i) => (
+        <g key={`mark-${i}`} transform={`translate(${k.x} ${k.y * sy})`} pointerEvents="none">
+          <circle r="1.7" fill={k.ghost ? '#fff' : '#B3261E'} stroke={k.ghost ? '#B3261E' : '#fff'} strokeWidth=".35" strokeDasharray={k.ghost ? '.5 .4' : undefined} />
+          <text textAnchor="middle" dominantBaseline="central" fontSize="1.6" fontWeight="700" fill={k.ghost ? '#B3261E' : '#fff'} fontFamily="Inter, sans-serif">{k.label}</text>
+        </g>
+      ))}
       {pins !== 'off' && stops.map((s, i) => {
         if (s.map.unplaced && drag?.id !== s.id) return null; // not on the plan yet
         const r = PIN_R[pins] * (s.id === selected ? 1.25 : 1);

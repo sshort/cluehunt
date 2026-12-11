@@ -68,7 +68,9 @@ export interface HotColdConfig {
 /** A room's name at a place on a plan (0-100 × 0-70): placing a pin near it names the checkpoint's location. */
 export interface PlanRoom { name: string; x: number; y: number }
 /** One plan picture: a floor or area of the venue. The main plan is the hunt's sitePlan (id ''). */
-export interface PlanFloor { id: string; name: string; plan?: string; fit?: 'shape' | 'fill' | 'fit'; rooms?: PlanRoom[] }
+export interface PlanFloor { id: string; name: string; plan?: string; fit?: 'shape' | 'fill' | 'fit'; rooms?: PlanRoom[]; geo?: GeoAnchor[] }
+/** The same spot on a plan (x, y) and on the real map: two or more line the plan up with the map. */
+export interface GeoAnchor { x: number; y: number; lat: number; lng: number }
 
 /** How the venue is mapped: a real map from GPS, a site plan picture, or both. */
 export type VenueMapStyle = 'gps' | 'plan' | 'both';
@@ -338,6 +340,7 @@ export interface Hunt {
   venueMap?: VenueMapStyle;
   sitePlanName?: string; // the main plan's name when there are floors ('Ground floor')
   planRooms?: PlanRoom[]; // room names on the main plan
+  planGeo?: GeoAnchor[]; // the main plan lined up with the real map
   moreFloors?: PlanFloor[]; // more plans: upstairs, the garden, …
   playerPlan?: boolean; // players can open the plan pictures (no checkpoint pins) // missing: worked out from what the hunt has (venueMapStyle)
   sitePlanFit?: 'shape' | 'fill' | 'fit'; // how the plan fills the map (SiteMap PlanFit); missing: its own shape

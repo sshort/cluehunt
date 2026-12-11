@@ -17,7 +17,7 @@ import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
 import { SIGHT_DEFAULTS, validEmbedding } from './sight';
 import { MATERIAL_LIMITS } from './printMaterials';
-import type { Challenge, ClueSet, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType, PlanFloor, PlanRoom } from './types';
+import type { Challenge, ClueSet, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType, PlanFloor, PlanRoom, GeoAnchor } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
 export const FORMAT_VERSION = 2;
@@ -579,6 +579,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     ...(h.venueMap === 'gps' || h.venueMap === 'plan' || h.venueMap === 'both' ? { venueMap: h.venueMap } : {}),
     ...(typeof h.sitePlanName === 'string' && h.sitePlanName.trim() ? { sitePlanName: h.sitePlanName.trim().slice(0, 40) } : {}),
     ...(cleanRooms(h.planRooms) ? { planRooms: cleanRooms(h.planRooms) } : {}),
+    ...(cleanAnchors(h.planGeo) ? { planGeo: cleanAnchors(h.planGeo) } : {}),
     ...(cleanFloors(h.moreFloors) ? { moreFloors: cleanFloors(h.moreFloors) } : {}),
     ...(h.playerPlan === true ? { playerPlan: true } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
@@ -663,7 +664,20 @@ function cleanFloors(v: unknown): PlanFloor[] | undefined {
     seen.add(id);
     const plan = cleanPicture(o.plan, true);
     const rooms = cleanRooms(o.rooms);
-    return [{ id, name: typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 40) : 'Floor', ...(plan ? { plan } : {}), ...(o.fit === 'fill' || o.fit === 'fit' ? { fit: o.fit } : {}), ...(rooms ? { rooms } : {}) }];
+    const geo = cleanAnchors(o.geo);
+    return [{ id, name: typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 40) : 'Floor', ...(plan ? { plan } : {}), ...(o.fit === 'fill' || o.fit === 'fit' ? { fit: o.fit } : {}), ...(rooms ? { rooms } : {}), ...(geo ? { geo } : {}) }];
+  }).slice(0, 8);
+  return out.length ? out : undefined;
+}
+
+/** Plan-to-map anchors: up to 8 pairs of a plan point and a place. */
+function cleanAnchors(v: unknown): GeoAnchor[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.flatMap((p) => {
+    const o = p && typeof p === 'object' ? p as Record<string, unknown> : {};
+    const [x, y, lat, lng] = [o.x, o.y, o.lat, o.lng];
+    return typeof x === 'number' && typeof y === 'number' && typeof lat === 'number' && typeof lng === 'number' && [x, y, lat, lng].every(Number.isFinite) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+      ? [{ x, y, lat, lng }] : [];
   }).slice(0, 8);
   return out.length ? out : undefined;
 }

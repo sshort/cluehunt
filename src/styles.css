@@ -354,3 +354,7 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .choice-card > span { display: flex; flex-direction: column; gap: 2px; }
 .choice-card input { margin-top: 3px; accent-color: var(--green); }
 .floor-tabs button.on, .row button.mini.on { background: var(--green); color: #fff; border-color: var(--green); }
+.map-mark { background: none; border: 0; }
+.map-mark span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #b3261e; color: #fff; font: 700 11px/1 system-ui, sans-serif; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.map-mark.ghost span { background: rgba(255,255,255,.85); color: #b3261e; border: 2px dashed #b3261e; width: 18px; height: 18px; font-size: 9px; }
+.align-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start; }
