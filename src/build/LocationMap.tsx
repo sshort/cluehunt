@@ -2,7 +2,7 @@
 // the route between them and the chosen one's hot-or-cold circle. Click the map, or drag the chosen
 // pin, to put it there; search for the venue; switch streets and satellite. Pins placed here are
 // "Placed on the map": good for planning, confirmed on site for hot or cold (setup and the route walk).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import * as E from '../shared/engine';
@@ -13,21 +13,25 @@ import type { PinSize } from '../components/SiteMap';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+/** A labelled spot on the map that isn't a checkpoint (ghost: a faint one). */
+export interface MapMark { lat: number; lng: number; label: string; title?: string; ghost?: boolean }
+
 /** A team's piece, beside the checkpoint it's at. */
 export interface MapTeam { key: string; stopId: string; color: string; label: string; icon?: string; image?: string; flagged?: boolean }
 
 /** Pin sizes on the real map, in pixels: the same Checkpoint dots setting as the site plan's. */
 const PIN_PX: Record<Exclude<PinSize, 'off'>, number> = { xsmall: 14, small: 20, medium: 26, large: 32 };
 
-export default function LocationMap({ hunt, selectedId, onSelect, editable = true, height = 360, teams = [], findBox = true, pins = 'small' }: {
+export default function LocationMap({ hunt, selectedId, onSelect, editable = true, height = 360, teams = [], findBox = true, pins = 'small', onPickPlace, marks = [], help }: {
+  onPickPlace?: (lat: number, lng: number) => void; marks?: MapMark[]; help?: ReactNode;
   pins?: PinSize; hunt: Hunt; selectedId?: string; onSelect?: (id: string) => void; editable?: boolean; height?: number | string; teams?: MapTeam[]; findBox?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
   const fitted = useRef(false);
-  const latest = useRef({ hunt, selectedId, editable, onSelect });
-  latest.current = { hunt, selectedId, editable, onSelect };
+  const latest = useRef({ hunt, selectedId, editable, onSelect, onPickPlace });
+  latest.current = { hunt, selectedId, editable, onSelect, onPickPlace };
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<PlaceHit[] | null>(null);
   const [note, setNote] = useState('');
@@ -51,7 +55,7 @@ export default function LocationMap({ hunt, selectedId, onSelect, editable = tru
     streets.addTo(m);
     L.control.layers({ Streets: streets, Satellite: satellite }, undefined, { position: 'topright' }).addTo(m);
     layer.current = L.layerGroup().addTo(m);
-    m.on('click', (e: L.LeafletMouseEvent) => place(e.latlng.lat, e.latlng.lng));
+    m.on('click', (e: L.LeafletMouseEvent) => { const pick = latest.current.onPickPlace; if (pick) pick(e.latlng.lat, e.latlng.lng); else place(e.latlng.lat, e.latlng.lng); });
     map.current = m;
     // The box can be sized after the map starts (a tab opening): measure again.
     const ro = new ResizeObserver(() => m.invalidateSize());
@@ -84,6 +88,10 @@ export default function LocationMap({ hunt, selectedId, onSelect, editable = tru
       if (sel && s.hotCold?.enabled && s.hotCold.radiusM > 0) L.circle([at.lat, at.lng], { radius: s.hotCold.radiusM, color: '#b5852a', weight: 1, fillOpacity: 0.08 }).addTo(g);
     });
     if (pts.length > 1) L.polyline(pts, { color: '#2f6b4f', weight: 2, opacity: 0.6, dashArray: '6 6' }).addTo(g);
+    // Extra marks: lining up a plan (anchors, and where the plan puts each pin).
+    for (const k of marks) {
+      L.marker([k.lat, k.lng], { icon: L.divIcon({ className: `map-mark${k.ghost ? ' ghost' : ''}`, html: `<span>${esc(k.label)}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }), title: k.title ?? k.label, interactive: false, keyboard: false, zIndexOffset: k.ghost ? 500 : 3000 }).addTo(g);
+    }
     // Team pieces in a row beside their checkpoint's pin.
     const seen = new Map<string, number>();
     for (const t of teams) {
@@ -103,7 +111,7 @@ export default function LocationMap({ hunt, selectedId, onSelect, editable = tru
       fitted.current = true;
       if (pts.length === 1) m.setView(pts[0], 18); else m.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 19 });
     }
-  }, [hunt, selectedId, editable, teams, pins]);
+  }, [hunt, selectedId, editable, teams, pins, marks]);
 
   // Choosing another checkpoint with a location: bring it into view.
   useEffect(() => {
@@ -140,10 +148,10 @@ export default function LocationMap({ hunt, selectedId, onSelect, editable = tru
       {hits && <ul className="card r12 map-hits">{hits.map((h) => <li key={`${h.lat},${h.lng}`}><button type="button" className="menu-item" onClick={() => go(h)}>{h.name}</button></li>)}</ul>}
       {note && <span className="small" style={{ color: 'var(--brass-text)' }}>{note}</span>}
       <div ref={box} className="location-map" style={{ height }} />
-      {editable && <span className="small muted">
+      {help ?? (editable && <span className="small muted">
         {chosen ? <>Click the map{E.stopGps(chosen) ? ', or drag its highlighted pin,' : ''} to put <b>{chosen.name}</b> there. </> : null}
         Map pins are close but not exact: for hot or cold, confirm the spot on site with a phone.
-      </span>}
+      </span>)}
     </div>
   );
 }

@@ -8,6 +8,9 @@ import { starterPath } from '../shared/joinScan';
 import { joinPath } from '../shared/slug';
 import { PictureField } from './PictureField';
 import { FloorPlan, FloorTabs } from '../components/FloorPlan';
+import { SiteMap } from '../components/SiteMap';
+import { planGeo } from '../shared/planGeo';
+import type { MapMark } from './LocationMap';
 import { StorageFullNote } from '../components/StorageFull';
 import { PinSizePicker, usePinSize, type PlanFit } from '../components/SiteMap';
 
@@ -48,7 +51,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { JoinCodesTable } from './JoinCodes';
 import { SIGHT_DEFAULTS } from '../shared/sight';
 import { useWide } from '../components/useWide';
-import type { ChallengeKind, ClueSet, ClueSetOverride, Features, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType } from '../shared/types';
+import type { ChallengeKind, ClueSet, ClueSetOverride, Features, Hunt, MatchRule, Phase, QuickMessage, QuickMessageFor, Stop, StopType, GeoAnchor } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
 
@@ -1391,6 +1394,72 @@ function MessagesSection() {
 
 const FITS: [PlanFit, string, string][] = [['shape', 'Its own shape', 'The map takes the picture’s shape: no borders, nothing cut off'], ['fill', 'Fill the frame', 'Crops the picture’s edges to fill the map'], ['fit', 'Whole picture in the frame', 'Shows all of it, with borders where the shapes differ']];
 
+/**
+ * Line a plan up with the real map: click a spot on the plan, then the same spot on the map (a building's
+ * corner, a gate, a tree), two or three times. Then pins on the plan give estimated GPS places, and real
+ * places put missing pins on the plan.
+ */
+function AlignCard({ hunt, set }: { hunt: Hunt; set: (fn: (h: Hunt) => void) => void }) {
+  const [floor, setFloor] = useState('');
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<{ x: number; y: number } | null>(null);
+  const [note, setNote] = useState('');
+  const floors = E.floorsOf(hunt);
+  const f = floors.find((x) => x.id === floor) ?? floors[0];
+  const anchors = f.geo ?? [];
+  const geo = planGeo(anchors);
+  const letter = (i: number) => String.fromCharCode(65 + i);
+  const setAnchors = (list: GeoAnchor[]) => set((h) => E.patchFloor(h, f.id, { geo: list.length ? list : undefined }));
+  const here = hunt.stops.filter((s) => !s.map.unplaced && E.floorOf(hunt, s) === f.id);
+  const ghosts: MapMark[] = geo ? here.map((s) => ({ ...geo.toMap(s.map.x, s.map.y), label: E.stopLabel(hunt, hunt.stops.indexOf(s)), title: `${s.name}: where the plan puts it`, ghost: true })) : [];
+  const fill = () => {
+    const r = E.fillFromPlan(structuredClone(hunt), f.id); // the counts, from a copy (the draft updates after)
+    set((h) => { E.fillFromPlan(h, f.id); });
+    setNote(`${r.estimated} checkpoint${r.estimated === 1 ? '' : 's'} got an estimated place from the plan; ${r.pinned} got a pin on the plan from its GPS location.`);
+  };
+  return (
+    <section className="card r16">
+      <div className="spread wrap">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Line the plan up with the map</h2>
+        <button type="button" className="mini" onClick={() => setOpen(!open)}>{open ? 'Done' : geo ? 'Change' : 'Start'}</button>
+      </div>
+      <span className="small" style={{ lineHeight: 1.45 }}>
+        {geo
+          ? <><b className="ok">{f.name} is lined up</b> from {anchors.length} spots: the plan is about {Math.round(geo.metresPerUnit * 100)} m across{anchors.length > 2 ? `, worst miss ${geo.worstM} m` : ''}. Pins placed on it give an estimated GPS place (never used for hot or cold), and the map’s faint numbers show where the plan puts each checkpoint.</>
+          : <span className="muted">Pick two or three spots you can see on both, far apart: a building’s corner, a gate, a path junction. Then pins on the plan give estimated GPS places, and GPS places can put pins on the plan.</span>}
+      </span>
+      {open && <>
+        <FloorTabs hunt={hunt} floor={f.id} onFloor={(id) => { setFloor(id); setPending(null); }} count={false} />
+        <div className="note small" role="status">{pending ? <>Now click the <b>same spot on the map</b> (right) for {letter(anchors.length)}.</> : <>Click a spot on the <b>plan</b> (left){anchors.length ? ' to add another' : ''}.</>}</div>
+        <div className="align-grid">
+          <SiteMap plan={f.plan} fit={f.fit} stops={[]} labels={[]} pins="off" height={380}
+            marks={[...anchors.map((a, i) => ({ x: a.x, y: a.y, label: letter(i) })), ...(pending ? [{ ...pending, label: letter(anchors.length), ghost: true }] : [])]}
+            onPick={(x, y) => setPending({ x, y })} />
+          <Suspense fallback={<div className="location-map" style={{ height: 380 }} />}>
+            <LocationMap hunt={hunt} editable={false} height={380} pins="xsmall" help={null}
+              marks={[...anchors.map((a, i) => ({ lat: a.lat, lng: a.lng, label: letter(i) })), ...ghosts]}
+              onPickPlace={(lat, lng) => { if (!pending) return; setAnchors([...anchors, { ...pending, lat: +lat.toFixed(7), lng: +lng.toFixed(7) }]); setPending(null); }} />
+          </Suspense>
+        </div>
+        {anchors.length > 0 && (
+          <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+            <span className="small" style={{ fontWeight: 600 }}>Spots:</span>
+            {anchors.map((_, i) => <button key={i} type="button" className="mini" title="Remove this spot" onClick={() => setAnchors(anchors.filter((__, k) => k !== i))}>{letter(i)} ✕</button>)}
+            <button type="button" className="mini" onClick={() => { setAnchors([]); setPending(null); }}>Clear all</button>
+          </div>
+        )}
+      </>}
+      {geo && (
+        <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+          <button type="button" className="mini" onClick={fill}>Fill in from the alignment</button>
+          <span className="small muted">Estimates places for checkpoints on the plan with no real GPS, and pins checkpoints with GPS that aren’t on the plan.</span>
+        </div>
+      )}
+      {note && <span className="small ok" role="status">{note}</span>}
+    </section>
+  );
+}
+
 /** The site plan editor: its floors (each a picture), room names, and the checkpoints' pins. */
 function PlanCard({ hunt, set, sel, setSel, picker }: { hunt: Hunt; set: (fn: (h: Hunt) => void) => void; sel: string; setSel: (id: string) => void; picker: ReactNode }) {
   const [builderPins] = usePinSize('builder');
@@ -1545,6 +1614,7 @@ function MapSection() {
         <GoogleMapsPanel hunt={hunt} />
         <span className="small muted">Each checkpoint’s Placement tab can also take a pasted map link, the place its photo was taken, or a reading from your phone at the spot.</span>
       </section>}
+      {style === 'both' && <AlignCard hunt={hunt} set={set} />}
       {style !== 'gps' && <PlanCard hunt={hunt} set={set} sel={sel} setSel={setSel} picker={style === 'plan' ? picker : <span className="small muted">Placing {E.stopLabel(hunt, idx)} · {hunt.stops[idx]?.name}</span>} />}
     </Section>
   );

@@ -2,6 +2,7 @@
 // here so they can move to the API server unchanged ("never trust the client").
 import * as C from './challenges';
 import { effectiveHunt, featuresOf } from './features';
+import { planGeo } from './planGeo';
 import { haversineM } from './hotcold';
 import { sealedAnswerMatches, sealedComboMatches, unsealDigit, unsealLetter } from './seal';
 import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team, PhysicalLock, VenueMapStyle, PlanFloor, PlanRoom } from './types';
@@ -823,7 +824,7 @@ export const VENUE_MAP_STYLES: [VenueMapStyle, string, string][] = [
 /** Every plan picture: the main one (id '') then any more floors. */
 export function floorsOf(h: Hunt): PlanFloor[] {
   const more = h.moreFloors ?? [];
-  return [{ id: '', name: h.sitePlanName || (more.length ? 'Ground floor' : 'Site plan'), plan: h.sitePlan, fit: h.sitePlanFit, rooms: h.planRooms }, ...more];
+  return [{ id: '', name: h.sitePlanName || (more.length ? 'Ground floor' : 'Site plan'), plan: h.sitePlan, fit: h.sitePlanFit, rooms: h.planRooms, geo: h.planGeo }, ...more];
 }
 /** Which plan a checkpoint is on (one on a removed floor counts as the main plan). */
 export function floorOf(h: Hunt, s: Stop): string {
@@ -838,6 +839,7 @@ export function patchFloor(h: Hunt, id: string, patch: Partial<Omit<PlanFloor, '
     if ('plan' in patch) set('sitePlan', patch.plan);
     if ('fit' in patch) set('sitePlanFit', patch.fit === 'shape' ? undefined : patch.fit);
     if ('rooms' in patch) set('planRooms', patch.rooms);
+    if ('geo' in patch) set('planGeo', patch.geo);
     return;
   }
   const f = h.moreFloors?.find((x) => x.id === id);
@@ -862,11 +864,35 @@ export function placeOnPlan(h: Hunt, stopId: string, floorId: string, x: number,
 export function pinStop(h: Hunt, s: Stop, floorId: string, x: number, y: number): string | undefined {
   s.map = { x, y, ...(floorId ? { floor: floorId } : {}) };
   const floors = floorsOf(h);
+  // A plan lined up with the map: the pin gives an estimated place, unless there's a real one.
+  const geo = planGeo(floors.find((f) => f.id === floorId)?.geo);
+  if (geo && !plannedGps(s)) s.gps = { ...geo.toMap(x, y), by: 'estimate' };
   const room = roomAt(floors.find((f) => f.id === floorId) ?? floors[0], x, y);
   const loc = s.location.trim();
   const roomNames = new Set(floors.flatMap((f) => (f.rooms ?? []).map((r) => r.name)));
   if (room && (!loc || /^\[.*\]$/.test(loc) || roomNames.has(loc))) { s.location = room.name; return room.name; }
   return undefined;
+}
+
+/**
+ * Catch up a lined-up plan with the map: checkpoints on it without a real GPS location get an estimate
+ * from their pin, and checkpoints with a real location but not on any plan get a pin (if it falls on it).
+ */
+export function fillFromPlan(h: Hunt, floorId: string): { estimated: number; pinned: number } {
+  const geo = planGeo(floorsOf(h).find((f) => f.id === floorId)?.geo);
+  let estimated = 0; let pinned = 0;
+  if (!geo) return { estimated, pinned };
+  for (const s of h.stops) {
+    const real = plannedGps(s);
+    if (!s.map.unplaced && floorOf(h, s) === floorId && !real) {
+      s.gps = { ...geo.toMap(s.map.x, s.map.y), by: 'estimate' };
+      estimated++;
+    } else if (s.map.unplaced && real) {
+      const p = geo.toPlan(real.lat, real.lng);
+      if (p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 70) { s.map = { ...p, ...(floorId ? { floor: floorId } : {}) }; pinned++; }
+    }
+  }
+  return { estimated, pinned };
 }
 
 /** Checkpoints not on the site plan yet (added since the plan was drawn). */
