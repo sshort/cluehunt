@@ -389,7 +389,9 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
       {/* Two lines: what it is and what to do with it; then its details, which may wrap. */}
       <div className="puzzle-head">
         <div className="puzzle-head-title">
-          <b>{p.name || kindLabel(p)}</b>
+          <button type="button" className="puzzle-name" aria-expanded={open} title={open ? 'Close' : readOnly ? 'Look' : 'Open'} onClick={open ? onToggle : () => openOn('design')}>
+            <span aria-hidden="true" className="puzzle-caret">{open ? '▾' : '▸'}</span><b>{p.name || kindLabel(p)}</b>
+          </button>
           {problem && <span className="status-chip warn" title={problem}>Not ready</span>}
           <MadeSoFar progress={progress} />
         </div>
