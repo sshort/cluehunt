@@ -529,20 +529,20 @@
           },
           "carol-code": {
             "hints": [
-              "Name the carol first: it’s about dashing through the snow in a one-horse open sleigh.",
-              "Sing the first verse together: “O’er the fields we go…”",
-              "Laughing all the way."
+              "Name the carol first: its first line is about angels singing.",
+              "Sing the first verse together: “Peace on earth and mercy mild, God and sinners…”",
+              "Reconciled."
             ],
             "answer": {
               "match": "list",
-              "value": "laughing|laughing all the way|laugh|laughing all the way ha ha ha",
-              "prompt": "Ask the team: name the carol, then sing it. “O’er the fields we go…” doing what all the way?"
+              "value": "reconciled|reconcile|be reconciled",
+              "prompt": "Ask the team: name the carol, then sing it. “Peace on earth and mercy mild, God and sinners…” what?"
             },
             "challenge": {
               "kind": "chimes",
-              "notes": 8,
+              "notes": 6,
               "title": "Carol Chimes",
-              "melody": "jingle",
+              "melody": "hark",
               "prompt": "Listen to the handbells, then ring the tune back in the same order."
             }
           },
