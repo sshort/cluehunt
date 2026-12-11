@@ -1,0 +1,67 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { filesFor, makeFingerprint, makeSteps } from './makeSteps';
+import { puzzleFiles, puzzleVariants, type MadePuzzle } from './puzzles';
+import type { Hunt } from './types';
+
+const xmas = () => JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+const byKind = (h: Hunt, kind: string) => h.puzzles!.find((p) => p.kind === kind && p.stopId)!;
+
+describe('making a puzzle, step by step', () => {
+  it('gives every file of every kind to a step', () => {
+    for (const file of readdirSync('hunts').filter((f) => f.endsWith('.hunt.json')).map((f) => `hunts/${f}`)) {
+      const h = JSON.parse(readFileSync(file, 'utf8')).hunt as Hunt;
+      for (const p of h.puzzles ?? []) {
+        const files = puzzleFiles(h, {}, p.id);
+        const used = makeSteps(p, puzzleVariants(p, h), files).flatMap((s) => s.files);
+        expect(files.filter((f) => !used.includes(f)).map((f) => f.fileName), `${file}: ${p.name}`).toEqual([]);
+      }
+    }
+  });
+
+  it('gives every file of every kind a step, with each option', () => {
+    const made: MadePuzzle[] = [
+      { id: 'a', kind: 'gridMask', name: 'Grid', stopId: 'present', rows: 6, cols: 6, sizeMm: 100, answer: '', seed: 's' },
+      { id: 'b', kind: 'gridMask', name: 'Shared', stopId: 'present', rows: 6, cols: 6, sizeMm: 100, answer: '', seed: 's', shareGrids: true } as MadePuzzle,
+      { id: 'c', kind: 'jigsaw', name: 'Jig', stopId: 'present', rows: 4, cols: 5, widthMm: 160, heightMm: 120, answer: '', answerOnPicture: true, guideLines: true, seed: 's' },
+      { id: 'd', kind: 'tangram', name: 'Tan', stopId: 'present', face: 'qr', sizeMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: 's' },
+      { id: 'e', kind: 'tangram', name: 'Pic', stopId: 'present', face: 'picture', sizeMm: 120, answer: '', answerOnPicture: true, guideLines: true, seed: 's' },
+      { id: 'f', kind: 'scytale', name: 'Scy', stopId: 'present', diameterMm: 8, object: 'a pencil', answer: '', seed: 's' },
+      { id: 'g', kind: 'cipherWheel', name: 'Wheel', stopId: 'present', sizeMm: 140, answer: '', seed: 's' },
+    ] as MadePuzzle[];
+    for (const p of made) {
+      const h = { ...xmas(), puzzles: [p] };
+      const files = puzzleFiles(h, {}, p.id);
+      expect(files.length, p.name).toBeGreaterThan(0);
+      const used = makeSteps(p, puzzleVariants(p, h), files).flatMap((x) => x.files);
+      expect(files.filter((f) => !used.includes(f)).map((f) => f.fileName), p.name).toEqual([]);
+    }
+  });
+
+  it('walks a jigsaw from sticker to bag, testing it with the camera at a Sight checkpoint', () => {
+    const h = xmas();
+    const p = byKind(h, 'jigsaw');
+    const vs = puzzleVariants(p, h);
+    const steps = makeSteps(p, vs, puzzleFiles(h, {}, p.id), true);
+    expect(steps.map((s) => s.id)).toEqual(['picture', 'stick', 'cut', 'check', 'pack']);
+    expect(steps[0].material?.item).toBe('Jigsaw picture sticker');
+    expect(steps[3].check).toBe('sight');
+  });
+
+  it('gives one team its own files, and the shared ones', () => {
+    const h = xmas();
+    const p = byKind(h, 'parcel');
+    const vs = puzzleVariants(p, h);
+    const mine = filesFor(puzzleFiles(h, {}, p.id), vs[0]);
+    expect(mine.map((f) => f.fileName?.replace(/^.*-(\w+)\.svg$/, '$1'))).toEqual(['wrapper', 'symbols', 'letters']);
+  });
+
+  it('unticks when the puzzle changes, not its name', () => {
+    const h = xmas();
+    const p = byKind(h, 'jigsaw');
+    const vs = puzzleVariants(p, h);
+    const before = makeFingerprint(p, vs, vs[0]);
+    expect(makeFingerprint({ ...p, name: 'Other' } as MadePuzzle, vs, vs[0])).toBe(before);
+    expect(makeFingerprint({ ...p, rows: p.kind === 'jigsaw' ? p.rows + 1 : 0 } as MadePuzzle, vs, vs[0])).not.toBe(before);
+  });
+});

@@ -20,9 +20,11 @@ import { partAdvice, PUZZLE_PARTS } from '../shared/printMaterials';
 import type { PuzzleMaterial } from '../shared/puzzleKit';
 import type { WorkshopPuzzle } from '../shared/api';
 import { addToWorkshop, useWorkshop } from '../workshop/workshopStore';
-import type { ClueSet, Hunt, Stop } from '../shared/types';
+import type { ClueSet, Hunt, PrintableFile, Stop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { PictureField } from './PictureField';
+import { MadeSoFar, MakeIt, useMakeProgress } from './MakeIt';
+import { stopVersion } from '../shared/clueSets';
 
 function useDraftPuzzles() {
   const db = useDB();
@@ -79,8 +81,8 @@ export function PuzzlesSection() {
   const { hunt, set } = useDraftPuzzles();
   const puzzles = hunt.puzzles ?? [];
   const [params] = useSearchParams();
-  // ?open=<id> (from a file on Print → Downloads) opens that puzzle.
-  const [open, setOpen] = useState(() => puzzles.find((p) => p.id === params.get('open'))?.id ?? puzzles[0]?.id ?? '');
+  // Every card starts closed; ?open=<id> (from a checkpoint, Issues or Print → Downloads) opens that one.
+  const [open, setOpen] = useState(() => puzzles.find((p) => p.id === params.get('open'))?.id ?? '');
   const [picking, setPicking] = useState(false);
   const add = (make: (id: string) => MadePuzzle) => {
     const id = uid('pz');
@@ -274,19 +276,10 @@ export function WorkshopPicker({ onPick, onClose }: { onPick: (item: WorkshopPuz
   );
 }
 
-/** Every file this puzzle makes, to download (Print → Downloads has the hunt's together). */
-function PuzzleFileList({ p, hunt }: { p: MadePuzzle; hunt: Hunt }) {
-  const pictures = usePictureData([p.kind === 'jigsaw' || p.kind === 'tangram' ? p.picture : undefined]);
-  if (puzzleProblem(p, hunt) || !puzzleVariants(p, hunt).every((v) => v.answer || puzzleAnswerOptional(p))) return null;
-  const files = puzzleFiles(hunt.puzzles?.some((x) => x.id === p.id) ? hunt : { ...hunt, puzzles: [...(hunt.puzzles ?? []), p] }, pictures, p.id);
-  return (
-    <details className="small">
-      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>All files ({files.length})</summary>
-      <ul style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.7 }}>
-        {files.map((f) => <li key={f.fileName + f.label}><a href={f.path} download={f.fileName}>{f.fileName}</a> <span className="muted">· {f.description}</span></li>)}
-      </ul>
-    </details>
-  );
+/** A puzzle's files (a Workshop puzzle's from its sample word): none while it's not ready. */
+function makeFiles(p: MadePuzzle, hunt: Hunt, pictures: Record<string, string>): PrintableFile[] {
+  if (puzzleProblem(p, hunt) || !puzzleVariants(p, hunt).every((v) => v.answer || puzzleAnswerOptional(p))) return [];
+  return puzzleFiles(hunt.puzzles?.some((x) => x.id === p.id) ? hunt : { ...hunt, puzzles: [...(hunt.puzzles ?? []), p] }, pictures, p.id);
 }
 
 /**
@@ -305,6 +298,9 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
   const placed = !workshop && stopIndex >= 0;
   const sets = hunt.clueSets ?? [];
   const pictures = usePictureData([p.kind === 'jigsaw' || p.kind === 'tangram' ? p.picture : undefined]);
+  const stop = placed ? hunt.stops[stopIndex] : undefined;
+  const sight = !!stop && variants.some((v) => !!stopVersion(hunt, stop, v.key).sight?.refs.length);
+  const progress = useMakeProgress(p, variants, sight);
   const summary = p.kind === 'gridMask' ? `${p.rows} × ${p.cols} · ${p.sizeMm} mm`
     : p.kind === 'jigsaw' ? `${p.rows * p.cols} pieces · ${p.widthMm} × ${p.heightMm} mm`
     : p.kind === 'tangram' ? `${p.face === 'qr' ? 'QR code' : 'picture'} · ${p.sizeMm} mm`
@@ -324,6 +320,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
       <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
         <b style={{ fontSize: 16 }}>{p.name || kindLabel(p)}</b>
         <span className="small muted">{kindLabel(p)} · {summary}{workshop ? '' : ` · ${stopIndex >= 0 ? `checkpoint ${E.stopLabel(hunt, stopIndex)}. ${hunt.stops[stopIndex].name}` : 'not at a checkpoint yet'} · ${variants.length} variant${variants.length === 1 ? '' : 's'}`}</span>
+        <MadeSoFar progress={progress} />
         {problem && !open && <span className="small" style={{ color: 'var(--brass-text)' }}>⚠ needs attention</span>}
         <span className="grow" />
         {actions}
@@ -388,58 +385,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
           </div>
         )}
 
-        <details className="small">
-          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>How to make it</summary>
-          <ol style={{ lineHeight: 1.6, margin: '8px 0 0', paddingLeft: 20 }}>
-            {p.kind === 'gridMask' && <>
-              <li>Print each <b>grid</b> at 100% (no “fit to page”) on white matte card, 160–220 gsm. Check it measures {p.sizeMm} mm.</li>
-              <li>Upload each <b>mask</b> SVG to Cricut Design Space; keep its size at {p.sizeMm} × {p.sizeMm} mm. Every red shape is a cut. Hide or delete the grey label before cutting.</li>
-              <li>Cut the masks from dark, opaque card (about 216 gsm) so the other letters stay hidden. Test one first.</li>
-              {p.hideOrientation
-                ? <li>The masks have no markings on purpose: don’t write on them. Players turn and flip the mask until the windows spell a word. Consider a hint such as “Your mask fits more than one way.”</li>
-                : <li>Players line up the triangle cut in the mask with the triangle printed on the grid.</li>}
-            </>}
-            {p.kind === 'jigsaw' && <>
-              <li><b>With a Cricut (Print Then Cut):</b> upload the <b>picture</b> SVG to Design Space, then the <b>pieces</b> SVG; set both to {p.widthMm} × {p.heightMm} mm, line them up, select both and <i>Attach</i>. {fitsPrintThenCut(p) ? '' : <b>At this size it’s bigger than Print Then Cut allows ({PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm): make it smaller, or cut by hand. </b>}</li>
-              <li>Print the picture, with its registration marks, on full-sheet <b>sticker paper</b>. Peel it and stick the whole sheet smoothly onto the <b>backing card</b> (the same size), with no bubbles, so the marks are still on top.</li>
-              <li>Put the stuck sheet on the mat and let Design Space read the marks and cut the pieces through both layers. Use a fresh blade (a knife blade for chipboard).</li>
-              <li><b>By hand:</b> tick <i>Print the piece lines</i>, print on sticker paper, stick it onto the card and cut along the white lines with a craft knife.</li>
-              <li>Bag each team’s pieces separately; pieces from two teams’ jigsaws don’t fit together.</li>
-            </>}
-            {p.kind === 'parcel' && <>
-              <li>Upload the <b>wrapper</b> SVG to Cricut Design Space and keep it at 150 × 225 mm. Set the blue dashed lines to <i>Score</i> (a scoring stylus or wheel) and the red lines to <i>Cut</i>, then <i>Attach</i> them. Cut one per team from opaque card.</li>
-              <li>Print a <b>symbol side</b> for each team, and each team’s own <b>letter side</b>, at 100% (each 60 × 100 mm).</li>
-              <li>Glue each letter side to a symbol side, plain backs together and top edges level, so both printed sides face out. Trim to the border. Keep the letter sides out of sight.</li>
-              <li>Tell each team its symbol in its clue ({variants.slice(0, 4).map((x) => `${x.name}: the ${parcelSymbol(variants, x).name}`).join(', ') || 'the first team: the holly'}). Hand out the wrapper and insert card <b>symbol side up</b>.</li>
-              <li>Players lay the card symbol side up on the wrapper’s central square, top edge on the top fold, their symbol under the tick; fold the sides in, then the bottom and the top; turn it over and read the windows top to bottom. Make one yourself first.</li>
-            </>}
-            {p.kind === 'cipherWheel' && <>
-              <li>Print each team’s <b>wheel</b> at 100% on white card (about 250 gsm). Cut out both discs: with the <b>wheel cut file</b> (Print Then Cut, attached to the wheel), a circle cutter or scissors.</li>
-              <li>Put the small disc on the big one, push a <b>paper fastener (brad)</b> through both centre holes and open its legs at the back. The inner disc should turn freely.</li>
-              <li>Print each team’s <b>message card</b>. It gives the key and the coded answer for that team’s wheel only.</li>
-            </>}
-            {p.kind === 'tangram' && <>
-              <li><b>With a Cricut (Print Then Cut):</b> upload the <b>{p.face === 'qr' ? 'QR code' : 'picture'}</b> SVG, then the <b>pieces</b> SVG; set both to {p.sizeMm} × {p.sizeMm} mm, line them up, select both and <i>Attach</i>. Design Space prints the square with registration marks, then cuts the seven pieces.</li>
-              <li>Use matte card (about 200–250 gsm){p.face === 'qr' ? ': gloss glares and stops the code scanning' : ''}. A fresh blade keeps the edges clean, so the pieces meet with no gaps.</li>
-              <li><b>By hand:</b> tick <i>Print the piece lines</i>, print at 100% and cut along the lines with a craft knife and steel ruler.</li>
-              {p.face === 'qr' && <li>Test it: put a set back together and scan it with the app’s <b>Scan</b> button (it answers the checkpoint) or a phone camera (it shows the word). Then shuffle the pieces into the team’s bag.</li>}
-              <li>Bag each team’s pieces separately: every set has the same shapes, so mixed pieces make a code that doesn’t scan.</li>
-            </>}
-            {p.kind === 'scytale' && <>
-              <li>Print each team’s <b>strip</b> sheet{scytaleSheetCount(p, variant ?? { key: '', name: '', answer: '' }) > 1 ? 's' : ''} at 100% (no “fit to page”) on plain paper (about 90 gsm: card won’t wind tightly). Cut the strips out with the <b>cut file</b> (Print Then Cut) or a craft knife and ruler.</li>
-              <li>Tape the pieces end to end in number order (1/3, 2/3, …), on the back, with the ends butted together and no gap.</li>
-              <li>Check it: hold {p.object} level (or stand facing it), START end at the left, and wind the strip down over the front and round, each turn just to the right of the last, edges touching with no overlap. One line along it reads the answer, left to right. On a slightly thinner object, leave small even gaps between turns.</li>
-              <li>Roll each strip up loosely and give it to its team{/^(a|an) /i.test(p.object) ? <>, with {p.object} if they won’t have one</> : <>; the clue tells them to find {p.object}</>}.</li>
-            </>}
-            {p.kind === 'sliceform' && <>
-              <li>Upload each <b>pieces</b> sheet to Cricut Design Space at 100% ({PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm) and cut it from <b>black card</b> about {p.cardMm} mm thick (300 gsm): light must only get through the holes. Use a fresh blade{p.marked ? '; draw the grey labels with a Cricut pen, or hide them' : ' and hide the grey label'}. The holes are small, so a Cricut Maker’s blade does best; weed them all out.</li>
-              <li>Check one: slot the strips into the rails (the strips’ slots go down over the rails’ slots), tallest strips in the middle. Shine a phone torch at it from about {SLICEFORM_TORCH_MM / 1000} m in front, level with the middle of the strips, in a dim room, and look at the shadow on a wall or white card just behind. Turn any strip that blocks the light round (end for end) until the whole word shows.</li>
-              <li>Take it apart and bag each team’s set{p.marked ? '' : ': the strips look alike, which is the puzzle'}. Tell players (in the checkpoint’s instruction or clue) to bring a phone torch and shine it through the finished dome from about a metre away.</li>
-            </>}
-            <li>Give each table its team’s set (the files are named by team). Print → Downloads packs them by team.</li>
-          </ol>
-        </details>
-        <PuzzleFileList p={p} hunt={hunt} />
+        <MakeIt p={p} hunt={hunt} variants={variants} files={makeFiles(p, hunt, pictures)} progress={progress} sight={sight} workshop={workshop} />
       </fieldset>}
     </section>
   );
