@@ -3,7 +3,7 @@
 // design: its checkpoint says who plays it, each team's answer and what its team card says (the
 // Version tabs), and each team that plays it gets its own variant. Its files appear on Print →
 // Downloads, packed by team.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { TeamBadge } from '../components/TeamBadge';
 import * as E from '../shared/engine';
@@ -96,12 +96,18 @@ export function PuzzlesSection() {
         <h1 className="display">Puzzles to make</h1>
         <span className="grow" />
         <button className="ghost" onClick={() => setPicking((x) => !x)}>+ From the Workshop</button>
-        <Link to="/workshop" className="mini">Open the Workshop</Link>
       </div>
       {picking && <WorkshopPicker onClose={() => setPicking(false)} onPick={(w) => { const copy = fromWorkshop(w); set((h) => { (h.puzzles ??= []).push(copy); }); setOpen(copy.id); setPicking(false); }} />}
-      <p className="muted" style={{ lineHeight: 1.5 }}>Physical mini-games: the app makes the print and cut files (for a Cricut, or a craft knife). A puzzle here is only its design. Its checkpoint says who plays it, each team’s answer and what goes on its team card (each Builder team’s <b>Version</b> tab), and every team that plays it gets its own variant, so tables can’t copy each other. Its files appear on <b>Print → Downloads</b>, packed by team. A puzzle can wait here without a checkpoint; to make and test puzzles before any hunt, and reuse them, use the <Link to="/workshop">Workshop</Link>.</p>
+      <div className="col" style={{ gap: 4 }}>
+        <p className="muted" style={{ lineHeight: 1.5, margin: 0 }}>Physical puzzles to print, cut and make. Open one’s <b>Make it</b> to build and test it step by step.</p>
+        <details className="small muted">
+          <summary style={{ cursor: 'pointer' }}>How puzzles work</summary>
+          <p style={{ lineHeight: 1.5, margin: '6px 0 0' }}>A puzzle here is only its design. Its checkpoint says who plays it, each team’s answer and what goes on its team card (each Builder team’s <b>Version</b> tab), and every team that plays it gets its own variant, so tables can’t copy each other. Its files are on its Make it tab, and on <b>Print → Downloads</b> packed by team. Keep spare puzzles, and make ones for any hunt, in the <Link to="/workshop">Workshop</Link>.</p>
+        </details>
+      </div>
       {puzzles.map((p) => <HuntPuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} startOn={params.get('tab') === 'make' && p.id === params.get('open') ? 'make' : undefined} />)}
       {!puzzles.length && <span className="small muted">No puzzles yet.</span>}
+      <h2 style={{ fontSize: 18, fontWeight: 600, margin: '12px 0 0' }}>Add a puzzle</h2>
       <div className="puzzle-kinds">
         {KINDS.map((k) => (
           <div key={k.kind} className="card r12 col" style={{ gap: 8, padding: 14 }}>
@@ -115,6 +121,30 @@ export function PuzzlesSection() {
 }
 
 export type EditFn<P> = (fn: (x: P) => void) => void;
+
+export interface CardMenuItem { label: string; onClick: () => void; danger?: boolean }
+
+/** A puzzle card's ⋯ menu: its less used actions, out of the header. */
+function CardMenu({ name, items }: { name: string; items: CardMenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <span ref={box} style={{ position: 'relative' }}>
+      <button type="button" className="mini" aria-haspopup="menu" aria-expanded={open} aria-label={`More for ${name}`} onClick={() => setOpen(!open)}>⋯</button>
+      {open && <div role="menu" className="card r12 col card-menu">
+        {items.map((it) => <button key={it.label} type="button" role="menuitem" className="menu-item" style={it.danger ? { color: 'var(--error)' } : undefined} onClick={() => { setOpen(false); it.onClick(); }}>{it.label}</button>)}
+      </div>}
+    </span>
+  );
+}
 
 /** The card or paper for each part of a puzzle: blank keeps our suggestion, shown on Downloads and its files. */
 function MaterialSettings({ p, edit }: { p: MadePuzzle; edit: EditFn<MadePuzzle> }) {
@@ -316,8 +346,12 @@ function makeFiles(p: MadePuzzle, hunt: Hunt, pictures: Record<string, string>):
  * One puzzle's card: its settings, answer, previews, files and how to make it. In a hunt (`placeable`)
  * it's played at one of the hunt's checkpoints; in the Workshop there's no hunt yet.
  */
-export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, actions, workshop = false, readOnly = false, startOn }: {
-  p: MadePuzzle; hunt: Hunt; edit: EditFn<MadePuzzle>; onPlace?: (stopId: string) => void; onRemove?: () => void; open: boolean; onToggle: () => void; actions?: ReactNode; workshop?: boolean; readOnly?: boolean;
+export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, actions, menu, workshop = false, readOnly = false, startOn }: {
+  p: MadePuzzle; hunt: Hunt; edit: EditFn<MadePuzzle>; onPlace?: (stopId: string) => void; onRemove?: () => void; open: boolean; onToggle: () => void; workshop?: boolean; readOnly?: boolean;
+  /** Where it came from, and what to do about it (the Workshop): on the details line. */
+  actions?: ReactNode;
+  /** Less used actions, in its ⋯ menu (Remove goes last). */
+  menu?: CardMenuItem[];
   /** Open on Make it (a link from Print → Downloads), not Design. */
   startOn?: 'make';
 }) {
@@ -352,16 +386,24 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
     : 'the decoded message';
   return (
     <section className="card r16 col" style={{ gap: 14, padding: 20 }}>
-      <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
-        <b style={{ fontSize: 16 }}>{p.name || kindLabel(p)}</b>
-        <span className="small muted">{kindLabel(p)} · {summary}{workshop ? '' : ` · ${stopIndex >= 0 ? `checkpoint ${E.stopLabel(hunt, stopIndex)}. ${hunt.stops[stopIndex].name}` : 'not at a checkpoint yet'} · ${variants.length} variant${variants.length === 1 ? '' : 's'}`}</span>
-        <MadeSoFar progress={progress} />
-        {problem && !open && <span className="small" style={{ color: 'var(--brass-text)' }}>⚠ needs attention</span>}
-        <span className="grow" />
-        {actions}
-        {!open && <button className="mini" onClick={() => openOn('make')} title="Print, cut, put together and test it, step by step">Make it</button>}
-        <button className="mini" aria-expanded={open} onClick={open ? onToggle : () => openOn('design')}>{open ? 'Close' : readOnly ? 'Look' : 'Edit'}</button>
-        {onRemove && <button className="mini" style={{ color: 'var(--error)' }} onClick={onRemove}>Remove</button>}
+      {/* Two lines: what it is and what to do with it; then its details, which may wrap. */}
+      <div className="puzzle-head">
+        <div className="puzzle-head-title">
+          <b>{p.name || kindLabel(p)}</b>
+          {problem && <span className="status-chip warn" title={problem}>Not ready</span>}
+          <MadeSoFar progress={progress} />
+        </div>
+        <div className="puzzle-head-actions">
+          {!open && <button className="mini" onClick={() => openOn('make')} title="Print, cut, put together and test it, step by step">Make it</button>}
+          <button className="mini" aria-expanded={open} onClick={open ? onToggle : () => openOn('design')}>{open ? 'Close' : readOnly ? 'Look' : 'Edit'}</button>
+          {(onRemove || menu?.length) && <CardMenu name={p.name} items={[...(menu ?? []), ...(onRemove ? [{ label: 'Remove', onClick: onRemove, danger: true }] : [])]} />}
+        </div>
+      </div>
+      <div className="puzzle-meta small muted">
+        <span>{kindLabel(p)} · {summary}</span>
+        {!workshop && <span>{stopIndex >= 0 ? `Checkpoint ${E.stopLabel(hunt, stopIndex)}. ${hunt.stops[stopIndex].name}` : 'Not at a checkpoint: not played'}</span>}
+        {!workshop && stopIndex >= 0 && <span>{sets.length ? `${variants.length} team${variants.length === 1 ? '' : 's'}` : `${variants.length} version${variants.length === 1 ? '' : 's'}`}</span>}
+        {actions && <span className="puzzle-meta-actions">{actions}</span>}
       </div>
       {open && <div role="tablist" aria-label={`${p.name}: design or make it`} className="tabs">
         <button type="button" role="tab" aria-selected={view === 'design'} className={view === 'design' ? 'active' : ''} onClick={() => setView('design')}>{readOnly ? 'Design' : 'Design it'}</button>

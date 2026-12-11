@@ -302,3 +302,23 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .make-step label { cursor: pointer; }
 .make-step[data-state="done"] { opacity: .6; }
 .make-step[data-state="changed"] { border-color: var(--brass-text); }
+
+/* A puzzle card's header: name and buttons on one line, its details on the next. */
+.puzzle-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.puzzle-head-title { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.puzzle-head-title > b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.puzzle-head-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.puzzle-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; margin-top: -8px; line-height: 1.6; }
+.puzzle-meta-actions { display: inline-flex; align-items: baseline; gap: 10px; }
+/* Its Workshop actions read as links on the details line, not as buttons. */
+.puzzle-meta-actions button { height: auto; min-height: 0; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--green); text-decoration: underline; cursor: pointer; }
+.puzzle-meta-actions button:disabled { color: var(--muted); text-decoration: none; }
+.status-chip { flex: 0 0 auto; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--ink); white-space: nowrap; }
+.status-chip.warn { background: #f6ead2; color: var(--brass-text); }
+.status-chip.ok { background: #e3efe6; color: var(--green); }
+.card-menu { position: absolute; top: 100%; right: 0; margin-top: 6px; z-index: 20; padding: 6px; gap: 2px; min-width: 200px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+/* A Make it step's files: one row each, its name then Download (and Print). */
+.make-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.make-files li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.make-files li > span { flex: 1 1 200px; min-width: 0; }
+.make-files a.mini { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
