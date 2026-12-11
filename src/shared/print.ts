@@ -4,9 +4,9 @@
 //   organiser: the host script (everything, every page marked ORGANISER ONLY)
 //   crew:      checkpoint tags (QR + code), setup checklist, kit and item labels
 // Pure: the caller passes the links and a QR drawer, so this runs in tests too.
-import { teamMark } from './clueSets';
+import { stopVersion, teamMark } from './clueSets';
 import { combination, dayFromHunt, dayLine, finaleIndex, lockName, physicalLock, stopLabel, type EventDay } from './engine';
-import { featuresOf } from './features';
+import { effectiveHunt, featuresOf } from './features';
 import type { Hunt, KitItem, SetupItem, Stop, Team, TeamMark } from './types';
 
 /** The host's line about a real finale lock: what to set it to, and how teams finish. */
@@ -171,20 +171,39 @@ function hostScript(p: PackInput): string {
       <li>A code won’t scan: tell them the checkpoint’s code below to type.</li>
       <li>Still stuck: Games Master console → the team → <b>Unlock</b> opens their current checkpoint (and gives its digit).</li>
     </ul>`;
-  const stops = hunt.stops.map((s, i) => `
+  // What a team is told and asked at a checkpoint: what a Builder team's own version can change.
+  const versionRows = (s: Stop): string[] => [
+    `<tr><th>Clue</th><td>${nl(s.clue)}</td></tr>`,
+    s.challenge ? `<tr><th>Mini-game</th><td>${esc(s.challenge.title)}</td></tr>` : '',
+    s.answer ? `<tr><th>Answer</th><td><b>${esc(s.answer.match === 'list' ? s.answer.value.split(/[,|]/).map((x) => x.trim()).filter(Boolean).join(' / ') : s.answer.value)}</b>${s.answer.match === 'list' ? ' <span class="muted">(any of these)</span>' : ''}${s.answer.prompt ? ` <span class="muted">(asks: ${esc(s.answer.prompt)})</span>` : ''}</td></tr>` : '',
+    f.hints && s.hints.some(Boolean) ? `<tr><th>Hints</th><td><ol>${s.hints.filter(Boolean).map((h) => `<li>${esc(h)}</li>`).join('')}</ol></td></tr>` : '',
+  ];
+  // Printing for every team (no one team picked): each Builder team's own versions, so the host can
+  // check whichever team is in front of them. A row every team shares prints once.
+  const sets = p.forTeam ? [] : hunt.clueSets ?? [];
+  const teamStops = sets.map((set) => ({ set, stops: effectiveHunt({ ...hunt, stops: hunt.stops.map((s) => stopVersion(hunt, s, set.id)) }).stops }));
+  let split = false;
+  const stops = hunt.stops.map((s, i) => {
+    const versions = teamStops.length ? teamStops.map(({ set, stops: own }) => ({ set, rows: versionRows(own[i]) })) : [{ set: undefined, rows: versionRows(s) }];
+    const shared = versions[0].rows.map((row, r) => versions.every((v) => v.rows[r] === row));
+    const differ = shared.includes(false);
+    if (differ) split = true;
+    return `
     <div class="stop">
       <h3>${i === fin ? '★ Finale' : `${stopLabel(hunt, i)}.`} ${esc(s.name)} <span class="muted">· ${esc(s.type)}${s.zone ? ` · ${esc(s.zone)}` : ''}</span></h3>
       <table class="kv"><tbody>
-        <tr><th>Clue</th><td>${nl(s.clue)}</td></tr>
+        ${versions[0].rows.filter((_, r) => shared[r]).join('')}
         <tr><th>Hidden</th><td>${esc(s.findMe)}${s.backupSpot ? ` <span class="muted">· backup: ${esc(s.backupSpot)}</span>` : ''}</td></tr>
         ${s.type === 'Mini-game' ? '' : `<tr><th>${s.type === 'Live staff' ? 'Password' : 'Code'}</th><td><b class="key">${esc(s.code)}</b></td></tr>`}
-        ${s.challenge ? `<tr><th>Mini-game</th><td>${esc(s.challenge.title)}</td></tr>` : ''}
-        ${s.answer ? `<tr><th>Answer</th><td><b>${esc(s.answer.match === 'list' ? s.answer.value.split(/[,|]/).map((x) => x.trim()).filter(Boolean).join(' / ') : s.answer.value)}</b>${s.answer.match === 'list' ? ' <span class="muted">(any of these)</span>' : ''}${s.answer.prompt ? ` <span class="muted">(asks: ${esc(s.answer.prompt)})</span>` : ''}</td></tr>` : ''}
         ${s.digit !== undefined ? `<tr><th>Digit</th><td><b class="key">${s.digit}</b></td></tr>` : ''}
-        ${f.hints && s.hints.some(Boolean) ? `<tr><th>Hints</th><td><ol>${s.hints.filter(Boolean).map((h) => `<li>${esc(h)}</li>`).join('')}</ol></td></tr>` : ''}
       </tbody></table>
-    </div>`).join('');
-  return sheet('Host script', run, 'organiser') + sheet('Host script: checkpoints', `<h2>Checkpoints in order</h2>${stops}`, 'organiser');
+      ${differ ? versions.map(({ set, rows }) => `
+      <h4 class="team-version">${set ? `${markHtml({ ...(set.symbol ? { symbol: set.symbol } : {}), ...(set.logo ? { logo: set.logo } : {}) }, 4)} ${esc(set.name)}` : ''}</h4>
+      <table class="kv"><tbody>${rows.filter((_, r) => !shared[r]).join('')}</tbody></table>`).join('') : ''}
+    </div>`;
+  }).join('');
+  const splitNote = split ? '<p class="muted">Where the Builder teams play different versions of a checkpoint, what differs is listed under each team’s name.</p>' : '';
+  return sheet('Host script', run, 'organiser') + sheet('Host script: checkpoints', `<h2>Checkpoints in order</h2>${splitNote}${stops}`, 'organiser');
 }
 
 const digits = (hunt: Hunt) => hunt.stops.some((s) => s.digit !== undefined);
@@ -303,6 +322,7 @@ th { font-size: ${base - 2}pt; color: #444; }
 .box { display: inline-block; width: 5mm; height: 5mm; border: 0.3mm solid #333; border-radius: 1mm; vertical-align: middle; }
 .box.big { width: 12mm; height: 14mm; margin-right: 2mm; }
 .stop { break-inside: avoid; border-top: 0.4mm solid ${accent}; margin-top: 4mm; }
+.team-version { margin: 2.5mm 0 1mm; font-size: 1em; }
 .secret { font-weight: 800; letter-spacing: .1em; font-size: ${base}pt; color: #000; border: 0.8mm solid #000; padding: 1mm 3mm; margin-bottom: 3mm; display: inline-block; }
 .frame, .frame > thead > tr > td, .frame > tbody > tr > td { border: 0; padding: 0; }
 .crewmark { font-weight: 600; font-size: ${base - 2}pt; color: #555; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 2mm; }

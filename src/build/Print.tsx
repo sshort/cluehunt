@@ -136,7 +136,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
           {!!baseHunt.clueSets?.length && <section className="card col" style={{ gap: 8 }} aria-label="Builder team for printed cards">
             <label htmlFor="print-clue-set" style={{ fontWeight: 600, fontSize: 14 }}>Clue cards for team</label>
             <select id="print-clue-set" className="fld sm" value={chosenSet?.id ?? ''} onChange={(e) => setClueSetId(e.target.value)}>
-              <option value="">Default clues and answers</option>
+              <option value="">{pack === 'organiser' ? 'Every team (each team’s own versions)' : 'Default clues and answers'}</option>
               {baseHunt.clueSets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
             <span className="small muted">{source === 'live' ? 'Pick a Builder team to print its clue and answer cards, with join cards for the live teams playing it.' : 'Pick a Builder team to print its clue and answer cards, with join cards for its team join codes.'}</span>

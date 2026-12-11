@@ -58,6 +58,30 @@ describe('print pack', () => {
     expect(h).toContain(combination(db.draft));
   });
 
+  it('lists each Builder team’s own version in the host script where the teams differ', () => {
+    const hunt = structuredClone(db.draft);
+    const [a, b] = hunt.stops;
+    hunt.clueSets = [
+      { id: 'elves', name: 'Elves', symbol: '🧝', overrides: { [a.id]: { clue: 'Elves look under the holly', answer: { match: 'exact', value: 'robin', prompt: 'Which bird?' } } } },
+      { id: 'deer', name: 'Reindeers', overrides: { [a.id]: { clue: 'Reindeers look by the sleigh', hints: ['Try the shed', '', ''] } } },
+    ];
+    const h = packHtml({ ...input, hunt }, { ...DEFAULT_OPTIONS, pack: 'organiser' });
+    const stopHtml = (s: typeof a) => h.slice(h.indexOf(`${s.name} <span`), h.indexOf('<div class="stop">', h.indexOf(`${s.name} <span`)));
+    const first = stopHtml(a);
+    expect(first).toContain('🧝');
+    expect(first).toContain('Elves look under the holly');
+    expect(first).toContain('robin');
+    expect(first).toContain('Reindeers look by the sleigh');
+    expect(first).toContain('Try the shed');
+    expect(first).toContain(a.code);
+    // Teams playing the same version: printed once, with no team headings.
+    expect(stopHtml(b)).not.toContain('class="team-version"');
+    expect(h).toContain('what differs is listed under each team’s name');
+    // One team picked: only its own version, as before.
+    const one = packHtml({ ...input, hunt, forTeam: { name: 'Elves', mark: { symbol: '🧝' } } }, { ...DEFAULT_OPTIONS, pack: 'organiser' });
+    expect(one).not.toContain('class="team-version"');
+  });
+
   it('prints a tag for every code-bearing checkpoint and the setup checklist', () => {
     const h = html('crew');
     const fin = db.draft.stops.at(-1)!; // the finale opens from its clue: no tag
