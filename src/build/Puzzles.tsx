@@ -15,7 +15,7 @@ import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } fr
 import { PARCEL_LIMITS, PARCEL_SYMBOLS, parcelDecoys, parcelLettersSvg, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from '../shared/puzzleParcel';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { getDB, saveDraft, uid, useDB } from '../shared/store';
-import { puzzlePicture } from '../shared/sightPuzzle';
+import { needsReprint, usePuzzleDifferences } from './workshopDiff';
 import { partAdvice, PUZZLE_PARTS } from '../shared/printMaterials';
 import type { PuzzleMaterial } from '../shared/puzzleKit';
 import type { WorkshopPuzzle } from '../shared/api';
@@ -69,6 +69,8 @@ export const KINDS: { kind: MadePuzzle['kind']; label: string; blurb: string; ma
   { kind: 'parcel', label: 'Folded parcel', blurb: 'A card wrapper with windows and a two-sided insert card per team. Teams line their symbol up with a tick, fold the wrapper round the card and turn it over: the windows spell the answer. Other symbols spell decoy words.', make: (id) => ({ id, kind: 'parcel', name: 'Folded parcel', stopId: '', answer: '', seed: newSeed() }) },
   { kind: 'cipherWheel', label: 'Cipher wheel', blurb: 'Two card discs joined with a paper fastener, and a coded message card: set the key, decode the answer. Each team’s wheel is scrambled differently.', make: (id) => ({ id, kind: 'cipherWheel', name: 'Cipher wheel', stopId: '', sizeMm: 140, answer: '', seed: newSeed() }) },
 ];
+/** A puzzle whose preview is its picture, which draws with or without an answer (a missing one just isn't printed). */
+const pictureOnly = (p: MadePuzzle) => p.kind === 'jigsaw' || (p.kind === 'tangram' && p.face === 'picture');
 /** "Carol grid · Letter grid & mask", or just the name when it already says what it is. */
 const nameAndKind = (p: MadePuzzle) => (kindLabel(p).toLowerCase().startsWith(p.name.trim().toLowerCase()) ? kindLabel(p) : `${p.name} · ${kindLabel(p)}`);
 export const kindLabel = (p: MadePuzzle) => KINDS.find((k) => k.kind === p.kind)!.label;
@@ -208,15 +210,27 @@ function WorkshopLink({ p, edit }: { p: MadePuzzle; edit: EditFn<MadePuzzle> }) 
   const { puzzles } = useWorkshop();
   const [busy, setBusy] = useState(false);
   const item = p.libraryId ? puzzles?.find((x) => x.id === p.libraryId) : undefined;
+  const diffs = usePuzzleDifferences(p, item?.puzzle);
   if (p.libraryId) {
-    if (item && item.updatedAt > (p.libraryAt ?? '')) return (
-      <button className="mini" title={`Changed in the Workshop${item.mine ? '' : ` by ${item.ownerName}`} since you added it`}
-        onClick={() => confirm(`Update ${p.name} from the Workshop? Its settings and layout change to the Workshop’s; it stays at its checkpoint, which keeps every team’s answer. Anything already printed won’t match.${puzzlePicture(item.puzzle) !== puzzlePicture(p) ? ' Its picture changes too: a Sight reference photo made from the old one is listed on Builder → Issues, to update.' : ''}`)
+    if (!item) return <span className="small muted" title="A copy of a Workshop puzzle">From the Workshop</span>;
+    if (!diffs) return <span className="small muted">Comparing with the Workshop…</span>;
+    const list = diffs.join(', ');
+    if (!diffs.length) return <span className="small muted" title="Every setting and the picture match the Workshop’s">From the Workshop · the same</span>;
+    // Changed in the Workshop since it was copied: offer it, saying what it changes.
+    if (item.updatedAt > (p.libraryAt ?? '')) return (
+      <button className="mini" title={`Changed in the Workshop${item.mine ? '' : ` by ${item.ownerName}`} since you added it. Different: ${list}`}
+        onClick={() => confirm([
+          `Update ${p.name} from the Workshop?`,
+          `Different from the Workshop’s: ${list}. These become the Workshop’s, including any you changed in this hunt.`,
+          needsReprint(diffs) ? 'Anything already printed or cut won’t match: print it again.' : 'Nothing printed changes.',
+          diffs.includes('picture') ? 'Its picture changes: a Sight reference photo made from the old one is listed on Builder → Issues, to update.' : '',
+          'It stays at its checkpoint, which keeps every team’s answer.',
+        ].filter(Boolean).join('\n\n'))
           && edit((x) => { const { stopId, id } = x; delete x.materials; Object.assign(x, structuredClone(item.puzzle), { id, stopId, libraryId: item.id, libraryAt: item.updatedAt }); })}>
-        Update from the Workshop
+        Update from the Workshop: {list}
       </button>
     );
-    return <span className="small muted" title="A copy of a Workshop puzzle">From the Workshop</span>;
+    return <span className="small muted" title="The Workshop’s hasn’t changed since you added it; these were changed in this hunt">From the Workshop · changed here: {list}</span>;
   }
   return (
     <button className="mini" disabled={busy} title="Keep a copy in your Workshop, to use in other hunts" onClick={async () => {
@@ -356,7 +370,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
 
         {problem && <div className="note small" role="status"><span><b>Not ready:</b> {problem.replace(/^[^:]+: /, '')}</span></div>}
 
-        {variant && (variant.answer || puzzleAnswerOptional(p)) && !problem && (
+        {variant && ((variant.answer || puzzleAnswerOptional(p)) && !problem || pictureOnly(p)) && (
           <div className="col" style={{ gap: 10 }}>
             <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
               <span className="small" style={{ fontWeight: 600 }}>Preview</span>
@@ -589,10 +603,11 @@ function JigsawSettings({ p, edit }: { p: JigsawPuzzle; edit: EditFn<JigsawPuzzl
     <div className="row wrap" style={{ flex: '1 1 100%', gap: '10px 24px', alignItems: 'flex-end' }}>
       <PictureField flex="1 1 300px" label="Picture (landscape works best; it’s cropped to fit)" value={p.picture} maxSide={2400} onChange={(url) => edit((x) => { x.picture = url; })} />
       <div className="col" style={{ gap: 6 }}>
-        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.answerOnPicture} onChange={(e) => edit((x) => { x.answerOnPicture = e.target.checked; })} />Print the answer across the picture</label>
+        <label className="row small" style={{ gap: 8 }} title="Each team’s answer in big letters across the picture: the finished jigsaw shows the word they type in. It needs an answer at the checkpoint."><input type="checkbox" checked={p.answerOnPicture} onChange={(e) => edit((x) => { x.answerOnPicture = e.target.checked; })} />Print the answer across the picture</label>
         <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.guideLines} onChange={(e) => edit((x) => { x.guideLines = e.target.checked; })} />Print the piece lines (to cut by hand)</label>
       </div>
     </div>
+    {p.answerOnPicture && <span className="small muted" style={{ flex: '1 1 100%' }}><b>Print the answer across the picture:</b> each team’s answer at the checkpoint is printed in big letters over the picture, so the finished jigsaw shows the word to type in. It needs an answer at the checkpoint (each team’s on its Version tab). Untick it when the picture is the point, such as one the camera recognises at a Sight checkpoint.</span>}
     {!p.answerOnPicture && <span className="small muted" style={{ flex: '1 1 100%' }}>Without the answer on the picture, the answer is optional. Give one if players find it another way (written on the back of the pieces, or a question about the picture); leave it blank when the picture is the clue itself, such as the thing a Sight checkpoint asks them to find. Then the puzzle sets no answer.</span>}
     {!fitsPrintThenCut(p) && <span className="small" style={{ flex: '1 1 100%', color: 'var(--brass-text)' }}>Bigger than Cricut Print Then Cut’s {PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm: fine to cut by hand, too big to print and cut on a Cricut.</span>}
   </>;
@@ -625,7 +640,7 @@ function TangramSettings({ p, edit }: { p: TangramPuzzle; edit: EditFn<TangramPu
     <div className="row wrap" style={{ flex: '1 1 100%', gap: '10px 24px', alignItems: 'flex-end' }}>
       {p.face === 'picture' && <PictureField flex="1 1 300px" label="Picture (it’s cropped square)" value={p.picture} maxSide={2400} onChange={(url) => edit((x) => { x.picture = url; })} />}
       <div className="col" style={{ gap: 6 }}>
-        {p.face === 'picture' && <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.answerOnPicture} onChange={(e) => edit((x) => { x.answerOnPicture = e.target.checked; })} />Print the answer across the picture</label>}
+        {p.face === 'picture' && <label className="row small" style={{ gap: 8 }} title="The answer in big letters across the picture: the finished square shows the word to type in. It needs an answer at the checkpoint."><input type="checkbox" checked={p.answerOnPicture} onChange={(e) => edit((x) => { x.answerOnPicture = e.target.checked; })} />Print the answer across the picture</label>}
         <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.guideLines} onChange={(e) => edit((x) => { x.guideLines = e.target.checked; })} />Print the piece lines (to cut by hand)</label>
       </div>
     </div>
