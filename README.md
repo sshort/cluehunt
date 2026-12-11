@@ -144,7 +144,7 @@ CLUEHUNT_API_KEY=chk_… npm run push-hunt -- hunts/christmas-table.hunt.json --
 CLUEHUNT_API_KEY=chk_… npm run push-hunt -- hunts/christmas-table.hunt.json             # save the draft
 ```
 
-It picks the game with the file's hunt title (`--to slug` names one, `--new slug` makes a new game) and lists the checkpoints it adds, removes, renames or edits. It refuses if the draft was saved on the server after the file was pulled, so Builder edits aren't overwritten: pull again and redo the change, or `--force`. Only the hunt is saved (not the crew's setup list or kit files), and it never publishes: open the game in the Builder, check it, then **Publish**.
+It picks the game with the file's hunt title (`--to slug` names one, `--new slug` makes a new game) and lists what changes: checkpoints added, removed, renamed or edited, Builder teams' own versions, and any other part of the hunt (puzzles, kit files, scoring…). It refuses if the draft was saved on the server after the file was pulled, so Builder edits aren't overwritten: pull again and redo the change, or `--force`. Only the hunt is saved (not the crew's setup list or kit files), and it never publishes: open the game in the Builder, check it, then **Publish**.
 
 **Sign in on a TV with your phone:** Open [Games Master](https://hunt.shortcentral.com/gm) or [Builder](https://hunt.shortcentral.com/build/games) on the TV and select **Show phone sign-in QR**. Scan it with your phone, sign in to your organiser account there if needed, check that the six-digit code matches the TV, then tap **Approve this TV**. The TV signs in automatically. The code expires after five minutes and can be used once; select **New code** if it expires. Sign out on the TV when finished.
 

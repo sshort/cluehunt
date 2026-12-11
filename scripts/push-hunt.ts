@@ -14,7 +14,7 @@ import { readFile } from 'node:fs/promises';
 
 interface ServerGame { slug: string; title: string; demo: boolean; savedAt: string | null; role: string }
 interface Stop { id: string; name: string }
-interface Hunt { title: string; stops: Stop[] }
+interface Hunt { title: string; stops: Stop[]; clueSets?: { id: string; name: string; overrides: Record<string, unknown> }[]; [key: string]: unknown }
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
@@ -64,7 +64,9 @@ async function withMissingPictures(hunt: unknown, media: Record<string, string>)
   return { hunt: walk(hunt), inlined };
 }
 
-/** What changes, checkpoint by checkpoint, by name. */
+const sortKeys = (v: unknown): unknown => Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, sortKeys(x)])) : v;
+
+/** What changes: checkpoints by name, Builder teams' versions, and any other part of the hunt. */
 function changes(from: Hunt, next: Hunt): string[] {
   const out: string[] = [];
   if (from.title !== next.title) out.push(`title: “${from.title}” → “${next.title}”`);
@@ -74,11 +76,27 @@ function changes(from: Hunt, next: Hunt): string[] {
     const old = was.get(s.id);
     if (!old) out.push(`+ checkpoint ${i + 1}: ${s.name}`);
     else if (old.name !== s.name) out.push(`~ checkpoint ${i + 1}: ${old.name} → ${s.name}`);
-    else if (JSON.stringify(old) !== JSON.stringify(s)) out.push(`~ checkpoint ${i + 1}: ${s.name} (edited)`);
+    else if (JSON.stringify(sortKeys(old)) !== JSON.stringify(sortKeys(s))) out.push(`~ checkpoint ${i + 1}: ${s.name} (edited)`);
   });
   for (const s of from.stops) if (!now.has(s.id)) out.push(`- ${s.name}`);
   const order = (h: Hunt, keep: Map<string, Stop>) => h.stops.filter((s) => keep.has(s.id)).map((s) => s.id).join();
   if (order(from, now) !== order(next, was)) out.push('checkpoints reordered');
+  // Builder teams' own versions, by team and checkpoint.
+  const sets = new Map((from.clueSets ?? []).map((c) => [c.id, c]));
+  for (const c of next.clueSets ?? []) {
+    const old = sets.get(c.id);
+    if (!old) { out.push(`+ Builder team ${c.name}`); continue; }
+    for (const id of new Set([...Object.keys(old.overrides), ...Object.keys(c.overrides)])) {
+      if (JSON.stringify(sortKeys(old.overrides[id])) !== JSON.stringify(sortKeys(c.overrides[id]))) out.push(`~ ${c.name}${c.name.endsWith('s') ? '’' : '’s'} version of ${now.get(id)?.name ?? was.get(id)?.name ?? id}`);
+    }
+    if (old.name !== c.name) out.push(`~ Builder team ${old.name} → ${c.name}`);
+  }
+  for (const c of from.clueSets ?? []) if (!(next.clueSets ?? []).some((x) => x.id === c.id)) out.push(`- Builder team ${c.name}`);
+  // Everything else (puzzles, kit files, scoring, messages…), by name.
+    for (const key of new Set([...Object.keys(from), ...Object.keys(next)])) {
+    if (['title', 'stops', 'clueSets'].includes(key)) continue;
+    if (JSON.stringify(sortKeys(from[key])) !== JSON.stringify(sortKeys(next[key]))) out.push(`~ ${key}`);
+  }
   return out;
 }
 
