@@ -15,10 +15,11 @@ import { TeamBadge } from '../components/TeamBadge';
 import { PictureTest } from './PictureTest';
 import { openCheckpointAt } from './Issues';
 import { isCutFile } from './PrintableDownloads';
+import { cutBy, cutChoices } from '../shared/cutMethod';
 import { printFile } from './printFile';
 
 /** A picture the Cricut prints (Print Then Cut, with its registration marks), rather than the browser. */
-const printThenCut = (p: MadePuzzle) => (p.kind === 'jigsaw' || p.kind === 'tangram') && !p.guideLines;
+const printThenCut = (p: MadePuzzle) => cutBy(p) === 'printThenCut' && (p.kind === 'jigsaw' || p.kind === 'tangram' || p.kind === 'cipherWheel' || p.kind === 'scytale');
 
 type Ticks = Record<string, string>; // "<step>|<team key>" → the fingerprint it was made from
 const storeKey = (id: string) => `cluehunt.make.${id}`;
@@ -51,8 +52,10 @@ export function MadeSoFar({ progress }: { progress: MakeProgress }) {
   return <span className="small muted">· Made {progress.made} of {progress.steps.length}{progress.changed && <span style={{ color: 'var(--brass-text)' }}> · changed since: make it again</span>}</span>;
 }
 
-export function MakeIt({ p, hunt, variants, files, progress, sight, workshop }: {
+export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, edit }: {
   p: MadePuzzle; hunt: Hunt; variants: PuzzleVariant[]; files: PrintableFile[]; progress: MakeProgress; sight: boolean; workshop: boolean;
+  /** Changes the puzzle (how it's cut); none when it's read-only. */
+  edit?: (fn: (x: MadePuzzle) => void) => void;
 }) {
   const O = useOrgLinks();
   const [team, setTeam] = useState('');
@@ -75,6 +78,7 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop }: 
           {variants.map((x) => <button key={x.key} type="button" className="mini" aria-pressed={x.key === v?.key} onClick={() => setTeam(x.key)}>{x.team && <TeamBadge mark={x.team} size={16} />} {x.name}</button>)}
         </>}
       </div>
+      <CutChoice p={p} edit={edit} />
       {!files.length && <span className="small" style={{ color: 'var(--brass-text)' }}>No files yet: it’s not ready. See Design it.</span>}
       <ol className="make-steps">
         {steps.map((s, i) => {
@@ -165,11 +169,33 @@ function CricutHelp({ file, step, onClose }: { file: PrintableFile; step: MakeSt
         <button type="button" className="mini" onClick={onClose}>Done</button>
       </div>
       <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
-        <li><b>{file.fileName}</b> is in your Downloads folder, and Design Space should be opening (your browser may ask first: allow it). Nothing? <a href={DESIGN_SPACE}>Open it again</a>, or start Cricut Design Space yourself. It needs the Design Space app on this computer.</li>
-        <li>Start a new project, then <b>Upload</b> → <b>Upload Image</b> → <b>Browse</b>, and choose {file.fileName}. Upload it, select it and <b>Add to Canvas</b>.</li>
+        <li><b>{file.fileName}</b> is in your Downloads folder, and Design Space is opening (your browser may ask first: allow it). Nothing? <a href={DESIGN_SPACE}>Open it again</a>, or start Cricut Design Space yourself.</li>
+        <li><b>The file doesn’t appear by itself:</b> Cricut lets no other app put a file on its canvas. In Design Space start a new project, then <b>Upload</b> → <b>Upload Image</b> → <b>Browse</b>, and choose {file.fileName} from Downloads. Upload it, select it and <b>Add to Canvas</b>.</li>
         {size && <li>Check its size on the canvas: <b>{size.w} × {size.h} mm</b> ({inches(size.w)} × {inches(size.h)} in). If it differs, unlock the size and type it in.</li>}
         <li>Then: {step.text}</li>
       </ol>
+    </div>
+  );
+}
+
+/** How a puzzle that's printed and cut gets cut, for kinds with a choice (cutMethod.ts): its files and steps follow it. */
+function CutChoice({ p, edit }: { p: MadePuzzle; edit?: (fn: (x: MadePuzzle) => void) => void }) {
+  const choices = cutChoices(p);
+  if (!choices.length) return null;
+  const now = cutBy(p);
+  const chosen = choices.find((c) => c.key === now)!;
+  const choose = (key: typeof now) => edit?.((x) => {
+    x.cutBy = key!;
+    if (x.kind === 'jigsaw' || x.kind === 'tangram') x.guideLines = key === 'hand'; // older copies of the app read this
+  });
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <div className="row wrap" role="radiogroup" aria-label="How you’ll cut it" style={{ gap: 6, alignItems: 'center' }}>
+        <span className="small" style={{ fontWeight: 600, marginRight: 4 }}>How you’ll cut it</span>
+        {choices.map((c, i) => <button key={c.key} type="button" role="radio" className="mini" aria-checked={c.key === now} aria-pressed={c.key === now} disabled={!edit}
+          onClick={() => c.key !== now && choose(c.key)}>{c.label}{i === 0 ? ' (suggested)' : ''}</button>)}
+      </div>
+      <span className="small muted">{chosen.blurb} The files and steps below follow it.</span>
     </div>
   );
 }

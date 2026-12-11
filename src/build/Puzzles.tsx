@@ -24,6 +24,7 @@ import type { ClueSet, Hunt, PrintableFile, Stop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { PictureField } from './PictureField';
 import { MadeSoFar, MakeIt, useMakeProgress } from './MakeIt';
+import { cutBy } from '../shared/cutMethod';
 import { stopVersion } from '../shared/clueSets';
 
 function useDraftPuzzles() {
@@ -337,7 +338,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
         <button type="button" role="tab" aria-selected={view === 'design'} className={view === 'design' ? 'active' : ''} onClick={() => setView('design')}>{readOnly ? 'Design' : 'Design it'}</button>
         <button type="button" role="tab" aria-selected={view === 'make'} className={view === 'make' ? 'active' : ''} onClick={() => setView('make')}>Make it{progress.started ? ` · ${progress.made} of ${progress.steps.length}` : ''}</button>
       </div>}
-      {open && view === 'make' && <MakeIt p={p} hunt={hunt} variants={variants} files={makeFiles(p, hunt, pictures)} progress={progress} sight={sight} workshop={workshop} />}
+      {open && view === 'make' && <MakeIt p={p} hunt={hunt} variants={variants} files={makeFiles(p, hunt, pictures)} progress={progress} sight={sight} workshop={workshop} edit={readOnly ? undefined : edit} />}
       {open && view === 'design' && <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="row wrap" style={{ gap: '12px 20px' }}>
           <label className="lbl" style={{ flex: '1 1 200px' }}>Name<input className="fld sm" value={p.name} onChange={(e) => edit((x) => { x.name = e.target.value; })} /></label>
@@ -560,12 +561,11 @@ function JigsawSettings({ p, edit }: { p: JigsawPuzzle; edit: EditFn<JigsawPuzzl
       <PictureField flex="1 1 300px" label="Picture (landscape works best; it’s cropped to fit)" value={p.picture} maxSide={2400} onChange={(url) => edit((x) => { x.picture = url; })} />
       <div className="col" style={{ gap: 6 }}>
         <label className="row small" style={{ gap: 8 }} title="Each team’s answer in big letters across the picture: the finished jigsaw shows the word they type in. It needs an answer at the checkpoint."><input type="checkbox" checked={p.answerOnPicture} onChange={(e) => edit((x) => { x.answerOnPicture = e.target.checked; })} />Print the answer across the picture</label>
-        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.guideLines} onChange={(e) => edit((x) => { x.guideLines = e.target.checked; })} />Print the piece lines (to cut by hand)</label>
       </div>
     </div>
     {p.answerOnPicture && <span className="small muted" style={{ flex: '1 1 100%' }}><b>Print the answer across the picture:</b> each team’s answer at the checkpoint is printed in big letters over the picture, so the finished jigsaw shows the word to type in. It needs an answer at the checkpoint (each team’s on its Version tab). Untick it when the picture is the point, such as one the camera recognises at a Sight checkpoint.</span>}
     {!p.answerOnPicture && <span className="small muted" style={{ flex: '1 1 100%' }}>Without the answer on the picture, the answer is optional. Give one if players find it another way (written on the back of the pieces, or a question about the picture); leave it blank when the picture is the clue itself, such as the thing a Sight checkpoint asks them to find. Then the puzzle sets no answer.</span>}
-    {!fitsPrintThenCut(p) && <span className="small" style={{ flex: '1 1 100%', color: 'var(--brass-text)' }}>Bigger than Cricut Print Then Cut’s {PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm: fine to cut by hand, too big to print and cut on a Cricut.</span>}
+    {cutBy(p) === 'printThenCut' && !fitsPrintThenCut(p) && <span className="small" style={{ flex: '1 1 100%', color: 'var(--brass-text)' }}>Bigger than Cricut Print Then Cut’s {PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm: fine to cut by hand, too big to print and cut on a Cricut.</span>}
   </>;
 }
 
@@ -597,7 +597,6 @@ function TangramSettings({ p, edit }: { p: TangramPuzzle; edit: EditFn<TangramPu
       {p.face === 'picture' && <PictureField flex="1 1 300px" label="Picture (it’s cropped square)" value={p.picture} maxSide={2400} onChange={(url) => edit((x) => { x.picture = url; })} />}
       <div className="col" style={{ gap: 6 }}>
         {p.face === 'picture' && <label className="row small" style={{ gap: 8 }} title="The answer in big letters across the picture: the finished square shows the word to type in. It needs an answer at the checkpoint."><input type="checkbox" checked={p.answerOnPicture} onChange={(e) => edit((x) => { x.answerOnPicture = e.target.checked; })} />Print the answer across the picture</label>}
-        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={p.guideLines} onChange={(e) => edit((x) => { x.guideLines = e.target.checked; })} />Print the piece lines (to cut by hand)</label>
       </div>
     </div>
     {p.face === 'qr' && <span className="small muted" style={{ flex: '1 1 100%' }}>Players can scan the finished square with the app’s Scan button: the code is the checkpoint’s answer, so it solves the checkpoint. A phone camera shows the word for them to type. It’s laid diamond-wise so no cut runs through the code’s big corner squares; tested to scan even when the pieces are put back a little crooked. 120 mm is comfortable; 80 mm is the smallest.</span>}

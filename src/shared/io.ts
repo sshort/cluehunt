@@ -299,6 +299,7 @@ export function cleanPuzzle(raw: unknown, stopIds: Set<string>, setIds: Set<stri
     id: str(p.id).trim().slice(0, 64) || `pz_${Math.random().toString(36).slice(2, 10)}`,
     name: str(p.name).trim().slice(0, 60), stopId: ids.has(str(p.stopId)) ? str(p.stopId) : '', answer: str(p.answer).trim().slice(0, 60),
     ...(Object.keys(teamAnswers).length ? { teamAnswers } : {}), ...(playedBy.length ? { playedBy } : {}), seed: str(p.seed).trim().slice(0, 40) || Math.random().toString(36).slice(2, 10),
+    ...(p.cutBy === 'print' || p.cutBy === 'printThenCut' || p.cutBy === 'hand' ? { cutBy: p.cutBy } : {}),
     ...(() => {
       // The card chosen for each part: a weight (gsm), a thickness (mm) and what it is, any of them.
       const materials = Object.fromEntries(Object.entries(obj(p.materials)).filter(([k]) => /^[a-z]{1,20}$/.test(k)).map(([k, v]) => {

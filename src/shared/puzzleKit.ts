@@ -25,6 +25,8 @@ export interface PuzzleBase {
   seed: string; // layouts come from it, so they stay the same until "Shuffle"
   /** Card or paper chosen for each of its parts (printMaterials' PUZZLE_PARTS), shown on Downloads and its files. */
   materials?: Record<string, PuzzleMaterial>;
+  /** How it's cut, for kinds both printed and cut (cutMethod.ts): blank for the kind's default. */
+  cutBy?: 'print' | 'printThenCut' | 'hand';
   /** A copy of a Workshop puzzle: which one, and the version copied (its updatedAt), to offer updates. */
   libraryId?: string;
   libraryAt?: string;
@@ -68,7 +70,7 @@ export const svgDataUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${e
 export function svgSizeMm(path: string): { w: number; h: number } | null {
   const comma = path.indexOf(',');
   if (!path.startsWith('data:image/svg+xml') || comma < 0) return null;
-  const head = decodeURIComponent(path.slice(comma + 1, comma + 1 + 600));
+  const head = decodeURIComponent(path.slice(comma + 1, comma + 1 + 600).replace(/%[0-9a-f]?$/i, '')); // not half an escape
   const w = /<svg[^>]*\swidth="([\d.]+)mm"/.exec(head)?.[1];
   const h = /<svg[^>]*\sheight="([\d.]+)mm"/.exec(head)?.[1];
   return w && h ? { w: +w, h: +h } : null;

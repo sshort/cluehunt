@@ -10,7 +10,7 @@ const NAMES: Record<string, string> = {
   answerOnPicture: 'answer across the picture', guideLines: 'piece lines', seed: 'layout', face: 'what’s on the square',
   materials: 'card or paper', clue: 'message card heading', decoys: 'decoy words', diameterMm: 'rod size', object: 'rod', stripMm: 'strip width',
   strips: 'strips', cardMm: 'card thickness', hideOrientation: 'hidden orientation', shareGrids: 'shared grids', kits: 'kits', riddles: 'riddles',
-  answer: 'sample word',
+  answer: 'sample word', cutBy: 'how it’s cut',
 };
 /** Not the puzzle's design: where it's played, and its tie to the Workshop. */
 const IGNORED = new Set(['id', 'stopId', 'libraryId', 'libraryAt', 'teamAnswers', 'playedBy']);

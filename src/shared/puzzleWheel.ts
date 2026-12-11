@@ -5,6 +5,7 @@
 // own scrambled disc and key, so another team's wheel decodes nonsense.
 import { CUT, esc, fileSlug, LETTERS, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import type { PrintableFile } from './types';
+import { cutBy } from './cutMethod';
 
 export interface CipherWheelPuzzle extends PuzzleBase {
   kind: 'cipherWheel';
@@ -133,5 +134,5 @@ export function wheelFiles(p: CipherWheelPuzzle, variants: PuzzleVariant[], plac
       puzzleFile(place, `${p.name} · ${v.name} wheel`, wheelPrintSvg(p, v), `${base}-wheel.svg`, `Discs ${n(R * 2)} mm and ${n(r * 2)} mm. Print at 100% on white card; join at the centre with a paper fastener.`, v.team),
       puzzleFile(place, `${p.name} · ${v.name} message card`, wheelCardSvg(p, v), `${base}-card.svg`, '120 × 70 mm. The key and the coded answer.', v.team),
     ];
-  }).concat(variants.length ? [puzzleFile(place, `${p.name} · wheel cut file`, wheelCutSvg(p), `${fileSlug(p.name)}-wheel-cut.svg`, 'Cricut cut file for every wheel: two circles and their centre holes. Attach it to a wheel print for Print Then Cut.')] : []);
+  }).concat(variants.length && cutBy(p) !== 'hand' ? [puzzleFile(place, `${p.name} · wheel cut file`, wheelCutSvg(p), `${fileSlug(p.name)}-wheel-cut.svg`, 'Cricut cut file for every wheel: two circles and their centre holes. Attach it to a wheel print for Print Then Cut.')] : []);
 }

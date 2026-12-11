@@ -117,7 +117,8 @@ describe('Letter grid and mask puzzles', () => {
     expect(jigsawCuts(j, a)).toHaveLength(2 + 3); // inner row and column lines
     expect(jigsawCuts(j, a)).not.toEqual(jigsawCuts(j, b));
     expect(jigsawPrintSvg(j, a)).toContain('>ANTLER<');
-    expect(jigsawCutSvg(j, a)).toContain('width="160mm"');
+    expect(jigsawCutSvg(j, a)).toContain('width="170mm"'); // print, stick, cut: a 5 mm border all round
+    expect(jigsawCutSvg({ ...j, cutBy: 'printThenCut' }, a)).toContain('width="160mm"');
     expect(puzzleFiles(h).map((f) => f.teamPack)).toEqual(['Elves', 'Elves', 'Reindeers', 'Reindeers']);
   });
   it('cipher wheel: each team’s card decodes to its answer with its own wheel, and not with another’s', () => {
