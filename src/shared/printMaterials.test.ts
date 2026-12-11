@@ -9,7 +9,7 @@ const jigsaw = (id: string, name: string, materials?: MadePuzzle['materials']): 
 describe('materialsFor', () => {
   it('gives advice for each made puzzle kind as well as the Christmas kit', () => {
     const m = materialsFor([file('Folded present'), file('Sliceform'), file('Jigsaw'), file('Jigsaw'), file('Letter grid & mask')]);
-    expect(m.tips.map((t) => t.item)).toEqual(['Parcel net', 'Parcel inserts', 'Sliceform strips and rails', 'Jigsaw picture', 'Masks', 'Letter grids and team cards']);
+    expect(m.tips.map((t) => t.item)).toEqual(['Parcel net', 'Parcel inserts', 'Sliceform strips and rails', 'Jigsaw picture sticker', 'Jigsaw backing card', 'Masks', 'Letter grids and team cards']);
     expect(m.cut).toBe(true);
     expect(m.score).toBe(true);
   });
@@ -27,14 +27,15 @@ describe('materialsFor', () => {
 
   it('uses the card an organiser chose for a puzzle, by weight or thickness', () => {
     const tips = materialsFor([file('Jigsaw', 'a')], [jigsaw('a', 'Team Jigsaw', { picture: { gsm: 350, note: 'matte photo card' } })]).tips;
-    expect(tips).toEqual([{ item: 'Jigsaw picture', advice: 'Matte photo card, 350 gsm.' }]);
+    expect(tips[0]).toEqual({ item: 'Jigsaw picture sticker', advice: 'Matte photo card, 350 gsm.' });
+    expect(tips[1].item).toBe('Jigsaw backing card');
     expect(materialText({ mm: 0.5 })).toBe('Card, 0.5 mm thick.');
   });
 
   it('names each puzzle when two of a kind use different card', () => {
     const tips = materialsFor([file('Jigsaw', 'a'), file('Jigsaw', 'b')], [jigsaw('a', 'Elves jigsaw', { picture: { gsm: 300 } }), jigsaw('b', 'Reindeers jigsaw')]).tips;
-    expect(tips.map((t) => t.item)).toEqual(['Elves jigsaw: Jigsaw picture', 'Reindeers jigsaw: Jigsaw picture']);
-    expect(tips[1].advice).toMatch(/^Photo paper/);
+    expect(tips.map((t) => t.item)).toEqual(['Elves jigsaw: Jigsaw picture sticker', 'Elves jigsaw: Jigsaw backing card', 'Reindeers jigsaw: Jigsaw picture sticker', 'Reindeers jigsaw: Jigsaw backing card']);
+    expect(tips[2].advice).toMatch(/sticker paper/);
   });
 
   it('gives a sliceform’s advice at its own card thickness', () => {
@@ -47,5 +48,7 @@ describe('materialsFor', () => {
     expect(partOfFile('gridMask', 'x-red-grid.svg')).toBe('grid');
     expect(partOfFile('gridMask', 'x-red-card.svg')).toBe('grid');
     expect(partOfFile('cipherWheel', 'x-card.svg')).toBe('discs');
+    expect(partOfFile('jigsaw', 'x-red-picture.svg')).toBe('picture');
+    expect(partOfFile('jigsaw', 'x-red-pieces.svg')).toBe('backing');
   });
 });
