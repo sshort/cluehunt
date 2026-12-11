@@ -8,6 +8,7 @@ import type { MadePuzzle } from '../shared/puzzles';
 import type { PuzzleVariant } from '../shared/puzzleKit';
 import { filesFor, makeFingerprint, makeSteps, type MakeStep } from '../shared/makeSteps';
 import { parcelSymbol } from '../shared/puzzleParcel';
+import { svgSizeMm } from '../shared/puzzleKit';
 import { stopVersion } from '../shared/clueSets';
 import { useOrgLinks } from '../play/GameRoutes';
 import { TeamBadge } from '../components/TeamBadge';
@@ -55,6 +56,7 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop }: 
 }) {
   const O = useOrgLinks();
   const [team, setTeam] = useState('');
+  const [cricut, setCricut] = useState<{ step: string; file: PrintableFile } | null>(null);
   const v = variants.length > 1 ? variants.find((x) => x.key === team) : variants[0];
   const these = v ? [v] : variants;
   const steps = makeSteps(p, variants, filesFor(files, v), sight);
@@ -90,10 +92,13 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop }: 
               {s.files.length > 0 && <div className="row wrap" style={{ gap: 6 }}>
                 {s.files.map((f) => <span key={f.fileName + f.label} className="row" style={{ gap: 0 }}>
                   <a className="btn sm ghost" href={f.path} download={f.fileName} title={f.description}>Download {short(f)}</a>
+                  {(isCutFile(f) || printThenCut(p)) && <button type="button" className="btn sm ghost" style={{ marginLeft: 4 }} aria-label={`Open ${short(f)} in Cricut Design Space`}
+                    title="Downloads it and opens Cricut Design Space in a new tab, with how to upload it" onClick={() => { downloadFile(f); window.open(DESIGN_SPACE, '_blank', 'noopener'); setCricut({ step: s.id, file: f }); }}>Cricut</button>}
                   {!isCutFile(f) && <button type="button" className="btn sm ghost" style={{ marginLeft: 4 }} onClick={() => void printFile(f)} aria-label={`Print ${short(f)}`}
                     title={printThenCut(p) ? 'Prints it here at its real size, to cut by hand. For Cricut Print Then Cut, print it from Design Space instead: that adds the marks the Cricut reads.' : 'Prints it at its real size: keep the print dialog’s scale at 100% (no “fit to page”).'}>Print</button>}
                 </span>)}
               </div>}
+              {cricut?.step === s.id && <CricutHelp file={cricut.file} step={s} onClose={() => setCricut(null)} />}
               {s.check && <Check p={p} hunt={hunt} variants={variants} these={these} kind={s.check} workshop={workshop} onArrival={(key) => openCheckpointAt(p.stopId, 'arrival', key)} arrivalHref={O.build()} />}
             </li>
           );
@@ -122,5 +127,37 @@ function Check({ p, hunt, variants, these, kind, workshop, onArrival, arrivalHre
     <ul className="small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
       {reads.map((x) => <li key={x.key}>{x.name}{p.kind === 'parcel' ? `, the ${parcelSymbol(variants, x).name} under the tick` : ''}: it should {kind === 'scan' ? 'scan as' : 'read'} <b style={{ letterSpacing: '.08em' }}>{x.answer}</b></li>)}
     </ul>
+  );
+}
+
+const DESIGN_SPACE = 'https://design.cricut.com/';
+
+function downloadFile(f: PrintableFile) {
+  const a = document.createElement('a');
+  a.href = f.path;
+  a.download = f.fileName ?? 'puzzle.svg';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+
+/** Cricut doesn't let other sites send it a file, so: downloaded, Design Space opened, and how to upload it. */
+function CricutHelp({ file, step, onClose }: { file: PrintableFile; step: MakeStep; onClose: () => void }) {
+  const size = svgSizeMm(file.path);
+  const inches = (mm: number) => (mm / 25.4).toFixed(2);
+  return (
+    <div className="note small" role="status" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+      <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+        <b style={{ flex: 1 }}>Into Cricut Design Space</b>
+        <button type="button" className="mini" onClick={onClose}>Done</button>
+      </div>
+      <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
+        <li><b>{file.fileName}</b> is in your Downloads folder, and Design Space opened in a new tab (<a href={DESIGN_SPACE} target="_blank" rel="noopener noreferrer">open it again</a>). Sign in if it asks.</li>
+        <li>Start a new project, then <b>Upload</b> → <b>Upload Image</b> → <b>Browse</b>, and choose {file.fileName}. Upload it, select it and <b>Add to Canvas</b>.</li>
+        {size && <li>Check its size on the canvas: <b>{size.w} × {size.h} mm</b> ({inches(size.w)} × {inches(size.h)} in). If it differs, unlock the size and type it in.</li>}
+        <li>Then: {step.text}</li>
+      </ol>
+    </div>
   );
 }
