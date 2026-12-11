@@ -1,7 +1,7 @@
 import { sameJson } from '../shared/sameJson';
 import { OrgNav } from '../components/OrgNav';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
 import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, tagUrl } from '../components/Qr';
 import { starterPath } from '../shared/joinScan';
@@ -31,6 +31,10 @@ import { CipherDialFields } from './ChallengeFields';
 import * as E from '../shared/engine';
 import { challengeKinds, featuresForStopType, featuresOf, photoCovered, sightCovered } from '../shared/features';
 import { discardUnpublished, getDB, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, useCloudStatus, saveDraft, setStopGps, uid, useDB, useNow, useOpenGame } from '../shared/store';
+import { notePhotoPlace, PhotoPlaceOffer } from './photoPlace';
+import { parseLocation } from '../shared/locate';
+
+const LocationMap = lazy(() => import('./LocationMap'));
 import { moveStop } from '../shared/games';
 import { gameMessages, standardMessagesFor } from '../shared/messages';
 import { mapsPointUrl } from '../shared/gmaps';
@@ -956,8 +960,35 @@ function HintsTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
   );
 }
 
-/** The stop's GPS location: set by walking the route, or typed in. Setup confirms it on the day. */
-function GpsFields({ stop }: { stop: Stop }) {
+/** A pasted map link, coordinates or Plus Code, as the checkpoint's location. */
+function PasteLocation({ stop }: { stop: Stop }) {
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const use = (raw: string) => {
+    if (!raw.trim()) return;
+    // A short Plus Code needs a place nearby: the hunt's other checkpoints.
+    const near = getDB().draft.stops.map((s) => E.stopGps(s)).find((g) => g);
+    const r = parseLocation(raw, near && { lat: near.lat, lng: near.lng });
+    if ('error' in r) return setMsg({ ok: false, text: r.error });
+    setStopGps(stop.id, { ...r.at, at: Date.now(), by: 'manual' });
+    setText('');
+    setMsg({ ok: true, text: `Set from the ${r.from}: ${r.at.lat}, ${r.at.lng}.` });
+  };
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <form className="row wrap" style={{ gap: 6 }} onSubmit={(e) => { e.preventDefault(); use(text); }}>
+        <input className="fld sm" style={{ flex: '1 1 260px' }} value={text} onChange={(e) => { setText(e.target.value); setMsg(null); }}
+          onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t) { e.preventDefault(); setText(t); use(t); } }}
+          placeholder="Paste a Google or Apple Maps link, coordinates or a Plus Code" aria-label="Paste a location" />
+        <button className="mini" type="submit">Use it</button>
+      </form>
+      {msg && <span className="small" role="status" style={{ color: msg.ok ? 'var(--green)' : 'var(--brass-text)' }}>{msg.text}</span>}
+    </div>
+  );
+}
+
+/** The stop's GPS location: on the map, pasted, typed, from a photo, or read on site (the route walk, setup). */
+function GpsFields({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
   const O = useOrgLinks();
   const g = E.stopGps(stop);
   const [lat, setLat] = useState(g ? String(g.lat) : '');
@@ -977,6 +1008,11 @@ function GpsFields({ stop }: { stop: Stop }) {
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>GPS location</h2>
         <Link to={`${O.build('walk')}?stop=${stop.id}`} className="ghost">Set it on the route walk</Link>
       </div>
+      <PhotoPlaceOffer stop={stop} />
+      <Suspense fallback={<div className="location-map" style={{ height: 320 }} />}>
+        <LocationMap hunt={hunt} selectedId={stop.id} height={320} />
+      </Suspense>
+      <PasteLocation stop={stop} />
       <div className="row wrap" style={{ gap: 16 }}>
         <Field label="Latitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lat} placeholder="Decimal degrees, north +" onChange={(e) => setLat(e.target.value)} onBlur={commit} /></Field>
         <Field label="Longitude" flex="1 1 160px"><input className="fld sm" inputMode="decimal" value={lng} placeholder="Decimal degrees, east +" onChange={(e) => setLng(e.target.value)} onBlur={commit} /></Field>
@@ -996,14 +1032,14 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
   return (
     <>
       <Field label="“Find me” description"><input className="fld sm" value={stop.findMe} onChange={(e) => edit((s) => { s.findMe = e.target.value; })} /></Field>
-      <PictureField label="Photo of the spot (organisers only: players never see it)" value={stop.spotPhoto} allowUrl={false} maxSide={1280} onChange={(url) => edit((s) => { if (url) s.spotPhoto = url; else delete s.spotPhoto; })} />
+      <PictureField label="Photo of the spot (organisers only: players never see it)" value={stop.spotPhoto} allowUrl={false} maxSide={1280} onFile={(f) => void notePhotoPlace(stop.id, f, 'spot photo')} onChange={(url) => edit((s) => { if (url) s.spotPhoto = url; else delete s.spotPhoto; })} />
       <Field label="Backup spot"><input className="fld sm" value={stop.backupSpot} placeholder="If this spot is unavailable" onChange={(e) => edit((s) => { s.backupSpot = e.target.value; })} /></Field>
       <div className="row wrap"><Field label={stop.type === 'Live staff' ? 'Manual code (the staff password)' : 'Manual code'} flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
       <div className="col" style={{ gap: 8 }}>
         <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>Click to move it</span></span>
         <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} pins={builderPins} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} onMovePin={(_, x, y) => edit((s) => { s.map = { x, y }; })} draggable={[stop.id]} />
       </div>
-      <GpsFields stop={stop} />
+      <GpsFields stop={stop} hunt={hunt} />
       {featuresOf(hunt).hotCold && <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>Hot or cold</h2>
         <div className="row wrap" style={{ gap: 16 }}>
@@ -1295,10 +1331,20 @@ function MapSection() {
     <Section>
       <section className="card r16">
         <div className="spread wrap">
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2>
-          <select className="fld sm" style={{ width: 280 }} value={sel} onChange={(e) => setSel(e.target.value)}>
-            {hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, i)} · {s.name}</option>)}
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Checkpoints on the map</h2>
+          <select className="fld sm" style={{ width: 280 }} value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Checkpoint to place">
+            {hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, i)} · {s.name}{E.stopGps(s) ? '' : ' (no location yet)'}</option>)}
           </select>
+        </div>
+        <Suspense fallback={<div className="location-map" style={{ height: 460 }} />}>
+          <LocationMap hunt={hunt} selectedId={sel} onSelect={setSel} height={460} />
+        </Suspense>
+        <span className="small muted">{hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} checkpoints have a location. Each checkpoint’s Placement tab can also take a pasted map link or the place its photo was taken.</span>
+      </section>
+      <section className="card r16">
+        <div className="spread wrap">
+          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Site plan</h2>
+          <span className="small muted">Placing {E.stopLabel(hunt, idx)} · {hunt.stops[idx]?.name}</span>
         </div>
         <PictureField label="Site plan picture: the venue’s map or a photo of it (only organisers see it)" value={hunt.sitePlan} allowUrl={false} maxSide={2400} onChange={(url) => set((h) => { if (url) h.sitePlan = url; else delete h.sitePlan; })} />
         {hunt.sitePlan && (

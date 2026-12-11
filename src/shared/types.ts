@@ -65,7 +65,7 @@ export interface HotColdConfig {
 
 // Where a stop is. Set while building (route walk, or typed in), confirmed or set
 // on site during setup. It is the hot-or-cold target and what setup checks against.
-export type GpsSource = 'walk' | 'setup' | 'manual' | 'estimate';
+export type GpsSource = 'walk' | 'setup' | 'manual' | 'estimate' | 'map' | 'photo';
 
 export interface StopGps {
   lat: number;
