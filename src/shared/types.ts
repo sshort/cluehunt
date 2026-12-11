@@ -13,6 +13,8 @@ export interface SightRef {
   fp?: number; // 2: fingerprinted with the square views (src/components/sightViews.ts)
   heading?: number; // compass heading the photo was taken facing, 0–359
   photo?: string; // the reference photo (organisers only: players' copy drops it)
+  /** Made from a puzzle's picture (Use the jigsaw's picture): which puzzle, and its picture then. Builder → Issues says when it's changed since. */
+  fromPuzzle?: { id: string; picture: string };
 }
 /** A Sight checkpoint is found by pointing the camera at a real thing: a sculpture, building, tree or sign. */
 export interface SightStop {

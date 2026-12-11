@@ -7,7 +7,8 @@ import { SIGHT_FP } from '../shared/sight';
 import { saveDraft, useDB } from '../shared/store';
 import type { Hunt, SightStop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
-import { freshFingerprints } from './SightTab';
+import { freshFingerprints, viewFromPicture } from './SightTab';
+import { stalePuzzleRefs } from '../shared/sightPuzzle';
 
 const TAB_NAMES = { clue: 'Clue', arrival: 'Arrival', activity: 'At the checkpoint', place: 'Placement' } as const;
 const PAGE_NAMES: Record<string, string> = { features: 'Features', goal: 'Goal', puzzles: 'Puzzles', teams: 'Teams', print: 'Print' };
@@ -52,6 +53,26 @@ async function updateAllFingerprints(hunt: Hunt): Promise<{ hunt: Hunt; failed: 
   return { hunt: next, failed };
 }
 
+/** Reference photos made from puzzle pictures that have changed since: made again from the pictures now. */
+async function updatePuzzlePictures(hunt: Hunt): Promise<{ hunt: Hunt; failed: string[] }> {
+  const next = structuredClone(hunt);
+  const failed: string[] = [];
+  for (const old of stalePuzzleRefs(hunt)) {
+    const stop = next.stops.find((s) => s.id === old.stopId)!;
+    const sight = old.teamId ? next.clueSets?.find((c) => c.id === old.teamId)?.overrides[old.stopId]?.sight : stop.sight;
+    if (!sight) continue;
+    try {
+      const { ref, ghost } = await viewFromPicture(old.picture);
+      // Same place, same heading: the view is the same, its picture new.
+      sight.refs[old.index] = { ...sight.refs[old.index], ...ref, fromPuzzle: { id: old.puzzle.id, picture: old.picture } };
+      if (old.index === 0 && sight.ghost) sight.ghost = ghost;
+    } catch (e) {
+      failed.push(`${stop.name}: ${e instanceof Error ? e.message : 'couldn’t load the picture.'}`);
+    }
+  }
+  return { hunt: next, failed };
+}
+
 export function IssuesSection() {
   const db = useDB();
   const hunt = db.draft;
@@ -65,13 +86,13 @@ export function IssuesSection() {
     saveDraft(next);
     setNote(`Done: ${i.quickFix!.label.toLowerCase()}.`);
   };
-  const fingerprints = async () => {
+  const fingerprints = async (what: 'fingerprints' | 'pictures') => {
     setNote('');
-    setBusy('Updating the fingerprints… (the first time loads about 8 MB)');
+    setBusy(what === 'pictures' ? 'Updating the reference photos… (the first time loads about 8 MB)' : 'Updating the fingerprints… (the first time loads about 8 MB)');
     try {
-      const r = await updateAllFingerprints(hunt);
+      const r = await (what === 'pictures' ? updatePuzzlePictures : updateAllFingerprints)(hunt);
       saveDraft(r.hunt);
-      setNote(r.failed.length ? `Some couldn’t be updated: ${r.failed.join(' ')}` : 'Fingerprints updated.');
+      setNote(r.failed.length ? `Some couldn’t be updated: ${r.failed.join(' ')}` : what === 'pictures' ? 'Reference photos updated to the puzzles’ pictures.' : 'Fingerprints updated.');
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Couldn’t update the fingerprints.');
     } finally {
@@ -100,7 +121,8 @@ export function IssuesSection() {
               </span>
               <span className="row" style={{ gap: 8, flexShrink: 0 }}>
                 {i.quickFix && <button className="btn sm" onClick={() => quick(i)}>{i.quickFix.label}</button>}
-                {i.fingerprints && <button className="btn sm" disabled={!!busy} onClick={() => void fingerprints()}>Update fingerprints</button>}
+                {i.fingerprints && <button className="btn sm" disabled={!!busy} onClick={() => void fingerprints('fingerprints')}>Update fingerprints</button>}
+                {i.puzzlePictures && <button className="btn sm" disabled={!!busy} onClick={() => void fingerprints('pictures')}>Use the new pictures</button>}
                 <button className="ghost sm" onClick={open.go}>{open.label}</button>
               </span>
             </div>

@@ -155,6 +155,14 @@ function cleanFeatures(v: unknown): NonNullable<Hunt['features']> {
 const nums = (v: unknown, n: number): number[] | null =>
   Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= 1.0001) ? (v as number[]) : null;
 
+/** A reference photo's tie to the puzzle picture it was made from: a puzzle id and a picture, or none. */
+function fromPuzzle(v: unknown): { fromPuzzle?: { id: string; picture: string } } {
+  const o = obj(v);
+  const id = str(o.id);
+  const picture = cleanPicture(o.picture);
+  return /^[A-Za-z0-9_-]{1,64}$/.test(id) && picture ? { fromPuzzle: { id, picture } } : {};
+}
+
 /** A photo fingerprint from a file: right lengths, finite numbers, or dropped. */
 function cleanSight(v: unknown): SightStop {
   const o = obj(v);
@@ -162,7 +170,7 @@ function cleanSight(v: unknown): SightStop {
     const x = obj(r);
     if (!validEmbedding(x.emb)) return [];
     const zoom = (Array.isArray(x.zoom) ? x.zoom : []).filter(validEmbedding).slice(0, 8);
-    return [{ emb: x.emb, ...(zoom.length ? { zoom } : {}), ...(x.fp === 2 ? { fp: 2 } : {}), ...(typeof x.heading === 'number' && x.heading >= 0 && x.heading < 360 ? { heading: Math.round(x.heading) } : {}), ...(cleanPicture(x.photo) ? { photo: cleanPicture(x.photo) } : {}) }];
+    return [{ emb: x.emb, ...(zoom.length ? { zoom } : {}), ...(x.fp === 2 ? { fp: 2 } : {}), ...(typeof x.heading === 'number' && x.heading >= 0 && x.heading < 360 ? { heading: Math.round(x.heading) } : {}), ...(cleanPicture(x.photo) ? { photo: cleanPicture(x.photo) } : {}), ...fromPuzzle(x.fromPuzzle) }];
   });
   const t = num(o.threshold, SIGHT_DEFAULTS.threshold);
   const r = num(o.radiusM, SIGHT_DEFAULTS.radiusM);

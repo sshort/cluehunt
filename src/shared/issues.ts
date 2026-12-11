@@ -7,6 +7,7 @@ import { plannedGps } from './engine';
 import { featuresForStopType, featuresOf, gameWarnings, type WarningFix } from './features';
 import { goalProblems } from './goal';
 import { puzzlePlaced, puzzleProblem } from './puzzles';
+import { stalePuzzleRefs } from './sightPuzzle';
 import type { Hunt, Stop } from './types';
 
 export type IssueFix = WarningFix | { stopId: string; tab: 'clue' | 'place' } | 'puzzles' | 'teams' | 'print';
@@ -21,6 +22,8 @@ export interface Issue {
   quickFix?: { label: string; apply: (h: Hunt) => void };
   /** Fixed by updating Sight reference photos' fingerprints. */
   fingerprints?: boolean;
+  /** Fixed by making reference photos again from their puzzles' pictures now (sightPuzzle.ts). */
+  puzzlePictures?: boolean;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} checkpoint${n > 1 ? 's' : ''} ${n > 1 ? many : one}`;
@@ -69,6 +72,23 @@ export function huntIssues(h: Hunt): Issue[] {
   if (f.hotCold) {
     const noGps = h.stops.filter((s) => s.hotCold.enabled && !plannedGps(s));
     if (noGps.length) out.push({ text: `${plural(noGps.length, 'uses', 'use')} hot or cold with no real GPS location: set one in Placement or on the route walk, or the meter has no target`, fix: at(noGps, 'place') });
+  }
+
+  // Reference photos made from a puzzle's picture, which has changed since (or the version plays another puzzle now).
+  const old = stalePuzzleRefs(h);
+  if (old.length) {
+    const first = old[0];
+    const where = (r: typeof first) => {
+      const stop = h.stops.find((s) => s.id === r.stopId)!;
+      const team = r.teamId ? h.clueSets?.find((c) => c.id === r.teamId) : undefined;
+      return `${stop.name}${team ? ` (${team.name})` : ''}`;
+    };
+    const places = [...new Set(old.map(where))];
+    out.push({
+      text: `${places.length > 1 ? `${places.length} Sight checkpoint versions have` : `${places[0]} has`} a reference photo of an older puzzle picture${places.length > 1 ? ` (${places.join(', ')})` : ` (${first.puzzle.name}’s picture has changed)`}: the camera looks for the old picture`,
+      fix: { stopId: first.stopId, tab: 'arrival', ...(first.teamId ? { teamId: first.teamId } : {}) },
+      puzzlePictures: true,
+    });
   }
 
   for (const p of goalProblems(h)) out.push({ text: p, fix: 'goal' });

@@ -10,6 +10,8 @@ import { storePicture } from '../shared/pictures';
 import { encodeEmbedding, SIGHT_DEFAULTS, SIGHT_FP } from '../shared/sight';
 import { traceGhost } from '../components/ghost';
 import { withRivals } from '../shared/clueSets';
+import { puzzleFor } from '../shared/puzzles';
+import { puzzlePicture } from '../shared/sightPuzzle';
 import { PictureTest } from './PictureTest';
 import { referenceViews } from '../components/sightViews';
 import { api } from '../shared/api';
@@ -66,6 +68,12 @@ export async function freshFingerprints(refs: SightRef[]): Promise<{ refs: Sight
   return { refs: refs.map((r) => (r.photo && done.has(r.photo) ? { ...r, ...done.get(r.photo)! } : r)), failed };
 }
 
+/** A reference view from a picture: its fingerprints and the photo to keep, and its outline (for a first view). */
+export async function viewFromPicture(url: string): Promise<{ ref: Pick<SightRef, 'emb' | 'zoom' | 'fp' | 'photo'>; ghost: string }> {
+  const { img, photo } = await readablePhoto(url);
+  return { ref: { ...(await fingerprint(img)), photo }, ghost: traceGhost(img) };
+}
+
 const MAX_REFS = 4;
 const EMPTY: SightStop = { refs: [], showGhost: true, threshold: SIGHT_DEFAULTS.threshold, radiusM: SIGHT_DEFAULTS.radiusM };
 
@@ -88,7 +96,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
   };
 
   /** Add a view from a picture: store the photo (organisers only), fingerprint it, and trace the ghost from the first. */
-  const addFrom = async (photoUrl: string) => {
+  const addFrom = async (photoUrl: string, fromPuzzle?: SightRef['fromPuzzle']) => {
     setBusy('Recognising the picture… (the first time loads about 8 MB)');
     try {
       const { img, photo } = await readablePhoto(photoUrl);
@@ -98,7 +106,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
       const ghost = first ? traceGhost(img) : undefined;
       setSight((s) => {
         if (s.refs.length >= MAX_REFS) return;
-        s.refs.push({ ...fp, photo });
+        s.refs.push({ ...fp, photo, ...(fromPuzzle ? { fromPuzzle } : {}) });
         if (ghost) s.ghost = ghost;
       });
     } catch (e) {
@@ -150,6 +158,10 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
     }
   };
   const spotUsed = !!stop.spotPhoto && sight.refs.some((r) => r.photo === stop.spotPhoto);
+  // The picture puzzle this version plays here (a jigsaw, or a tangram with a picture): once assembled, its picture is what the camera sees.
+  const puzzle = puzzleFor(hunt, stop.id, teamId ?? '');
+  const picture = puzzlePicture(puzzle);
+  const pictureUsed = !!picture && sight.refs.some((r) => r.fromPuzzle?.id === puzzle!.id && r.fromPuzzle.picture === picture);
   const baseStop = hunt.stops.find((s) => s.id === stop.id) ?? stop;
 
   return (
@@ -163,7 +175,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
           <figure key={i} className="col" style={{ gap: 6, margin: 0, width: 150 }}>
             {r.photo ? <img src={r.photo} alt={`Reference view ${i + 1}`} style={{ width: 150, height: 112, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--line)' }} />
               : <div style={{ width: 150, height: 112, borderRadius: 10, background: 'var(--paper)' }} />}
-            <figcaption className="small muted">View {i + 1}{i === 0 && sight.ghost ? ' · outline' : ''}</figcaption>
+            <figcaption className="small muted">View {i + 1}{i === 0 && sight.ghost ? ' · outline' : ''}{r.fromPuzzle ? ` · ${r.fromPuzzle.id === puzzle?.id && r.fromPuzzle.picture === picture ? `${puzzle!.name}’s picture` : 'an older puzzle picture'}` : ''}</figcaption>
             <button className="mini" style={{ color: 'var(--error)', alignSelf: 'flex-start' }} onClick={() => remove(i)}>Remove</button>
           </figure>
         ))}
@@ -186,6 +198,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
       <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFile(e.target.files?.[0])} />
       <div className="row wrap" style={{ gap: 8 }}>
         <button className="ghost" disabled={!!busy || sight.refs.length >= MAX_REFS} onClick={() => file.current?.click()}>{sight.refs.length ? '+ Take another view' : '+ Take a reference photo'}</button>
+        {picture && !pictureUsed && sight.refs.length < MAX_REFS && <button className="ghost" disabled={!!busy} title="Its assembled picture is what players point the camera at. If its picture changes, Builder → Issues says so and updates this view." onClick={() => { setErr(''); void addFrom(picture, { id: puzzle!.id, picture }); }}>Use {puzzle!.name}’s picture</button>}
         {stop.spotPhoto && !spotUsed && sight.refs.length < MAX_REFS && <button className="ghost" disabled={!!busy} onClick={() => { setErr(''); void addFrom(stop.spotPhoto!); }}>Use the spot photo</button>}
         {sight.refs.length > 0 && <button className="ghost" onClick={() => setTrying((t) => !t)}>{trying ? 'Stop trying it' : 'Try it with the camera'}</button>}
       </div>
