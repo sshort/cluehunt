@@ -131,7 +131,10 @@ export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
         const cmp = E.compareToPlan(plan, gps);
         if (cmp.within) {
           patch({ gps, gpsSkipped: undefined, gpsCheck: { outcome: 'confirmed', distM: cmp.distM } });
-          setMsg({ ok: !fuzzy, text: `Confirmed: ${cmp.distM} m from the planned spot (±${acc} m).${fuzzy}` });
+          // A plan set from a desk (a map pin, a photo, typed): the reading here is better, so keep it.
+          const better = E.gpsFromDesk(plan) && stop;
+          if (better) setStopGps(stop.id, { ...gps, by: 'setup' });
+          setMsg({ ok: !fuzzy, text: `Confirmed: ${cmp.distM} m from the planned spot (±${acc} m)${better ? ` · this reading is now ${stop.name}’s location` : ''}.${fuzzy}` });
         } else {
           patch({ gps, gpsSkipped: undefined, gpsCheck: { outcome: 'mismatch', distM: cmp.distM } });
           setMsg(null);

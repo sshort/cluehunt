@@ -1,9 +1,10 @@
 // Route walk (builder, phone): walk the hunt in stop order and set each stop's
 // GPS location at its hiding spot. Saved to the draft; setup later confirms it.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import * as E from '../shared/engine';
-import { haversineM, sampleGps } from '../shared/hotcold';
+import { haversineM } from '../shared/hotcold';
+import { GpsCapture } from './GpsCapture';
 import { mapsPointUrl } from '../shared/gmaps';
 import { setStopGps, useDB } from '../shared/store';
 import { Phone } from '../play/PlayShell';
@@ -14,11 +15,15 @@ export function RouteWalk() {
   const db = useDB();
   const hunt = db.draft;
   const [params, setParams] = useSearchParams();
-  const firstUnset = Math.max(0, hunt.stops.findIndex((s) => !E.plannedGps(s)));
+  // The first without a location; then the first only set from a desk, to confirm here.
+  const unset = hunt.stops.findIndex((s) => !E.plannedGps(s));
+  const firstUnset = Math.max(0, unset >= 0 ? unset : hunt.stops.findIndex((s) => E.gpsFromDesk(E.plannedGps(s))));
   const wanted = hunt.stops.findIndex((s) => s.id === params.get('stop'));
   const idx = wanted >= 0 ? wanted : firstUnset;
   const stop = hunt.stops[idx];
-  const [busy, setBusy] = useState(false);
+  // Stay on this checkpoint once it's set (otherwise "the first without a location" moves on by itself).
+  useEffect(() => { if (wanted < 0 && stop) setParams({ stop: stop.id }, { replace: true }); }, [wanted, stop, setParams]);
+  const busy = false;
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   if (!stop) return <Phone><div className="phone-body">No checkpoints yet. <Link to={O.build()}>Back to the Builder</Link></div></Phone>;
@@ -31,24 +36,6 @@ export function RouteWalk() {
   const go = (k: number) => {
     setParams({ stop: hunt.stops[Math.max(0, Math.min(hunt.stops.length - 1, k))].id });
     setMsg(null);
-  };
-
-  const capture = async () => {
-    setBusy(true);
-    setMsg({ ok: true, text: 'Hold still at the hiding spot. Reading GPS…' });
-    try {
-      const f = await sampleGps(5000);
-      const acc = Math.round(f.acc);
-      setStopGps(stop.id, { lat: +f.lat.toFixed(6), lng: +f.lng.toFixed(6), acc: f.acc, at: Date.now(), by: 'walk' });
-      const fuzzy = stop.hotCold.enabled ? acc > stop.hotCold.radiusM : acc > 30;
-      setMsg(fuzzy
-        ? { ok: false, text: `Saved, but ±${acc} m is fuzzy${stop.hotCold.enabled ? ` for a ${stop.hotCold.radiusM} m hot-or-cold circle` : ''}. Step into the open and set it again.` }
-        : { ok: true, text: `Saved: ${f.lat.toFixed(5)}, ${f.lng.toFixed(5)} (±${acc} m).` });
-    } catch (e) {
-      setMsg({ ok: false, text: `${e instanceof Error ? e.message : 'No GPS reading.'}${stop.hotCold.enabled ? '' : ' Indoors that’s normal: you can skip this checkpoint.'}` });
-    } finally {
-      setBusy(false);
-    }
   };
 
   return (
@@ -88,7 +75,8 @@ export function RouteWalk() {
           </div>
         </section>
 
-        <button className="btn big" disabled={busy} onClick={capture}>{planned ? 'Set again here' : 'Set GPS location here'}</button>
+        {planned && E.gpsFromDesk(planned) && <div className="note small">This location was {planned.by === 'photo' ? 'taken from a photo' : planned.by === 'map' ? 'placed on a map' : 'typed in'}: set it here to confirm it.</div>}
+        <GpsCapture key={stop.id} stop={stop} label={planned ? 'Set again here' : 'Set GPS location here'} />
         {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
         {planned && <button className="mini" style={{ alignSelf: 'center', color: 'var(--error)' }} disabled={busy} onClick={() => { setStopGps(stop.id, undefined); setMsg({ ok: true, text: 'Location cleared.' }); }}>Clear location</button>}
         <span className="small muted" style={{ lineHeight: 1.45 }}>Stand where the item will be hidden. Locations go into the draft; publish to use them in play. The setup walkthrough confirms them on the day.</span>
