@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-11T11:59:48.617Z",
+  "exportedAt": "2026-12-11T15:14:28.127Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -383,7 +383,7 @@
           "x": 50,
           "y": 60.5
         },
-        "clue": "You have reached Santa's gift box, locked with a real cryptex. Unscramble the six letters you collected along the way into a festive word, turn the cryptex wheels to spell it, and open the box. Show the host what's inside.",
+        "clue": "You have reached Santa's gift box, locked with a key thats inside a real cryptex. Unscramble the six letters you collected along the way into a festive word, turn the cryptex wheels to spell it, get the key and open the box. ",
         "code": "XMS-08",
         "lock": {
           "kind": "cryptex",
@@ -426,6 +426,8 @@
         "decoys": "BELL, SNOW, NOEL",
         "sizeMm": 100,
         "stopId": "",
+        "libraryAt": "2026-12-11T15:07:01.925Z",
+        "libraryId": "lib_b8330ff3-e9a2-40fc-b584-8328fc5c6c6e",
         "shareGrids": true
       },
       {
@@ -437,7 +439,9 @@
         "cardMm": 0.4,
         "stopId": "carols",
         "strips": 6,
-        "widthMm": 160
+        "widthMm": 160,
+        "libraryAt": "2026-12-11T15:07:00.718Z",
+        "libraryId": "lib_72e772b0-e687-472c-b41f-bccc299785e6"
       },
       {
         "id": "pz_mxhfvrmlqjg1ampl",
@@ -453,6 +457,12 @@
         "heightMm": 120,
         "libraryAt": "2026-12-10T10:55:37.170Z",
         "libraryId": "lib_977b79ee-7433-4104-b807-18de3baa1a09",
+        "materials": {
+          "picture": {
+            "mm": 1,
+            "note": "Kraft Greyboard"
+          }
+        },
         "guideLines": false,
         "answerOnPicture": false
       },
@@ -470,6 +480,12 @@
         "heightMm": 120,
         "libraryAt": "2026-12-10T10:55:53.115Z",
         "libraryId": "lib_aef8f568-f82d-4a9e-86b7-cbecdd698f95",
+        "materials": {
+          "picture": {
+            "mm": 1,
+            "note": "Kraft Greyboard"
+          }
+        },
         "guideLines": false,
         "answerOnPicture": false
       },
@@ -477,10 +493,10 @@
         "id": "pz_parcel",
         "kind": "parcel",
         "name": "Parcel",
-        "stopId": "present",
-        "answer": "ENVELOPE",
         "seed": "xmas-parcel",
-        "decoys": "STOCKING, SNOWBALL, REINDEER"
+        "answer": "ENVELOPE",
+        "decoys": "STOCKING, SNOWBALL, REINDEER",
+        "stopId": "present"
       }
     ],
     "scoring": {
@@ -556,7 +572,7 @@
             }
           },
           "twelve-days": {
-            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together, then count every lord a-leaping the true love gives across all twelve days.",
+            "clue": "The carol counts up from a partridge to the last gift. Sing a few lines of “The Twelve Days of Christmas” through together, then count every lord a-leaping the true love gives across all twelve days.",
             "hints": [
               "The lords first arrive on the tenth day, and each verse after repeats every gift before it.",
               "Ten lords on the tenth, eleventh and twelfth days.",
@@ -653,7 +669,7 @@
             }
           },
           "twelve-days": {
-            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together, then count every swan a-swimming the true love gives across all twelve days.",
+            "clue": "The carol counts up from a partridge to the last gift. Sing a few lines of “The Twelve Days of Christmas” through together, then count every swan a-swimming the true love gives across all twelve days.",
             "hints": [
               "The swans first arrive on the seventh day, and each verse after repeats every gift before it.",
               "Seven swans on each day from the seventh to the twelfth: that’s six days.",
