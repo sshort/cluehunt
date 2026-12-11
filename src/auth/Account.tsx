@@ -127,11 +127,6 @@ export function AccountSecurity() {
         </form>
       </section>
       <ApiKeys />
-      <section className="card r16">
-        <h2>Sign out</h2>
-        <span className="small muted">Sign out of the Builder and Games Master on this device. Your other devices stay signed in.</span>
-        <button className="btn outline" onClick={() => void api.logout().catch(() => {}).then(() => { setWho(null); setMessage(''); })}>Sign out</button>
-      </section>
       {message && <div className="note" role="status">{message}</div>}
     </>}
   </Frame>;

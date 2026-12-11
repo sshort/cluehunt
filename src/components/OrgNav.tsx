@@ -43,7 +43,7 @@ export function OrgNav() {
         <span className="org-who" title={who.email}>{who.name || who.email}</span>
         <NavLink to="/account/security" className={() => on('/account/security')}>Account</NavLink>
         {who.siteAdmin && <NavLink to="/account/admin" className={() => on('/account/admin')}>Administration</NavLink>}
-        <button type="button" className="org-signout" onClick={async () => { await api.logout().catch(() => {}); setWho(null); window.location.assign('/build/games'); }}>Sign out</button>
+        <button type="button" className="org-signout" title="Sign out on this device; your other devices stay signed in" onClick={async () => { await api.logout().catch(() => {}); setWho(null); window.location.assign('/build/games'); }}>Sign out</button>
       </> : who === null && <Link to="/build/games">Sign in</Link>}
     </nav>
   );
