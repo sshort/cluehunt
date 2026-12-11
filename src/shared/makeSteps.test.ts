@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { filesFor, makeFingerprint, makeSteps } from './makeSteps';
+import { cutChoices } from './cutMethod';
 import { puzzleFiles, puzzleVariants, type MadePuzzle } from './puzzles';
 import type { Hunt } from './types';
 
@@ -29,7 +30,8 @@ describe('making a puzzle, step by step', () => {
       { id: 'f', kind: 'scytale', name: 'Scy', stopId: 'present', diameterMm: 8, object: 'a pencil', answer: '', seed: 's' },
       { id: 'g', kind: 'cipherWheel', name: 'Wheel', stopId: 'present', sizeMm: 140, answer: '', seed: 's' },
     ] as MadePuzzle[];
-    for (const p of made) {
+    const every = made.flatMap((p) => cutChoices(p).length ? cutChoices(p).map((c) => ({ ...p, cutBy: c.key }) as MadePuzzle) : [p]);
+    for (const p of every) {
       const h = { ...xmas(), puzzles: [p] };
       const files = puzzleFiles(h, {}, p.id);
       expect(files.length, p.name).toBeGreaterThan(0);

@@ -4,6 +4,7 @@
 // variant has its own piece shapes (pieces from two tables don't fit together) and its own answer.
 import { CUT, esc, fileSlug, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import type { PrintableFile } from './types';
+import { BLEED_MM, cutBy } from './cutMethod';
 
 export interface JigsawPuzzle extends PuzzleBase {
   kind: 'jigsaw';
@@ -52,7 +53,12 @@ export function jigsawCuts(p: JigsawPuzzle, variant: PuzzleVariant): string[] {
   return paths;
 }
 
-const svgOpen = (w: number, h: number) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">`;
+/** An SVG the jigsaw's size, plus `b` mm all round (the bleed): drawing stays in the jigsaw's own mm. */
+const svgOpen = (w: number, h: number, b = 0) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(w + 2 * b)}mm" height="${n(h + 2 * b)}mm" viewBox="${n(-b)} ${n(-b)} ${n(w + 2 * b)} ${n(h + 2 * b)}">`;
+/** The bleed for "print, stick, cut", else none. */
+const bleed = (p: JigsawPuzzle) => (cutBy(p) === 'print' ? BLEED_MM : 0);
+/** The thin grey line round a bleed's edge: trim the print along it. */
+export const trimLine = (w: number, h: number, b: number) => `<rect x="${n(-b + 0.1)}" y="${n(-b + 0.1)}" width="${n(w + 2 * b - 0.2)}" height="${n(h + 2 * b - 0.2)}" fill="none" stroke="#999" stroke-width="0.2"/>`;
 
 /** The answer across the middle of the picture: big, white with a dark outline, readable on any picture. */
 function answerText(p: JigsawPuzzle, answer: string): string {
@@ -63,21 +69,29 @@ function answerText(p: JigsawPuzzle, answer: string): string {
 /** The picture to print, at its exact size, with the answer across it (and faint piece lines, if asked). */
 export function jigsawPrintSvg(p: JigsawPuzzle, variant: PuzzleVariant, picture?: string): string {
   const src = picture ?? p.picture;
+  const b = bleed(p);
   const img = src
-    ? `<image href="${esc(src)}" xlink:href="${esc(src)}" x="0" y="0" width="${p.widthMm}" height="${p.heightMm}" preserveAspectRatio="xMidYMid slice"/>`
+    ? `<image href="${esc(src)}" xlink:href="${esc(src)}" x="${n(-b)}" y="${n(-b)}" width="${n(p.widthMm + 2 * b)}" height="${n(p.heightMm + 2 * b)}" preserveAspectRatio="xMidYMid slice"/>`
     : `<rect width="${p.widthMm}" height="${p.heightMm}" fill="#e8e4da"/><text x="${n(p.widthMm / 2)}" y="${n(p.heightMm * 0.2)}" font-size="5" text-anchor="middle" font-family="Arial, sans-serif" fill="#777">Add a picture</text>`;
-  const guides = p.guideLines ? `<g fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="0.3">${jigsawCuts(p, variant).map((d) => `<path d="${d}"/>`).join('')}<rect x="0.15" y="0.15" width="${n(p.widthMm - 0.3)}" height="${n(p.heightMm - 0.3)}"/></g>` : '';
-  return `${svgOpen(p.widthMm, p.heightMm)}
+  const guides = cutBy(p) === 'hand' ? `<g fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="0.3">${jigsawCuts(p, variant).map((d) => `<path d="${d}"/>`).join('')}<rect x="0.15" y="0.15" width="${n(p.widthMm - 0.3)}" height="${n(p.heightMm - 0.3)}"/></g>` : '';
+  return `${svgOpen(p.widthMm, p.heightMm, b)}
 ${img}
 ${p.answerOnPicture && variant.answer ? answerText(p, variant.answer) : ''}
 ${guides}
+${b ? trimLine(p.widthMm, p.heightMm, b) : ''}
 </svg>`;
 }
 
-/** The Cricut cut file: the outline and every piece line, the same size as the print. */
+/**
+ * The Cricut cut file: the outline and every piece line, the same size as the print. With a bleed it
+ * also cuts round the trimmed sheet's edge, so the design starts at the sheet's corner: Design Space
+ * puts it at the mat's corner, where the sheet goes.
+ */
 export function jigsawCutSvg(p: JigsawPuzzle, variant: PuzzleVariant): string {
-  return `${svgOpen(p.widthMm, p.heightMm)}
+  const b = bleed(p);
+  return `${svgOpen(p.widthMm, p.heightMm, b)}
 <g id="cut">
+${b ? `<rect x="${n(-b)}" y="${n(-b)}" width="${n(p.widthMm + 2 * b)}" height="${n(p.heightMm + 2 * b)}" ${CUT}/>` : ''}
 <rect x="0" y="0" width="${p.widthMm}" height="${p.heightMm}" ${CUT}/>
 ${jigsawCuts(p, variant).map((d) => `<path d="${d}" ${CUT}/>`).join('\n')}
 </g>
@@ -98,12 +112,18 @@ export function fitsPrintThenCut(p: JigsawPuzzle): boolean {
 
 export function jigsawFiles(p: JigsawPuzzle, variants: PuzzleVariant[], place: PuzzlePlace, pictures: Record<string, string>): PrintableFile[] {
   const picture = p.picture ? pictures[p.picture] ?? p.picture : undefined;
-  const size = `${p.widthMm} × ${p.heightMm} mm, ${p.rows * p.cols} pieces`;
+  const how = cutBy(p);
+  const b = bleed(p);
+  const size = `${p.widthMm} × ${p.heightMm} mm, ${p.rows * p.cols} pieces${b ? `, printed ${p.widthMm + 2 * b} × ${p.heightMm + 2 * b} mm with a ${b} mm border` : ''}`;
   return variants.flatMap((v) => {
     const base = `${fileSlug(p.name)}-${fileSlug(v.name)}`;
     return [
-      puzzleFile(place, `${p.name} · ${v.name} picture`, jigsawPrintSvg(p, v, picture), `${base}-picture.svg`, `${size}. Print at 100% on sticker paper and stick it onto the backing card${p.guideLines ? ', then cut along the white lines' : ''}.`, v.team),
-      puzzleFile(place, `${p.name} · ${v.name} pieces`, jigsawCutSvg(p, v), `${base}-pieces.svg`, `${size}. Cricut cut file: attach it to the picture for Print Then Cut, and cut the sticker and its backing card together.`, v.team),
+      puzzleFile(place, `${p.name} · ${v.name} picture`, jigsawPrintSvg(p, v, picture), `${base}-picture.svg`,
+        how === 'printThenCut' ? `${size}. Print Then Cut: upload it to Design Space with its pieces file and print it from there on sticker paper.`
+          : `${size}. Print at 100% on sticker paper${b ? ', trim along the grey line' : ''} and stick it onto the board${how === 'hand' ? ', then cut along the white lines' : ''}.`, v.team),
+      ...(how === 'hand' ? [] : [puzzleFile(place, `${p.name} · ${v.name} pieces`, jigsawCutSvg(p, v), `${base}-pieces.svg`,
+        how === 'printThenCut' ? `${size}. Cricut cut file: attach it to the picture for Print Then Cut, and cut the sticker and its board together.`
+          : `${size}. Cricut cut file, the size of the printed sheet: cut from the corner of the mat, through the sticker and its board.`, v.team)]),
     ];
   });
 }

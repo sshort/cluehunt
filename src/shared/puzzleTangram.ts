@@ -6,6 +6,8 @@
 import QRCode from 'qrcode';
 import { CUT, esc, fileSlug, n, puzzleFile, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import type { PrintableFile } from './types';
+import { BLEED_MM, cutBy } from './cutMethod';
+import { trimLine } from './puzzleJigsaw';
 
 export interface TangramPuzzle extends PuzzleBase {
   kind: 'tangram';
@@ -76,33 +78,40 @@ function qrFace(p: TangramPuzzle, answer: string): string {
   return `<rect width="${p.sizeMm}" height="${p.sizeMm}" fill="#fff"/><path d="${d.join('')}" fill="#111" transform="rotate(45 ${c} ${c})"/>`;
 }
 
-function pictureFace(p: TangramPuzzle, answer: string, src?: string): string {
+function pictureFace(p: TangramPuzzle, answer: string, src?: string, b = 0): string {
   const img = src
-    ? `<image href="${esc(src)}" xlink:href="${esc(src)}" x="0" y="0" width="${p.sizeMm}" height="${p.sizeMm}" preserveAspectRatio="xMidYMid slice"/>`
+    ? `<image href="${esc(src)}" xlink:href="${esc(src)}" x="${n(-b)}" y="${n(-b)}" width="${n(p.sizeMm + 2 * b)}" height="${n(p.sizeMm + 2 * b)}" preserveAspectRatio="xMidYMid slice"/>`
     : `<rect width="${p.sizeMm}" height="${p.sizeMm}" fill="#e8e4da"/><text x="${n(p.sizeMm / 2)}" y="${n(p.sizeMm * 0.2)}" font-size="5" text-anchor="middle" font-family="Arial, sans-serif" fill="#777">Add a picture</text>`;
   if (!p.answerOnPicture || !answer) return img;
   const size = Math.min(p.sizeMm * 0.2, (p.sizeMm * 0.9) / Math.max(answer.length, 1) * 1.5);
   return `${img}<text x="${n(p.sizeMm / 2)}" y="${n(p.sizeMm / 2)}" font-size="${n(size)}" text-anchor="middle" dominant-baseline="central" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" letter-spacing="${n(size * 0.08)}" fill="#fff" stroke="#111" stroke-width="${n(size * 0.06)}" paint-order="stroke" opacity="0.92">${esc(answer)}</text>`;
 }
 
-const svgOpen = (mm: number) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${mm}mm" height="${mm}mm" viewBox="0 0 ${mm} ${mm}">`;
+/** The square, plus `b` mm all round (the bleed): drawing stays in the square's own mm. */
+const svgOpen = (mm: number, b = 0) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n(mm + 2 * b)}mm" height="${n(mm + 2 * b)}mm" viewBox="${n(-b)} ${n(-b)} ${n(mm + 2 * b)} ${n(mm + 2 * b)}">`;
+/** The bleed for "print, then cut", else none. */
+const bleed = (p: TangramPuzzle) => (cutBy(p) === 'print' ? BLEED_MM : 0);
 
 /** The square to print, at its exact size: the QR code (or the picture), and faint piece lines if asked. */
 export function tangramPrintSvg(p: TangramPuzzle, variant: PuzzleVariant, picture?: string): string {
-  const face = p.face === 'qr' ? qrFace(p, variant.answer) : pictureFace(p, variant.answer, picture ?? p.picture);
-  const guides = p.guideLines
+  const b = bleed(p);
+  const face = p.face === 'qr' ? qrFace(p, variant.answer) : pictureFace(p, variant.answer, picture ?? p.picture, b);
+  const guides = cutBy(p) === 'hand'
     ? `<g fill="none" stroke="${p.face === 'qr' ? '#d33' : '#fff'}" stroke-opacity="0.75" stroke-width="0.3">${tangramCuts(p).map((d) => `<path d="${d}"/>`).join('')}<rect x="0.15" y="0.15" width="${n(p.sizeMm - 0.3)}" height="${n(p.sizeMm - 0.3)}"/></g>`
     : '';
-  return `${svgOpen(p.sizeMm)}
+  return `${svgOpen(p.sizeMm, b)}
 ${face}
 ${guides}
+${b ? trimLine(p.sizeMm, p.sizeMm, b) : ''}
 </svg>`;
 }
 
 /** The Cricut cut file: the square and the five lines between its pieces, the same size as the print. */
 export function tangramCutSvg(p: TangramPuzzle): string {
-  return `${svgOpen(p.sizeMm)}
+  const b = bleed(p);
+  return `${svgOpen(p.sizeMm, b)}
 <g id="cut">
+${b ? `<rect x="${n(-b)}" y="${n(-b)}" width="${n(p.sizeMm + 2 * b)}" height="${n(p.sizeMm + 2 * b)}" ${CUT}/>` : ''}
 <rect x="0" y="0" width="${p.sizeMm}" height="${p.sizeMm}" ${CUT}/>
 ${tangramCuts(p).map((d) => `<path d="${d}" ${CUT}/>`).join('\n')}
 </g>
@@ -127,12 +136,14 @@ export function tangramProblem(p: TangramPuzzle, variants: PuzzleVariant[]): str
 
 export function tangramFiles(p: TangramPuzzle, variants: PuzzleVariant[], place: PuzzlePlace, pictures: Record<string, string>): PrintableFile[] {
   const picture = p.picture ? pictures[p.picture] ?? p.picture : undefined;
-  const size = `${p.sizeMm} × ${p.sizeMm} mm, 7 pieces`;
+  const how = cutBy(p);
+  const b = bleed(p);
+  const size = `${p.sizeMm} × ${p.sizeMm} mm, 7 pieces${b ? `, printed ${p.sizeMm + 2 * b} mm square with a ${b} mm border` : ''}`;
   return variants.flatMap((v) => {
     const base = `${fileSlug(p.name)}-${fileSlug(v.name)}`;
     return [
-      puzzleFile(place, `${p.name} · ${v.name} ${p.face === 'qr' ? 'QR code' : 'picture'}`, tangramPrintSvg(p, v, picture), `${base}-${p.face === 'qr' ? 'qr' : 'picture'}.svg`, `${size}. Print at 100% on card${p.face === 'qr' ? ' (matte, so the code doesn’t glare)' : ''}${p.guideLines ? '; cut along the lines' : ''}.`, v.team),
-      puzzleFile(place, `${p.name} · ${v.name} pieces`, tangramCutSvg(p), `${base}-pieces.svg`, `${size}. Cricut cut file: attach it to the ${p.face === 'qr' ? 'code' : 'picture'} for Print Then Cut.`, v.team),
+      puzzleFile(place, `${p.name} · ${v.name} ${p.face === 'qr' ? 'QR code' : 'picture'}`, tangramPrintSvg(p, v, picture), `${base}-${p.face === 'qr' ? 'qr' : 'picture'}.svg`, `${size}. Print at 100% on card${p.face === 'qr' ? ' (matte, so the code doesn’t glare)' : ''}${how === 'hand' ? '; cut along the lines' : b ? '; trim along the grey line' : how === 'printThenCut' ? ', from Design Space with its pieces file (Print Then Cut)' : ''}.`, v.team),
+      ...(how === 'hand' ? [] : [puzzleFile(place, `${p.name} · ${v.name} pieces`, tangramCutSvg(p), `${base}-pieces.svg`, b ? `${size}. Cricut cut file, the size of the printed sheet: cut from the corner of the mat.` : `${size}. Cricut cut file: attach it to the ${p.face === 'qr' ? 'code' : 'picture'} for Print Then Cut.`, v.team)]),
     ];
   });
 }

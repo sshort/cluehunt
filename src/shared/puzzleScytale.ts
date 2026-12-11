@@ -10,6 +10,7 @@
 import { CUT, esc, fileSlug, LETTERS, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import type { PrintableFile } from './types';
+import { cutBy } from './cutMethod';
 
 export interface ScytalePuzzle extends PuzzleBase {
   kind: 'scytale';
@@ -194,7 +195,7 @@ export function scytaleFiles(p: ScytalePuzzle, variants: PuzzleVariant[], place:
       const of = count > 1 ? ` (sheet ${s + 1} of ${count})` : '';
       return [
         puzzleFile(place, `${p.name} · ${v.name} strip${of}`, scytalePrintSvg(p, v, s), `${base}-strip${count > 1 ? `-${s + 1}` : ''}.svg`, `A ${Math.round(g.width)} mm strip, ${total} mm long${pieces > 1 ? ` in ${pieces} pieces to tape end to end, in number order` : ''}, to wind round ${p.object} (${p.diameterMm} mm). Print at 100% on plain paper (about 90 gsm).`, v.team),
-        puzzleFile(place, `${p.name} · ${v.name} strip cut file${of}`, scytaleCutSvg(p, v, s), `${base}-strip${count > 1 ? `-${s + 1}` : ''}-cut.svg`, 'Cricut cut file: attach it to the strip sheet for Print Then Cut, or cut the strips with a craft knife and ruler.', v.team),
+        ...(cutBy(p) === 'hand' ? [] : [puzzleFile(place, `${p.name} · ${v.name} strip cut file${of}`, scytaleCutSvg(p, v, s), `${base}-strip${count > 1 ? `-${s + 1}` : ''}-cut.svg`, 'Cricut cut file: attach it to the strip sheet for Print Then Cut, or cut the strips with a craft knife and ruler.', v.team)]),
       ];
     }).flat();
   });
