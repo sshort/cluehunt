@@ -1,5 +1,6 @@
 // Builder: several games per device (switch, create, delete) and each game's
 // features (which triggers, mini-games and mechanics it uses).
+import { OrgNav } from '../components/OrgNav';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHALLENGE_KINDS } from '../shared/challenges';
@@ -10,12 +11,13 @@ import { blankHunt } from '../shared/games';
 import { JoinQrActions } from '../components/JoinQr';
 import { doorKey, joinUrl, Qr } from '../components/Qr';
 import { buildPath, cleanSlugInput, gmPath, joinPath } from '../shared/slug';
-import { api, ApiFailure, type ExampleHunt, type Organiser, type ServerGame } from '../shared/api';
+import { api, type ExampleHunt, type ServerGame } from '../shared/api';
 import { RemoteSignInTv } from '../auth/RemoteSignIn';
 import { changeServerSlug, deleteGame, deleteServerGame, reconcileServerGames, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
 import type { ChallengeKind, Features } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
+import { useOrganiser } from '../auth/organiser';
 
 /** Defaults for a blank game: the core mechanics on; the extras that need more setup off. */
 export const BLANK_FEATURES: Features = { ...ALL_ON, phases: false, starterKey: false, ar: false, challenges: { ...ALL_ON.challenges } };
@@ -73,7 +75,6 @@ export function GameSwitcher() {
         <option value="*">All your games…</option>
       </select>
       <button className="ghost" onClick={() => setCreating(true)}>+ New game</button>
-      <Link to="/workshop" className="mini" title="Make and keep puzzles for any hunt">Workshop</Link>
       {creating && <NewGameDialog onClose={() => setCreating(false)} />}
     </span>
   );
@@ -260,30 +261,7 @@ export function FeaturesSection() {
 
 const ROLE_NAMES: Record<string, string> = { owner: 'Owner', editor: 'Editor', gm: 'Games Master', crew: 'Setup' }; // the setup role is stored as "crew"
 
-/** Who's signed in to the hunt server: undefined while checking, null if nobody, 'offline' if the server can't be reached. */
-export function useOrganiser() {
-  const [who, setWho] = useState<Organiser | null | 'offline' | undefined>(undefined);
-  const check = () =>
-    api.me().then(
-      (r) => setWho(r.organiser),
-      (err) => setWho(err instanceof ApiFailure && err.status === 0 ? 'offline' : null),
-    );
-  useEffect(() => void check(), []);
-  return { who, setWho, check };
-}
-
-/** The app bar's account links: your account, and Administration for site administrators. */
-export function AccountLinks() {
-  const { who } = useOrganiser();
-  if (!who || who === 'offline') return null;
-  return (
-    <span className="row small" style={{ gap: 8 }}>
-      <span className="muted">{who.name || who.email}</span>
-      <Link to="/account/security" className="mini">Account</Link>
-      {who.siteAdmin && <Link to="/account/admin" className="mini">Administration</Link>}
-    </span>
-  );
-}
+export { useOrganiser };
 
 /**
  * Where the Builder (/build/games) and the Games Master (/gm) start: your games
@@ -323,17 +301,10 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
   const shown = mine && (app === 'build' ? mine.filter(canEdit) : mine);
   return (
     <div className="desk">
+      <OrgNav />
       <header className={`desk-header ${app === 'gm' ? 'dark' : ''}`}>
         <Link to="/" className="desk-title">{app === 'gm' ? 'Games Master' : 'Builder'}</Link>
         <span style={{ fontSize: 14, color: app === 'gm' ? '#C9D0CB' : 'var(--muted)' }}>{app === 'gm' ? 'Pick a game to run' : 'Your games'}</span>
-        {signedIn && (
-          <span className="row small" style={{ gap: 8, marginLeft: 'auto', color: app === 'gm' ? '#C9D0CB' : undefined }}>
-            Signed in as {who.name || who.email}
-            <Link to="/account/security" className="mini">Account</Link>
-            {who.siteAdmin && <Link to="/account/admin" className="mini">Administration</Link>}
-            <button className="mini" onClick={async () => { await api.logout().catch(() => {}); setWho(null); }}>Sign out</button>
-          </span>
-        )}
       </header>
       <div className="desk-main" style={{ maxWidth: 960 }}>
         {who === undefined ? (

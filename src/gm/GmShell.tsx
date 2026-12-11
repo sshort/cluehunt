@@ -1,5 +1,6 @@
 // The Games Master app's frame: a dark header and its own tabs. Everything for
 // running a game on the day lives here; writing the hunt is the Builder's job.
+import { OrgNav } from '../components/OrgNav';
 import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { CopyBadge } from '../components/CloudStatus';
@@ -23,7 +24,6 @@ export function GmNav() {
       {!setupOnly && <NavLink to={O.gm('test')} className={tab}>Test mode</NavLink>}
       <NavLink to={O.gm('pack-up')} className={tab}>Pack up</NavLink>
       <Link to="/gm" className="gm-switch">Switch game</Link>
-      <Link to="/workshop" style={{ fontSize: 13, textDecoration: 'underline' }} title="Make and keep puzzles for any hunt">Workshop</Link>
     </nav>
     <StorageFullNote />
   </>);
@@ -34,6 +34,7 @@ export function GmPage({ title, children, actions }: { title: string; children: 
   const game = useOpenGame();
   return (
     <div className="desk">
+      <OrgNav />
       <header className="desk-header dark">
         <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
         <CopyBadge dark />
@@ -52,6 +53,7 @@ export function GmPhonePage({ title, children }: { title: string; children: Reac
   useLocation(); // re-render (and redraw the QR) when the page's query changes
   return (
     <div className="gm-phone">
+      <OrgNav />
       <header className="desk-header dark">
         <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
         <span style={{ fontSize: 14, color: '#C9D0CB' }}>{game.title} · {title}</span>

@@ -1,4 +1,4 @@
-import { InstallButton } from '../components/InstallButton';
+import { OrgNav } from '../components/OrgNav';
 import { api } from '../shared/api';
 import { cleanSlugInput, gmPath } from '../shared/slug';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
@@ -229,6 +229,7 @@ export function GamesMaster() {
           onClose={() => setMsgTo(null)}
         />
       )}
+      <OrgNav />
       <header className="desk-header dark">
         <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: status[1], padding: '5px 10px', borderRadius: 999 }}>{status[0]}</span>
@@ -242,7 +243,6 @@ export function GamesMaster() {
           })()}</b> : null}
         </span>
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
-          <InstallButton className="ghost dark" />
           <button className="ghost dark" onClick={() => setJoinQr(true)}>Join QR</button>
           {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} disabled={!clueSetReady} title={!clueSetReady ? 'Everyone in this wave needs a team first: put solo players in a team, and choose the version each team plays (see above).' : states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
           {!clueSetReady && <Link to={O.gm('teams')} className="small" style={{ color: 'var(--brass-text)' }}>{(() => {

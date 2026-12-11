@@ -1,3 +1,4 @@
+import { OrgNav } from '../components/OrgNav';
 import { useState } from 'react';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { Link } from 'react-router-dom';
@@ -67,6 +68,7 @@ export function DryRun() {
 
   return (
     <div className="desk">
+      <OrgNav />
       <header className="desk-header dark">
         <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: 'var(--brass)', color: '#2A1E06', padding: '5px 10px', borderRadius: 999 }}>TEST MODE</span>
