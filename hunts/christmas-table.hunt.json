@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-11T10:05:51.261Z",
+  "exportedAt": "2026-12-11T11:14:28.426Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -499,8 +499,65 @@
               "prompt": "What word appears in the shadow?"
             }
           },
+          "lights": {
+            "clue": "The tree lights are knotted. Untangle them in the app, then ask the team about London’s most famous Christmas tree.",
+            "hints": [
+              "It’s a thank-you for Britain’s help in the Second World War.",
+              "The tree comes from the forests around its capital city.",
+              "Norway."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "norway|norwegian|oslo|the norwegians",
+              "prompt": "Ask the team: which country sends London a Christmas tree every year for Trafalgar Square?"
+            }
+          },
+          "cracker": {
+            "hints": [
+              "Ask the oldest person in your team.",
+              "Someone turns the lights off just before the pudding comes to the table.",
+              "Brandy."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "brandy|some brandy|warm brandy|rum|whisky|whiskey",
+              "prompt": "Ask the team: what is poured over the Christmas pudding and set alight before it’s served?"
+            }
+          },
           "present": {
             "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Your team’s symbol is the holly."
+          },
+          "carol-code": {
+            "hints": [
+              "It’s a carol about decorating the house.",
+              "Its first line is about boughs of holly, and it has a lot of “fa la la”.",
+              "It’s “Deck the Halls”."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "deck the halls|deck the hall|deck the halls with boughs of holly|deck the hall with boughs of holly|fa la la",
+              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
+            },
+            "challenge": {
+              "kind": "chimes",
+              "notes": 8,
+              "title": "Carol Chimes",
+              "melody": "deck",
+              "prompt": "Listen to the handbells, then ring the tune back in the same order."
+            }
+          },
+          "twelve-days": {
+            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together, then count every gift that arrives on the twelfth day alone.",
+            "hints": [
+              "Add up 12 + 11 + 10 … all the way down to 1.",
+              "Halfway there: 12 + 11 + 10 + 9 + 8 + 7 = 57.",
+              "78."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "78|seventy-eight|seventy eight",
+              "prompt": "Ask the team: how many gifts arrive on the twelfth day, counting every bird, ring and drummer?"
+            }
           },
           "stop_mxeyt5uiof15": {
             "sight": {
@@ -524,63 +581,6 @@
               "threshold": 0.49
             },
             "puzzleId": "pz_mxhfvrmlqjg1ampl"
-          },
-          "cracker": {
-            "hints": [
-              "Ask the oldest person in your team.",
-              "Someone turns the lights off just before the pudding comes to the table.",
-              "Brandy."
-            ],
-            "answer": {
-              "match": "list",
-              "value": "brandy|some brandy|warm brandy|rum|whisky|whiskey",
-              "prompt": "Ask the team: what is poured over the Christmas pudding and set alight before it’s served?"
-            }
-          },
-          "twelve-days": {
-            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together and name the gift on the second day.",
-            "hints": [
-              "Sing it as a team, from the first day.",
-              "It’s a pair of birds, the gift straight after the partridge.",
-              "Two turtle doves."
-            ],
-            "answer": {
-              "match": "list",
-              "value": "two turtle doves|2 turtle doves|turtle doves|turtle dove|doves",
-              "prompt": "Ask the team: what was given on the second day?"
-            }
-          },
-          "lights": {
-            "clue": "The tree lights are knotted. Untangle them in the app, then ask the team what was left out for Father Christmas on Christmas Eve.",
-            "hints": [
-              "Ask the oldest person in your team.",
-              "Something to eat and a little drink, with a carrot for the reindeer.",
-              "A mince pie (a glass of sherry counts too)."
-            ],
-            "answer": {
-              "match": "list",
-              "value": "mince pie|mince pies|a mince pie|mince pie and sherry|mince pies and sherry|a mince pie and sherry|sherry|a glass of sherry",
-              "prompt": "Ask the team: on Christmas Eve, what did you leave out for Father Christmas?"
-            }
-          },
-          "carol-code": {
-            "hints": [
-              "It’s a carol about decorating the house.",
-              "Its first line is about boughs of holly, and it has a lot of “fa la la”.",
-              "It’s “Deck the Halls”."
-            ],
-            "answer": {
-              "match": "list",
-              "value": "deck the halls|deck the hall|deck the halls with boughs of holly|deck the hall with boughs of holly|fa la la",
-              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
-            },
-            "challenge": {
-              "kind": "chimes",
-              "notes": 8,
-              "title": "Carol Chimes",
-              "melody": "deck",
-              "prompt": "Listen to the handbells, then ring the tune back in the same order."
-            }
           }
         }
       },
@@ -597,16 +597,16 @@
             }
           },
           "lights": {
-            "clue": "The tree lights are knotted. Untangle them in the app, then ask the team about Christmas stockings in the old days.",
+            "clue": "The tree lights are knotted. Untangle them in the app, then ask the team who brought the Christmas tree to Britain’s attention.",
             "hints": [
-              "Ask the oldest person in your team.",
-              "It’s round and citrus, and it was a real treat.",
-              "An orange (a tangerine or satsuma counts too)."
+              "He was Queen Victoria’s husband.",
+              "A newspaper drawing of the royal family round their tree started the craze.",
+              "Prince Albert."
             ],
             "answer": {
               "match": "list",
-              "value": "orange|an orange|oranges|tangerine|a tangerine|satsuma|a satsuma|clementine|a clementine|mandarin|a mandarin",
-              "prompt": "Ask the team: in the old days, what fruit went in the toe of a Christmas stocking?"
+              "value": "prince albert|albert|albert of saxe-coburg|prince albert of saxe-coburg and gotha|prince consort|the prince consort",
+              "prompt": "Ask the team: which royal is credited with making the Christmas tree popular in Britain?"
             }
           },
           "cracker": {
@@ -644,16 +644,16 @@
             }
           },
           "twelve-days": {
-            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together and name the gift on the fifth day.",
+            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together, then count every gift the true love gives across all twelve days.",
             "hints": [
-              "Sing it as a team, from the first day.",
-              "It’s the gift everyone sings loudest and slowest.",
-              "Five gold rings."
+              "The partridge alone arrives twelve times.",
+              "Each day’s verse repeats every gift before it: add up each day’s total.",
+              "364, one for nearly every day of the year."
             ],
             "answer": {
               "match": "list",
-              "value": "five gold rings|5 gold rings|gold rings|five golden rings|golden rings|rings",
-              "prompt": "Ask the team: what was given on the fifth day?"
+              "value": "364|three hundred and sixty-four|three hundred and sixty four|three hundred sixty-four|three hundred sixty four",
+              "prompt": "Ask the team: how many gifts does the true love give across all twelve days?"
             }
           },
           "stop_mxeyt5uiof15": {
