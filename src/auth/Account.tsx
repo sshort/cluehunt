@@ -132,11 +132,6 @@ export function AccountSecurity() {
         <span className="small muted">Sign out of the Builder and Games Master on this device. Your other devices stay signed in.</span>
         <button className="btn outline" onClick={() => void api.logout().catch(() => {}).then(() => { setWho(null); setMessage(''); })}>Sign out</button>
       </section>
-      {who.siteAdmin && <section className="card r16">
-        <h2>Administration</h2>
-        <span className="small muted">You’re an administrator: add accounts, set roles and the password rule.</span>
-        <Link to="/account/admin" className="btn outline" style={{ textAlign: 'center' }}>Open Administration</Link>
-      </section>}
       {message && <div className="note" role="status">{message}</div>}
     </>}
   </Frame>;
