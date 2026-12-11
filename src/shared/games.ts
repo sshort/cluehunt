@@ -39,7 +39,8 @@ export function nextStopName(hunt: Hunt): string {
  */
 export function insertStop(hunt: Hunt, fields: Partial<Stop> = {}): string {
   const n = hunt.stops.length;
-  const s = newStop({ code: freeStopCode(hunt), zone: hunt.stops[n - 2]?.zone ?? '', ...fields });
+  // Not on the site plan until someone puts it there (the Venue map's tray lists it).
+  const s = newStop({ code: freeStopCode(hunt), zone: hunt.stops[n - 2]?.zone ?? '', map: { x: 50, y: 35, unplaced: true }, ...fields });
   hunt.stops.splice(Math.max(0, n - 1), 0, s);
   return s.id;
 }

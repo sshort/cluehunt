@@ -4,7 +4,7 @@ import * as C from './challenges';
 import { effectiveHunt, featuresOf } from './features';
 import { haversineM } from './hotcold';
 import { sealedAnswerMatches, sealedComboMatches, unsealDigit, unsealLetter } from './seal';
-import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team, PhysicalLock } from './types';
+import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team, PhysicalLock, VenueMapStyle } from './types';
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
@@ -808,6 +808,23 @@ export function plannedGps(stop: Stop | null | undefined): StopGps | undefined {
 }
 
 export const GPS_SOURCE: Record<StopGps['by'], string> = { walk: 'Route walk', setup: 'Set on site', manual: 'Typed in', estimate: 'Estimate from site plan', map: 'Placed on the map', photo: 'From a photo' };
+/** How the venue is mapped: as chosen, or from what the hunt has (a plan and no GPS: the plan; GPS or hot or cold: the map). */
+export function venueMapStyle(h: Hunt): VenueMapStyle {
+  if (h.venueMap) return h.venueMap;
+  const gps = h.stops.some((s) => plannedGps(s)) || featuresOf(h).hotCold;
+  if (h.sitePlan) return gps ? 'both' : 'plan';
+  return gps ? 'gps' : 'plan';
+}
+export const VENUE_MAP_STYLES: [VenueMapStyle, string, string][] = [
+  ['gps', 'Real map (GPS)', 'Outdoor trails: checkpoints on a street or satellite map, with GPS locations'],
+  ['plan', 'Site plan picture', 'A house, hall or table: your own picture of the venue, with pins on it'],
+  ['both', 'Both', 'A site plan and a real map: each checkpoint on both'],
+];
+/** Checkpoints not on the site plan yet (added since the plan was drawn). */
+export const offPlan = (h: Hunt) => h.stops.filter((s) => s.map.unplaced);
+/** Checkpoints without a real GPS location yet. */
+export const offMap = (h: Hunt) => h.stops.filter((s) => !plannedGps(s));
+
 /** Set from a desk, not by a phone at the spot: fine for planning; confirm on site for hot or cold. */
 export const gpsFromDesk = (g: StopGps | undefined) => !!g && (g.by === 'map' || g.by === 'manual' || g.by === 'photo');
 

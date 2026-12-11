@@ -4,10 +4,57 @@ import { api } from '../shared/api';
 import { cleanSlugInput, gmPath } from '../shared/slug';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { GmNav } from './GmShell';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
-import { PinSizePicker, SiteMap, usePinSize, type MapDot } from '../components/SiteMap';
+import { PinSizePicker, SiteMap, usePinSize, type MapDot, type PinSize } from '../components/SiteMap';
+import type { MapTeam } from '../build/LocationMap';
+
+const LocationMap = lazy(() => import('../build/LocationMap'));
+
+/**
+ * The console's venue map, as the hunt maps its venue: the site plan, the real map, or both with a
+ * switch. Full screen for a second screen or the finale's TV (Esc or Close to come back).
+ */
+function VenueMap({ hunt, dots, teams, pins, children }: { hunt: Hunt; dots: MapDot[]; teams: MapTeam[]; pins: PinSize; children?: ReactNode }) {
+  const style = E.venueMapStyle(hunt);
+  const [show, setShow] = useState<'plan' | 'gps'>(style === 'gps' ? 'gps' : 'plan');
+  const [full, setFull] = useState(false);
+  const box = useRef<HTMLElement>(null);
+  const view = style === 'both' ? show : style;
+  useEffect(() => {
+    if (!full) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    window.addEventListener('keydown', esc);
+    box.current?.requestFullscreen?.().catch(() => undefined);
+    const out = () => { if (!document.fullscreenElement) setFull(false); };
+    document.addEventListener('fullscreenchange', out);
+    return () => { window.removeEventListener('keydown', esc); document.removeEventListener('fullscreenchange', out); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); };
+  }, [full]);
+  const h = full ? 'calc(100vh - 90px)' : 300;
+  const labels = hunt.stops.map((_, i) => E.stopLabel(hunt, i));
+  const noGps = view === 'gps' && !hunt.stops.some((s) => E.stopGps(s));
+  return (
+    <section ref={box} className={full ? 'card venue-full' : 'card'} aria-label="Venue map">
+      <div className="spread wrap">
+        <h2 style={{ fontSize: full ? 22 : 16, fontWeight: 600 }}>{full ? hunt.title : 'Venue map'}</h2>
+        <div className="row wrap" style={{ gap: 8 }}>
+          {style === 'both' && <div className="row" role="radiogroup" aria-label="Which map" style={{ gap: 4 }}>
+            {(['plan', 'gps'] as const).map((v) => <button key={v} type="button" className={`mini${show === v ? ' on' : ''}`} aria-pressed={show === v} onClick={() => setShow(v)}>{v === 'plan' ? 'Site plan' : 'Map'}</button>)}
+          </div>}
+          {view === 'plan' && <PinSizePicker view="gm" />}
+          <button type="button" className="mini" onClick={() => setFull(!full)}>{full ? 'Close' : '⛶ Full screen'}</button>
+        </div>
+      </div>
+      {view === 'plan'
+        ? <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={labels} dots={dots} height={full ? window.innerHeight - 90 : 300} pins={pins} />
+        : noGps
+          ? <div className="note">No checkpoint has a GPS location yet: set them in the Builder’s Venue map.</div>
+          : <Suspense fallback={<div className="location-map" style={{ height: h }} />}><LocationMap key={full ? 'full' : 'small'} hunt={hunt} teams={teams} editable={false} findBox={false} height={h} /></Suspense>}
+      {!full && children}
+    </section>
+  );
+}
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
@@ -154,7 +201,9 @@ export function GamesMaster() {
   const logoOf = (id: string) => marks.get(id)?.logo;
   const [pieceFor, setPieceFor] = useState<string | null>(null);
   const digitTotal = hunt.stops.filter(E.hasDigit).length;
-  const dots: MapDot[] = playing.map((s) => ({ key: s.team.id, x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), ...(logoOf(s.team.id) ? { image: logoOf(s.team.id) } : {}), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
+  const dots: MapDot[] = playing.filter((s) => !s.stop!.map.unplaced).map((s) => ({ key: s.team.id, x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), ...(logoOf(s.team.id) ? { image: logoOf(s.team.id) } : {}), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
+  // The same pieces on the real map: beside their checkpoint's GPS pin.
+  const mapTeams: MapTeam[] = playing.map((s) => ({ key: s.team.id, stopId: s.stop!.id, color: colorFor(s.team.id), label: `${s.team.name} · ${s.stop!.name}`, icon: pieces.get(s.team.id), image: logoOf(s.team.id) || undefined, flagged: dots.find((d) => d.key === s.team.id)?.flagged }));
   const audit = db.events.filter((e) => e.session === 'live' && AUDIT_KINDS.has(e.kind)).slice(-30).reverse();
 
   const quick = gameMessages(hunt.quickMessages);
@@ -355,12 +404,10 @@ export function GamesMaster() {
           </section>
 
           <div className="gm-panel-grid">
-            <section className="card" aria-label="Venue map">
-              <div className="spread wrap"><h2 style={{ fontSize: 16, fontWeight: 600 }}>Venue map</h2><PinSizePicker view="gm" /></div>
-              <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} dots={dots} height={300} pins={gmPins} />
+            <VenueMap hunt={hunt} dots={dots} teams={mapTeams} pins={gmPins}>
               <GoogleMapsPanel hunt={hunt} compact />
               <div className="row small wrap" style={{ gap: 14, color: 'var(--body)' }}><span>● Numbered checkpoint</span><span>Team pieces match the leaderboard: click a team’s piece there to change it</span></div>
-            </section>
+            </VenueMap>
             <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Announcement</h2>
               <QuickPicks title="Standard announcements" messages={standardMessagesFor('all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />

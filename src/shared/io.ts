@@ -478,7 +478,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         if (typeof hc.lat === 'number' && typeof hc.lng === 'number') return { gps: { lat: hc.lat, lng: hc.lng, by: 'manual' as const } };
         return {};
       })(),
-      map: { x: num(map.x, 50), y: num(map.y, 35) },
+      map: { x: num(map.x, 50), y: num(map.y, 35), ...(map.unplaced === true ? { unplaced: true as const } : {}) },
       ...(str(s.puzzleId).trim() ? { puzzleId: str(s.puzzleId).trim().slice(0, 64) } : {}),
       ...(str(s.cardText).trim() ? { cardText: str(s.cardText).trim().slice(0, 160) } : {}),
       notes: Array.isArray(s.notes) ? s.notes.map((x: unknown) => str(x)).filter(Boolean) : [],
@@ -576,6 +576,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
     })() : {}),
     ...(cleanPicture(h.sitePlan, true) ? { sitePlan: cleanPicture(h.sitePlan, true) } : {}),
     ...(h.sitePlanFit === 'fill' || h.sitePlanFit === 'fit' ? { sitePlanFit: h.sitePlanFit } : {}),
+    ...(h.venueMap === 'gps' || h.venueMap === 'plan' || h.venueMap === 'both' ? { venueMap: h.venueMap } : {}),
     ...(Array.isArray(h.quickMessages) ? { quickMessages: cleanQuickMessages(h.quickMessages, warn) } : {}),
     ...(Array.isArray(h.printables) ? { printables: h.printables.map(obj).flatMap((file: Record<string, unknown>) => {
       const label = str(file.label).trim().slice(0, 80);

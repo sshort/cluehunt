@@ -65,6 +65,9 @@ export interface HotColdConfig {
 
 // Where a stop is. Set while building (route walk, or typed in), confirmed or set
 // on site during setup. It is the hot-or-cold target and what setup checks against.
+/** How the venue is mapped: a real map from GPS, a site plan picture, or both. */
+export type VenueMapStyle = 'gps' | 'plan' | 'both';
+
 export type GpsSource = 'walk' | 'setup' | 'manual' | 'estimate' | 'map' | 'photo';
 
 export interface StopGps {
@@ -175,7 +178,7 @@ export interface Stop {
   backupSpot: string;
   estMin: number;
   hotCold: HotColdConfig;
-  map: { x: number; y: number }; // pin on the site plan (0-100 %)
+  map: { x: number; y: number; unplaced?: true }; // pin on the site plan (0-100 %); unplaced: added since, not put on the plan yet
   notes: string[]; // playtest notes
 }
 
@@ -327,6 +330,7 @@ export interface Hunt {
   teamMarks?: Record<string, TeamMark>; // phones only: each Builder team's symbol and logo (clueSets aren't sent to phones)
   features?: Partial<Omit<Features, 'challenges'>> & { challenges?: Partial<Features['challenges']> }; // missing = on
   sitePlan?: string; // venue site plan picture: an /api/media/… address, a web address or a data URL
+  venueMap?: VenueMapStyle; // missing: worked out from what the hunt has (venueMapStyle)
   sitePlanFit?: 'shape' | 'fill' | 'fit'; // how the plan fills the map (SiteMap PlanFit); missing: its own shape
   /** Optional: teams start at different points on the checkpoint loop (routes.ts). Missing: everyone follows the list in order. */
   routes?: RouteSettings;
