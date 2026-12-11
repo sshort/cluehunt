@@ -89,7 +89,7 @@ export function goalProblems(hunt: Hunt): string[] {
   if (f.cryptex && hunt.stops.at(-1)?.type !== 'Lockbox') out.push('The cryptex finale is on, but the last checkpoint isn’t a Lockbox, so there’s no lock at the end.');
   if (g.kind === 'lock') {
     if (g.opensWith === 'digits' && !g.pieces.length) out.push('No checkpoint gives a digit yet, so there’s no code to open it with.');
-    if (g.opensWith === 'word' && !g.code) out.push('The word isn’t set yet (Mystery word tab).');
+    if (g.opensWith === 'word' && !g.code) out.push('The word isn’t set yet (Goal tab).');
     if (g.lock?.wheels !== undefined && g.code && g.lock.wheels !== g.code.length) {
       out.push(g.opensWith === 'word'
         ? `The ${g.device} has ${g.lock.wheels} letter wheels but ${g.code} has ${g.code.length} letters.`
@@ -98,7 +98,7 @@ export function goalProblems(hunt: Hunt): string[] {
     const fin = hunt.stops[g.finale.index];
     if (g.lock?.finish === 'word' && !fin.answer?.value.trim()) out.push('Teams finish by typing the word inside, but that word isn’t set.');
   } else if (hunt.stops.some((s) => s.digit !== undefined)) {
-    out.push('Some checkpoints give a digit, but there’s no cryptex at the end to use them (Settings → Features → Cryptex finale).');
+    out.push('Some checkpoints give a digit, but there’s no lock at the end to use them: clear the digits, or have teams open a lock with digits (Goal tab).');
   }
   const m = mysteryWordProblem(hunt);
   if (m) out.push(m);

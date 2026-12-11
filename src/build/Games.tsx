@@ -1,6 +1,6 @@
 // Builder: several games per device (switch, create, delete) and each game's
 // features (which triggers, mini-games and mechanics it uses).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHALLENGE_KINDS } from '../shared/challenges';
 import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS, noTrigger } from '../shared/features';
@@ -15,12 +15,14 @@ import { RemoteSignInTv } from '../auth/RemoteSignIn';
 import { changeServerSlug, deleteGame, deleteServerGame, reconcileServerGames, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
 import type { ChallengeKind, Features } from '../shared/types';
+import { useOrgLinks } from '../play/GameRoutes';
 
 /** Defaults for a blank game: the core mechanics on; the extras that need more setup off. */
 export const BLANK_FEATURES: Features = { ...ALL_ON, phases: false, starterKey: false, ar: false, challenges: { ...ALL_ON.challenges } };
 
 /** On/off switches for every feature, grouped. */
-export function FeatureChecklist({ value, onChange, compact = false }: { value: Features; onChange: (f: Features) => void; compact?: boolean }) {
+/** `goalTab`: the Builder's settings, where how the game ends (the cryptex finale) is set on the Goal tab instead. */
+export function FeatureChecklist({ value, onChange, compact = false, goalTab }: { value: Features; onChange: (f: Features) => void; compact?: boolean; goalTab?: ReactNode }) {
   const box = (checked: boolean, toggle: () => void, label: string, blurb: string, key: string) => (
     <label key={key} className="row" style={{ gap: 10, alignItems: 'flex-start', padding: compact ? '4px 0' : '6px 0', cursor: 'pointer' }}>
       <input type="checkbox" checked={checked} onChange={toggle} style={{ width: 18, height: 18, marginTop: 1, accentColor: 'var(--green)', flex: 'none' }} />
@@ -36,7 +38,8 @@ export function FeatureChecklist({ value, onChange, compact = false }: { value: 
       {groups.map((g, gi) => (
         <div key={g.title} className="col" style={{ gap: 0 }}>
           <div className="eyebrow" style={{ marginBottom: 4 }}>{g.title.toUpperCase()}</div>
-          {g.items.map((it) => box(value[it.key], () => onChange({ ...value, [it.key]: !value[it.key] }), it.label, it.blurb, it.key))}
+          {g.items.filter((it) => !(goalTab && it.key === 'cryptex')).map((it) => box(value[it.key], () => onChange({ ...value, [it.key]: !value[it.key] }), it.label, it.blurb, it.key))}
+          {goalTab && g.items.some((it) => it.key === 'cryptex') && goalTab}
           {gi === 0 && noTrigger(value) && <span className="err small">Pick at least one way to find checkpoints.</span>}
           {g.title === 'Puzzles' && (
             <>
@@ -224,6 +227,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
 
 /** Builder → Settings → Features: what this game uses. */
 export function FeaturesSection() {
+  const O = useOrgLinks();
   const db = useDB();
   const hunt = db.draft;
   const f = featuresOf(hunt);
@@ -242,7 +246,7 @@ export function FeaturesSection() {
           </span>
         </div>
         <span className="small muted" style={{ lineHeight: 1.45 }}>Anything switched off disappears from the Builder’s options and from the player app, and the game ignores it. Checkpoints keep their settings, so switching a feature back on restores them. Changes reach players after you publish.</span>
-        <FeatureChecklist value={f} onChange={set} />
+        <FeatureChecklist value={f} onChange={set} goalTab={<span className="small muted" style={{ padding: '6px 0' }}>A lock at the end (the cryptex finale) is set on the <Link to={O.build('goal')}>Goal</Link> tab.</span>} />
       </section>
       {warnings.length > 0 && (
         <section className="card r16" style={{ borderColor: '#C9A867', background: '#FBF5E8' }}>

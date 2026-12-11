@@ -97,11 +97,11 @@ export function mysteryWordProblem(hunt: Hunt): string | null {
   const m = hunt.mysteryWord;
   if (finaleOpensWithWord(hunt)) {
     const fin = hunt.stops[finaleIndex(hunt)];
-    if (!m || m.stopId !== fin.id) return `The ${fin.lock?.kind ?? 'cryptex'} has letter wheels, so it opens with the mystery word: set the word up on the Mystery word tab, asked for at the finale.`;
+    if (!m || m.stopId !== fin.id) return `The ${fin.lock?.kind ?? 'cryptex'} has letter wheels, so it opens with the mystery word: set the word up on the Goal tab.`;
     const digits = hunt.stops.filter((s) => s.digit !== undefined).length;
     if (digits) return `The ${fin.lock?.kind ?? 'cryptex'} has letter wheels, so the checkpoints’ digits aren’t used: clear the ${digits} digit${digits === 1 ? '' : 's'} (At the checkpoint → Cryptex digit), or switch the wheels back to numbers.`;
   }
-  if (!m) return hunt.stops.some((s) => s.letter) ? 'Some checkpoints give a letter but the hunt has no mystery word. Set one up on the Mystery word tab, or clear the letters.' : null;
+  if (!m) return hunt.stops.some((s) => s.letter) ? 'Some checkpoints give a letter but the hunt has no mystery word. Set one up on the Goal tab, or clear the letters.' : null;
   const name = mysteryTitle(hunt);
   const word = mysteryLetters(m.word);
   if (word.length < MYSTERY_LIMITS.min || word.length > MYSTERY_LIMITS.max) return `${name}: the word needs ${MYSTERY_LIMITS.min}–${MYSTERY_LIMITS.max} letters.`;

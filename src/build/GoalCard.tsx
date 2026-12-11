@@ -5,7 +5,7 @@ import { goalProblems, goalSummary, huntGoal } from '../shared/goal';
 import type { Hunt } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
-export function GoalCard({ hunt, onOpenFinale, onOpenStop }: { hunt: Hunt; onOpenFinale: () => void; onOpenStop: (id: string) => void }) {
+export function GoalCard({ hunt, onOpenStop }: { hunt: Hunt; onOpenStop: (id: string) => void }) {
   const O = useOrgLinks();
   const g = huntGoal(hunt);
   const lines = goalSummary(hunt);
@@ -23,10 +23,7 @@ export function GoalCard({ hunt, onOpenFinale, onOpenStop }: { hunt: Hunt; onOpe
         {g.code && <span style={{ background: 'var(--ink)', color: 'var(--bg)', borderRadius: 8, padding: '3px 10px', fontWeight: 700, letterSpacing: '.12em', fontSize: 14 }} title={g.opensWith === 'word' ? 'The word that opens it' : 'The code that opens it'}>{g.code}</span>}
         <span className={problems.length ? 'small err' : 'small'} style={problems.length ? undefined : { color: 'var(--green-hover)', fontWeight: 600 }}>{problems.length ? `⚠ ${problems.length === 1 ? '1 thing' : `${problems.length} things`} to fix` : '✓ Adds up'}</span>
         <span className="grow" />
-        {g.kind === 'lock'
-          ? <button type="button" className="mini" onClick={onOpenFinale}>Change the finale</button>
-          : <Link className="mini" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to={O.build('features')}>Add a cryptex finale</Link>}
-        {(g.opensWith === 'word' || g.word || hunt.mysteryWord) && <Link className="mini" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to={O.build('word')}>Mystery word</Link>}
+        <Link className="mini" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to={O.build('goal')}>Change the goal</Link>
       </div>
       <div className="small" style={{ lineHeight: 1.5 }}>{lines.join(' ')}</div>
       {chips.length > 0 && (
