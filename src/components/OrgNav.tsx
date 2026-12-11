@@ -7,9 +7,10 @@
 // any organiser can make games (the Builder) and keep puzzles (the Workshop). In a game, the Builder
 // only for its owners and editors; its Games Master for every role (the setup role sees Setup and
 // Pack up there). Administration only for site administrators.
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import { useOrganiser } from '../auth/organiser';
-import { api } from '../shared/api';
+import { api, type Organiser } from '../shared/api';
 import { buildPath, gmPath, joinPath } from '../shared/slug';
 import { useOpenGame } from '../shared/store';
 import { InstallButton } from './InstallButton';
@@ -38,13 +39,56 @@ export function OrgNav() {
       {/* The player app, in its own window so the organiser page stays put: this game's join page, or any game's. */}
       <a href={slug ? joinPath(slug) : '/play/join'} target="_blank" rel="noopener" title={slug ? 'Open this game’s player app in a new window' : 'Open the player app in a new window'}>Player ↗</a>
       <span className="grow" />
-      <InstallButton className="org-install" />
-      {signedIn ? <>
-        <span className="org-who" title={who.email}>{who.name || who.email}</span>
-        <NavLink to="/account/security" className={() => on('/account/security')}>Account</NavLink>
-        {who.siteAdmin && <NavLink to="/account/admin" className={() => on('/account/admin')}>Administration</NavLink>}
-        <button type="button" className="org-signout" title="Sign out on this device; your other devices stay signed in" onClick={async () => { await api.logout().catch(() => {}); setWho(null); window.location.assign('/build/games'); }}>Sign out</button>
-      </> : who === null && <Link to="/build/games">Sign in</Link>}
+      {/* Installing as an app: an icon, with its name as a tooltip. */}
+      <InstallButton className="org-install" label="" />
+      {signedIn ? <AccountMenu who={who} active={on('/account')} onSignOut={async () => { await api.logout().catch(() => {}); setWho(null); window.location.assign('/build/games'); }} />
+        : who === null && <Link to="/build/games">Sign in</Link>}
     </nav>
+  );
+}
+
+/** Your name, opening a menu: your email, Account, Administration (site administrators) and Sign out. */
+function AccountMenu({ who, active, onSignOut }: { who: Organiser; active: string; onSignOut: () => void }) {
+  const [open, setOpen] = useState(false);
+  // Open towards the side with room: on a narrow screen the bar wraps and the button may be on the left.
+  const [side, setSide] = useState<'left' | 'right'>('right');
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    // Close on a click elsewhere, or Escape (back to the button).
+    const click = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus(); } };
+    document.addEventListener('mousedown', click);
+    document.addEventListener('keydown', key);
+    box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    return () => { document.removeEventListener('mousedown', click); document.removeEventListener('keydown', key); };
+  }, [open]);
+  // Up and down arrows move between the menu's items.
+  const arrows = (e: React.KeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...(box.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+  };
+  const name = who.name || who.email;
+  return (
+    <div className="org-account" ref={box}>
+      <button ref={button} type="button" className={`org-account-btn ${active}`} aria-haspopup="menu" aria-expanded={open} onClick={() => { const r = button.current?.getBoundingClientRect(); setSide(r && r.right < 240 ? 'left' : 'right'); setOpen(!open); }} title={who.email}>
+        {name} <span aria-hidden>▾</span>
+      </button>
+      {open && (
+        <div className={`org-menu ${side}`} role="menu" aria-label="Your account" onKeyDown={arrows}>
+          <div className="org-menu-who">{who.name && <b>{who.name}</b>}<span>{who.email}</span></div>
+          <Link role="menuitem" to="/account/security">Account</Link>
+          {who.siteAdmin && <Link role="menuitem" to="/account/admin">Administration</Link>}
+          <hr />
+          <button role="menuitem" type="button" title="Sign out on this device; your other devices stay signed in" onClick={onSignOut}>Sign out</button>
+        </div>
+      )}
+    </div>
   );
 }
