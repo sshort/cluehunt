@@ -1,6 +1,7 @@
 import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { isKitFile, printableAssetUrl, printableDownloadName } from '../shared/printableCatalog';
+import { materialsFor } from '../shared/printMaterials';
 import type { PrintableFile } from '../shared/types';
 import { zipFiles } from '../shared/zip';
 
@@ -29,8 +30,6 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
   // removed waits under Removed, to put back.
   const files = all.filter((file) => !file.unused && !file.hidden);
   const removed = all.filter((file) => !file.unused && file.hidden);
-  const hasCarolFiles = files.some((file) => file.path.startsWith('/printables/christmas-carol/'));
-  const hasPresentFiles = files.some((file) => file.path.startsWith('/printables/christmas-present/'));
   const shared = files.filter((file) => !file.teamPack && !file.spareFor);
   const spare = files.filter((file) => file.spareFor);
   const packs = new Map<string, PrintableFile[]>();
@@ -58,6 +57,8 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
     && (!kindNow || (file.kind || 'Other') === kindNow)
     && (!use || (use === 'cut') === isCutFile(file));
   const visible = files.filter(shows);
+  // Advice for the files of the team chosen (or spare), whatever type is picked below.
+  const materials = materialsFor(files.filter(byTeam));
   const chosen = files.filter((file) => selected.includes(file.path));
   const sections = [
     ...(packs.size || spare.length ? [{ name: 'Shared files', items: shared }, ...[...packs].map(([name, items]) => ({ name, items }))] : [{ name: 'Files', items: files }]),
@@ -170,20 +171,16 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Downloadable files</h2>
         <span className="small muted">Open a full preview or select several files to download in one ZIP.</span>
       </div>
-      {(hasCarolFiles || hasPresentFiles) && (
-        <details className="col" style={{ gap: 8 }} aria-label="Recommended Cricut materials">
+      {materials.tips.length > 0 && (
+        <details className="col" style={{ gap: 8 }} aria-label="Recommended materials">
           <summary style={{ fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Recommended materials</summary>
           <div className="printable-materials">
-            {hasCarolFiles && <>
-              <div><b>Carol masks</b><span>Dark, opaque matte cardstock, about 216 gsm (80 lb), so other grid letters stay hidden.</span></div>
-              <div><b>Letter grids and team cards</b><span>White matte 160–220 gsm cardstock for clear printing and a flat surface.</span></div>
-            </>}
-            {hasPresentFiles && <>
-              <div><b>Parcel net</b><span>Smooth, uncoated 216 gsm cardstock. Score the fold lines before folding.</span></div>
-              <div><b>Parcel inserts</b><span>Opaque white matte 120–160 gsm paper or card per face. Join with thin double-sided adhesive and check that hidden letters cannot show through.</span></div>
-            </>}
+            {materials.tips.map((tip) => <div key={tip.item}><b>{tip.item}</b><span>{tip.advice}</span></div>)}
           </div>
-          <p className="small muted">Print at 100% size. Use a StandardGrip mat for 216 gsm cardstock and a scoring tool that fits your machine. Test one complete set before cutting for every team. <a href="https://help.cricut.com/hc/en-us/articles/20870548437527-Cricut-Cardstock-Instructions" target="_blank" rel="noreferrer">Cricut cardstock guide</a></p>
+          <p className="small muted">
+            Print at 100% size. Test one complete set before making one for every team.
+            {materials.cut && <> For cut files, use a StandardGrip mat for 216 gsm cardstock (StrongGrip for heavier card){materials.score ? ' and a scoring tool that fits your machine' : ''}. <a href="https://help.cricut.com/hc/en-us/articles/20870548437527-Cricut-Cardstock-Instructions" target="_blank" rel="noreferrer">Cricut cardstock guide</a></>}
+          </p>
         </details>
       )}
       <div className="row wrap" style={{ gap: '8px 14px', alignItems: 'center' }} role="group" aria-label="Filter the files">
