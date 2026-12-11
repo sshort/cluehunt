@@ -2,6 +2,7 @@
 // preview of exactly what prints, and the browser's Print (or Save as PDF). The Builder
 // prints the draft; the Games Master prints the published hunt. Settings are kept per
 // game on this device, never in the hunt.
+import { sameJson } from '../shared/sameJson';
 import * as E from '../shared/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -75,7 +76,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   });
   const view = printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
-  const unpublished = source === 'draft' && (!live || JSON.stringify(live) !== JSON.stringify(db.draft));
+  const unpublished = source === 'draft' && (!live || !sameJson(live, db.draft));
   // Players join the published hunt, so join links carry its key, not the draft's. With
   // nothing published yet the draft's key prints (the warning below says to publish first),
   // so the key never silently drops off the cards.
