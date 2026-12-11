@@ -324,6 +324,10 @@ export function cleanPuzzle(raw: unknown, stopIds: Set<string>, setIds: Set<stri
       answerOnPicture: p.answerOnPicture !== false, guideLines: p.guideLines === true,
     };
   }
+  if (p.kind === 'parcel') {
+    const decoys = str(p.decoys).toUpperCase().replace(/[^A-Z ,]+/g, ' ').trim().slice(0, 200);
+    return { ...base, kind: 'parcel', name: base.name || 'Folded parcel', ...(decoys ? { decoys } : {}) };
+  }
   if (p.kind === 'cipherWheel') {
     const clue = str(p.clue).trim().slice(0, 60);
     return { ...base, kind: 'cipherWheel', name: base.name || 'Cipher wheel', sizeMm: clamp(p.sizeMm, WHEEL_LIMITS.minMm, WHEEL_LIMITS.maxMm, 140), ...(clue ? { clue } : {}) };

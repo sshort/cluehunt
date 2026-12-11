@@ -4,6 +4,8 @@ This table puzzle supports **two to four teams**. Each team gets two things: a *
 
 ![The parcel wrapper, and the two sides of an insert card](img/parcel-1-pieces.svg)
 
+The Christmas hunt now makes the parcel as a **Folded parcel** puzzle (Builder → Puzzles), so it shows on the checkpoint like any other puzzle, and its files are in each team's pack under Print → Downloads. Any hunt can add one, with its own answers and decoy words. The steps below are the same for those files; the bundled files linked here are for older copies of the Christmas hunt.
+
 ## Make one per team
 
 1. **The wrapper.** Upload [the parcel wrapper](../public/printables/christmas-present/christmas-present-net.svg) to Cricut Design Space. Keep it at **150 × 225 mm**. Ungroup its `CUT` and `SCORE` layers. Set `CUT` to **Basic Cut** and `SCORE` to **Score**, then **Attach** them so the four fold lines and the short alignment tick stay in place. Cut opaque A4 cardstock. The four square windows and the round window must be open.

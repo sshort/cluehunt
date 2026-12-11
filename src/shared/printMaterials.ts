@@ -26,6 +26,10 @@ export const PUZZLE_PARTS: Record<MadePuzzle['kind'], { key: string; item: strin
   cipherWheel: [
     { key: 'discs', item: 'Cipher wheel', advice: 'White 200–250 gsm card for the discs and message card, and one paper fastener (brad) per wheel.' },
   ],
+  parcel: [
+    { key: 'wrapper', item: 'Parcel wrapper', advice: 'Smooth, opaque 216 gsm cardstock. Score the fold lines before folding.' },
+    { key: 'insert', item: 'Parcel insert cards', advice: 'Opaque white matte 120–160 gsm paper or card for each side. Join with thin double-sided adhesive and check that the letters can’t show through.' },
+  ],
   scytale: [
     { key: 'strip', item: 'Scytale strip', advice: 'Plain 80–90 gsm paper, which winds tightly edge to edge. Clear tape to join pieces, and the rod to wind it round.' },
   ],
@@ -33,14 +37,15 @@ export const PUZZLE_PARTS: Record<MadePuzzle['kind'], { key: string; item: strin
 
 /** A made puzzle's kind as Downloads names it (puzzles' KIND_NAMES). */
 const KIND_OF: Record<string, MadePuzzle['kind']> = {
-  'Letter grid & mask': 'gridMask', Sliceform: 'sliceform', Jigsaw: 'jigsaw', 'QR tangram': 'tangram', 'Cipher wheel': 'cipherWheel', Scytale: 'scytale',
+  'Letter grid & mask': 'gridMask', Sliceform: 'sliceform', Jigsaw: 'jigsaw', 'QR tangram': 'tangram', 'Cipher wheel': 'cipherWheel', Scytale: 'scytale', 'Folded parcel': 'parcel',
 };
-const CUT_KINDS = new Set<MadePuzzle['kind']>(['gridMask', 'sliceform']);
+const CUT_KINDS = new Set<MadePuzzle['kind']>(['gridMask', 'sliceform', 'parcel']);
 
 /** Which part of its puzzle a generated file is, from its file name. */
 export function partOfFile(kind: MadePuzzle['kind'], fileName = ''): string {
   if (kind === 'gridMask') return /-mask\.svg$/.test(fileName) ? 'mask' : 'grid';
   if (kind === 'jigsaw') return /-pieces\.svg$/.test(fileName) ? 'backing' : 'picture';
+  if (kind === 'parcel') return /-wrapper\.svg$/.test(fileName) ? 'wrapper' : 'insert';
   return PUZZLE_PARTS[kind][0].key;
 }
 
