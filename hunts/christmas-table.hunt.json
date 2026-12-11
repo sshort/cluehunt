@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-11T10:05:51.261Z",
+  "exportedAt": "2026-12-11T11:14:28.426Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -499,8 +499,65 @@
               "prompt": "What word appears in the shadow?"
             }
           },
+          "lights": {
+            "clue": "The tree lights are knotted. Untangle them in the app, then ask the team what was left out for Father Christmas on Christmas Eve.",
+            "hints": [
+              "Ask the oldest person in your team.",
+              "Something to eat and a little drink, with a carrot for the reindeer.",
+              "A mince pie (a glass of sherry counts too)."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "mince pie|mince pies|a mince pie|mince pie and sherry|mince pies and sherry|a mince pie and sherry|sherry|a glass of sherry",
+              "prompt": "Ask the team: on Christmas Eve, what did you leave out for Father Christmas?"
+            }
+          },
+          "cracker": {
+            "hints": [
+              "Ask the oldest person in your team.",
+              "Someone turns the lights off just before the pudding comes to the table.",
+              "Brandy."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "brandy|some brandy|warm brandy|rum|whisky|whiskey",
+              "prompt": "Ask the team: what is poured over the Christmas pudding and set alight before it’s served?"
+            }
+          },
           "present": {
             "clue": "One last parcel needs wrapping. Complete the on-screen fold, then wrap the real one as a team: your team’s pack has a paper parcel and a two-sided insert. Your team’s symbol is the holly."
+          },
+          "carol-code": {
+            "hints": [
+              "It’s a carol about decorating the house.",
+              "Its first line is about boughs of holly, and it has a lot of “fa la la”.",
+              "It’s “Deck the Halls”."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "deck the halls|deck the hall|deck the halls with boughs of holly|deck the hall with boughs of holly|fa la la",
+              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
+            },
+            "challenge": {
+              "kind": "chimes",
+              "notes": 8,
+              "title": "Carol Chimes",
+              "melody": "deck",
+              "prompt": "Listen to the handbells, then ring the tune back in the same order."
+            }
+          },
+          "twelve-days": {
+            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together and name the gift on the second day.",
+            "hints": [
+              "Sing it as a team, from the first day.",
+              "It’s a pair of birds, the gift straight after the partridge.",
+              "Two turtle doves."
+            ],
+            "answer": {
+              "match": "list",
+              "value": "two turtle doves|2 turtle doves|turtle doves|turtle dove|doves",
+              "prompt": "Ask the team: what was given on the second day?"
+            }
           },
           "stop_mxeyt5uiof15": {
             "sight": {
@@ -524,63 +581,6 @@
               "threshold": 0.49
             },
             "puzzleId": "pz_mxhfvrmlqjg1ampl"
-          },
-          "cracker": {
-            "hints": [
-              "Ask the oldest person in your team.",
-              "Someone turns the lights off just before the pudding comes to the table.",
-              "Brandy."
-            ],
-            "answer": {
-              "match": "list",
-              "value": "brandy|some brandy|warm brandy|rum|whisky|whiskey",
-              "prompt": "Ask the team: what is poured over the Christmas pudding and set alight before it’s served?"
-            }
-          },
-          "twelve-days": {
-            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together and name the gift on the second day.",
-            "hints": [
-              "Sing it as a team, from the first day.",
-              "It’s a pair of birds, the gift straight after the partridge.",
-              "Two turtle doves."
-            ],
-            "answer": {
-              "match": "list",
-              "value": "two turtle doves|2 turtle doves|turtle doves|turtle dove|doves",
-              "prompt": "Ask the team: what was given on the second day?"
-            }
-          },
-          "lights": {
-            "clue": "The tree lights are knotted. Untangle them in the app, then ask the team what was left out for Father Christmas on Christmas Eve.",
-            "hints": [
-              "Ask the oldest person in your team.",
-              "Something to eat and a little drink, with a carrot for the reindeer.",
-              "A mince pie (a glass of sherry counts too)."
-            ],
-            "answer": {
-              "match": "list",
-              "value": "mince pie|mince pies|a mince pie|mince pie and sherry|mince pies and sherry|a mince pie and sherry|sherry|a glass of sherry",
-              "prompt": "Ask the team: on Christmas Eve, what did you leave out for Father Christmas?"
-            }
-          },
-          "carol-code": {
-            "hints": [
-              "It’s a carol about decorating the house.",
-              "Its first line is about boughs of holly, and it has a lot of “fa la la”.",
-              "It’s “Deck the Halls”."
-            ],
-            "answer": {
-              "match": "list",
-              "value": "deck the halls|deck the hall|deck the halls with boughs of holly|deck the hall with boughs of holly|fa la la",
-              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
-            },
-            "challenge": {
-              "kind": "chimes",
-              "notes": 8,
-              "title": "Carol Chimes",
-              "melody": "deck",
-              "prompt": "Listen to the handbells, then ring the tune back in the same order."
-            }
           }
         }
       },
