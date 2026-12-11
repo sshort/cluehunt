@@ -21,9 +21,9 @@ export const CHRISTMAS_PRINTABLES: PrintableFile[] = [
     carol(`grid-${seal}`, `Team ${letter} · ${seal} grid`, '100 × 100 mm printed letter grid. Pair it with this team’s mask.', `Team ${letter}`),
     carol(`mask-${seal}`, `Team ${letter} · ${seal} mask`, '100 × 100 mm Cricut cut file with four answer windows and a top alignment hole.', `Team ${letter}`),
   ]),
-  present('net', 'Parcel net', '150 × 225 mm Cricut file with staggered windows. Set red SCORE lines to Score, then Attach to CUT. Use with the current letter faces.'),
-  present('insert-back', 'Common symbol face', '60 × 100 mm print. Glue one to the back of each team’s hidden letter face.'),
-  ...TEAMS.map(({ letter, seal }) => present(`insert-${seal}`, `Team ${letter} ${seal} letter face`, '60 × 100 mm print with decoy letter rows. Pair with the common symbol face and the current parcel net.', `Team ${letter}`)),
+  present('net', 'Parcel wrapper (cut and score)', '150 × 225 mm Cricut file: the wrapper players fold round their insert card. Set the red SCORE lines to Score, then Attach to CUT. One per team.'),
+  present('insert-back', 'Insert card: symbol side', '60 × 100 mm print showing the four team symbols. One per team: glue it back to back with that team’s letter side.'),
+  ...TEAMS.map(({ letter, seal }) => present(`insert-${seal}`, `Team ${letter} insert card: ${seal} letter side`, `60 × 100 mm print with the hidden letters. Glue it back to back with a symbol side to make Team ${letter}’s insert card.`, `Team ${letter}`)),
 ];
 
 // Bump this when a bundled SVG changes. Static printable URLs can be cached for hours.
@@ -51,6 +51,8 @@ export function storedPrintableFiles(hunt: Hunt): PrintableFile[] {
   return hunt.printables?.length ? hunt.printables : oldChristmasCopy ? CHRISTMAS_PRINTABLES : [];
 }
 
+/** The parcel's earlier names for its bundled files. */
+const OLD_NAMES = /^(?:Parcel net(?: \(cut and score\))?|Common symbol face|Team [A-D](?: ·)? (?:hidden letter face|(?:holly|bell|mitten|snowflake) letter face))$/;
 const BUNDLED_KIND: Record<string, string> = { carols: 'Carol masks', present: 'Folded present' };
 /** "Checkpoint 8 · " (or the older "Stop 8 · ") at the start of a label or group, from when it was saved. */
 const PLACE = /^(?:Stop|Checkpoint) \d+ · /;
@@ -73,8 +75,9 @@ export function printablesForHunt(hunt: Hunt): PrintableFile[] {
     const originalName = known?.checkpointId === 'carols' ? 'The Carol Code' : known?.checkpointId === 'present' ? 'Wrap the Last Present' : '';
     // The number saved in a label is from when it was saved: checkpoints move, so it's always worked out again.
     const saved = file.label.replace(PLACE, '').replace(originalName ? `${originalName} · ` : /^$/, '');
-    // Older copies called each "Team A hidden letter face": spare, they'd all be "hidden letter face".
-    const itemLabel = known && /^Team [A-D](?: ·)? hidden letter face$/.test(saved) ? known.label : saved;
+    // A bundled file saved under one of its earlier names takes its current one ("Common symbol face"
+    // is now "Insert card: symbol side"; each "Team A hidden letter face" names its symbol too).
+    const itemLabel = known && OLD_NAMES.test(saved) ? known.label : saved;
     const label = checkpoint ? `Checkpoint ${checkpointIndex + 1} · ${itemLabel.startsWith(`${checkpoint.name} ·`) ? itemLabel : `${checkpoint.name} · ${itemLabel}`}` : itemLabel;
     const kind = known ? BUNDLED_KIND[known.checkpointId ?? ''] : 'Uploaded';
     const group = checkpoint ? `Checkpoint ${checkpointIndex + 1} · ${checkpoint.name}` : file.group?.replace(PLACE, '') || kind || 'Not at a checkpoint';

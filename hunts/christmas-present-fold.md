@@ -1,21 +1,32 @@
 # Fold-and-reveal present: Wrap the Last Present
 
-This table puzzle supports **two to four teams**. Each team uses the same Cricut-cut parcel net and symbol face, but a different hidden letter face. Each team's clue names its symbol (in the Christmas hunt, Team Elves has the holly and Team Reindeers the bell), and that symbol sets the alignment. The windows zigzag across the folded net; extra letter rows on the insert make the flat face harder to read. After folding and turning the parcel over, the matching symbol reveals **ENVELOPE**, the answer accepted by the app. Other symbols reveal real Christmas words.
+This table puzzle supports **two to four teams**. Each team gets two things: a **parcel wrapper** (a card net with windows, cut and scored on a Cricut) and an **insert card**. One side of the insert card shows four symbols, the same for every team. The other side, the **letter side**, is different for each team and hidden while they play. Each team's clue names its symbol (in the Christmas hunt, Team Elves has the holly and Team Reindeers the bell). Players line that symbol up with a tick on the wrapper, fold the wrapper round the card and turn it over: the four windows then spell **ENVELOPE**, the answer the app accepts. Any other symbol spells a different Christmas word.
+
+![The parcel wrapper, and the two sides of an insert card](img/parcel-1-pieces.svg)
 
 ## Make one per team
 
-1. Upload [the parcel net](../public/printables/christmas-present/christmas-present-net.svg) to Cricut Design Space. Keep it at **150 × 225 mm**. Ungroup its `CUT` and `SCORE` layers. Set `CUT` to **Basic Cut** and `SCORE` to **Score**, then **Attach** them so the four fold lines and short alignment tick stay in place. Cut opaque A4 cardstock. The four square windows and round symbol window must be open.
-2. Print the common [symbol face](../public/printables/christmas-present/christmas-present-insert-back.svg) and the matching hidden letter face for each participating team: [A · holly](../public/printables/christmas-present/christmas-present-insert-holly.svg), [B · bell](../public/printables/christmas-present/christmas-present-insert-bell.svg), [C · mitten](../public/printables/christmas-present/christmas-present-insert-mitten.svg), [D · snowflake](../public/printables/christmas-present/christmas-present-insert-snowflake.svg). Use A and B for two teams; add C and D as needed. Print all at **100% size**; each is **60 × 100 mm**.
-3. Glue each team's two faces back-to-back with their top edges aligned and both printed faces outward. Trim to the outside border. Keep the hidden letter faces away from players during setup. Give each team its own net and insert, with the insert's **symbol face showing**.
-4. Make one sample and check the matching symbol before preparing the full set. Use the current net and inserts together; older straight-window nets will not align with these letter faces. If the windows do not show the expected word, check print scaling, top-edge alignment and which faces were glued together.
+1. **The wrapper.** Upload [the parcel wrapper](../public/printables/christmas-present/christmas-present-net.svg) to Cricut Design Space. Keep it at **150 × 225 mm**. Ungroup its `CUT` and `SCORE` layers. Set `CUT` to **Basic Cut** and `SCORE` to **Score**, then **Attach** them so the four fold lines and the short alignment tick stay in place. Cut opaque A4 cardstock. The four square windows and the round window must be open.
+2. **The two sides of the insert card.** Print one [symbol side](../public/printables/christmas-present/christmas-present-insert-back.svg) per team, and each team's own letter side: [A · holly](../public/printables/christmas-present/christmas-present-insert-holly.svg), [B · bell](../public/printables/christmas-present/christmas-present-insert-bell.svg), [C · mitten](../public/printables/christmas-present/christmas-present-insert-mitten.svg), [D · snowflake](../public/printables/christmas-present/christmas-present-insert-snowflake.svg). Use A and B for two teams; add C and D as needed. Print all at **100% size**; each is **60 × 100 mm**.
+3. **Glue them into the insert card.** Glue each team's letter side to a symbol side, plain backs together, top edges level, so both printed sides face out. Trim to the outside border. Keep the letter sides away from players during setup. Give each team its wrapper and insert card with the **symbol side up**.
+
+   ![Glue a team's letter side behind a symbol side to make its insert card](img/parcel-2-insert.svg)
+
+4. Make one sample and check the matching symbol before preparing the full set. Use the current wrapper and insert cards together; older straight-window wrappers will not line up with these letter sides. If the windows do not show the expected word, check the print scaling, that the top edges are level, and which two sides were glued together.
 
 ## Player action
 
-Lay the parcel net flat with the cut windows facing up. Use the symbol your team's clue names. Put the insert **letters down** on the central square. Keep its top edge against the upper score line and align your team's symbol with the short score tick just above that line. Fold the left and right flaps inward, then the bottom flap, then the large top flap. Close with a sticker. Turn the parcel over and read the four windows from top to bottom. Enter the revealed word after completing the in-app wrapping mini-game.
+Lay the wrapper flat with the tick facing up. Put the insert card on the central square, **symbol side up** (letters down). Keep its top edge against the upper fold line and slide it sideways until the symbol your team's clue names sits right under the tick.
+
+![Line the team's symbol up with the tick](img/parcel-3-line-up.svg)
+
+Fold the left and right flaps in, then the bottom flap, then the top flap. Close with a sticker. Turn the parcel over and read the four windows from top to bottom. Enter the word after completing the in-app wrapping mini-game.
+
+![Fold the parcel, turn it over and read ENVELOPE](img/parcel-4-fold-read.svg)
 
 ## Host check
 
-The common symbol face has four marks from left to right: holly, bell, mitten, snowflake. Because the printed faces are glued back-to-back, their horizontal positions reverse on the hidden letter face.
+The symbol side has four symbols from left to right: holly, bell, mitten, snowflake. Because the two sides are glued back to back, their order is reversed behind them on the letter side.
 
 | Team | Matching symbol → accepted word | Other symbols reveal |
 | --- | --- | --- |
@@ -24,4 +35,6 @@ The common symbol face has four marks from left to right: holly, bell, mitten, s
 | C | Mitten → ENVELOPE | Holly → STOCKING, Bell → SNOWBALL, Snowflake → REINDEER |
 | D | Snowflake → ENVELOPE | Holly → STOCKING, Bell → SNOWBALL, Mitten → REINDEER |
 
-The net is a vector cut-and-score template. This repository checks its dimensions and the answer revealed by each symbol in code; make one paper sample before cutting the full set.
+The wrapper is a vector cut-and-score template. This repository checks its dimensions and the answer revealed by each symbol in code; make one paper sample before cutting the full set.
+
+The pictures are drawn from the print files by `scripts/parcel-pictures.py`; run `python3 scripts/parcel-pictures.py .` after changing them.

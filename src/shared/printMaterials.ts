@@ -70,8 +70,8 @@ const KIT: Record<string, { tips: MaterialTip[]; score?: boolean }> = {
     { item: 'Letter grids and team cards', advice: 'White matte 160–220 gsm cardstock for clear printing and a flat surface.' },
   ] },
   'Folded present': { score: true, tips: [
-    { item: 'Parcel net', advice: 'Smooth, uncoated 216 gsm cardstock. Score the fold lines before folding.' },
-    { item: 'Parcel inserts', advice: 'Opaque white matte 120–160 gsm paper or card per face. Join with thin double-sided adhesive and check that hidden letters cannot show through.' },
+    { item: 'Parcel wrapper', advice: 'Smooth, uncoated 216 gsm cardstock. Score the fold lines before folding.' },
+    { item: 'Parcel insert cards', advice: 'Opaque white matte 120–160 gsm paper or card for each side. Join with thin double-sided adhesive and check that hidden letters cannot show through.' },
   ] },
 };
 

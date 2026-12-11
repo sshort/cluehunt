@@ -9,7 +9,7 @@ const jigsaw = (id: string, name: string, materials?: MadePuzzle['materials']): 
 describe('materialsFor', () => {
   it('gives advice for each made puzzle kind as well as the Christmas kit', () => {
     const m = materialsFor([file('Folded present'), file('Sliceform'), file('Jigsaw'), file('Jigsaw'), file('Letter grid & mask')]);
-    expect(m.tips.map((t) => t.item)).toEqual(['Parcel net', 'Parcel inserts', 'Sliceform strips and rails', 'Jigsaw picture sticker', 'Jigsaw backing card', 'Masks', 'Letter grids and team cards']);
+    expect(m.tips.map((t) => t.item)).toEqual(['Parcel wrapper', 'Parcel insert cards', 'Sliceform strips and rails', 'Jigsaw picture sticker', 'Jigsaw backing card', 'Masks', 'Letter grids and team cards']);
     expect(m.cut).toBe(true);
     expect(m.score).toBe(true);
   });
