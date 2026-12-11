@@ -153,6 +153,7 @@ export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
   const stops = hunt.stops.map((s): Stop => {
     const out: Stop = { ...s };
     delete out.spotPhoto; // organisers' reference photo: players never need it
+    out.map = { x: 50, y: 35 }; // where it is on the plan: players never see pins (and the plan may be theirs to open)
     if (s.sight) out.sight = { ...s.sight, refs: s.sight.refs.map(playerRef) }; // fingerprints only, not the photos
     let forms: string[] = [];
     if (s.answer) {
@@ -171,11 +172,12 @@ export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
     }
     return out;
   });
-  // Players never see the site plan; don't make phones download it.
-  const { sitePlan: _plan, printables: _printables, puzzles: _puzzles, clueSets: _clueSets, joinCodes: _joinCodes, ...rest } = hunt;
+  // Players see the site plan only when the hunt offers it (pictures and room names, never pins); otherwise phones don't download it.
+  const { sitePlan: plan, sitePlanName: _planName, planRooms: _rooms, moreFloors: _floors, printables: _printables, puzzles: _puzzles, clueSets: _clueSets, joinCodes: _joinCodes, ...rest } = hunt;
+  const planForPlayers = hunt.playerPlan ? { ...(plan ? { sitePlan: plan } : {}), ...(hunt.sitePlanName ? { sitePlanName: hunt.sitePlanName } : {}), ...(hunt.planRooms ? { planRooms: hunt.planRooms } : {}), ...(hunt.moreFloors ? { moreFloors: hunt.moreFloors } : {}) } : {};
   // Phones show each team's symbol or logo (leaderboard, their own team), not its clues.
   const marks = Object.fromEntries((hunt.clueSets ?? []).filter((s) => s.symbol || s.logo).map((s) => [s.id, { ...(s.symbol ? { symbol: s.symbol } : {}), ...(s.logo ? { logo: s.logo } : {}) }]));
   // The mystery word's name and where it's asked for; the word itself is that checkpoint's (sealed) answer.
   if (hunt.mysteryWord) rest.mysteryWord = { ...hunt.mysteryWord, word: '' };
-  return { ...rest, stops, ...(Object.keys(marks).length ? { teamMarks: marks } : {}), seal: { salt, combo: hashOf(salt, 'combo', combination) } };
+  return { ...rest, ...planForPlayers, stops, ...(Object.keys(marks).length ? { teamMarks: marks } : {}), seal: { salt, combo: hashOf(salt, 'combo', combination) } };
 }

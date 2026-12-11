@@ -327,7 +327,7 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .location-map { width: 100%; border-radius: 12px; border: 1px solid var(--line); z-index: 0; }
 .map-pin { background: none; border: 0; }
 .map-pin span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #fff; border: 2px solid var(--green); box-shadow: 0 2px 6px rgba(0,0,0,.25); }
-.map-pin span { font: 700 12px/1 system-ui, sans-serif; color: var(--ink); }
+.map-pin span { font-weight: 700; line-height: 1; font-family: system-ui, sans-serif; color: var(--ink); }
 .map-pin b { display: inline-block; transform: rotate(45deg); }
 .map-pin.sel span { background: var(--green); color: #fff; border-color: #fff; }
 .map-pin.est span { border-style: dashed; opacity: .75; }
@@ -353,3 +353,4 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .choice-card.on { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); background: var(--tint, #eef4ef); }
 .choice-card > span { display: flex; flex-direction: column; gap: 2px; }
 .choice-card input { margin-top: 3px; accent-color: var(--green); }
+.floor-tabs button.on, .row button.mini.on { background: var(--green); color: #fff; border-color: var(--green); }

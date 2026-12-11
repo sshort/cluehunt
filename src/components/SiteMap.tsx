@@ -2,7 +2,7 @@
 // everything about a venue), or a blank grid. Pins are in a 100 × 70 space
 // laid over the plan.
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import type { Stop } from '../shared/types';
+import type { PlanRoom, Stop } from '../shared/types';
 
 /** A plan picture this map can show (an upload, a web address or a data URL). */
 const showable = (plan?: string): plan is string => !!plan && /^(https:|data:image\/|\/api\/media\/)/.test(plan);
@@ -87,13 +87,14 @@ export interface MapDot {
   flagged?: boolean;
   icon?: string; // a playing piece (emoji) drawn in the team's colour
   image?: string; // the team's logo, drawn in place of the piece
+  floor?: string; // the plan it's on (FloorPlan shows each floor's own)
 }
 
 /**
  * `onPick`: a click on the plan (moves the selected pin). `onMovePin`: a pin dragged to a new place,
  * saved once on release; `draggable` limits which pins can be dragged (default: all). `onSelect`: a pin clicked.
  */
-export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selected, onPick, onMovePin, onSelect, draggable, height = 240, pins = 'small' }: { plan?: string; fit?: PlanFit; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; onMovePin?: (stopId: string, x: number, y: number) => void; onSelect?: (stopId: string) => void; draggable?: string[]; height?: number | string; pins?: PinSize }) {
+export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selected, onPick, onMovePin, onSelect, draggable, height = 240, pins = 'small', rooms = [], onRoom }: { rooms?: PlanRoom[]; onRoom?: (i: number) => void; plan?: string; fit?: PlanFit; stops: Stop[]; labels: string[]; dots?: MapDot[]; selected?: string; onPick?: (x: number, y: number) => void; onMovePin?: (stopId: string, x: number, y: number) => void; onSelect?: (stopId: string) => void; draggable?: string[]; height?: number | string; pins?: PinSize }) {
   const hasPlan = showable(plan);
   const shaped = hasPlan && fit === 'shape';
   // Pins live in a 100 × 70 space; a shaped map is 100 × H, so heights scale by H / 70.
@@ -159,6 +160,17 @@ export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selecte
           <text x="50" y="35" textAnchor="middle" fontSize="2.6" fill="#8A928B" fontFamily="Inter, sans-serif">No site plan yet: add one in the Builder’s Venue map</text>
         </g>
       )}
+      {rooms.map((r, i) => {
+        const w = Math.max(5, r.name.length * 0.8 + 1.6);
+        return (
+          <g key={`room-${i}`} transform={`translate(${r.x} ${r.y * sy})`} style={{ cursor: onRoom ? 'pointer' : undefined }}
+            onClick={(e) => { if (!onRoom) return; e.stopPropagation(); onRoom(i); }}>
+            <title>{r.name}{onRoom ? ': click to rename or remove' : ''}</title>
+            <rect x={-w / 2} y="-1.2" width={w} height="2.4" rx="1.2" fill="#fff" fillOpacity=".85" stroke="#B5832A" strokeWidth=".2" strokeDasharray=".6 .4" />
+            <text textAnchor="middle" dominantBaseline="central" fontSize="1.35" fill="#6b5320" fontFamily="Inter, sans-serif">{r.name}</text>
+          </g>
+        );
+      })}
       {pins !== 'off' && stops.map((s, i) => {
         if (s.map.unplaced && drag?.id !== s.id) return null; // not on the plan yet
         const r = PIN_R[pins] * (s.id === selected ? 1.25 : 1);

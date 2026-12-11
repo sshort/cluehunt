@@ -9,14 +9,18 @@ import * as E from '../shared/engine';
 import type { Hunt } from '../shared/types';
 import { MAP_PROVIDER, type PlaceHit } from '../shared/mapProvider';
 import { setStopGps } from '../shared/store';
+import type { PinSize } from '../components/SiteMap';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** A team's piece, beside the checkpoint it's at. */
 export interface MapTeam { key: string; stopId: string; color: string; label: string; icon?: string; image?: string; flagged?: boolean }
 
-export default function LocationMap({ hunt, selectedId, onSelect, editable = true, height = 360, teams = [], findBox = true }: {
-  hunt: Hunt; selectedId?: string; onSelect?: (id: string) => void; editable?: boolean; height?: number | string; teams?: MapTeam[]; findBox?: boolean;
+/** Pin sizes on the real map, in pixels: the same Checkpoint dots setting as the site plan's. */
+const PIN_PX: Record<Exclude<PinSize, 'off'>, number> = { xsmall: 14, small: 20, medium: 26, large: 32 };
+
+export default function LocationMap({ hunt, selectedId, onSelect, editable = true, height = 360, teams = [], findBox = true, pins = 'small' }: {
+  pins?: PinSize; hunt: Hunt; selectedId?: string; onSelect?: (id: string) => void; editable?: boolean; height?: number | string; teams?: MapTeam[]; findBox?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -67,9 +71,11 @@ export default function LocationMap({ hunt, selectedId, onSelect, editable = tru
       if (!at) return;
       const sel = s.id === selectedId;
       pts.push([at.lat, at.lng]);
+      if (pins === 'off' && !sel) return; // dots off: only the one being placed
+      const px = Math.round(PIN_PX[pins === 'off' ? 'xsmall' : pins] * (sel ? 1.25 : 1));
       const icon = L.divIcon({
         className: `map-pin${sel ? ' sel' : ''}${at.by === 'estimate' ? ' est' : ''}`,
-        html: `<span><b>${esc(E.stopLabel(hunt, i))}</b></span>`, iconSize: [30, 30], iconAnchor: [15, 30],
+        html: `<span style="width:${px}px;height:${px}px;font-size:${Math.max(8, Math.round(px * 0.45))}px;border-width:${px < 20 ? 1.5 : 2}px"><b>${esc(E.stopLabel(hunt, i))}</b></span>`, iconSize: [px, px], iconAnchor: [px / 2, px],
       });
       const mk = L.marker([at.lat, at.lng], { icon, draggable: editable && sel, title: `${E.stopLabel(hunt, i)}. ${s.name} · ${E.GPS_SOURCE[at.by]}`, zIndexOffset: sel ? 1000 : 0, keyboard: true });
       mk.on('click', () => latest.current.onSelect?.(s.id));
@@ -97,7 +103,7 @@ export default function LocationMap({ hunt, selectedId, onSelect, editable = tru
       fitted.current = true;
       if (pts.length === 1) m.setView(pts[0], 18); else m.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 19 });
     }
-  }, [hunt, selectedId, editable, teams]);
+  }, [hunt, selectedId, editable, teams, pins]);
 
   // Choosing another checkpoint with a location: bring it into view.
   useEffect(() => {
