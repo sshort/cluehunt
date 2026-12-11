@@ -36,10 +36,10 @@ export function GmPage({ title, children, actions }: { title: string; children: 
     <div className="desk">
       <OrgNav />
       <GameBar app="gm" />
-      <header className="desk-header dark">
+      <header className="desk-header">
         <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
-        <CopyBadge dark />
-        <span style={{ fontSize: 14, color: '#C9D0CB' }}>{game.title} · {title}</span>
+        <CopyBadge />
+        <span style={{ fontSize: 14, color: 'var(--muted)' }}>{game.title} · {title}</span>
         {actions && <div className="row wrap" style={{ marginLeft: 'auto' }}>{actions}</div>}
       </header>
       <GmNav />
@@ -56,9 +56,9 @@ export function GmPhonePage({ title, children }: { title: string; children: Reac
     <div className="gm-phone">
       <OrgNav />
       <GameBar app="gm" />
-      <header className="desk-header dark">
+      <header className="desk-header">
         <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
-        <span style={{ fontSize: 14, color: '#C9D0CB' }}>{game.title} · {title}</span>
+        <span style={{ fontSize: 14, color: 'var(--muted)' }}>{game.title} · {title}</span>
       </header>
       <GmNav />
       <div className="gm-phone-body">

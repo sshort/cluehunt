@@ -71,14 +71,14 @@ export function DryRun() {
     <div className="desk">
       <OrgNav />
       <GameBar app="gm" />
-      <header className="desk-header dark">
+      <header className="desk-header">
         <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: 'var(--brass)', color: '#2A1E06', padding: '5px 10px', borderRadius: 999 }}>TEST MODE</span>
-        <CopyBadge dark />
-        <span style={{ fontSize: 14, color: '#C9D0CB' }}>Dry run · {states.length} test team{states.length === 1 ? '' : 's'}{lastSolve ? ` · last activity ${E.fmtClock(lastSolve)}` : ''}</span>
+        <CopyBadge />
+        <span style={{ fontSize: 14, color: 'var(--muted)' }}>Dry run · {states.length} test team{states.length === 1 ? '' : 's'}{lastSolve ? ` · last activity ${E.fmtClock(lastSolve)}` : ''}</span>
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
-          <button className="ghost dark" onClick={addTestTeam}>Add test team</button>
-          <button className="ghost dark" onClick={exportReport}>Export report</button>
+          <button className="ghost" onClick={addTestTeam}>Add test team</button>
+          <button className="ghost" onClick={exportReport}>Export report</button>
           <button onClick={() => confirm('Delete all test teams, scores and hints?') && gm.clearTestData()} style={{ height: 38, padding: '0 14px', borderRadius: 9, border: 0, background: '#F4C7B8', color: '#4A1B0C', fontWeight: 600 }}>Clear test data</button>
         </div>
       </header>
