@@ -37,6 +37,22 @@ export async function addToWorkshop(puzzle: MadePuzzle): Promise<WorkshopPuzzle>
   return item;
 }
 
+/**
+ * Save a hunt's changed copy back over its Workshop puzzle (yours only), now: the copy then matches it,
+ * and other hunts using it are offered the update.
+ */
+export async function saveCopyToWorkshop(id: string, copy: MadePuzzle): Promise<WorkshopPuzzle> {
+  const item = state.puzzles?.find((x) => x.id === id);
+  if (!item?.mine) throw new Error('Only its owner can change a Workshop puzzle.');
+  const { libraryId: _l, libraryAt: _a, teamAnswers: _t, playedBy: _p, ...rest } = copy;
+  const puzzle = { ...rest, id: item.puzzle.id, stopId: '' } as MadePuzzle;
+  clearTimeout(timers.get(id));
+  pending.delete(id);
+  const saved = await api.saveWorkshopPuzzle(id, puzzle);
+  replace(saved);
+  return saved;
+}
+
 const timers = new Map<string, number>();
 const pending = new Map<string, MadePuzzle>();
 /** Change one of your puzzles: shown now, saved after a pause in typing. */

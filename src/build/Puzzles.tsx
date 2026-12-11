@@ -16,10 +16,10 @@ import { PARCEL_LIMITS, PARCEL_SYMBOLS, parcelDecoys, parcelLettersSvg, parcelRe
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { getDB, saveDraft, uid, useDB } from '../shared/store';
 import { needsReprint, usePuzzleDifferences } from './workshopDiff';
-import { partAdvice, PUZZLE_PARTS } from '../shared/printMaterials';
+import { MATERIAL_LIMITS, partAdvice, PUZZLE_PARTS } from '../shared/printMaterials';
 import type { PuzzleMaterial } from '../shared/puzzleKit';
 import type { WorkshopPuzzle } from '../shared/api';
-import { addToWorkshop, useWorkshop } from '../workshop/workshopStore';
+import { addToWorkshop, saveCopyToWorkshop, useWorkshop } from '../workshop/workshopStore';
 import type { ClueSet, Hunt, PrintableFile, Stop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { PictureField } from './PictureField';
@@ -140,21 +140,30 @@ function MaterialRow({ p, part, edit }: { p: MadePuzzle; part: (typeof PUZZLE_PA
     if (Object.keys(all).length) x.materials = all; else delete x.materials;
   });
   const amount = unit === 'mm' ? m.mm : m.gsm;
+  // What's typed, kept here: only a value the hunt server keeps is saved (40–2000 gsm, up to 10 mm),
+  // so nothing shows here that Publish would then drop.
+  const [typed, setTyped] = useState<string | null>(null);
+  const shown = typed ?? (amount !== undefined ? String(amount) : '');
+  const v = parseFloat(shown);
+  const bad = shown.trim() !== '' && !(v > 0 && (unit === 'mm' ? v <= MATERIAL_LIMITS.maxMm : v >= MATERIAL_LIMITS.minGsm && v <= MATERIAL_LIMITS.maxGsm));
+  const store = (text: string, u: 'gsm' | 'mm') => set((x) => {
+    const n = parseFloat(text);
+    delete x.gsm; delete x.mm;
+    if (u === 'mm' && n > 0 && n <= MATERIAL_LIMITS.maxMm) x.mm = Math.round(n * 100) / 100;
+    if (u === 'gsm' && n >= MATERIAL_LIMITS.minGsm && n <= MATERIAL_LIMITS.maxGsm) x.gsm = Math.round(n);
+  });
   return (
     <div className="row wrap" style={{ gap: '6px 10px', alignItems: 'center' }}>
       <span className="small" style={{ flex: '0 0 190px' }}>{part.item}</span>
-      <input className="fld sm" type="number" aria-label={`${part.item}: ${unit === 'mm' ? 'thickness in mm' : 'weight in gsm'}`} style={{ width: 90 }}
-        min={unit === 'mm' ? 0.05 : 40} max={unit === 'mm' ? 10 : 2000} step={unit === 'mm' ? 0.05 : 1} value={amount ?? ''} placeholder={unit === 'mm' ? '0.3' : '250'}
-        onChange={(e) => set((x) => {
-          const v = parseFloat(e.target.value);
-          delete x.gsm; delete x.mm;
-          if (v > 0) { if (unit === 'mm') x.mm = Math.round(v * 100) / 100; else x.gsm = Math.round(v); }
-        })} />
+      <input className="fld sm" type="number" aria-label={`${part.item}: ${unit === 'mm' ? 'thickness in mm' : 'weight in gsm'}`} aria-invalid={bad || undefined} style={{ width: 90 }}
+        min={unit === 'mm' ? 0.05 : MATERIAL_LIMITS.minGsm} max={unit === 'mm' ? MATERIAL_LIMITS.maxMm : MATERIAL_LIMITS.maxGsm} step={unit === 'mm' ? 0.05 : 1} value={shown} placeholder={unit === 'mm' ? '0.3' : '250'}
+        onChange={(e) => { setTyped(e.target.value); store(e.target.value, unit); }} onBlur={() => { if (!bad) setTyped(null); }} />
       {thicknessHere
         ? <select className="fld sm" aria-label={`${part.item}: unit`} style={{ width: 'auto' }} value={unit} onChange={(e) => {
+            // Keep the number: "1" then "mm thick" is 1 mm.
             const u = e.target.value as 'gsm' | 'mm';
             setUnit(u);
-            set((x) => { delete x.gsm; delete x.mm; });
+            store(shown, u);
           }}>
             <option value="gsm">gsm</option>
             <option value="mm">mm thick</option>
@@ -162,6 +171,10 @@ function MaterialRow({ p, part, edit }: { p: MadePuzzle; part: (typeof PUZZLE_PA
         : <span className="small">gsm</span>}
       <input className="fld sm" style={{ flex: '1 1 220px' }} aria-label={`${part.item}: what it is`} value={m.note ?? ''} placeholder={partAdvice({ ...p, materials: undefined } as MadePuzzle, part)}
         title={partAdvice({ ...p, materials: undefined } as MadePuzzle, part)} onChange={(e) => set((x) => { if (e.target.value) x.note = e.target.value; else delete x.note; })} />
+      {bad && <span className="small" role="alert" style={{ flex: '1 1 100%', color: 'var(--brass-text)' }}>
+        Not saved: {unit === 'mm' ? `a thickness runs up to ${MATERIAL_LIMITS.maxMm} mm.` : `a weight runs ${MATERIAL_LIMITS.minGsm}–${MATERIAL_LIMITS.maxGsm} gsm.`}
+        {unit === 'gsm' && v > 0 && v <= MATERIAL_LIMITS.maxMm && thicknessHere && <> <button type="button" className="mini" onClick={() => { setUnit('mm'); setTyped(null); store(shown, 'mm'); }}>Use {v} mm thick</button></>}
+      </span>}
     </div>
   );
 }
@@ -233,7 +246,23 @@ function WorkshopLink({ p, edit }: { p: MadePuzzle; edit: EditFn<MadePuzzle> }) 
         Update from the Workshop: {list}
       </button>
     );
-    return <span className="small muted" title="The Workshop’s hasn’t changed since you added it; these were changed in this hunt">From the Workshop · changed here: {list}</span>;
+    // Changed only here: save it back, if the Workshop puzzle is yours.
+    if (!item.mine) return <span className="small muted" title={`Changed in this hunt. The Workshop’s is ${item.ownerName}’s, so it stays as it is.`}>From the Workshop · changed here: {list}</span>;
+    return (
+      <button className="mini" disabled={busy} title={`Changed in this hunt: ${list}. Save them to your Workshop puzzle, so other hunts can use them too.`}
+        onClick={async () => {
+          if (!confirm(`Save ${p.name}’s changes (${list}) to your Workshop?\n\nOther hunts with a copy of it are offered the update.`)) return;
+          setBusy(true);
+          try {
+            const saved = await saveCopyToWorkshop(item.id, p);
+            edit((x) => { x.libraryAt = saved.updatedAt; });
+          } catch (e) {
+            alert(e instanceof Error ? e.message : 'Couldn’t save it to the Workshop.');
+          } finally {
+            setBusy(false);
+          }
+        }}>{busy ? 'Saving…' : `Save to the Workshop: ${list}`}</button>
+    );
   }
   return (
     <button className="mini" disabled={busy} title="Keep a copy in your Workshop, to use in other hunts" onClick={async () => {
