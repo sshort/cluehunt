@@ -1,0 +1,118 @@
+// A puzzle card's "Make it": its steps, each with its files and card or paper, ticked off as you go.
+// Ticks are kept on this device (workshop progress, not part of the hunt) against what the puzzle is
+// made from, so changing the puzzle unticks what must be made again.
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import type { Hunt, PrintableFile } from '../shared/types';
+import type { MadePuzzle } from '../shared/puzzles';
+import type { PuzzleVariant } from '../shared/puzzleKit';
+import { filesFor, makeFingerprint, makeSteps, type MakeStep } from '../shared/makeSteps';
+import { parcelSymbol } from '../shared/puzzleParcel';
+import { stopVersion } from '../shared/clueSets';
+import { useOrgLinks } from '../play/GameRoutes';
+import { TeamBadge } from '../components/TeamBadge';
+import { PictureTest } from './PictureTest';
+import { openCheckpointAt } from './Issues';
+
+type Ticks = Record<string, string>; // "<step>|<team key>" → the fingerprint it was made from
+const storeKey = (id: string) => `cluehunt.make.${id}`;
+const load = (id: string): Ticks => { try { return JSON.parse(localStorage.getItem(storeKey(id)) ?? '{}') as Ticks; } catch { return {}; } };
+
+/** A puzzle's steps and what's been made, for its card's header and its Make it section. */
+export function useMakeProgress(p: MadePuzzle, variants: PuzzleVariant[], sight: boolean) {
+  const [ticks, setTicks] = useState<Ticks>(() => load(p.id));
+  const steps = makeSteps(p, variants, [], sight);
+  const fp = Object.fromEntries(variants.map((v) => [v.key, makeFingerprint(p, variants, v)]));
+  const state = (step: string, v: PuzzleVariant): 'done' | 'changed' | '' => {
+    const t = ticks[`${step}|${v.key}`];
+    return !t ? '' : t === fp[v.key] ? 'done' : 'changed';
+  };
+  const set = (step: string, vs: PuzzleVariant[], on: boolean) => {
+    const next = { ...load(p.id) };
+    for (const v of vs) { if (on) next[`${step}|${v.key}`] = fp[v.key]; else delete next[`${step}|${v.key}`]; }
+    if (Object.keys(next).length) localStorage.setItem(storeKey(p.id), JSON.stringify(next)); else localStorage.removeItem(storeKey(p.id));
+    setTicks(next);
+  };
+  const made = variants.length ? steps.filter((s) => variants.every((v) => state(s.id, v) === 'done')).length : 0;
+  const changed = steps.some((s) => variants.some((v) => state(s.id, v) === 'changed'));
+  return { steps, state, set, made, changed, started: Object.keys(ticks).length > 0 };
+}
+export type MakeProgress = ReturnType<typeof useMakeProgress>;
+
+/** "Made 2 of 5", for a puzzle card's header: nothing until a step is ticked. */
+export function MadeSoFar({ progress }: { progress: MakeProgress }) {
+  if (!progress.started) return null;
+  return <span className="small muted">· Made {progress.made} of {progress.steps.length}{progress.changed && <span style={{ color: 'var(--brass-text)' }}> · changed since: make it again</span>}</span>;
+}
+
+export function MakeIt({ p, hunt, variants, files, progress, sight, workshop }: {
+  p: MadePuzzle; hunt: Hunt; variants: PuzzleVariant[]; files: PrintableFile[]; progress: MakeProgress; sight: boolean; workshop: boolean;
+}) {
+  const O = useOrgLinks();
+  const [team, setTeam] = useState('');
+  const v = variants.length > 1 ? variants.find((x) => x.key === team) : variants[0];
+  const these = v ? [v] : variants;
+  const steps = makeSteps(p, variants, filesFor(files, v), sight);
+  const stateOf = (s: MakeStep) => {
+    const all = these.map((x) => progress.state(s.id, x));
+    return all.every((x) => x === 'done') ? 'done' : all.includes('changed') ? 'changed' : '';
+  };
+  const short = (f: PrintableFile) => f.label.slice(f.label.indexOf(`${p.name} · `) >= 0 ? f.label.indexOf(`${p.name} · `) + p.name.length + 3 : 0);
+  return (
+    <section className="col make-it" aria-label="Make it" style={{ gap: 10 }}>
+      <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+        <h3 style={{ fontSize: 15, fontWeight: 650, margin: 0 }}>Make it</h3>
+        <span className="grow" />
+        {variants.length > 1 && <>
+          <span className="small muted">Making for</span>
+          <button type="button" className="mini" aria-pressed={!v} onClick={() => setTeam('')}>All teams</button>
+          {variants.map((x) => <button key={x.key} type="button" className="mini" aria-pressed={x.key === v?.key} onClick={() => setTeam(x.key)}>{x.team && <TeamBadge mark={x.team} size={16} />} {x.name}</button>)}
+        </>}
+      </div>
+      {!files.length && <span className="small" style={{ color: 'var(--brass-text)' }}>No files yet: sort out what’s not ready above.</span>}
+      <ol className="make-steps">
+        {steps.map((s, i) => {
+          const st = stateOf(s);
+          return (
+            <li key={s.id} className="make-step" data-state={st || undefined}>
+              <label className="row" style={{ gap: 10, alignItems: 'center' }}>
+                <input type="checkbox" checked={st === 'done'} onChange={(e) => progress.set(s.id, these, e.target.checked)} />
+                <b>{i + 1}. {s.title}</b>
+                {st === 'changed' && <span className="small" style={{ color: 'var(--brass-text)' }}>The puzzle has changed since: do it again</span>}
+              </label>
+              <p className="small">{s.text}</p>
+              {s.material && <p className="small muted"><b>{s.material.item}:</b> {s.material.advice}</p>}
+              {s.warning && <p className="small" style={{ color: 'var(--brass-text)' }}>{s.warning}</p>}
+              {s.files.length > 0 && <div className="row wrap" style={{ gap: 6 }}>
+                {s.files.map((f) => <a key={f.fileName + f.label} className="btn sm ghost" href={f.path} download={f.fileName} title={f.description}>Download {short(f)}</a>)}
+              </div>}
+              {s.check && <Check p={p} hunt={hunt} variants={variants} these={these} kind={s.check} workshop={workshop} onArrival={(key) => openCheckpointAt(p.stopId, 'arrival', key)} arrivalHref={O.build()} />}
+            </li>
+          );
+        })}
+      </ol>
+      {!workshop && <span className="small muted">To print every puzzle at once, or a whole team’s pack: <Link to={`${O.build('print')}?tab=downloads`}>Print → Downloads</Link>.</span>}
+    </section>
+  );
+}
+
+/** What the finished puzzle should show, team by team, and the camera test where its checkpoint is a Sight one. */
+function Check({ p, hunt, variants, these, kind, workshop, onArrival, arrivalHref }: {
+  p: MadePuzzle; hunt: Hunt; variants: PuzzleVariant[]; these: PuzzleVariant[]; kind: 'read' | 'sight' | 'scan'; workshop: boolean; onArrival: (key: string) => void; arrivalHref: string;
+}) {
+  const stop = hunt.stops.find((s) => s.id === p.stopId);
+  if (kind === 'sight' && stop && !workshop) {
+    if (these.length > 1) return <p className="small muted">Pick a team under Making for, to test its puzzle with the camera.</p>;
+    const v = these[0];
+    if (!stopVersion(hunt, stop, v.key).sight?.refs.length) return <p className="small" style={{ color: 'var(--brass-text)' }}>No reference photo yet: add one on <Link to={arrivalHref} onClick={() => onArrival(v.key)}>the checkpoint’s Arrival tab</Link> (Use {p.name}’s picture).</p>;
+    return <PictureTest kind="sight" hunt={hunt} stop={stop} teamId={v.key} />;
+  }
+  const shows = (p.kind === 'jigsaw' || (p.kind === 'tangram' && p.face === 'picture')) ? p.answerOnPicture : true;
+  const reads = these.filter((x) => x.answer);
+  if (!shows || !reads.length) return null;
+  return (
+    <ul className="small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+      {reads.map((x) => <li key={x.key}>{x.name}{p.kind === 'parcel' ? `, the ${parcelSymbol(variants, x).name} under the tick` : ''}: it should {kind === 'scan' ? 'scan as' : 'read'} <b style={{ letterSpacing: '.08em' }}>{x.answer}</b></li>)}
+    </ul>
+  );
+}

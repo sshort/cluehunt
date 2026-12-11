@@ -158,7 +158,7 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
           <div className="row wrap small muted" style={{ gap: 8, alignItems: 'center' }}>
             <span>{file.puzzleId ? `From a ${file.kind ?? 'made'} puzzle` : file.kind === 'Uploaded' ? 'Uploaded file' : `Christmas kit · ${file.kind ?? 'bundled'}`}</span>
             {file.puzzleId
-              ? puzzlesHref && <Link to={`${puzzlesHref}?open=${encodeURIComponent(file.puzzleId)}`}>Change or remove on Puzzles</Link>
+              ? puzzlesHref && <Link to={`${puzzlesHref}?open=${encodeURIComponent(file.puzzleId)}`}>Make it, change or remove it on Puzzles</Link>
               : onHide && (file.hidden
                 ? <button type="button" className="mini" style={{ height: 26 }} onClick={() => onHide(file, false)}>Put back</button>
                 : <button type="button" className="mini" style={{ height: 26 }} title="Take it off Downloads and the team packs. It can be put back under Removed." onClick={() => onHide(file, true)}>Not needed</button>)}
