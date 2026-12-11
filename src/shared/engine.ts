@@ -5,7 +5,7 @@ import { effectiveHunt, featuresOf } from './features';
 import { planGeo } from './planGeo';
 import { haversineM } from './hotcold';
 import { sealedAnswerMatches, sealedComboMatches, unsealDigit, unsealLetter } from './seal';
-import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team, PhysicalLock, VenueMapStyle, PlanFloor, PlanRoom } from './types';
+import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team, PhysicalLock, VenueMapStyle, PlanFloor, PlanRoom, PlayerTheme } from './types';
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
@@ -845,6 +845,17 @@ export const VENUE_MAP_STYLES: [VenueMapStyle, string, string][] = [
   ['plan', 'Site plan picture', 'A house, hall or table: your own picture of the venue, with pins on it'],
   ['both', 'Both', 'A site plan and a real map: each checkpoint on both'],
 ];
+/** How players' phones look: as chosen, or Outdoor for GPS or hot-or-cold venues and Indoor (dark) otherwise. */
+export function playerThemeOf(h: Hunt): PlayerTheme {
+  if (h.playerTheme) return h.playerTheme;
+  return venueMapStyle(h) !== 'plan' || featuresOf(h).hotCold ? 'outdoor' : 'indoor';
+}
+export const PLAYER_THEMES: [PlayerTheme, string, string][] = [
+  ['outdoor', 'Outdoor', 'High contrast for daylight: black on white, bolder text'],
+  ['indoor', 'Indoor', 'Dark, for dim rooms and evenings: easy on the eyes and the battery'],
+  ['auto', 'Automatic', 'Follows each phone’s own light or dark setting'],
+];
+
 /** Every plan picture: the main one (id '') then any more floors. */
 export function floorsOf(h: Hunt): PlanFloor[] {
   const more = h.moreFloors ?? [];

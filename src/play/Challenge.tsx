@@ -33,7 +33,7 @@ function ChallengeForCurrentStop() {
   // Decided once, on arrival: once solved the puzzle stays up (its word may be the answer to type).
   const [stop] = useState(() => (st.stop?.challenge && (st.found || st.stop.type === 'Mini-game') && !st.challengeDone ? st.stop : null));
   if (!stop) return <Navigate to={L.play('clue')} replace />;
-  return <div className="phone-body"><StopChallenge stop={stop} /></div>;
+  return <div className="phone-body keep-light"><StopChallenge stop={stop} /></div>;
 }
 
 /** Runs the challenge for `stop` and submits the result. Used by /play/challenge and the tag link. */

@@ -57,7 +57,7 @@ export function StandingsList({ rows, hidden, limit }: { rows: StandingRow[]; hi
       {shown.map((r) => {
         const masked = hidden && r.rank <= 3 && !r.mine;
         return (
-          <li key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 12, padding: '10px 12px', background: r.mine ? 'var(--tint)' : '#fff', border: `1px solid ${r.mine ? 'var(--green)' : 'var(--border)'}` }}>
+          <li key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 12, padding: '10px 12px', background: r.mine ? 'var(--tint)' : 'var(--card)', border: `1px solid ${r.mine ? 'var(--green)' : 'var(--border)'}` }}>
             <span className="display" style={{ width: 28, fontSize: 18, textAlign: 'center' }}>{r.rank}</span>
             {!masked && r.mark && <TeamBadge mark={r.mark} size={28} />}
             <div className="grow col" style={{ gap: 2 }}>

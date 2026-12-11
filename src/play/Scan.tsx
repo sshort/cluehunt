@@ -9,6 +9,7 @@ import * as E from '../shared/engine';
 import { askForHelp, liveHunt, photoDecoy, scanAnswer, scanCode, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
 import { StopChallenge } from './Challenge';
 import { useGameLinks } from './GameRoutes';
+import { usePlayerTheme } from './theme';
 import { pendingTagKey } from './Join';
 import { Phone, PlayShell } from './PlayShell';
 
@@ -166,6 +167,7 @@ export function TagLanding() {
   // Phase check first, so a closed link explains itself even to guests who haven't joined.
   const hunt = liveHunt(db);
   const stop = hunt.stops.find((s) => E.normalizeCode(s.code) === E.normalizeCode(code));
+  const theme = usePlayerTheme(hunt);
   const block = me?.team.session === 'test' ? null : E.phaseBlock(hunt, stop, now);
   useEffect(() => {
     if (!me || block || done.current) return; // once the phase opens, this runs and the scan goes through
@@ -177,7 +179,7 @@ export function TagLanding() {
 
   if (block) {
     return (
-      <Phone>
+      <Phone theme={theme}>
         <div className="phone-body" style={{ justifyContent: 'center' }}>
           <div className="eyebrow">TAG {code.toUpperCase()}</div>
           <PhaseClosed block={block} now={now} />
@@ -195,8 +197,8 @@ export function TagLanding() {
   // The link opens the stop's challenge right here.
   if (challenge?.kind === 'challenge') {
     return (
-      <Phone>
-        <div className="phone-body">
+      <Phone theme={theme}>
+        <div className="phone-body keep-light">
           <div className="eyebrow">TAG {code.toUpperCase()} · {challenge.stop.name.toUpperCase()}</div>
           <StopChallenge stop={challenge.stop} />
         </div>
@@ -204,7 +206,7 @@ export function TagLanding() {
     );
   }
   return (
-    <Phone>
+    <Phone theme={theme}>
       <div className="phone-body" style={{ justifyContent: 'center' }}>
         <div className="eyebrow">TAG {code.toUpperCase()}</div>
         {res && (

@@ -139,7 +139,7 @@ function HotColdBody() {
     <div className="phone-body">
       <div className="spread">
         <h1 className="display" style={{ fontSize: 24 }}>Hot or cold</h1>
-        <span style={{ fontSize: 12, fontWeight: 600, background: '#fff', border: '1px solid var(--border)', borderRadius: 999, padding: '6px 10px' }}>Free · no points lost</span>
+        <span style={{ fontSize: 12, fontWeight: 600, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 999, padding: '6px 10px' }}>Free · no points lost</span>
       </div>
 
       <section style={{ background: '#26302A', borderRadius: 24, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -181,7 +181,7 @@ function HotColdBody() {
         {phase === 'showing' && (
           <>
             {trend && <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--green-hover)', textAlign: 'center' }}>{trend}</div>}
-            <button onClick={() => setDismissed(last!.id)} style={{ height: 46, borderRadius: 12, border: '1px solid var(--field)', background: '#fff', fontWeight: 600 }}>Fading in {E.fmtDuration(showMs - since)} · close now</button>
+            <button onClick={() => setDismissed(last!.id)} style={{ height: 46, borderRadius: 12, border: '1px solid var(--field)', background: 'var(--card)', color: 'var(--ink)', fontWeight: 600 }}>Fading in {E.fmtDuration(showMs - since)} · close now</button>
           </>
         )}
         {phase === 'cooldown' && <button disabled style={{ height: 48, borderRadius: 12, border: 0, background: '#E2DDD1', color: '#4A524D', fontWeight: 600, fontSize: 15, opacity: 1 }}>Ping again in {E.fmtDuration(showMs + coolMs - since)}</button>}

@@ -13,6 +13,7 @@ import { readJoinScan } from '../shared/joinScan';
 import { useOffersInstall } from '../shared/install';
 import { isSoloCode, joinHunt, leave, liveHunt, openGame, signedOutFrom, useDB, useMe, type JoinMode } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
+import { usePlayerTheme } from './theme';
 import { Phone } from './PlayShell';
 
 /** The tag a guest tapped before joining, opened once they have joined. */
@@ -22,6 +23,7 @@ export function Join() {
   const offerInstall = useOffersInstall('play');
   const db = useDB();
   const hunt = liveHunt(db);
+  const theme = usePlayerTheme(hunt);
   const f = featuresOf(hunt);
   const me = useMe();
   const nav = useNavigate();
@@ -123,7 +125,7 @@ export function Join() {
   // player, so it's tucked behind "Join as someone else".
   if (me && !switching) {
     return (
-      <Phone>
+      <Phone theme={theme}>
         <div className="phone-body" style={{ padding: '28px 24px 20px' }}>
           <div className="col" style={{ gap: 6 }}>
             <div className="eyebrow">WELCOME BACK</div>
@@ -145,7 +147,7 @@ export function Join() {
   }
 
   return (
-    <Phone>
+    <Phone theme={theme}>
       <div className="phone-body" style={{ padding: '28px 24px 20px' }}>
         <div className="col" style={{ gap: 6 }}>
           <div className="eyebrow">WELCOME, GUESTS</div>
@@ -193,7 +195,7 @@ export function Join() {
                   autoCapitalize="characters"
                   onChange={(e) => setLetter(i, e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Backspace' && !ch && i > 0) boxes.current[i - 1]?.focus(); }}
-                  style={{ height: 56, minWidth: 0, borderRadius: 12, textAlign: 'center', fontSize: 24, fontWeight: 600, textTransform: 'uppercase', border: `1.5px solid ${ch ? (keyFull && !keyOk ? 'var(--error)' : 'var(--green)') : 'var(--field)'}`, background: ch ? '#F7FAF8' : '#fff' }}
+                  style={{ height: 56, minWidth: 0, borderRadius: 12, textAlign: 'center', fontSize: 24, fontWeight: 600, textTransform: 'uppercase', border: `1.5px solid ${ch ? (keyFull && !keyOk ? 'var(--error)' : 'var(--green)') : 'var(--field)'}`, background: ch ? 'var(--tint)' : 'var(--card)', color: 'var(--ink)' }}
                 />
               ))}
             </div>

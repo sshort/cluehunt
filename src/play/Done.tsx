@@ -113,7 +113,7 @@ function YourAnswers() {
           const { s, i } = at.get(e.stopId!)!;
           const right = e.kind === 'solved';
           return (
-            <li key={e.id} className="spread" style={{ gap: 10, background: '#fff', border: '1px solid var(--border)', borderRadius: 12, padding: '8px 12px', fontSize: 14 }}>
+            <li key={e.id} className="spread" style={{ gap: 10, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '8px 12px', fontSize: 14 }}>
               <span className="col" style={{ gap: 2 }}>
                 <span>{typeof e.data?.input === 'string' ? `“${e.data.input}”` : 'A wrong photo'}</span>
                 <span className="small muted">Checkpoint {E.stopLabel(hunt, i)} · {s.name} · {E.fmtClock(e.t)}</span>
