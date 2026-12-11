@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-11T11:25:59.059Z",
+  "exportedAt": "2026-12-11T11:59:48.617Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -547,16 +547,16 @@
             }
           },
           "twelve-days": {
-            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together, then count every gift that arrives on the twelfth day alone.",
+            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together, then count every lord a-leaping the true love gives across all twelve days.",
             "hints": [
-              "Add up 12 + 11 + 10 … all the way down to 1.",
-              "Halfway there: 12 + 11 + 10 + 9 + 8 + 7 = 57.",
-              "78."
+              "The lords first arrive on the tenth day, and each verse after repeats every gift before it.",
+              "Ten lords on the tenth, eleventh and twelfth days.",
+              "30."
             ],
             "answer": {
               "match": "list",
-              "value": "78|seventy-eight|seventy eight",
-              "prompt": "Ask the team: how many gifts arrive on the twelfth day, counting every bird, ring and drummer?"
+              "value": "30|thirty",
+              "prompt": "Ask the team: how many lords a-leaping does the true love give in total?"
             }
           },
           "stop_mxeyt5uiof15": {
@@ -644,16 +644,16 @@
             }
           },
           "twelve-days": {
-            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together, then count every gift the true love gives across all twelve days.",
+            "clue": "The carol counts up from a partridge to the last gift. Sing “The Twelve Days of Christmas” through together, then count every swan a-swimming the true love gives across all twelve days.",
             "hints": [
-              "The partridge alone arrives twelve times.",
-              "Each day’s verse repeats every gift before it: add up each day’s total.",
-              "364, one for nearly every day of the year."
+              "The swans first arrive on the seventh day, and each verse after repeats every gift before it.",
+              "Seven swans on each day from the seventh to the twelfth: that’s six days.",
+              "42."
             ],
             "answer": {
               "match": "list",
-              "value": "364|three hundred and sixty-four|three hundred and sixty four|three hundred sixty-four|three hundred sixty four",
-              "prompt": "Ask the team: how many gifts does the true love give across all twelve days?"
+              "value": "42|forty-two|forty two",
+              "prompt": "Ask the team: how many swans a-swimming does the true love give in total?"
             }
           },
           "stop_mxeyt5uiof15": {
@@ -915,6 +915,15 @@
     {
       "id": "si_carol-code",
       "item": "Mini-game card or prop",
+      "code": "XMS-09",
+      "stopId": "carol-code",
+      "spot": "The handbells are on this screen",
+      "route": "Christmas trail",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_carol-code__cs_mxeyb61hb865ebe0",
+      "item": "Mini-game card or prop for Team Elves",
       "code": "XMS-09",
       "stopId": "carol-code",
       "spot": "The handbells are on this screen",
