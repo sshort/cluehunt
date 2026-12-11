@@ -27,7 +27,7 @@ export const CHRISTMAS_PRINTABLES: PrintableFile[] = [
 ];
 
 // Bump this when a bundled SVG changes. Static printable URLs can be cached for hours.
-const CHRISTMAS_PRINTABLE_VERSION = 'mirror1';
+const CHRISTMAS_PRINTABLE_VERSION = 'dc9c326';
 const bundledPaths = new Set(CHRISTMAS_PRINTABLES.map((file) => file.path));
 
 /** One of the Christmas kit's bundled files (not uploaded for this hunt, not a made puzzle's). */
