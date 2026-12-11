@@ -14,6 +14,8 @@ import { SLICEFORM_LIMITS, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayou
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { saveDraft, uid, useDB } from '../shared/store';
+import { partAdvice, PUZZLE_PARTS } from '../shared/printMaterials';
+import type { PuzzleMaterial } from '../shared/puzzleKit';
 import type { WorkshopPuzzle } from '../shared/api';
 import { addToWorkshop, useWorkshop } from '../workshop/workshopStore';
 import type { ClueSet, Hunt, Stop } from '../shared/types';
@@ -105,6 +107,56 @@ export function PuzzlesSection() {
 }
 
 export type EditFn<P> = (fn: (x: P) => void) => void;
+
+/** The card or paper for each part of a puzzle: blank keeps our suggestion, shown on Downloads and its files. */
+function MaterialSettings({ p, edit }: { p: MadePuzzle; edit: EditFn<MadePuzzle> }) {
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <span className="small" style={{ fontWeight: 600 }}>Card or paper</span>
+      {PUZZLE_PARTS[p.kind].map((part) => <MaterialRow key={part.key} p={p} part={part} edit={edit} />)}
+      <span className="small muted">Leave blank to use the suggestion. Give a weight in gsm or a thickness in mm{p.kind === 'sliceform' ? ' (its slots follow the card thickness above)' : ''}, and what it is. It shows under Recommended materials on Print → Downloads and on the puzzle’s files.</span>
+    </div>
+  );
+}
+
+function MaterialRow({ p, part, edit }: { p: MadePuzzle; part: (typeof PUZZLE_PARTS)[MadePuzzle['kind']][number]; edit: EditFn<MadePuzzle> }) {
+  const m = p.materials?.[part.key] ?? {};
+  // A sliceform's thickness is its card thickness setting, which cuts the slots: here, only a weight.
+  const thicknessHere = p.kind !== 'sliceform';
+  const [unit, setUnit] = useState<'gsm' | 'mm'>(thicknessHere && m.mm && !m.gsm ? 'mm' : 'gsm');
+  const set = (fn: (x: PuzzleMaterial) => void) => edit((x) => {
+    const next: PuzzleMaterial = { ...(x.materials?.[part.key] ?? {}) };
+    fn(next);
+    const all = { ...(x.materials ?? {}), [part.key]: next };
+    if (!next.gsm && !next.mm && !next.note?.trim()) delete all[part.key];
+    if (Object.keys(all).length) x.materials = all; else delete x.materials;
+  });
+  const amount = unit === 'mm' ? m.mm : m.gsm;
+  return (
+    <div className="row wrap" style={{ gap: '6px 10px', alignItems: 'center' }}>
+      <span className="small" style={{ flex: '0 0 190px' }}>{part.item}</span>
+      <input className="fld sm" type="number" aria-label={`${part.item}: ${unit === 'mm' ? 'thickness in mm' : 'weight in gsm'}`} style={{ width: 90 }}
+        min={unit === 'mm' ? 0.05 : 40} max={unit === 'mm' ? 10 : 2000} step={unit === 'mm' ? 0.05 : 1} value={amount ?? ''} placeholder={unit === 'mm' ? '0.3' : '250'}
+        onChange={(e) => set((x) => {
+          const v = parseFloat(e.target.value);
+          delete x.gsm; delete x.mm;
+          if (v > 0) { if (unit === 'mm') x.mm = Math.round(v * 100) / 100; else x.gsm = Math.round(v); }
+        })} />
+      {thicknessHere
+        ? <select className="fld sm" aria-label={`${part.item}: unit`} style={{ width: 'auto' }} value={unit} onChange={(e) => {
+            const u = e.target.value as 'gsm' | 'mm';
+            setUnit(u);
+            set((x) => { delete x.gsm; delete x.mm; });
+          }}>
+            <option value="gsm">gsm</option>
+            <option value="mm">mm thick</option>
+          </select>
+        : <span className="small">gsm</span>}
+      <input className="fld sm" style={{ flex: '1 1 220px' }} aria-label={`${part.item}: what it is`} value={m.note ?? ''} placeholder={partAdvice({ ...p, materials: undefined } as MadePuzzle, part)}
+        title={partAdvice({ ...p, materials: undefined } as MadePuzzle, part)} onChange={(e) => set((x) => { if (e.target.value) x.note = e.target.value; else delete x.note; })} />
+    </div>
+  );
+}
 const clampMm = (v: string, lo: number, hi: number, d: number) => Math.round(Math.min(hi, Math.max(lo, +v || d)));
 
 /** A puzzle in this hunt: the card, editing the draft. */
@@ -248,6 +300,8 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
           {p.kind === 'scytale' && <ScytaleSettings p={p} edit={edit as EditFn<ScytalePuzzle>} />}
           {p.kind === 'sliceform' && <SliceformSettings p={p} edit={edit as EditFn<SliceformPuzzle>} />}
         </div>
+
+        <MaterialSettings p={p} edit={edit} />
 
         {placed ? <div className="col" style={{ gap: 8 }}>
           <span className="small" style={{ fontWeight: 600 }}>Who plays it, and their answers</span>

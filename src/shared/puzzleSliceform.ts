@@ -293,7 +293,7 @@ export function sliceformFiles(p: SliceformPuzzle, variants: PuzzleVariant[], pl
     return Array.from({ length: count }, (_, s) => {
       const of = count > 1 ? ` (sheet ${s + 1} of ${count})` : '';
       return puzzleFile(place, `${p.name} · ${v.name} pieces${of}`, sliceformCutSvg(p, v, s), `${base}-pieces${count > 1 ? `-${s + 1}` : ''}.svg`,
-        `Cricut cut file: ${g.strips} strips full of holes and ${g.rails.length} slotted rails${of ? ', across all the sheets' : ''}. Cut from black card, ${p.cardMm} mm thick (about 300 gsm).`, v.team);
+        `Cricut cut file: ${g.strips} strips full of holes and ${g.rails.length} slotted rails${of ? ', across all the sheets' : ''}. Cut from ${p.materials?.pieces ? 'card' : 'black card'}, ${p.cardMm} mm thick${p.materials?.pieces ? '' : ' (about 300 gsm)'}.`, v.team);
     });
   });
 }

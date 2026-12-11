@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { materialsFor } from './printMaterials';
+import { materialsFor, materialText, partOfFile } from './printMaterials';
+import type { MadePuzzle } from './puzzles';
 import type { PrintableFile } from './types';
 
-const file = (kind?: string): PrintableFile => ({ label: 'x', path: '/x.svg', ...(kind ? { kind } : {}) });
+const file = (kind?: string, puzzleId?: string): PrintableFile => ({ label: 'x', path: '/x.svg', ...(kind ? { kind } : {}), ...(puzzleId ? { puzzleId } : {}) });
+const jigsaw = (id: string, name: string, materials?: MadePuzzle['materials']): MadePuzzle => ({ id, name, kind: 'jigsaw', stopId: '', answer: '', seed: 's', rows: 4, cols: 5, widthMm: 160, heightMm: 120, answerOnPicture: true, guideLines: false, ...(materials ? { materials } : {}) });
 
 describe('materialsFor', () => {
   it('gives advice for each made puzzle kind as well as the Christmas kit', () => {
@@ -21,5 +23,29 @@ describe('materialsFor', () => {
 
   it('has nothing to say about uploaded files', () => {
     expect(materialsFor([file('Uploaded'), file()]).tips).toEqual([]);
+  });
+
+  it('uses the card an organiser chose for a puzzle, by weight or thickness', () => {
+    const tips = materialsFor([file('Jigsaw', 'a')], [jigsaw('a', 'Team Jigsaw', { picture: { gsm: 350, note: 'matte photo card' } })]).tips;
+    expect(tips).toEqual([{ item: 'Jigsaw picture', advice: 'Matte photo card, 350 gsm.' }]);
+    expect(materialText({ mm: 0.5 })).toBe('Card, 0.5 mm thick.');
+  });
+
+  it('names each puzzle when two of a kind use different card', () => {
+    const tips = materialsFor([file('Jigsaw', 'a'), file('Jigsaw', 'b')], [jigsaw('a', 'Elves jigsaw', { picture: { gsm: 300 } }), jigsaw('b', 'Reindeers jigsaw')]).tips;
+    expect(tips.map((t) => t.item)).toEqual(['Elves jigsaw: Jigsaw picture', 'Reindeers jigsaw: Jigsaw picture']);
+    expect(tips[1].advice).toMatch(/^Photo paper/);
+  });
+
+  it('gives a sliceform’s advice at its own card thickness', () => {
+    const slice = { id: 's', name: 'Dome', kind: 'sliceform', stopId: '', answer: '', seed: 's', widthMm: 160, strips: 6, cardMm: 0.6 } as MadePuzzle;
+    expect(materialsFor([file('Sliceform', 's')], [slice]).tips[0].advice).toContain('0.6 mm thick');
+  });
+
+  it('knows which part of a grid puzzle a file is', () => {
+    expect(partOfFile('gridMask', 'x-red-mask.svg')).toBe('mask');
+    expect(partOfFile('gridMask', 'x-red-grid.svg')).toBe('grid');
+    expect(partOfFile('gridMask', 'x-red-card.svg')).toBe('grid');
+    expect(partOfFile('cipherWheel', 'x-card.svg')).toBe('discs');
   });
 });
