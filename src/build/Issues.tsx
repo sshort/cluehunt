@@ -1,0 +1,112 @@
+// Builder → Issues: everything in the draft to sort out (src/shared/issues.ts), each with a button
+// that fixes it where one tap can, and a link to where it's fixed otherwise.
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { huntIssues, type Issue, type IssueFix } from '../shared/issues';
+import { SIGHT_FP } from '../shared/sight';
+import { saveDraft, useDB } from '../shared/store';
+import type { Hunt, SightStop } from '../shared/types';
+import { useOrgLinks } from '../play/GameRoutes';
+import { freshFingerprints } from './SightTab';
+
+const TAB_NAMES = { clue: 'Clue', arrival: 'Arrival', activity: 'At the checkpoint', place: 'Placement' } as const;
+const PAGE_NAMES: Record<string, string> = { features: 'Features', goal: 'Goal', puzzles: 'Puzzles', teams: 'Teams', print: 'Print' };
+
+/** Open a checkpoint in the Builder at one of its tabs (in a team's version), as Puzzles does. */
+export function openCheckpointAt(stopId: string, tab: string, teamId = '') {
+  sessionStorage.setItem('cluehunt.build.sel', stopId);
+  sessionStorage.setItem('cluehunt.build.tab', tab);
+  sessionStorage.setItem('cluehunt.build.team', teamId);
+}
+
+/** Where an issue's Open link goes, and what it says. */
+export function useIssueLink() {
+  const O = useOrgLinks();
+  const nav = useNavigate();
+  return (fix: IssueFix, hunt: Hunt) => {
+    if (typeof fix === 'string') return { label: `Open ${PAGE_NAMES[fix]}`, go: () => nav(O.build(fix)) };
+    const stop = hunt.stops.find((s) => s.id === fix.stopId);
+    const team = 'teamId' in fix && fix.teamId ? hunt.clueSets?.find((c) => c.id === fix.teamId) : undefined;
+    return {
+      label: `Open ${stop?.name ?? 'the checkpoint'}${team ? ` (${team.name})` : ''} · ${TAB_NAMES[fix.tab]}`,
+      go: () => { openCheckpointAt(fix.stopId, fix.tab, 'teamId' in fix ? fix.teamId : ''); nav(O.build()); },
+    };
+  };
+}
+
+/** Every Sight reference photo in the hunt (default and team versions) fingerprinted again where it's older. */
+async function updateAllFingerprints(hunt: Hunt): Promise<{ hunt: Hunt; failed: string[] }> {
+  const next = structuredClone(hunt);
+  const failed: string[] = [];
+  const fresh = async (sight: SightStop | undefined, where: string) => {
+    if (!sight?.refs.some((r) => r.photo && r.fp !== SIGHT_FP)) return;
+    const r = await freshFingerprints(sight.refs);
+    sight.refs = r.refs;
+    failed.push(...r.failed.map((m) => `${where}, ${m}`));
+  };
+  for (const s of next.stops) {
+    if (s.type !== 'Sight') continue;
+    await fresh(s.sight, s.name);
+    for (const c of next.clueSets ?? []) await fresh(c.overrides[s.id]?.sight, `${s.name} (${c.name})`);
+  }
+  return { hunt: next, failed };
+}
+
+export function IssuesSection() {
+  const db = useDB();
+  const hunt = db.draft;
+  const issues = huntIssues(hunt);
+  const link = useIssueLink();
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  const quick = (i: Issue) => {
+    const next = structuredClone(hunt);
+    i.quickFix!.apply(next);
+    saveDraft(next);
+    setNote(`Done: ${i.quickFix!.label.toLowerCase()}.`);
+  };
+  const fingerprints = async () => {
+    setNote('');
+    setBusy('Updating the fingerprints… (the first time loads about 8 MB)');
+    try {
+      const r = await updateAllFingerprints(hunt);
+      saveDraft(r.hunt);
+      setNote(r.failed.length ? `Some couldn’t be updated: ${r.failed.join(' ')}` : 'Fingerprints updated.');
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : 'Couldn’t update the fingerprints.');
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <div className="col" style={{ padding: '24px 28px', maxWidth: 960, margin: '0 auto', gap: 16 }}>
+      <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Issues</h2>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>
+          {issues.length
+            ? <>Things in this draft to sort out. A green button sorts one out in one tap; <b>Open</b> goes to where it’s fixed. Changes reach players after you publish.</>
+            : 'Nothing to sort out: this draft is ready to publish.'}
+        </span>
+        {note && <div className="note" role="status">{note}</div>}
+        {busy && <div className="note" role="status">{busy}</div>}
+      </section>
+      {issues.length > 0 && <section className="card r16 issues">
+        {issues.map((i) => {
+          const open = link(i.fix, hunt);
+          return (
+            <div key={i.text} className="issue">
+              <span className="grow" style={{ lineHeight: 1.45 }}>
+                {i.blocks && <span className="tag issue-blocks">Stops publishing</span>} {i.text}
+              </span>
+              <span className="row" style={{ gap: 8, flexShrink: 0 }}>
+                {i.quickFix && <button className="btn sm" onClick={() => quick(i)}>{i.quickFix.label}</button>}
+                {i.fingerprints && <button className="btn sm" disabled={!!busy} onClick={() => void fingerprints()}>Update fingerprints</button>}
+                <button className="ghost sm" onClick={open.go}>{open.label}</button>
+              </span>
+            </div>
+          );
+        })}
+      </section>}
+    </div>
+  );
+}

@@ -287,3 +287,10 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 
 /* Builder → Puzzles: the "add a puzzle" choices */
 .puzzle-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+
+/* Builder → Issues: one row per issue, its fix buttons on the right. */
+.issues { gap: 0; padding: 4px 18px; }
+.issue { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 0; font-size: 14px; }
+.issue + .issue { border-top: 1px solid var(--line); }
+.issue-blocks { background: #F6E3DF; color: var(--error); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.tabs .issues-tab { color: var(--brass-text); }

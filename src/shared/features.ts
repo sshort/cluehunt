@@ -137,28 +137,55 @@ export function sightCovered(hunt: Hunt, stop: Stop): boolean {
   return !!stop.sight?.refs.length || (!!hunt.clueSets?.length && hunt.clueSets.every((s) => !!s.overrides[stop.id]?.sight?.refs.length));
 }
 
-/** Things in the draft that use a switched-off feature, for the Builder to point out. */
-export function featureWarnings(h: Hunt): string[] {
+/** Where a warning is fixed: a checkpoint's tab (in one team's version, if only that one needs it), Features or Goal. */
+export type WarningFix = { stopId: string; tab: 'arrival' | 'activity'; teamId?: string } | 'features' | 'goal';
+export interface GameWarning { text: string; fix: WarningFix }
+
+/** Things in the draft for the Builder to point out (mostly something switched off), each with where it's fixed. */
+export function gameWarnings(h: Hunt): GameWarning[] {
   const f = featuresOf(h);
-  const w: string[] = [];
+  const w: GameWarning[] = [];
+  const at = (stops: Stop[], tab: 'arrival' | 'activity'): WarningFix => (stops[0] ? { stopId: stops[0].id, tab } : 'features');
   // `what` picks {one|many} by the count: "1 stop has…", "3 stops have…".
-  const count = (n: number, what: string, then: string) => n && w.push(`${n} checkpoint${n > 1 ? 's' : ''} ${what.replace(/\{([^|}]*)\|([^}]*)\}/g, n > 1 ? '$2' : '$1')}: ${then}`);
-  count(h.stops.filter((s) => !typeAllowed(s.type, f)).length, '{has|have} a type that’s switched off', 'they still work by typing their code, but change their type');
-  count(h.stops.filter((s) => s.challenge && !f.challenges[s.challenge.kind]).length, '{uses|use} a switched-off mini-game', 'their links open straight to the clue');
-  count(h.stops.filter((s) => s.type === 'Mini-game' && !s.challenge).length, '{is|are} a Mini-game checkpoint with no game', 'choose one on the checkpoint’s At the checkpoint tab');
-  if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the checkpoint solves it');
-  if (h.clueSets?.length && !f.teams) w.push('Builder teams need Teams switched on.');
-  if (h.clueSets?.length && !f.answers && h.clueSets.some((set) => Object.values(set.overrides).some((o) => o.answer))) w.push('Team answer overrides need Answers switched on.');
-  if (!f.cryptex) count(h.stops.filter((s) => s.digit !== undefined).length, '{gives|give} a digit', 'digits are hidden and there’s no cryptex');
-  if (!f.hotCold) count(h.stops.filter((s) => s.hotCold.enabled).length, '{uses|use} hot or cold', 'the meter is hidden');
-  if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time');
-  if (f.photo) count(h.stops.filter((s) => s.type === 'Photo' && !photoCovered(h, s)).length, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo on the checkpoint’s Arrival tab (or one in every team’s version); until then players type the code');
-  if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && !sightCovered(h, s)).length, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one on the checkpoint’s Arrival tab (or one in every team’s version); until then players type its code');
-  // Reference photos fingerprinted before the square views (SightRef.fp) match tilted or distant views less well.
-  const stale = (r: { photo?: string; fp?: number }) => !!r.photo && r.fp !== SIGHT_FP;
-  if (f.sight) count(h.stops.filter((s) => s.type === 'Sight' && [s.sight, ...(h.clueSets ?? []).map((c) => c.overrides[s.id]?.sight)].some((x) => x?.refs.some(stale))).length, '{has|have} reference photos with older fingerprints', 'open the checkpoint’s Arrival tab (and each team’s version) and tap Update fingerprints, so tilted or distant views match');
+  const count = (stops: Stop[] | number, what: string, then: string, fix: WarningFix) => {
+    const n = typeof stops === 'number' ? stops : stops.length;
+    if (n) w.push({ text: `${n} checkpoint${n > 1 ? 's' : ''} ${what.replace(/\{([^|}]*)\|([^}]*)\}/g, n > 1 ? '$2' : '$1')}: ${then}`, fix });
+  };
+  const offType = h.stops.filter((s) => !typeAllowed(s.type, f));
+  count(offType, '{has|have} a type that’s switched off', 'they still work by typing their code, but change their type', at(offType, 'arrival'));
+  const offGame = h.stops.filter((s) => s.challenge && !f.challenges[s.challenge.kind]);
+  count(offGame, '{uses|use} a switched-off mini-game', 'their links open straight to the clue', at(offGame, 'activity'));
+  const noGame = h.stops.filter((s) => s.type === 'Mini-game' && !s.challenge);
+  count(noGame, '{is|are} a Mini-game checkpoint with no game', 'choose one on the checkpoint’s At the checkpoint tab', at(noGame, 'activity'));
+  if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the checkpoint solves it', 'features');
+  if (h.clueSets?.length && !f.teams) w.push({ text: 'Builder teams need Teams switched on.', fix: 'features' });
+  if (h.clueSets?.length && !f.answers && h.clueSets.some((set) => Object.values(set.overrides).some((o) => o.answer))) w.push({ text: 'Team answer overrides need Answers switched on.', fix: 'features' });
+  if (!f.cryptex) count(h.stops.filter((s) => s.digit !== undefined).length, '{gives|give} a digit', 'digits are hidden and there’s no cryptex', 'goal');
+  if (!f.hotCold) count(h.stops.filter((s) => s.hotCold.enabled).length, '{uses|use} hot or cold', 'the meter is hidden', 'features');
+  if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time', 'features');
+  if (f.photo) {
+    const none = h.stops.filter((s) => s.type === 'Photo' && !photoCovered(h, s));
+    count(none, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo on the checkpoint’s Arrival tab (or one in every team’s version); until then players type the code', at(none, 'arrival'));
+  }
+  if (f.sight) {
+    const none = h.stops.filter((s) => s.type === 'Sight' && !sightCovered(h, s));
+    count(none, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one on the checkpoint’s Arrival tab (or one in every team’s version); until then players type its code', at(none, 'arrival'));
+    // Reference photos fingerprinted before the square views (SightRef.fp) match tilted or distant views less well.
+    const stale = (x?: { refs: { photo?: string; fp?: number }[] }) => !!x?.refs.some((r) => !!r.photo && r.fp !== SIGHT_FP);
+    const old = h.stops.filter((s) => s.type === 'Sight' && (stale(s.sight) || (h.clueSets ?? []).some((c) => stale(c.overrides[s.id]?.sight))));
+    // The first that needs it: the default version, or else the first team's that does.
+    const first = old[0];
+    const team = first && !stale(first.sight) ? h.clueSets?.find((c) => stale(c.overrides[first.id]?.sight)) : undefined;
+    count(old, '{has|have} reference photos with older fingerprints', 'the camera matches them less well when tilted or further away. Update their fingerprints, then publish',
+      first ? { stopId: first.id, tab: 'arrival', ...(team ? { teamId: team.id } : {}) } : 'features');
+  }
   const last = h.stops[h.stops.length - 1];
-  if (f.cryptex && last?.type === 'Lockbox' && last.challenge) w.push('The final Lockbox has a link mini-game. It’s ignored: players go straight to the number cryptex. Set its link to “Clue only”.');
-  if (f.cryptex && last?.type !== 'Lockbox') w.push('The last checkpoint isn’t a Lockbox, so the cryptex finale is skipped.');
+  if (f.cryptex && last?.type === 'Lockbox' && last.challenge) w.push({ text: 'The final Lockbox has a link mini-game. It’s ignored: players go straight to the number cryptex. Set its link to “Clue only”.', fix: { stopId: last.id, tab: 'activity' } });
+  if (f.cryptex && last?.type !== 'Lockbox') w.push({ text: 'The last checkpoint isn’t a Lockbox, so the cryptex finale is skipped.', fix: 'goal' });
   return w;
+}
+
+/** The warnings' text (gameWarnings has where each is fixed). */
+export function featureWarnings(h: Hunt): string[] {
+  return gameWarnings(h).map((x) => x.text);
 }
