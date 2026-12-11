@@ -15,6 +15,7 @@ import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } fr
 import { PARCEL_LIMITS, PARCEL_SYMBOLS, parcelDecoys, parcelLettersSvg, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from '../shared/puzzleParcel';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { saveDraft, uid, useDB } from '../shared/store';
+import { puzzlePicture } from '../shared/sightPuzzle';
 import { partAdvice, PUZZLE_PARTS } from '../shared/printMaterials';
 import type { PuzzleMaterial } from '../shared/puzzleKit';
 import type { WorkshopPuzzle } from '../shared/api';
@@ -183,7 +184,7 @@ function WorkshopLink({ p, edit }: { p: MadePuzzle; edit: EditFn<MadePuzzle> }) 
   if (p.libraryId) {
     if (item && item.updatedAt > (p.libraryAt ?? '')) return (
       <button className="mini" title={`Changed in the Workshop${item.mine ? '' : ` by ${item.ownerName}`} since you added it`}
-        onClick={() => confirm(`Update ${p.name} from the Workshop? Its settings and layout change to the Workshop’s; it stays at its checkpoint, which keeps every team’s answer. Anything already printed won’t match.`)
+        onClick={() => confirm(`Update ${p.name} from the Workshop? Its settings and layout change to the Workshop’s; it stays at its checkpoint, which keeps every team’s answer. Anything already printed won’t match.${puzzlePicture(item.puzzle) !== puzzlePicture(p) ? ' Its picture changes too: a Sight reference photo made from the old one is listed on Builder → Issues, to update.' : ''}`)
           && edit((x) => { const { stopId, id } = x; delete x.materials; Object.assign(x, structuredClone(item.puzzle), { id, stopId, libraryId: item.id, libraryAt: item.updatedAt }); })}>
         Update from the Workshop
       </button>
