@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-11T11:25:59.059Z",
+  "exportedAt": "2026-12-11T11:59:48.617Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -915,6 +915,15 @@
     {
       "id": "si_carol-code",
       "item": "Mini-game card or prop",
+      "code": "XMS-09",
+      "stopId": "carol-code",
+      "spot": "The handbells are on this screen",
+      "route": "Christmas trail",
+      "status": "Not placed"
+    },
+    {
+      "id": "si_carol-code__cs_mxeyb61hb865ebe0",
+      "item": "Mini-game card or prop for Team Elves",
       "code": "XMS-09",
       "stopId": "carol-code",
       "spot": "The handbells are on this screen",
