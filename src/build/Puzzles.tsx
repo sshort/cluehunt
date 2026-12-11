@@ -14,7 +14,7 @@ import { SLICEFORM_LIMITS, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayou
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
 import { PARCEL_LIMITS, PARCEL_SYMBOLS, parcelDecoys, parcelLettersSvg, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from '../shared/puzzleParcel';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
-import { saveDraft, uid, useDB } from '../shared/store';
+import { getDB, saveDraft, uid, useDB } from '../shared/store';
 import { puzzlePicture } from '../shared/sightPuzzle';
 import { partAdvice, PUZZLE_PARTS } from '../shared/printMaterials';
 import type { PuzzleMaterial } from '../shared/puzzleKit';
@@ -162,13 +162,40 @@ function MaterialRow({ p, part, edit }: { p: MadePuzzle; part: (typeof PUZZLE_PA
 }
 const clampMm = (v: string, lo: number, hi: number, d: number) => Math.round(Math.min(hi, Math.max(lo, +v || d)));
 
+/**
+ * Puzzles not at a checkpoint aren't played, so the hunt doesn't keep them: each goes to the Workshop
+ * (a copy saved there) and out of the hunt. Spare puzzles live in the Workshop, for any hunt.
+ */
+export async function moveToWorkshop(ids: string[]): Promise<string[]> {
+  const failed: string[] = [];
+  const moved = new Set<string>();
+  for (const id of ids) {
+    const p = getDB().draft.puzzles?.find((x) => x.id === id);
+    if (!p) continue;
+    try {
+      await addToWorkshop(p);
+      moved.add(id);
+    } catch (e) {
+      failed.push(`${p.name}: ${e instanceof Error ? e.message : 'couldn’t save it to the Workshop.'}`);
+    }
+  }
+  // The draft as it is now: saving to the Workshop takes a moment.
+  const next = structuredClone(getDB().draft);
+  next.puzzles = next.puzzles?.filter((x) => !moved.has(x.id));
+  if (!next.puzzles?.length) delete next.puzzles;
+  if (moved.size) saveDraft(next);
+  return failed;
+}
+
 /** A puzzle in this hunt: the card, editing the draft. */
 function HuntPuzzleCard({ p, open, onToggle }: { p: MadePuzzle; open: boolean; onToggle: () => void }) {
   const { hunt, set } = useDraftPuzzles();
   const edit: EditFn<MadePuzzle> = (fn) => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) fn(x); });
   const remove = () => confirm(`Remove ${p.name} from this hunt? Its checkpoint keeps its answers.${p.libraryId ? ' The Workshop keeps its copy.' : ''}`) && set((h) => { h.puzzles = h.puzzles?.filter((x) => x.id !== p.id); if (!h.puzzles?.length) delete h.puzzles; });
   const place = (stopId: string) => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) placePuzzle(h, x, stopId); });
-  return <PuzzleCard p={p} hunt={hunt} edit={edit} onPlace={place} onRemove={remove} open={open} onToggle={onToggle} actions={<WorkshopLink p={p} edit={edit} />} />;
+  const placed = hunt.stops.some((s) => s.id === p.stopId);
+  const move = <button className="mini" title="Not at a checkpoint, it isn’t played: keep it in your Workshop and take it out of this hunt" onClick={() => void moveToWorkshop([p.id]).then((failed) => { if (failed.length) alert(failed.join(' ')); })}>Move to the Workshop</button>;
+  return <PuzzleCard p={p} hunt={hunt} edit={edit} onPlace={place} onRemove={remove} open={open} onToggle={onToggle} actions={placed ? <WorkshopLink p={p} edit={edit} /> : move} />;
 }
 
 /** A hunt's copy of a Workshop puzzle, made from the Workshop's: a new id, its checkpoint, a note of the version. */
@@ -294,7 +321,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
           <label className="lbl" style={{ flex: '1 1 200px' }}>Name<input className="fld sm" value={p.name} onChange={(e) => edit((x) => { x.name = e.target.value; })} /></label>
           {!workshop && <label className="lbl" style={{ flex: '1 1 260px' }}>Played at
             <select className="fld sm" value={p.stopId} onChange={(e) => (onPlace ? onPlace(e.target.value) : edit((x) => { x.stopId = e.target.value; }))}>
-              <option value="">Not at a checkpoint yet (kept for later)</option>
+              <option value="">Not at a checkpoint (not played: Builder → Issues offers to move it to the Workshop)</option>
               {hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, i)}. {s.name}</option>)}
             </select>
           </label>}

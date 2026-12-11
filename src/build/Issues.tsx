@@ -8,6 +8,7 @@ import { saveDraft, useDB } from '../shared/store';
 import type { Hunt, SightStop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { freshFingerprints, viewFromPicture } from './SightTab';
+import { moveToWorkshop } from './Puzzles';
 import { stalePuzzleRefs } from '../shared/sightPuzzle';
 
 const TAB_NAMES = { clue: 'Clue', arrival: 'Arrival', activity: 'At the checkpoint', place: 'Placement' } as const;
@@ -99,6 +100,16 @@ export function IssuesSection() {
       setBusy('');
     }
   };
+  const toWorkshop = async (ids: string[]) => {
+    setNote('');
+    setBusy('Saving to the Workshop…');
+    try {
+      const failed = await moveToWorkshop(ids);
+      setNote(failed.length ? `Some couldn’t be moved: ${failed.join(' ')}` : `Moved to the Workshop: ${ids.length > 1 ? 'they’re' : 'it’s'} there for any hunt.`);
+    } finally {
+      setBusy('');
+    }
+  };
   return (
     <div className="col" style={{ padding: '24px 28px', maxWidth: 960, margin: '0 auto', gap: 16 }}>
       <section className="card r16">
@@ -122,6 +133,7 @@ export function IssuesSection() {
               <span className="row" style={{ gap: 8, flexShrink: 0 }}>
                 {i.quickFix && <button className="btn sm" onClick={() => quick(i)}>{i.quickFix.label}</button>}
                 {i.fingerprints && <button className="btn sm" disabled={!!busy} onClick={() => void fingerprints('fingerprints')}>Update fingerprints</button>}
+                {i.toWorkshop && <button className="btn sm" disabled={!!busy} onClick={() => void toWorkshop(i.toWorkshop!)}>Move to the Workshop</button>}
                 {i.puzzlePictures && <button className="btn sm" disabled={!!busy} onClick={() => void fingerprints('pictures')}>Use the new pictures</button>}
                 <button className="ghost sm" onClick={open.go}>{open.label}</button>
               </span>
