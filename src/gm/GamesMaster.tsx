@@ -294,20 +294,20 @@ export function GamesMaster() {
       )}
       <OrgNav />
       <GameBar app="gm" />
-      <header className="desk-header dark">
+      <header className="desk-header">
         <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
-        <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: status[1], padding: '5px 10px', borderRadius: 999 }}>{status[0]}</span>
-        <CopyBadge dark />
-        <span style={{ fontSize: 14, color: '#C9D0CB' }}>
+        <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: status[1], color: '#fff', padding: '5px 10px', borderRadius: 999 }}>{status[0]}</span>
+        <CopyBadge />
+        <span style={{ fontSize: 14, color: 'var(--muted)' }}>
           {hunt.title}
           {latest ? ` · Wave ${latest[0]} started ${E.fmtClock(latest[1])} · ${Math.round((now - firstStart) / 60000)} min elapsed` : ' · not started'}
-          {latest && day.timeLimitMin && !session.ended ? <b style={{ color: latest[1] + day.timeLimitMin * 60000 - now <= 15 * 60000 ? '#F4C7B8' : '#fff', fontWeight: 600 }}>{(() => {
+          {latest && day.timeLimitMin && !session.ended ? <b style={{ color: latest[1] + day.timeLimitMin * 60000 - now <= 15 * 60000 ? 'var(--error)' : 'var(--ink)', fontWeight: 600 }}>{(() => {
             const left = latest[1] + day.timeLimitMin * 60000 - now;
             return left > 0 ? ` · ${Math.ceil(left / 60000)} min left` : ' · time’s up';
           })()}</b> : null}
         </span>
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
-          <button className="ghost dark" onClick={() => setJoinQr(true)}>Join QR</button>
+          <button className="ghost" onClick={() => setJoinQr(true)}>Join QR</button>
           {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} disabled={!clueSetReady} title={!clueSetReady ? 'Everyone in this wave needs a team first: put solo players in a team, and choose the version each team plays (see above).' : states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
           {!clueSetReady && <Link to={O.gm('teams')} className="small" style={{ color: 'var(--brass-text)' }}>{(() => {
             if (!missingClueSets.length) return 'Wait for a team to join with its team code';
@@ -315,13 +315,13 @@ export function GamesMaster() {
             const teams = missingClueSets.length - solo;
             return [teams && `${teams} team${teams === 1 ? ' needs' : 's need'} a Builder team`, solo && `${solo} solo player${solo === 1 ? ' needs' : 's need'} a team`].filter(Boolean).join(' · ');
           })()}</Link>}
-          {!session.ended && <button className="ghost dark" onClick={() => (session.paused ? gm.resume() : gm.pause())}>{session.paused ? 'Resume all' : 'Pause all'}</button>}
+          {!session.ended && <button className="ghost" onClick={() => (session.paused ? gm.resume() : gm.pause())}>{session.paused ? 'Resume all' : 'Pause all'}</button>}
           {!session.ended ? (
-            <button className="ghost dark" onClick={() => confirm('End the hunt for everyone?') && gm.end()}>End hunt</button>
+            <button className="ghost" onClick={() => confirm('End the hunt for everyone?') && gm.end()}>End hunt</button>
           ) : (
             <>
               {!session.revealed && <button className="brass-btn" onClick={() => gm.reveal()}>Reveal results</button>}
-              <button className={session.revealed ? 'brass-btn' : 'ghost dark'} disabled={resetting} onClick={newRun}>{resetting ? 'Starting…' : 'Start a new run'}</button>
+              <button className={session.revealed ? 'brass-btn' : 'ghost'} disabled={resetting} onClick={newRun}>{resetting ? 'Starting…' : 'Start a new run'}</button>
             </>
           )}
         </div>

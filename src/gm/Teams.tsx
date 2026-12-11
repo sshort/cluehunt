@@ -36,7 +36,7 @@ export function Teams() {
     const err = await gm.removeTeam(t.id);
     if (err) setError(err);
   };
-  return <GmPage title="Teams" actions={<Link className="ghost dark" to={`${O.gm('print')}?pack=player`}>Print team cards</Link>}>
+  return <GmPage title="Teams" actions={<Link className="ghost" to={`${O.gm('print')}?pack=player`}>Print team cards</Link>}>
     <div className="col" style={{ maxWidth: 960, gap: 16 }}>
       {!teamsOn && <div className="note">Teams are switched off in the published hunt. Everyone joins solo; publish a hunt with Teams enabled to use these codes.</div>}
       <section className="card flush r16">

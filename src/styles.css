@@ -129,6 +129,7 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .desk { min-height: 100vh; }
 .desk-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 24px; background: #fff; border-bottom: 1px solid var(--border); }
 .desk-header.dark { background: var(--ink); color: var(--bg); border: 0; }
+.desk-header:has(+ .gm-tabs) { border-bottom: 0; padding-bottom: 6px; }
 /* Which game, under the organiser bar: the same in the Builder and the Games Master. */
 .game-bar { gap: 8px 16px; padding: 8px 24px; background: var(--paper); border-bottom: 1px solid var(--line); }
 /* The organiser apps' top bar (OrgNav): the same on every organiser page, above each app's own header. */
@@ -207,10 +208,10 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .game-select { width: min(360px, calc(100vw - 170px)); min-width: 120px; height: 38px; font-family: var(--display); font-weight: 600; font-size: 17px; }
 
 /* Games Master tabs, under the dark header */
-.gm-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 0 24px 10px; background: var(--ink); }
-.gm-tabs a { color: #C9D0CB; text-decoration: none; font-size: 14px; font-weight: 500; padding: 7px 12px; border-radius: 8px; }
-.gm-tabs a:hover { color: #fff; background: #2C3A33; }
-.gm-tabs a.active { color: var(--ink); background: var(--bg); font-weight: 600; }
+.gm-tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--border); font-size: 14px; }
+.gm-tabs a { padding: 10px 0; border-bottom: 2px solid transparent; color: var(--muted); text-decoration: none; font-weight: 500; font-size: 14px; }
+.gm-tabs a:hover { color: var(--ink); }
+.gm-tabs a.active { border-bottom-color: var(--green); color: var(--ink); font-weight: 600; }
 .gm-team-dot { display: inline-block; width: 14px; height: 14px; flex: none; border-radius: 50%; }
 /* A phone page inside the Games Master frame: the header and tabs take the top. */
 .gm-phone .phone, .gm-phone .phone-inner { min-height: auto; }

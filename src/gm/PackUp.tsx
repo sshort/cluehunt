@@ -35,7 +35,7 @@ export function PackUp() {
     if (err) alert(err);
   };
   return (
-    <GmPage title="Pack up" actions={<button className="ghost dark" onClick={list}>Download pack-up list</button>}>
+    <GmPage title="Pack up" actions={<button className="ghost" onClick={list}>Download pack-up list</button>}>
       <DayViews mode="packup" view="list" />
       <div className="stats">
         <div className="card stat"><span>Collected</span><span className="num">{collected} <small>of {db.setup.length}</small></span></div>
