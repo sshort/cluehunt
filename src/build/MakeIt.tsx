@@ -93,7 +93,7 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop }: 
                 {s.files.map((f) => <span key={f.fileName + f.label} className="row" style={{ gap: 0 }}>
                   <a className="btn sm ghost" href={f.path} download={f.fileName} title={f.description}>Download {short(f)}</a>
                   {(isCutFile(f) || printThenCut(p)) && <button type="button" className="btn sm ghost" style={{ marginLeft: 4 }} aria-label={`Open ${short(f)} in Cricut Design Space`}
-                    title="Downloads it and opens Cricut Design Space in a new tab, with how to upload it" onClick={() => { downloadFile(f); window.open(DESIGN_SPACE, '_blank', 'noopener'); setCricut({ step: s.id, file: f }); }}>Cricut</button>}
+                    title="Downloads it and opens the Cricut Design Space app, with how to upload it" onClick={() => { downloadFile(f); openDesignSpace(); setCricut({ step: s.id, file: f }); }}>Cricut</button>}
                   {!isCutFile(f) && <button type="button" className="btn sm ghost" style={{ marginLeft: 4 }} onClick={() => void printFile(f)} aria-label={`Print ${short(f)}`}
                     title={printThenCut(p) ? 'Prints it here at its real size, to cut by hand. For Cricut Print Then Cut, print it from Design Space instead: that adds the marks the Cricut reads.' : 'Prints it at its real size: keep the print dialog’s scale at 100% (no “fit to page”).'}>Print</button>}
                 </span>)}
@@ -130,7 +130,19 @@ function Check({ p, hunt, variants, these, kind, workshop, onArrival, arrivalHre
   );
 }
 
-const DESIGN_SPACE = 'https://design.cricut.com/';
+/**
+ * The Design Space app (Windows and Mac) answers cricut: links; this one opens its design screen. Cricut
+ * has none that loads a file, and design.cricut.com is only a page about the app.
+ */
+const DESIGN_SPACE = 'cricut://design-space';
+/** Open the app in place: a new tab would stay blank. The browser may ask first. */
+function openDesignSpace() {
+  const a = document.createElement('a');
+  a.href = DESIGN_SPACE;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
 
 function downloadFile(f: PrintableFile) {
   const a = document.createElement('a');
@@ -153,7 +165,7 @@ function CricutHelp({ file, step, onClose }: { file: PrintableFile; step: MakeSt
         <button type="button" className="mini" onClick={onClose}>Done</button>
       </div>
       <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
-        <li><b>{file.fileName}</b> is in your Downloads folder, and Design Space opened in a new tab (<a href={DESIGN_SPACE} target="_blank" rel="noopener noreferrer">open it again</a>). Sign in if it asks.</li>
+        <li><b>{file.fileName}</b> is in your Downloads folder, and Design Space should be opening (your browser may ask first: allow it). Nothing? <a href={DESIGN_SPACE}>Open it again</a>, or start Cricut Design Space yourself. It needs the Design Space app on this computer.</li>
         <li>Start a new project, then <b>Upload</b> → <b>Upload Image</b> → <b>Browse</b>, and choose {file.fileName}. Upload it, select it and <b>Add to Canvas</b>.</li>
         {size && <li>Check its size on the canvas: <b>{size.w} × {size.h} mm</b> ({inches(size.w)} × {inches(size.h)} in). If it differs, unlock the size and type it in.</li>}
         <li>Then: {step.text}</li>
