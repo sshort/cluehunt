@@ -1,7 +1,7 @@
 {
   "format": "cluehunt.hunt",
   "version": 2,
-  "exportedAt": "2026-12-11T11:21:01.000Z",
+  "exportedAt": "2026-12-11T11:22:28.000Z",
   "hunt": {
     "date": "",
     "prize": "You opened Santa’s gift box. Merry Christmas!",
@@ -529,20 +529,20 @@
           },
           "carol-code": {
             "hints": [
-              "It’s a carol about decorating the house.",
-              "Its first line is about boughs of holly, and it has a lot of “fa la la”.",
-              "It’s “Deck the Halls”."
+              "Name the carol first: it’s about dashing through the snow in a one-horse open sleigh.",
+              "Sing the first verse together: “O’er the fields we go…”",
+              "Laughing all the way."
             ],
             "answer": {
               "match": "list",
-              "value": "deck the halls|deck the hall|deck the halls with boughs of holly|deck the hall with boughs of holly|fa la la",
-              "prompt": "Ask the team: hum it back. Which carol were the bells playing?"
+              "value": "laughing|laughing all the way|laugh|laughing all the way ha ha ha",
+              "prompt": "Ask the team: name the carol, then sing it. “O’er the fields we go…” doing what all the way?"
             },
             "challenge": {
               "kind": "chimes",
               "notes": 8,
               "title": "Carol Chimes",
-              "melody": "deck",
+              "melody": "jingle",
               "prompt": "Listen to the handbells, then ring the tune back in the same order."
             }
           },
