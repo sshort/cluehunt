@@ -1084,6 +1084,7 @@ function GpsFields({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
 
 function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
   const [builderPins] = usePinSize('builder');
+  const mapStyle = E.venueMapStyle(hunt);
   const hc = stop.hotCold;
   return (
     <>
@@ -1091,11 +1092,16 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
       <PictureField label="Photo of the spot (organisers only: players never see it)" value={stop.spotPhoto} allowUrl={false} maxSide={1280} onFile={(f) => void notePhotoPlace(stop.id, f, 'spot photo')} onChange={(url) => edit((s) => { if (url) s.spotPhoto = url; else delete s.spotPhoto; })} />
       <Field label="Backup spot"><input className="fld sm" value={stop.backupSpot} placeholder="If this spot is unavailable" onChange={(e) => edit((s) => { s.backupSpot = e.target.value; })} /></Field>
       <div className="row wrap"><Field label={stop.type === 'Live staff' ? 'Manual code (the staff password)' : 'Manual code'} flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
-      <div className="col" style={{ gap: 8 }}>
-        <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>Click to move it</span></span>
+      {mapStyle !== 'gps' && <div className="col" style={{ gap: 8 }}>
+        <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>{stop.map.unplaced ? 'Not on the plan yet: click where it goes' : 'Click to move it'}</span></span>
         <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={stop.id} pins={builderPins} height={220} onPick={(x, y) => edit((s) => { s.map = { x, y }; })} onMovePin={(_, x, y) => edit((s) => { s.map = { x, y }; })} draggable={[stop.id]} />
-      </div>
-      <GpsFields stop={stop} hunt={hunt} />
+      </div>}
+      {mapStyle === 'plan'
+        ? <details className="gps-optional" open={stop.hotCold.enabled || !!E.plannedGps(stop)}>
+          <summary className="lbl">GPS location (optional for this venue{stop.hotCold.enabled ? ': needed here for hot or cold' : ''})</summary>
+          <GpsFields stop={stop} hunt={hunt} />
+        </details>
+        : <GpsFields stop={stop} hunt={hunt} />}
       {featuresOf(hunt).hotCold && <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>Hot or cold</h2>
         <div className="row wrap" style={{ gap: 16 }}>
@@ -1377,30 +1383,64 @@ function MessagesSection() {
   );
 }
 
+/** Checkpoints not placed yet, as buttons: pick one, then click the map or plan to put it there. */
+function PlaceTray({ hunt, stops, sel, onPick, what }: { hunt: Hunt; stops: Stop[]; sel: string; onPick: (id: string) => void; what: string }) {
+  if (!stops.length) return <span className="small ok">Every checkpoint is on the {what}.</span>;
+  return (
+    <div className="map-tray" role="group" aria-label={`Checkpoints not on the ${what} yet`}>
+      <span className="small" style={{ fontWeight: 600 }}>Not on the {what} yet ({stops.length}):</span>
+      {stops.map((s) => <button key={s.id} type="button" className={`mini${s.id === sel ? ' on' : ''}`} aria-pressed={s.id === sel} onClick={() => onPick(s.id)}>{E.stopLabel(hunt, hunt.stops.indexOf(s))} · {s.name}</button>)}
+      <span className="small muted">Pick one, then click the {what} where it goes.</span>
+    </div>
+  );
+}
+
 function MapSection() {
   const [builderPins] = usePinSize('builder');
   const O = useOrgLinks();
   const { hunt, set } = useDraft();
   const [sel, setSel] = useState(hunt.stops[0].id);
   const idx = hunt.stops.findIndex((s) => s.id === sel);
+  const style = E.venueMapStyle(hunt);
+  const picker = (
+    <select className="fld sm" style={{ width: 280 }} value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Checkpoint to place">
+      {hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, i)} · {s.name}</option>)}
+    </select>
+  );
   return (
     <Section>
       <section className="card r16">
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>How is this venue mapped?</h2>
+        <div className="row wrap" role="radiogroup" aria-label="How this venue is mapped" style={{ gap: 10 }}>
+          {E.VENUE_MAP_STYLES.map(([v, label, tip]) => (
+            <label key={v} className={`choice-card${style === v ? ' on' : ''}`}>
+              <input type="radio" name="venue-map" checked={style === v} onChange={() => set((h) => { h.venueMap = v; })} />
+              <span><b>{label}</b><span className="small muted">{tip}</span></span>
+            </label>
+          ))}
+        </div>
+        <span className="small muted">The Games Master’s map and each checkpoint’s Placement tab follow this.{hunt.venueMap ? '' : ' (Chosen from what this hunt has: pick one to keep it.)'}</span>
+      </section>
+      {style !== 'plan' && <section className="card r16">
         <div className="spread wrap">
           <h2 style={{ fontSize: 16, fontWeight: 600 }}>Checkpoints on the map</h2>
-          <select className="fld sm" style={{ width: 280 }} value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Checkpoint to place">
-            {hunt.stops.map((s, i) => <option key={s.id} value={s.id}>{E.stopLabel(hunt, i)} · {s.name}{E.stopGps(s) ? '' : ' (no location yet)'}</option>)}
-          </select>
+          {picker}
         </div>
+        <PlaceTray hunt={hunt} stops={E.offMap(hunt)} sel={sel} onPick={setSel} what="map" />
         <Suspense fallback={<div className="location-map" style={{ height: 460 }} />}>
           <LocationMap hunt={hunt} selectedId={sel} onSelect={setSel} height={460} />
         </Suspense>
-        <span className="small muted">{hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} checkpoints have a location. Each checkpoint’s Placement tab can also take a pasted map link or the place its photo was taken.</span>
-      </section>
-      <section className="card r16">
+        <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
+          <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold checkpoints still need one` : ''}</span>
+          <Link to={O.build('walk')} className="primary-sm">Walk the route</Link>
+        </div>
+        <GoogleMapsPanel hunt={hunt} />
+        <span className="small muted">Each checkpoint’s Placement tab can also take a pasted map link, the place its photo was taken, or a reading from your phone at the spot.</span>
+      </section>}
+      {style !== 'gps' && <section className="card r16">
         <div className="spread wrap">
           <h2 style={{ fontSize: 16, fontWeight: 600 }}>Site plan</h2>
-          <span className="small muted">Placing {E.stopLabel(hunt, idx)} · {hunt.stops[idx]?.name}</span>
+          {style === 'plan' ? picker : <span className="small muted">Placing {E.stopLabel(hunt, idx)} · {hunt.stops[idx]?.name}</span>}
         </div>
         <PictureField label="Site plan picture: the venue’s map or a photo of it (only organisers see it)" value={hunt.sitePlan} allowUrl={false} maxSide={2400} onChange={(url) => set((h) => { if (url) h.sitePlan = url; else delete h.sitePlan; })} />
         {hunt.sitePlan && (
@@ -1413,16 +1453,12 @@ function MapSection() {
             ))}
           </div>
         )}
+        <PlaceTray hunt={hunt} stops={E.offPlan(hunt)} sel={sel} onPick={setSel} what="plan" />
         <PinSizePicker view="builder" />
         <SiteMap plan={hunt.sitePlan} fit={hunt.sitePlanFit} stops={hunt.stops} labels={hunt.stops.map((_, i) => E.stopLabel(hunt, i))} selected={sel} pins={builderPins} height={460} onPick={(x, y) => set((h) => { h.stops[idx].map = { x, y }; })}
           onMovePin={(id, x, y) => { setSel(id); set((h) => { const s = h.stops.find((x) => x.id === id); if (s) s.map = { x, y }; }); }} onSelect={setSel} />
-        <div className="spread wrap" style={{ background: 'var(--paper)', borderRadius: 10, padding: '10px 12px' }}>
-          <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold checkpoints still need one` : ''}</span>
-          <Link to={O.build('walk')} className="primary-sm">Walk the route</Link>
-        </div>
-        <GoogleMapsPanel hunt={hunt} />
         <span className="small muted">Drag a pin to move it, or click a pin to select it and then click the plan where it goes. Players only ever see found checkpoints and their current zone; the Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
-      </section>
+      </section>}
     </Section>
   );
 }

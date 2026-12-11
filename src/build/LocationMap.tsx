@@ -12,8 +12,11 @@ import { setStopGps } from '../shared/store';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export default function LocationMap({ hunt, selectedId, onSelect, editable = true, height = 360 }: {
-  hunt: Hunt; selectedId?: string; onSelect?: (id: string) => void; editable?: boolean; height?: number;
+/** A team's piece, beside the checkpoint it's at. */
+export interface MapTeam { key: string; stopId: string; color: string; label: string; icon?: string; image?: string; flagged?: boolean }
+
+export default function LocationMap({ hunt, selectedId, onSelect, editable = true, height = 360, teams = [], findBox = true }: {
+  hunt: Hunt; selectedId?: string; onSelect?: (id: string) => void; editable?: boolean; height?: number | string; teams?: MapTeam[]; findBox?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -75,12 +78,26 @@ export default function LocationMap({ hunt, selectedId, onSelect, editable = tru
       if (sel && s.hotCold?.enabled && s.hotCold.radiusM > 0) L.circle([at.lat, at.lng], { radius: s.hotCold.radiusM, color: '#b5852a', weight: 1, fillOpacity: 0.08 }).addTo(g);
     });
     if (pts.length > 1) L.polyline(pts, { color: '#2f6b4f', weight: 2, opacity: 0.6, dashArray: '6 6' }).addTo(g);
+    // Team pieces in a row beside their checkpoint's pin.
+    const seen = new Map<string, number>();
+    for (const t of teams) {
+      const s = hunt.stops.find((x) => x.id === t.stopId);
+      const at = s && E.stopGps(s);
+      if (!at) continue;
+      const k = seen.get(t.stopId) ?? 0;
+      seen.set(t.stopId, k + 1);
+      const inner = t.image ? `<img src="${esc(t.image)}" alt="">` : esc(t.icon || '');
+      L.marker([at.lat, at.lng], {
+        icon: L.divIcon({ className: `map-team${t.flagged ? ' flagged' : ''}`, html: `<span style="border-color:${esc(t.color)}${t.icon || t.image ? '' : `;background:${esc(t.color)}`}">${inner}</span>`, iconSize: [24, 24], iconAnchor: [-6 - (k % 4) * 26, 34 - Math.floor(k / 4) * 26] }),
+        title: `${t.label}${t.flagged ? ' · needs attention' : ''}`, interactive: true, keyboard: false, zIndexOffset: 2000,
+      }).addTo(g);
+    }
     // The first time there's something to show: frame it.
     if (!fitted.current && pts.length) {
       fitted.current = true;
       if (pts.length === 1) m.setView(pts[0], 18); else m.fitBounds(L.latLngBounds(pts), { padding: [30, 30], maxZoom: 19 });
     }
-  }, [hunt, selectedId, editable]);
+  }, [hunt, selectedId, editable, teams]);
 
   // Choosing another checkpoint with a location: bring it into view.
   useEffect(() => {
@@ -109,18 +126,18 @@ export default function LocationMap({ hunt, selectedId, onSelect, editable = tru
   const chosen = hunt.stops.find((s) => s.id === selectedId);
   return (
     <div className="col" style={{ gap: 8 }}>
-      <form className="row wrap" style={{ gap: 6 }} onSubmit={(e) => { e.preventDefault(); void search(); }}>
+      {findBox && <form className="row wrap" style={{ gap: 6 }} onSubmit={(e) => { e.preventDefault(); void search(); }}>
         <input className="fld sm" style={{ flex: '1 1 220px' }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find the venue: a postcode, or its name and town" aria-label="Find a place on the map" />
         <button className="mini" type="submit">Find</button>
         <button className="mini" type="button" onClick={nearMe} title="Show where this device is">Near me</button>
-      </form>
+      </form>}
       {hits && <ul className="card r12 map-hits">{hits.map((h) => <li key={`${h.lat},${h.lng}`}><button type="button" className="menu-item" onClick={() => go(h)}>{h.name}</button></li>)}</ul>}
       {note && <span className="small" style={{ color: 'var(--brass-text)' }}>{note}</span>}
       <div ref={box} className="location-map" style={{ height }} />
-      <span className="small muted">
-        {editable && chosen ? <>Click the map{E.stopGps(chosen) ? ', or drag its highlighted pin,' : ''} to put <b>{chosen.name}</b> there. </> : null}
+      {editable && <span className="small muted">
+        {chosen ? <>Click the map{E.stopGps(chosen) ? ', or drag its highlighted pin,' : ''} to put <b>{chosen.name}</b> there. </> : null}
         Map pins are close but not exact: for hot or cold, confirm the spot on site with a phone.
-      </span>
+      </span>}
     </div>
   );
 }

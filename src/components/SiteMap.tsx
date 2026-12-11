@@ -160,6 +160,7 @@ export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selecte
         </g>
       )}
       {pins !== 'off' && stops.map((s, i) => {
+        if (s.map.unplaced && drag?.id !== s.id) return null; // not on the plan yet
         const r = PIN_R[pins] * (s.id === selected ? 1.25 : 1);
         const finale = s.type === 'Lockbox';
         const sel = s.id === selected;
