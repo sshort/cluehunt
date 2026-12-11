@@ -17,15 +17,21 @@ import { InstallButton } from './InstallButton';
 
 export function OrgNav() {
   const { who, setWho } = useOrganiser();
-  const { slug } = useParams();
+  const { slug: routeSlug } = useParams();
   const { pathname } = useLocation();
   const game = useOpenGame();
+  // On a page whose address names no game (the Workshop, the games lists, Account), the game open in
+  // the Builder or the Games Master is still the one their links open.
+  const slug = routeSlug ?? (game.cloud ? game.slug : undefined);
   const signedIn = !!who && who !== 'offline';
   // With the server out of reach, the games on this device still open: offer the apps.
   const apps = signedIn || who === 'offline';
   const role = slug ? game.cloud?.role : undefined;
-  const builderHere = !slug || !game.cloud || role === 'owner' || role === 'editor';
-  const builder = slug ? buildPath(slug) : '/build/games';
+  const canBuild = !game.cloud || role === 'owner' || role === 'editor';
+  // Anyone can make games: off a game's own pages, the Builder is there, at the games list if you
+  // can't edit the open one.
+  const builderHere = !routeSlug || canBuild;
+  const builder = slug && canBuild ? buildPath(slug) : '/build/games';
   const gm = slug ? gmPath(slug, role === 'crew' ? 'setup' : '') : '/gm';
   const on = (prefix: string) => (pathname === prefix || pathname.startsWith(`${prefix}/`) ? 'active' : '');
   return (
