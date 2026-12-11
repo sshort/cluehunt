@@ -1,0 +1,49 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 370 265' width='1110' height='795' role='img' aria-label='Line the team’s symbol up with the tick'>
+<title>Line the team’s symbol up with the tick</title>
+<rect width='370' height='265' fill='#ffffff'/>
+<defs><marker id='arr' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='5' markerHeight='5' orient='auto-start-reverse'><path d='M0 0L10 5L0 10Z' fill='#1F2A24'/></marker></defs>
+<text x='185' y='12' font-family='Arial,Helvetica,sans-serif' font-size='8' text-anchor='middle' font-weight='bold' fill='#1F2A24'>Players: lay the insert card letters-down, their symbol under the tick</text>
+<g transform='translate(10 30)'>
+<path d='M25 0H125V100H150V200H125V225H25V200H0V100H25Z' fill='#fdf8ec' stroke='#1F2A24' stroke-width='0.6'/>
+<rect x='25' y='100' width='100' height='100' fill='#fdf8ec'/><g opacity='0.95'><svg x='65' y='100' width='60' height='100' viewBox='0 0 60 100'>
+  <rect width="60" height="100" fill="#fffdf5"/>
+  <rect x="0.5" y="0.5" width="59" height="99" fill="none" stroke="#152d26" stroke-width="0.5"/>
+  <g fill="#152d26" font-family="Arial,sans-serif" font-size="2.3" text-anchor="middle">
+    <text x="10" y="21">HOLLY</text>
+    <text x="23" y="21">BELL</text>
+    <text x="37" y="21">MITTEN</text>
+    <text x="50" y="21">SNOW</text>
+  </g>
+  <g transform="translate(7 5)">
+    <path d="M0 2Q1 -1 3 1Q5 -1 6 2Q4 3 3 2Q2 3 0 2Z" fill="#24563d"/>
+    <circle cx="3" cy="4" r="1" fill="#a93232"/>
+  </g>
+  <g transform="translate(20 4)">
+    <path d="M0 5V3Q0 0 3 0Q6 0 6 3V5L7 6H-1Z" fill="#6b4d23"/>
+    <circle cx="3" cy="7" r="1" fill="#6b4d23"/>
+  </g>
+  <g transform="translate(29 0)">
+    <path d="M5 10V5Q5 3 7 3Q9 3 9 5V6Q10 4 11 5Q12 6 10 9L9 10Z" fill="#8a3544"/>
+  </g>
+  <g transform="translate(50 8)" fill="none" stroke="#315c78" stroke-width="0.7">
+    <path d="M0 -4V4 M-4 0H4 M-3 -3L3 3 M3 -3L-3 3"/>
+  </g>
+</svg></g><circle cx='75' cy='106' r='7' fill='none' stroke='#2F6B4F' stroke-width='1.2'/>
+<path d='M25 100H125 M25 200H125 M25 100V200 M125 100V200 M75 94V100' stroke='#cc3333' stroke-width='0.6' stroke-dasharray='2 1.2' fill='none'/>
+<text x='75' y='50' font-family='Arial,Helvetica,sans-serif' font-size='6' text-anchor='middle' font-weight='normal' fill='#6b7670'>top flap</text>
+<text x='75' y='215' font-family='Arial,Helvetica,sans-serif' font-size='6' text-anchor='middle' font-weight='normal' fill='#6b7670'>bottom flap</text>
+<g transform='translate(12.5 150) rotate(-90)'><text x='0' y='2' font-family='Arial,Helvetica,sans-serif' font-size='6' text-anchor='middle' font-weight='normal' fill='#6b7670'>left flap</text></g>
+<g transform='translate(137.5 150) rotate(90)'><text x='0' y='2' font-family='Arial,Helvetica,sans-serif' font-size='6' text-anchor='middle' font-weight='normal' fill='#6b7670'>right flap</text></g>
+</g>
+<path d='M172 110L95 134' stroke='#2F6B4F' stroke-width='0.5' marker-end='url(#arr)'/>
+<text x='174' y='104' font-family='Arial,Helvetica,sans-serif' font-size='5' text-anchor='start' font-weight='normal' fill='#1F2A24'>Team A’s holly sits right under the tick,</text>
+<text x='174' y='111' font-family='Arial,Helvetica,sans-serif' font-size='5' text-anchor='start' font-weight='normal' fill='#1F2A24'>on the round window</text>
+<path d='M172 128L118 129' stroke='#1F2A24' stroke-width='0.5' marker-end='url(#arr)'/>
+<text x='174' y='130' font-family='Arial,Helvetica,sans-serif' font-size='5' text-anchor='start' font-weight='normal' fill='#1F2A24'>top edge against the top fold line</text>
+<text x='174' y='150' font-family='Arial,Helvetica,sans-serif' font-size='5' text-anchor='start' font-weight='normal' fill='#1F2A24'>Each team slides the card sideways until</text>
+<text x='174' y='157' font-family='Arial,Helvetica,sans-serif' font-size='5' text-anchor='start' font-weight='normal' fill='#1F2A24'>its own symbol is under the tick: Team B’s bell,</text>
+<text x='174' y='164' font-family='Arial,Helvetica,sans-serif' font-size='5' text-anchor='start' font-weight='normal' fill='#1F2A24'>Team C’s mitten, Team D’s snowflake.</text>
+<text x='174' y='178' font-family='Arial,Helvetica,sans-serif' font-size='5' text-anchor='start' font-weight='normal' fill='#6b7670'>A wrong symbol still shows a real word</text>
+<text x='174' y='185' font-family='Arial,Helvetica,sans-serif' font-size='5' text-anchor='start' font-weight='normal' fill='#6b7670'>(STOCKING, SNOWBALL or REINDEER), but not</text>
+<text x='174' y='192' font-family='Arial,Helvetica,sans-serif' font-size='5' text-anchor='start' font-weight='normal' fill='#6b7670'>the answer.</text>
+</svg>

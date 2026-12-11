@@ -1,0 +1,38 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 310 275' width='930' height='825' role='img' aria-label='Fold the parcel, turn it over and read ENVELOPE'>
+<title>Fold the parcel, turn it over and read ENVELOPE</title>
+<rect width='310' height='275' fill='#ffffff'/>
+<defs><marker id='arr' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='5' markerHeight='5' orient='auto-start-reverse'><path d='M0 0L10 5L0 10Z' fill='#1F2A24'/></marker></defs>
+<text x='170' y='12' font-family='Arial,Helvetica,sans-serif' font-size='8' text-anchor='middle' font-weight='bold' fill='#1F2A24'>Fold it closed, turn it over and read the windows top to bottom</text>
+<g transform='translate(10 30)'>
+<path d='M25 0H125V100H150V200H125V225H25V200H0V100H25Z' fill='#fdf8ec' stroke='#1F2A24' stroke-width='0.6'/>
+<rect x='66' y='114' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<rect x='74' y='134' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<rect x='64' y='154' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<rect x='72' y='174' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<circle cx='75' cy='108' r='4' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<path d='M25 100H125 M25 200H125 M25 100V200 M125 100V200 M75 94V100' stroke='#cc3333' stroke-width='0.6' stroke-dasharray='2 1.2' fill='none'/>
+</g>
+<path d='M14 150H40' stroke='#2F6B4F' stroke-width='1' marker-end='url(#arr)'/>
+<path d='M156 150H130' stroke='#2F6B4F' stroke-width='1' marker-end='url(#arr)'/>
+<text x='20' y='145' font-family='Arial,Helvetica,sans-serif' font-size='7' text-anchor='middle' font-weight='bold' fill='#2F6B4F'>1</text>
+<text x='150' y='145' font-family='Arial,Helvetica,sans-serif' font-size='7' text-anchor='middle' font-weight='bold' fill='#2F6B4F'>1</text>
+<path d='M85 248V222' stroke='#2F6B4F' stroke-width='1' marker-end='url(#arr)'/>
+<text x='92' y='244' font-family='Arial,Helvetica,sans-serif' font-size='7' text-anchor='middle' font-weight='bold' fill='#2F6B4F'>2</text>
+<path d='M85 36V60' stroke='#2F6B4F' stroke-width='1' marker-end='url(#arr)'/>
+<text x='92' y='44' font-family='Arial,Helvetica,sans-serif' font-size='7' text-anchor='middle' font-weight='bold' fill='#2F6B4F'>3</text>
+<text x='85' y='268' font-family='Arial,Helvetica,sans-serif' font-size='5' text-anchor='middle' font-weight='normal' fill='#1F2A24'>1 side flaps in · 2 bottom flap up · 3 top flap down, then a sticker</text>
+<path d='M168 150H186' stroke='#1F2A24' stroke-width='0.8' marker-end='url(#arr)'/>
+<text x='177' y='145' font-family='Arial,Helvetica,sans-serif' font-size='4.5' text-anchor='middle' font-weight='normal' fill='#1F2A24'>turn over</text>
+<g transform='translate(190 40)'><rect width='100' height='100' fill='#fdf8ec' stroke='#1F2A24' stroke-width='0.6'/>
+<rect x='47' y='14' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<text x='53' y='21.6' font-family='Arial,Helvetica,sans-serif' font-size='5.2' text-anchor='middle' font-weight='bold' fill='#1F2A24'>EN</text>
+<rect x='39' y='34' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<text x='45' y='41.6' font-family='Arial,Helvetica,sans-serif' font-size='5.2' text-anchor='middle' font-weight='bold' fill='#1F2A24'>VE</text>
+<rect x='49' y='54' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<text x='55' y='61.6' font-family='Arial,Helvetica,sans-serif' font-size='5.2' text-anchor='middle' font-weight='bold' fill='#1F2A24'>LO</text>
+<rect x='41' y='74' width='12' height='12' fill='#ffffff' stroke='#1F2A24' stroke-width='0.5'/>
+<text x='47' y='81.6' font-family='Arial,Helvetica,sans-serif' font-size='5.2' text-anchor='middle' font-weight='bold' fill='#1F2A24'>PE</text>
+</g>
+<text x='240' y='155' font-family='Arial,Helvetica,sans-serif' font-size='5.5' text-anchor='middle' font-weight='bold' fill='#1F2A24'>Team A reads EN · VE · LO · PE</text>
+<text x='240' y='163' font-family='Arial,Helvetica,sans-serif' font-size='5.5' text-anchor='middle' font-weight='bold' fill='#2F6B4F'>= ENVELOPE, the answer</text>
+</svg>

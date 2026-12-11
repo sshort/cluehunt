@@ -75,6 +75,20 @@ describe('printable descriptions and old Christmas copies', () => {
     expect(printablesForHunt(hunt)[0]).toMatchObject({ label: 'Checkpoint 4 · The Carol Code · Team A holly grid', group: 'Checkpoint 4 · The Carol Code' });
   });
 
+  it('gives the parcel files saved under their earlier names their current ones', () => {
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const at = (name: string) => CHRISTMAS_PRINTABLES.find((f) => f.path.endsWith(`christmas-present-${name}.svg`))!.path;
+    hunt.printables = [
+      { label: 'Checkpoint 7 · Parcel net (cut and score)', path: at('net') },
+      { label: 'Checkpoint 7 · Common symbol face', path: at('insert-back') },
+      { label: 'Checkpoint 7 · Team B hidden letter face', path: at('insert-bell') },
+      { label: 'Checkpoint 7 · My own name', path: at('insert-holly') },
+    ];
+    expect(printablesForHunt(hunt).map((f) => f.label.replace(/^Checkpoint \d+ · [^·]+ · /, ''))).toEqual([
+      'Parcel wrapper (cut and score)', 'Insert card: symbol side', 'Team B insert card: bell letter side', 'My own name',
+    ]);
+  });
+
   it('drops bundled files whose checkpoint is gone, and a saved checkpoint number with it', () => {
     const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
     hunt.stops = hunt.stops.filter((s) => s.id !== 'present');
