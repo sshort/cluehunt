@@ -19,7 +19,13 @@ export interface SliceformPuzzle extends PuzzleBase {
   marked?: boolean; // easier: each strip says which way round it goes
 }
 
-export const SLICEFORM_LIMITS = { minMm: 100, maxMm: 160, minStrips: 4, maxStrips: 8, minCard: 0.2, maxCard: 1 } as const;
+export const SLICEFORM_LIMITS = { minMm: 100, maxMm: 160, minStrips: 4, maxStrips: 8, minCard: 0.2, maxCard: 1, minGsm: 150, maxGsm: 750 } as const;
+
+/** Card given by weight: about 0.4 mm at 300 gsm. Makers vary, so a measured thickness is better. */
+export const sliceformMmFromGsm = (gsm: number) =>
+  Math.round(Math.min(SLICEFORM_LIMITS.maxCard, Math.max(SLICEFORM_LIMITS.minCard, gsm / 750)) * 100) / 100;
+/** And back, to the nearest 10 gsm: what card that thick roughly weighs. */
+export const sliceformGsmFromMm = (mm: number) => Math.round((mm * 750) / 10) * 10;
 
 /** Where the torch goes: this far in front of the nearest strip, level with the middle of the letters. */
 export const SLICEFORM_TORCH_MM = 1000;
@@ -307,7 +313,7 @@ export function sliceformFiles(p: SliceformPuzzle, variants: PuzzleVariant[], pl
     return Array.from({ length: count }, (_, s) => {
       const of = count > 1 ? ` (sheet ${s + 1} of ${count})` : '';
       return puzzleFile(place, `${p.name} · ${v.name} pieces${of}`, sliceformCutSvg(p, v, s), `${base}-pieces${count > 1 ? `-${s + 1}` : ''}.svg`,
-        `Cricut cut file: ${g.strips} strips full of holes and ${g.rails.length} slotted rails${of ? ', across all the sheets' : ''}. Cut from ${p.materials?.pieces ? 'card' : 'black card'}, ${p.cardMm} mm thick${p.materials?.pieces ? '' : ' (about 300 gsm)'}.`, v.team);
+        `Cricut cut file: ${g.strips} strips full of holes and ${g.rails.length} slotted rails${of ? ', across all the sheets' : ''}. Cut from ${p.materials?.pieces ? 'card' : 'black card'}, ${p.cardMm} mm thick${p.materials?.pieces ? '' : ` (about ${sliceformGsmFromMm(p.cardMm)} gsm)`}.`, v.team);
     });
   });
 }

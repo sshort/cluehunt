@@ -10,7 +10,7 @@ import * as E from '../shared/engine';
 import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
 import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleFiles, choosePuzzleFor, checkpointCard, hasPuzzleTeams, liftPuzzleTeams, placePuzzle, puzzleFor, puzzleHasTeamCard, puzzlesAt, puzzlePlaced, puzzleAnswerOptional, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, tidyPuzzleChoices, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
 import { SCYTALE_LIMITS, SCYTALE_OBJECTS, scytaleGeometry, scytaleLetters, scytalePieces, scytalePrintSvg, scytaleRead, scytaleSheetCount, type ScytalePuzzle } from '../shared/puzzleScytale';
-import { SLICEFORM_LIMITS, SLICEFORM_SHEET_MM, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformShadowSvg, sliceformSheetCount, sliceformSheetPreviewSvg, type SliceformPuzzle } from '../shared/puzzleSliceform';
+import { SLICEFORM_LIMITS, SLICEFORM_SHEET_MM, sliceformMmFromGsm, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformShadowSvg, sliceformSheetCount, sliceformSheetPreviewSvg, type SliceformPuzzle } from '../shared/puzzleSliceform';
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
 import { PARCEL_LIMITS, PARCEL_SYMBOLS, parcelDecoys, parcelLettersSvg, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from '../shared/puzzleParcel';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
@@ -152,35 +152,41 @@ function MaterialSettings({ p, edit }: { p: MadePuzzle; edit: EditFn<MadePuzzle>
     <div className="col" style={{ gap: 8 }}>
       <span className="small" style={{ fontWeight: 600 }}>Card or paper</span>
       {PUZZLE_PARTS[p.kind].map((part) => <MaterialRow key={part.key} p={p} part={part} edit={edit} />)}
-      <span className="small muted">Leave blank to use the suggestion. Give a weight in gsm or a thickness in mm{p.kind === 'sliceform' ? ' (its slots follow the card thickness above)' : ''}, and what it is. It shows under Recommended materials on Print → Downloads and on the puzzle’s files.</span>
+      <span className="small muted">Leave blank to use the suggestion. Give a weight in gsm or a thickness in mm{p.kind === 'sliceform' ? ' (the slots are cut to fit it: a measured thickness is best, as card of the same weight varies)' : ''}, and what it is. It shows under Recommended materials on Print → Downloads and on the puzzle’s files.</span>
     </div>
   );
 }
 
 function MaterialRow({ p, part, edit }: { p: MadePuzzle; part: (typeof PUZZLE_PARTS)[MadePuzzle['kind']][number]; edit: EditFn<MadePuzzle> }) {
   const m = p.materials?.[part.key] ?? {};
-  // A sliceform's thickness is its card thickness setting, which cuts the slots: here, only a weight.
-  const thicknessHere = p.kind !== 'sliceform';
-  const [unit, setUnit] = useState<'gsm' | 'mm'>(thicknessHere && m.mm && !m.gsm ? 'mm' : 'gsm');
-  const set = (fn: (x: PuzzleMaterial) => void) => edit((x) => {
+  // A sliceform's card always has a thickness, which cuts its slots: given in mm, or worked out from a weight.
+  const slots = p.kind === 'sliceform';
+  const lim = slots
+    ? { minGsm: SLICEFORM_LIMITS.minGsm, maxGsm: SLICEFORM_LIMITS.maxGsm, minMm: SLICEFORM_LIMITS.minCard, maxMm: SLICEFORM_LIMITS.maxCard }
+    : { minGsm: MATERIAL_LIMITS.minGsm, maxGsm: MATERIAL_LIMITS.maxGsm, minMm: 0, maxMm: MATERIAL_LIMITS.maxMm };
+  const [unit, setUnit] = useState<'gsm' | 'mm'>(slots ? (m.gsm ? 'gsm' : 'mm') : m.mm && !m.gsm ? 'mm' : 'gsm');
+  const set = (fn: (x: PuzzleMaterial, puzzle: MadePuzzle) => void) => edit((x) => {
     const next: PuzzleMaterial = { ...(x.materials?.[part.key] ?? {}) };
-    fn(next);
+    fn(next, x);
     const all = { ...(x.materials ?? {}), [part.key]: next };
     if (!next.gsm && !next.mm && !next.note?.trim()) delete all[part.key];
     if (Object.keys(all).length) x.materials = all; else delete x.materials;
   });
-  const amount = unit === 'mm' ? m.mm : m.gsm;
-  // What's typed, kept here: only a value the hunt server keeps is saved (40–2000 gsm, up to 10 mm),
-  // so nothing shows here that Publish would then drop.
+  const amount = unit === 'mm' ? (slots ? (p as SliceformPuzzle).cardMm : m.mm) : m.gsm;
+  // What's typed, kept here: only a value the hunt server keeps is saved (40–2000 gsm, up to 10 mm;
+  // a sliceform's 150–750 gsm or 0.2–1 mm), so nothing shows here that Publish would then drop.
   const [typed, setTyped] = useState<string | null>(null);
   const shown = typed ?? (amount !== undefined ? String(amount) : '');
   const v = parseFloat(shown);
-  const bad = shown.trim() !== '' && !(v > 0 && (unit === 'mm' ? v <= MATERIAL_LIMITS.maxMm : v >= MATERIAL_LIMITS.minGsm && v <= MATERIAL_LIMITS.maxGsm));
-  const store = (text: string, u: 'gsm' | 'mm') => set((x) => {
+  const inRange = (n: number, u: 'gsm' | 'mm') => (u === 'mm' ? n > 0 && n >= lim.minMm && n <= lim.maxMm : n >= lim.minGsm && n <= lim.maxGsm);
+  const bad = shown.trim() !== '' && !inRange(v, unit);
+  const store = (text: string, u: 'gsm' | 'mm') => set((x, puzzle) => {
     const n = parseFloat(text);
     delete x.gsm; delete x.mm;
-    if (u === 'mm' && n > 0 && n <= MATERIAL_LIMITS.maxMm) x.mm = Math.round(n * 100) / 100;
-    if (u === 'gsm' && n >= MATERIAL_LIMITS.minGsm && n <= MATERIAL_LIMITS.maxGsm) x.gsm = Math.round(n);
+    if (!inRange(n, u)) return;
+    if (u === 'gsm') x.gsm = Math.round(n);
+    if (!slots && u === 'mm') x.mm = Math.round(n * 100) / 100;
+    if (slots && puzzle.kind === 'sliceform') puzzle.cardMm = u === 'mm' ? Math.round(n * 100) / 100 : sliceformMmFromGsm(n);
   });
   return (
     <div className="row wrap" style={{ gap: '6px 10px', alignItems: 'center' }}>
@@ -188,22 +194,25 @@ function MaterialRow({ p, part, edit }: { p: MadePuzzle; part: (typeof PUZZLE_PA
       <input className="fld sm" type="number" aria-label={`${part.item}: ${unit === 'mm' ? 'thickness in mm' : 'weight in gsm'}`} aria-invalid={bad || undefined} style={{ width: 90 }}
         min={unit === 'mm' ? 0.05 : MATERIAL_LIMITS.minGsm} max={unit === 'mm' ? MATERIAL_LIMITS.maxMm : MATERIAL_LIMITS.maxGsm} step={unit === 'mm' ? 0.05 : 1} value={shown} placeholder={unit === 'mm' ? '0.3' : '250'}
         onChange={(e) => { setTyped(e.target.value); store(e.target.value, unit); }} onBlur={() => { if (!bad) setTyped(null); }} />
-      {thicknessHere
-        ? <select className="fld sm" aria-label={`${part.item}: unit`} style={{ width: 'auto' }} value={unit} onChange={(e) => {
-            // Keep the number: "1" then "mm thick" is 1 mm.
-            const u = e.target.value as 'gsm' | 'mm';
-            setUnit(u);
-            store(shown, u);
-          }}>
-            <option value="gsm">gsm</option>
-            <option value="mm">mm thick</option>
-          </select>
-        : <span className="small">gsm</span>}
+      <select className="fld sm" aria-label={`${part.item}: unit`} style={{ width: 'auto' }} value={unit} onChange={(e) => {
+        const u = e.target.value as 'gsm' | 'mm';
+        setUnit(u);
+        // A sliceform keeps its thickness: switching to mm shows it; to gsm waits for a weight.
+        if (slots) { setTyped(null); if (u === 'mm') store(String((p as SliceformPuzzle).cardMm), 'mm'); else setTyped(''); return; }
+        // Keep the number: "1" then "mm thick" is 1 mm.
+        store(shown, u);
+      }}>
+        <option value="gsm">gsm</option>
+        <option value="mm">mm thick</option>
+      </select>
       <input className="fld sm" style={{ flex: '1 1 220px' }} aria-label={`${part.item}: what it is`} value={m.note ?? ''} placeholder={partAdvice({ ...p, materials: undefined } as MadePuzzle, part)}
         title={partAdvice({ ...p, materials: undefined } as MadePuzzle, part)} onChange={(e) => set((x) => { if (e.target.value) x.note = e.target.value; else delete x.note; })} />
+      {slots && unit === 'gsm' && !bad && m.gsm && <span className="small muted" style={{ flex: '1 1 100%' }}>
+        About {(p as SliceformPuzzle).cardMm} mm thick, so the slots are cut for that. Card of the same weight varies: if two pieces don’t fit snugly, measure it and give mm.
+      </span>}
       {bad && <span className="small" role="alert" style={{ flex: '1 1 100%', color: 'var(--brass-text)' }}>
-        Not saved: {unit === 'mm' ? `a thickness runs up to ${MATERIAL_LIMITS.maxMm} mm.` : `a weight runs ${MATERIAL_LIMITS.minGsm}–${MATERIAL_LIMITS.maxGsm} gsm.`}
-        {unit === 'gsm' && v > 0 && v <= MATERIAL_LIMITS.maxMm && thicknessHere && <> <button type="button" className="mini" onClick={() => { setUnit('mm'); setTyped(null); store(shown, 'mm'); }}>Use {v} mm thick</button></>}
+        Not saved: {unit === 'mm' ? (slots ? `a sliceform’s card runs ${lim.minMm}–${lim.maxMm} mm thick.` : `a thickness runs up to ${lim.maxMm} mm.`) : `a weight runs ${lim.minGsm}–${lim.maxGsm} gsm.`}
+        {unit === 'gsm' && v > 0 && inRange(v, 'mm') && <> <button type="button" className="mini" onClick={() => { setUnit('mm'); setTyped(null); store(shown, 'mm'); }}>Use {v} mm thick</button></>}
       </span>}
     </div>
   );
@@ -709,14 +718,12 @@ function SliceformSettings({ p, edit }: { p: SliceformPuzzle; edit: EditFn<Slice
         {Array.from({ length: L.maxStrips - L.minStrips + 1 }, (_, i) => L.minStrips + i).map((k) => <option key={k} value={k}>{k}</option>)}
       </select>
     </label>
-    <label className="lbl" style={{ flex: '0 1 170px' }}>Card thickness (mm)<input className="fld sm" type="number" step="0.05" min={L.minCard} max={L.maxCard} value={p.cardMm}
-      onChange={(e) => edit((x) => { x.cardMm = Math.min(L.maxCard, Math.max(L.minCard, Math.round((+e.target.value || 0.4) * 100) / 100)); })} /></label>
     <label className="row small" style={{ gap: 8, flex: '1 1 260px', alignSelf: 'flex-end', paddingBottom: 8 }}>
       <input type="checkbox" checked={!!p.marked} onChange={(e) => edit((x) => { if (e.target.checked) x.marked = true; else delete x.marked; })} />
       Mark which way round each strip goes (easier)
     </label>
     <span className="small muted" style={{ flex: '1 1 100%', lineHeight: 1.5 }}>
-      Built, it’s {p.widthMm} × {Math.round(g.railLength)} mm and {Math.round(g.low + g.rise)} mm tall at the top of the dome. Up to {sliceformMaxLetters(p.widthMm)} letters fit at this width. More strips hide the letters better, but each one has to be the right way round. The slots are {Math.round(g.slot * 100) / 100} mm wide: measure your card.
+      Built, it’s {p.widthMm} × {Math.round(g.railLength)} mm and {Math.round(g.low + g.rise)} mm tall at the top of the dome. Up to {sliceformMaxLetters(p.widthMm)} letters fit at this width. More strips hide the letters better, but each one has to be the right way round. The slots are {Math.round(g.slot * 100) / 100} mm wide, for card {p.cardMm} mm thick: set it under Card or paper.
     </span>
   </>;
 }

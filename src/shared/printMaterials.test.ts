@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sliceformMmFromGsm } from './puzzleSliceform';
 import { materialsFor, materialText, partOfFile } from './printMaterials';
 import type { MadePuzzle } from './puzzles';
 import type { PrintableFile } from './types';
@@ -40,7 +41,10 @@ describe('materialsFor', () => {
 
   it('gives a sliceform’s advice at its own card thickness', () => {
     const slice = { id: 's', name: 'Dome', kind: 'sliceform', stopId: '', answer: '', seed: 's', widthMm: 160, strips: 6, cardMm: 0.6 } as MadePuzzle;
-    expect(materialsFor([file('Sliceform', 's')], [slice]).tips[0].advice).toContain('0.6 mm thick');
+    expect(materialsFor([file('Sliceform', 's')], [slice]).tips[0].advice).toContain('0.6 mm thick (about 450 gsm)');
+    const byWeight = { ...slice, cardMm: sliceformMmFromGsm(300), materials: { pieces: { gsm: 300 } } } as MadePuzzle;
+    expect(materialsFor([file('Sliceform', 's')], [byWeight]).tips[0].advice).toMatch(/300 gsm.*0\.4 mm thick \(worked out from its weight\)/);
+    expect([sliceformMmFromGsm(100), sliceformMmFromGsm(450), sliceformMmFromGsm(2000)]).toEqual([0.2, 0.6, 1]);
   });
 
   it('knows which part of a grid puzzle a file is', () => {
