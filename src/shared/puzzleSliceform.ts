@@ -9,7 +9,6 @@
 // the back strip's plane; each strip's holes are those cells scaled towards the torch (a torch is a
 // point, not the sun), so every cell of the answer lines up through all the strips.
 import { CUT, esc, fileSlug, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
-import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import type { PrintableFile } from './types';
 
 export interface SliceformPuzzle extends PuzzleBase {
@@ -24,6 +23,8 @@ export const SLICEFORM_LIMITS = { minMm: 100, maxMm: 160, minStrips: 4, maxStrip
 
 /** Where the torch goes: this far in front of the nearest strip, level with the middle of the letters. */
 export const SLICEFORM_TORCH_MM = 1000;
+/** The cut sheets: A4 card. Nothing is printed, so they needn't fit Print Then Cut. */
+export const SLICEFORM_SHEET_MM = { w: 210, h: 297 } as const;
 const GAP = 12; // between strips
 const RAIL = 14; // the crossing rails' height
 const RAIL_END = 8; // rails run this far past the front and back strips
@@ -170,7 +171,7 @@ export function sliceformRead(l: SliceformLayout, lit: boolean[][], answer: stri
 
 /* ---------------- pieces and sheets ---------------- */
 
-interface Piece { kind: 'strip' | 'rail'; index: number; w: number; h: number; x: number; y: number; sheet: number }
+interface Piece { kind: 'strip' | 'rail'; index: number; w: number; h: number; x: number; y: number; sheet: number; turned?: boolean }
 
 /** Strip j's outline (with its slots from the bottom), as an SVG path at (ox, oy), top left. */
 function stripPath(g: SliceformGeometry, j: number, ox: number, oy: number, h: number): string {
@@ -183,43 +184,56 @@ function stripPath(g: SliceformGeometry, j: number, ox: number, oy: number, h: n
   return d.join(' ');
 }
 
-/** A rail's outline, with its slots from the top. */
-function railPath(g: SliceformGeometry, ox: number, oy: number): string {
-  const d: string[] = [`M ${n(ox)} ${n(oy + RAIL)} H ${n(ox + g.railLength)} V ${n(oy)}`];
+/** A rail's outline, with its slots from one long edge; turned stands it on end (its slots open to the left). */
+function railPath(g: SliceformGeometry, ox: number, oy: number, turned = false): string {
+  const pts: [number, number][] = [[0, RAIL], [g.railLength, RAIL], [g.railLength, 0]];
   for (let j = g.strips - 1; j >= 0; j--) {
     const y = RAIL_END + j * GAP;
-    d.push(`H ${n(ox + y + g.slot / 2)} V ${n(oy + RAIL / 2)} H ${n(ox + y - g.slot / 2)} V ${n(oy)}`);
+    pts.push([y + g.slot / 2, 0], [y + g.slot / 2, RAIL / 2], [y - g.slot / 2, RAIL / 2], [y - g.slot / 2, 0]);
   }
-  d.push(`H ${n(ox)} Z`);
-  return d.join(' ');
+  pts.push([0, 0]);
+  const at = ([u, v]: [number, number]) => (turned ? `${n(ox + v)} ${n(oy + u)}` : `${n(ox + u)} ${n(oy + v)}`);
+  return `M ${pts.map(at).join(' L ')} Z`;
 }
 
-/** Every piece on Print Then Cut sheets, in rows (strips first, then rails). */
+/**
+ * Every piece on A4 sheets: the strips in rows, then each rail stood on end in the space beside a
+ * row of strips when it fits there, or else in rows of its own.
+ */
 function packed(g: SliceformGeometry): Piece[] {
-  const items: Omit<Piece, 'x' | 'y' | 'sheet'>[] = [
-    ...Array.from({ length: g.strips }, (_, j) => ({ kind: 'strip' as const, index: j, w: g.width, h: Math.ceil(g.low + g.rise) })),
-    ...g.rails.map((_, i) => ({ kind: 'rail' as const, index: i, w: g.railLength, h: RAIL })),
-  ];
+  const W = SLICEFORM_SHEET_MM.w, H = SLICEFORM_SHEET_MM.h, M = 6, GAPM = 5;
   const out: Piece[] = [];
-  const M = 6, GAPM = 5;
+  const rows: { sheet: number; y: number; h: number; x: number }[] = [];
   let sheet = 0, x = M, y = M, row = 0;
-  for (const it of items) {
-    if (x + it.w > PRINT_THEN_CUT_MM.w - M) { x = M; y += row + GAPM; row = 0; }
-    if (y + it.h > PRINT_THEN_CUT_MM.h - M) { sheet++; x = M; y = M; row = 0; }
+  const flow = (it: Omit<Piece, 'x' | 'y' | 'sheet'>) => {
+    if (x > M && x + it.w > W - M) { x = M; y += row + GAPM; row = 0; }
+    if (y + it.h > H - M) { sheet++; x = M; y = M; row = 0; }
     out.push({ ...it, x, y, sheet });
+    if (x === M) rows.push({ sheet, y, h: it.h, x: 0 });
+    const r = rows[rows.length - 1];
     x += it.w + GAPM;
+    r.x = x;
+    r.h = Math.max(r.h, it.h);
     row = Math.max(row, it.h);
-  }
+  };
+  const stripH = Math.ceil(g.low + g.rise);
+  for (let j = 0; j < g.strips; j++) flow({ kind: 'strip', index: j, w: g.width, h: stripH });
+  g.rails.forEach((_, i) => {
+    const r = rows.find((r) => r.x + RAIL <= W - M && g.railLength <= r.h);
+    if (!r) return flow({ kind: 'rail', index: i, w: g.railLength, h: RAIL });
+    out.push({ kind: 'rail', index: i, w: RAIL, h: g.railLength, x: r.x, y: r.y, sheet: r.sheet, turned: true });
+    r.x += RAIL + GAPM;
+  });
   return out;
 }
 
-export const sliceformSheetCount = (p: SliceformPuzzle) => packed(sliceformGeometry(p)).at(-1)!.sheet + 1;
+export const sliceformSheetCount = (p: SliceformPuzzle) => Math.max(...packed(sliceformGeometry(p)).map((x) => x.sheet)) + 1;
 
-const sheetOpen = () => `<svg xmlns="http://www.w3.org/2000/svg" width="${PRINT_THEN_CUT_MM.w}mm" height="${PRINT_THEN_CUT_MM.h}mm" viewBox="0 0 ${PRINT_THEN_CUT_MM.w} ${PRINT_THEN_CUT_MM.h}">`;
+const sheetOpen = () => `<svg xmlns="http://www.w3.org/2000/svg" width="${SLICEFORM_SHEET_MM.w}mm" height="${SLICEFORM_SHEET_MM.h}mm" viewBox="0 0 ${SLICEFORM_SHEET_MM.w} ${SLICEFORM_SHEET_MM.h}">`;
 
 function pieceShapes(l: SliceformLayout, piece: Piece): string {
   const { g } = l;
-  if (piece.kind === 'rail') return railPath(g, piece.x, piece.y);
+  if (piece.kind === 'rail') return railPath(g, piece.x, piece.y, piece.turned);
   const holes = sliceformHoles(l, piece.index).map(([x, z, w, h]) => {
     const X = piece.x + x, Y = piece.y + piece.h - z - h;
     return `M ${n(X)} ${n(Y)} h ${n(w)} v ${n(h)} h ${n(-w)} Z`;
@@ -241,7 +255,7 @@ ${pieces.map((x) => `<path d="${pieceShapes(l, x)}" ${CUT}/>`).join('\n')}
 </g>
 <g id="label" fill="#8a948f" font-family="Arial, sans-serif" font-size="2.6">
 ${labels.join('\n')}
-<text x="${PRINT_THEN_CUT_MM.w - 4}" y="${PRINT_THEN_CUT_MM.h - 3}" text-anchor="end">${esc(`${p.name} · ${v.name} · sheet ${sheet + 1}`)}</text>
+<text x="${SLICEFORM_SHEET_MM.w - 4}" y="${SLICEFORM_SHEET_MM.h - 3}" text-anchor="end">${esc(`${p.name} · ${v.name} · sheet ${sheet + 1}`)}</text>
 </g>
 </svg>`;
 }
@@ -251,7 +265,7 @@ export function sliceformSheetPreviewSvg(p: SliceformPuzzle, v: PuzzleVariant, s
   const l = sliceformLayout(p, v);
   const pieces = packed(l.g).filter((x) => x.sheet === sheet);
   return `${sheetOpen()}
-<rect width="${PRINT_THEN_CUT_MM.w}" height="${PRINT_THEN_CUT_MM.h}" fill="#fff"/>
+<rect width="${SLICEFORM_SHEET_MM.w}" height="${SLICEFORM_SHEET_MM.h}" fill="#fff"/>
 ${pieces.map((x) => `<path d="${pieceShapes(l, x)}" fill="#24302b" fill-rule="evenodd"/>`).join('\n')}
 </svg>`;
 }
