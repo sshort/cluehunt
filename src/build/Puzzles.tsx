@@ -10,7 +10,7 @@ import * as E from '../shared/engine';
 import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
 import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleFiles, choosePuzzleFor, checkpointCard, hasPuzzleTeams, liftPuzzleTeams, placePuzzle, puzzleFor, puzzleHasTeamCard, puzzlesAt, puzzlePlaced, puzzleAnswerOptional, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, tidyPuzzleChoices, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
 import { SCYTALE_LIMITS, SCYTALE_OBJECTS, scytaleGeometry, scytaleLetters, scytalePieces, scytalePrintSvg, scytaleRead, scytaleSheetCount, type ScytalePuzzle } from '../shared/puzzleScytale';
-import { SLICEFORM_LIMITS, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformShadowSvg, sliceformSheetCount, sliceformSheetPreviewSvg, type SliceformPuzzle } from '../shared/puzzleSliceform';
+import { SLICEFORM_LIMITS, SLICEFORM_SHEET_MM, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformShadowSvg, sliceformSheetCount, sliceformSheetPreviewSvg, type SliceformPuzzle } from '../shared/puzzleSliceform';
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
 import { PARCEL_LIMITS, PARCEL_SYMBOLS, parcelDecoys, parcelLettersSvg, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from '../shared/puzzleParcel';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
@@ -888,7 +888,7 @@ function SliceformPreview({ p, v }: { p: SliceformPuzzle; v: PuzzleVariant }) {
     <div className="row wrap" style={{ gap: 20, alignItems: 'flex-start' }}>
       <Fig src={svgDataUrl(sliceformShadowSvg(p, v))} alt={`${v.name}’s shadow with a torch`} w={W} h={H} caption={<>Its shadow, built right, torch {SLICEFORM_TORCH_MM / 1000} m in front</>} />
       <Fig src={svgDataUrl(sliceformShadowSvg(p, v, { flipped: [1] }))} alt="The shadow with one strip the wrong way round" w={W} h={H} caption="Strip 2 the wrong way round" />
-      <Fig src={svgDataUrl(sliceformSheetPreviewSvg(p, v, 0))} alt={`${v.name}’s pieces, sheet 1`} w={150} h={Math.round((150 * 235) / 171)} caption={<>Pieces, sheet 1 of {sliceformSheetCount(p)}</>} />
+      <Fig src={svgDataUrl(sliceformSheetPreviewSvg(p, v, 0))} alt={`${v.name}’s pieces, sheet 1`} w={150} h={Math.round((150 * SLICEFORM_SHEET_MM.h) / SLICEFORM_SHEET_MM.w)} caption={<>Pieces, sheet 1 of {sliceformSheetCount(p)}</>} />
       <div className="col small" style={{ gap: 6, maxWidth: 360, lineHeight: 1.5 }}>
         <span>Built right: <b style={{ letterSpacing: '.08em' }}>{right}</b> {right === v.answer ? '✓' : '⚠'}</span>
         <span className="muted">Torch 30 cm nearer and 3 cm to the side: <b style={{ letterSpacing: '.08em' }}>{moved}</b></span>

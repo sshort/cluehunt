@@ -7,7 +7,7 @@ import type { PuzzleVariant } from './puzzleKit';
 import { PUZZLE_PARTS, partAdvice } from './printMaterials';
 import { PRINT_THEN_CUT_MM, fitsPrintThenCut } from './puzzleJigsaw';
 import { parcelSymbol } from './puzzleParcel';
-import { SLICEFORM_TORCH_MM } from './puzzleSliceform';
+import { SLICEFORM_SHEET_MM, SLICEFORM_TORCH_MM } from './puzzleSliceform';
 import { BLEED_MM, cutBy } from './cutMethod';
 import { stableJson } from './sameJson';
 
@@ -134,7 +134,7 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
     ];
     case 'sliceform': return [
       { id: 'cut', title: 'Cut the pieces', files: named(files, /-pieces(-\d+)?\.svg$/), material: material(p, 'pieces'),
-        text: `Upload each pieces sheet to Cricut Design Space at 100% (${PRINT_THEN_CUT_MM.w} × ${PRINT_THEN_CUT_MM.h} mm) and cut it: light must only get through the holes. Use a fresh blade${p.marked ? '; draw the grey labels with a Cricut pen, or hide them' : ' and hide the grey label'}. The holes are small, so a Cricut Maker’s blade does best.` },
+        text: `Each pieces sheet is A4. Upload each to Cricut Design Space at 100% (${SLICEFORM_SHEET_MM.w} × ${SLICEFORM_SHEET_MM.h} mm), put an A4 sheet of card on the mat and cut it: light must only get through the holes. Use a fresh blade${p.marked ? '; draw the grey labels with a Cricut pen, or hide them' : ' and hide the grey label'}. The holes are small, so a Cricut Maker’s blade does best.` },
       { id: 'weed', title: 'Weed the holes', files: [], text: 'Push out every hole: a blocked hole is a missing bit of a letter in the shadow.' },
       { id: 'check', title: 'Test it', files: [], check: 'read',
         text: `Slot the strips into the rails (the strips’ slots go down over the rails’ slots), tallest strips in the middle. In a dim room, shine a phone torch at it from about ${SLICEFORM_TORCH_MM / 1000} m in front, level with the middle of the strips, and look at the shadow on a wall or white card just behind. Turn any strip that blocks the light round (end for end) until the whole word shows.` },

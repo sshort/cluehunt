@@ -5,7 +5,7 @@ import { parseHuntFile } from './io';
 import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, liftPuzzleTeams, puzzleFiles, puzzleProblem, puzzleVariants, type GridMaskPuzzle } from './puzzles';
 import { jigsawCuts, jigsawCutSvg, jigsawPrintSvg, type JigsawPuzzle } from './puzzleJigsaw';
 import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytalePieces, scytaleRead, type ScytalePuzzle } from './puzzleScytale';
-import { sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
+import { SLICEFORM_SHEET_MM, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
 import { TANGRAM_PIECES, tangramCutSvg, tangramPrintSvg, tangramQr, type TangramPuzzle } from './puzzleTangram';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import { wheelDecode, wheelLayout, type CipherWheelPuzzle } from './puzzleWheel';
@@ -261,13 +261,16 @@ describe('Letter grid and mask puzzles', () => {
         }
         const cut = sliceformCutSvg(p, v, 0);
         expect(cut).toContain('stroke="#e00000"');
-        for (const m of cut.matchAll(/[MHLh] (-?[\d.]+)/g)) expect(+m[1]).toBeLessThanOrEqual(PRINT_THEN_CUT_MM.w);
+        for (const m of cut.matchAll(/[MHLh] (-?[\d.]+)/g)) expect(+m[1]).toBeLessThanOrEqual(SLICEFORM_SHEET_MM.w);
+        for (const m of cut.matchAll(/[ML] -?[\d.]+ (-?[\d.]+)|V (-?[\d.]+)/g)) expect(+(m[1] ?? m[2])).toBeLessThanOrEqual(SLICEFORM_SHEET_MM.h);
         return l;
       });
       expect(JSON.stringify(layouts[0].holes)).not.toBe(JSON.stringify(layouts[1].holes));
-      expect(sliceformSheetCount(p)).toBeLessThanOrEqual(5);
+      expect(sliceformSheetCount(p)).toBeLessThanOrEqual(3);
     }
     const p = h.puzzles![0] as SliceformPuzzle;
+    // A4: six 160 mm strips and their rails (stood on end beside the strips) take two sheets.
+    expect(sliceformSheetCount({ ...p, widthMm: 160, strips: 6, cardMm: 0.4 })).toBe(2);
     setWord(h, p.stopId, 'christmas');
     expect(puzzleProblem({ ...p, widthMm: 100 }, h)).toMatch(/too long/);
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, cardMm: 9, strips: 3, marked: true }] }), seedHunt());
