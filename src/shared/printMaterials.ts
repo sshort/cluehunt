@@ -1,4 +1,5 @@
 import type { PuzzleMaterial } from './puzzleKit';
+import { sliceformGsmFromMm } from './puzzleSliceform';
 import type { MadePuzzle } from './puzzles';
 import type { PrintableFile } from './types';
 
@@ -14,7 +15,7 @@ export const PUZZLE_PARTS: Record<MadePuzzle['kind'], { key: string; item: strin
     { key: 'grid', item: 'Letter grids and team cards', advice: 'White matte 160–220 gsm cardstock for clear printing and a flat surface.' },
   ],
   sliceform: [
-    { key: 'pieces', item: 'Sliceform strips and rails', advice: 'Black, opaque card at the thickness set on the puzzle (about 300 gsm). The slots are cut to fit it, so test-fit two pieces first. A torch casts the shadow.' },
+    { key: 'pieces', item: 'Sliceform strips and rails', advice: 'Black, opaque card at the thickness given for it (about 300 gsm at 0.4 mm). The slots are cut to fit it, so test-fit two pieces first. A torch casts the shadow.' },
   ],
   jigsaw: [
     { key: 'picture', item: 'Jigsaw picture sticker', advice: 'Full-sheet printable matte sticker paper. Print the picture with its registration marks, then stick the whole sheet smoothly onto the backing card, with no bubbles.' },
@@ -65,8 +66,8 @@ export function materialText(m: PuzzleMaterial | undefined): string {
 export function partAdvice(p: MadePuzzle, part: { key: string; advice: string }): string {
   const own = materialText(p.materials?.[part.key]);
   if (p.kind === 'sliceform') {
-    return own ? `${own} The slots are cut for card ${p.cardMm} mm thick, so test-fit two pieces first.`
-      : `Black, opaque card, ${p.cardMm} mm thick (about 300 gsm): the slots are cut to fit it, so test-fit two pieces first. A torch casts the shadow.`;
+    return own ? `${own} The slots are cut for card ${p.cardMm} mm thick${p.materials?.[part.key]?.gsm ? ' (worked out from its weight)' : ''}, so test-fit two pieces first.`
+      : `Black, opaque card, ${p.cardMm} mm thick (about ${sliceformGsmFromMm(p.cardMm)} gsm): the slots are cut to fit it, so test-fit two pieces first. A torch casts the shadow.`;
   }
   return own || part.advice;
 }
