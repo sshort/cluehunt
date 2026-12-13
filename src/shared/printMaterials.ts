@@ -31,6 +31,10 @@ export const PUZZLE_PARTS: Record<MadePuzzle['kind'], { key: string; item: strin
     { key: 'wrapper', item: 'Parcel wrapper', advice: 'Smooth, opaque 216 gsm cardstock. Score the fold lines before folding.' },
     { key: 'insert', item: 'Parcel insert cards', advice: 'Opaque white matte 120–160 gsm paper or card for each side. Join with thin double-sided adhesive and check that the letters can’t show through.' },
   ],
+  acrostic: [
+    { key: 'board', item: 'Acrostic board', advice: 'White matte 220–300 gsm card: stiff enough to hold the strips flat in their slits.' },
+    { key: 'strips', item: 'Acrostic strips', advice: 'White 120–160 gsm paper or thin card: thin enough to tuck through a slit, stiff enough to lie flat.' },
+  ],
   scytale: [
     { key: 'strip', item: 'Scytale strip', advice: 'Plain 80–90 gsm paper, which winds tightly edge to edge. Clear tape to join pieces, and the rod to wind it round.' },
   ],
@@ -38,7 +42,7 @@ export const PUZZLE_PARTS: Record<MadePuzzle['kind'], { key: string; item: strin
 
 /** A made puzzle's kind as Downloads names it (puzzles' KIND_NAMES). */
 const KIND_OF: Record<string, MadePuzzle['kind']> = {
-  'Letter grid & mask': 'gridMask', Sliceform: 'sliceform', Jigsaw: 'jigsaw', 'QR tangram': 'tangram', 'Cipher wheel': 'cipherWheel', Scytale: 'scytale', 'Folded parcel': 'parcel',
+  'Letter grid & mask': 'gridMask', Sliceform: 'sliceform', Jigsaw: 'jigsaw', 'QR tangram': 'tangram', 'Cipher wheel': 'cipherWheel', Scytale: 'scytale', 'Folded parcel': 'parcel', Acrostic: 'acrostic',
 };
 const CUT_KINDS = new Set<MadePuzzle['kind']>(['gridMask', 'sliceform', 'parcel']);
 
@@ -47,6 +51,7 @@ export function partOfFile(kind: MadePuzzle['kind'], fileName = ''): string {
   if (kind === 'gridMask') return /-mask\.svg$/.test(fileName) ? 'mask' : 'grid';
   if (kind === 'jigsaw') return /-pieces\.svg$/.test(fileName) ? 'backing' : 'picture';
   if (kind === 'parcel') return /-wrapper\.svg$/.test(fileName) ? 'wrapper' : 'insert';
+  if (kind === 'acrostic') return /-strips(-\d+)?(-cut)?\.svg$/.test(fileName) ? 'strips' : 'board';
   return PUZZLE_PARTS[kind][0].key;
 }
 

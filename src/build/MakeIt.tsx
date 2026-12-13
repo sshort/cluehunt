@@ -19,7 +19,7 @@ import { cutBy, cutChoices } from '../shared/cutMethod';
 import { printFile } from './printFile';
 
 /** A picture the Cricut prints (Print Then Cut, with its registration marks), rather than the browser. */
-const printThenCut = (p: MadePuzzle) => cutBy(p) === 'printThenCut' && (p.kind === 'jigsaw' || p.kind === 'tangram' || p.kind === 'cipherWheel' || p.kind === 'scytale');
+const printThenCut = (p: MadePuzzle) => cutBy(p) === 'printThenCut' && (p.kind === 'jigsaw' || p.kind === 'tangram' || p.kind === 'cipherWheel' || p.kind === 'scytale' || p.kind === 'acrostic');
 
 type Ticks = Record<string, string>; // "<step>|<team key>" → the fingerprint it was made from
 const storeKey = (id: string) => `cluehunt.make.${id}`;

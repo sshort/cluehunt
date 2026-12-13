@@ -29,6 +29,7 @@ describe('making a puzzle, step by step', () => {
       { id: 'e', kind: 'tangram', name: 'Pic', stopId: 'present', face: 'picture', sizeMm: 120, answer: '', answerOnPicture: true, guideLines: true, seed: 's' },
       { id: 'f', kind: 'scytale', name: 'Scy', stopId: 'present', diameterMm: 8, object: 'a pencil', answer: '', seed: 's' },
       { id: 'g', kind: 'cipherWheel', name: 'Wheel', stopId: 'present', sizeMm: 140, answer: '', seed: 's' },
+      { id: 'h', kind: 'acrostic', name: 'Acro', stopId: 'present', answer: '', seed: 's', decoys: 'TABLE', words: { '': 'Tiger: Striped big cat\nRiver: Runs\nEagle: Bird\nEgg: Laid' } },
     ] as MadePuzzle[];
     const every = made.flatMap((p) => cutChoices(p).length ? cutChoices(p).map((c) => ({ ...p, cutBy: c.key }) as MadePuzzle) : [p]);
     for (const p of every) {

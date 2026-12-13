@@ -8,6 +8,7 @@ import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytal
 import { SLICEFORM_SHEET_MM, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
 import { TANGRAM_PIECES, tangramCutSvg, tangramPrintSvg, tangramQr, type TangramPuzzle } from './puzzleTangram';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
+import { acrosticBoardCutSvg, acrosticEntries, acrosticRead, acrosticStrips, acrosticStripsCutSvg, type AcrosticPuzzle } from './puzzleAcrostic';
 import { wheelDecode, wheelLayout, type CipherWheelPuzzle } from './puzzleWheel';
 import { sealHunt } from './seal';
 import type { Hunt } from './types';
@@ -230,6 +231,47 @@ describe('Letter grid and mask puzzles', () => {
     expect(puzzleProblem({ ...p, object: ' ' }, h)).toMatch(/wind it round/);
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, stripMm: 12 }] }), seedHunt());
     expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'scytale', diameterMm: 110, object: 'the bollard', stripMm: 12 });
+  });
+
+  it('acrostic: each team’s first letters spell its answer; decoys are extra strips; the checks catch a wrong list', () => {
+    const h = hunt();
+    const at = h.stops[2].id;
+    setWord(h, at, 'tree');
+    setWord(h, at, 'star', 'deer');
+    const p: AcrosticPuzzle = {
+      id: 'pz7', kind: 'acrostic', name: 'Acrostic', stopId: at, answer: '', seed: 'a', decoys: 'table, rivet, ember',
+      words: {
+        '': 'Tiger: Striped big cat\nRiver: It runs but never walks\nEagle: A bird on many flags\nEgg - Laid at Easter',
+        deer: 'SNOW: Falls in winter\nTRAIN = Runs on rails\nAPPLE – Keeps the doctor away\nROBIN: Red-breasted bird',
+      },
+    };
+    h.puzzles = [p];
+    expect(puzzleProblem(p, h)).toBeNull();
+    const vs = puzzleVariants(p, h);
+    expect(vs.map((v) => v.answer).sort()).toEqual(['STAR', 'TREE']);
+    for (const v of vs) {
+      expect(acrosticRead(p, v)).toBe(v.answer);
+      const strips = acrosticStrips(p, v);
+      expect(strips).toHaveLength(v.answer.length + 3);
+      expect(strips).toEqual(expect.arrayContaining(['TABLE', 'RIVET', 'EMBER']));
+      expect(acrosticBoardCutSvg(p, v).match(/<path[^>]*e00000/g)).toHaveLength(v.answer.length); // a slit per clue
+      expect(acrosticStripsCutSvg(p, v, 0).match(/<rect/g)).toHaveLength(strips.length);
+    }
+    expect(acrosticEntries('Egg - Laid at Easter\nIce-cream: Cold: and sweet')).toEqual([{ word: 'EGG', clue: 'Laid at Easter' }, { word: 'ICECREAM', clue: 'Cold: and sweet' }]);
+    // Files: board, strips and their cut files per team; by hand, no cut files.
+    const names = puzzleFiles(h, {}, p.id).map((f) => f.fileName);
+    expect(names.filter((f) => /-cut\.svg$/.test(f!))).toHaveLength(2 * vs.length);
+    expect(puzzleFiles({ ...h, puzzles: [{ ...p, cutBy: 'hand' }] }, {}, p.id).some((f) => /-cut\.svg$/.test(f.fileName!))).toBe(false);
+    // The checks.
+    expect(puzzleProblem({ ...p, words: { ...p.words, deer: 'SNOW: Falls\nTRAIN: Rails' } }, h)).toMatch(/4 letters but 2 clue words/);
+    expect(puzzleProblem({ ...p, words: { ...p.words, deer: 'SNOW: a\nTRAIN: b\nOTTER: c\nROBIN: d' } }, h)).toMatch(/OTTER, should start with A/);
+    expect(puzzleProblem({ ...p, words: { ...p.words, deer: 'SNOW: a\nTRAIN\nAPPLE: c\nROBIN: d' } }, h)).toMatch(/TRAIN needs a clue/);
+    expect(puzzleProblem({ ...p, decoys: 'SNOW' }, h)).toMatch(/both .* clue word and a decoy/);
+    expect(puzzleProblem({ ...p, words: { deer: p.words!.deer } }, h)).toMatch(/no words and clues yet/);
+    // It survives a hunt file, keeping only the default’s and the hunt’s teams’ lists.
+    const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, words: { ...p.words, ghosts: 'BOO: x' } }] }), seedHunt());
+    expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'acrostic', decoys: 'table, rivet, ember', words: p.words });
+    expect(back.ok && (back.hunt.puzzles?.[0] as AcrosticPuzzle).words).not.toHaveProperty('ghosts');
   });
 
   it('sliceform: the torch shadow spells each team’s answer; a strip the wrong way round, or alone, doesn’t', () => {

@@ -1,5 +1,5 @@
 // Builder → Puzzles: physical mini-games the app makes the files for: a letter grid and mask, a
-// jigsaw, a cipher wheel, a QR tangram, a scytale and a torch-shadow sliceform. A puzzle is only a
+// jigsaw, a cipher wheel, a QR tangram, a scytale, a torch-shadow sliceform and an acrostic. A puzzle is only a
 // design: its checkpoint says who plays it, each team's answer and what its team card says (the
 // Version tabs), and each team that plays it gets its own variant. Its files appear on Print →
 // Downloads, packed by team.
@@ -9,6 +9,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import * as E from '../shared/engine';
 import { fitsPrintThenCut, JIGSAW_LIMITS, jigsawCutSvg, jigsawPrintSvg, PRINT_THEN_CUT_MM, type JigsawPuzzle } from '../shared/puzzleJigsaw';
 import { gridGeometry, gridKits, gridSvg, maskReads, maskReadsTurned, maskTurns, teamCardSvg, maskSvg, PUZZLE_LIMITS, puzzleFiles, choosePuzzleFor, checkpointCard, hasPuzzleTeams, liftPuzzleTeams, placePuzzle, puzzleFor, puzzleHasTeamCard, puzzlesAt, puzzlePlaced, puzzleAnswerOptional, puzzleProblem, puzzleVariants, puzzleWord, svgDataUrl, tidyPuzzleChoices, windowInset, type GridMaskPuzzle, type MadePuzzle, type PuzzleVariant } from '../shared/puzzles';
+import { ACROSTIC_LIMITS, acrosticBoardSvg, acrosticDecoys, acrosticEntries, acrosticList, acrosticRead, acrosticSheetCount, acrosticStrips, acrosticStripsSvg, type AcrosticPuzzle } from '../shared/puzzleAcrostic';
 import { SCYTALE_LIMITS, SCYTALE_OBJECTS, scytaleGeometry, scytaleLetters, scytalePieces, scytalePrintSvg, scytaleRead, scytaleSheetCount, type ScytalePuzzle } from '../shared/puzzleScytale';
 import { SLICEFORM_LIMITS, SLICEFORM_SHEET_MM, sliceformMmFromGsm, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformShadowSvg, sliceformSheetCount, sliceformSheetPreviewSvg, type SliceformPuzzle } from '../shared/puzzleSliceform';
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
@@ -70,6 +71,7 @@ export const KINDS: { kind: MadePuzzle['kind']; label: string; blurb: string; ma
   { kind: 'scytale', label: 'Scytale (wrap strip)', blurb: 'A strip of jumbled letters that only reads when wound round the right thing: a pencil, a can, a drainpipe at the checkpoint. You give its diameter.', make: (id) => ({ id, kind: 'scytale', name: 'Scytale', stopId: '', diameterMm: 8, object: 'a pencil', answer: '', seed: newSeed() }) },
   { kind: 'sliceform', label: 'Sliceform (torch shadow)', blurb: 'Slotted card strips that build a dome. Each strip is just random holes; built the right way round, a torch shone through it lights up the answer in its shadow.', make: (id) => ({ id, kind: 'sliceform', name: 'Sliceform', stopId: '', widthMm: 160, strips: 6, cardMm: 0.4, answer: '', seed: newSeed() }) },
   { kind: 'parcel', label: 'Folded parcel', blurb: 'A card wrapper with windows and a two-sided insert card per team. Teams line their symbol up with a tick, fold the wrapper round the card and turn it over: the windows spell the answer. Other symbols spell decoy words.', make: (id) => ({ id, kind: 'parcel', name: 'Folded parcel', stopId: '', answer: '', seed: newSeed() }) },
+  { kind: 'acrostic', label: 'Acrostic (word strips)', blurb: 'A board of numbered clues with a slit beside each, and a pile of word strips. Players tuck each clue’s word into its slit; the first letters, read down, spell the answer. Each team has its own words and clues; decoy strips fit no clue.', make: (id) => ({ id, kind: 'acrostic', name: 'Acrostic', stopId: '', answer: '', seed: newSeed() }) },
   { kind: 'cipherWheel', label: 'Cipher wheel', blurb: 'Two card discs joined with a paper fastener, and a coded message card: set the key, decode the answer. Each team’s wheel is scrambled differently.', make: (id) => ({ id, kind: 'cipherWheel', name: 'Cipher wheel', stopId: '', sizeMm: 140, answer: '', seed: newSeed() }) },
 ];
 /** A puzzle whose preview is its picture, which draws with or without an answer (a missing one just isn't printed). */
@@ -385,6 +387,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
     : p.kind === 'scytale' ? `round ${p.object} · ${p.diameterMm} mm`
     : p.kind === 'sliceform' ? `${p.strips} strips · ${p.widthMm} mm`
     : p.kind === 'parcel' ? `${Math.min(4, Math.max(1, variants.length))} team symbol${variants.length > 1 ? 's' : ''} · 150 × 225 mm wrapper`
+    : p.kind === 'acrostic' ? `${variants.length > 1 ? 'a word list per team' : 'clue strips'} · ${acrosticDecoys(p).length || 'no'} decoy${acrosticDecoys(p).length === 1 ? '' : 's'}`
     : `${p.sizeMm} mm wheel`;
   const reads = p.kind === 'gridMask' ? 'what the windows show'
     : p.kind === 'jigsaw' ? 'the word on the finished picture'
@@ -392,6 +395,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
     : p.kind === 'scytale' ? 'the word that lines up along the wound strip'
     : p.kind === 'sliceform' ? 'the word lit up in its shadow'
     : p.kind === 'parcel' ? 'what the windows spell, with the team’s symbol under the tick'
+    : p.kind === 'acrostic' ? 'the word the strips’ first letters spell down the shaded column'
     : 'the decoded message';
   return (
     <section className="card r16 col" style={{ gap: 14, padding: 20 }}>
@@ -437,6 +441,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
           {p.kind === 'tangram' && <TangramSettings p={p} edit={edit as EditFn<TangramPuzzle>} />}
           {p.kind === 'scytale' && <ScytaleSettings p={p} edit={edit as EditFn<ScytalePuzzle>} />}
           {p.kind === 'sliceform' && <SliceformSettings p={p} edit={edit as EditFn<SliceformPuzzle>} />}
+          {p.kind === 'acrostic' && <AcrosticSettings p={p} edit={edit as EditFn<AcrosticPuzzle>} variants={variants} />}
         </div>
 
         <MaterialSettings p={p} edit={edit} />
@@ -476,6 +481,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
             {p.kind === 'tangram' && <TangramPreview p={p} v={variant} picture={p.picture ? pictures[p.picture] ?? p.picture : undefined} />}
             {p.kind === 'scytale' && <ScytalePreview p={p} v={variant} />}
             {p.kind === 'sliceform' && <SliceformPreview p={p} v={variant} />}
+            {p.kind === 'acrostic' && <AcrosticPreview p={p} v={variant} />}
           </div>
         )}
 
@@ -707,6 +713,38 @@ function ScytaleSettings({ p, edit }: { p: ScytalePuzzle; edit: EditFn<ScytalePu
   </>;
 }
 
+/** Each version's words and clues (a team without its own uses the default's), and the decoys every team gets. */
+function AcrosticSettings({ p, edit, variants }: { p: AcrosticPuzzle; edit: EditFn<AcrosticPuzzle>; variants: PuzzleVariant[] }) {
+  const L = ACROSTIC_LIMITS;
+  // A list for each version that plays it; with none yet, the sample's.
+  const lists = variants.length ? variants : [{ key: '', name: 'Sample', answer: puzzleWord(p.answer) } as PuzzleVariant];
+  const setList = (key: string, text: string) => edit((x) => {
+    x.words = { ...x.words, [key]: text };
+    if (!text.trim()) delete x.words[key];
+    if (!Object.keys(x.words).length) delete x.words;
+  });
+  return <div className="col" style={{ flex: '1 1 100%', gap: 12 }}>
+    <span className="small muted" style={{ lineHeight: 1.5 }}>One line per letter of the answer, in order: the word, a colon, then its clue (<code>TIGER: Striped big cat</code>). Each word starts with its letter of the answer; words are {L.minWord}–{L.maxWord} letters, answers {L.minAnswer}–{L.maxAnswer}. Clues fit two lines on the board (about {L.clueLine * 2 - 10} letters).</span>
+    {lists.map((v) => {
+      const own = p.words?.[v.key] ?? '';
+      const read = acrosticRead(p, v);
+      const count = acrosticEntries(acrosticList(p, v)).length;
+      const usesDefault = !!v.key && !own.trim() && !!p.words?.['']?.trim();
+      return <label key={v.key} className="lbl">
+        <span className="row" style={{ gap: 8, alignItems: 'center' }}>{v.team && <TeamBadge mark={v.team} size={18} />}{lists.length > 1 || v.team ? `${v.name}: words and clues` : 'Words and clues'}{v.answer && <span className="muted" style={{ letterSpacing: '.08em' }}>· answer {v.answer}</span>}</span>
+        <textarea className="fld sm" rows={Math.max(4, Math.min(12, (v.answer.length || 4) + 1))} value={own} spellCheck={false}
+          placeholder={usesDefault ? 'Blank: uses the default’s list' : (v.answer || 'TREE').split('').map((ch) => `${ch}…: its clue`).join('\n')}
+          onChange={(e) => setList(v.key, e.target.value)} style={{ fontFamily: 'ui-monospace, monospace', minHeight: 90 }} />
+        {count > 0 && <span className="small muted">First letters: <b style={{ letterSpacing: '.08em' }}>{read}</b> {v.answer ? (read === v.answer ? '✓' : `(the answer is ${v.answer})`) : ''}{usesDefault ? ' · the default’s list' : ''}</span>}
+      </label>;
+    })}
+    <label className="lbl" style={{ maxWidth: 560 }}>Decoy words (optional, every team gets them)
+      <input className="fld sm" value={p.decoys ?? ''} placeholder="e.g. TABLE, RIVET, EMBER" maxLength={200} onChange={(e) => edit((x) => { x.decoys = e.target.value || undefined; })} />
+      <span className="small muted">Extra strips that answer no clue, up to {L.maxDecoys}. Give some the answer’s first letters, so players can’t just sort strips by their first letter.</span>
+    </label>
+  </div>;
+}
+
 function SliceformSettings({ p, edit }: { p: SliceformPuzzle; edit: EditFn<SliceformPuzzle> }) {
   const L = SLICEFORM_LIMITS;
   const g = sliceformGeometry(p);
@@ -879,6 +917,25 @@ function ScytalePreview({ p, v }: { p: ScytalePuzzle; v: PuzzleVariant }) {
         <span>Flat, it reads: <code style={{ wordBreak: 'break-all', letterSpacing: '.06em' }}>{letters.slice(0, 48)}{letters.length > 48 ? '…' : ''}</code></span>
         <span>Wound round {p.object} ({p.diameterMm} mm): <b style={{ letterSpacing: '.08em' }}>{scytaleRead(p, v, p.diameterMm)}</b> ✓</span>
         <span className="muted">Round something {thicker} mm thick: <b style={{ letterSpacing: '.08em' }}>{scytaleRead(p, v, thicker)}</b></span>
+      </div>
+    </div>
+  );
+}
+
+/** The board and first sheet of strips, and what the board reads with each strip in its slit. */
+function AcrosticPreview({ p, v }: { p: AcrosticPuzzle; v: PuzzleVariant }) {
+  const entries = acrosticEntries(acrosticList(p, v));
+  const read = acrosticRead(p, v);
+  const decoys = acrosticStrips(p, v).filter((w) => !entries.some((e) => e.word === w));
+  const W = 150, H = Math.round((W * PRINT_THEN_CUT_MM.h) / PRINT_THEN_CUT_MM.w);
+  return (
+    <div className="row wrap" style={{ gap: 20, alignItems: 'flex-start' }}>
+      <Fig src={svgDataUrl(acrosticBoardSvg(p, v))} alt={`${v.name}’s board`} w={W} h={H} caption="Board (print)" file={fileName(p, v, 'board')} />
+      <Fig src={svgDataUrl(acrosticStripsSvg(p, v, 0))} alt={`${v.name}’s strips, sheet 1`} w={W} h={H} caption={<>Strips, sheet 1 of {acrosticSheetCount(p, v)} (print)</>} file={fileName(p, v, 'strips')} />
+      <div className="col small" style={{ gap: 6, maxWidth: 380, lineHeight: 1.5 }}>
+        {entries.map((e, i) => <span key={i}><b>{i + 1}.</b> {e.clue} → <b style={{ letterSpacing: '.06em' }}><span style={{ background: '#f3e3b5' }}>{e.word[0]}</span>{e.word.slice(1)}</b></span>)}
+        <span>Read down: <b style={{ letterSpacing: '.08em' }}>{read}</b> {read === v.answer ? '✓' : '⚠'}</span>
+        <span className="muted">{decoys.length ? `Decoys left over: ${decoys.join(', ')}` : 'No decoy strips: players could sort the strips by first letter.'}</span>
       </div>
     </div>
   );
