@@ -358,6 +358,12 @@ export function cleanPuzzle(raw: unknown, stopIds: Set<string>, setIds: Set<stri
       ...(strip !== undefined ? { stripMm: strip } : {}),
     };
   }
+  if (p.kind === 'acrostic') {
+    // Each version's words and clues: the default's ('') and the hunt's Builder teams'.
+    const words = Object.fromEntries(Object.entries(obj(p.words)).filter(([k, v]) => (k === '' || setIds.has(k)) && typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).replace(/\r/g, '').trim().slice(0, 2000)]));
+    const decoys = str(p.decoys).trim().slice(0, 200);
+    return { ...base, kind: 'acrostic', name: base.name || 'Acrostic', ...(Object.keys(words).length ? { words } : {}), ...(decoys ? { decoys } : {}) };
+  }
   if (p.kind === 'sliceform') {
     const L = SLICEFORM_LIMITS;
     return {

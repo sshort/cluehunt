@@ -1,7 +1,7 @@
 // Puzzles to make (Builder → Puzzles): physical mini-games the app generates files for, to print
 // and cut (a Cricut or a craft knife). Kinds: a letter grid and mask (here), a jigsaw
 // (puzzleJigsaw.ts), a cipher wheel (puzzleWheel.ts), a QR tangram (puzzleTangram.ts), a
-// scytale (puzzleScytale.ts) and a torch-shadow sliceform (puzzleSliceform.ts). The letter grid and mask: a square grid of
+// scytale (puzzleScytale.ts), a torch-shadow sliceform (puzzleSliceform.ts) and an acrostic (puzzleAcrostic.ts). The letter grid and mask: a square grid of
 // letters, and a card mask with windows; laid on the grid, the windows show the answer, read left to
 // right and top to bottom. Each Builder team gets its own variant (its own layout, and its own answer
 // if it has one). With shared grids every table gets every grid, and a wrong grid shows a decoy word.
@@ -15,6 +15,7 @@ import { sliceformFiles, sliceformProblem, type SliceformPuzzle } from './puzzle
 import { tangramFiles, tangramProblem, type TangramPuzzle } from './puzzleTangram';
 import { wheelFiles, wheelProblem, type CipherWheelPuzzle } from './puzzleWheel';
 import { parcelFiles, parcelProblem, type ParcelPuzzle } from './puzzleParcel';
+import { acrosticFiles, acrosticProblem, type AcrosticPuzzle } from './puzzleAcrostic';
 import { stopLabel } from './engine';
 import type { ClueSet, Hunt, PrintableFile, Stop } from './types';
 
@@ -35,7 +36,7 @@ export interface GridMaskPuzzle extends PuzzleBase {
   riddles?: Record<string, string>; // no Builder teams: a table kit's team-card riddle, by kit key (kit-1…); a team's is its checkpoint's card text
 }
 
-export type MadePuzzle = GridMaskPuzzle | JigsawPuzzle | CipherWheelPuzzle | TangramPuzzle | ScytalePuzzle | SliceformPuzzle | ParcelPuzzle;
+export type MadePuzzle = GridMaskPuzzle | JigsawPuzzle | CipherWheelPuzzle | TangramPuzzle | ScytalePuzzle | SliceformPuzzle | ParcelPuzzle | AcrosticPuzzle;
 export type { PuzzleVariant } from './puzzleKit';
 export { puzzleWord, svgDataUrl } from './puzzleKit';
 
@@ -282,6 +283,7 @@ export function puzzleProblem(p: MadePuzzle, hunt: Hunt): string | null {
     : p.kind === 'tangram' ? tangramProblem(p, variants)
     : p.kind === 'scytale' ? scytaleProblem(p, variants)
     : p.kind === 'sliceform' ? sliceformProblem(p, variants)
+    : p.kind === 'acrostic' ? acrosticProblem(p, variants)
     : gridProblem(p, variants);
   return own ? `${p.name || 'A puzzle'}: ${own}` : null;
 }
@@ -473,7 +475,7 @@ ${riddle ? lines.slice(0, 4).map((l, i) => `<text x="7" y="${28 + i * 5.5}" font
  * `pictures` holds uploaded pictures as data URLs, so a jigsaw's (or tangram's) print file carries its picture.
  */
 const KIND_NAMES: Record<MadePuzzle['kind'], string> = {
-  gridMask: 'Letter grid & mask', jigsaw: 'Jigsaw', tangram: 'QR tangram', scytale: 'Scytale', sliceform: 'Sliceform', cipherWheel: 'Cipher wheel', parcel: 'Folded parcel',
+  gridMask: 'Letter grid & mask', jigsaw: 'Jigsaw', tangram: 'QR tangram', scytale: 'Scytale', sliceform: 'Sliceform', cipherWheel: 'Cipher wheel', parcel: 'Folded parcel', acrostic: 'Acrostic',
 };
 
 export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}, only?: string): PrintableFile[] {
@@ -492,6 +494,7 @@ export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}, o
     else if (p.kind === 'tangram') out.push(...tangramFiles(p, variants, place, pictures));
     else if (p.kind === 'scytale') out.push(...scytaleFiles(p, variants, place));
     else if (p.kind === 'sliceform') out.push(...sliceformFiles(p, variants, place));
+    else if (p.kind === 'acrostic') out.push(...acrosticFiles(p, variants, place));
     else {
       const kits = gridKits(p, variants);
       const size = `${p.sizeMm} × ${p.sizeMm} mm`;

@@ -10,6 +10,7 @@ import { parcelSymbol } from './puzzleParcel';
 import { SLICEFORM_SHEET_MM, SLICEFORM_TORCH_MM } from './puzzleSliceform';
 import { BLEED_MM, cutBy } from './cutMethod';
 import { stableJson } from './sameJson';
+import { acrosticList } from './puzzleAcrostic';
 
 export interface MakeStep {
   id: string;
@@ -132,6 +133,22 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
         text: `Hold ${p.object} level (or stand facing it), START end at the left, and wind the strip down over the front and round, each turn just to the right of the last, edges touching with no overlap. One line along it reads the answer, left to right. On a slightly thinner object, leave small even gaps between turns.` },
       pack(`Roll each strip up loosely and give it to its team${/^(a|an) /i.test(p.object) ? `, with ${p.object} if they won’t have one` : `; the clue tells them to find ${p.object}`}.`),
     ];
+    case 'acrostic': {
+      const hand = cutBy(p) === 'hand';
+      const attach = (what: string, file: string) => `Cricut Print Then Cut: in Design Space upload ${what} and its cut file (step 3). Select both and click Attach (bottom of the Layers panel), so the cuts stay with the print: if they aren’t attached, Design Space prints ${what} and cuts on a separate, blank mat. Then print it from Design Space${file}.`;
+      return [
+        { id: 'board', title: 'Print the board', files: named(files, /-board\.svg$/), material: material(p, 'board'),
+          text: hand ? 'Print each team’s board at 100% (no “fit to page”) on card.' : attach('each team’s board', ' on card') },
+        { id: 'strips', title: 'Print the strips', files: named(files, /-strips(-\d+)?\.svg$/), material: material(p, 'strips'),
+          text: hand ? 'Print each team’s strip sheets at 100% (no “fit to page”) on paper or thin card.' : attach('each strip sheet', ' on paper or thin card, one sheet at a time') },
+        hand
+          ? { id: 'cut', title: 'Cut them out', files: [], text: 'Cut out the board and every strip along their printed edges with a craft knife and steel ruler. Cut each slit along its dark line, right to both ends, so a strip slides through.' }
+          : { id: 'cut', title: 'Cut them out', files: named(files, /-(board|strips(-\d+)?)-cut\.svg$/), text: 'Put each printed sheet on the mat: Design Space reads the marks and cuts the board’s outline and slits, or the strips. Push the slits open with a fingernail.' },
+        { id: 'check', title: 'Test it', files: [], check: 'read',
+          text: 'Solve the clues and tuck the blank end of each word’s strip into the slit beside its clue, letters up, so the strip lies along its row. Read the shaded column top to bottom: it spells the answer. The decoy strips are left over.' },
+        pack('Take the strips out, shuffle each team’s strips (decoys included) and put them in an envelope with that team’s board. Every team’s board and strips are different, so keep them together.'),
+      ];
+    }
     case 'sliceform': return [
       { id: 'cut', title: 'Cut the pieces', files: named(files, /-pieces(-\d+)?\.svg$/), material: material(p, 'pieces'),
         text: `Each pieces sheet is A4. Upload each to Cricut Design Space at 100% (${SLICEFORM_SHEET_MM.w} × ${SLICEFORM_SHEET_MM.h} mm), put an A4 sheet of card on the mat and cut it: light must only get through the holes. Use a fresh blade${p.marked ? '; draw the grey labels with a Cricut pen, or hide them' : ' and hide the grey label'}. The holes are small, so a Cricut Maker’s blade does best.` },
@@ -147,7 +164,9 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
 export function makeFingerprint(p: MadePuzzle, variants: PuzzleVariant[], v: PuzzleVariant): string {
   const { id: _i, name: _n, stopId: _s, libraryId: _l, libraryAt: _a, materials: _m, ...design } = p as MadePuzzle & Record<string, unknown>;
   // A parcel's letter sides depend on every team's word; the rest on the team's own.
-  const words = p.kind === 'parcel' ? variants.map((x) => [x.key, x.answer]) : [[v.key, v.answer, v.card ?? '']];
+  // An acrostic's lists are each team's own: another team's changes don't make this one again.
+  if (p.kind === 'acrostic') delete (design as Record<string, unknown>).words;
+  const words = p.kind === 'parcel' ? variants.map((x) => [x.key, x.answer]) : [[v.key, v.answer, v.card ?? '', ...(p.kind === 'acrostic' ? [acrosticList(p, v)] : [])]];
   const s = stableJson({ design, words });
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;

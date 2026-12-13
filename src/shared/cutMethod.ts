@@ -25,6 +25,7 @@ export function cutChoices(p: MadePuzzle): CutChoice[] {
     { key: 'hand', label: 'By hand', blurb: 'The piece lines are printed on the square: cut along them with a craft knife and steel ruler. No Cricut.' },
   ];
   if (p.kind === 'cipherWheel') return [ptc('the wheel'), { key: 'hand', label: 'By hand', blurb: 'Cut the two discs out along their printed edges with a circle cutter or scissors. No Cricut.' }];
+  if (p.kind === 'acrostic') return [ptc('the board and strips'), { key: 'hand', label: 'By hand', blurb: 'Cut the board and strips out along their printed edges with a craft knife and steel ruler, and cut each printed slit. No Cricut.' }];
   if (p.kind === 'scytale') return [ptc('the strips'), { key: 'hand', label: 'By hand', blurb: 'Cut the strips out along their printed edges with a craft knife and steel ruler. No Cricut.' }];
   return [];
 }
