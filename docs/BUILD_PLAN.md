@@ -689,8 +689,8 @@ Still to do in Phase 3:
   bundled Sedgeford sample left the web bundle too (2026-12-04): example hunts are files in
   `hunts/`, copied only into the API image for the CLI's `import`.
 - Hunts repo (2026-12-14): every hunt except the two desk hunts moved to the sibling repo
-  `cluehunt-hunts` (one folder per hunt with its guides and images). `hunts/` keeps the desk
-  hunts as the server's examples; tests read frozen copies in `test/fixtures/`.
+  `cluehunt-hunts` (one folder per hunt with its images and source notes). `hunts/` keeps the desk
+  hunts as the server's examples and the Christmas print guides (`*.md`, `img/`); tests read frozen copies in `test/fixtures/`.
   `npm run pull-hunts -- --dir ../cluehunt-hunts` pulls into it.
 
 - **Join:** starter key / team code → signed session token (JWT or signed cookie) bound to
@@ -788,9 +788,9 @@ Optional Cricut-cut masks, symbol-marked grids and team riddle cards for checkpo
 served from `public/printables/` and linked from Builder → Print. With two to four teams,
 each team's mask reveals the cryptex word on its
 matching grid and a decoy word on every other grid. Print and cutting steps are in
-`cluehunt-hunts/christmas-table/guides/christmas-carol-mask.md`.
+`hunts/christmas-carol-mask.md`.
 An optional cut-and-score parcel net and team-specific double-sided letter inserts for
-checkpoint 7 are documented in `cluehunt-hunts/christmas-table/guides/christmas-present-fold.md`. Their SVGs are also linked
+checkpoint 7 are documented in `hunts/christmas-present-fold.md`. Their SVGs are also linked
 from Builder → Print. The physical route reveals the same answer as the online clue.
 
 ### What the pack contains
