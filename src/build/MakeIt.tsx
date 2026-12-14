@@ -92,6 +92,7 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, ed
                 {st === 'changed' && <span className="small" style={{ color: 'var(--brass-text)' }}>The puzzle has changed since: do it again</span>}
               </label>
               <p className="small">{s.text}</p>
+              {s.use && <p className="small"><b>Use:</b> {s.use}</p>}
               {s.material && <p className="small muted"><b>{s.material.item}:</b> {s.material.advice}</p>}
               {s.warning && <p className="small" style={{ color: 'var(--brass-text)' }}>{s.warning}</p>}
               {s.files.length > 0 && <ul className="make-files">
