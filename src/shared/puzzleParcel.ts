@@ -166,9 +166,16 @@ export function parcelFiles(p: ParcelPuzzle, variants: PuzzleVariant[], place: P
   const slug = fileSlug(p.name);
   const longest = Math.max(...variants.map((v) => v.answer.length));
   return [
-    puzzleFile(place, `${p.name} · wrapper (cut and score)`, parcelWrapperSvg(p, longest), `${slug}-wrapper.svg`, '150 × 225 mm Cricut file. Set the blue SCORE lines to Score, then Attach them to CUT. Cut one per team.'),
-    puzzleFile(place, `${p.name} · insert card: symbol side`, parcelSymbolsSvg(), `${slug}-symbols.svg`, '60 × 100 mm print, the same for every team. Print one per team and glue it back to back with that team’s letter side.'),
+    puzzleFile(place, `${p.name} · wrapper (cut and score)`, parcelWrapperSvg(p, longest), `${slug}-wrapper.svg`,
+      '150 × 225 mm Cricut cut-and-score file, one per team, from smooth opaque cardstock (about 216 gsm). In Design Space keep it at 150 × 225 mm, '
+      + 'ungroup it, set the red CUT layer to Basic Cut and the blue dashed SCORE layer to Score (scoring stylus or wheel), and Attach them so the folds and the short tick stay in place. '
+      + 'Hide or delete the grey label: uploaded text would be cut. Check every window is cut right out, then fold along the score lines before handing it out.'),
+    puzzleFile(place, `${p.name} · insert card: symbol side`, parcelSymbolsSvg(), `${slug}-symbols.svg`,
+      `60 × 100 mm print, the same for every team: print one per team at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card. `
+      + `Glue it back to back with that team’s letter side (plain backs together, top edges level, both printed sides facing out), then trim to the border. Hand it out symbol side up.`),
     ...variants.map((v) => puzzleFile(place, `${p.name} · ${v.name} insert card: letter side (${parcelSymbol(variants, v).name})`, parcelLettersSvg(p, variants, v), `${slug}-${fileSlug(v.name)}-letters.svg`,
-      `60 × 100 mm print. Glue it back to back with a symbol side to make the insert card for ${v.name}. Its symbol is the ${parcelSymbol(variants, v).name}: tell the team in its clue.`, v.team)),
+      `60 × 100 mm print for ${v.name} only: print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card and keep it out of sight. `
+      + `Glue it back to back with a symbol side (plain backs together, top edges level) and trim to the border; check the letters don’t show through. `
+      + `The symbol for ${v.name} is the ${parcelSymbol(variants, v).name}: with it under the wrapper’s tick, folded and turned over, the windows read ${v.answer || 'the answer'}. Tell the team its symbol in its clue.`, v.team)),
   ];
 }
