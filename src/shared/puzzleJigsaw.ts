@@ -2,7 +2,7 @@
 // pieces the same size (Print Then Cut, or print it and cut by hand along printed lines). The answer
 // is printed across the picture, so it only reads once the jigsaw is done. Each Builder team's
 // variant has its own piece shapes (pieces from two tables don't fit together) and its own answer.
-import { CUT, esc, fileSlug, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
+import { asPng, CUT, esc, fileSlug, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import type { PrintableFile } from './types';
 import { BLEED_MM, cutBy } from './cutMethod';
 
@@ -118,9 +118,11 @@ export function jigsawFiles(p: JigsawPuzzle, variants: PuzzleVariant[], place: P
   return variants.flatMap((v) => {
     const base = `${fileSlug(p.name)}-${fileSlug(v.name)}`;
     return [
-      puzzleFile(place, `${p.name} · ${v.name} picture`, jigsawPrintSvg(p, v, picture), `${base}-picture.svg`,
-        how === 'printThenCut' ? `${size}. Print Then Cut: upload it to Design Space with its pieces file and print it from there on sticker paper.`
-          : `${size}. Print at 100% on sticker paper${b ? ', trim along the grey line' : ''} and stick it onto the board${how === 'hand' ? ', then cut along the white lines' : ''}.`, v.team),
+      how === 'printThenCut'
+        ? asPng(puzzleFile(place, `${p.name} · ${v.name} picture`, jigsawPrintSvg(p, v, picture), `${base}-picture.svg`,
+          `${size}. Print Then Cut: upload this PNG to Design Space (Upload Image), check it is ${p.widthMm} × ${p.heightMm} mm, attach its pieces file and print it from there on sticker paper.`, v.team))
+        : puzzleFile(place, `${p.name} · ${v.name} picture`, jigsawPrintSvg(p, v, picture), `${base}-picture.svg`,
+          `${size}. Print at 100% on sticker paper${b ? ', trim along the grey line' : ''} and stick it onto the board${how === 'hand' ? ', then cut along the white lines' : ''}.`, v.team),
       ...(how === 'hand' ? [] : [puzzleFile(place, `${p.name} · ${v.name} pieces`, jigsawCutSvg(p, v), `${base}-pieces.svg`,
         how === 'printThenCut' ? `${size}. Cricut cut file: attach it to the picture for Print Then Cut, and cut the sticker and its board together.`
           : `${size}. Cricut cut file, the size of the printed sheet: cut from the corner of the mat, through the sticker and its board.`, v.team)]),

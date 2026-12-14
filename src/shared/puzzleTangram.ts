@@ -4,7 +4,7 @@
 // Players scan it with the app (Scan accepts a code that is the checkpoint's answer) or read the word
 // with a phone camera, then type it. Each Builder team's code carries its own answer.
 import QRCode from 'qrcode';
-import { CUT, esc, fileSlug, n, puzzleFile, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
+import { asPng, CUT, esc, fileSlug, n, puzzleFile, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import type { PrintableFile } from './types';
 import { BLEED_MM, cutBy } from './cutMethod';
 import { trimLine } from './puzzleJigsaw';
@@ -142,7 +142,10 @@ export function tangramFiles(p: TangramPuzzle, variants: PuzzleVariant[], place:
   return variants.flatMap((v) => {
     const base = `${fileSlug(p.name)}-${fileSlug(v.name)}`;
     return [
-      puzzleFile(place, `${p.name} · ${v.name} ${p.face === 'qr' ? 'QR code' : 'picture'}`, tangramPrintSvg(p, v, picture), `${base}-${p.face === 'qr' ? 'qr' : 'picture'}.svg`, `${size}. Print at 100% on card${p.face === 'qr' ? ' (matte, so the code doesn’t glare)' : ''}${how === 'hand' ? '; cut along the lines' : b ? '; trim along the grey line' : how === 'printThenCut' ? ', from Design Space with its pieces file (Print Then Cut)' : ''}.`, v.team),
+      // A picture inside an SVG comes out black in Design Space: for Print Then Cut, a picture face is a PNG.
+      ((f: PrintableFile) => how === 'printThenCut' && p.face !== 'qr' ? asPng(f) : f)(puzzleFile(place, `${p.name} · ${v.name} ${p.face === 'qr' ? 'QR code' : 'picture'}`, tangramPrintSvg(p, v, picture), `${base}-${p.face === 'qr' ? 'qr' : 'picture'}.svg`,
+        how === 'printThenCut' && p.face !== 'qr' ? `${size}. Print Then Cut: upload this PNG to Design Space (Upload Image), check it is ${p.sizeMm} mm square, attach its pieces file and print it from there on card.`
+          : `${size}. Print at 100% on card${p.face === 'qr' ? ' (matte, so the code doesn’t glare)' : ''}${how === 'hand' ? '; cut along the lines' : b ? '; trim along the grey line' : how === 'printThenCut' ? ', from Design Space with its pieces file (Print Then Cut)' : ''}.`, v.team)),
       ...(how === 'hand' ? [] : [puzzleFile(place, `${p.name} · ${v.name} pieces`, tangramCutSvg(p), `${base}-pieces.svg`, b ? `${size}. Cricut cut file, the size of the printed sheet: cut from the corner of the mat.` : `${size}. Cricut cut file: attach it to the ${p.face === 'qr' ? 'code' : 'picture'} for Print Then Cut.`, v.team)]),
     ];
   });

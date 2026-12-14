@@ -4,6 +4,7 @@ import { isKitFile, printableAssetUrl, printableDownloadName } from '../shared/p
 import { materialsFor } from '../shared/printMaterials';
 import type { MadePuzzle } from '../shared/puzzles';
 import type { PrintableFile } from '../shared/types';
+import { withPngDpi } from '../shared/pngDpi';
 import { zipFiles } from '../shared/zip';
 
 const SPARE = 'Spare team files';
@@ -75,7 +76,7 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
     setError('');
     try {
       const entries = await Promise.all(items.map(async (file) => {
-        const blob = await selfContained(printableAssetUrl(file.path)).catch(() => { throw new Error(`Could not fetch ${file.label}.`); });
+        const blob = await fileBlob(file).catch(() => { throw new Error(`Could not fetch ${file.label}.`); });
         return { name: printableDownloadName(file), data: new Uint8Array(await blob.arrayBuffer()) };
       }));
       const url = URL.createObjectURL(new Blob([zipFiles(entries)], { type: 'application/zip' }));
@@ -105,10 +106,11 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
     }, () => { tab?.close(); setError('Could not open that file.'); });
   };
-  const download = (url: string, name: string) => (e: ReactMouseEvent) => {
-    if (!needsBuilding(url)) return;
+  const download = (file: PrintableFile) => (e: ReactMouseEvent) => {
+    if (!needsBuilding(printableAssetUrl(file.path)) && !file.png) return;
     e.preventDefault();
-    void selfContained(url).then((blob) => {
+    const name = printableDownloadName(file);
+    void fileBlob(file).then((blob) => {
       const blobUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = blobUrl;
@@ -122,7 +124,7 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
   const renderFile = (file: PrintableFile) => {
     const title = file.group && file.label.startsWith(`${file.group} · `) ? file.label.slice(file.group.length + 3) : file.label;
     const checked = selected.includes(file.path);
-    const format = file.path.toLowerCase().endsWith('.pdf') ? 'PDF' : 'SVG';
+    const format = file.png ? 'PNG' : file.path.toLowerCase().endsWith('.pdf') ? 'PDF' : 'SVG';
     const assetUrl = printableAssetUrl(file.path);
     return <article key={file.path} className={`printable-file${checked ? ' selected' : ''}`}>
       <label className="row" style={{ alignItems: 'flex-start', cursor: 'pointer' }}>
@@ -131,13 +133,13 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
       </label>
       <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginTop: 8 }}>
         <a className="printable-thumb" href={assetUrl} target="_blank" rel="noreferrer" onClick={preview(assetUrl)} aria-label={`Preview ${file.label}`}>
-          {format === 'SVG' ? <img src={assetUrl} alt="" loading="lazy" /> : <span className="small">PDF</span>}
+          {format !== 'PDF' ? <img src={assetUrl} alt="" loading="lazy" /> : <span className="small">PDF</span>}
         </a>
         <div className="col" style={{ gap: 6, minWidth: 0 }}>
           <span className="small muted" style={{ lineHeight: 1.35 }}>{file.description || `Open the ${format} to inspect it at full size.`}</span>
           <div className="row wrap" style={{ gap: 9, fontSize: 12 }}>
             <a href={assetUrl} target="_blank" rel="noreferrer" onClick={preview(assetUrl)}>Full preview</a>
-            <a href={assetUrl} download={printableDownloadName(file)} onClick={download(assetUrl, printableDownloadName(file))}>Download {format}</a>
+            <a href={assetUrl} download={printableDownloadName(file)} onClick={download(file)}>Download {format}</a>
           </div>
           {onAssign && !file.puzzleId && !file.hidden && <div className="row wrap" style={{ gap: 6 }}>
             {teams.length > 0 && <select className="fld sm" style={{ height: 28, width: 'auto', fontSize: 12 }} aria-label={`Which team gets ${title}`}
@@ -262,6 +264,39 @@ export function dataUrlBlob(url: string): Blob {
   const type = head.split(';')[0] || 'text/plain';
   if (head.endsWith(';base64')) return new Blob([Uint8Array.from(atob(body), (c) => c.charCodeAt(0))], { type });
   return new Blob([decodeURIComponent(body)], { type });
+}
+
+/** What a file saves as: built to work on its own, and drawn as a PNG if it's one of those. */
+export const fileBlob = async (file: PrintableFile) => {
+  const blob = await selfContained(printableAssetUrl(file.path));
+  return file.png ? svgToPng(blob, file.png) : blob;
+};
+
+/**
+ * An SVG drawn as a PNG at its mm size and `dpi`, white behind, saying its dpi so it comes in at
+ * that size. Its pictures must be inside it (selfContained): an SVG drawn as an image loads nothing.
+ */
+export async function svgToPng(svg: Blob, dpi: number): Promise<Blob> {
+  const text = await svg.text();
+  const mm = (side: string) => Number(new RegExp(`<svg[^>]*\\s${side}="([\\d.]+)mm"`).exec(text)?.[1]);
+  const w = mm('width'); const h = mm('height');
+  if (!w || !h) throw new Error('The SVG has no size in mm.');
+  const url = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round((w / 25.4) * dpi); canvas.height = Math.round((h / 25.4) * dpi);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => b ? resolve(b) : reject(new Error('Could not draw the PNG.')), 'image/png'));
+    return new Blob([withPngDpi(new Uint8Array(await png.arrayBuffer()), dpi)], { type: 'image/png' });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 /** Made puzzles' files (data: URLs) need building before they open or save on their own. */

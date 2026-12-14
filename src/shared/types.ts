@@ -312,6 +312,7 @@ export interface PrintableFile {
   kind?: string; // worked out, never stored: what it's for ("Jigsaw", "Carol masks"), for Downloads' filter
   checkpointId?: string; // adds the checkpoint name to the Downloadables label
   fileName?: string; // the name to save it as (generated files, whose path is a data URL)
+  png?: number; // worked out, never stored: saved as a PNG at this many dpi, drawn from its SVG (Design Space shows a picture inside an SVG as black)
 }
 
 export interface Hunt {

@@ -56,10 +56,10 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
       const big = how === 'printThenCut' && !fitsPrintThenCut(p);
       const sheet = `${p.widthMm + 2 * BLEED_MM} × ${p.heightMm + 2 * BLEED_MM} mm`;
       const print: MakeStep = how === 'printThenCut'
-        ? { id: 'picture', title: 'Print the picture', files: named(files, /-picture\.svg$/), material: material(p, 'picture'),
+        ? { id: 'picture', title: 'Print the picture', files: named(files, /-picture\.(svg|png)$/), material: material(p, 'picture'),
           text: `Cricut Print Then Cut: in Design Space upload the picture, then its pieces file (step 3). Set both to ${p.widthMm} × ${p.heightMm} mm and line them up. Then select both and click Attach (bottom of the Layers panel), so the pieces are cut out of the printed picture: if they aren’t attached, Design Space prints the picture and cuts the pieces on a separate, blank mat. Print the picture from Design Space, with its registration marks, on full-sheet sticker paper.`,
           ...(big ? { warning: `At ${p.widthMm} × ${p.heightMm} mm it’s bigger than Print Then Cut allows (${PRINT_THEN_CUT_MM.w} × ${PRINT_THEN_CUT_MM.h} mm): make it smaller, or choose Print, stick, cut.` } : {}) }
-        : { id: 'picture', title: 'Print the picture', files: named(files, /-picture\.svg$/), material: material(p, 'picture'),
+        : { id: 'picture', title: 'Print the picture', files: named(files, /-picture\.(svg|png)$/), material: material(p, 'picture'),
           text: how === 'hand'
             ? 'Print at 100% (no “fit to page”) on full-sheet sticker paper. The white piece lines are printed on it, to cut along.'
             : `Print at 100% (no “fit to page”) on full-sheet sticker paper. It prints at ${sheet}: the jigsaw and a ${BLEED_MM} mm border all round, inside a thin grey line.` };
@@ -108,7 +108,7 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
       const qr = p.face === 'qr';
       const how = cutBy(p);
       const what = qr ? 'QR code' : 'picture';
-      const both = named(files, /-(qr|picture|pieces)\.svg$/);
+      const both = named(files, /-(qr|picture|pieces)\.(svg|png)$/);
       return [
         how === 'hand'
           ? { id: 'cut', title: `Print and cut the ${what}`, files: both, material: material(p, 'pieces'), text: 'Print at 100% (no “fit to page”) and cut along the lines with a craft knife and steel ruler.' }

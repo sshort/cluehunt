@@ -1,7 +1,7 @@
 // A puzzle card's "Make it": its steps, each with its files and card or paper, ticked off as you go.
 // Ticks are kept on this device (workshop progress, not part of the hunt) against what the puzzle is
 // made from, so changing the puzzle unticks what must be made again.
-import { useState } from 'react';
+import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Hunt, PrintableFile } from '../shared/types';
 import type { MadePuzzle } from '../shared/puzzles';
@@ -14,7 +14,7 @@ import { useOrgLinks } from '../play/GameRoutes';
 import { TeamBadge } from '../components/TeamBadge';
 import { PictureTest } from './PictureTest';
 import { openCheckpointAt } from './Issues';
-import { isCutFile } from './PrintableDownloads';
+import { fileBlob, isCutFile } from './PrintableDownloads';
 import { cutBy, cutChoices } from '../shared/cutMethod';
 import { printFile } from './printFile';
 
@@ -97,7 +97,7 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, ed
               {s.files.length > 0 && <ul className="make-files">
                 {s.files.map((f) => <li key={f.fileName + f.label}>
                   <span title={f.description}>{short(f).charAt(0).toUpperCase() + short(f).slice(1)}</span>
-                  <a className="mini" href={f.path} download={f.fileName} aria-label={`Download ${short(f)}`} title={f.description}>Download</a>
+                  <a className="mini" href={f.path} download={f.fileName} onClick={f.png ? savePng(f) : undefined} aria-label={`Download ${short(f)}`} title={f.description}>Download</a>
                   {!isCutFile(f) && <button type="button" className="mini" onClick={() => void printFile(f)} aria-label={`Print ${short(f)}`}
                     title={printThenCut(p) ? 'Prints it here at its real size, to cut by hand. For Cricut Print Then Cut, print it from Design Space instead: that adds the marks the Cricut reads.' : 'Prints it at its real size: keep the print dialog’s scale at 100% (no “fit to page”).'}>Print</button>}
                 </li>)}
@@ -179,3 +179,16 @@ function CutChoice({ p, edit }: { p: MadePuzzle; edit?: (fn: (x: MadePuzzle) => 
     </div>
   );
 }
+
+/** A file saved as a PNG (Print Then Cut pictures) is drawn from its SVG first, then saved. */
+const savePng = (f: PrintableFile) => (e: ReactMouseEvent) => {
+  e.preventDefault();
+  void fileBlob(f).then((blob) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = f.fileName ?? 'picture.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }, () => alert('Could not make that PNG.'));
+};
