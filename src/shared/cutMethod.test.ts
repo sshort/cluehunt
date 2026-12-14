@@ -62,7 +62,15 @@ describe('files that go into Design Space', () => {
     expect(files.map((f) => [f.fileName, f.png ?? null])).toEqual([
       ['yule-elves-board.png', 300], ['yule-elves-board-cut.svg', null], ['yule-elves-strips.png', 300], ['yule-elves-strips-cut.svg', null]]);
     expect(files.filter((f) => f.png).map((f) => isCutFile(f))).toEqual([false, false]); // still print files: they keep Make it's Print button
-    expect(files[0].description).toMatch(/Upload Image and check it is 171 × 235 mm/);
+    expect(files[0].description).toMatch(/set W to 6\.73 in \(17\.1 cm\), so it is 171 × 109 mm/);
+  });
+
+  it('crops the board and strips to what is on them, each cut file to the same size as its print', () => {
+    const [board, boardCut, strips, stripsCut] = acrosticFiles(acro(), [holly], place);
+    expect(svgSizeMm(board.path)).toEqual({ w: 171, h: 109 }); // not the whole 171 × 235 mm sheet
+    expect(svgSizeMm(boardCut.path)).toEqual(svgSizeMm(board.path));
+    expect(svgSizeMm(stripsCut.path)).toEqual(svgSizeMm(strips.path));
+    expect(svgSizeMm(strips.path)!.h).toBeLessThan(235);
   });
 
   it('keeps them SVG when made by hand', () => {

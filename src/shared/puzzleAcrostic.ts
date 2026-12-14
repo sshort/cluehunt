@@ -87,7 +87,10 @@ export function acrosticGeometry(p: AcrosticPuzzle, v: PuzzleVariant): AcrosticG
   return { rows, cell, stripLength: TAB + cell * longest, boardHeight: HEAD + Math.max(1, rows) * PITCH + 6 };
 }
 
-const sheetOpen = () => `<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET.w}mm" height="${SHEET.h}mm" viewBox="0 0 ${SHEET.w} ${SHEET.h}">`;
+// Each file is cropped to what's on it (a board, or a sheet's strips), its cut file to the same size,
+// so the two line up in Design Space and nothing prints larger than it needs to.
+const sheetOpen = ({ w, h }: { w: number; h: number }) => `<svg xmlns="http://www.w3.org/2000/svg" width="${n(w)}mm" height="${n(h)}mm" viewBox="0 0 ${n(w)} ${n(h)}">`;
+const boardSheet = (g: AcrosticGeometry) => ({ w: SHEET.w, h: Math.ceil(g.boardHeight + 2 * BY) });
 const INK = '#152d26';
 const FAINT = '#c6d3cb';
 const SHADE = '#f3e3b5';
@@ -111,8 +114,9 @@ export function acrosticBoardSvg(p: AcrosticPuzzle, v: PuzzleVariant): string {
       `<path d="${slit(i)}" stroke="${INK}" stroke-width="0.4"/>`,
     ].join('\n');
   });
-  return `${sheetOpen()}
-<rect width="${SHEET.w}" height="${SHEET.h}" fill="#fff"/>
+  const size = boardSheet(g);
+  return `${sheetOpen(size)}
+<rect width="${size.w}" height="${size.h}" fill="#fff"/>
 <rect x="${BX}" y="${BY}" width="${BW}" height="${n(g.boardHeight)}" rx="2" fill="#fffdf5" stroke="${FAINT}" stroke-width="0.3"/>
 <rect x="${n(SLIT_X + 0.6)}" y="${n(BY + HEAD - 1)}" width="${n(g.cell)}" height="${n(Math.max(1, g.rows) * PITCH + 2)}" fill="${SHADE}"/>
 <g fill="${INK}" font-family="Arial, Helvetica, sans-serif">
@@ -127,7 +131,7 @@ ${rows.join('\n')}
 /** The board's Cricut cut file: its outline and the slits. */
 export function acrosticBoardCutSvg(p: AcrosticPuzzle, v: PuzzleVariant): string {
   const g = acrosticGeometry(p, v);
-  return `${sheetOpen()}
+  return `${sheetOpen(boardSheet(g))}
 <g id="cut">
 <rect x="${BX}" y="${BY}" width="${BW}" height="${n(g.boardHeight)}" rx="2" ${CUT}/>
 ${Array.from({ length: g.rows }, (_, i) => `<path d="${slit(i)}" ${CUT}/>`).join('\n')}
@@ -147,6 +151,13 @@ function stripPlaces(p: AcrosticPuzzle, v: PuzzleVariant): { word: string; sheet
   });
 }
 
+/** A strips sheet's size: its strips, a margin, and room for its label underneath. */
+function stripSheet(p: AcrosticPuzzle, v: PuzzleVariant, sheet: number): { w: number; h: number } {
+  const g = acrosticGeometry(p, v);
+  const on = stripPlaces(p, v).filter((s) => s.sheet === sheet);
+  return { w: Math.ceil(Math.max(60, ...on.map((s) => s.x + g.stripLength)) + 4), h: Math.ceil(Math.max(0, ...on.map((s) => s.y + STRIP)) + 8) };
+}
+
 export const acrosticSheetCount = (p: AcrosticPuzzle, v: PuzzleVariant) => Math.max(1, ...stripPlaces(p, v).map((s) => s.sheet + 1));
 
 /** One sheet of strips to print: each strip's outline (faint), its blank end and its letters. */
@@ -163,11 +174,12 @@ export function acrosticStripsSvg(p: AcrosticPuzzle, v: PuzzleVariant, sheet: nu
     `<text transform="translate(${n(x + TAB / 2)} ${n(y + STRIP / 2)}) rotate(-90)" font-size="${n(Math.min(2.2, (STRIP - 1.5) / (0.55 * Math.max(1, label.length))))}" text-anchor="middle" dominant-baseline="central" fill="#8a948f">${esc(label)}</text>`,
     ...Array.from(word, (ch, k) => `<text x="${n(x + TAB + (k + 0.5) * g.cell)}" y="${n(y + STRIP / 2)}" font-size="${n(font)}" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="${INK}">${ch}</text>`),
   ].join('\n'));
-  return `${sheetOpen()}
-<rect width="${SHEET.w}" height="${SHEET.h}" fill="#fff"/>
+  const size = stripSheet(p, v, sheet);
+  return `${sheetOpen(size)}
+<rect width="${size.w}" height="${size.h}" fill="#fff"/>
 <g font-family="Arial, Helvetica, sans-serif">
 ${strips.join('\n')}
-<text x="${SHEET.w - 4}" y="${SHEET.h - 3}" font-size="2.6" text-anchor="end" fill="#8a948f">${esc(`${p.name} · ${v.name} · strips ${sheet + 1}`)}</text>
+<text x="${size.w - 4}" y="${size.h - 2.5}" font-size="2.6" text-anchor="end" fill="#8a948f">${esc(`${p.name} · ${v.name} · strips ${sheet + 1}`)}</text>
 </g>
 </svg>`;
 }
@@ -176,7 +188,7 @@ ${strips.join('\n')}
 export function acrosticStripsCutSvg(p: AcrosticPuzzle, v: PuzzleVariant, sheet: number): string {
   const g = acrosticGeometry(p, v);
   const rects = stripPlaces(p, v).filter((s) => s.sheet === sheet).map(({ x, y }) => `<rect x="${n(x)}" y="${n(y)}" width="${n(g.stripLength)}" height="${STRIP}" ${CUT}/>`);
-  return `${sheetOpen()}
+  return `${sheetOpen(stripSheet(p, v, sheet))}
 <g id="cut">
 ${rects.join('\n')}
 </g>
