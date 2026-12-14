@@ -402,9 +402,9 @@ export function GamesMaster() {
                             {raceLock && s.index === E.finaleIndex(hunt) && !s.finished && (() => {
                               const mine = E.finaleLock(hunt, s, states);
                               const other = mine === 'first' ? 'second' : 'first';
-                              return <button className="mini" title={`${s.team.name} has the ${mine === 'first' ? E.lockName(hunt) : 'combination padlock'}${s.lockChoice ? ' (your choice)' : ' (first to arrive gets the ' + E.lockName(hunt) + ')'}`}
-                                onClick={() => { if (confirm(`Give ${s.team.name} the ${other === 'first' ? E.lockName(hunt) : 'combination padlock'} instead?`)) gm.finaleLock(s.team, other); }}>
-                                {mine === 'first' ? `Has the ${E.lockName(hunt)}` : 'Has the padlock'} · swap</button>;
+                              return <button className="mini" title={`${s.team.name} has the ${mine === 'first' ? E.lockName(hunt) : 'combination lock'}${s.lockChoice ? ' (your choice)' : ' (first to arrive gets the ' + E.lockName(hunt) + ')'}`}
+                                onClick={() => { if (confirm(`Give ${s.team.name} the ${other === 'first' ? E.lockName(hunt) : 'combination lock'} instead?`)) gm.finaleLock(s.team, other); }}>
+                                {mine === 'first' ? `Has the ${E.lockName(hunt)}` : 'Has the combination'} · swap</button>;
                             })()}
                             {f.hints && <button className="mini" disabled={!s.started || s.finished || s.hintsShown >= 3} onClick={() => gm.grantHint(s.team)}>Grant hint</button>}
                             <button className="mini" onClick={() => setMsgTo(s)}>Message</button>

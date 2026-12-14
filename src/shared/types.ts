@@ -202,7 +202,8 @@ export interface PhysicalLock {
   wheels?: number; // how many number wheels it has (the Builder checks the digit count matches)
   finish: 'code' | 'word' | 'host';
   /**
-   * A second real lock on the same box: a combination padlock with this code (digits). The first team
+   * A second real lock on the same box: a combination lock with this code, digits (a padlock, '347') or
+   * numbers of one or two digits joined by dashes (a safe-style dial, '12-34-56'). The first team
    * to reach the finale opens the lock above; every team after it gets this code on the phone once it
    * enters the combination (players' copy: code blank, `sealed` holds it, opened by the combination).
    */

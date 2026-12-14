@@ -151,10 +151,10 @@ const secondKeys = (salt: string, combo: string, n: number) => {
   return Array.from({ length: n }, (_, i) => parseInt(h.slice(i * 6, i * 6 + 6), 16) % 10);
 };
 
-/** The second lock's code, from its sealed digits and the finale's combination (checked by the caller). */
+/** The second lock's code, from its sealed digits (-1: a dash between numbers) and the finale's combination (checked by the caller). */
 export function unsealSecondCode(sealed: number[], salt: string, combo: string): string {
   const k = secondKeys(salt, combo, sealed.length);
-  return sealed.map((d, i) => (d - k[i] + 10) % 10).join('');
+  return sealed.map((d, i) => (d < 0 ? '-' : String((d - k[i] + 10) % 10))).join('');
 }
 
 /**
@@ -179,7 +179,7 @@ export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
     }
     if (s.lock?.second) {
       const k = secondKeys(salt, combination, s.lock.second.code.length);
-      out.lock = { ...s.lock, second: { code: '', sealed: [...s.lock.second.code].map((d, i) => (+d + k[i]) % 10) } };
+      out.lock = { ...s.lock, second: { code: '', sealed: [...s.lock.second.code].map((d, i) => (d === '-' ? -1 : (+d + k[i]) % 10)) } };
     }
     if (s.letter) {
       delete out.letter;

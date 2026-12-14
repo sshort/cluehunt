@@ -162,10 +162,10 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
           A second lock on the box, for the teams that arrive later
         </label>
         {lock.second && (
-          <label className="lbl">Combination padlock code
-            <input className="fld sm" inputMode="numeric" maxLength={10} style={{ width: 140, letterSpacing: '.12em' }} value={lock.second.code} placeholder="e.g. 347"
-              onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 10); edit((s) => { if (s.lock?.second) s.lock.second.code = v; }); }} />
-            <span className="small muted">The first team to reach {fin.name} gets the {name}. Every team after it gets this code on the phone once it enters {letters ? 'the word' : 'the code'}, for a combination padlock on the same box. The Games Master can swap a team’s lock.</span>
+          <label className="lbl">Combination lock code
+            <input className="fld sm" style={{ width: 160, letterSpacing: '.12em' }} value={lock.second.code} placeholder="e.g. 12-34-56"
+              onChange={(e) => { const v = E.cleanSecondLockCode(e.target.value); edit((s) => { if (s.lock?.second) s.lock.second.code = v; }); }} />
+            <span className="small muted">The first team to reach {fin.name} gets the {name}. Every team after it gets this code on the phone once it enters {letters ? 'the word' : 'the code'}, for a combination lock on the same box. A safe-style dial: its numbers with dashes between, like 12-34-56. A padlock: just its digits, like 347. The Games Master can swap a team’s lock.</span>
           </label>
         )}
         {lock.finish === 'word' && (

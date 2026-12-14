@@ -2,7 +2,7 @@
 // (a real lock or the cryptex on the phone, or no lock), what opens it (digits or the mystery
 // word), and which checkpoints give the pieces. The Builder, the checkpoint list and players'
 // screens all describe the goal in these same words.
-import { combination, finaleIndex, finaleOpensWithWord, hasDigit, hasLetter, digitSlots, mysteryTitle, physicalLock } from './engine';
+import { combination, finaleIndex, finaleOpensWithWord, hasDigit, hasLetter, digitSlots, mysteryTitle, physicalLock, SECOND_LOCK_CODE, secondLockCodeText } from './engine';
 import { featuresOf } from './features';
 import { mysteryWordProblem } from './mysteryWord';
 import type { Hunt, PhysicalLock } from './types';
@@ -76,7 +76,7 @@ export function goalSummary(hunt: Hunt): string[] {
     if (g.lock) out.push(g.lock.finish === 'code' ? 'A team’s finish is recorded when they enter the same code on the phone.'
       : g.lock.finish === 'word' ? 'A team’s finish is recorded when they type the word they find inside.'
       : 'The Games Master marks each team finished.');
-    if (g.lock?.second) out.push(`A second lock on the box: a combination padlock set to ${g.lock.second.code || '(no code yet)'}. The first team to reach checkpoint ${no(g.finale.index)} opens ${deviceName(g)}; every team after it gets the padlock’s code on the phone once it enters ${g.opensWith === 'word' ? 'the word' : 'the code'}.`);
+    if (g.lock?.second) out.push(`A second lock on the box: a combination lock set to ${g.lock.second.code ? secondLockCodeText(g.lock.second.code) : '(no code yet)'}. The first team to reach checkpoint ${no(g.finale.index)} opens ${deviceName(g)}; every team after it gets its code on the phone once it enters ${g.opensWith === 'word' ? 'the word' : 'the code'}.`);
   }
   if (g.word) out.push(`Along the way, ${g.word.title}: ${plural(g.word.pieces.length, 'checkpoint')} give a letter and checkpoint ${no(g.word.index)}, ${g.word.name}, asks for the word.`);
   return out;
@@ -98,7 +98,7 @@ export function goalProblems(hunt: Hunt): string[] {
     }
     const fin = hunt.stops[g.finale.index];
     if (g.lock?.finish === 'word' && !fin.answer?.value.trim()) out.push('Teams finish by typing the word inside, but that word isn’t set.');
-    if (g.lock?.second && !/^\d{2,10}$/.test(g.lock.second.code)) out.push('The second lock (the combination padlock) needs its code: 2 to 10 digits.');
+    if (g.lock?.second && !SECOND_LOCK_CODE.test(g.lock.second.code)) out.push('The second lock needs its code: 2 to 10 digits for a padlock, or 2 to 6 numbers (up to two digits each) for a safe-style dial, like 12-34-56.');
   } else if (hunt.stops.some((s) => s.digit !== undefined)) {
     out.push('Some checkpoints give a digit, but there’s no lock at the end to use them: clear the digits, or have teams open a lock with digits (Goal tab).');
   }
