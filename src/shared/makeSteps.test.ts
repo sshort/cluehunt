@@ -5,7 +5,7 @@ import { cutChoices } from './cutMethod';
 import { puzzleFiles, puzzleVariants, type MadePuzzle } from './puzzles';
 import type { Hunt } from './types';
 
-const xmas = () => JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+const xmas = () => JSON.parse(readFileSync('test/fixtures/christmas-table-example.hunt.json', 'utf8')).hunt as Hunt;
 const byKind = (h: Hunt, kind: string) => h.puzzles!.find((p) => p.kind === kind && p.stopId)!;
 
 describe('making a puzzle, step by step', () => {

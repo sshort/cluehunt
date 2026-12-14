@@ -13,7 +13,7 @@ const fix = (h: Hunt, text: RegExp) => {
 
 describe('huntIssues', () => {
   it('finds nothing in a game that adds up (each team answers its own question)', () => {
-    const h = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const h = JSON.parse(readFileSync('test/fixtures/christmas-table-example.hunt.json', 'utf8')).hunt as Hunt;
     h.puzzles = h.puzzles!.filter((p) => p.stopId); // its spare Letter grid: below
     expect(huntIssues(h)).toEqual([]);
     const dome = h.stops.find((s) => s.name === 'The Shadow Dome')!;
@@ -66,14 +66,14 @@ describe('huntIssues', () => {
   });
 
   it('wants spare puzzles in the Workshop, not the hunt', () => {
-    const h = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const h = JSON.parse(readFileSync('test/fixtures/christmas-table-example.hunt.json', 'utf8')).hunt as Hunt;
     const spare = h.puzzles!.filter((p) => !p.stopId);
     expect(spare.map((p) => p.name)).toEqual(['Letter grid']);
     expect(huntIssues(h).find((i) => i.toWorkshop)).toMatchObject({ text: expect.stringMatching(/^Letter grid isn’t at a checkpoint, so nobody plays it/), fix: 'puzzles', toWorkshop: [spare[0].id] });
   });
 
   it('turns the Christmas kit’s parcel files into a Folded parcel puzzle', () => {
-    const h = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const h = JSON.parse(readFileSync('test/fixtures/christmas-table-example.hunt.json', 'utf8')).hunt as Hunt;
     h.puzzles = h.puzzles!.filter((p) => p.kind !== 'parcel'); // an older copy, before the parcel was a puzzle
     const present = h.stops.find((s) => s.id === 'present')!;
     const kit = huntIssues(h).find((i) => /bundled parcel files/.test(i.text))!;
@@ -84,7 +84,7 @@ describe('huntIssues', () => {
   });
 
   it('points the kit’s Carol masks to Puzzles', () => {
-    const h = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const h = JSON.parse(readFileSync('test/fixtures/christmas-table-example.hunt.json', 'utf8')).hunt as Hunt;
     h.puzzles = h.puzzles!.filter((p) => p.stopId !== 'carols');
     expect(huntIssues(h).find((i) => /bundled mask and grid files/.test(i.text))?.fix).toBe('puzzles');
   });

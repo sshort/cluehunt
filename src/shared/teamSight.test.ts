@@ -8,7 +8,7 @@ import { sealHunt } from './seal';
 import { decodeEmbedding, SightMatcher, sightCandidates } from './sight';
 import type { Hunt, PhotoRef, Team } from './types';
 
-const christmas = () => JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+const christmas = () => JSON.parse(readFileSync('test/fixtures/christmas-table-example.hunt.json', 'utf8')).hunt as Hunt;
 const team = (clueSetId?: string): Team => ({ id: 't', name: 'T', code: 'X', wave: 1, session: 'live', ...(clueSetId ? { clueSetId } : {}) });
 const jigsawStop = (h: Hunt) => h.stops.find((s) => h.clueSets!.every((c) => c.overrides[s.id]?.sight))!;
 
