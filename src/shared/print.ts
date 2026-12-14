@@ -17,7 +17,8 @@ function lockLine(hunt: Hunt): string {
   const how = lock.finish === 'code' ? 'teams enter the same code on their phone to record their finish'
     : lock.finish === 'word' ? `put a card inside with the word ${fin.answer?.value ? `“${fin.answer.value.split(',')[0].trim()}”` : '(not set yet!)'}; teams type it on their phone to finish`
     : 'when a team shows you the open lock, press Finished beside them on the Games Master console';
-  return `A real ${name}${lock.wheels ? ` with ${lock.wheels} wheels` : ''}: set it to ${combination(hunt)}. ${how[0].toUpperCase()}${how.slice(1)}.`;
+  const second = lock.second ? ` A second lock on the same box: a combination padlock set to ${lock.second.code}. The first team to arrive gets the ${name}; every later team gets the padlock code on its phone once it enters ${combination(hunt)}.` : '';
+  return `A real ${name}${lock.wheels ? ` with ${lock.wheels} wheels` : ''}: set it to ${combination(hunt)}. ${how[0].toUpperCase()}${how.slice(1)}.${second}`;
 }
 export type PackKind = 'player' | 'organiser' | 'crew';
 export type SheetKind = 'join' | 'clues' | 'scorecards' | 'host' | 'tags' | 'checklist' | 'labels';

@@ -684,3 +684,85 @@ describe('a real lock at the finale', () => {
     expect(r.hunt.stops[0].lock).toBeUndefined();
   });
 });
+
+describe('a second lock on the box: the first team gets the cryptex, later teams a padlock code', () => {
+  const t2: Team = { id: 't2', name: 'Team Two', code: 'TT-2', wave: 1, session: 'live' };
+  const t3: Team = { id: 't3', name: 'Team Three', code: 'TT-3', wave: 1, session: 'test' };
+  /** Two teams (and one in the test session); `order` says who reaches the finale first. */
+  function race(order: Team[]) {
+    const h = harness();
+    h.hunt.stops[E.finaleIndex(h.hunt)].lock = { kind: 'cryptex', finish: 'host', second: { code: '347' } };
+    for (const tm of order) {
+      for (let i = 0; i < h.hunt.stops.length - 1; i++) h.push([{ kind: 'gm_unlock', teamId: tm.id, stopId: h.hunt.stops[i].id, data: {} }]);
+    }
+    const states = () => {
+      const ss = E.sessionState(h.events, 'live');
+      return [team, t2, t3].map((tm) => E.deriveTeam(h.hunt, tm, h.events, E.sessionState(h.events, tm.session) ?? ss));
+    };
+    const lockOf = (tm: Team) => { const all = states(); return E.finaleLock(h.hunt, all.find((s) => s.team.id === tm.id)!, all); };
+    return { ...h, states, lockOf };
+  }
+
+  it('gives the first team to arrive the first lock and every later team the second', () => {
+    const r = race([t2, team]);
+    expect(r.lockOf(t2)).toBe('first');
+    expect(r.lockOf(team)).toBe('second');
+  });
+
+  it('decides nothing before a team arrives, and a team alone so far has the first lock', () => {
+    const r = race([team]);
+    expect(r.lockOf(team)).toBe('first');
+    expect(r.lockOf(t2)).toBeNull();
+  });
+
+  it('only races teams of the same session', () => {
+    const r = race([t3, team]);
+    expect(r.lockOf(team)).toBe('first');
+  });
+
+  it('lets the Games Master swap who has which lock', () => {
+    const r = race([t2, team]);
+    r.push([{ kind: 'gm_lock', teamId: team.id, data: { lock: 'first' } }]);
+    expect(r.lockOf(team)).toBe('first');
+    expect(r.lockOf(t2)).toBe('second');
+    r.push([{ kind: 'gm_lock', teamId: team.id, data: { lock: null } }]);
+    expect(r.lockOf(team)).toBe('second');
+  });
+
+  it('has no race without a second lock', () => {
+    const r = race([t2, team]);
+    delete r.hunt.stops[E.finaleIndex(r.hunt)].lock!.second;
+    expect(r.lockOf(team)).toBeNull();
+  });
+
+  it('gives the padlock code for the combination only, on the organiser’s copy and the sealed one', () => {
+    const r = race([team]);
+    const combo = E.combination(r.hunt);
+    expect(E.secondLockCode(r.hunt, combo)).toBe('347');
+    expect(E.secondLockCode(r.hunt, '0000')).toBeNull();
+    const sealed = sealHunt(r.hunt, 'salt', combo);
+    expect(JSON.stringify(sealed)).not.toContain('"347"');
+    expect(sealed.stops.at(-1)!.lock!.second!.code).toBe('');
+    expect(E.secondLockCode(sealed, combo)).toBe('347');
+    expect(E.secondLockCode(sealed, '0000')).toBeNull();
+  });
+
+  it('opens with the mystery word on letter wheels, in any case', () => {
+    const hunt = seedHunt();
+    const fin = hunt.stops.at(-1)!;
+    fin.opensWith = 'word';
+    fin.lock = { kind: 'cryptex', finish: 'host', second: { code: '0912' } };
+    hunt.mysteryWord = { word: 'JINGLE', stopId: fin.id };
+    expect(E.secondLockCode(hunt, 'jingle')).toBe('0912');
+    expect(E.secondLockCode(sealHunt(hunt, 'g1', 'JINGLE'), 'Jingle')).toBe('0912');
+    expect(E.secondLockCode(sealHunt(hunt, 'g1', 'JINGLE'), 'JUNGLE')).toBeNull();
+  });
+
+  it('keeps the second lock in hunt files', () => {
+    const hunt = seedHunt();
+    hunt.stops.at(-1)!.lock = { kind: 'cryptex', finish: 'host', second: { code: '347' } };
+    const r = parseHuntFile(exportHunt(hunt), seedHunt());
+    if (!r.ok) throw new Error(r.error);
+    expect(r.hunt.stops.at(-1)!.lock!.second).toEqual({ code: '347' });
+  });
+});

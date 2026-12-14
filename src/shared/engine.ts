@@ -4,13 +4,13 @@ import * as C from './challenges';
 import { effectiveHunt, featuresOf } from './features';
 import { planGeo } from './planGeo';
 import { haversineM } from './hotcold';
-import { sealedAnswerMatches, sealedComboMatches, unsealDigit, unsealLetter } from './seal';
+import { sealedAnswerMatches, sealedComboMatches, unsealDigit, unsealLetter, unsealSecondCode } from './seal';
 import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKind, SetupItem, Stop, StopGps, Team, PhysicalLock, VenueMapStyle, PlanFloor, PlanRoom, PlayerTheme } from './types';
 
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
 /** Every event kind (the server checks what organisers send against this). */
-export const EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['join', 'found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal', 'day']);
+export const EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['join', 'found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'gm_lock', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal', 'day']);
 
 /** What a player's phone records (and may send to the server). The rest come from the Games Master. */
 export const PLAYER_EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'where']);
@@ -125,6 +125,43 @@ export function combination(hunt: Hunt): string {
 export function physicalLock(hunt: Hunt): PhysicalLock | null {
   const i = finaleIndex(hunt);
   return i < 0 ? null : (hunt.stops[i].lock ?? null);
+}
+
+/** When a team reached the finale (the server's time, once its phone has synced), or null if it hasn't. */
+export function finaleArrival(hunt: Hunt, st: TeamState): number | null {
+  const fi = finaleIndex(hunt);
+  if (fi < 0 || st.index < fi) return null;
+  return fi === 0 ? st.startedAt : (st.solved.find((s) => s.index === fi - 1)?.t ?? null);
+}
+
+/**
+ * At a finale with a second lock (lock.second): which lock this team opens. 'first' (the finale's own
+ * cryptex or padlock) for the first team of its session to reach the finale, 'second' (the
+ * combination padlock) for every team after it; null before it gets there or without a second lock.
+ * The Games Master's choice (gm_lock) wins, and a team they give the first lock takes it from the others.
+ */
+export function finaleLock(hunt: Hunt, st: TeamState, states: TeamState[]): 'first' | 'second' | null {
+  if (!physicalLock(hunt)?.second) return null;
+  const mine = finaleArrival(hunt, st);
+  if (mine === null) return null;
+  if (st.lockChoice) return st.lockChoice;
+  const rivals = states.filter((o) => o.team.id !== st.team.id && o.team.session === st.team.session);
+  if (rivals.some((o) => o.lockChoice === 'first')) return 'second';
+  const before = rivals.some((o) => {
+    if (o.lockChoice === 'second') return false;
+    const t = finaleArrival(hunt, o);
+    return t !== null && (t < mine || (t === mine && o.team.id < st.team.id));
+  });
+  return before ? 'second' : 'first';
+}
+
+/** The second lock's code, if `combo` is the finale's combination (null: it isn't, or there's no second lock). */
+export function secondLockCode(hunt: Hunt, combo: string): string | null {
+  const second = physicalLock(hunt)?.second;
+  if (!second) return null;
+  const clean = finaleOpensWithWord(hunt) ? combo.toUpperCase().replace(/[^A-Z]/g, '') : combo.replace(/\D/g, '');
+  if (hunt.seal) return sealedComboMatches(hunt, clean) ? unsealSecondCode(second.sealed ?? [], hunt.seal.salt, clean) : null;
+  return clean && clean === combination(hunt) ? second.code : null;
 }
 
 /** "padlock" or "cryptex": what players open at the finale. */
@@ -277,6 +314,7 @@ export interface TeamState {
   perStop: Record<string, StopStats>;
   messages: HuntEvent[];
   lastFound: { stop: Stop; t: number } | null;
+  lockChoice: 'first' | 'second' | null; // the Games Master's choice of lock at a finale with a second lock
 }
 
 export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], session: SessionState): TeamState {
@@ -308,6 +346,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     perStop: Object.fromEntries(hunt.stops.map((s) => [s.id, { hints: 0, wrong: 0, pings: 0 }])),
     messages: [],
     lastFound: null,
+    lockChoice: null,
   };
 
   const stopById = new Map(hunt.stops.map((s, i) => [s.id, { s, i }]));
@@ -393,6 +432,9 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
         break;
       case 'help':
         if (onCurrent) st.helpAt = e.t;
+        break;
+      case 'gm_lock':
+        st.lockChoice = e.data?.lock === 'first' || e.data?.lock === 'second' ? e.data.lock : null;
         break;
     }
   }

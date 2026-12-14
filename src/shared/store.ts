@@ -1194,6 +1194,33 @@ export function finale(me: { player: Player; team: Team }, combo: string) {
   return r;
 }
 
+/**
+ * At a finale with a second lock: which lock this team opens, the team that has the first lock, and
+ * whether this phone is still sending its progress (so the order isn't settled yet).
+ */
+export function finaleRace(d: DB, team: Team): { lock: 'first' | 'second' | null; first: string | null; chosen: boolean; checking: boolean } {
+  const { hunt, st } = teamState(d, team);
+  const { states } = allTeamStates(d, team.session);
+  const lock = E.finaleLock(hunt, st, states);
+  const first = states.find((o) => o.team.id !== team.id && E.finaleLock(hunt, o, states) === 'first')?.team.name ?? null;
+  const meta = index.games.find((g) => g.id === tab.openId);
+  // chosen: the Games Master gave out a lock, so "got here first" may not be true.
+  return { lock, first, chosen: states.some((o) => o.lockChoice), checking: !!meta?.server && syncState(meta.id).outbox.length > 0 };
+}
+
+/** Send and fetch now (the finale's race needs the server's order at once). */
+export function syncNow() {
+  kick();
+}
+
+/** The second lock's code for the finale's combination, or null (a wrong combination counts as a wrong try). */
+export function secondLockCode(me: { player: Player; team: Team }, combo: string): string | null {
+  const { hunt, st, team } = ctx(me.team.id);
+  const code = E.secondLockCode(hunt, combo);
+  if (code === null && st.stop && st.index === E.finaleIndex(hunt)) append(team.session, [{ kind: 'finale_wrong', teamId: team.id, playerId: me.player.id, stopId: st.stop.id, data: { combo } }]);
+  return code;
+}
+
 /** Share where the team is (hunts with trackTeams on): the Games Master's map shows it. */
 export function shareWhere(me: { player: Player; team: Team }, fix: { lat: number; lng: number; acc: number }) {
   append(me.team.session, [{ kind: 'where', teamId: me.team.id, playerId: me.player.id, data: { lat: +fix.lat.toFixed(6), lng: +fix.lng.toFixed(6), acc: Math.round(fix.acc) } }]);
@@ -1229,6 +1256,10 @@ export const gm = {
     const { st } = ctx(team.id);
     if (!st.stop) return;
     append(team.session, [{ kind: 'gm_hotcold', teamId: team.id, stopId: st.stop.id }]);
+  },
+  /** At a finale with a second lock: give this team the first lock or the second (null: by who got there first). */
+  finaleLock(team: Team, lock: 'first' | 'second' | null) {
+    append(team.session, [{ kind: 'gm_lock', teamId: team.id, data: { lock } }]);
   },
   message(team: Team, text: string) {
     append(team.session, [{ kind: 'gm_message', teamId: team.id, data: { text } }]);
@@ -1442,6 +1473,8 @@ export function eventText(d: DB, e: HuntEvent): string {
       return `Hot or cold unlocked early for ${team} at ${stop}`;
     case 'gm_message':
       return `Message to ${team}: “${e.data?.text}”`;
+    case 'gm_lock':
+      return e.data?.lock === 'first' ? `${team} given the first lock` : e.data?.lock === 'second' ? `${team} given the second lock (the combination padlock)` : `${team}’s lock set by who got there first`;
     case 'announce':
       return `Announcement: “${e.data?.text}”`;
     case 'wave':
@@ -1461,7 +1494,7 @@ export function eventText(d: DB, e: HuntEvent): string {
   }
 }
 
-export const AUDIT_KINDS = new Set(['help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal']);
+export const AUDIT_KINDS = new Set(['help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'gm_lock', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal']);
 
 /* ---------------- server games on organiser devices (Phase 3) ---------------- */
 //
