@@ -56,7 +56,7 @@ describe('making a puzzle, step by step', () => {
     const p = byKind(h, 'parcel');
     const vs = puzzleVariants(p, h);
     const mine = filesFor(puzzleFiles(h, {}, p.id), vs[0]);
-    expect(mine.map((f) => f.fileName?.replace(/^.*-(\w+)\.svg$/, '$1'))).toEqual(['wrapper', 'symbols', 'letters']);
+    expect(mine.map((f) => f.fileName?.replace(/^.*-(\w+)\.(svg|png)$/, '$1'))).toEqual(['wrapper', 'symbols', 'letters']);
   });
 
   it('says what each parcel step is made with, and on what', () => {

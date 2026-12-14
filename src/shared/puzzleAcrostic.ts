@@ -7,7 +7,7 @@
 //
 // Both board and strips fit Cricut Print Then Cut (171 × 235 mm): the board's cut file cuts its
 // outline and slits, the strips' cut file each strip. By hand, the same lines are printed to cut along.
-import { CUT, esc, fileSlug, n, puzzleFile, puzzleWord, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
+import { CUT, esc, fileSlug, forDesignSpace, n, puzzleFile, puzzleWord, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import type { PrintableFile } from './types';
 import { cutBy } from './cutMethod';
@@ -208,6 +208,7 @@ export function acrosticProblem(p: AcrosticPuzzle, variants: PuzzleVariant[]): s
 
 export function acrosticFiles(p: AcrosticPuzzle, variants: PuzzleVariant[], place: PuzzlePlace): PrintableFile[] {
   const cut = cutBy(p) !== 'hand';
+  const print = (f: PrintableFile) => cut ? forDesignSpace(f) : f; // Print Then Cut: printed from Design Space
   return variants.flatMap((v) => {
     const base = `${fileSlug(p.name)}-${fileSlug(v.name)}`;
     const g = acrosticGeometry(p, v);
@@ -215,13 +216,13 @@ export function acrosticFiles(p: AcrosticPuzzle, variants: PuzzleVariant[], plac
     const strips = acrosticStrips(p, v).length;
     const boardSize = `${BW} × ${Math.round(g.boardHeight)} mm`;
     return [
-      puzzleFile(place, `${p.name} · ${v.name} board`, acrosticBoardSvg(p, v), `${base}-board.svg`, `The board, ${boardSize}: ${g.rows} numbered clues, a slit beside each, and the shaded column that reads the answer. Print at 100% on card.`, v.team),
+      print(puzzleFile(place, `${p.name} · ${v.name} board`, acrosticBoardSvg(p, v), `${base}-board.svg`, `The board, ${boardSize}: ${g.rows} numbered clues, a slit beside each, and the shaded column that reads the answer. ${cut ? 'Print it from Design Space on card, with its cut lines attached.' : 'Print at 100% on card.'}`, v.team)),
       ...(cut ? [puzzleFile(place, `${p.name} · ${v.name} board cut file`, acrosticBoardCutSvg(p, v), `${base}-board-cut.svg`, `Cricut cut file: the board’s outline and its ${g.rows} slits. Attach it to the board for Print Then Cut.`, v.team)] : []),
       ...Array.from({ length: count }, (_, s) => {
         const of = count > 1 ? ` (sheet ${s + 1} of ${count})` : '';
         const name = `${base}-strips${count > 1 ? `-${s + 1}` : ''}`;
         return [
-          puzzleFile(place, `${p.name} · ${v.name} strips${of}`, acrosticStripsSvg(p, v, s), `${name}.svg`, `${strips} word strips, ${STRIP} × ${Math.round(g.stripLength)} mm, decoys included. Print at 100% on paper or thin card.`, v.team),
+          print(puzzleFile(place, `${p.name} · ${v.name} strips${of}`, acrosticStripsSvg(p, v, s), `${name}.svg`, `${strips} word strips, ${STRIP} × ${Math.round(g.stripLength)} mm, decoys included. ${cut ? 'Print it from Design Space on paper or thin card, with its cut lines attached.' : 'Print at 100% on paper or thin card.'}`, v.team)),
           ...(cut ? [puzzleFile(place, `${p.name} · ${v.name} strips cut file${of}`, acrosticStripsCutSvg(p, v, s), `${name}-cut.svg`, 'Cricut cut file: one rectangle per strip. Attach it to the strips sheet for Print Then Cut.', v.team)] : []),
         ];
       }).flat(),

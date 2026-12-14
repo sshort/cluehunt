@@ -46,8 +46,8 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
   const pack = (text: string): MakeStep => ({ id: 'pack', title: 'Pack it', text, files: [] });
   switch (p.kind) {
     case 'gridMask': return [
-      { id: 'grids', title: 'Print the grids', text: `Print at 100% (no “fit to page”). Check a grid measures ${p.sizeMm} mm.${p.shareGrids ? ' Print each team card too.' : ''}`, files: named(files, /-(grid|card)\.svg$/), material: material(p, 'grid') },
-      { id: 'masks', title: 'Cut the masks', text: `Upload each mask to Cricut Design Space and keep it at ${p.sizeMm} × ${p.sizeMm} mm. Every red shape is a cut; hide or delete the grey label. Cut one, and check it on its grid, before the rest.`, files: named(files, /-mask\.svg$/), material: material(p, 'mask') },
+      { id: 'grids', title: 'Print the grids', text: `Print at 100% (no “fit to page”). Check a grid measures ${p.sizeMm} mm.${p.shareGrids ? ' Print each team card too.' : ''}`, files: named(files, /-(grid|card)\.(svg|png)$/), material: material(p, 'grid') },
+      { id: 'masks', title: 'Cut the masks', text: `Upload each mask to Cricut Design Space and keep it at ${p.sizeMm} × ${p.sizeMm} mm. Every red shape is a cut; hide or delete the grey label. Cut one, and check it on its grid, before the rest.`, files: named(files, /-mask\.(svg|png)$/), material: material(p, 'mask') },
       { id: 'check', title: 'Test it', text: p.hideOrientation
         ? 'Turn and flip each mask on its grid until the windows spell a word. The masks have no markings on purpose: don’t write on them. A hint such as “Your mask fits more than one way” helps.'
         : 'Lay each mask on its grid, the triangle cut in the mask over the triangle printed on the grid, and read the windows.', files: [], check: 'read' },
@@ -74,38 +74,38 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
         how === 'hand'
           ? { id: 'cut', title: 'Cut the pieces', files: [], text: 'Cut along the white lines with a craft knife, through sticker and board: a steel ruler for the straight parts, freehand round the tabs.' }
           : how === 'print'
-            ? { id: 'cut', title: 'Cut the pieces', files: named(files, /-pieces\.svg$/),
+            ? { id: 'cut', title: 'Cut the pieces', files: named(files, /-pieces\.(svg|png)$/),
               text: `Upload the pieces file to Design Space and keep its size, ${sheet} (it includes the border). Put the board on the mat with its top-left corner on the corner of the mat’s grid. In the mat preview the design sits in the top-left corner too: leave it there. Cut with a fresh blade (a knife blade for chipboard). The first time, cut a plain-paper print placed the same way, to check it lines up.` }
-            : { id: 'cut', title: 'Cut the pieces', files: named(files, /-pieces\.svg$/), text: 'Put the stuck sheet on the mat: Design Space reads the marks and cuts the pieces through both layers. Use a fresh blade (a knife blade for chipboard).' },
+            : { id: 'cut', title: 'Cut the pieces', files: named(files, /-pieces\.(svg|png)$/), text: 'Put the stuck sheet on the mat: Design Space reads the marks and cuts the pieces through both layers. Use a fresh blade (a knife blade for chipboard).' },
         { id: 'check', title: 'Test it', files: [], check: sight ? 'sight' : 'read',
           text: sight ? 'Put it together, then point the camera at it the way players will: it should be recognised.' : p.answerOnPicture ? 'Put it together and read the word across the picture.' : 'Put it together: every piece fits, and the picture is whole.' },
         pack('Bag each team’s pieces separately: pieces from two teams’ jigsaws don’t fit together.'),
       ];
     }
     case 'parcel': return [
-      { id: 'wrapper', title: 'Cut the wrappers', use: 'Cricut (cut and score)', files: named(files, /-wrapper\.svg$/), material: material(p, 'wrapper'),
+      { id: 'wrapper', title: 'Cut the wrappers', use: 'Cricut (cut and score)', files: named(files, /-wrapper\.(svg|png)$/), material: material(p, 'wrapper'),
         text: 'One per team. For a parcel that looks wrapped, use card patterned on one side (about 216–250 gsm) and put it on the mat pattern side down: the plain side is scored and goes inside, and the pattern ends up outside. '
           + 'Upload the wrapper to Design Space and keep it at 150 × 225 mm. Ungroup it, set the red lines to Cut and the blue dashed lines to Score (a scoring stylus or wheel), then Attach them so the folds and the tick stay in place. Hide or delete the grey label: uploaded text would be cut. '
           + 'Check every window is cut right out, and fold along the score lines. Thicker card: check one folds neatly round its insert first.' },
-      { id: 'symbols', title: 'Print the symbol sides', use: 'Inkjet printer', files: named(files, /-symbols\.svg$/), material: material(p, 'insert'),
-        text: 'One per team: every team’s is the same. Print at 100% (“Actual size”, not “Fit to page”): it should measure 60 × 100 mm.' },
-      { id: 'letters', title: 'Print the letter sides', use: 'Inkjet printer', files: named(files, /-letters\.svg$/), material: material(p, 'insert'),
-        text: 'Each team’s own file, one each. Print at 100% (60 × 100 mm), on the same paper or card as the symbol sides. Keep them out of sight.' },
+      { id: 'symbols', title: 'Print the symbol sides', use: 'Inkjet printer: the Print button here, or Design Space', files: named(files, /-symbols\.(svg|png)$/), material: material(p, 'insert'),
+        text: 'One per team: every team’s is the same. Print it with the Print button here at 100% (“Actual size”, not “Fit to page”): it should measure 60 × 100 mm. Or upload the PNG to Design Space and use Print Then Cut: it prints the card and cuts it out, so there’s nothing to trim.' },
+      { id: 'letters', title: 'Print the letter sides', use: 'Inkjet printer: the Print button here, or Design Space', files: named(files, /-letters\.(svg|png)$/), material: material(p, 'insert'),
+        text: 'Each team’s own file, one each, printed the same way as the symbol sides (60 × 100 mm, on the same paper or card). Keep them out of sight.' },
       { id: 'glue', title: 'Make the insert cards', use: 'By hand: adhesive, and scissors or a craft knife and steel ruler', files: [],
         material: { item: 'Adhesive', advice: 'Thin double-sided tape or adhesive sheet, or a dry glue stick: wet glue wrinkles the paper and can let the letters show through.' },
-        text: 'Glue each team’s letter side to a symbol side, plain backs together and top edges level, so both printed sides face out. Trim to the border, and hold it to the light: the letters mustn’t show through the symbol side.' },
+        text: 'Glue each team’s letter side to a symbol side, plain backs together and top edges level, so both printed sides face out. Trim to the border if you printed them yourself, and hold it to the light: the letters mustn’t show through the symbol side.' },
       { id: 'check', title: 'Test it', use: 'By hand', files: [], check: 'read',
         text: 'Make one as players will: lay the card symbol side up on the wrapper’s central square, top edge on the top fold, the team’s symbol under the tick. Fold the sides in, then the bottom and the top, turn it over and read the windows top to bottom.' },
       { ...pack(`Tell each team its symbol in its clue (${variants.slice(0, 4).map((x) => `${x.name}: the ${parcelSymbol(variants, x).name}`).join(', ') || 'the first team: the holly'}). Hand out the wrapper flat and the insert card symbol side up, with a sticker or ribbon to close the parcel.`), use: 'By hand' },
     ];
     case 'cipherWheel': return [
-      { id: 'wheels', title: 'Print the wheels', files: named(files, /-wheel\.svg$/), material: material(p, 'discs'),
+      { id: 'wheels', title: 'Print the wheels', files: named(files, /-wheel\.(svg|png)$/), material: material(p, 'discs'),
         text: cutBy(p) === 'hand' ? 'Print each team’s wheel at 100% (no “fit to page”).' : 'Cricut Print Then Cut: in Design Space upload a team’s wheel and the wheel cut file (step 2) and line them up. Select both and click Attach (bottom of the Layers panel), so the discs are cut from the printed wheel and not on a separate mat. Then print it from Design Space.' },
       cutBy(p) === 'hand'
         ? { id: 'cut', title: 'Cut out the discs', files: [], text: 'Cut out both discs along their printed edges with a circle cutter or scissors, and make the centre holes with a small hole punch or a pin.' }
-        : { id: 'cut', title: 'Cut out the discs', files: named(files, /-wheel-cut\.svg$/), text: 'Put the printed sheet on the mat: Design Space reads the marks and cuts both discs and their centre holes.' },
+        : { id: 'cut', title: 'Cut out the discs', files: named(files, /-wheel-cut\.(svg|png)$/), text: 'Put the printed sheet on the mat: Design Space reads the marks and cuts both discs and their centre holes.' },
       { id: 'join', title: 'Put it together', files: [], text: 'Put the small disc on the big one, push a paper fastener (brad) through both centre holes and open its legs at the back. The inner disc should turn freely.' },
-      { id: 'cards', title: 'Print the message cards', files: named(files, /-card\.svg$/), text: 'Print each team’s message card: it gives the key and the coded answer for that team’s wheel only.' },
+      { id: 'cards', title: 'Print the message cards', files: named(files, /-card\.(svg|png)$/), text: 'Print each team’s message card: it gives the key and the coded answer for that team’s wheel only.' },
       { id: 'check', title: 'Test it', files: [], check: 'read', text: 'Set the wheel to the key on the message card and decode the message.' },
       pack('Give each team its own wheel and message card: the files are named by team.'),
     ];
@@ -128,11 +128,11 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
       ];
     }
     case 'scytale': return [
-      { id: 'strips', title: 'Print the strips', files: named(files, /-strip(-\d+)?\.svg$/), material: material(p, 'strip'),
+      { id: 'strips', title: 'Print the strips', files: named(files, /-strip(-\d+)?\.(svg|png)$/), material: material(p, 'strip'),
         text: cutBy(p) === 'hand' ? 'Print each team’s strip sheets at 100% (no “fit to page”) on plain paper: card won’t wind tightly.' : 'Cricut Print Then Cut: in Design Space upload each strip sheet and its cut file (step 2). Select both and click Attach (bottom of the Layers panel), one sheet at a time, so each cut file stays with its own sheet and doesn’t go on a separate mat. Then print it from Design Space on plain paper (card won’t wind tightly).' },
       cutBy(p) === 'hand'
         ? { id: 'cut', title: 'Cut the strips', files: [], text: 'Cut the strips out along their printed edges with a craft knife and steel ruler.' }
-        : { id: 'cut', title: 'Cut the strips', files: named(files, /-strip(-\d+)?-cut\.svg$/), text: 'Put the printed sheet on the mat: Design Space reads the marks and cuts the strips.' },
+        : { id: 'cut', title: 'Cut the strips', files: named(files, /-strip(-\d+)?-cut\.(svg|png)$/), text: 'Put the printed sheet on the mat: Design Space reads the marks and cuts the strips.' },
       { id: 'tape', title: 'Tape them end to end', files: [], text: 'Tape the pieces end to end in number order (1/3, 2/3, …), on the back, ends butted together with no gap.' },
       { id: 'check', title: 'Test it', files: [], check: 'read',
         text: `Hold ${p.object} level (or stand facing it), START end at the left, and wind the strip down over the front and round, each turn just to the right of the last, edges touching with no overlap. One line along it reads the answer, left to right. On a slightly thinner object, leave small even gaps between turns.` },
@@ -142,20 +142,20 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
       const hand = cutBy(p) === 'hand';
       const attach = (what: string, file: string) => `Cricut Print Then Cut: in Design Space upload ${what} and its cut file (step 3). Select both and click Attach (bottom of the Layers panel), so the cuts stay with the print: if they aren’t attached, Design Space prints ${what} and cuts on a separate, blank mat. Then print it from Design Space${file}.`;
       return [
-        { id: 'board', title: 'Print the board', files: named(files, /-board\.svg$/), material: material(p, 'board'),
+        { id: 'board', title: 'Print the board', files: named(files, /-board\.(svg|png)$/), material: material(p, 'board'),
           text: hand ? 'Print each team’s board at 100% (no “fit to page”) on card.' : attach('each team’s board', ' on card') },
-        { id: 'strips', title: 'Print the strips', files: named(files, /-strips(-\d+)?\.svg$/), material: material(p, 'strips'),
+        { id: 'strips', title: 'Print the strips', files: named(files, /-strips(-\d+)?\.(svg|png)$/), material: material(p, 'strips'),
           text: hand ? 'Print each team’s strip sheets at 100% (no “fit to page”) on paper or thin card.' : attach('each strip sheet', ' on paper or thin card, one sheet at a time') },
         hand
           ? { id: 'cut', title: 'Cut them out', files: [], text: 'Cut out the board and every strip along their printed edges with a craft knife and steel ruler. Cut each slit along its dark line, right to both ends, so a strip slides through.' }
-          : { id: 'cut', title: 'Cut them out', files: named(files, /-(board|strips(-\d+)?)-cut\.svg$/), text: 'Put each printed sheet on the mat: Design Space reads the marks and cuts the board’s outline and slits, or the strips. Push the slits open with a fingernail.' },
+          : { id: 'cut', title: 'Cut them out', files: named(files, /-(board|strips(-\d+)?)-cut\.(svg|png)$/), text: 'Put each printed sheet on the mat: Design Space reads the marks and cuts the board’s outline and slits, or the strips. Push the slits open with a fingernail.' },
         { id: 'check', title: 'Test it', files: [], check: 'read',
           text: 'Solve the clues and tuck the blank end of each word’s strip into the slit beside its clue, letters up, so the strip lies along its row. Read the shaded column top to bottom: it spells the answer. The decoy strips are left over.' },
         pack('Take the strips out, shuffle each team’s strips (decoys included) and put them in an envelope with that team’s board. Every team’s board and strips are different, so keep them together.'),
       ];
     }
     case 'sliceform': return [
-      { id: 'cut', title: 'Cut the pieces', files: named(files, /-pieces(-\d+)?\.svg$/), material: material(p, 'pieces'),
+      { id: 'cut', title: 'Cut the pieces', files: named(files, /-pieces(-\d+)?\.(svg|png)$/), material: material(p, 'pieces'),
         text: `Each pieces sheet is A4. Upload each to Cricut Design Space at 100% (${SLICEFORM_SHEET_MM.w} × ${SLICEFORM_SHEET_MM.h} mm), put an A4 sheet of card on the mat and cut it: light must only get through the holes. Use a fresh blade${p.marked ? '; draw the grey labels with a Cricut pen, or hide them' : ' and hide the grey label'}. The holes are small, so a Cricut Maker’s blade does best.` },
       { id: 'weed', title: 'Weed the holes', files: [], text: 'Push out every hole: a blocked hole is a missing bit of a letter in the shadow.' },
       { id: 'check', title: 'Test it', files: [], check: 'read',

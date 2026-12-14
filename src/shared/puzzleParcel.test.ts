@@ -55,7 +55,7 @@ describe('folded parcel', () => {
 
   it('makes a wrapper and a symbol side for everyone, and a letter side per team', () => {
     const files = parcelFiles(p, two, { where: 'Checkpoint 7 · Wrap the Last Present', checkpointId: 'present' });
-    expect(files.map((f) => f.fileName)).toEqual(['parcel-wrapper.svg', 'parcel-symbols.svg', 'parcel-elves-letters.svg', 'parcel-reindeers-letters.svg']);
+    expect(files.map((f) => f.fileName)).toEqual(['parcel-wrapper.svg', 'parcel-symbols.png', 'parcel-elves-letters.png', 'parcel-reindeers-letters.png']);
     expect(files[2].label).toMatch(/letter side \(holly\)/);
   });
 

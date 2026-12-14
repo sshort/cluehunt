@@ -48,10 +48,10 @@ const CUT_KINDS = new Set<MadePuzzle['kind']>(['gridMask', 'sliceform', 'parcel'
 
 /** Which part of its puzzle a generated file is, from its file name. */
 export function partOfFile(kind: MadePuzzle['kind'], fileName = ''): string {
-  if (kind === 'gridMask') return /-mask\.svg$/.test(fileName) ? 'mask' : 'grid';
-  if (kind === 'jigsaw') return /-pieces\.svg$/.test(fileName) ? 'backing' : 'picture';
-  if (kind === 'parcel') return /-wrapper\.svg$/.test(fileName) ? 'wrapper' : 'insert';
-  if (kind === 'acrostic') return /-strips(-\d+)?(-cut)?\.svg$/.test(fileName) ? 'strips' : 'board';
+  if (kind === 'gridMask') return /-mask\.(svg|png)$/.test(fileName) ? 'mask' : 'grid';
+  if (kind === 'jigsaw') return /-pieces\.(svg|png)$/.test(fileName) ? 'backing' : 'picture';
+  if (kind === 'parcel') return /-wrapper\.(svg|png)$/.test(fileName) ? 'wrapper' : 'insert';
+  if (kind === 'acrostic') return /-strips(-\d+)?(-cut)?\.(svg|png)$/.test(fileName) ? 'strips' : 'board';
   return PUZZLE_PARTS[kind][0].key;
 }
 

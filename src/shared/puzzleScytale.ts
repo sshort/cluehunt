@@ -7,7 +7,7 @@
 // A thinner object works too: players leave small gaps between the turns, which lengthens each turn
 // until the letters line up again. A thicker one can't (the strip would have to overlap), so the
 // organiser gives the thickest diameter. Long strips come in numbered pieces to tape end to end.
-import { CUT, esc, fileSlug, LETTERS, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
+import { CUT, esc, fileSlug, forDesignSpace, LETTERS, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import type { PrintableFile } from './types';
 import { cutBy } from './cutMethod';
@@ -194,7 +194,8 @@ export function scytaleFiles(p: ScytalePuzzle, variants: PuzzleVariant[], place:
     return Array.from({ length: count }, (_, s) => {
       const of = count > 1 ? ` (sheet ${s + 1} of ${count})` : '';
       return [
-        puzzleFile(place, `${p.name} · ${v.name} strip${of}`, scytalePrintSvg(p, v, s), `${base}-strip${count > 1 ? `-${s + 1}` : ''}.svg`, `A ${Math.round(g.width)} mm strip, ${total} mm long${pieces > 1 ? ` in ${pieces} pieces to tape end to end, in number order` : ''}, to wind round ${p.object} (${p.diameterMm} mm). Print at 100% on plain paper (about 90 gsm).`, v.team),
+        ((f: PrintableFile) => cutBy(p) === 'hand' ? f : forDesignSpace(f))(puzzleFile(place, `${p.name} · ${v.name} strip${of}`, scytalePrintSvg(p, v, s), `${base}-strip${count > 1 ? `-${s + 1}` : ''}.svg`,
+          `A ${Math.round(g.width)} mm strip, ${total} mm long${pieces > 1 ? ` in ${pieces} pieces to tape end to end, in number order` : ''}, to wind round ${p.object} (${p.diameterMm} mm). ${cutBy(p) === 'hand' ? 'Print at 100%' : 'Print it from Design Space, with its cut lines attached,'} on plain paper (about 90 gsm).`, v.team)),
         ...(cutBy(p) === 'hand' ? [] : [puzzleFile(place, `${p.name} · ${v.name} strip cut file${of}`, scytaleCutSvg(p, v, s), `${base}-strip${count > 1 ? `-${s + 1}` : ''}-cut.svg`, 'Cricut cut file: attach it to the strip sheet for Print Then Cut, or cut the strips with a craft knife and ruler.', v.team)]),
       ];
     }).flat();
