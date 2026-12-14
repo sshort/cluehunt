@@ -5,7 +5,7 @@
 // letter of its answer); decoy strips, shared by every team, answer none of the clues, so the
 // strips' first letters can't simply be rearranged into the answer.
 //
-// Both board and strips fit Cricut Print Then Cut (171 × 235 mm): the board's cut file cuts its
+// Both board and strips fit Cricut Print Then Cut (PRINT_THEN_CUT_MM, bleed included): the board's cut file cuts its
 // outline and slits, the strips' cut file each strip. By hand, the same lines are printed to cut along.
 import { CUT, esc, fileSlug, forDesignSpace, n, puzzleFile, puzzleWord, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';

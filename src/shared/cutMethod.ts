@@ -1,6 +1,6 @@
 // How a puzzle that's both printed and cut gets cut: on a Cricut from the mat's corner (print, stick
 // if it's a sticker, then cut: no registration marks, so any size up to the mat), Cricut Print Then
-// Cut (Design Space prints registration marks and cuts round them: exact, up to 171 × 235 mm) or by
+// Cut (Design Space prints registration marks and cuts round them: exact, up to 165 × 228 mm, leaving room for its bleed) or by
 // hand (lines printed to cut along). Kinds that are only cut, or only printed, have no choice.
 import type { MadePuzzle } from './puzzles';
 
@@ -13,7 +13,7 @@ export interface CutChoice { key: CutBy; label: string; blurb: string }
 
 /** The ways this kind can be cut, the default first; none when there's no choice. */
 export function cutChoices(p: MadePuzzle): CutChoice[] {
-  const ptc = (what: string): CutChoice => ({ key: 'printThenCut', label: 'Print Then Cut', blurb: `Design Space prints ${what} with registration marks, then the Cricut reads them and cuts exactly round it. Up to 171 × 235 mm.` });
+  const ptc = (what: string): CutChoice => ({ key: 'printThenCut', label: 'Print Then Cut', blurb: `Design Space prints ${what} with registration marks, then the Cricut reads them and cuts exactly round it. Up to 165 × 228 mm (Design Space’s 171 × 235 mm, less its bleed).` });
   if (p.kind === 'jigsaw') return [
     { key: 'print', label: 'Print, stick, cut', blurb: `Print the picture ${BLEED_MM} mm bigger all round on sticker paper, stick it to the board, then cut it on the Cricut from the corner of the mat. No marks to read through the sticker, and any size up to the mat. A jigsaw’s cuts needn’t line up with the picture, so a millimetre or two off doesn’t show.` },
     ptc('the picture'),
