@@ -460,7 +460,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         kind: s.lock.kind,
         finish: ['code', 'word', 'host'].includes(s.lock.finish) ? s.lock.finish : 'code',
         ...(Number.isInteger(s.lock.wheels) && s.lock.wheels >= 2 && s.lock.wheels <= 10 ? { wheels: s.lock.wheels } : {}),
-        ...(typeof s.lock.second?.code === 'string' && /^\d{1,10}$/.test(s.lock.second.code) ? { second: { code: s.lock.second.code } } : {}),
+        ...(typeof s.lock.second?.code === 'string' && /^[\d-]{1,17}$/.test(s.lock.second.code) ? { second: { code: s.lock.second.code } } : {}),
       } } : {}),
       hints: [hints[0] ?? '', hints[1] ?? '', hints[2] ?? ''],
       ...(typeof s.phaseId === 'string' && phaseIds.has(s.phaseId) ? { phaseId: s.phaseId } : {}),

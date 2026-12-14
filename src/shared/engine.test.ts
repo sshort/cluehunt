@@ -758,6 +758,23 @@ describe('a second lock on the box: the first team gets the cryptex, later teams
     expect(E.secondLockCode(sealHunt(hunt, 'g1', 'JINGLE'), 'JUNGLE')).toBeNull();
   });
 
+  it('takes a safe-style code of up to six two-digit numbers, sealed with its dashes', () => {
+    expect(E.cleanSecondLockCode('12 34, 5')).toBe('12-34-5');
+    expect(E.cleanSecondLockCode('7 – 14 – 21')).toBe('7-14-21');
+    for (const ok of ['347', '12-34-56', '7-4', '1-2-3-4-5-6']) expect(E.SECOND_LOCK_CODE.test(ok)).toBe(true);
+    for (const bad of ['', '7', '123-4', '12-34-', '1-2-3-4-5-6-7', '12345678901']) expect(E.SECOND_LOCK_CODE.test(bad)).toBe(false);
+    expect(E.secondLockCodeText('12-4-56')).toBe('12 – 4 – 56');
+    const hunt = seedHunt();
+    hunt.stops.at(-1)!.lock = { kind: 'cryptex', finish: 'host', second: { code: '12-4-56' } };
+    const combo = E.combination(hunt);
+    const sealed = sealHunt(hunt, 'salt', combo);
+    expect(JSON.stringify(sealed)).not.toContain('12-4-56');
+    expect(E.secondLockCode(sealed, combo)).toBe('12-4-56');
+    const r = parseHuntFile(exportHunt(hunt), seedHunt());
+    if (!r.ok) throw new Error(r.error);
+    expect(r.hunt.stops.at(-1)!.lock!.second).toEqual({ code: '12-4-56' });
+  });
+
   it('keeps the second lock in hunt files', () => {
     const hunt = seedHunt();
     hunt.stops.at(-1)!.lock = { kind: 'cryptex', finish: 'host', second: { code: '347' } };

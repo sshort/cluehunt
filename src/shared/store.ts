@@ -1474,7 +1474,7 @@ export function eventText(d: DB, e: HuntEvent): string {
     case 'gm_message':
       return `Message to ${team}: “${e.data?.text}”`;
     case 'gm_lock':
-      return e.data?.lock === 'first' ? `${team} given the first lock` : e.data?.lock === 'second' ? `${team} given the second lock (the combination padlock)` : `${team}’s lock set by who got there first`;
+      return e.data?.lock === 'first' ? `${team} given the first lock` : e.data?.lock === 'second' ? `${team} given the second lock (the combination lock)` : `${team}’s lock set by who got there first`;
     case 'announce':
       return `Announcement: “${e.data?.text}”`;
     case 'wave':

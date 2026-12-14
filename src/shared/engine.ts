@@ -155,6 +155,19 @@ export function finaleLock(hunt: Hunt, st: TeamState, states: TeamState[]): 'fir
   return before ? 'second' : 'first';
 }
 
+/** A second lock's code: digits for a padlock ('347'), or 2–6 numbers of one or two digits for a safe-style dial ('12-34-56'). */
+export const SECOND_LOCK_CODE = /^(\d{2,10}|\d{1,2}(-\d{1,2}){1,5})$/;
+
+/** What's typed as a second lock's code, tidied: spaces, commas, dots and dashes between numbers become one dash. */
+export function cleanSecondLockCode(input: string): string {
+  return input.replace(/[^\d\s,.\-–]/g, '').replace(/[\s,.\-–]+/g, '-').replace(/^-/, '').slice(0, 17);
+}
+
+/** A second lock's code as players see it: '12 – 34 – 56' for a dial, the digits for a padlock. */
+export function secondLockCodeText(code: string): string {
+  return code.split('-').join(' – ');
+}
+
 /** The second lock's code, if `combo` is the finale's combination (null: it isn't, or there's no second lock). */
 export function secondLockCode(hunt: Hunt, combo: string): string | null {
   const second = physicalLock(hunt)?.second;

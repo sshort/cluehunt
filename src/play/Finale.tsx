@@ -56,7 +56,7 @@ function FinaleBody() {
   // A real lock at the finale (null: the cryptex on this screen).
   const lock = E.physicalLock(hunt);
   const name = E.lockName(hunt);
-  // A second lock on the box: the first team here opens the lock above, the rest a combination padlock.
+  // A second lock on the box: the first team here opens the lock above, the rest a combination lock.
   const race = lock?.second && (atFinale || open) ? finaleRace(db, me.team) : null;
   const deciding = !!race && !open && (race.checking || !race.lock);
   const second = race?.lock === 'second';
@@ -89,15 +89,15 @@ function FinaleBody() {
     : lock.finish === 'word' ? 'Once it’s open, type the word you find inside.' : 'Once it’s open, show the host: they’ll mark you finished.';
   const lead = !lock ? `Set the wheels to ${what}.`
     : deciding ? 'Checking which lock is yours…'
-    : second ? (padlock ? `Set the combination padlock on the box to ${padlock.code}. ${lock.finish === 'code' ? 'Once it’s open, record your finish below.' : then}`
-      : `${race?.first ?? 'Another team'} ${race?.chosen ? 'has' : 'got here first and has'} the ${name}, but there’s another way in. ${letters ? 'Unscramble your letters and enter the word' : `Enter your ${digitStops.length} digits, in the order listed below,`} here to get the code for the combination padlock.`)
+    : second ? (padlock ? `${padlock.code.includes('-') ? 'Dial the combination lock on the box to' : 'Set the combination lock on the box to'} ${E.secondLockCodeText(padlock.code)}. ${lock.finish === 'code' ? 'Once it’s open, record your finish below.' : then}`
+      : `${race?.first ?? 'Another team'} ${race?.chosen ? 'has' : 'got here first and has'} the ${name}, but there’s another way in. ${letters ? 'Unscramble your letters and enter the word' : `Enter your ${digitStops.length} digits, in the order listed below,`} here to get the code for the combination lock.`)
     : `${race ? (race.chosen ? `The ${name} is yours! ` : `You’re first: the ${name} is yours! `) : ''}Set the real ${name} to ${what}. ${then}`;
 
   return (
     <div className="phone-body" style={{ color: 'var(--bg)', padding: '28px 22px 22px', gap: 16 }}>
       <div className="col" style={{ gap: 6 }}>
         <div className="eyebrow" style={{ color: 'var(--brass)' }}>GRAND FINALE</div>
-        <h1 className="display" style={{ fontSize: 30, lineHeight: 1.1 }}>{lock && open ? (race ? 'The box is open' : `The ${name} is open`) : second ? 'Open the padlock' : lock ? `Open the real ${name}` : 'Open the Venue Cryptex'}</h1>
+        <h1 className="display" style={{ fontSize: 30, lineHeight: 1.1 }}>{lock && open ? (race ? 'The box is open' : `The ${name} is open`) : second ? 'Open the combination lock' : lock ? `Open the real ${name}` : 'Open the Venue Cryptex'}</h1>
         {!(lock && open) && <div style={{ fontSize: 14, color: '#C9D0CB', lineHeight: 1.45 }}>{lead}</div>}
       </div>
 
@@ -106,13 +106,13 @@ function FinaleBody() {
           <label className="lbl" style={{ color: '#C9D0CB' }}>{letters ? 'Your word' : 'Your digits, in order'}
             <input className="fld" value={entry} onChange={(e) => { setEntry(e.target.value); setResult(null); }} autoComplete="off" autoCapitalize="characters" inputMode={letters ? 'text' : 'numeric'} disabled={!!phase} />
           </label>
-          <button type="submit" disabled={!entry.trim() || !!phase} style={{ height: 54, borderRadius: 14, border: 0, background: 'var(--brass)', color: '#2A1E06', fontWeight: 600, fontSize: 16 }}>Get the padlock code</button>
+          <button type="submit" disabled={!entry.trim() || !!phase} style={{ height: 54, borderRadius: 14, border: 0, background: 'var(--brass)', color: '#2A1E06', fontWeight: 600, fontSize: 16 }}>Get the combination</button>
         </form>
       )}
       {second && !open && padlock && (
         <div className="card r16" role="status" style={{ background: '#34413A', border: 0, color: 'var(--bg)', textAlign: 'center', gap: 6 }}>
-          <span style={{ color: '#C9D0CB', fontSize: 14 }}>The padlock code</span>
-          <b className="display" style={{ fontSize: 40, letterSpacing: '.25em', color: 'var(--brass)' }}>{padlock.code}</b>
+          <span style={{ color: '#C9D0CB', fontSize: 14 }}>The combination</span>
+          <b className="display" style={{ fontSize: 40, letterSpacing: padlock.code.includes('-') ? '.05em' : '.25em', color: 'var(--brass)' }}>{E.secondLockCodeText(padlock.code)}</b>
         </div>
       )}
       {second && !open && atFinale && padlock && lock?.finish === 'code' && (
@@ -133,7 +133,7 @@ function FinaleBody() {
         </form>
       )}
       {!dial && !open && atFinale && !deciding && (!second || padlock) && lock?.finish === 'host' && (
-        <div className="note" style={{ background: '#34413A', color: 'var(--bg)', border: 0 }}>Show the host your open {second ? 'padlock' : name}. They’ll mark your team finished, and this screen will update.</div>
+        <div className="note" style={{ background: '#34413A', color: 'var(--bg)', border: 0 }}>Show the host your open {second ? 'lock' : name}. They’ll mark your team finished, and this screen will update.</div>
       )}
 
       {dial && <CryptexDevice
