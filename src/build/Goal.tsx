@@ -157,6 +157,17 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
           {small('finish', lock.finish === 'word', () => setFinish('word'), `They type a word they find inside the ${name === 'padlock' ? 'box' : 'cryptex'}`)}
           {small('finish', lock.finish === 'host', () => setFinish('host'), 'The host marks them finished (Games Master → Finished)')}
         </div>
+        <label className="row small" style={{ gap: 6, fontWeight: 600 }}>
+          <input type="checkbox" checked={!!lock.second} onChange={(e) => edit((s) => { if (!s.lock) return; if (e.target.checked) s.lock.second = { code: '' }; else delete s.lock.second; })} />
+          A second lock on the box, for the teams that arrive later
+        </label>
+        {lock.second && (
+          <label className="lbl">Combination padlock code
+            <input className="fld sm" inputMode="numeric" maxLength={10} style={{ width: 140, letterSpacing: '.12em' }} value={lock.second.code} placeholder="e.g. 347"
+              onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 10); edit((s) => { if (s.lock?.second) s.lock.second.code = v; }); }} />
+            <span className="small muted">The first team to reach {fin.name} gets the {name}. Every team after it gets this code on the phone once it enters {letters ? 'the word' : 'the code'}, for a combination padlock on the same box. The Games Master can swap a team’s lock.</span>
+          </label>
+        )}
         {lock.finish === 'word' && (
           <label className="lbl">The word inside
             <input className="fld sm" value={fin.answer?.value ?? ''} placeholder="e.g. TREASURE" onChange={(e) => edit((s) => { s.answer = { value: e.target.value, match: 'list', prompt: 'The word inside' }; })} />

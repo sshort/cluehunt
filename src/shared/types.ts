@@ -201,6 +201,12 @@ export interface PhysicalLock {
   kind: 'cryptex' | 'padlock';
   wheels?: number; // how many number wheels it has (the Builder checks the digit count matches)
   finish: 'code' | 'word' | 'host';
+  /**
+   * A second real lock on the same box: a combination padlock with this code (digits). The first team
+   * to reach the finale opens the lock above; every team after it gets this code on the phone once it
+   * enters the combination (players' copy: code blank, `sealed` holds it, opened by the combination).
+   */
+  second?: { code: string; sealed?: number[] };
 }
 
 /**
@@ -428,6 +434,7 @@ export type EventKind =
   | 'gm_hint'
   | 'gm_hotcold'
   | 'gm_message'
+  | 'gm_lock' // which lock a team opens at a finale with a second lock (data: lock 'first' | 'second')
   // session-wide
   | 'announce'
   | 'wave'

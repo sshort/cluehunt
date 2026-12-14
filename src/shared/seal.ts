@@ -145,6 +145,18 @@ function unseal(stop: Stop, seals: number[] | undefined, salt: string, input: st
   return i < 0 ? null : (seals[i] - key(salt, form) + mod) % mod;
 }
 
+/** One digit key per place of the second lock's code, from the combination. */
+const secondKeys = (salt: string, combo: string, n: number) => {
+  const h = hashOf(salt, 'second-lock', combo);
+  return Array.from({ length: n }, (_, i) => parseInt(h.slice(i * 6, i * 6 + 6), 16) % 10);
+};
+
+/** The second lock's code, from its sealed digits and the finale's combination (checked by the caller). */
+export function unsealSecondCode(sealed: number[], salt: string, combo: string): string {
+  const k = secondKeys(salt, combo, sealed.length);
+  return sealed.map((d, i) => (d - k[i] + 10) % 10).join('');
+}
+
 /**
  * The hunt as a player's phone receives it. `salt` should differ per game (the
  * game id), so equal answers in two games don't hash alike.
@@ -164,6 +176,10 @@ export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
       delete out.digit;
       const keys = s.answer ? forms : [s.code.toUpperCase().replace(/[^A-Z0-9]/g, '')];
       out.sealedDigit = keys.map((k) => (s.digit! + keyDigit(salt, k)) % 10);
+    }
+    if (s.lock?.second) {
+      const k = secondKeys(salt, combination, s.lock.second.code.length);
+      out.lock = { ...s.lock, second: { code: '', sealed: [...s.lock.second.code].map((d, i) => (+d + k[i]) % 10) } };
     }
     if (s.letter) {
       delete out.letter;

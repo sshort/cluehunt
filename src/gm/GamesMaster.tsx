@@ -221,6 +221,7 @@ export function GamesMaster() {
 
   const quick = gameMessages(hunt.quickMessages);
   const f = featuresOf(hunt);
+  const raceLock = !!E.physicalLock(hunt)?.second; // a second lock on the box: the GM can swap who has which
   const lastHelp = (teamId: string) => [...db.events].reverse().find((e) => e.kind === 'help' && e.teamId === teamId && e.session === 'live');
   const status = session.ended ? ['ENDED', '#56645B'] : session.paused ? ['PAUSED', '#B5832A'] : ['LIVE', '#2F6B4F'];
   // What phones did lately: joins and messages to the Games Master (test play is labelled).
@@ -398,6 +399,13 @@ export function GamesMaster() {
                             {s.started && !s.finished && s.index === E.finaleIndex(hunt) && E.physicalLock(hunt)?.finish === 'host'
                               ? <button className="mini" style={{ background: 'var(--brass)', color: '#2A1E06', borderColor: 'transparent' }} title={`${s.team.name} opened the ${E.lockName(hunt)}: mark them finished`} aria-label={`Mark ${s.team.name} finished`} onClick={() => { if (confirm(`Mark ${s.team.name} finished? Do this once they’ve shown you the open ${E.lockName(hunt)}.`)) gm.unlock(s.team, `Opened the real ${E.lockName(hunt)}`); }}>Finished</button>
                               : <button className="mini" title={`Unlock ${s.stop?.name ?? 'this checkpoint'} for ${s.team.name}`} aria-label={`Unlock checkpoint for ${s.team.name}`} disabled={!s.started || s.finished} onClick={() => { const r = prompt(`Unlock ${s.stop?.name} for ${s.team.name}? Reason for the log:`, ''); if (r !== null) gm.unlock(s.team, r); }}>Unlock</button>}
+                            {raceLock && s.index === E.finaleIndex(hunt) && !s.finished && (() => {
+                              const mine = E.finaleLock(hunt, s, states);
+                              const other = mine === 'first' ? 'second' : 'first';
+                              return <button className="mini" title={`${s.team.name} has the ${mine === 'first' ? E.lockName(hunt) : 'combination padlock'}${s.lockChoice ? ' (your choice)' : ' (first to arrive gets the ' + E.lockName(hunt) + ')'}`}
+                                onClick={() => { if (confirm(`Give ${s.team.name} the ${other === 'first' ? E.lockName(hunt) : 'combination padlock'} instead?`)) gm.finaleLock(s.team, other); }}>
+                                {mine === 'first' ? `Has the ${E.lockName(hunt)}` : 'Has the padlock'} · swap</button>;
+                            })()}
                             {f.hints && <button className="mini" disabled={!s.started || s.finished || s.hintsShown >= 3} onClick={() => gm.grantHint(s.team)}>Grant hint</button>}
                             <button className="mini" onClick={() => setMsgTo(s)}>Message</button>
                             <button className="mini" onClick={() => setPlayersOf(s.team.id)}>Players</button>

@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fx } from '../shared/feedback';
 import { CryptexDevice } from '../components/CryptexDevice';
 import { Link } from 'react-router-dom';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
-import { answer, clock, finale, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
+import { answer, clock, finale, finaleRace, secondLockCode, syncNow, teamState, useDB, useFeatures, useMe, useNow } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { PhaseClosed } from './Scan';
 import { FeatureGate, PlayShell } from './PlayShell';
@@ -56,7 +56,24 @@ function FinaleBody() {
   // A real lock at the finale (null: the cryptex on this screen).
   const lock = E.physicalLock(hunt);
   const name = E.lockName(hunt);
-  const dial = !lock || lock.finish === 'code'; // the wheels on screen record the finish
+  // A second lock on the box: the first team here opens the lock above, the rest a combination padlock.
+  const race = lock?.second && (atFinale || open) ? finaleRace(db, me.team) : null;
+  const deciding = !!race && !open && (race.checking || !race.lock);
+  const second = race?.lock === 'second';
+  useEffect(() => { if (deciding) syncNow(); }, [deciding]);
+  const [entry, setEntry] = useState('');
+  const [padlock, setPadlock] = useState<{ code: string; combo: string } | null>(null);
+  const tryEntry = () => {
+    const code = secondLockCode(me, entry);
+    if (code) {
+      fx.success();
+      setPadlock({ code, combo: entry });
+    } else {
+      fx.fail();
+      setResult({ ok: false, text: letters ? 'Not quite. Try your letters in another order.' : 'Not quite. Check the order of your digits.' });
+    }
+  };
+  const dial = (!lock || lock.finish === 'code') && !deciding && !second; // the wheels on screen record the finish
   const [word, setWord] = useState('');
   const tryWord = () => {
     const r = answer(me, word);
@@ -67,36 +84,56 @@ function FinaleBody() {
     }
   };
   const what = letters ? `your ${letterTotal} letters, unscrambled into a word` : `your ${digitStops.length} digits, in the order listed below`;
-  const lead = !lock
-    ? `Set the wheels to ${what}.`
-    : `Set the real ${name} to ${what}. ` + (lock.finish === 'code'
-      ? 'Once it’s open, enter the same code here to record your finish.'
-      : lock.finish === 'word' ? 'Once it’s open, type the word you find inside.' : 'Once it’s open, show the host: they’ll mark you finished.');
+  const then = !lock ? '' : lock.finish === 'code'
+    ? 'Once it’s open, enter the same code here to record your finish.'
+    : lock.finish === 'word' ? 'Once it’s open, type the word you find inside.' : 'Once it’s open, show the host: they’ll mark you finished.';
+  const lead = !lock ? `Set the wheels to ${what}.`
+    : deciding ? 'Checking which lock is yours…'
+    : second ? (padlock ? `Set the combination padlock on the box to ${padlock.code}. ${lock.finish === 'code' ? 'Once it’s open, record your finish below.' : then}`
+      : `${race?.first ?? 'Another team'} ${race?.chosen ? 'has' : 'got here first and has'} the ${name}, but there’s another way in. ${letters ? 'Unscramble your letters and enter the word' : `Enter your ${digitStops.length} digits, in the order listed below,`} here to get the code for the combination padlock.`)
+    : `${race ? (race.chosen ? `The ${name} is yours! ` : `You’re first: the ${name} is yours! `) : ''}Set the real ${name} to ${what}. ${then}`;
 
   return (
     <div className="phone-body" style={{ color: 'var(--bg)', padding: '28px 22px 22px', gap: 16 }}>
       <div className="col" style={{ gap: 6 }}>
         <div className="eyebrow" style={{ color: 'var(--brass)' }}>GRAND FINALE</div>
-        <h1 className="display" style={{ fontSize: 30, lineHeight: 1.1 }}>{lock && open ? `The ${name} is open` : lock ? `Open the real ${name}` : 'Open the Venue Cryptex'}</h1>
+        <h1 className="display" style={{ fontSize: 30, lineHeight: 1.1 }}>{lock && open ? (race ? 'The box is open' : `The ${name} is open`) : second ? 'Open the padlock' : lock ? `Open the real ${name}` : 'Open the Venue Cryptex'}</h1>
         {!(lock && open) && <div style={{ fontSize: 14, color: '#C9D0CB', lineHeight: 1.45 }}>{lead}</div>}
       </div>
 
+      {second && !open && atFinale && !padlock && (
+        <form className="col" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (entry.trim()) tryEntry(); }}>
+          <label className="lbl" style={{ color: '#C9D0CB' }}>{letters ? 'Your word' : 'Your digits, in order'}
+            <input className="fld" value={entry} onChange={(e) => { setEntry(e.target.value); setResult(null); }} autoComplete="off" autoCapitalize="characters" inputMode={letters ? 'text' : 'numeric'} disabled={!!phase} />
+          </label>
+          <button type="submit" disabled={!entry.trim() || !!phase} style={{ height: 54, borderRadius: 14, border: 0, background: 'var(--brass)', color: '#2A1E06', fontWeight: 600, fontSize: 16 }}>Get the padlock code</button>
+        </form>
+      )}
+      {second && !open && padlock && (
+        <div className="card r16" role="status" style={{ background: '#34413A', border: 0, color: 'var(--bg)', textAlign: 'center', gap: 6 }}>
+          <span style={{ color: '#C9D0CB', fontSize: 14 }}>The padlock code</span>
+          <b className="display" style={{ fontSize: 40, letterSpacing: '.25em', color: 'var(--brass)' }}>{padlock.code}</b>
+        </div>
+      )}
+      {second && !open && atFinale && padlock && lock?.finish === 'code' && (
+        <button onClick={() => { const r = finale(me, padlock.combo); if (r.ok) fx.grandFanfare(); else setResult({ ok: false, text: r.reason ?? 'Not yet.' }); }} disabled={!!phase} style={{ height: 54, borderRadius: 14, border: 0, background: 'var(--brass)', color: '#2A1E06', fontWeight: 600, fontSize: 16 }}>Record our finish</button>
+      )}
       {!dial && open && (
         <div className="card r16" style={{ background: '#34413A', border: 0, color: 'var(--bg)', textAlign: 'center', gap: 6 }}>
           <b className="display" style={{ fontSize: 22, color: 'var(--brass)' }}>You’ve finished!</b>
           <span>{hunt.prize}</span>
         </div>
       )}
-      {!dial && !open && atFinale && lock?.finish === 'word' && (
+      {!dial && !open && atFinale && !deciding && (!second || padlock) && lock?.finish === 'word' && (
         <form className="col" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (word.trim()) tryWord(); }}>
-          <label className="lbl" style={{ color: '#C9D0CB' }}>The word inside the {name === 'padlock' ? 'box' : 'cryptex'}
+          <label className="lbl" style={{ color: '#C9D0CB' }}>The word inside the {name === 'padlock' || race ? 'box' : 'cryptex'}
             <input className="fld" value={word} onChange={(e) => { setWord(e.target.value); setResult(null); }} autoComplete="off" autoCapitalize="characters" disabled={!!phase} />
           </label>
           <button type="submit" disabled={!word.trim() || !!phase} style={{ height: 54, borderRadius: 14, border: 0, background: 'var(--brass)', color: '#2A1E06', fontWeight: 600, fontSize: 16 }}>Check the word</button>
         </form>
       )}
-      {!dial && !open && atFinale && lock?.finish === 'host' && (
-        <div className="note" style={{ background: '#34413A', color: 'var(--bg)', border: 0 }}>Show the host your open {name}. They’ll mark your team finished, and this screen will update.</div>
+      {!dial && !open && atFinale && !deciding && (!second || padlock) && lock?.finish === 'host' && (
+        <div className="note" style={{ background: '#34413A', color: 'var(--bg)', border: 0 }}>Show the host your open {second ? 'padlock' : name}. They’ll mark your team finished, and this screen will update.</div>
       )}
 
       {dial && <CryptexDevice
