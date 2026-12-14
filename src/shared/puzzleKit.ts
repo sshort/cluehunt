@@ -96,7 +96,9 @@ export const asPng = (file: PrintableFile, dpi = 300): PrintableFile => ({ ...fi
  */
 export function forDesignSpace(file: PrintableFile): PrintableFile {
   const size = svgSizeMm(file.path);
-  return { ...asPng(file), description: `${file.description ?? ''} A 300 dpi PNG for Design Space: upload it with Upload Image${size ? ` and check it is ${n(size.w)} × ${n(size.h)} mm` : ''}.`.trim() };
+  const inches = (mm: number) => (mm / 25.4).toFixed(2);
+  return { ...asPng(file), description: `${file.description ?? ''} A 300 dpi PNG for Design Space: upload it with Upload Image${size
+    ? `. Design Space brings it in too big: with the padlock locked, set W to ${inches(size.w)} in (${n(size.w / 10)} cm), so it is ${n(size.w)} × ${n(size.h)} mm` : ''}.`.trim() };
 }
 
 export function puzzleFile(place: PuzzlePlace, label: string, svg: string, fileName: string, description: string, team?: ClueSet): PrintableFile {
