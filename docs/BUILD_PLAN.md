@@ -4,7 +4,7 @@ Status: **plan** (written 2026-12-02). Replaces `docs/DEPLOYMENT_PLAN.md`; its c
 Phase 1 (static deploy), Phase 2 (backend services) and Phase 7 (wedding-week rules).
 
 Sources: `treasure-hunt-design/HANDOFF.md` (design, architecture, tech stack), `README.md`
-(what the working model does), `sedgeford_hunt.md` (clues).
+(what the working model does), `sedgeford_hunt.md` (clues; now `cluehunt-hunts/sedgeford/sources/`).
 
 ## Overview
 
@@ -1441,7 +1441,7 @@ the stop code and checked on the server by replaying the proof:
 - Sounds: handbells, the cracker's creak and snap, sleigh bells, paper folds, a twinkle as
   wires come clear. Existing games get the five switched on, as with every new kind.
 - **The North Pole Banquet Mystery** (`hunts/north-pole-banquet.hunt.json`): the 8-stop hunt
-  from `cluehunt_xmas_treasure_hunt.txt` (which breaks off at stop 3; stops 4–8 written here),
+  from `cluehunt_xmas_treasure_hunt.txt` (now `cluehunt-hunts/north-pole-banquet/sources/`; it breaks off at stop 3; stops 4–8 written here),
   one Christmas game per QR stop. `test/hunts.test.ts` plays every example file start to
   finish through the engine.
 - Still to do: a real-phone test of all five (touch drags, bell sound, haptics); printable
