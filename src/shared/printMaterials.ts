@@ -28,7 +28,7 @@ export const PUZZLE_PARTS: Record<MadePuzzle['kind'], { key: string; item: strin
     { key: 'discs', item: 'Cipher wheel', advice: 'White 200–250 gsm card for the discs and message card, and one paper fastener (brad) per wheel.' },
   ],
   parcel: [
-    { key: 'wrapper', item: 'Parcel wrapper', advice: 'Smooth, opaque 216 gsm cardstock. Score the fold lines before folding.' },
+    { key: 'wrapper', item: 'Parcel wrapper', advice: 'Smooth, opaque 216 gsm cardstock, or Christmas card patterned on one side, cut pattern side down so the pattern is outside. Score the fold lines before folding.' },
     { key: 'insert', item: 'Parcel insert cards', advice: 'Opaque white matte 120–160 gsm paper or card for each side. Join with thin double-sided adhesive and check that the letters can’t show through.' },
   ],
   acrostic: [

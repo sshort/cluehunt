@@ -82,7 +82,7 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
     }
     case 'parcel': return [
       { id: 'wrapper', title: 'Cut the wrappers', files: named(files, /-wrapper\.svg$/), material: material(p, 'wrapper'),
-        text: 'Upload the wrapper to Cricut Design Space and keep it at 150 × 225 mm. Ungroup it, set the blue dashed lines to Score (a scoring stylus or wheel) and the red lines to Cut, then Attach them so the folds and the tick stay in place. Hide or delete the grey label: uploaded text would be cut. Cut one per team, check every window is cut right out, and fold along the score lines.' },
+        text: 'Upload the wrapper to Cricut Design Space and keep it at 150 × 225 mm. Ungroup it, set the blue dashed lines to Score (a scoring stylus or wheel) and the red lines to Cut, then Attach them so the folds and the tick stay in place. Hide or delete the grey label: uploaded text would be cut. Cut one per team, check every window is cut right out, and fold along the score lines. For a parcel that looks wrapped, cut it from card patterned on one side (about 216–250 gsm), pattern side down on the mat: the plain, scored side goes inside and the pattern ends up outside. Thicker card: check one folds neatly round its insert first.' },
       { id: 'symbols', title: 'Print the symbol sides', files: named(files, /-symbols\.svg$/), material: material(p, 'insert'),
         text: 'Print at 100% (60 × 100 mm), one per team: every team’s is the same.' },
       { id: 'letters', title: 'Print the letter sides', files: named(files, /-letters\.svg$/), material: material(p, 'insert'),
