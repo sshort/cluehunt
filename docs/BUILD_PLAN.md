@@ -527,12 +527,14 @@ Still to do in Phase 2:
    `curl https://hunt.shortcentral.com/api/health` → `{"status":"ok","db":"ok"}`. Before
    this step, `/api/*` returns 502 and the rest of the site is unaffected.
 3. In the `api` container's terminal (Coolify → service → Terminal), add yourself and,
-   optionally, load an example hunt file (the image carries `hunts/`):
+   optionally, load an example hunt file (the image carries `hunts/`, which holds only the two
+   desk hunts since 2026-12-14; other hunts are in the sibling `cluehunt-hunts` repo, so start
+   those from the Builder with **New game → A hunt file**):
    ```sh
    node dist-server/cli.js organiser add you@example.com "Your Name"   # emails a password setup link
-   node dist-server/cli.js import hunts/sedgeford.hunt.json sedgeford you@example.com --publish
+   node dist-server/cli.js import hunts/desk-general-knowledge.hunt.json desk you@example.com --publish
    ```
-   Then `curl https://hunt.shortcentral.com/api/games/sedgeford` returns the example game.
+   Then `curl https://hunt.shortcentral.com/api/games/desk` returns the example game.
 4. If `/api/*` stays 502 while `api` is healthy, Coolify dropped the network alias: set
    `CLUEHUNT_API_UPSTREAM=<api container name>:3000` on `web`, or restore the alias.
 
@@ -686,6 +688,10 @@ Still to do in Phase 3:
 - Decision 3 follow-up: the image no longer carries any published hunt's answers. The
   bundled Sedgeford sample left the web bundle too (2026-12-04): example hunts are files in
   `hunts/`, copied only into the API image for the CLI's `import`.
+- Hunts repo (2026-12-14): every hunt except the two desk hunts moved to the sibling repo
+  `cluehunt-hunts` (one folder per hunt with its guides and images). `hunts/` keeps the desk
+  hunts as the server's examples; tests read frozen copies in `test/fixtures/`.
+  `npm run pull-hunts -- --dir ../cluehunt-hunts` pulls into it.
 
 - **Join:** starter key / team code → signed session token (JWT or signed cookie) bound to
   player + team. Re-join flow for a lost or changed phone.
@@ -773,7 +779,7 @@ the hunt itself stays data, with no venue-specific code.
 import and play. The print studio is generic supporting app work; the game content,
 locations, clues and answers live only in the hunt file.
 
-Worked example: `hunts/christmas-table.hunt.json` is an 8-checkpoint Christmas table and
+Worked example: `cluehunt-hunts/christmas-table/christmas-table.hunt.json` (in the sibling hunts repo) is an 8-checkpoint Christmas table and
 online hunt. It combines two Sight images, four Christmas mini-games, a carol question
 and a gift-box finale. Import it in Builder → Settings → Import. It needs no venue
 setup, GPS, phases, NFC or photos; four digits (4 · 2 · 8 · 6) open the finale. A host
@@ -782,9 +788,9 @@ Optional Cricut-cut masks, symbol-marked grids and team riddle cards for checkpo
 served from `public/printables/` and linked from Builder → Print. With two to four teams,
 each team's mask reveals the cryptex word on its
 matching grid and a decoy word on every other grid. Print and cutting steps are in
-`hunts/christmas-carol-mask.md`.
+`cluehunt-hunts/christmas-table/guides/christmas-carol-mask.md`.
 An optional cut-and-score parcel net and team-specific double-sided letter inserts for
-checkpoint 7 are documented in `hunts/christmas-present-fold.md`. Their SVGs are also linked
+checkpoint 7 are documented in `cluehunt-hunts/christmas-table/guides/christmas-present-fold.md`. Their SVGs are also linked
 from Builder → Print. The physical route reveals the same answer as the online clue.
 
 ### What the pack contains

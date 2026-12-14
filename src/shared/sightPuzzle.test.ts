@@ -8,7 +8,7 @@ import type { JigsawPuzzle } from './puzzleJigsaw';
 import type { MadePuzzle } from './puzzles';
 
 // The Christmas hunt: checkpoint Team Jigsaw is a Sight checkpoint where each team assembles its own jigsaw.
-const xmas = () => JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+const xmas = () => JSON.parse(readFileSync('test/fixtures/christmas-table-example.hunt.json', 'utf8')).hunt as Hunt;
 const JIGSAW = 'stop_mxeyt5uiof15';
 const elves = (h: Hunt) => h.clueSets!.find((c) => c.name === 'Team Elves')!;
 const jigsawOf = (h: Hunt, name: string) => h.puzzles!.find((p: MadePuzzle) => p.name === name) as JigsawPuzzle;

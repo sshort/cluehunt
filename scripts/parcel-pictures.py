@@ -1,7 +1,11 @@
-# Draws the parcel puzzle's how-to pictures (hunts/img/parcel-*.svg) from the real print files.
-# Run from anywhere: python3 scripts/parcel-pictures.py <repo root>
-import re, sys
+# Draws the parcel puzzle's how-to pictures (parcel-*.svg) from the real print files. The pictures
+# belong to the Christmas hunt's guide, which lives in the sibling hunts repo (cluehunt-hunts).
+# Run from anywhere: python3 scripts/parcel-pictures.py <app repo root> [output folder]
+# The output folder defaults to <app repo root>/../cluehunt-hunts/christmas-table/guides/img.
+import os, re, sys
 root = sys.argv[1]
+OUT = sys.argv[2] if len(sys.argv) > 2 else f'{root}/../cluehunt-hunts/christmas-table/guides/img'
+os.makedirs(OUT, exist_ok=True)
 P = f'{root}/public/printables/christmas-present'
 def inner(name):
     s = open(f'{P}/{name}').read()
@@ -56,7 +60,7 @@ body = [text(180, 12, 'What you make: the wrapper, then one insert card per team
         card(185, 70, SYMBOL), text(215, 180, 'Insert card: symbol side', 5.5, weight='bold'), text(215, 187, 'the same for every team', 5, fill=MUTED),
         card(265, 70, LETTERS), text(295, 180, 'Insert card: letter side', 5.5, weight='bold'), text(295, 187, 'one per team (Team A: holly)', 5, fill=MUTED),
         text(255, 205, 'Print both at 100%: 60 × 100 mm', 5, fill=MUTED)]
-open(f'{root}/hunts/img/parcel-1-pieces.svg', 'w').write(svg(340, 275, '\n'.join(body), 'The parcel wrapper and the two sides of an insert card'))
+open(f'{OUT}/parcel-1-pieces.svg', 'w').write(svg(340, 275, '\n'.join(body), 'The parcel wrapper and the two sides of an insert card'))
 
 # 2. Make each team's insert card
 stack = (f"<g transform='translate(222 44)'><rect x='4' y='-4' width='60' height='100' fill='{PAPER}' stroke='{INK}' stroke-width='0.5'/>"
@@ -70,7 +74,7 @@ body = [text(160, 12, 'Make each team’s insert card: glue the two sides back t
         text(255, 156, 'Team A’s insert card', 5.5, weight='bold'),
         text(255, 163, 'top edges level, both printed sides out', 5, fill=MUTED),
         text(160, 182, 'Make one for each team, each with its own letter side. Hand it to the team symbol side up: the letters stay hidden.', 5, fill=MUTED)]
-open(f'{root}/hunts/img/parcel-2-insert.svg', 'w').write(svg(320, 190, '\n'.join(body), 'Glue a team’s letter side behind a symbol side to make its insert card'))
+open(f'{OUT}/parcel-2-insert.svg', 'w').write(svg(320, 190, '\n'.join(body), 'Glue a team’s letter side behind a symbol side to make its insert card'))
 
 # 3. Line up the team's symbol
 x0 = 75 - SEAL_X['holly']
@@ -90,7 +94,7 @@ body = [text(185, 12, 'Players: lay the insert card letters-down, their symbol u
         text(174, 178, 'A wrong symbol still shows a real word', 5, 'start', fill=MUTED),
         text(174, 185, '(STOCKING, SNOWBALL or REINDEER), but not', 5, 'start', fill=MUTED),
         text(174, 192, 'the answer.', 5, 'start', fill=MUTED)]
-open(f'{root}/hunts/img/parcel-3-line-up.svg', 'w').write(svg(370, 265, '\n'.join(body), 'Line the team’s symbol up with the tick'))
+open(f'{OUT}/parcel-3-line-up.svg', 'w').write(svg(370, 265, '\n'.join(body), 'Line the team’s symbol up with the tick'))
 
 # 4. Fold, turn over, read
 LET = ['EN', 'VE', 'LO', 'PE']
@@ -109,4 +113,4 @@ folds = [wrapper(10, 30, labels=False),
 body = [text(170, 12, 'Fold it closed, turn it over and read the windows top to bottom', 8, weight='bold'),
         *folds, f"<path d='M168 150H186' stroke='{INK}' stroke-width='0.8' marker-end='url(#arr)'/>", text(177, 145, 'turn over', 4.5),
         *back, text(240, 155, 'Team A reads EN · VE · LO · PE', 5.5, weight='bold'), text(240, 163, '= ENVELOPE, the answer', 5.5, weight='bold', fill=HL)]
-open(f'{root}/hunts/img/parcel-4-fold-read.svg', 'w').write(svg(310, 275, '\n'.join(body), 'Fold the parcel, turn it over and read ENVELOPE'))
+open(f'{OUT}/parcel-4-fold-read.svg', 'w').write(svg(310, 275, '\n'.join(body), 'Fold the parcel, turn it over and read ENVELOPE'))

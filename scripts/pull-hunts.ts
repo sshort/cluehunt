@@ -1,23 +1,27 @@
-// Pull hunts from the server into hunts/*.hunt.json: each game you can open is exported (like
-// Builder → Export whole game) and written over the repo file with the same hunt title.
+// Pull hunts from the server into hunt files: each game you can open is exported (like
+// Builder → Export whole game) and written over the file with the same hunt title.
 //
-//   CLUEHUNT_API_KEY=chk_… npm run pull-hunts            update the matching files
+//   CLUEHUNT_API_KEY=chk_… npm run pull-hunts            update the matching files in hunts/
+//   … npm run pull-hunts -- --dir ../cluehunt-hunts       use the hunts repo instead (or set CLUEHUNT_HUNTS_DIR)
 //   … npm run pull-hunts -- --dry-run                     say what would change, write nothing
-//   … npm run pull-hunts -- --new                         also add games with no file yet (as hunts/<slug>.hunt.json)
+//   … npm run pull-hunts -- --new                         also add games with no file yet
 //   … npm run pull-hunts -- --only christmas-table,odiham only these games (server slugs)
-//   … npm run pull-hunts -- --map my-slug=odiham          this game goes in hunts/odiham.hunt.json
+//   … npm run pull-hunts -- --map my-slug=odiham          this game goes in odiham.hunt.json
+//
+// A folder holds hunt files either flat (<name>.hunt.json, like hunts/) or one folder per hunt
+// (<name>/<name>.hunt.json, like the cluehunt-hunts repo); --new follows the folder's layout.
 //
 // Make the key on the app's Account page (API keys). CLUEHUNT_URL picks another server
 // (default https://hunt.shortcentral.com). Keys are read-only: this never changes the server.
-import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 interface ServerGame { slug: string; title: string; demo: boolean; savedAt: string | null; role: string }
 
-const HUNTS = 'hunts';
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
 const value = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+const HUNTS = value('--dir') ?? process.env.CLUEHUNT_HUNTS_DIR ?? 'hunts';
 const dryRun = flag('--dry-run');
 const addNew = flag('--new');
 const only = value('--only')?.split(',').map((s) => s.trim()).filter(Boolean);
@@ -43,12 +47,23 @@ async function get(path: string): Promise<Response> {
 const titleOf = (text: string): string => (JSON.parse(text) as { hunt?: { title?: string } }).hunt?.title?.trim() ?? '';
 
 async function main() {
-  // The repo's files, by hunt title.
-  const files = (await readdir(HUNTS)).filter((f) => f.endsWith('.hunt.json'));
+  // The folder's files (flat or one folder per hunt), by name and by hunt title.
+  const paths = new Map<string, string>(); // name → path
+  let nested = false;
+  for (const e of await readdir(HUNTS, { withFileTypes: true })) {
+    if (e.isFile() && e.name.endsWith('.hunt.json')) paths.set(e.name.replace(/\.hunt\.json$/, ''), join(HUNTS, e.name));
+    else if (e.isDirectory()) {
+      for (const f of (await readdir(join(HUNTS, e.name))).filter((f) => f.endsWith('.hunt.json'))) {
+        paths.set(f.replace(/\.hunt\.json$/, ''), join(HUNTS, e.name, f));
+        nested = true;
+      }
+    }
+  }
+  const pathOf = (name: string) => paths.get(name) ?? (nested ? join(HUNTS, name, `${name}.hunt.json`) : join(HUNTS, `${name}.hunt.json`));
   const byTitle = new Map<string, string>();
-  for (const f of files) {
-    const t = titleOf(await readFile(join(HUNTS, f), 'utf8'));
-    if (t) byTitle.set(t.toLowerCase(), f.replace(/\.hunt\.json$/, ''));
+  for (const [name, path] of paths) {
+    const t = titleOf(await readFile(path, 'utf8'));
+    if (t) byTitle.set(t.toLowerCase(), name);
   }
 
   const { games } = await (await get('/organiser/games')).json() as { games: ServerGame[] };
@@ -58,21 +73,24 @@ async function main() {
   for (const g of [...wanted].sort((a, b) => Number(a.demo) - Number(b.demo) || (b.savedAt ?? '').localeCompare(a.savedAt ?? ''))) {
     const target = maps.get(g.slug) ?? byTitle.get(g.title.trim().toLowerCase()) ?? (addNew ? g.slug : '');
     if (!target) { console.log(`skip   ${g.slug} (“${g.title}”): no repo file with that title (--new adds it, --map ${g.slug}=<file> picks one)`); continue; }
-    if (pick.has(target)) { console.log(`skip   ${g.slug}: ${pick.get(target)!.slug} also goes to ${target}.hunt.json and was saved more recently`); continue; }
+    if (pick.has(target)) { console.log(`skip   ${g.slug}: ${pick.get(target)!.slug} also goes to ${pathOf(target)} and was saved more recently`); continue; }
     pick.set(target, g);
   }
 
   let changed = 0;
   for (const [target, g] of pick) {
     const text = await (await get(`/organiser/games/${encodeURIComponent(g.slug)}/export`)).text();
-    const path = join(HUNTS, `${target}.hunt.json`);
+    const path = pathOf(target);
     const before = await readFile(path, 'utf8').catch(() => '');
     // exportedAt changes every time: compare without it.
     const strip = (s: string) => s.replace(/"exportedAt": "[^"]*"/, '');
     if (strip(before.trimEnd()) === strip(text.trimEnd())) { console.log(`same   ${path} ← ${g.slug}`); continue; }
     changed++;
     console.log(`${before ? 'update' : 'add   '} ${path} ← ${g.slug} (“${g.title}”${g.demo ? ', demo' : ''})${dryRun ? ' [dry run]' : ''}`);
-    if (!dryRun) await writeFile(path, text.endsWith('\n') ? text : `${text}\n`);
+    if (!dryRun) {
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, text.endsWith('\n') ? text : `${text}\n`);
+    }
   }
   console.log(`${changed} file(s) ${dryRun ? 'would change' : 'changed'}.`);
 }

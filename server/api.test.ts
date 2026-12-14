@@ -52,10 +52,10 @@ describe('migrations and CLI', () => {
   });
   it('imports a hunt file as a game, once', async () => {
     const logs: string[] = [];
-    await run(db, ['import', 'hunts/sedgeford.hunt.json', 'example-copy', 'gm@example.com', '--publish'], (m) => logs.push(m));
+    await run(db, ['import', 'test/fixtures/sedgeford.hunt.json', 'example-copy', 'gm@example.com', '--publish'], (m) => logs.push(m));
     try {
       expect(logs.at(-1)).toMatch(/imported “The Sedgeford Hunt” \(12 checkpoints\) as \/g\/example-copy, published/);
-      await run(db, ['import', 'hunts/sedgeford.hunt.json', 'example-copy'], (m) => logs.push(m));
+      await run(db, ['import', 'test/fixtures/sedgeford.hunt.json', 'example-copy'], (m) => logs.push(m));
       expect(logs.at(-1)).toMatch(/already exists/);
       const g = (await db.query<{ id: string; demo: boolean }>("select id, demo from games where slug = 'example-copy'")).rows[0];
       expect(g.demo).toBe(false);
@@ -63,7 +63,7 @@ describe('migrations and CLI', () => {
       expect([await n('hunt_versions'), await n('teams'), await n('players'), await n('events')]).toEqual([1, 0, 0, 0]);
       const st = (await db.query<{ setup: unknown[]; kit: unknown[] }>('select setup, kit from game_state where game_id = $1', [g.id])).rows[0];
       expect([st.setup.length, st.kit.length]).toEqual([sampleHuntDB().setup.length, sampleHuntDB().kit.length]);
-      await expect(run(db, ['import', 'hunts/sedgeford.hunt.json', 'example-2', 'nobody@example.com'], () => {})).rejects.toThrow(/no organiser/);
+      await expect(run(db, ['import', 'test/fixtures/sedgeford.hunt.json', 'example-2', 'nobody@example.com'], () => {})).rejects.toThrow(/no organiser/);
     } finally {
       await db.query("delete from games where slug = 'example-copy'"); // not part of the other tests' games
     }
@@ -107,12 +107,13 @@ describe('example hunts', () => {
     const cookie = await login('gm@example.com');
     const r = await call('GET', '/organiser/examples', { cookie });
     const names = r.json.examples.map((e: { name: string }) => e.name);
-    expect(names).toEqual(expect.arrayContaining(['north-pole-banquet', 'sedgeford', 'christmas-table']));
-    const np = r.json.examples.find((e: { name: string }) => e.name === 'north-pole-banquet');
-    expect(np).toMatchObject({ title: 'The North Pole Banquet Mystery', stops: 8 });
-    expect(np.puzzles).toEqual(['Cracker Snap', 'Cryptex', 'Fairy Light Untangler', 'Sleigh Route', 'Carol Chimes', 'Wrapping Paper Fold']);
-    const file = await call('GET', '/organiser/examples/north-pole-banquet', { cookie });
-    expect([file.status, file.json.format, file.json.hunt.starterKey]).toEqual([200, 'cluehunt.hunt', 'NOEL']);
+    // Only the two desk hunts ship with the app; the rest live in the cluehunt-hunts repo.
+    expect(names).toEqual(expect.arrayContaining(['desk-general-knowledge', 'desk-computer-geeks']));
+    const gk = r.json.examples.find((e: { name: string }) => e.name === 'desk-general-knowledge');
+    expect(gk).toMatchObject({ title: 'The Online Curiosity Trail', stops: 13 });
+    expect(gk.puzzles).toEqual(['Safe dial', 'Cryptex', 'Cracker Snap']);
+    const file = await call('GET', '/organiser/examples/desk-general-knowledge', { cookie });
+    expect([file.status, file.json.format, file.json.hunt.starterKey]).toEqual([200, 'cluehunt.hunt', 'DESK']);
     expect((await call('GET', '/organiser/examples/..%2Fpackage', { cookie })).status).toBe(404);
   });
 });

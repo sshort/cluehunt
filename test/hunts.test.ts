@@ -45,7 +45,7 @@ describe.each(['desk-general-knowledge', 'desk-computer-geeks'])('%s desk hunt',
 });
 
 describe('Christmas table and online hunt', () => {
-  const raw = JSON.parse(readFileSync('hunts/christmas-table.hunt.json', 'utf8'));
+  const raw = JSON.parse(readFileSync('test/fixtures/christmas-table-example.hunt.json', 'utf8'));
   const hunt = raw.hunt;
 
   it('has ten checkpoints, two teams, and a real letter cryptex opened with JINGLE', () => {
