@@ -3,6 +3,8 @@ import { BLEED_MM, cutBy, cutChoices } from './cutMethod';
 import { jigsawFiles } from './puzzleJigsaw';
 import { svgSizeMm, type PuzzleVariant } from './puzzleKit';
 import { tangramFiles } from './puzzleTangram';
+import { acrosticFiles, type AcrosticPuzzle } from './puzzleAcrostic';
+import { isCutFile } from '../build/PrintableDownloads';
 import type { JigsawPuzzle } from './puzzleJigsaw';
 import type { TangramPuzzle } from './puzzleTangram';
 import type { MadePuzzle } from './puzzles';
@@ -47,5 +49,23 @@ describe('how a puzzle is cut', () => {
   it('gives a tangram the same border when printed, then cut', () => {
     const t = { id: 't', kind: 'tangram', name: 'Tan', stopId: '', face: 'qr', sizeMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: 's', cutBy: 'print' } as TangramPuzzle;
     expect(tangramFiles(t, [v], place, {}).map((f) => svgSizeMm(f.path))).toEqual([{ w: 130, h: 130 }, { w: 130, h: 130 }]);
+  });
+});
+
+describe('files that go into Design Space', () => {
+  // Design Space can't use the text or pictures inside an SVG: a print file it prints (Print Then Cut) is a PNG.
+  const acro = (cut?: 'hand') => ({ id: 'a', kind: 'acrostic', name: 'Yule', stopId: '', seed: 's', answer: '', words: { '': 'HAT: On your head\nOAK: A tree\nLOG: For the fire\nLID: On a pot\nYAK: Hairy ox' }, decoys: 'CAT', ...(cut ? { cutBy: cut } : {}) }) as unknown as AcrosticPuzzle;
+  const holly: PuzzleVariant = { key: '', name: 'Elves', answer: 'HOLLY' };
+
+  it('gives an acrostic for Print Then Cut its board and strips as PNGs, its cut files as SVGs', () => {
+    const files = acrosticFiles(acro(), [holly], place);
+    expect(files.map((f) => [f.fileName, f.png ?? null])).toEqual([
+      ['yule-elves-board.png', 300], ['yule-elves-board-cut.svg', null], ['yule-elves-strips.png', 300], ['yule-elves-strips-cut.svg', null]]);
+    expect(files.filter((f) => f.png).map((f) => isCutFile(f))).toEqual([false, false]); // still print files: they keep Make it's Print button
+    expect(files[0].description).toMatch(/Upload Image and check it is 171 × 235 mm/);
+  });
+
+  it('keeps them SVG when made by hand', () => {
+    expect(acrosticFiles(acro('hand'), [holly], place).map((f) => f.fileName)).toEqual(['yule-elves-board.svg', 'yule-elves-strips.svg']);
   });
 });

@@ -90,6 +90,15 @@ export interface PuzzlePlace {
 /** Saved as a PNG drawn from its SVG: what Print Then Cut needs, as Design Space can't use a picture inside an SVG. */
 export const asPng = (file: PrintableFile, dpi = 300): PrintableFile => ({ ...file, png: dpi, fileName: file.fileName?.replace(/\.svg$/, '.png') });
 
+/**
+ * A print file that goes into Design Space (Print Then Cut): a PNG, as Design Space can't use the text or
+ * pictures in an SVG, with how to bring it in at its size. (Worded without "Cricut": it isn't a cut file.)
+ */
+export function forDesignSpace(file: PrintableFile): PrintableFile {
+  const size = svgSizeMm(file.path);
+  return { ...asPng(file), description: `${file.description ?? ''} A 300 dpi PNG for Design Space: upload it with Upload Image${size ? ` and check it is ${n(size.w)} × ${n(size.h)} mm` : ''}.`.trim() };
+}
+
 export function puzzleFile(place: PuzzlePlace, label: string, svg: string, fileName: string, description: string, team?: ClueSet): PrintableFile {
   return { label: `${place.where} · ${label}`, path: svgDataUrl(svg), fileName, group: place.where, description, ...(place.checkpointId ? { checkpointId: place.checkpointId } : {}), ...(team ? { teamPack: team.name } : {}) };
 }

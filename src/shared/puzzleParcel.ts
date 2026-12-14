@@ -9,7 +9,7 @@
 // central square's top fold. The windows zigzag, so a flat letter side doesn't give the word away.
 // Players read the windows from the back of the folded parcel, where left and right swap: a window
 // right of the tick on the wrapper's front shows letters left of the symbol's place on the letter side.
-import { CUT, esc, fileSlug, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
+import { CUT, esc, fileSlug, forDesignSpace, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import type { PrintableFile } from './types';
 
 export interface ParcelPuzzle extends PuzzleBase {
@@ -171,12 +171,14 @@ export function parcelFiles(p: ParcelPuzzle, variants: PuzzleVariant[], place: P
       + 'the Cricut scores the plain side, which goes inside, and the pattern ends up outside. In Design Space keep it at 150 × 225 mm, '
       + 'ungroup it, set the red CUT layer to Basic Cut and the blue dashed SCORE layer to Score (scoring stylus or wheel), and Attach them so the folds and the short tick stay in place. '
       + 'Hide or delete the grey label: uploaded text would be cut. Check every window is cut right out, then fold along the score lines before handing it out.'),
-    puzzleFile(place, `${p.name} · insert card: symbol side`, parcelSymbolsSvg(), `${slug}-symbols.svg`,
+    // The inserts are printed on an inkjet (Make it's Print button), or from Design Space as PNGs:
+    // Design Space can't use an SVG's text. Print Then Cut then cuts each card out round its edge.
+    forDesignSpace(puzzleFile(place, `${p.name} · insert card: symbol side`, parcelSymbolsSvg(), `${slug}-symbols.svg`,
       `60 × 100 mm print, the same for every team: print one per team at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card. `
-      + `Glue it back to back with that team’s letter side (plain backs together, top edges level, both printed sides facing out), then trim to the border. Hand it out symbol side up.`),
-    ...variants.map((v) => puzzleFile(place, `${p.name} · ${v.name} insert card: letter side (${parcelSymbol(variants, v).name})`, parcelLettersSvg(p, variants, v), `${slug}-${fileSlug(v.name)}-letters.svg`,
+      + `Glue it back to back with that team’s letter side (plain backs together, top edges level, both printed sides facing out), then trim to the border. Hand it out symbol side up.`)),
+    ...variants.map((v) => forDesignSpace(puzzleFile(place, `${p.name} · ${v.name} insert card: letter side (${parcelSymbol(variants, v).name})`, parcelLettersSvg(p, variants, v), `${slug}-${fileSlug(v.name)}-letters.svg`,
       `60 × 100 mm print for ${v.name} only: print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card and keep it out of sight. `
       + `Glue it back to back with a symbol side (plain backs together, top edges level) and trim to the border; check the letters don’t show through. `
-      + `The symbol for ${v.name} is the ${parcelSymbol(variants, v).name}: with it under the wrapper’s tick, folded and turned over, the windows read ${v.answer || 'the answer'}. Tell the team its symbol in its clue.`, v.team)),
+      + `The symbol for ${v.name} is the ${parcelSymbol(variants, v).name}: with it under the wrapper’s tick, folded and turned over, the windows read ${v.answer || 'the answer'}. Tell the team its symbol in its clue.`, v.team))),
   ];
 }
