@@ -87,6 +87,9 @@ export interface PuzzlePlace {
 }
 
 /** One generated file for Downloads: a data URL, its name to save as, and its team's pack (none: shared). */
+/** Saved as a PNG drawn from its SVG: what Print Then Cut needs, as Design Space can't use a picture inside an SVG. */
+export const asPng = (file: PrintableFile, dpi = 300): PrintableFile => ({ ...file, png: dpi, fileName: file.fileName?.replace(/\.svg$/, '.png') });
+
 export function puzzleFile(place: PuzzlePlace, label: string, svg: string, fileName: string, description: string, team?: ClueSet): PrintableFile {
   return { label: `${place.where} · ${label}`, path: svgDataUrl(svg), fileName, group: place.where, description, ...(place.checkpointId ? { checkpointId: place.checkpointId } : {}), ...(team ? { teamPack: team.name } : {}) };
 }

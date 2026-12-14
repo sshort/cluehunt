@@ -37,6 +37,13 @@ describe('how a puzzle is cut', () => {
     expect(jigsawFiles(jig('hand'), [v], place, {}).map((f) => f.fileName)).toEqual(['jig-elves-picture.svg']);
   });
 
+  it('saves a Print Then Cut picture as a 300 dpi PNG (Design Space shows a picture inside an SVG as black)', () => {
+    const [picture, pieces] = jigsawFiles(jig('printThenCut'), [v], place, {});
+    expect([picture.fileName, picture.png]).toEqual(['jig-elves-picture.png', 300]);
+    expect([pieces.fileName, pieces.png]).toEqual(['jig-elves-pieces.svg', undefined]);
+    expect(jigsawFiles(jig('print'), [v], place, {}).map((f) => f.png)).toEqual([undefined, undefined]);
+  });
+
   it('gives a tangram the same border when printed, then cut', () => {
     const t = { id: 't', kind: 'tangram', name: 'Tan', stopId: '', face: 'qr', sizeMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: 's', cutBy: 'print' } as TangramPuzzle;
     expect(tangramFiles(t, [v], place, {}).map((f) => svgSizeMm(f.path))).toEqual([{ w: 130, h: 130 }, { w: 130, h: 130 }]);
