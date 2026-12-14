@@ -19,7 +19,11 @@ export interface JigsawPuzzle extends PuzzleBase {
 
 export const JIGSAW_LIMITS = { minPieces: 2, maxPieces: 10, minMm: 50, maxMm: 250 } as const;
 /** Cricut Print Then Cut's largest printable area (portrait), mm. */
-export const PRINT_THEN_CUT_MM = { w: 171, h: 235 } as const;
+/**
+ * The most Print Then Cut takes, with room for Design Space's bleed: its limit is 6.75 × 9.25 in
+ * (171 × 235 mm) including the bleed it adds round a print (⅛ in a side), so a file this size fits.
+ */
+export const PRINT_THEN_CUT_MM = { w: 165, h: 228 } as const;
 
 type Pt = [number, number];
 

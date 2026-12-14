@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLEED_MM, cutBy, cutChoices } from './cutMethod';
-import { jigsawFiles } from './puzzleJigsaw';
+import { jigsawFiles, PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import { svgSizeMm, type PuzzleVariant } from './puzzleKit';
 import { tangramFiles } from './puzzleTangram';
 import { acrosticFiles, type AcrosticPuzzle } from './puzzleAcrostic';
@@ -62,15 +62,17 @@ describe('files that go into Design Space', () => {
     expect(files.map((f) => [f.fileName, f.png ?? null])).toEqual([
       ['yule-elves-board.png', 300], ['yule-elves-board-cut.svg', null], ['yule-elves-strips.png', 300], ['yule-elves-strips-cut.svg', null]]);
     expect(files.filter((f) => f.png).map((f) => isCutFile(f))).toEqual([false, false]); // still print files: they keep Make it's Print button
-    expect(files[0].description).toMatch(/set W to 6\.73 in \(17\.1 cm\), so it is 171 × 109 mm/);
+    expect(files[0].description).toMatch(/set W to 6\.50 in \(16\.5 cm\), so it is 165 × 109 mm/);
   });
 
   it('crops the board and strips to what is on them, each cut file to the same size as its print', () => {
     const [board, boardCut, strips, stripsCut] = acrosticFiles(acro(), [holly], place);
-    expect(svgSizeMm(board.path)).toEqual({ w: 171, h: 109 }); // not the whole 171 × 235 mm sheet
+    expect(svgSizeMm(board.path)).toEqual({ w: 165, h: 109 }); // not the whole sheet
     expect(svgSizeMm(boardCut.path)).toEqual(svgSizeMm(board.path));
     expect(svgSizeMm(stripsCut.path)).toEqual(svgSizeMm(strips.path));
-    expect(svgSizeMm(strips.path)!.h).toBeLessThan(235);
+    expect(svgSizeMm(strips.path)!.h).toBeLessThan(PRINT_THEN_CUT_MM.h);
+    // Design Space's 6.75 × 9.25 in limit includes the ⅛ in bleed it adds on every side.
+    for (const f of [board, strips]) { const z = svgSizeMm(f.path)!; expect(z.w / 25.4 + 0.25).toBeLessThanOrEqual(6.75); expect(z.h / 25.4 + 0.25).toBeLessThanOrEqual(9.25); }
   });
 
   it('keeps them SVG when made by hand', () => {
