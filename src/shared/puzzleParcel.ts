@@ -167,7 +167,8 @@ export function parcelFiles(p: ParcelPuzzle, variants: PuzzleVariant[], place: P
   const longest = Math.max(...variants.map((v) => v.answer.length));
   return [
     puzzleFile(place, `${p.name} · wrapper (cut and score)`, parcelWrapperSvg(p, longest), `${slug}-wrapper.svg`,
-      '150 × 225 mm Cricut cut-and-score file, one per team, from smooth opaque cardstock (about 216 gsm). In Design Space keep it at 150 × 225 mm, '
+      '150 × 225 mm Cricut cut-and-score file, one per team, from smooth opaque cardstock (about 216 gsm). For a parcel that looks wrapped, use card patterned on one side, pattern side down on the mat: '
+      + 'the Cricut scores the plain side, which goes inside, and the pattern ends up outside. In Design Space keep it at 150 × 225 mm, '
       + 'ungroup it, set the red CUT layer to Basic Cut and the blue dashed SCORE layer to Score (scoring stylus or wheel), and Attach them so the folds and the short tick stay in place. '
       + 'Hide or delete the grey label: uploaded text would be cut. Check every window is cut right out, then fold along the score lines before handing it out.'),
     puzzleFile(place, `${p.name} · insert card: symbol side`, parcelSymbolsSvg(), `${slug}-symbols.svg`,

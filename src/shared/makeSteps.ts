@@ -20,6 +20,8 @@ export interface MakeStep {
   files: PrintableFile[];
   /** What to print or cut it on: the organiser's choice, else our suggestion. */
   material?: { item: string; advice: string };
+  /** What does the step: the Cricut, a printer, or hands and a knife. */
+  use?: string;
   warning?: string;
   /** Putting it together and checking it reads right: the card shows each team's answer, and a camera or scan test. */
   check?: 'read' | 'sight' | 'scan';
@@ -81,17 +83,20 @@ export function makeSteps(p: MadePuzzle, variants: PuzzleVariant[], files: Print
       ];
     }
     case 'parcel': return [
-      { id: 'wrapper', title: 'Cut the wrappers', files: named(files, /-wrapper\.svg$/), material: material(p, 'wrapper'),
-        text: 'Upload the wrapper to Cricut Design Space and keep it at 150 × 225 mm. Ungroup it, set the blue dashed lines to Score (a scoring stylus or wheel) and the red lines to Cut, then Attach them so the folds and the tick stay in place. Hide or delete the grey label: uploaded text would be cut. Cut one per team, check every window is cut right out, and fold along the score lines.' },
-      { id: 'symbols', title: 'Print the symbol sides', files: named(files, /-symbols\.svg$/), material: material(p, 'insert'),
-        text: 'Print at 100% (60 × 100 mm), one per team: every team’s is the same.' },
-      { id: 'letters', title: 'Print the letter sides', files: named(files, /-letters\.svg$/), material: material(p, 'insert'),
-        text: 'Print each team’s own letter side at 100% (60 × 100 mm). Keep them out of sight.' },
-      { id: 'glue', title: 'Make the insert cards', files: [],
-        text: 'Glue each team’s letter side to a symbol side, plain backs together and top edges level, so both printed sides face out. Trim to the border.' },
-      { id: 'check', title: 'Test it', files: [], check: 'read',
+      { id: 'wrapper', title: 'Cut the wrappers', use: 'Cricut (cut and score)', files: named(files, /-wrapper\.svg$/), material: material(p, 'wrapper'),
+        text: 'One per team. For a parcel that looks wrapped, use card patterned on one side (about 216–250 gsm) and put it on the mat pattern side down: the plain side is scored and goes inside, and the pattern ends up outside. '
+          + 'Upload the wrapper to Design Space and keep it at 150 × 225 mm. Ungroup it, set the red lines to Cut and the blue dashed lines to Score (a scoring stylus or wheel), then Attach them so the folds and the tick stay in place. Hide or delete the grey label: uploaded text would be cut. '
+          + 'Check every window is cut right out, and fold along the score lines. Thicker card: check one folds neatly round its insert first.' },
+      { id: 'symbols', title: 'Print the symbol sides', use: 'Inkjet printer', files: named(files, /-symbols\.svg$/), material: material(p, 'insert'),
+        text: 'One per team: every team’s is the same. Print at 100% (“Actual size”, not “Fit to page”): it should measure 60 × 100 mm.' },
+      { id: 'letters', title: 'Print the letter sides', use: 'Inkjet printer', files: named(files, /-letters\.svg$/), material: material(p, 'insert'),
+        text: 'Each team’s own file, one each. Print at 100% (60 × 100 mm), on the same paper or card as the symbol sides. Keep them out of sight.' },
+      { id: 'glue', title: 'Make the insert cards', use: 'By hand: adhesive, and scissors or a craft knife and steel ruler', files: [],
+        material: { item: 'Adhesive', advice: 'Thin double-sided tape or adhesive sheet, or a dry glue stick: wet glue wrinkles the paper and can let the letters show through.' },
+        text: 'Glue each team’s letter side to a symbol side, plain backs together and top edges level, so both printed sides face out. Trim to the border, and hold it to the light: the letters mustn’t show through the symbol side.' },
+      { id: 'check', title: 'Test it', use: 'By hand', files: [], check: 'read',
         text: 'Make one as players will: lay the card symbol side up on the wrapper’s central square, top edge on the top fold, the team’s symbol under the tick. Fold the sides in, then the bottom and the top, turn it over and read the windows top to bottom.' },
-      pack(`Tell each team its symbol in its clue (${variants.slice(0, 4).map((x) => `${x.name}: the ${parcelSymbol(variants, x).name}`).join(', ') || 'the first team: the holly'}). Hand out the wrapper and insert card symbol side up.`),
+      { ...pack(`Tell each team its symbol in its clue (${variants.slice(0, 4).map((x) => `${x.name}: the ${parcelSymbol(variants, x).name}`).join(', ') || 'the first team: the holly'}). Hand out the wrapper flat and the insert card symbol side up, with a sticker or ribbon to close the parcel.`), use: 'By hand' },
     ];
     case 'cipherWheel': return [
       { id: 'wheels', title: 'Print the wheels', files: named(files, /-wheel\.svg$/), material: material(p, 'discs'),

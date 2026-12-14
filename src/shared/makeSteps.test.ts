@@ -59,6 +59,15 @@ describe('making a puzzle, step by step', () => {
     expect(mine.map((f) => f.fileName?.replace(/^.*-(\w+)\.svg$/, '$1'))).toEqual(['wrapper', 'symbols', 'letters']);
   });
 
+  it('says what each parcel step is made with, and on what', () => {
+    const h = xmas();
+    const p = byKind(h, 'parcel');
+    const vs = puzzleVariants(p, h);
+    const steps = makeSteps(p, vs, puzzleFiles(h, {}, p.id));
+    expect(steps.map((s) => s.use?.split(' ')[0])).toEqual(['Cricut', 'Inkjet', 'Inkjet', 'By', 'By', 'By']);
+    expect(steps.slice(0, 4).map((s) => s.material?.item)).toEqual(['Parcel wrapper', 'Parcel insert cards', 'Parcel insert cards', 'Adhesive']);
+  });
+
   it('unticks when the puzzle changes, not its name', () => {
     const h = xmas();
     const p = byKind(h, 'jigsaw');
