@@ -532,8 +532,6 @@ function takenSlugs(server: boolean, id?: string): string[] {
 export function setGameSlug(id: string, slug: string): string | null {
   const problem = slugProblem(slug, id);
   if (problem) return problem;
-  const game = id === tab.openId ? db : readJson<DB>(gameKey(id));
-  if (game?.versions.length) return 'This game is published, so its link stays as it is.';
   saveIndex({ ...index, games: index.games.map((g) => (g.id === id ? { ...g, slug } : g)) });
   notify();
   return null;
@@ -1696,7 +1694,7 @@ export async function moveGameToServer(id: string, slug: string): Promise<string
   return null;
 }
 
-/** Change a server game's link (only before it's published; the server checks). */
+/** Change a server game's link, published or not: the old one stops working. */
 export async function changeServerSlug(id: string, slug: string): Promise<string | null> {
   const meta = index.games.find((g) => g.id === id);
   if (!meta?.cloud) return 'Not a server game.';

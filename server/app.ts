@@ -30,7 +30,7 @@
 //   GET  /api/organiser/games/:slug          draft and versions
 //   PUT  /api/organiser/games/:slug/draft {hunt, baseSavedAt?}
 //   POST /api/organiser/games/:slug/publish
-//   PATCH /api/organiser/games/:slug {slug}  change the link (unpublished only)
+//   PATCH /api/organiser/games/:slug {slug}  change the link (old links stop working)
 //   GET  /api/organiser/games/:slug/members          who can open the game, and their roles
 //   PUT  /api/organiser/games/:slug/members {email, role}   (owners) add someone or change their role
 //   DELETE /api/organiser/games/:slug/members/:organiserId  (owners) take someone off

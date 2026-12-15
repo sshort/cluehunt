@@ -106,7 +106,7 @@ Optional Print tab downloads, such as the Christmas Cricut SVGs, are served sepa
 
 Importing into the open game replaces its draft (and, if you tick it, its setup plan and kit list), so make a new game first if you want to keep what is open. Its link and teams are not changed. Teams are set up per event in Games Master → Teams.
 
-**Which game a link opens.** Every game has a short slug (the example game's is `sedgeford`), set in Builder → New game or Settings → Sharing and fixed once the game is published. Player URLs, printed QR codes and NFC tags all carry it (`/g/<slug>/…`), and a player tab plays the game its URL names, even while the Builder in another tab has a different game open. Phones play only the server's copy of a game, so every phone and the Games Master see the same one.
+**Which game a link opens.** Every game has a short slug (the example game's is `sedgeford`), set in Builder → New game or Settings → Sharing. The owner can change it later, even once the game is published, but the old link stops working, with every join card, QR code and NFC tag printed with it, so print those again. Player URLs, printed QR codes and NFC tags all carry it (`/g/<slug>/…`), and a player tab plays the game its URL names, even while the Builder in another tab has a different game open. Phones play only the server's copy of a game, so every phone and the Games Master see the same one.
 
 Camera QR scanning and GPS need a secure context: `localhost` works, but a phone on your LAN needs HTTPS (for example `vite --host` behind a tunnel, or `@vitejs/plugin-basic-ssl`). The manual-code box and the Hot or cold "Demo controls" work everywhere.
 
@@ -181,7 +181,7 @@ Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): a
 | `GET/POST /api/organiser/games` | My games with my role; create a game (title, optional slug and hunt) |
 | `GET /api/organiser/games/:slug` | Draft and published versions |
 | `PUT …/:slug/draft`, `POST …/:slug/publish` | Save the draft (`baseSavedAt` guards against overwriting someone's changes); publish a version |
-| `PATCH …/:slug {slug}`, `PUT …/:slug/members {email, role}` | Change the link before publishing; set a member's role (owner, editor, gm, crew = the setup role) |
+| `PATCH …/:slug {slug}`, `PUT …/:slug/members {email, role}` | Change the link (owner only; for a published game the old link and codes printed with it stop working); set a member's role (owner, editor, gm, crew = the setup role) |
 | `GET …/:slug/sync?after&version&savedAt&stateAt` | What changed for a device's copy: the draft, the published hunt and setup state only when they changed; teams, players, new events |
 | `PUT …/:slug/state` | Setup, kit and rehearsal items, merged by id (setup role: setup and kit only); rehearsal notes; scheduled announcements |
 | `PUT …/:slug/stops/:stopId/gps` | One checkpoint's location (setup and route walks; owner, editor, crew) |

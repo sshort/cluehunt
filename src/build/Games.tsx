@@ -433,10 +433,18 @@ export function GameLinkCard() {
   const [slug, setSlug] = useState(game.slug);
   const [msg, setMsg] = useState('');
   useEffect(() => setSlug(game.slug), [game.slug]);
-  const locked = db.versions.length > 0;
+  const navigate = useNavigate();
+  const published = db.versions.length > 0;
   const url = joinUrl(game.slug, doorKey(liveHunt(db)));
   const err = slug !== game.slug ? slugProblem(slug, game.id) : null;
-  const save = async () => setMsg((game.cloud ? await changeServerSlug(game.id, slug) : setGameSlug(game.id, slug)) ?? 'Saved.');
+  const save = async () => {
+    if (published && !confirm(`Change the link to ${location.host}/g/${slug}?\n\nThe old link stops working: join cards, QR codes and NFC tags made with it, and players' phones still on it. Print them again with the new link.`)) return;
+    const was = game.slug;
+    const problem = game.cloud ? await changeServerSlug(game.id, slug) : setGameSlug(game.id, slug);
+    setMsg(problem ?? 'Saved.');
+    // This page's address has the link in it: follow the game to its new one.
+    if (!problem) navigate(location.pathname.replace(`/${encodeURIComponent(was)}/`, `/${encodeURIComponent(slug)}/`) + location.search, { replace: true });
+  };
   return (
     <section className="card r16">
       <h2 style={{ fontSize: 16, fontWeight: 600 }}>Game link</h2>
@@ -444,16 +452,13 @@ export function GameLinkCard() {
         <Qr text={url} size={112} label="QR code for the join link" />
         <div className="col grow" style={{ gap: 8, minWidth: 260 }}>
           <span className="small muted" style={{ lineHeight: 1.45 }}>Guests join at <a href={url} target="_blank" rel="noreferrer"><b>{url}</b></a>. Put this QR on invitations and team cards. Every checkpoint’s QR code and NFC tag opens <code>/g/{game.slug}/t/&lt;CODE&gt;</code>, so a phone that has never seen the hunt lands in the right game.</span>
-          {locked ? (
-            <span className="small muted">The link is fixed because this game is published (its codes may already be printed). Make a copy in Games to use a different link.</span>
-          ) : (
-            <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
-              <span className="small muted nowrap">{location.host}/g/</span>
-              <input className="fld sm" aria-label="Game link" value={slug} aria-invalid={!!err} onChange={(e) => { setSlug(cleanSlugInput(e.target.value)); setMsg(''); }} style={{ width: 220 }} />
-              <button className="primary-sm" disabled={slug === game.slug || !!err} onClick={save}>Change link</button>
-              {(err || msg) && <span className={err ? 'err small' : 'small muted'}>{err || msg}</span>}
-            </div>
-          )}
+          <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+            <span className="small muted nowrap">{location.host}/g/</span>
+            <input className="fld sm" aria-label="Game link" value={slug} aria-invalid={!!err} onChange={(e) => { setSlug(cleanSlugInput(e.target.value)); setMsg(''); }} style={{ width: 220 }} />
+            <button className="primary-sm" disabled={slug === game.slug || !!err} onClick={() => void save()}>Change link</button>
+            {(err || msg) && <span className={err ? 'err small' : 'small muted'}>{err || msg}</span>}
+          </div>
+          {published && <span className="small muted">This game is published: changing the link stops the old one working, with any join cards, QR codes and NFC tags made with it.</span>}
           <JoinQrActions slug={game.slug} title={db.draft.title} starterKey={doorKey(liveHunt(db))} />
         </div>
       </div>
