@@ -399,9 +399,12 @@ describe('organiser games', () => {
     expect((await call('PATCH', '/organiser/games/garden-party', { cookie: other, body: { slug: 'lawn-party' } })).status).toBe(200);
     expect((await call('POST', '/organiser/games/lawn-party/publish', { cookie: other })).json.version).toBe(1);
     expect((await call('GET', '/games/lawn-party')).json).toMatchObject({ title: 'Garden Party', venue: 'The Lawn', version: 1 });
-    expect((await call('PATCH', '/organiser/games/lawn-party', { cookie: other, body: { slug: 'again' } })).status).toBe(409);
+    // A published game's link can change too: the old one stops working.
+    expect((await call('PATCH', '/organiser/games/lawn-party', { cookie: other, body: { slug: 'garden-do' } })).status).toBe(200);
+    expect((await call('GET', '/games/lawn-party')).status).toBe(404);
+    expect((await call('GET', '/games/garden-do')).json).toMatchObject({ title: 'Garden Party', version: 1 });
     const list = (await call('GET', '/organiser/games', { cookie: other })).json.games;
-    expect(list.find((g: { slug: string }) => g.slug === 'lawn-party').title).toBe('Garden Party');
+    expect(list.find((g: { slug: string }) => g.slug === 'garden-do').title).toBe('Garden Party');
   });
 
   it('roles: a games master can read but not edit; the last owner stays', async () => {

@@ -209,9 +209,8 @@ export async function deleteGame(q: Queryable, game: GameRow, confirm: string) {
   await q.query('delete from games where id = $1', [game.id]);
 }
 
+/** Change a game's link, published or not: the old link, and codes printed with it, stop working. */
 export async function changeSlug(q: Queryable, game: GameRow, slug: string) {
-  const published = (await q.query('select 1 from hunt_versions where game_id = $1 limit 1', [game.id])).rows.length > 0;
-  if (published) throw new ApiError(409, 'This game is published, so its link stays as it is.');
   const problem = await slugProblem(q, slug, game.id);
   if (problem) throw new ApiError(409, problem);
   await q.query('update games set slug = $2 where id = $1', [game.id, slug]);
