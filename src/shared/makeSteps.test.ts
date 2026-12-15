@@ -38,7 +38,19 @@ describe('making a puzzle, step by step', () => {
       expect(files.length, p.name).toBeGreaterThan(0);
       const used = makeSteps(p, puzzleVariants(p, h), files).flatMap((x) => x.files);
       expect(files.filter((f) => !used.includes(f)).map((f) => f.fileName), p.name).toEqual([]);
+      const steps = makeSteps(p, puzzleVariants(p, h), files);
+      expect(steps.filter((x) => !x.use).map((x) => x.id), `${p.name}: steps with no Use`).toEqual([]);
+      const printing = steps.filter((x) => /^print/i.test(x.title)).map((x) => x.use);
+      expect(printing.every((u) => /printer/.test(u!)), `${p.name}: ${printing}`).toBe(true);
     }
+  });
+
+  it('says on the acrostic which print is the clues and which the words', () => {
+    const h = xmas();
+    const p = { id: 'h', kind: 'acrostic', name: 'Acro', stopId: 'present', answer: '', seed: 's', words: { '': 'Tiger: Striped big cat' } } as MadePuzzle;
+    const steps = makeSteps(p, puzzleVariants(p, { ...h, puzzles: [p] }), []);
+    expect(steps.find((x) => x.id === 'board')!.text).toMatch(/^The board is the clues/);
+    expect(steps.find((x) => x.id === 'strips')!.text).toMatch(/^The strips are the words/);
   });
 
   it('walks a jigsaw from sticker to bag, testing it with the camera at a Sight checkpoint', () => {
