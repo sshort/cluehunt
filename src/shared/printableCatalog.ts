@@ -37,6 +37,16 @@ export function printableAssetUrl(path: string): string {
   return bundledPaths.has(path) ? `${path}?v=${CHRISTMAS_PRINTABLE_VERSION}` : path;
 }
 
+/** What kind of file it is, for its Download button: a made puzzle's PNG, else by its name. */
+export function printableFormat(file: PrintableFile): 'PNG' | 'PDF' | 'SVG' | 'JPEG' {
+  if (file.png) return 'PNG';
+  const name = (file.fileName || file.path).toLowerCase();
+  if (name.endsWith('.pdf') || name.startsWith('data:application/pdf')) return 'PDF';
+  if (/\.png$|^data:image\/png/.test(name)) return 'PNG';
+  if (/\.jpe?g$|^data:image\/jpeg/.test(name)) return 'JPEG';
+  return 'SVG';
+}
+
 /** Preserve the original source filename while making the checkpoint visible in saved files. */
 export function printableDownloadName(file: PrintableFile): string {
   if (file.fileName) return file.fileName;

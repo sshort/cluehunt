@@ -1,6 +1,6 @@
 import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { isKitFile, printableAssetUrl, printableDownloadName } from '../shared/printableCatalog';
+import { isKitFile, printableAssetUrl, printableDownloadName, printableFormat } from '../shared/printableCatalog';
 import { materialsFor } from '../shared/printMaterials';
 import type { MadePuzzle } from '../shared/puzzles';
 import type { PrintableFile } from '../shared/types';
@@ -20,7 +20,7 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
   files: PrintableFile[]; slug: string;
   onHide?: (file: PrintableFile, hide: boolean) => void;
   /** The Builder's draft only: give a kit or uploaded file to a team ('' shared) or a checkpoint ('' none). */
-  onAssign?: (file: PrintableFile, change: { teamPack?: string; checkpointId?: string }) => void;
+  onAssign?: (file: PrintableFile, change: { teamPack?: string; checkpointId?: string; pack?: 'player' | 'crew' | 'organiser'; perTeam?: boolean }) => void;
   teams?: { id: string; name: string }[];
   checkpoints?: { id: string; label: string }[];
   puzzlesHref?: string;
@@ -124,8 +124,9 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
   const renderFile = (file: PrintableFile) => {
     const title = file.group && file.label.startsWith(`${file.group} · `) ? file.label.slice(file.group.length + 3) : file.label;
     const checked = selected.includes(file.path);
-    const format = file.png ? 'PNG' : file.path.toLowerCase().endsWith('.pdf') ? 'PDF' : 'SVG';
+    const format = printableFormat(file);
     const assetUrl = printableAssetUrl(file.path);
+    const thumb = file.pages?.[0]?.src ?? (format !== 'PDF' ? assetUrl : '');
     return <article key={file.path} className={`printable-file${checked ? ' selected' : ''}`}>
       <label className="row" style={{ alignItems: 'flex-start', cursor: 'pointer' }}>
         <input type="checkbox" checked={checked} onChange={() => toggle(file.path)} style={{ marginTop: 2 }} />
@@ -133,7 +134,7 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
       </label>
       <div className="row" style={{ alignItems: 'flex-start', gap: 10, marginTop: 8 }}>
         <a className="printable-thumb" href={assetUrl} target="_blank" rel="noreferrer" onClick={preview(assetUrl)} aria-label={`Preview ${file.label}`}>
-          {format !== 'PDF' ? <img src={assetUrl} alt="" loading="lazy" /> : <span className="small">PDF</span>}
+          {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="small">PDF</span>}
         </a>
         <div className="col" style={{ gap: 6, minWidth: 0 }}>
           <span className="small muted" style={{ lineHeight: 1.35 }}>{file.description || `Open the ${format} to inspect it at full size.`}</span>
@@ -155,6 +156,13 @@ export function PrintableDownloads({ files: all, slug, onHide, onAssign, teams =
               {(!isKitFile(file.path) || !file.checkpointId) && <option value="">No checkpoint</option>}
               {checkpoints.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>}
+            {file.pages && <select className="fld sm" style={{ height: 28, width: 'auto', fontSize: 12 }} aria-label={`Which pack prints ${title}`}
+              value={file.pack ?? 'organiser'} onChange={(e) => onAssign(file, { pack: e.target.value as 'player' | 'crew' | 'organiser' })}>
+              <option value="player">Prints with: Player pack</option>
+              <option value="crew">Prints with: Crew pack</option>
+              <option value="organiser">Prints with: Organiser pack</option>
+            </select>}
+            {file.pages && <label className="row small" style={{ gap: 5 }}><input type="checkbox" checked={!!file.perTeam} onChange={(e) => onAssign(file, { perTeam: e.target.checked })} />A copy for each team</label>}
           </div>}
           {/* Where it comes from, so a file nobody needs can be traced and taken off. */}
           <div className="row wrap small muted" style={{ gap: 8, alignItems: 'center' }}>

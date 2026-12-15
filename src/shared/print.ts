@@ -7,7 +7,7 @@
 import { stopVersion, teamMark } from './clueSets';
 import { combination, dayFromHunt, dayLine, finaleIndex, lockName, physicalLock, secondLockCodeText, stopLabel, type EventDay } from './engine';
 import { effectiveHunt, featuresOf } from './features';
-import type { Hunt, KitItem, SetupItem, Stop, Team, TeamMark } from './types';
+import type { Hunt, KitItem, PrintableFile, SetupItem, Stop, Team, TeamMark } from './types';
 
 /** The host's line about a real finale lock: what to set it to, and how teams finish. */
 function lockLine(hunt: Hunt): string {
@@ -21,7 +21,7 @@ function lockLine(hunt: Hunt): string {
   return `A real ${name}${lock.wheels ? ` with ${lock.wheels} wheels` : ''}: set it to ${combination(hunt)}. ${how[0].toUpperCase()}${how.slice(1)}.${second}`;
 }
 export type PackKind = 'player' | 'organiser' | 'crew';
-export type SheetKind = 'join' | 'clues' | 'scorecards' | 'host' | 'tags' | 'checklist' | 'labels';
+export type SheetKind = 'join' | 'clues' | 'scorecards' | 'host' | 'tags' | 'checklist' | 'labels' | `file:${string}`;
 
 export const SHEETS: Record<PackKind, { kind: SheetKind; label: string; about: string }[]> = {
   player: [
@@ -59,6 +59,54 @@ export interface PackInput {
   starterKey?: string;
   day?: EventDay; // the Games Master's event day; without it, what the hunt says
   forTeam?: { name: string; mark: TeamMark }; // printing one Builder team's clue cards: its name and mark on each
+  files?: PrintableFile[]; // the hunt's printables (printablesForHunt): uploaded ones with pages print in their pack
+}
+
+/** The uploaded files a pack prints, as sheets after its own: each file's pages at their real size. */
+export function fileSheets(files: PrintableFile[] | undefined, pack: PackKind): { kind: SheetKind; label: string; about: string; file: PrintableFile }[] {
+  return (files ?? []).filter((f) => f.pages?.length && !f.hidden && !f.unused && (f.pack ?? 'organiser') === pack).map((f) => {
+    const p = f.pages![0];
+    const size = `${Math.round(p.w)} × ${Math.round(p.h)} mm`;
+    return { kind: `file:${f.path}` as SheetKind, label: f.label, about: `Your file · ${f.pages!.length === 1 ? size : `${f.pages!.length} pages, ${size}`}${f.perTeam ? ' · a copy for each team' : ''}`, file: f };
+  });
+}
+
+/** The printable area of a page, mm: the paper less the 10 mm print margin and the sheet's 2 mm padding. */
+const AREA = { A4: { w: 186, h: 273 }, Letter: { w: 191.9, h: 255.4 } } as const;
+
+/**
+ * An uploaded file's pages, at their real size, as many to a sheet of paper as fit (four A6 cards on A4),
+ * a copy for each team when it asks; a dashed line at each page's edge to cut along. A page bigger
+ * than the paper is shrunk to fit, and says so.
+ */
+function uploadedSheets(p: PackInput, o: PrintOptions, file: PrintableFile): string {
+  // Room left under the pack's own line at the top (ORGANISER ONLY, Crew), and for the shrink note.
+  const top = o.pack === 'organiser' ? 14 : o.pack === 'crew' ? 7 : 0;
+  const area = { w: AREA[o.paper].w, h: AREA[o.paper].h - top };
+  const copies = file.perTeam ? Math.max(1, printTeams(p.teams).length) : 1;
+  const items = Array.from({ length: copies }, () => file.pages!).flat().map((pg) => {
+    let fit = Math.min(1, area.w / pg.w, area.h / pg.h);
+    if (fit < 1) fit = Math.min(area.w / pg.w, (area.h - 7) / pg.h);
+    return { ...pg, w: pg.w * fit, h: pg.h * fit, fit };
+  });
+  const out: string[] = [];
+  let run: typeof items = [];
+  const flush = () => {
+    if (!run.length) return;
+    const { w, fit } = run[0];
+    const cols = Math.max(1, Math.floor(area.w / w));
+    const note = fit < 0.995 ? `<p class="small muted fit-note">Shrunk to ${Math.round(fit * 100)}% to fit ${o.paper} paper.</p>` : '';
+    out.push(sheet(file.label, `${note}<div class="upload-grid" style="grid-template-columns:repeat(${cols},${w.toFixed(2)}mm)">${run.map((it) => `<img class="upload-page" src="${esc(it.src)}" alt="" style="width:${it.w.toFixed(2)}mm;height:${it.h.toFixed(2)}mm">`).join('')}</div>`, o.pack));
+    run = [];
+  };
+  for (const it of items) {
+    const head = run[0];
+    const per = head ? Math.max(1, Math.floor(area.w / head.w)) * Math.max(1, Math.floor(area.h / head.h)) : 0;
+    if (head && (Math.abs(head.w - it.w) > 0.5 || Math.abs(head.h - it.h) > 0.5 || run.length >= per)) flush();
+    run.push(it);
+  }
+  flush();
+  return out.join('');
 }
 
 /** A team's mark on paper: its logo, else its symbol, `mm` tall. */
@@ -262,12 +310,15 @@ function sheet(title: string, body: string, audience: PackKind): string {
 }
 
 /** The sheets this pack prints, in order. */
-export function packSheets(o: PrintOptions): SheetKind[] {
-  return SHEETS[o.pack].map((s) => s.kind).filter((k) => o.sheets[k] !== false);
+export function packSheets(o: PrintOptions, files?: PrintableFile[]): SheetKind[] {
+  return [...SHEETS[o.pack], ...fileSheets(files, o.pack)].map((s) => s.kind).filter((k) => o.sheets[k] !== false);
 }
 
 export function packHtml(p: PackInput, o: PrintOptions): string {
-  const parts = packSheets(o).map((k) => {
+  const uploads = new Map(fileSheets(p.files, o.pack).map((s) => [s.kind, s.file]));
+  const parts = packSheets(o, p.files).map((k) => {
+    const file = uploads.get(k);
+    if (file) return uploadedSheets(p, o, file);
     switch (k) {
       case 'join': return joinCards(p);
       case 'clues': return clueCards(p, o);
@@ -326,6 +377,9 @@ th { font-size: ${base - 2}pt; color: #444; }
 .team-version { margin: 2.5mm 0 1mm; font-size: 1em; }
 .secret { font-weight: 800; letter-spacing: .1em; font-size: ${base}pt; color: #000; border: 0.8mm solid #000; padding: 1mm 3mm; margin-bottom: 3mm; display: inline-block; }
 .frame, .frame > thead > tr > td, .frame > tbody > tr > td { border: 0; padding: 0; }
+.upload-grid { display: grid; gap: 0; justify-content: center; }
+.upload-page { display: block; outline: 0.2mm dashed #999; outline-offset: 0; object-fit: fill; break-inside: avoid; }
+.fit-note { margin: 0 0 2mm; }
 .crewmark { font-weight: 600; font-size: ${base - 2}pt; color: #555; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 2mm; }
 @media screen {
   body { background: #E8E4DA; padding: 16px 0; }

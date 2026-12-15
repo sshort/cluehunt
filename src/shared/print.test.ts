@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seedDB } from '../../test/fixtures/sedgeford';
 import { combination } from './engine';
 import { huntForClueSet } from './clueSets';
+import type { PrintableFile } from './types';
 import { DEFAULT_OPTIONS, packHtml, packSheets, printTeams, type PackKind, type PrintOptions } from './print';
 
 const db = seedDB(0);
@@ -102,6 +103,30 @@ describe('print pack', () => {
     const large = pages(html('player', { largePrint: true, sheets: { join: false, scorecards: false } }));
     expect(large).toHaveLength(db.draft.stops.length); // one clue per page
     expect(html('player', { inkSaver: true })).not.toContain('#2F6B4F');
+  });
+
+  it('prints an uploaded file with its own pack, at its real size, as many to a sheet as fit', () => {
+    const card = (more: Partial<PrintableFile> = {}): PrintableFile => ({ label: 'How to play', path: '/api/media/m_00000000-0000-0000-0000-000000000001', pages: [{ src: '/api/media/p1', w: 148, h: 210 }], pack: 'player', ...more });
+    const sheetsOf = (h: string) => pages(h).filter((p) => p.includes('aria-label="How to play"'));
+    // One A5 card: one page, real size, listed after the pack's own sheets.
+    const one = packHtml({ ...input, files: [card()] }, DEFAULT_OPTIONS);
+    expect(sheetsOf(one)).toHaveLength(1);
+    expect(one).toContain('width:148.00mm;height:210.00mm');
+    expect(packSheets(DEFAULT_OPTIONS, [card()]).at(-1)).toBe('file:/api/media/m_00000000-0000-0000-0000-000000000001');
+    // Not in another pack, not when hidden or ticked off.
+    expect(sheetsOf(packHtml({ ...input, files: [card()] }, { ...DEFAULT_OPTIONS, pack: 'crew' }))).toHaveLength(0);
+    expect(sheetsOf(packHtml({ ...input, files: [card({ hidden: true })] }, DEFAULT_OPTIONS))).toHaveLength(0);
+    expect(sheetsOf(packHtml({ ...input, files: [card()] }, { ...DEFAULT_OPTIONS, sheets: { [`file:${card().path}`]: false } }))).toHaveLength(0);
+    // A copy for each team, as many to a sheet as fit: 90 × 120 mm cards go four to A4 (186 × 273 mm inside the margins).
+    const five = Array.from({ length: 5 }, (_, i) => ({ id: `t${i}`, name: `Team ${i}`, code: `CODE-${i}`, wave: 1, session: 'live' as const }));
+    const small = card({ perTeam: true, pages: [{ src: '/api/media/p1', w: 90, h: 120 }] });
+    const printed = sheetsOf(packHtml({ ...input, teams: five, files: [small] }, DEFAULT_OPTIONS));
+    expect(printed.join('').match(/class="upload-page"/g)).toHaveLength(5);
+    expect(printed).toHaveLength(2);
+    expect(printed[0]).toContain('repeat(2,90.00mm)');
+    // Too big for the paper: shrunk to fit, and it says so.
+    const a3 = packHtml({ ...input, files: [card({ pages: [{ src: '/api/media/p1', w: 297, h: 420 }] })] }, DEFAULT_OPTIONS);
+    expect(a3).toMatch(/Shrunk to \d+% to fit A4 paper/);
   });
 
   it('escapes what organisers typed', () => {
