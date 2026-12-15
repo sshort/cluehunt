@@ -316,8 +316,10 @@ export async function gameForTag(q: Queryable, text: string): Promise<string | n
 
 /* ---------------- pictures ---------------- */
 
-export const MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+export const MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 export const MEDIA_MAX_BYTES = 1_500_000;
+/** A PDF (a printable the organiser made elsewhere): bigger, but its upload must still fit in one request. */
+export const PDF_MAX_BYTES = 5_000_000;
 
 /** Store a picture for a game; returns the URL the hunt refers to it by. */
 export async function saveMedia(q: Queryable, game: GameRow, organiserId: string | null, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
@@ -326,13 +328,16 @@ export async function saveMedia(q: Queryable, game: GameRow, organiserId: string
 
 /** Store a picture for a game, or (no game) for an organiser's Workshop. */
 export async function storeMedia(q: Queryable, to: { gameId: string | null; organiserId: string | null }, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
-  if (typeof type !== 'string' || !MEDIA_TYPES.has(type)) throw new ApiError(400, 'Upload a JPEG, PNG or WebP picture.');
-  if (typeof data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new ApiError(400, 'The picture didn’t arrive intact. Try again.');
+  if (typeof type !== 'string' || !MEDIA_TYPES.has(type)) throw new ApiError(400, 'Upload a JPEG, PNG or WebP picture, or a PDF.');
+  const pdf = type === 'application/pdf';
+  const what = pdf ? 'PDF' : 'picture';
+  if (typeof data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new ApiError(400, `The ${what} didn’t arrive intact. Try again.`);
   const bytes = Buffer.from(data, 'base64');
-  if (!bytes.length) throw new ApiError(400, 'That picture is empty.');
-  if (bytes.length > MEDIA_MAX_BYTES) throw new ApiError(400, `That picture is too big (${Math.round(bytes.length / 1000)} KB; the most is ${MEDIA_MAX_BYTES / 1000} KB).`);
+  if (!bytes.length) throw new ApiError(400, `That ${what} is empty.`);
+  const max = pdf ? PDF_MAX_BYTES : MEDIA_MAX_BYTES;
+  if (bytes.length > max) throw new ApiError(400, `That ${what} is too big (${Math.round(bytes.length / 1000)} KB; the most is ${max / 1000} KB).`);
   const sniffed = sniffImage(bytes);
-  if (sniffed !== type) throw new ApiError(400, 'That file isn’t the picture type it says it is.');
+  if (sniffed !== type) throw new ApiError(400, `That file isn’t the ${pdf ? 'PDF' : 'picture type'} it says it is.`);
   const id = `m_${randomUUID()}`;
   await q.query('insert into media (id, game_id, owner_id, content_type, bytes, size, created_by) values ($1, $2, $3, $4, $5, $6, $7)', [id, to.gameId, to.gameId ? null : to.organiserId, type, bytes, bytes.length, to.organiserId]);
   return { url: `/api/media/${id}`, size: bytes.length };
@@ -344,7 +349,7 @@ export async function media(q: Queryable, id: string): Promise<{ contentType: st
   return r ? { contentType: r.content_type, bytes: r.bytes } : null;
 }
 
-const INLINE_PICTURE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
+const INLINE_PICTURE = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/;
 
 /**
  * Pictures carried inside a hunt as data URLs, stored as the game's uploads instead and referred to
@@ -386,7 +391,8 @@ function pictureSwapper(q: Queryable, game: Pick<GameRow, 'id' | 'slug' | 'title
 
 /** A hunt with its inline pictures stored as the game's uploads (see pictureSwapper). */
 export async function storeHuntPictures(q: Queryable, game: Pick<GameRow, 'id' | 'slug' | 'title'>, organiserId: string | null, hunt: Hunt): Promise<{ hunt: Hunt; stored: number }> {
-  if (!JSON.stringify(hunt).includes('data:image/')) return { hunt, stored: 0 };
+  const json = JSON.stringify(hunt);
+  if (!json.includes('data:image/') && !json.includes('data:application/pdf')) return { hunt, stored: 0 };
   const s = pictureSwapper(q, game, organiserId);
   const out = (await s.swap(hunt)) as Hunt;
   return { hunt: out, stored: s.count() };
@@ -437,8 +443,9 @@ export async function moveInlinePictures(db: Db, log: (m: string) => void = () =
   return moved;
 }
 
-/** The real type of an image from its first bytes. */
+/** The real type of an image (or a PDF) from its first bytes. */
 function sniffImage(b: Uint8Array): string | null {
+  if (String.fromCharCode(...b.slice(0, 5)) === '%PDF-') return 'application/pdf';
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
   if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
   if (String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP') return 'image/webp';

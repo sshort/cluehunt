@@ -603,6 +603,32 @@ describe('play', () => {
     expect((await app.request('/api/media/..%2Fetc%2Fpasswd')).status).toBe(404);
   });
 
+  it('stores a PDF printable, and keeps one that comes inside a saved draft as an upload', async () => {
+    const owner = await login('owner@example.com');
+    const pdf = Buffer.from('%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n').toString('base64');
+    const up = await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'application/pdf', data: pdf } });
+    expect(up.status).toBe(201);
+    const res = await app.request(up.json.url);
+    expect([res.status, res.headers.get('content-type')]).toEqual([200, 'application/pdf']);
+    // A picture can't claim to be a PDF, nor a PDF a picture; a PDF over 5 MB is refused.
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    expect((await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'application/pdf', data: png } })).status).toBe(400);
+    expect((await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'image/png', data: pdf } })).status).toBe(400);
+    const big = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(5_100_000, 32)]).toString('base64');
+    expect((await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'application/pdf', data: big } })).status).toBe(400);
+
+    // A hunt file's printable carries its PDF and page inline: saving stores both as uploads.
+    const d = await call('GET', '/organiser/games/sedgeford', { cookie: owner });
+    const hunt = { ...d.json.draft, printables: [{ label: 'How to play', path: `data:application/pdf;base64,${pdf}`, fileName: 'how-to-play.pdf', pack: 'player', perTeam: true, pages: [{ src: `data:image/png;base64,${png}`, w: 148, h: 210 }] }] };
+    const saved = await call('PUT', '/organiser/games/sedgeford/draft', { cookie: owner, body: { hunt, baseSavedAt: d.json.savedAt } });
+    expect(saved.status).toBe(200);
+    const after = (await call('GET', '/organiser/games/sedgeford', { cookie: owner })).json.draft.printables[0];
+    expect(after).toMatchObject({ label: 'How to play', fileName: 'how-to-play.pdf', pack: 'player', perTeam: true, pages: [{ w: 148, h: 210 }] });
+    expect(after.path).toMatch(/^\/api\/media\/m_/);
+    expect(after.pages[0].src).toMatch(/^\/api\/media\/m_/);
+    expect((await app.request(after.path)).headers.get('content-type')).toBe('application/pdf');
+  });
+
   it('streams a change notice to organiser devices when a phone writes', async () => {
     const gm = await login('gm@example.com');
     const ac = new AbortController();

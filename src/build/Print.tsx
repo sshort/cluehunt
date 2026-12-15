@@ -13,7 +13,8 @@ import { isKitFile, printablesForHunt, storedPrintableFiles } from '../shared/pr
 import { puzzleFiles } from '../shared/puzzles';
 import { huntForClueSet, joinCodeCards } from '../shared/clueSets';
 import { JoinCardsSummary } from './JoinCodes';
-import { DEFAULT_OPTIONS, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
+import { DEFAULT_OPTIONS, fileSheets, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
+import { AddPrintable } from './AddPrintable';
 import { getDB, liveHunt, saveDraft, useDB, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
 import type { PrintableFile } from '../shared/types';
@@ -70,10 +71,21 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
     }
   });
   // A kit or uploaded file's team ('' shared: an explicit choice, so a bundled "Team A" file stays shared) and checkpoint.
-  const assignFile = (file: PrintableFile, change: { teamPack?: string; checkpointId?: string }) => changeFile(file, (f) => {
+  const assignFile = (file: PrintableFile, change: { teamPack?: string; checkpointId?: string; pack?: PackKind; perTeam?: boolean }) => changeFile(file, (f) => {
     if (change.teamPack !== undefined) f.teamPack = change.teamPack;
     if (change.checkpointId !== undefined) f.checkpointId = change.checkpointId;
+    if (change.pack !== undefined) f.pack = change.pack;
+    if (change.perTeam !== undefined) { if (change.perTeam) f.perTeam = true; else delete f.perTeam; }
   });
+  // A file made elsewhere, added to the draft's list (an older Christmas copy's bundled files kept with it).
+  const addFile = (file: PrintableFile) => {
+    const next = structuredClone(getDB().draft);
+    next.printables = [...(next.printables ?? storedPrintableFiles(next).map((f) => ({ ...f }))), file];
+    saveDraft(next);
+  };
+  // An uploaded file's pages, by full address: a pack opened in a new tab (a blob: page) can't resolve /api/media/….
+  const printFiles = useMemo(() => printables.map((f) => (f.pages ? { ...f, pages: f.pages.map((pg) => ({ ...pg, src: new URL(pg.src, window.location.href).href })) } : f)), [JSON.stringify(printables.map((f) => [f.path, f.pages, f.pack, f.perTeam, f.hidden, f.label]))]);
+  const ownSheets = fileSheets(printFiles, pack);
   const view = printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || !sameJson(live, db.draft));
@@ -92,7 +104,8 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
     hunt, teams, setup, kit, starterKey: key, day,
     ...(chosenSet ? { forTeam: { name: chosenSet.name, mark: { ...(chosenSet.symbol ? { symbol: chosenSet.symbol } : {}), ...(chosenSet.logo ? { logo: chosenSet.logo } : {}) } } } : {}),
     joinUrl: joinUrl(game.slug, key), tagUrl: (c) => tagUrl(game.slug, c), qr: (t) => qrSvg(t, '#111', '', 300),
-  }, o), [hunt, chosenSet, teams, setup, kit, game.slug, JSON.stringify(day), JSON.stringify(o)]);
+    files: printFiles,
+  }, o), [hunt, chosenSet, teams, setup, kit, game.slug, JSON.stringify(day), JSON.stringify(o), printFiles]);
 
   const set = (p: Partial<PrintOptions>) => setOpt((x) => ({ ...x, ...p }));
   const choosePack = (k: PackKind) => {
@@ -156,6 +169,13 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
                 <input className="fld sm" type="number" min={0} max={50} value={o.blankScorecards} onChange={(e) => set({ blankScorecards: Math.max(0, Math.min(50, Math.round(+e.target.value || 0))) })} style={{ width: 72 }} />
               </label>
             )}
+            {ownSheets.map((s) => (
+              <label key={s.kind} className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
+                <input type="checkbox" checked={o.sheets[s.kind] !== false} onChange={(e) => set({ sheets: { ...o.sheets, [s.kind]: e.target.checked } })} style={{ marginTop: 3 }} />
+                <span className="col" style={{ gap: 1 }}><span style={{ fontWeight: 600 }}>{s.label}</span><span className="small muted">{s.about}{source === 'draft' && <> · <button type="button" className="linklike" onClick={() => chooseView('downloads')}>change</button></>}</span></span>
+              </label>
+            ))}
+            {source === 'draft' && <AddPrintable pack={pack} onAdd={addFile} />}
           </section>
           <section className="card col" style={{ gap: 8 }} aria-label="Paper">
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>Paper</h2>

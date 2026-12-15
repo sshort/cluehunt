@@ -306,6 +306,13 @@ export interface Features {
   ar: boolean; // AR toast link at the finale
 }
 
+/** One page of an uploaded printable, as a picture, and the size it prints at. */
+export interface PrintPage {
+  src: string; // /api/media/… (a data URL in a game kept only on this device)
+  w: number; // mm
+  h: number; // mm
+}
+
 export interface PrintableFile {
   label: string;
   path: string;
@@ -318,7 +325,12 @@ export interface PrintableFile {
   unused?: boolean; // worked out, never stored: a bundled file whose checkpoint the hunt no longer has
   kind?: string; // worked out, never stored: what it's for ("Jigsaw", "Carol masks"), for Downloads' filter
   checkpointId?: string; // adds the checkpoint name to the Downloadables label
-  fileName?: string; // the name to save it as (generated files, whose path is a data URL)
+  fileName?: string; // the name to save it as (generated files, whose path is a data URL; an uploaded file's own name)
+  // An uploaded file (path /api/media/…) prints in the Print studio too: its pages as pictures at
+  // their real size, in one pack (never the player pack unless the organiser chose it).
+  pages?: PrintPage[];
+  pack?: 'player' | 'crew' | 'organiser';
+  perTeam?: boolean; // print a copy for each team (else one)
   png?: number; // worked out, never stored: saved as a PNG at this many dpi, drawn from its SVG (Design Space shows a picture inside an SVG as black)
 }
 

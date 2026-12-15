@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { blankHunt } from './games';
-import { parseHuntFile } from './io';
-import { CHRISTMAS_PRINTABLES, printableAssetUrl, printableDownloadName, printablesForHunt } from './printableCatalog';
+import { exportPackage, parseHuntFile } from './io';
+import { CHRISTMAS_PRINTABLES, printableAssetUrl, printableDownloadName, printableFormat, printablesForHunt } from './printableCatalog';
 import type { Hunt } from './types';
 
 describe('printable descriptions and old Christmas copies', () => {
@@ -108,6 +108,32 @@ describe('printable descriptions and old Christmas copies', () => {
     expect(printablesForHunt(hunt)[11].hidden).toBe(true);
     const parsed = parseHuntFile(JSON.stringify({ hunt }), hunt);
     expect(parsed.ok && parsed.hunt.printables?.filter((f) => f.hidden).map((f) => f.path)).toEqual([CHRISTMAS_PRINTABLES[11].path]);
+  });
+
+  it('keeps an uploaded file, its pages and its pack through a hunt file, and nothing it shouldn’t', async () => {
+    const hunt = JSON.parse(readFileSync('test/fixtures/christmas-table.hunt.json', 'utf8')).hunt as Hunt;
+    const pdf = '/api/media/m_00000000-0000-0000-0000-0000000000aa';
+    const page = '/api/media/m_00000000-0000-0000-0000-0000000000bb';
+    hunt.printables = [
+      { label: 'How to play', path: pdf, fileName: 'how-to-play.pdf', checkpointId: '', teamPack: '', pack: 'player', perTeam: true, pages: [{ src: page, w: 148, h: 210 }] },
+      { label: 'Web file', path: 'https://example.com/x.pdf' }, // only this hunt's own files
+      { label: 'Bad pages', path: page, pages: [{ src: 'javascript:alert(1)', w: 10, h: 10 }, { src: page, w: 0, h: 99 }] },
+      { label: 'No pack', path: pdf.replace('aa', 'cc'), pages: [{ src: page, w: 99999, h: 1 }] },
+    ];
+    const parsed = parseHuntFile(JSON.stringify({ hunt }), hunt);
+    if (!parsed.ok) throw new Error(parsed.error);
+    const [card, bad, noPack] = parsed.hunt.printables!;
+    expect(card).toMatchObject({ label: 'How to play', path: pdf, fileName: 'how-to-play.pdf', pack: 'player', perTeam: true, pages: [{ src: page, w: 148, h: 210 }] });
+    expect(parsed.hunt.printables).toHaveLength(3);
+    expect(bad.pages).toBeUndefined(); // no usable page: a download only
+    expect(noPack).toMatchObject({ pack: 'organiser', pages: [{ w: 600, h: 5 }] }); // never the player pack by default; sizes kept sane
+    expect(printablesForHunt(parsed.hunt)[0]).toMatchObject({ kind: 'Uploaded', fileName: 'how-to-play.pdf' });
+    expect(printableFormat(printablesForHunt(parsed.hunt)[0])).toBe('PDF');
+    // Exported with the files inside, and back: the PDF and its page come in as data, to store again.
+    const file = await exportPackage({ hunt: parsed.hunt }, async (url) => (url === pdf ? 'data:application/pdf;base64,JVBERi0=' : 'data:image/png;base64,iVBORw0KGgo='));
+    const back = parseHuntFile(file, hunt);
+    if (!back.ok) throw new Error(back.error);
+    expect(back.hunt.printables![0]).toMatchObject({ path: 'data:application/pdf;base64,JVBERi0=', pages: [{ src: 'data:image/png;base64,iVBORw0KGgo=' }] });
   });
 
   it('a kit file saved with no checkpoint counts as removed, labelled with its own checkpoint', () => {

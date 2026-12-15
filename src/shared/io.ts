@@ -17,7 +17,7 @@ import { ALL_ON } from './features';
 import { GPS_SOURCE, stopGps } from './engine';
 import { SIGHT_DEFAULTS, validEmbedding } from './sight';
 import { MATERIAL_LIMITS } from './printMaterials';
-import type { Challenge, ClueSet, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType, PlanFloor, PlanRoom, GeoAnchor } from './types';
+import type { Challenge, ClueSet, Hunt, KitItem, Phase, PhotoRef, PhotoStop, QuickMessage, SetupItem, SightRef, SightStop, Stop, StopType, PlanFloor, PlanRoom, GeoAnchor, PrintPage } from './types';
 
 export const FORMAT = 'cluehunt.hunt';
 export const FORMAT_VERSION = 2;
@@ -50,6 +50,9 @@ export function plannedKit(kit: KitItem[]): KitItem[] {
 }
 
 const MEDIA_REF = /^\/api\/media\/m_[0-9a-f-]{36}$/;
+/** A PDF carried in a hunt file (an uploaded printable), stored as an upload when the hunt is saved. */
+const INLINE_PDF = /^data:application\/pdf;base64,[A-Za-z0-9+/]+=*$/;
+const MAX_INLINE_PDF = 7_000_000; // base64 of the server's 5 MB
 
 /** Every uploaded-picture address a package uses. */
 export function mediaRefs(pkg: HuntPackage): string[] {
@@ -387,7 +390,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
   if (num(root.version, 1) > FORMAT_VERSION) return { ok: false, error: `This file is from a newer version (v${root.version}) of the app.` };
   // Pictures carried in the file stand in for the addresses they were exported from.
   const media: Record<string, string> = {};
-  for (const [k, v] of Object.entries(obj(root.media))) if (MEDIA_REF.test(k) && typeof v === 'string' && cleanPicture(v)) media[k] = v;
+  for (const [k, v] of Object.entries(obj(root.media))) if (MEDIA_REF.test(k) && typeof v === 'string' && (cleanPicture(v) || INLINE_PDF.test(v))) media[k] = v;
   if (Object.keys(media).length) {
     root.hunt = inlineMedia(root.hunt, media);
     root.setup = inlineMedia(root.setup, media);
@@ -599,8 +602,15 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       const group = str(file.group).trim().slice(0, 80);
       const teamPack = str(file.teamPack).trim().slice(0, 60);
       const checkpointId = str(file.checkpointId).trim();
-      return label && /^\/printables\/[a-z0-9/_-]+\.(svg|pdf)$/i.test(path)
-        ? [{ label, path, ...(description ? { description } : {}), ...(group ? { group } : {}), ...(file.teamPack !== undefined ? { teamPack } : {}), ...(file.checkpointId !== undefined ? { checkpointId: ids.has(checkpointId) ? checkpointId : '' } : {}), ...(file.hidden === true ? { hidden: true } : {}) }] : [];
+      const pages = cleanPrintPages(file.pages);
+      // A file of this hunt's own (uploaded, or carried in the file) prints in one of the packs.
+      const own = MEDIA_REF.test(path) || (INLINE_PDF.test(path) && path.length < MAX_INLINE_PDF) || !!cleanPicture(path);
+      const bundled = /^\/printables\/[a-z0-9/_-]+\.(svg|pdf)$/i.test(path);
+      if (!label || !(bundled || (own && !/^https:/.test(path)))) return [];
+      const fileName = str(file.fileName).trim().replace(/[^\w .()-]/g, '').slice(0, 100);
+      return [{ label, path, ...(description ? { description } : {}), ...(group ? { group } : {}), ...(file.teamPack !== undefined ? { teamPack } : {}), ...(file.checkpointId !== undefined ? { checkpointId: ids.has(checkpointId) ? checkpointId : '' } : {}), ...(file.hidden === true ? { hidden: true } : {}),
+        ...(own && fileName ? { fileName } : {}),
+        ...(own && pages.length ? { pages, pack: (['player', 'crew', 'organiser'] as const).find((k) => k === file.pack) ?? 'organiser', ...(file.perTeam === true ? { perTeam: true } : {}) } : {}) }];
     }).slice(0, 30) } : {}),
     ...(h.features && typeof h.features === 'object' ? { features: { ...cleanFeatures(h.features), ...(clueSets.length || joinCodes.length ? { teams: true } : {}) } } : {}),
     ...(obj(h.routes).rotate === true ? { routes: { rotate: true, ...(obj(h.routes).fixedFirst === true ? { fixedFirst: true } : {}), ...(obj(h.routes).alternate === true ? { alternate: true } : {}) } } : {}),
@@ -649,6 +659,18 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
   liftPuzzleTeams(hunt); // older files kept who plays each puzzle, and its answers, on the puzzle
   tidyPuzzleChoices(hunt);
   return { ok: true, hunt, setup: setup && plannedSetup(setup), kit: kit && plannedKit(kit), warnings };
+}
+
+/** An uploaded printable's pages: pictures, each with its printed size in mm (up to 40 pages, 5–600 mm a side). */
+function cleanPrintPages(v: unknown): PrintPage[] {
+  if (!Array.isArray(v)) return [];
+  return v.slice(0, 40).flatMap((raw) => {
+    const p = obj(raw);
+    const src = cleanPicture(p.src);
+    const mm = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? Math.round(Math.max(5, Math.min(600, x)) * 10) / 10 : 0);
+    const w = mm(p.w); const h = mm(p.h);
+    return src && !/^https:/.test(src) && w && h ? [{ src, w, h }] : [];
+  });
 }
 
 /** Room names on a plan: up to 40, each a short name at a point in the plan's 100 × 70 space. */
