@@ -1,26 +1,17 @@
 // Builder → Goal: how the game ends, in one place. Teams finish at the last checkpoint, or open a
 // lock there (on the phone, or a real cryptex or padlock) with digits or a word collected along the
 // way; and, optionally, a mystery word asked for at an ordinary checkpoint.
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import * as E from '../shared/engine';
-import { featuresOf } from '../shared/features';
-import { goalEnding, goalProblems, goalSummary, huntGoal, setEnding, type Ending } from '../shared/goal';
-import { mysteryTitle, syncMysteryWord } from '../shared/mysteryWord';
-import { saveDraft, useDB } from '../shared/store';
-import type { Hunt, Stop } from '../shared/types';
+import { goalEnding, goalIssues, goalSummary, huntGoal, setEnding, type Ending } from '../shared/goal';
+import { MYSTERY_LIMITS, mysteryTitle } from '../shared/mysteryWord';
+import type { Hunt, PhysicalLock, Stop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
-import { MysteryWordCard } from './MysteryWord';
+import { MysteryWordCard, useGoalDraft } from './MysteryWord';
 
-function useGoalDraft() {
-  const hunt = useDB().draft;
-  const set = (fn: (h: Hunt) => void) => {
-    const next = structuredClone(hunt);
-    fn(next);
-    saveDraft(syncMysteryWord(next));
-  };
-  return { hunt, set };
-}
+/** The finale's answer prompt when teams finish by typing the word inside. */
+const WORD_INSIDE = 'The word inside';
 
 const wordName = (hunt: Hunt) => (hunt.mysteryWord?.title?.trim() ? `the ${mysteryTitle(hunt)} word` : 'the mystery word');
 
@@ -34,12 +25,11 @@ const radio = (name: string, checked: boolean, onChange: () => void, label: Reac
 /** The Builder's Goal tab. */
 export function GoalSection() {
   const { hunt, set } = useGoalDraft();
-  const f = featuresOf(hunt);
   const g = huntGoal(hunt);
   const last = hunt.stops.at(-1);
   const fin = g.kind === 'lock' ? hunt.stops[g.finale.index] : undefined;
   const ending = goalEnding(hunt);
-  const problems = goalProblems(hunt);
+  const problems = goalIssues(hunt);
 
   const choose = (next: Ending) => {
     if (next === ending) return;
@@ -57,7 +47,9 @@ export function GoalSection() {
       <section className="card r16 col" aria-label="The goal at a glance" style={{ gap: 6, padding: '14px 18px' }}>
         <div className="small" style={{ lineHeight: 1.5 }}>{goalSummary(hunt).join(' ')}</div>
         {problems.length
-          ? <ul className="small err" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.45 }}>{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+          ? <ul className="small err" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.45 }}>{problems.map((p) => (
+            <li key={p.text}>{p.text}{p.quickFix && <> <button className="mini" style={{ marginLeft: 6 }} onClick={() => set(p.quickFix!.apply)}>{p.quickFix.label}</button></>}</li>
+          ))}</ul>
           : <span className="small" style={{ color: 'var(--green-hover)', fontWeight: 600 }}>✓ Adds up</span>}
       </section>
 
@@ -68,18 +60,6 @@ export function GoalSection() {
           {radio('ending', ending === 'digits', () => choose('digits'), 'Teams open a lock with digits', 'Checkpoints give a digit each; the lock at the end opens with them in checkpoint order.')}
           {radio('ending', ending === 'word', () => choose('word'), 'Teams open a lock with a word', `Checkpoints give a letter each; teams unscramble them into ${wordName(hunt)} and set the lock’s letter wheels to it.`)}
         </div>
-        {ending !== 'digits' && hunt.stops.some((s) => s.digit !== undefined) && (
-          <div className="note small" role="status" style={{ alignItems: 'center' }}>
-            <span className="grow">{hunt.stops.filter((s) => s.digit !== undefined).length} checkpoints still give a digit, which {ending === 'word' ? 'letter wheels don’t use' : 'nothing uses without a lock'}.</span>
-            <button className="mini" onClick={() => set((h) => { for (const s of h.stops) delete s.digit; })}>Clear the digits</button>
-          </div>
-        )}
-        {f.cryptex && last && last.type !== 'Lockbox' && (
-          <div className="note small" role="status" style={{ alignItems: 'center' }}>
-            <span className="grow">The last checkpoint, {last.name}, isn’t the lock yet, so there’s nothing to open at the end.</span>
-            <button className="mini" onClick={() => set((h) => { h.stops[h.stops.length - 1].type = 'Lockbox'; })}>Make it the lock</button>
-          </div>
-        )}
       </section>
 
       {fin && <LockCard hunt={hunt} fin={fin} set={set} />}
@@ -102,11 +82,22 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
   const combo = E.combination(hunt);
   const letters = fin.opensWith === 'word';
   const name = lock?.kind === 'padlock' ? 'padlock' : 'cryptex';
+  // What a switch clears (the real lock's settings, the word inside), kept while the page is open
+  // so switching back puts it back.
+  const kept = useRef<{ lock?: PhysicalLock; answer?: Stop['answer'] }>({});
+  const keepAnswer = (s: Stop) => { if (s.answer?.value.trim()) kept.current.answer = s.answer; s.answer = undefined; };
+  const wordInside = (s: Stop) => { s.answer = s.answer ?? kept.current.answer ?? { value: '', match: 'list', prompt: WORD_INSIDE }; };
   const setFinish = (finish: 'code' | 'word' | 'host') => edit((s) => {
     s.lock = { ...(s.lock ?? { kind: 'cryptex' }), finish };
-    if (finish === 'word') s.answer = s.answer ?? { value: '', match: 'list', prompt: 'The word inside' };
-    else s.answer = undefined; // only a word finish uses an answer at the finale
+    if (finish === 'word') wordInside(s);
+    else keepAnswer(s); // only a word finish uses an answer at the finale
   });
+  const onPhone = () => edit((s) => { if (s.lock) kept.current.lock = s.lock; s.lock = undefined; keepAnswer(s); });
+  const real = (kind: PhysicalLock['kind']) => edit((s) => {
+    s.lock = { finish: 'code', ...(s.lock ?? kept.current.lock), kind };
+    if (s.lock.finish === 'word') wordInside(s);
+  });
+  const maxWheels = letters ? MYSTERY_LIMITS.max : 10;
   const small = (n: string, checked: boolean, onChange: () => void, label: string, disabled = false) => (
     <label className="row small" style={{ gap: 6, opacity: disabled ? 0.55 : undefined }}><input type="radio" name={n} checked={checked} onChange={onChange} disabled={disabled} />{label}</label>
   );
@@ -117,9 +108,9 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
         <span className="small muted">at checkpoint {hunt.stops.indexOf(fin) + 1}, <Link to={O.build()}>{fin.name}</Link></span>
       </div>
       <div className="row wrap" role="radiogroup" aria-label="The lock" style={{ gap: '6px 16px' }}>
-        {small('lock', !lock, () => edit((s) => { s.lock = undefined; s.answer = undefined; }), 'On the phone')}
-        {small('lock', lock?.kind === 'cryptex', () => edit((s) => { s.lock = { finish: 'code', ...s.lock, kind: 'cryptex' }; }), 'A real cryptex')}
-        {small('lock', lock?.kind === 'padlock', () => edit((s) => { s.lock = { finish: 'code', ...s.lock, kind: 'padlock' }; }), 'A real combination padlock', letters && lock?.kind !== 'padlock')}
+        {small('lock', !lock, onPhone, 'On the phone')}
+        {small('lock', lock?.kind === 'cryptex', () => real('cryptex'), 'A real cryptex')}
+        {small('lock', lock?.kind === 'padlock', () => real('padlock'), 'A real combination padlock', letters && lock?.kind !== 'padlock')}
       </div>
       {letters && <span className="small muted">{lock?.kind === 'padlock' ? <span className="err">A combination padlock has number wheels: use a letter cryptex for a word, or open it with digits.</span> : 'A combination padlock has number wheels, so it can’t open with a word.'}</span>}
       {!lock && combo && <span className="small">The cryptex on the phone opens with <b style={{ letterSpacing: '.08em' }}>{combo}</b>.</span>}
@@ -127,8 +118,8 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
         <div className="row wrap" style={{ gap: 12, alignItems: 'center' }}>
           <span style={{ background: 'var(--sand)', borderRadius: 10, padding: '6px 12px', fontSize: 14 }}>Set your {name} to <b style={{ letterSpacing: '.08em' }}>{combo || (letters ? '(no word yet)' : '(no digits yet)')}</b></span>
           <label className="row small" style={{ gap: 6, textTransform: 'none' }}>{letters ? 'Letter' : 'Number'} wheels on it
-            <input className="fld sm" type="number" min={2} max={10} style={{ width: 70 }} value={lock.wheels ?? ''} placeholder="4"
-              onChange={(e) => { const n = parseInt(e.target.value, 10); edit((s) => { if (s.lock) { if (n >= 2 && n <= 10) s.lock.wheels = n; else delete s.lock.wheels; } }); }} />
+            <input className="fld sm" type="number" min={2} max={maxWheels} style={{ width: 70 }} value={lock.wheels ?? ''} placeholder="4"
+              onChange={(e) => { const n = parseInt(e.target.value, 10); edit((s) => { if (s.lock) { if (n >= 2 && n <= maxWheels) s.lock.wheels = n; else delete s.lock.wheels; } }); }} />
           </label>
         </div>
         <span className="small" style={{ fontWeight: 600 }}>How a team’s finish is recorded</span>
@@ -150,7 +141,7 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
         )}
         {lock.finish === 'word' && (
           <label className="lbl">The word inside
-            <input className="fld sm" value={fin.answer?.value ?? ''} placeholder="e.g. TREASURE" onChange={(e) => edit((s) => { s.answer = { value: e.target.value, match: 'list', prompt: 'The word inside' }; })} />
+            <input className="fld sm" value={fin.answer?.value ?? ''} placeholder="e.g. TREASURE" onChange={(e) => edit((s) => { s.answer = { value: e.target.value, match: 'list', prompt: WORD_INSIDE }; })} />
             <span className="small muted">Write it on a card inside. Spelling variants: separate them with commas. Case doesn’t matter.</span>
           </label>
         )}

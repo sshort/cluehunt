@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { goalEnding, goalProblems, goalSummary, huntGoal, missionLine, piecesTitle, setEnding } from './goal';
+import { goalEnding, goalIssues, goalProblems, goalSummary, huntGoal, missionLine, piecesTitle, setEnding } from './goal';
 import { syncMysteryWord } from './mysteryWord';
+import { huntIssues } from './issues';
 import { sealHunt } from './seal';
 import type { Hunt } from './types';
 
@@ -94,5 +95,24 @@ describe('the hunt’s goal', () => {
     expect(goalProblems(h).join(' ')).toContain('A combination padlock has number wheels');
     fin.lock.kind = 'cryptex';
     expect(goalProblems(h)).toEqual([]);
+  });
+
+  it('goal problems carry their one-tap fix, and Issues lists each once', () => {
+    const h = christmas();
+    h.features = { ...h.features, cryptex: false };
+    const [digits] = goalIssues(h);
+    expect(digits.text).toContain('4 checkpoints give a digit, but there’s no lock at the end');
+    expect(huntIssues(h).filter((i) => /digit/.test(i.text))).toHaveLength(1);
+    digits.quickFix!.apply(h);
+    expect(h.stops.some((s) => s.digit !== undefined)).toBe(false);
+    expect(goalIssues(h)).toEqual([]);
+
+    const k = christmas();
+    k.stops.at(-1)!.type = 'Clue';
+    const [noLock] = goalIssues(k);
+    expect(noLock.text).toContain('isn’t a Lockbox');
+    expect(huntIssues(k).filter((i) => /Lockbox/.test(i.text))).toHaveLength(1);
+    noLock.quickFix!.apply(k);
+    expect(huntGoal(k).kind).toBe('lock');
   });
 });
