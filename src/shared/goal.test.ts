@@ -92,7 +92,7 @@ describe('the hunt’s goal', () => {
     for (const s of h.stops) delete s.digit;
     h.mysteryWord = { word: 'NOEL', stopId: fin.id };
     ['N', 'O', 'E', 'L'].forEach((l, i) => { h.stops[i].letter = l; });
-    expect(goalProblems(h).join(' ')).toContain('A combination padlock has number wheels');
+    expect(goalProblems(h).join(' ')).toContain('The padlock has number wheels');
     fin.lock.kind = 'cryptex';
     expect(goalProblems(h)).toEqual([]);
   });

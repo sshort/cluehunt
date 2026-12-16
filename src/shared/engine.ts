@@ -1,5 +1,6 @@
 // Game engine: pure functions. All scoring, unlock order and answer checks live
 // here so they can move to the API server unchanged ("never trust the client").
+import { lockType } from './locks';
 import * as C from './challenges';
 import { effectiveHunt, featuresOf } from './features';
 import { planGeo } from './planGeo';
@@ -177,9 +178,9 @@ export function secondLockCode(hunt: Hunt, combo: string): string | null {
   return clean && clean === combination(hunt) ? second.code : null;
 }
 
-/** "padlock" or "cryptex": what players open at the finale. */
+/** "padlock" or "cryptex": what players open at the finale (locks.ts). */
 export function lockName(hunt: Hunt): string {
-  return physicalLock(hunt)?.kind === 'padlock' ? 'padlock' : 'cryptex';
+  return lockType(physicalLock(hunt)).name;
 }
 
 /** The cryptex stop (the last one), or -1 when the game has no cryptex finale. */

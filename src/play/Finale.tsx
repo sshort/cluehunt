@@ -1,3 +1,4 @@
+import { lockType } from '../shared/locks';
 import { useEffect, useState } from 'react';
 import { fx } from '../shared/feedback';
 import { CryptexDevice } from '../components/CryptexDevice';
@@ -126,7 +127,7 @@ function FinaleBody() {
       )}
       {!dial && !open && atFinale && !deciding && (!second || padlock) && lock?.finish === 'word' && (
         <form className="col" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (word.trim()) tryWord(); }}>
-          <label className="lbl" style={{ color: '#C9D0CB' }}>The word inside the {name === 'padlock' || race ? 'box' : 'cryptex'}
+          <label className="lbl" style={{ color: '#C9D0CB' }}>The word inside the {race ? 'box' : lockType(lock).inside}
             <input className="fld" value={word} onChange={(e) => { setWord(e.target.value); setResult(null); }} autoComplete="off" autoCapitalize="characters" disabled={!!phase} />
           </label>
           <button type="submit" disabled={!word.trim() || !!phase} style={{ height: 54, borderRadius: 14, border: 0, background: 'var(--brass)', color: '#2A1E06', fontWeight: 600, fontSize: 16 }}>Check the word</button>

@@ -10,9 +10,9 @@ export function GoalCard({ hunt, onOpenStop }: { hunt: Hunt; onOpenStop: (id: st
   const g = huntGoal(hunt);
   const lines = goalSummary(hunt);
   const problems = goalProblems(hunt);
-  const icon = g.kind === 'finish' ? '🏁' : g.lock ? (g.device === 'padlock' ? '🔒' : '🔐') : '📱';
+  const icon = g.kind === 'finish' ? '🏁' : g.type.icon;
   const head = g.kind === 'finish' ? 'No lock at the end'
-    : `${g.lock ? 'Real' : 'On-phone'} ${g.device} · ${g.opensWith === 'word' ? 'letters' : 'digits'}`;
+    : `${g.lock ? 'Real' : 'On-phone'} ${g.type.name} · ${g.opensWith === 'word' ? 'letters' : 'digits'}`;
   const chips = g.kind === 'lock' ? g.pieces : g.word?.pieces ?? [];
   return (
     <section className="card r16" aria-label="The hunt’s goal" style={{ gap: 8, padding: '14px 18px' }}>

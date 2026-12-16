@@ -24,6 +24,7 @@ import { IssuesSection, useIssueLink } from './Issues';
 import { huntIssues } from '../shared/issues';
 import { goalSummary } from '../shared/goal';
 import { GoalCard } from './GoalCard';
+import { lockType } from '../shared/locks';
 import { checkpointWord, liftPuzzleTeams, puzzleAnswerOptional, puzzleFor } from '../shared/puzzles';
 import { letterStops, mysteryLetters, mysteryTitle } from '../shared/mysteryWord';
 import { PeopleCard } from './People';
@@ -592,7 +593,7 @@ function Field({ label, children, flex }: { label: string; children: ReactNode; 
 
 /** When players see a checkpoint's instruction, so organisers write it for that moment. */
 function instructionWhen(stop: Stop): string {
-  if (stop.type === 'Lockbox') return stop.lock ? `Shown above the button to their ${stop.opensWith === 'word' ? 'letters' : 'digits'} for the ${stop.lock.kind}.` : 'Shown above the Open the cryptex button.';
+  if (stop.type === 'Lockbox') return stop.lock ? `Shown above the button to their ${stop.opensWith === 'word' ? 'letters' : 'digits'} for the ${lockType(stop.lock).name}.` : 'Shown above the Open the cryptex button.';
   const before = stop.type === 'Live staff' ? 'Shown with the clue, so say how to get the password, and again ' : stop.type === 'Hidden cache' ? 'Shown with the clue, so say how to get at the code, and again ' : 'Shown ';
   return stop.answer || stop.challenge
     ? `${before}once they’ve found it${stop.challenge ? ' and solved the puzzle' : ''}${stop.answer ? ', above the answer box' : ''}.`
@@ -622,7 +623,7 @@ function arrivalShort(stop: Stop): string {
   return a === 'finale' ? 'Finale' : a === 'none' ? 'No check' : { QR: 'QR scan', NFC: 'NFC tap', 'QR + NFC': 'QR or NFC', 'Live staff': 'Staff password', 'Hidden cache': 'Hidden cache', Photo: 'Photo', Sight: 'Sight' }[a];
 }
 function activityShort(stop: Stop, f: Features): string {
-  if (stop.type === 'Lockbox') return stop.lock ? `Open the real ${stop.lock.kind}` : 'Open the cryptex';
+  if (stop.type === 'Lockbox') return stop.lock ? `Open the real ${lockType(stop.lock).name}` : 'Open the cryptex';
   const parts = [stop.challenge && f.challenges[stop.challenge.kind] && stop.challenge.title, f.answers && stop.answer && 'Answer'].filter(Boolean);
   return parts.length ? parts.join(' + ') : 'Next clue';
 }

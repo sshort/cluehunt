@@ -209,7 +209,7 @@ function hostScript(p: PackInput): string {
       <tr><th>Join link</th><td class="code">${esc(p.joinUrl)}</td></tr>
       ${p.starterKey ? `<tr><th>Starter key</th><td><b class="key">${esc(p.starterKey)}</b></td></tr>` : ''}
       ${digits(hunt) ? `<tr><th>Final combination</th><td><b class="key">${esc(combination(hunt))}</b> (digits in checkpoint order)</td></tr>` : ''}
-      ${physicalLock(hunt) ? `<tr><th>The ${physicalLock(hunt)!.kind}</th><td>${esc(lockLine(hunt))}</td></tr>` : ''}
+      ${physicalLock(hunt) ? `<tr><th>The ${lockName(hunt)}</th><td>${esc(lockLine(hunt))}</td></tr>` : ''}
       ${hunt.prize ? `<tr><th>Prize</th><td>${esc(hunt.prize)}</td></tr>` : ''}
     </tbody></table>
     ${f.phases && hunt.phases?.length ? `<h3>Phases</h3><ul>${hunt.phases.map((ph) => `<li><b>${esc(ph.name)}</b>${ph.start ? ` · from ${esc(ph.start)}` : ''}${ph.end ? ` to ${esc(ph.end)}` : ''}</li>`).join('')}</ul>` : ''}
