@@ -17,6 +17,8 @@
 //   GET  /api/auth/accounts                  site administrators: every account
 //   POST /api/auth/accounts {email,name,siteAdmin}   site administrators: add one; emails a setup link
 //   PUT  /api/auth/accounts/:id {siteAdmin}  site administrators: change an account's role
+//   GET  /api/site/messages             the messages every game shares (standard GM messages, players' help choices); anyone
+//   PUT  /api/site/messages {standard,help} | {reset:true}   site administrators: change them, or go back to the built-in ones
 //   GET  /api/organiser/games                my games, with my role
 //   GET  /api/organiser/workshop             the Workshop: my puzzles, then those of people I share a game with
 //   POST /api/organiser/workshop {puzzle}    add a puzzle to my Workshop
@@ -63,6 +65,7 @@ import * as P from './play';
 import * as W from './workshop';
 import * as L from './live';
 import { exampleFile, listExamples } from './examples';
+import { saveSiteMessages, siteMessages } from './site';
 import { sendPasswordResetEmail } from './mail';
 
 /** Keep-alive comment on a quiet stream, and how long a stream lasts before the device reconnects. */
@@ -289,6 +292,18 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const cur = await A.passwordRule(db);
     const flag = (k: 'requireLower' | 'requireUpper' | 'requireNumber' | 'requireSymbol') => (typeof b[k] === 'boolean' ? (b[k] as boolean) : cur[k]);
     return c.json(await A.savePasswordRule(db, { minLength: b.minLength as number, requireLower: flag('requireLower'), requireUpper: flag('requireUpper'), requireNumber: flag('requireNumber'), requireSymbol: flag('requireSymbol') }));
+  });
+
+  /* ---------------- site settings: messages every game shares ---------------- */
+
+  // Anyone may read them: players' phones show the help choices. Nothing in them is private.
+  app.get('/site/messages', async (c) => c.json(await siteMessages(db)));
+
+  app.put('/site/messages', async (c) => {
+    const organiser = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
+    if (!organiser?.siteAdmin) return c.json({ error: 'Only site administrators can change the shared messages.' }, 403);
+    const b = await body(c);
+    return c.json(await saveSiteMessages(db, b.reset === true ? null : b));
   });
 
   /* ---------------- site administrators: accounts ---------------- */

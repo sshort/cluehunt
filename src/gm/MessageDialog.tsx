@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as E from '../shared/engine';
 import type { QuickMessage } from '../shared/types';
 import { standardMessagesFor } from '../shared/messages';
+import { useSiteMessages } from '../shared/siteMessages';
 
 /** Ready-made messages as buttons. Picking one fills the text box, where it can still be edited. */
 export function QuickPicks({ title, messages, ctx, onPick }: { title: string; messages: QuickMessage[]; ctx: { team?: string; stop?: string }; onPick: (text: string) => void }) {
@@ -18,6 +19,7 @@ export function QuickPicks({ title, messages, ctx, onPick }: { title: string; me
 
 /** Message one team: pick a ready-made message (placeholders filled for this team) or write your own. */
 export function MessageDialog({ team, stop, helpText, messages, onSend, onClose }: { team: string; stop?: string; helpText?: string; messages: QuickMessage[]; onSend: (text: string) => void; onClose: () => void }) {
+  const site = useSiteMessages();
   const ref = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState('');
   const box = useRef<HTMLTextAreaElement>(null);
@@ -39,7 +41,7 @@ export function MessageDialog({ team, stop, helpText, messages, onSend, onClose 
           <span className="small muted">{stop ? `At ${stop}. ` : ''}Every phone in the team sees it as a pop-up.</span>
         </div>
         {helpText && <div className="note" style={{ background: 'var(--error-bg)', color: 'var(--error)' }}>They asked: “{helpText}”</div>}
-        <QuickPicks title="Standard replies" messages={standardMessagesFor('team')} ctx={ctx} onPick={(t) => { setText(t); box.current?.focus(); }} />
+        <QuickPicks title="Standard replies" messages={standardMessagesFor('team', site.standard)} ctx={ctx} onPick={(t) => { setText(t); box.current?.focus(); }} />
         <QuickPicks title="This game" messages={messages} ctx={ctx} onPick={(t) => { setText(t); box.current?.focus(); }} />
         <label className="lbl small">Message
           <textarea ref={box} className="fld" rows={3} value={text} placeholder="Pick a message above or write your own" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && send()} style={{ fontWeight: 400, fontSize: 14, height: 'auto', padding: '10px 12px' }} />

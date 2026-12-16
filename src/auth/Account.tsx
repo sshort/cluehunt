@@ -1,7 +1,7 @@
 import { OrgNav } from '../components/OrgNav';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, type Account, type ApiKeyInfo, type Organiser, type PasswordPolicy } from '../shared/api';
+import { api, type ApiKeyInfo, type Organiser, type PasswordPolicy } from '../shared/api';
 import { passwordProblem, ruleChecks } from '../shared/password';
 
 /** The password rule as a checklist that ticks off while someone types a new password. */
@@ -13,8 +13,8 @@ function RuleChecklist({ policy, password }: { policy: PasswordPolicy; password:
   </ul>;
 }
 
-function Frame({ title, children }: { title: string; children: ReactNode }) {
-  return <><OrgNav /><main className="desk-main" style={{ maxWidth: 600, margin: '0 auto', padding: '40px 20px' }}>
+export function Frame({ title, children, width = 600 }: { title: string; children: ReactNode; width?: number }) {
+  return <><OrgNav /><main className="desk-main" style={{ maxWidth: width, margin: '0 auto', padding: '40px 20px' }}>
     <div className="col" style={{ gap: 16 }}>
       <h1 className="display" style={{ fontSize: 32 }}>{title}</h1>
       {children}
@@ -22,7 +22,7 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
   </main></>;
 }
 
-function usePolicy() {
+export function usePolicy() {
   const [policy, setPolicy] = useState<PasswordPolicy | null>(null);
   useEffect(() => { void api.passwordPolicy().then(setPolicy).catch(() => {}); }, []);
   return policy;
@@ -186,134 +186,4 @@ function ApiKeys() {
     </form>
     {message && <span className="small err" role="alert">{message}</span>}
   </section>;
-}
-
-/** Site administrators: accounts, roles and the password rule. */
-export function AccountAdmin() {
-  const [who, setWho] = useState<Organiser | null | undefined>(undefined);
-  const policy = usePolicy();
-  const [rule, setRule] = useState<PasswordPolicy | null>(null);
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { void api.me().then((r) => setWho(r.organiser), () => setWho(null)); }, []);
-  useEffect(() => { if (policy) setRule(policy); }, [policy]);
-  const savePolicy = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!rule) return;
-    setBusy(true); setMessage('');
-    try {
-      const { maxLength: _max, ...wanted } = rule;
-      setRule(await api.savePasswordPolicy(wanted));
-      setMessage('Password rule saved. It applies when someone next sets a password.');
-    } catch (err) { setMessage((err as Error).message); }
-    finally { setBusy(false); }
-  };
-  return <Frame title="Administration">
-    {who === undefined ? null : !who?.siteAdmin ? <section className="card r16">Only administrators can manage accounts. <Link to="/account/security">Your account</Link></section> : <>
-      <Accounts me={who} />
-      <section className="card r16">
-        <h2>Password rule</h2>
-        <p className="small muted">Applies to new and reset passwords. Existing passwords continue to work. A long password matters more than odd characters: the usual minimum is 15 characters, which you can lower for testing.</p>
-        <form className="col" onSubmit={(event) => void savePolicy(event)}>
-          <label className="lbl">Minimum length<input className="fld" type="number" min={4} max={128} step={1} required value={rule?.minLength ?? ''} onChange={(event) => rule && setRule({ ...rule, minLength: Number(event.target.value) })} /></label>
-          <fieldset className="col" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
-            <legend className="lbl" style={{ marginBottom: 6 }}>Must also contain</legend>
-            {([
-              ['requireLower', 'A lowercase letter (a–z)'],
-              ['requireUpper', 'An uppercase letter (A–Z)'],
-              ['requireNumber', 'A number (0–9)'],
-              ['requireSymbol', 'A symbol or space (such as ! ? # -)'],
-            ] as const).map(([k, label]) => (
-              <label key={k} className="row" style={{ gap: 8, fontSize: 14 }}>
-                <input type="checkbox" checked={!!rule?.[k]} disabled={!rule} onChange={(event) => rule && setRule({ ...rule, [k]: event.target.checked })} />{label}
-              </label>
-            ))}
-          </fieldset>
-          <button className="btn" disabled={busy || !rule}>Save rule</button>
-        </form>
-      </section>
-      {message && <div className="note" role="status">{message}</div>}
-    </>}
-  </Frame>;
-}
-
-const ROLE_LABEL = { admin: 'Administrator', organiser: 'Organiser' } as const;
-type SiteRole = keyof typeof ROLE_LABEL;
-const ROLE_ABOUT = 'Administrators add accounts and set roles and the password rule. Organisers make and run their own games.';
-
-/** Site administrators: every account, its role, and adding new ones. */
-function Accounts({ me }: { me: Organiser }) {
-  const [accounts, setAccounts] = useState<Account[] | null>(null);
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [role, setRole] = useState<SiteRole>('organiser');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string; link?: string } | null>(null);
-  const load = () => api.accounts().then((r) => setAccounts(r.accounts), (err) => setMessage({ ok: false, text: (err as Error).message }));
-  useEffect(() => { void load(); }, []);
-
-  const add = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true); setMessage(null);
-    try {
-      const r = await api.addAccount(email.trim(), name.trim(), role === 'admin');
-      setMessage(r.emailed
-        ? { ok: true, text: `Added ${r.organiser.email} as ${ROLE_LABEL[role].toLowerCase()}. They’ve been emailed a link to set their password (it lasts 30 minutes; after that they can use “Forgot your password?”).` }
-        : { ok: true, text: `Added ${r.organiser.email}, but the email couldn’t be sent. Give them this one-use link to set their password within 30 minutes:`, link: r.setupLink });
-      setEmail(''); setName(''); setRole('organiser');
-      await load();
-    } catch (err) { setMessage({ ok: false, text: (err as Error).message }); }
-    finally { setBusy(false); }
-  };
-  const changeRole = async (a: Account, next: SiteRole) => {
-    if (a.id === me.id && next !== 'admin' && !confirm('Stop being an administrator? You won’t be able to manage accounts any more.')) return;
-    setBusy(true); setMessage(null);
-    try {
-      const r = await api.setAccountRole(a.id, next === 'admin');
-      if (a.id === me.id && next !== 'admin') return window.location.reload();
-      setAccounts(r.accounts);
-    } catch (err) { setMessage({ ok: false, text: (err as Error).message }); }
-    finally { setBusy(false); }
-  };
-
-  return <>
-    <section className="card r16" aria-label="Accounts">
-      <h2>Accounts</h2>
-      <p className="small muted">{ROLE_ABOUT}</p>
-      {!accounts ? <span className="small muted">Loading…</span> : <div className="col" style={{ gap: 0 }}>
-        {accounts.map((a) => (
-          <div key={a.id} className="row" style={{ gap: 10, padding: '10px 0', borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
-            <span className="col grow" style={{ gap: 1, minWidth: 180 }}>
-              <b style={{ fontWeight: 600 }}>{a.name || a.email}{a.id === me.id && <span className="small muted"> (you)</span>}</b>
-              <span className="small muted">{a.name ? `${a.email} · ` : ''}{a.games} game{a.games === 1 ? '' : 's'} · added {new Date(a.createdAt).toLocaleDateString()}</span>
-            </span>
-            <select className="fld sm" aria-label={`Role for ${a.email}`} value={a.siteAdmin ? 'admin' : 'organiser'} disabled={busy} onChange={(e) => void changeRole(a, e.target.value as SiteRole)} style={{ width: 'auto' }}>
-              {(Object.keys(ROLE_LABEL) as SiteRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-            </select>
-          </div>
-        ))}
-      </div>}
-    </section>
-    <section className="card r16" aria-label="Add an account">
-      <h2>Add an account</h2>
-      <p className="small muted">They get an email with a link to set their own password. Then they sign in under Builder → Games.</p>
-      <form className="col" onSubmit={(event) => void add(event)}>
-        <label className="lbl">Email<input className="fld" type="email" autoComplete="off" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-        <label className="lbl">Name (optional)<input className="fld" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} /></label>
-        <label className="lbl">Role
-          <select className="fld" value={role} onChange={(event) => setRole(event.target.value as SiteRole)}>
-            {(Object.keys(ROLE_LABEL) as SiteRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-          </select>
-        </label>
-        <button className="btn" disabled={busy}>{busy ? 'Adding…' : 'Add account'}</button>
-      </form>
-      {message && <div className={message.ok ? 'note' : 'err'} role="status" style={{ display: 'block' }}>
-        <div>{message.text}</div>
-        {message.link && <div className="col" style={{ gap: 8, marginTop: 8 }}>
-          <input className="fld sm" style={{ width: '100%' }} readOnly value={message.link} onFocus={(e) => e.target.select()} aria-label="Password setup link" />
-          <button type="button" className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => void navigator.clipboard?.writeText(message.link!)}>Copy</button>
-        </div>}
-      </div>}
-    </section>
-  </>;
 }

@@ -262,6 +262,30 @@ describe('accounts (site administrators)', () => {
   });
 });
 
+describe('site settings: shared messages', () => {
+  it('lets anyone read them, only site administrators change them, and goes back to the built-in ones', async () => {
+    const first = await call('GET', '/site/messages');
+    expect(first.status).toBe(200);
+    expect(first.json.builtIn).toBe(true);
+    expect(first.json.standard.some((m: { label: string }) => m.label === 'Try a hint')).toBe(true);
+    expect(first.json.help.before).toContain('I can’t join or find my team');
+
+    const owner = await login('owner@example.com');
+    const other = await login('other@example.com');
+    const mine = { standard: [{ id: 'dinner', for: 'all', label: 'Dinner', text: '  Dinner is   served. ' }, { id: 'x', for: 'team', label: 'Blank', text: ' ' }], help: { ...first.json.help, during: ['We’re lost'] } };
+    expect((await call('PUT', '/site/messages', { cookie: other, body: mine })).status).toBe(403);
+    expect((await call('PUT', '/site/messages', { body: mine })).status).toBe(403);
+
+    const saved = await call('PUT', '/site/messages', { cookie: owner, body: mine });
+    expect(saved.json).toMatchObject({ builtIn: false, standard: [{ id: 'dinner', for: 'all', label: 'Dinner', text: 'Dinner is served.' }], help: { during: ['We’re lost'] } });
+    expect((await call('GET', '/site/messages')).json.standard).toHaveLength(1);
+
+    const back = await call('PUT', '/site/messages', { cookie: owner, body: { reset: true } });
+    expect(back.json).toMatchObject({ builtIn: true });
+    expect((await call('GET', '/site/messages')).json).toEqual(first.json);
+  });
+});
+
 describe('organiser password self-service', () => {
   it('lets only the site administrator edit the password rule', async () => {
     const owner = await login('owner@example.com');

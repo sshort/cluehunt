@@ -272,6 +272,19 @@ create index api_keys_organiser on api_keys (organiser_id);
     id: '015_api_key_edit',
     sql: `alter table api_keys add column can_edit boolean not null default false;`,
   },
+  {
+    // Site-wide settings that aren't about signing in: the messages every hunt shares (Site settings →
+    // Messages). Null: the built-in ones (src/shared/messages.ts), so new built-in text still arrives.
+    id: '016_site_settings',
+    sql: `
+create table site_settings (
+  id text primary key,
+  messages jsonb,
+  updated_at timestamptz not null default now()
+);
+insert into site_settings (id) values ('site');
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */
