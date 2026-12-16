@@ -6,7 +6,7 @@
 // It offers only what you may use (the server checks again): signed out, just Sign in. Signed in,
 // any organiser can make games (the Builder) and keep puzzles (the Workshop). In a game, the Builder
 // only for its owners and editors; its Games Master for every role (the setup role sees Setup and
-// Pack up there). Administration only for site administrators.
+// Pack up there). Site settings only for site administrators.
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import { useOrganiser } from '../auth/organiser';
@@ -53,7 +53,7 @@ export function OrgNav() {
   );
 }
 
-/** Your name, opening a menu: your email, Account, Administration (site administrators) and Sign out. */
+/** Your name, opening a menu: your email, Account, Site settings (site administrators) and Sign out. */
 function AccountMenu({ who, active, onSignOut }: { who: Organiser; active: string; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   // Open towards the side with room: on a narrow screen the bar wraps and the button may be on the left.
@@ -90,7 +90,7 @@ function AccountMenu({ who, active, onSignOut }: { who: Organiser; active: strin
         <div className={`org-menu ${side}`} role="menu" aria-label="Your account" onKeyDown={arrows}>
           <div className="org-menu-who">{who.name && <b>{who.name}</b>}<span>{who.email}</span></div>
           <Link role="menuitem" to="/account/security">Account</Link>
-          {who.siteAdmin && <Link role="menuitem" to="/account/admin">Administration</Link>}
+          {who.siteAdmin && <Link role="menuitem" to="/account/admin" title="Accounts, the password rule and the messages every game shares">Site settings</Link>}
           <hr />
           <button role="menuitem" type="button" title="Sign out on this device; your other devices stay signed in" onClick={onSignOut}>Sign out</button>
         </div>

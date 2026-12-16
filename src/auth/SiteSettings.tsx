@@ -1,0 +1,234 @@
+// Site settings, for site administrators: what applies to every game on this server. Accounts and
+// their roles, the password rule, and the messages every game shares (the Games Master's standard
+// messages and players' help choices). One page with a tab each: /account/admin[/password|/messages].
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, NavLink, useParams } from 'react-router-dom';
+import { api, type Account, type Organiser, type PasswordPolicy } from '../shared/api';
+import { HELP_KINDS, SITE_MESSAGE_LIMITS, type HelpChoices, type SiteMessages } from '../shared/messages';
+import { setSiteMessages } from '../shared/siteMessages';
+import { sameJson } from '../shared/sameJson';
+import type { QuickMessage, QuickMessageFor } from '../shared/types';
+import { Frame, usePolicy } from './Account';
+
+const TABS = [
+  { path: '', label: 'Accounts' },
+  { path: 'password', label: 'Password rule' },
+  { path: 'messages', label: 'Messages' },
+] as const;
+
+/** Site settings: accounts, the password rule and the shared messages, a tab each. */
+export function SiteSettings() {
+  const { tab = '' } = useParams();
+  const [who, setWho] = useState<Organiser | null | undefined>(undefined);
+  useEffect(() => { void api.me().then((r) => setWho(r.organiser), () => setWho(null)); }, []);
+  return <Frame title="Site settings" width={tab === 'messages' ? 860 : 600}>
+    {who === undefined ? null : !who?.siteAdmin ? <section className="card r16">Only site administrators can change site settings. <Link to="/account/security">Your account</Link></section> : <>
+      <nav aria-label="Site settings" className="tabs">
+        {TABS.map((t) => <NavLink key={t.path} end to={`/account/admin${t.path ? `/${t.path}` : ''}`}>{t.label}</NavLink>)}
+      </nav>
+      {tab === 'password' ? <PasswordRuleTab /> : tab === 'messages' ? <MessagesTab /> : <Accounts me={who} />}
+    </>}
+  </Frame>;
+}
+
+/** The password rule for new and reset passwords. */
+function PasswordRuleTab() {
+  const policy = usePolicy();
+  const [rule, setRule] = useState<PasswordPolicy | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (policy) setRule(policy); }, [policy]);
+  const savePolicy = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!rule) return;
+    setBusy(true); setMessage('');
+    try {
+      const { maxLength: _max, ...wanted } = rule;
+      setRule(await api.savePasswordPolicy(wanted));
+      setMessage('Password rule saved. It applies when someone next sets a password.');
+    } catch (err) { setMessage((err as Error).message); }
+    finally { setBusy(false); }
+  };
+  return <>
+      <section className="card r16">
+        <h2>Password rule</h2>
+        <p className="small muted">Applies to new and reset passwords. Existing passwords continue to work. A long password matters more than odd characters: the usual minimum is 15 characters, which you can lower for testing.</p>
+        <form className="col" onSubmit={(event) => void savePolicy(event)}>
+          <label className="lbl">Minimum length<input className="fld" type="number" min={4} max={128} step={1} required value={rule?.minLength ?? ''} onChange={(event) => rule && setRule({ ...rule, minLength: Number(event.target.value) })} /></label>
+          <fieldset className="col" style={{ gap: 6, border: 0, padding: 0, margin: 0 }}>
+            <legend className="lbl" style={{ marginBottom: 6 }}>Must also contain</legend>
+            {([
+              ['requireLower', 'A lowercase letter (a–z)'],
+              ['requireUpper', 'An uppercase letter (A–Z)'],
+              ['requireNumber', 'A number (0–9)'],
+              ['requireSymbol', 'A symbol or space (such as ! ? # -)'],
+            ] as const).map(([k, label]) => (
+              <label key={k} className="row" style={{ gap: 8, fontSize: 14 }}>
+                <input type="checkbox" checked={!!rule?.[k]} disabled={!rule} onChange={(event) => rule && setRule({ ...rule, [k]: event.target.checked })} />{label}
+              </label>
+            ))}
+          </fieldset>
+          <button className="btn" disabled={busy || !rule}>Save rule</button>
+        </form>
+      </section>
+    {message && <div className="note" role="status">{message}</div>}
+  </>;
+}
+
+/* ---------------- messages every game shares ---------------- */
+
+const newId = () => `site-${Math.random().toString(36).slice(2, 8)}`;
+const lines = (xs: string[]) => xs.join('\n');
+const unlines = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean);
+
+/** The standard Games Master messages and players' help choices, for every game. */
+function MessagesTab() {
+  const [saved, setSaved] = useState<(SiteMessages & { builtIn: boolean }) | null>(null);
+  const [draft, setDraft] = useState<SiteMessages | null>(null);
+  // Help choices are edited as text, one per line, and turned into lists when saved.
+  const [help, setHelp] = useState<Record<keyof HelpChoices, string> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const take = (m: SiteMessages & { builtIn: boolean }) => {
+    setSaved(m);
+    setDraft({ standard: m.standard, help: m.help });
+    setHelp(Object.fromEntries(HELP_KINDS.map(({ key }) => [key, lines(m.help[key])])) as Record<keyof HelpChoices, string>);
+    setSiteMessages(m);
+  };
+  useEffect(() => { void api.siteMessages().then(take, (err) => setNote({ ok: false, text: (err as Error).message })); }, []);
+  if (!draft || !help || !saved) return note ? <div className="err" role="status">{note.text}</div> : <span className="small muted">Loading…</span>;
+
+  const wanted: SiteMessages = { standard: draft.standard, help: Object.fromEntries(HELP_KINDS.map(({ key }) => [key, unlines(help[key])])) as unknown as HelpChoices };
+  const changed = !sameJson(wanted, { standard: saved.standard, help: saved.help });
+  const edit = (id: string, fn: (m: QuickMessage) => QuickMessage) => setDraft({ ...draft, standard: draft.standard.map((m) => (m.id === id ? fn(m) : m)) });
+  const save = async (m: SiteMessages | null) => {
+    setBusy(true); setNote(null);
+    try {
+      const r = await api.saveSiteMessages(m);
+      take(r);
+      setNote({ ok: true, text: r.builtIn ? 'Using the built-in messages.' : 'Saved. Games Masters and players get them the next time their page loads.' });
+    } catch (err) { setNote({ ok: false, text: (err as Error).message }); }
+    finally { setBusy(false); }
+  };
+  const group = (f: QuickMessageFor, title: string, about: string) => {
+    const items = draft.standard.filter((m) => m.for === f);
+    return (
+      <section className="card r16 col" aria-label={title} style={{ gap: 10 }}>
+        <div className="spread wrap"><h2 style={{ fontSize: 16, fontWeight: 600 }}>{title}</h2>
+          <button className="ghost" disabled={draft.standard.length >= SITE_MESSAGE_LIMITS.standard} onClick={() => setDraft({ ...draft, standard: [...draft.standard, { id: newId(), for: f, label: '', text: '' }] })}>+ Add message</button></div>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>{about}</span>
+        {items.length === 0 && <span className="small muted">None.</span>}
+        {items.map((m) => (
+          <div key={m.id} className="row wrap" style={{ gap: 8, alignItems: 'flex-start', paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+            <input className="fld sm" aria-label="Button label" placeholder="Button label" maxLength={SITE_MESSAGE_LIMITS.label} value={m.label} style={{ flex: '0 1 180px' }} onChange={(e) => edit(m.id, (x) => ({ ...x, label: e.target.value }))} />
+            <textarea className="fld" aria-label={`Text of ${m.label || 'the message'}`} placeholder="The message" rows={2} maxLength={SITE_MESSAGE_LIMITS.text} value={m.text} style={{ flex: '1 1 340px', fontSize: 14, padding: '8px 12px' }} onChange={(e) => edit(m.id, (x) => ({ ...x, text: e.target.value }))} />
+            <button className="mini" style={{ color: 'var(--error)' }} aria-label={`Remove ${m.label || 'this message'}`} onClick={() => setDraft({ ...draft, standard: draft.standard.filter((x) => x.id !== m.id) })}>Remove</button>
+          </div>
+        ))}
+      </section>
+    );
+  };
+  return <>
+    <p className="small muted" style={{ margin: 0, lineHeight: 1.5 }}>Every game on this server has these, alongside the messages each game adds on its own Builder → Messages tab. Games Masters and players can edit a message before sending it. A message with no text is dropped when you save.</p>
+    {group('team', 'Standard replies to one team', 'In the Games Master’s Message dialog for a team. {team} becomes the team’s name and {checkpoint} its current checkpoint.')}
+    {group('all', 'Standard announcements', 'Above the Games Master’s Announcement box, to send now or schedule.')}
+    <section className="card r16 col" aria-label="Players’ help choices" style={{ gap: 10 }}>
+      <h2 style={{ fontSize: 16, fontWeight: 600 }}>Players’ help choices</h2>
+      <span className="small muted" style={{ lineHeight: 1.45 }}>What players can pick when they message the Games Master for help, one per line. At a checkpoint they see the first “any checkpoint” choice, then the ones for that kind of checkpoint, then the rest.</span>
+      {HELP_KINDS.map(({ key, label }) => (
+        <label key={key} className="lbl">{label}
+          <textarea className="fld" rows={Math.max(2, unlines(help[key]).length + 1)} value={help[key]} style={{ fontSize: 14 }} onChange={(e) => setHelp({ ...help, [key]: e.target.value })} />
+        </label>
+      ))}
+    </section>
+    <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
+      <button className="btn" disabled={busy || !changed} onClick={() => void save(wanted)}>{busy ? 'Saving…' : 'Save messages'}</button>
+      {changed && <button className="ghost" disabled={busy} onClick={() => take(saved)}>Discard changes</button>}
+      <span className="grow" />
+      <span className="small muted">{saved.builtIn ? 'Using the built-in messages' : 'Changed from the built-in messages'}</span>
+      {!saved.builtIn && <button className="mini" disabled={busy} onClick={() => confirm('Go back to the built-in messages? Your changes to the shared messages are lost.') && void save(null)}>Use the built-in messages</button>}
+    </div>
+    {note && <div className={note.ok ? 'note' : 'err'} role="status" style={{ display: 'block' }}>{note.text}</div>}
+  </>;
+}
+
+const ROLE_LABEL = { admin: 'Administrator', organiser: 'Organiser' } as const;
+type SiteRole = keyof typeof ROLE_LABEL;
+const ROLE_ABOUT = 'Administrators add accounts and set roles and the password rule. Organisers make and run their own games.';
+
+/** Site administrators: every account, its role, and adding new ones. */
+function Accounts({ me }: { me: Organiser }) {
+  const [accounts, setAccounts] = useState<Account[] | null>(null);
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [role, setRole] = useState<SiteRole>('organiser');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string; link?: string } | null>(null);
+  const load = () => api.accounts().then((r) => setAccounts(r.accounts), (err) => setMessage({ ok: false, text: (err as Error).message }));
+  useEffect(() => { void load(); }, []);
+
+  const add = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true); setMessage(null);
+    try {
+      const r = await api.addAccount(email.trim(), name.trim(), role === 'admin');
+      setMessage(r.emailed
+        ? { ok: true, text: `Added ${r.organiser.email} as ${ROLE_LABEL[role].toLowerCase()}. They’ve been emailed a link to set their password (it lasts 30 minutes; after that they can use “Forgot your password?”).` }
+        : { ok: true, text: `Added ${r.organiser.email}, but the email couldn’t be sent. Give them this one-use link to set their password within 30 minutes:`, link: r.setupLink });
+      setEmail(''); setName(''); setRole('organiser');
+      await load();
+    } catch (err) { setMessage({ ok: false, text: (err as Error).message }); }
+    finally { setBusy(false); }
+  };
+  const changeRole = async (a: Account, next: SiteRole) => {
+    if (a.id === me.id && next !== 'admin' && !confirm('Stop being an administrator? You won’t be able to manage accounts any more.')) return;
+    setBusy(true); setMessage(null);
+    try {
+      const r = await api.setAccountRole(a.id, next === 'admin');
+      if (a.id === me.id && next !== 'admin') return window.location.reload();
+      setAccounts(r.accounts);
+    } catch (err) { setMessage({ ok: false, text: (err as Error).message }); }
+    finally { setBusy(false); }
+  };
+
+  return <>
+    <section className="card r16" aria-label="Accounts">
+      <h2>Accounts</h2>
+      <p className="small muted">{ROLE_ABOUT}</p>
+      {!accounts ? <span className="small muted">Loading…</span> : <div className="col" style={{ gap: 0 }}>
+        {accounts.map((a) => (
+          <div key={a.id} className="row" style={{ gap: 10, padding: '10px 0', borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
+            <span className="col grow" style={{ gap: 1, minWidth: 180 }}>
+              <b style={{ fontWeight: 600 }}>{a.name || a.email}{a.id === me.id && <span className="small muted"> (you)</span>}</b>
+              <span className="small muted">{a.name ? `${a.email} · ` : ''}{a.games} game{a.games === 1 ? '' : 's'} · added {new Date(a.createdAt).toLocaleDateString()}</span>
+            </span>
+            <select className="fld sm" aria-label={`Role for ${a.email}`} value={a.siteAdmin ? 'admin' : 'organiser'} disabled={busy} onChange={(e) => void changeRole(a, e.target.value as SiteRole)} style={{ width: 'auto' }}>
+              {(Object.keys(ROLE_LABEL) as SiteRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+            </select>
+          </div>
+        ))}
+      </div>}
+    </section>
+    <section className="card r16" aria-label="Add an account">
+      <h2>Add an account</h2>
+      <p className="small muted">They get an email with a link to set their own password. Then they sign in under Builder → Games.</p>
+      <form className="col" onSubmit={(event) => void add(event)}>
+        <label className="lbl">Email<input className="fld" type="email" autoComplete="off" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+        <label className="lbl">Name (optional)<input className="fld" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <label className="lbl">Role
+          <select className="fld" value={role} onChange={(event) => setRole(event.target.value as SiteRole)}>
+            {(Object.keys(ROLE_LABEL) as SiteRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+          </select>
+        </label>
+        <button className="btn" disabled={busy}>{busy ? 'Adding…' : 'Add account'}</button>
+      </form>
+      {message && <div className={message.ok ? 'note' : 'err'} role="status" style={{ display: 'block' }}>
+        <div>{message.text}</div>
+        {message.link && <div className="col" style={{ gap: 8, marginTop: 8 }}>
+          <input className="fld sm" style={{ width: '100%' }} readOnly value={message.link} onFocus={(e) => e.target.select()} aria-label="Password setup link" />
+          <button type="button" className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => void navigator.clipboard?.writeText(message.link!)}>Copy</button>
+        </div>}
+      </div>}
+    </section>
+  </>;
+}

@@ -73,7 +73,7 @@ export function PeopleCard() {
           <button className="primary-sm" disabled={busy || !email.trim()}>Add</button>
         </form>
       )}
-      {owner && <span className="small muted">{ROLES.map((r) => `${r.label}: ${r.about.toLowerCase()}`).join(' · ')}. Someone without an account needs one first (Administration → Add an account).</span>}
+      {owner && <span className="small muted">{ROLES.map((r) => `${r.label}: ${r.about.toLowerCase()}`).join(' · ')}. Someone without an account needs one first (Site settings → Accounts → Add an account).</span>}
       {msg && <span className={msg.ok ? 'small ok' : 'small err'} role="status">{msg.text}</span>}
     </section>
   );

@@ -455,8 +455,8 @@ Done in code (`server/`, see README "API"):
   organiser (added with the CLI) becomes a site administrator.
   - Site roles: Administrator or Organiser (`organisers.is_site_admin`). There can be several
     administrators; the last one can't be demoted.
-  - Administrators see **Administration** (`/account/admin`, linked from Your account and the
-    games list). From there they list every account,
+  - Administrators see **Site settings** (`/account/admin`, in the menu under their name), with a
+    tab each for Accounts, the Password rule and Messages. On Accounts they list every account,
     add one (email, optional name, role), and change roles.
   - A new account has no usable password and is emailed a one-use, 30-minute setup link. If the
     email can't be sent, the administrator is shown the link to pass on.
@@ -466,6 +466,11 @@ Done in code (`server/`, see README "API"):
     forms show it as a live checklist. Everyone can change their own password there.
   - Placeholder passwords (CLI `organiser add`, Accounts → Add) skip the rule; their owners set a
     real one through the setup link.
+  - Site settings → Messages: the standard Games Master messages and players' help choices every
+    game shares (migration `016_site_settings`, `site_settings.messages`; null means the built-in
+    lists in `src/shared/messages.ts`, so changes to those still arrive). `GET /api/site/messages`
+    is public (phones need the help choices); `PUT` is for site administrators. Clients keep the
+    last copy in localStorage (`src/shared/siteMessages.ts`).
   - Access to someone else's game is still given with `cli grant` (or `PUT …/members`, owners
     only). There's no screen for it yet. Forgot-password emails use single-use, 30-minute links sent through Resend.
 - **Endpoints**: health; public game by slug, team code / starter key lookup, old-tag lookup

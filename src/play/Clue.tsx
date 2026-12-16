@@ -9,6 +9,7 @@ import { missionLine, piecesTitle } from '../shared/goal';
 import * as E from '../shared/engine';
 import { featuresOf, findItText } from '../shared/features';
 import { playerHelpChoices } from '../shared/messages';
+import { useSiteMessages } from '../shared/siteMessages';
 import { describe, PhaseClosed } from './Scan';
 import { fx } from '../shared/feedback';
 import { answer, askForHelp, clock, hint, scanCode, teamState, useDB, useMe, useNow } from '../shared/store';
@@ -56,6 +57,7 @@ export function Clue() {
 }
 
 function ClueBody() {
+  const site = useSiteMessages();
   const L = useGameLinks();
   const db = useDB();
   const me = useMe()!;
@@ -234,7 +236,7 @@ function ClueBody() {
         helpOpen ? (
           <div className="card" style={{ gap: 8 }}>
             <div className="row wrap" role="group" aria-label="Common reasons for help" style={{ gap: 6 }}>
-              {playerHelpChoices(st.started, stop?.type).map((choice) => <button key={choice} type="button" className="chip" onClick={() => setHelpText(choice)}>{choice}</button>)}
+              {playerHelpChoices(st.started, stop?.type, site.help).map((choice) => <button key={choice} type="button" className="chip" onClick={() => setHelpText(choice)}>{choice}</button>)}
             </div>
             <label className="lbl">Message the Games Master
               <textarea className="fld" rows={2} value={helpText} placeholder="Pick a reason above or describe what happened" onChange={(e) => setHelpText(e.target.value)} />

@@ -42,6 +42,7 @@ import { parseLocation } from '../shared/locate';
 const LocationMap = lazy(() => import('./LocationMap'));
 import { moveStop } from '../shared/games';
 import { gameMessages, standardMessagesFor } from '../shared/messages';
+import { useSiteMessages } from '../shared/siteMessages';
 import { mapsPointUrl } from '../shared/gmaps';
 import { loopIndices, routeLengths } from '../shared/routes';
 import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
@@ -1338,6 +1339,7 @@ function FeatureOff({ what, note }: { what: string; note?: string }) {
 function MessagesSection() {
   const { hunt, set } = useDraft();
   const list = gameMessages(hunt.quickMessages);
+  const site = useSiteMessages();
   const change = (id: string, fn: (m: QuickMessage) => void) => set((h) => { const m = h.quickMessages?.find((x) => x.id === id); if (m) fn(m); });
   const add = (f: QuickMessageFor) => set((h) => { h.quickMessages = [...(h.quickMessages ?? []), { id: uid('qm'), for: f, label: '', text: '' }]; });
   const remove = (id: string) => set((h) => { h.quickMessages = (h.quickMessages ?? []).filter((m) => m.id !== id); });
@@ -1381,9 +1383,9 @@ function MessagesSection() {
     <Section>
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Standard messages</h2>
-        <span className="small muted">Every game has these in Games Master. They can be edited before sending or scheduling.</span>
+        <span className="small muted">Every game has these in Games Master. They can be edited before sending or scheduling. Site administrators change them for every game under Site settings → Messages.</span>
         <div className="col small" style={{ gap: 6 }}>
-          {(['team', 'all'] as const).map((f) => <div key={f}><b>{f === 'team' ? 'To one team' : 'Announcements'}</b>: {standardMessagesFor(f).map((m) => m.label).join(' · ')}</div>)}
+          {(['team', 'all'] as const).map((f) => <div key={f}><b>{f === 'team' ? 'To one team' : 'Announcements'}</b>: {standardMessagesFor(f, site.standard).map((m) => m.label).join(' · ')}</div>)}
         </div>
       </section>
       {group('team', 'Messages to one team', 'Shown in the Games Master’s Message dialog for a team. {team} becomes the team’s name and {checkpoint} its current checkpoint. Picking one fills the message box, so it can still be edited before sending.')}

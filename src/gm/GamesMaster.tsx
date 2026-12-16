@@ -61,6 +61,7 @@ import { GoogleMapsPanel } from '../components/GoogleMapsPanel';
 import { PhaseStatus } from '../build/Builder';
 import { MessageDialog, QuickPicks } from './MessageDialog';
 import { gameMessages, standardMessagesFor } from '../shared/messages';
+import { useSiteMessages } from '../shared/siteMessages';
 import { PlayersDialog } from './PlayersDialog';
 import { PastRuns, resultsCsv } from './PastRuns';
 import { doorKey, downloadText } from '../components/Qr';
@@ -220,6 +221,7 @@ export function GamesMaster() {
   const audit = db.events.filter((e) => e.session === 'live' && AUDIT_KINDS.has(e.kind)).slice(-30).reverse();
 
   const quick = gameMessages(hunt.quickMessages);
+  const site = useSiteMessages();
   const f = featuresOf(hunt);
   const raceLock = !!E.physicalLock(hunt)?.second; // a second lock on the box: the GM can swap who has which
   const lastHelp = (teamId: string) => [...db.events].reverse().find((e) => e.kind === 'help' && e.teamId === teamId && e.session === 'live');
@@ -431,7 +433,7 @@ export function GamesMaster() {
             </VenueMap>
             <section className="card">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Announcement</h2>
-              <QuickPicks title="Standard announcements" messages={standardMessagesFor('all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
+              <QuickPicks title="Standard announcements" messages={standardMessagesFor('all', site.standard)} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
               <QuickPicks title="This game" messages={quick.filter((m) => m.for === 'all')} ctx={{}} onPick={(t) => { setText(t); setSent(''); }} />
               <div className="row wrap" style={{ gap: 6 }}>
                 {[15, 5].map((m) => (

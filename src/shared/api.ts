@@ -2,6 +2,7 @@
 // /api/* to the API, and Vite does in development.
 import type { DB, Hunt, HuntEvent, KitItem, Player, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from './types';
 import type { MadePuzzle } from './puzzles';
+import type { SiteMessages } from './messages';
 
 export class ApiFailure extends Error {
   /** status 0: no answer (no signal, or no API running). */
@@ -181,6 +182,8 @@ export const api = {
   setAccountRole: (id: string, siteAdmin: boolean) => call<{ accounts: Account[] }>('PUT', `/auth/accounts/${s(id)}`, { siteAdmin }),
   passwordPolicy: () => call<PasswordPolicy>('GET', '/auth/password-policy'),
   savePasswordPolicy: (rule: Omit<PasswordPolicy, 'maxLength'>) => call<PasswordPolicy>('PUT', '/auth/password-policy', rule),
+  siteMessages: () => call<SiteMessages & { builtIn: boolean }>('GET', '/site/messages'),
+  saveSiteMessages: (m: SiteMessages | null) => call<SiteMessages & { builtIn: boolean }>('PUT', '/site/messages', m ?? { reset: true }),
   forgotPassword: (email: string) => call<{ ok: true; message: string }>('POST', '/auth/forgot-password', { email }),
   resetPassword: (token: string, password: string) => call<{ ok: true }>('POST', '/auth/reset-password', { token, password }),
   changePassword: (currentPassword: string, newPassword: string) => call<{ ok: true }>('POST', '/auth/change-password', { currentPassword, newPassword }),
