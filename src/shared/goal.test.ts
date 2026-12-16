@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { goalProblems, goalSummary, huntGoal, missionLine, piecesTitle } from './goal';
+import { goalEnding, goalProblems, goalSummary, huntGoal, missionLine, piecesTitle, setEnding } from './goal';
+import { syncMysteryWord } from './mysteryWord';
 import { sealHunt } from './seal';
 import type { Hunt } from './types';
 
@@ -51,5 +52,47 @@ describe('the hunt’s goal', () => {
     h.mysteryWord = { word: 'NOEL', stopId: 'twelve-days' };
     ['N', 'O', 'E', 'L'].forEach((l, i) => { h.stops[i].letter = l; });
     expect(missionLine(h)).toContain('collect 4 letters of the Mystery Word, then unscramble them at checkpoint 6');
+  });
+
+  it('choosing a lock ending makes the last checkpoint the lock, so the ending and the goal agree', () => {
+    const h = christmas();
+    const end = h.stops.at(-1)!;
+    end.type = 'Clue';
+    h.features = { ...h.features, cryptex: false };
+    setEnding(h, 'digits');
+    expect(end.type).toBe('Lockbox');
+    expect(goalEnding(h)).toBe('digits');
+    expect(huntGoal(h).kind).toBe('lock');
+  });
+
+  it('moving the mystery word onto the wheels keeps the last checkpoint’s own answer', () => {
+    const h = christmas();
+    const end = h.stops.at(-1)!;
+    end.type = 'Clue';
+    end.answer = { value: 'sleigh', match: 'list', prompt: 'What pulls Santa?' };
+    for (const s of h.stops) delete s.digit;
+    h.mysteryWord = { word: 'NOEL', stopId: h.stops[5].id };
+    setEnding(h, 'word');
+    syncMysteryWord(h);
+    expect(end.answer).toEqual({ value: 'sleigh', match: 'list', prompt: 'What pulls Santa?' });
+    expect(goalEnding(h)).toBe('word');
+    expect(huntGoal(h)).toMatchObject({ kind: 'lock', opensWith: 'word', code: 'NOEL' });
+    // And back: the word goes to the last checkpoint that can ask for it.
+    setEnding(h, 'digits');
+    expect(end.opensWith).toBeUndefined();
+    expect(h.mysteryWord?.stopId).toBe(h.stops.at(-2)!.id);
+  });
+
+  it('a combination padlock can’t open with a word', () => {
+    const h = christmas();
+    const fin = h.stops.at(-1)!;
+    fin.lock = { kind: 'padlock', finish: 'code' };
+    fin.opensWith = 'word';
+    for (const s of h.stops) delete s.digit;
+    h.mysteryWord = { word: 'NOEL', stopId: fin.id };
+    ['N', 'O', 'E', 'L'].forEach((l, i) => { h.stops[i].letter = l; });
+    expect(goalProblems(h).join(' ')).toContain('A combination padlock has number wheels');
+    fin.lock.kind = 'cryptex';
+    expect(goalProblems(h)).toEqual([]);
   });
 });

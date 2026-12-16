@@ -5,14 +5,12 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
-import { goalProblems, goalSummary, huntGoal } from '../shared/goal';
-import { mysteryTitle, syncMysteryWord, unscrambleStops } from '../shared/mysteryWord';
+import { goalEnding, goalProblems, goalSummary, huntGoal, setEnding, type Ending } from '../shared/goal';
+import { mysteryTitle, syncMysteryWord } from '../shared/mysteryWord';
 import { saveDraft, useDB } from '../shared/store';
 import type { Hunt, Stop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { MysteryWordCard } from './MysteryWord';
-
-type Ending = 'finish' | 'digits' | 'word';
 
 function useGoalDraft() {
   const hunt = useDB().draft;
@@ -40,7 +38,7 @@ export function GoalSection() {
   const g = huntGoal(hunt);
   const last = hunt.stops.at(-1);
   const fin = g.kind === 'lock' ? hunt.stops[g.finale.index] : undefined;
-  const ending: Ending = !f.cryptex ? 'finish' : last?.opensWith === 'word' ? 'word' : 'digits';
+  const ending = goalEnding(hunt);
   const problems = goalProblems(hunt);
 
   const choose = (next: Ending) => {
@@ -48,25 +46,7 @@ export function GoalSection() {
     const m = hunt.mysteryWord;
     const elsewhere = next === 'word' && m && last && m.stopId !== last.id ? hunt.stops.find((s) => s.id === m.stopId) : undefined;
     if (elsewhere && !confirm(`${mysteryTitle(hunt)} is asked for at ${elsewhere.name}. Ask for it on the lock’s letter wheels at the end instead? ${elsewhere.name} keeps its current answer; change it on its At the checkpoint tab.`)) return;
-    set((h) => {
-      h.features = { ...featuresOf(h), cryptex: next !== 'finish' };
-      const end = h.stops.at(-1);
-      if (!end) return;
-      if (next === 'word') {
-        end.opensWith = 'word';
-        h.mysteryWord = { ...(h.mysteryWord ?? { word: '' }), stopId: end.id };
-      } else if (end.opensWith === 'word') {
-        delete end.opensWith;
-        // The word was asked for on the wheels: ask for it at the last checkpoint that can instead.
-        if (h.mysteryWord?.stopId === end.id) {
-          // A word never filled in goes with the wheels; one in use moves to the last checkpoint that can ask for it.
-          const ask = unscrambleStops(h).filter((s) => s.id !== end.id).at(-1);
-          if (!h.mysteryWord.word.trim() && !h.stops.some((s) => s.letter)) delete h.mysteryWord;
-          else if (ask) h.mysteryWord.stopId = ask.id;
-          else delete h.mysteryWord;
-        }
-      }
-    });
+    set((h) => setEnding(h, next));
   };
 
   return (
@@ -127,8 +107,8 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
     if (finish === 'word') s.answer = s.answer ?? { value: '', match: 'list', prompt: 'The word inside' };
     else s.answer = undefined; // only a word finish uses an answer at the finale
   });
-  const small = (n: string, checked: boolean, onChange: () => void, label: string) => (
-    <label className="row small" style={{ gap: 6 }}><input type="radio" name={n} checked={checked} onChange={onChange} />{label}</label>
+  const small = (n: string, checked: boolean, onChange: () => void, label: string, disabled = false) => (
+    <label className="row small" style={{ gap: 6, opacity: disabled ? 0.55 : undefined }}><input type="radio" name={n} checked={checked} onChange={onChange} disabled={disabled} />{label}</label>
   );
   return (
     <section className="card r16 col" aria-label="The lock" style={{ gap: 10, padding: 20 }}>
@@ -139,9 +119,9 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
       <div className="row wrap" role="radiogroup" aria-label="The lock" style={{ gap: '6px 16px' }}>
         {small('lock', !lock, () => edit((s) => { s.lock = undefined; s.answer = undefined; }), 'On the phone')}
         {small('lock', lock?.kind === 'cryptex', () => edit((s) => { s.lock = { finish: 'code', ...s.lock, kind: 'cryptex' }; }), 'A real cryptex')}
-        {small('lock', lock?.kind === 'padlock', () => edit((s) => { s.lock = { finish: 'code', ...s.lock, kind: 'padlock' }; }), 'A real combination padlock')}
+        {small('lock', lock?.kind === 'padlock', () => edit((s) => { s.lock = { finish: 'code', ...s.lock, kind: 'padlock' }; }), 'A real combination padlock', letters && lock?.kind !== 'padlock')}
       </div>
-      {letters && lock?.kind === 'padlock' && <span className="err small">A combination padlock has number wheels: use a letter cryptex for a word, or open it with digits.</span>}
+      {letters && <span className="small muted">{lock?.kind === 'padlock' ? <span className="err">A combination padlock has number wheels: use a letter cryptex for a word, or open it with digits.</span> : 'A combination padlock has number wheels, so it can’t open with a word.'}</span>}
       {!lock && combo && <span className="small">The cryptex on the phone opens with <b style={{ letterSpacing: '.08em' }}>{combo}</b>.</span>}
       {lock && <>
         <div className="row wrap" style={{ gap: 12, alignItems: 'center' }}>

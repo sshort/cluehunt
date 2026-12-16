@@ -4,7 +4,7 @@
 // screens all describe the goal in these same words.
 import { combination, finaleIndex, finaleOpensWithWord, hasDigit, hasLetter, digitSlots, mysteryTitle, physicalLock, SECOND_LOCK_CODE, secondLockCodeText } from './engine';
 import { featuresOf } from './features';
-import { mysteryWordProblem } from './mysteryWord';
+import { mysteryWordProblem, unscrambleStops } from './mysteryWord';
 import type { Hunt, PhysicalLock } from './types';
 
 export interface GoalPiece {
@@ -24,6 +24,41 @@ export interface HuntGoal {
   pieces: GoalPiece[]; // in combination order for digits, hunt order for letters
   /** A mystery word asked for at an ordinary checkpoint (not on the finale's wheels). */
   word: { title: string; index: number; name: string; pieces: GoalPiece[] } | null;
+}
+
+/** How the game ends, as the Goal tab offers it. */
+export type Ending = 'finish' | 'digits' | 'word';
+
+/** The ending the Goal tab shows as chosen. */
+export function goalEnding(hunt: Hunt): Ending {
+  if (!featuresOf(hunt).cryptex) return 'finish';
+  return hunt.stops.at(-1)?.opensWith === 'word' ? 'word' : 'digits';
+}
+
+/**
+ * Switch the hunt to another ending, in place. A lock ending makes the last checkpoint the lock
+ * (a Lockbox), so the ending chosen and the goal worked out from it always agree. The word moves
+ * onto the wheels, or off them to the last checkpoint that can ask for it.
+ */
+export function setEnding(h: Hunt, next: Ending): void {
+  h.features = { ...featuresOf(h), cryptex: next !== 'finish' };
+  const end = h.stops.at(-1);
+  if (!end) return;
+  if (next !== 'finish') end.type = 'Lockbox';
+  if (next === 'word') {
+    end.opensWith = 'word';
+    h.mysteryWord = { ...(h.mysteryWord ?? { word: '' }), stopId: end.id };
+  } else if (end.opensWith === 'word') {
+    delete end.opensWith;
+    // The word was asked for on the wheels: ask for it at the last checkpoint that can instead.
+    if (h.mysteryWord?.stopId === end.id) {
+      // A word never filled in goes with the wheels; one in use moves to the last checkpoint that can ask for it.
+      const ask = unscrambleStops(h).filter((s) => s.id !== end.id).at(-1);
+      if (!h.mysteryWord.word.trim() && !h.stops.some((s) => s.letter)) delete h.mysteryWord;
+      else if (ask) h.mysteryWord.stopId = ask.id;
+      else delete h.mysteryWord;
+    }
+  }
 }
 
 const letterPieces = (hunt: Hunt): GoalPiece[] => hunt.stops.flatMap((s, index) => (hasLetter(s) ? [{ stopId: s.id, index, piece: s.letter ?? '' }] : []));
