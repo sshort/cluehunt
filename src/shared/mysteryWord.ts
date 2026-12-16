@@ -86,7 +86,8 @@ export function syncMysteryWord(h: Hunt): Hunt {
   const m = h.mysteryWord;
   const stop = m && h.stops.find((s) => s.id === m.stopId);
   const word = mysteryLetters(m?.word ?? '');
-  if (!stop || !word || stop.type === 'Lockbox') return h; // letter wheels: the cryptex checks the word
+  // Letter wheels (or any lock): the lock checks the word, and the checkpoint's own answer stays as it is.
+  if (!stop || !word || stop.type === 'Lockbox' || stop.opensWith === 'word') return h;
   stop.answer = { prompt: stop.answer?.prompt || PROMPT, value: word.toLowerCase(), match: 'exact' };
   h.features = { ...h.features, answers: true };
   return h;
@@ -97,6 +98,7 @@ export function mysteryWordProblem(hunt: Hunt): string | null {
   const m = hunt.mysteryWord;
   if (finaleOpensWithWord(hunt)) {
     const fin = hunt.stops[finaleIndex(hunt)];
+    if (fin.lock?.kind === 'padlock') return 'A combination padlock has number wheels, so it can’t open with a word: use a real letter cryptex, or open it with digits (Goal tab).';
     if (!m || m.stopId !== fin.id) return `The ${fin.lock?.kind ?? 'cryptex'} has letter wheels, so it opens with the mystery word: set the word up on the Goal tab.`;
     const digits = hunt.stops.filter((s) => s.digit !== undefined).length;
     if (digits) return `The ${fin.lock?.kind ?? 'cryptex'} has letter wheels, so the checkpoints’ digits aren’t used: clear the ${digits} digit${digits === 1 ? '' : 's'} (At the checkpoint → Cryptex digit), or switch the wheels back to numbers.`;
