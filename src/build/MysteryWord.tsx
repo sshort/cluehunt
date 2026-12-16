@@ -8,7 +8,8 @@ import { saveDraft, useDB } from '../shared/store';
 import type { Hunt } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
-function useDraftMystery() {
+/** The Builder's draft, and a change to it that keeps the mystery word's checkpoint answering it. The Goal tab uses it too. */
+export function useGoalDraft() {
   const hunt = useDB().draft;
   const set = (fn: (h: Hunt) => void) => {
     const next = structuredClone(hunt);
@@ -19,7 +20,7 @@ function useDraftMystery() {
 }
 
 export function MysteryWordCard() {
-  const { hunt, set } = useDraftMystery();
+  const { hunt, set } = useGoalDraft();
   const O = useOrgLinks();
   const m = hunt.mysteryWord;
   if (!m) {

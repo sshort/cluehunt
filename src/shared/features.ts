@@ -160,7 +160,7 @@ export function gameWarnings(h: Hunt): GameWarning[] {
   if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the checkpoint solves it', 'features');
   if (h.clueSets?.length && !f.teams) w.push({ text: 'Builder teams need Teams switched on.', fix: 'features' });
   if (h.clueSets?.length && !f.answers && h.clueSets.some((set) => Object.values(set.overrides).some((o) => o.answer))) w.push({ text: 'Team answer overrides need Answers switched on.', fix: 'features' });
-  if (!f.cryptex) count(h.stops.filter((s) => s.digit !== undefined).length, '{gives|give} a digit', 'digits are hidden and there’s no cryptex', 'goal');
+  // Digits with no lock to use them, and a lock ending with no Lockbox: goal problems (goal.ts), listed with the goal.
   if (!f.hotCold) count(h.stops.filter((s) => s.hotCold.enabled).length, '{uses|use} hot or cold', 'the meter is hidden', 'features');
   if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time', 'features');
   if (f.photo) {
@@ -181,7 +181,6 @@ export function gameWarnings(h: Hunt): GameWarning[] {
   }
   const last = h.stops[h.stops.length - 1];
   if (f.cryptex && last?.type === 'Lockbox' && last.challenge) w.push({ text: 'The final Lockbox has a link mini-game. It’s ignored: players go straight to the number cryptex. Set its link to “Clue only”.', fix: { stopId: last.id, tab: 'activity' } });
-  if (f.cryptex && last?.type !== 'Lockbox') w.push({ text: 'The last checkpoint isn’t a Lockbox, so the cryptex finale is skipped.', fix: 'goal' });
   return w;
 }
 

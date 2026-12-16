@@ -5,7 +5,7 @@
 import { clueSetPublishProblem } from './clueSets';
 import { plannedGps } from './engine';
 import { featuresForStopType, featuresOf, gameWarnings, type WarningFix } from './features';
-import { goalProblems } from './goal';
+import { goalIssues } from './goal';
 import { puzzlePlaced, puzzleProblem, puzzlesAt } from './puzzles';
 import { stalePuzzleRefs } from './sightPuzzle';
 import { isKitFile, printablesForHunt } from './printableCatalog';
@@ -49,8 +49,6 @@ export function huntIssues(h: Hunt): Issue[] {
     else if (/belong(s)? to a phase/.test(w.text)) issue.quickFix = turnOn('Switch on Phases', (ff) => { ff.phases = true; });
     else if (/final Lockbox has a link mini-game/.test(w.text)) issue.quickFix = { label: 'Set it to Clue only', apply: (x) => { delete x.stops[x.stops.length - 1].challenge; } };
     else if (/older fingerprints/.test(w.text)) issue.fingerprints = true;
-    // The Goal list says the same, with more on what to do.
-    else if (/isn’t a Lockbox/.test(w.text)) continue;
     out.push(issue);
   }
 
@@ -122,7 +120,7 @@ export function huntIssues(h: Hunt): Issue[] {
     if (kinds.has('Carol masks')) out.push({ text: `${stop.name} uses the Christmas kit’s bundled mask and grid files, which only show on Print → Downloads: make it a Letter grid & mask puzzle on Puzzles, so the checkpoint shows it`, fix: 'puzzles' });
   }
 
-  for (const p of goalProblems(h)) out.push({ text: p, fix: 'goal' });
+  for (const p of goalIssues(h)) out.push({ text: p.text, fix: 'goal', ...(p.quickFix ? { quickFix: p.quickFix } : {}) });
 
   for (const p of (h.puzzles ?? []).filter((x) => puzzlePlaced(x, h))) {
     const problem = puzzleProblem(p, h);

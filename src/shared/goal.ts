@@ -117,29 +117,50 @@ export function goalSummary(hunt: Hunt): string[] {
   return out;
 }
 
-/** What's wrong with the goal as set up, for the organiser. Empty: it adds up. */
-export function goalProblems(hunt: Hunt): string[] {
+/** Something wrong with the goal, and, when one tap can put it right, how. */
+export interface GoalProblem {
+  text: string;
+  quickFix?: { label: string; apply: (h: Hunt) => void };
+}
+
+const clearDigits = { label: 'Clear the digits', apply: (h: Hunt) => { for (const s of h.stops) delete s.digit; } };
+const makeItTheLock = { label: 'Make it the lock', apply: (h: Hunt) => { const end = h.stops.at(-1); if (end) end.type = 'Lockbox'; } };
+
+/**
+ * What's wrong with the goal as set up, for the organiser, each with its one-tap fix if it has one.
+ * Empty: it adds up. The Goal tab, the Checkpoints goal card and Issues all list these.
+ */
+export function goalIssues(hunt: Hunt): GoalProblem[] {
   const g = huntGoal(hunt);
   const f = featuresOf(hunt);
-  const out: string[] = [];
-  if (f.cryptex && hunt.stops.at(-1)?.type !== 'Lockbox') out.push('The cryptex finale is on, but the last checkpoint isn’t a Lockbox, so there’s no lock at the end.');
+  const out: GoalProblem[] = [];
+  const last = hunt.stops.at(-1);
+  if (f.cryptex && last && last.type !== 'Lockbox') out.push({ text: `The lock at the end is on, but the last checkpoint, ${last.name}, isn’t a Lockbox, so there’s nothing to open at the end.`, quickFix: makeItTheLock });
   if (g.kind === 'lock') {
-    if (g.opensWith === 'digits' && !g.pieces.length) out.push('No checkpoint gives a digit yet, so there’s no code to open it with.');
-    if (g.opensWith === 'word' && !g.code) out.push('The word isn’t set yet (Goal tab).');
+    if (g.opensWith === 'digits' && !g.pieces.length) out.push({ text: 'No checkpoint gives a digit yet, so there’s no code to open it with.' });
+    if (g.opensWith === 'word' && !g.code) out.push({ text: 'The word isn’t set yet (Goal tab).' });
     if (g.lock?.wheels !== undefined && g.code && g.lock.wheels !== g.code.length) {
-      out.push(g.opensWith === 'word'
+      out.push({ text: g.opensWith === 'word'
         ? `The ${g.device} has ${g.lock.wheels} letter wheels but ${g.code} has ${g.code.length} letters.`
-        : `The ${g.device} has ${g.lock.wheels} wheels but ${plural(g.code.length, 'checkpoint gives', 'checkpoints give')} a digit.`);
+        : `The ${g.device} has ${g.lock.wheels} wheels but ${plural(g.code.length, 'checkpoint gives', 'checkpoints give')} a digit.` });
     }
     const fin = hunt.stops[g.finale.index];
-    if (g.lock?.finish === 'word' && !fin.answer?.value.trim()) out.push('Teams finish by typing the word inside, but that word isn’t set.');
-    if (g.lock?.second && !SECOND_LOCK_CODE.test(g.lock.second.code)) out.push('The second lock needs its code: 2 to 10 digits for a padlock, or 2 to 6 numbers (up to two digits each) for a safe-style dial, like 12-34-56.');
+    if (g.lock?.finish === 'word' && !fin.answer?.value.trim()) out.push({ text: 'Teams finish by typing the word inside, but that word isn’t set.' });
+    if (g.lock?.second && !SECOND_LOCK_CODE.test(g.lock.second.code)) out.push({ text: 'The second lock needs its code: 2 to 10 digits for a padlock, or 2 to 6 numbers (up to two digits each) for a safe-style dial, like 12-34-56.' });
   } else if (hunt.stops.some((s) => s.digit !== undefined)) {
-    out.push('Some checkpoints give a digit, but there’s no lock at the end to use them: clear the digits, or have teams open a lock with digits (Goal tab).');
+    const n = hunt.stops.filter((s) => s.digit !== undefined).length;
+    out.push({ text: `${plural(n, 'checkpoint gives', 'checkpoints give')} a digit, but there’s no lock at the end to use ${n === 1 ? 'it' : 'them'}: clear the digits, or have teams open a lock with digits.`, quickFix: clearDigits });
   }
   const m = mysteryWordProblem(hunt);
-  if (m) out.push(m);
-  return [...new Set(out)];
+  // Letter wheels with digits still given: the digits are what to clear.
+  if (m) out.push({ text: m, ...(g.opensWith === 'word' && hunt.stops.some((s) => s.digit !== undefined) ? { quickFix: clearDigits } : {}) });
+  const seen = new Set<string>();
+  return out.filter((p) => !seen.has(p.text) && !!seen.add(p.text));
+}
+
+/** The goal's problems as text. Empty: it adds up. */
+export function goalProblems(hunt: Hunt): string[] {
+  return goalIssues(hunt).map((p) => p.text);
 }
 
 /** What a player is told they're doing: "Collect 4 digits to open the cryptex at the end." Null: nothing to collect. */
