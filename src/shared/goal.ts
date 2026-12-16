@@ -4,6 +4,7 @@
 // screens all describe the goal in these same words.
 import { combination, finaleIndex, finaleOpensWithWord, hasDigit, hasLetter, digitSlots, mysteryTitle, physicalLock, SECOND_LOCK_CODE, secondLockCodeText } from './engine';
 import { featuresOf } from './features';
+import { lockType, type LockKind, type LockType } from './locks';
 import { mysteryWordProblem, unscrambleStops } from './mysteryWord';
 import type { Hunt, PhysicalLock } from './types';
 
@@ -18,7 +19,9 @@ export interface HuntGoal {
   kind: 'lock' | 'finish';
   finale: { index: number; name: string };
   lock: PhysicalLock | null; // a real lock; null: on the phone (or no lock)
-  device: 'cryptex' | 'padlock';
+  device: LockKind; // the real lock's kind, or 'cryptex' for the one on the phone
+  /** What the app says about the lock (locks.ts): the real one's, or the phone's cryptex. */
+  type: LockType;
   opensWith: 'digits' | 'word';
   code: string; // what opens it: blank in players' copy, or not set yet
   pieces: GoalPiece[]; // in combination order for digits, hunt order for letters
@@ -75,7 +78,8 @@ export function huntGoal(hunt: Hunt): HuntGoal {
     kind: lockAtEnd ? 'lock' : 'finish',
     finale: { index: last, name: hunt.stops[last]?.name ?? '' },
     lock,
-    device: lock?.kind === 'padlock' ? 'padlock' : 'cryptex',
+    device: lock?.kind ?? 'cryptex',
+    type: lockType(lock),
     opensWith: word ? 'word' : 'digits',
     code: lockAtEnd ? combination(hunt) : '',
     pieces: !lockAtEnd ? [] : word ? letterPieces(hunt)
@@ -87,10 +91,9 @@ export function huntGoal(hunt: Hunt): HuntGoal {
 const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** "the real cryptex", "the cryptex on their phones", "a real combination padlock". */
+/** "a real cryptex", "the cryptex on their phones", "a real combination padlock". */
 function deviceName(g: HuntGoal, phones = 'their phones'): string {
-  if (!g.lock) return `the cryptex on ${phones}`;
-  return g.device === 'padlock' ? 'a real combination padlock' : 'a real cryptex';
+  return g.lock ? g.type.real : `the cryptex on ${phones}`;
 }
 
 /** The goal in a sentence or three, for the organiser (with the code and where each piece comes from). */
@@ -141,8 +144,8 @@ export function goalIssues(hunt: Hunt): GoalProblem[] {
     if (g.opensWith === 'word' && !g.code) out.push({ text: 'The word isn’t set yet (Goal tab).' });
     if (g.lock?.wheels !== undefined && g.code && g.lock.wheels !== g.code.length) {
       out.push({ text: g.opensWith === 'word'
-        ? `The ${g.device} has ${g.lock.wheels} letter wheels but ${g.code} has ${g.code.length} letters.`
-        : `The ${g.device} has ${g.lock.wheels} wheels but ${plural(g.code.length, 'checkpoint gives', 'checkpoints give')} a digit.` });
+        ? `The ${g.type.name} has ${g.lock.wheels} letter wheels but ${g.code} has ${g.code.length} letters.`
+        : `The ${g.type.name} has ${g.lock.wheels} wheels but ${plural(g.code.length, 'checkpoint gives', 'checkpoints give')} a digit.` });
     }
     const fin = hunt.stops[g.finale.index];
     if (g.lock?.finish === 'word' && !fin.answer?.value.trim()) out.push({ text: 'Teams finish by typing the word inside, but that word isn’t set.' });
@@ -169,20 +172,20 @@ export function missionLine(hunt: Hunt): string | null {
   const where = g.finale.name ? ` at the end: ${g.finale.name}` : ' at the end';
   const alsoWord = g.word?.pieces.length ? ` Also collect the ${g.word.title} letters for checkpoint ${g.word.index + 1}.` : '';
   if (g.kind === 'lock' && g.pieces.length) {
-    const lock = g.lock ? (g.device === 'padlock' ? 'the real padlock' : 'the real cryptex') : 'the cryptex';
+    const lock = g.lock ? `the real ${g.type.name}` : 'the cryptex';
     return g.opensWith === 'word'
       ? `Your mission: collect ${plural(g.pieces.length, 'letter')}, then unscramble them to open ${lock}${where}.`
       : `Your mission: collect ${plural(g.pieces.length, 'digit')} to open ${lock}${where}.${alsoWord}`;
   }
   if (g.word?.pieces.length) return `Your mission: collect ${plural(g.word.pieces.length, 'letter')} of the ${g.word.title}, then unscramble them at checkpoint ${g.word.index + 1}.`;
-  if (g.kind === 'lock') return `Your mission: reach ${g.lock ? 'the real ' + g.device : 'the cryptex'}${where}.`;
+  if (g.kind === 'lock') return `Your mission: reach ${g.lock ? `the real ${g.type.name}` : 'the cryptex'}${where}.`;
   return null;
 }
 
 /** What the progress row on players' screens is called: "Code for the cryptex", or the word's title. */
 export function piecesTitle(hunt: Hunt): string {
   const g = huntGoal(hunt);
-  return g.opensWith === 'word' ? `Letters for the ${g.device}` : `Code for the ${g.device}`;
+  return g.opensWith === 'word' ? `Letters for the ${g.type.name}` : `Code for the ${g.type.name}`;
 }
 
 /** Whether a checkpoint gives anything towards the goal, for its badge in the list. */

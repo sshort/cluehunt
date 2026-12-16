@@ -5,6 +5,7 @@
 // file, so it opens on any server). Never live data: no teams, players, events,
 // scheduled announcements, or setup and packing progress, going out or coming in.
 // Imports are checked and filled with defaults so a hand-edited file can't break play.
+import { isLockKind, maxWheels, WHEELS } from './locks';
 import { isChimesMelody } from './xmas';
 import { JIGSAW_LIMITS } from './puzzleJigsaw';
 import { liftPuzzleTeams, PUZZLE_LIMITS, tidyPuzzleChoices, type MadePuzzle } from './puzzles';
@@ -459,10 +460,10 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       ...(Number.isInteger(s.digit) && s.digit >= 0 && s.digit <= 9 ? { digit: s.digit } : {}),
       ...(typeof s.letter === 'string' && /^[A-Za-z]$/.test(s.letter) ? { letter: s.letter.toUpperCase() } : {}),
       ...(type === 'Lockbox' && s.opensWith === 'word' ? { opensWith: 'word' as const } : {}),
-      ...(type === 'Lockbox' && s.lock && ['cryptex', 'padlock'].includes(s.lock.kind) ? { lock: {
+      ...(type === 'Lockbox' && s.lock && isLockKind(s.lock.kind) ? { lock: {
         kind: s.lock.kind,
         finish: ['code', 'word', 'host'].includes(s.lock.finish) ? s.lock.finish : 'code',
-        ...(Number.isInteger(s.lock.wheels) && s.lock.wheels >= 2 && s.lock.wheels <= 10 ? { wheels: s.lock.wheels } : {}),
+        ...(Number.isInteger(s.lock.wheels) && s.lock.wheels >= WHEELS.min && s.lock.wheels <= maxWheels(s.opensWith === 'word') ? { wheels: s.lock.wheels } : {}),
         ...(typeof s.lock.second?.code === 'string' && /^[\d-]{1,17}$/.test(s.lock.second.code) ? { second: { code: s.lock.second.code } } : {}),
       } } : {}),
       hints: [hints[0] ?? '', hints[1] ?? '', hints[2] ?? ''],

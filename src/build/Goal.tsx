@@ -5,13 +5,17 @@ import { useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import * as E from '../shared/engine';
 import { goalEnding, goalIssues, goalSummary, huntGoal, setEnding, type Ending } from '../shared/goal';
-import { MYSTERY_LIMITS, mysteryTitle } from '../shared/mysteryWord';
+import { LOCK_KINDS, LOCK_TYPES, lockType, maxWheels as wheelLimit, WHEELS, type LockKind } from '../shared/locks';
+import { mysteryTitle } from '../shared/mysteryWord';
 import type { Hunt, PhysicalLock, Stop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { MysteryWordCard, useGoalDraft } from './MysteryWord';
 
 /** The finale's answer prompt when teams finish by typing the word inside. */
 const WORD_INSIDE = 'The word inside';
+
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
 const wordName = (hunt: Hunt) => (hunt.mysteryWord?.title?.trim() ? `the ${mysteryTitle(hunt)} word` : 'the mystery word');
 
@@ -81,7 +85,9 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
   const lock = fin.lock;
   const combo = E.combination(hunt);
   const letters = fin.opensWith === 'word';
-  const name = lock?.kind === 'padlock' ? 'padlock' : 'cryptex';
+  const { name, inside } = lockType(lock);
+  // Locks that can't have letter wheels, named for the note when the lock opens with a word.
+  const numbersOnly = LOCK_KINDS.filter((k) => !LOCK_TYPES[k].letters);
   // What a switch clears (the real lock's settings, the word inside), kept while the page is open
   // so switching back puts it back.
   const kept = useRef<{ lock?: PhysicalLock; answer?: Stop['answer'] }>({});
@@ -93,11 +99,11 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
     else keepAnswer(s); // only a word finish uses an answer at the finale
   });
   const onPhone = () => edit((s) => { if (s.lock) kept.current.lock = s.lock; s.lock = undefined; keepAnswer(s); });
-  const real = (kind: PhysicalLock['kind']) => edit((s) => {
+  const real = (kind: LockKind) => edit((s) => {
     s.lock = { finish: 'code', ...(s.lock ?? kept.current.lock), kind };
     if (s.lock.finish === 'word') wordInside(s);
   });
-  const maxWheels = letters ? MYSTERY_LIMITS.max : 10;
+  const maxWheels = wheelLimit(letters);
   const small = (n: string, checked: boolean, onChange: () => void, label: string, disabled = false) => (
     <label className="row small" style={{ gap: 6, opacity: disabled ? 0.55 : undefined }}><input type="radio" name={n} checked={checked} onChange={onChange} disabled={disabled} />{label}</label>
   );
@@ -109,23 +115,28 @@ function LockCard({ hunt, fin, set }: { hunt: Hunt; fin: Stop; set: (fn: (h: Hun
       </div>
       <div className="row wrap" role="radiogroup" aria-label="The lock" style={{ gap: '6px 16px' }}>
         {small('lock', !lock, onPhone, 'On the phone')}
-        {small('lock', lock?.kind === 'cryptex', () => real('cryptex'), 'A real cryptex')}
-        {small('lock', lock?.kind === 'padlock', () => real('padlock'), 'A real combination padlock', letters && lock?.kind !== 'padlock')}
+        {LOCK_KINDS.map((k) => (
+          <span key={k} style={{ display: 'contents' }}>
+            {small('lock', lock?.kind === k, () => real(k), cap(LOCK_TYPES[k].real), letters && !LOCK_TYPES[k].letters && lock?.kind !== k)}
+          </span>
+        ))}
       </div>
-      {letters && <span className="small muted">{lock?.kind === 'padlock' ? <span className="err">A combination padlock has number wheels: use a letter cryptex for a word, or open it with digits.</span> : 'A combination padlock has number wheels, so it can’t open with a word.'}</span>}
+      {letters && numbersOnly.length > 0 && (lock && !lockType(lock).letters
+        ? <span className="small err">The {name} has number wheels: use a letter cryptex for a word, or open it with digits.</span>
+        : <span className="small muted">{list(numbersOnly.map((k) => `A ${LOCK_TYPES[k].real.replace(/^a real /, '')}`))} {numbersOnly.length === 1 ? 'has' : 'have'} number wheels, so {numbersOnly.length === 1 ? 'it' : 'they'} can’t open with a word.</span>)}
       {!lock && combo && <span className="small">The cryptex on the phone opens with <b style={{ letterSpacing: '.08em' }}>{combo}</b>.</span>}
       {lock && <>
         <div className="row wrap" style={{ gap: 12, alignItems: 'center' }}>
           <span style={{ background: 'var(--sand)', borderRadius: 10, padding: '6px 12px', fontSize: 14 }}>Set your {name} to <b style={{ letterSpacing: '.08em' }}>{combo || (letters ? '(no word yet)' : '(no digits yet)')}</b></span>
           <label className="row small" style={{ gap: 6, textTransform: 'none' }}>{letters ? 'Letter' : 'Number'} wheels on it
-            <input className="fld sm" type="number" min={2} max={maxWheels} style={{ width: 70 }} value={lock.wheels ?? ''} placeholder="4"
-              onChange={(e) => { const n = parseInt(e.target.value, 10); edit((s) => { if (s.lock) { if (n >= 2 && n <= maxWheels) s.lock.wheels = n; else delete s.lock.wheels; } }); }} />
+            <input className="fld sm" type="number" min={WHEELS.min} max={maxWheels} style={{ width: 70 }} value={lock.wheels ?? ''} placeholder="4"
+              onChange={(e) => { const n = parseInt(e.target.value, 10); edit((s) => { if (s.lock) { if (n >= WHEELS.min && n <= maxWheels) s.lock.wheels = n; else delete s.lock.wheels; } }); }} />
           </label>
         </div>
         <span className="small" style={{ fontWeight: 600 }}>How a team’s finish is recorded</span>
         <div className="col" role="radiogroup" aria-label="How a team’s finish is recorded" style={{ gap: 6 }}>
           {small('finish', lock.finish === 'code', () => setFinish('code'), 'They enter the same code on the phone')}
-          {small('finish', lock.finish === 'word', () => setFinish('word'), `They type a word they find inside the ${name === 'padlock' ? 'box' : 'cryptex'}`)}
+          {small('finish', lock.finish === 'word', () => setFinish('word'), `They type a word they find inside the ${inside}`)}
           {small('finish', lock.finish === 'host', () => setFinish('host'), 'The host marks them finished (Games Master → Finished)')}
         </div>
         <label className="row small" style={{ gap: 6, fontWeight: 600 }}>

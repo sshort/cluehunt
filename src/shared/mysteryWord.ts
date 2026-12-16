@@ -3,6 +3,7 @@
 // answer, so it's checked (and sealed on phones) like any other answer; each letter is sealed by
 // its own checkpoint's answer, like a cryptex digit (seal.ts).
 import { finaleIndex, finaleOpensWithWord, mysteryTitle } from './engine';
+import { lockType } from './locks';
 import { rotates } from './routes';
 import type { Hunt, Stop } from './types';
 
@@ -98,10 +99,11 @@ export function mysteryWordProblem(hunt: Hunt): string | null {
   const m = hunt.mysteryWord;
   if (finaleOpensWithWord(hunt)) {
     const fin = hunt.stops[finaleIndex(hunt)];
-    if (fin.lock?.kind === 'padlock') return 'A combination padlock has number wheels, so it can’t open with a word: use a real letter cryptex, or open it with digits (Goal tab).';
-    if (!m || m.stopId !== fin.id) return `The ${fin.lock?.kind ?? 'cryptex'} has letter wheels, so it opens with the mystery word: set the word up on the Goal tab.`;
+    const t = lockType(fin.lock);
+    if (!t.letters) return `The ${t.name} has number wheels, so it can’t open with a word: use a real letter cryptex, or open it with digits (Goal tab).`;
+    if (!m || m.stopId !== fin.id) return `The ${t.name} has letter wheels, so it opens with the mystery word: set the word up on the Goal tab.`;
     const digits = hunt.stops.filter((s) => s.digit !== undefined).length;
-    if (digits) return `The ${fin.lock?.kind ?? 'cryptex'} has letter wheels, so the checkpoints’ digits aren’t used: clear the ${digits} digit${digits === 1 ? '' : 's'} (At the checkpoint → Cryptex digit), or switch the wheels back to numbers.`;
+    if (digits) return `The ${t.name} has letter wheels, so the checkpoints’ digits aren’t used: clear the ${digits} digit${digits === 1 ? '' : 's'} (At the checkpoint → Cryptex digit), or switch the wheels back to numbers.`;
   }
   if (!m) return hunt.stops.some((s) => s.letter) ? 'Some checkpoints give a letter but the hunt has no mystery word. Set one up on the Goal tab, or clear the letters.' : null;
   const name = mysteryTitle(hunt);
@@ -119,7 +121,7 @@ export function mysteryWordProblem(hunt: Hunt): string | null {
   if (missing.length || extra.length) return `${name}: the letters given don’t make ${word}.${missing.length ? ` Still to give: ${missing.join(', ')}.` : ''}${extra.length ? ` Not in the word: ${extra.join(', ')}.` : ''}`;
   if (wheels) {
     const lock = stop.lock;
-    if (lock?.wheels !== undefined && lock.wheels !== word.length) return `${name}: your ${lock.kind} has ${lock.wheels} letter wheels but ${word} has ${word.length} letters.`;
+    if (lock?.wheels !== undefined && lock.wheels !== word.length) return `${name}: your ${lockType(lock).name} has ${lock.wheels} letter wheels but ${word} has ${word.length} letters.`;
     return null;
   }
   if (mysteryLetters(stop.answer?.value ?? '') !== word || stop.answer?.match !== 'exact') return `${name}: ${stop.name}’s answer must be ${word}.`;
