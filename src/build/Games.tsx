@@ -262,7 +262,7 @@ export function FeaturesSection() {
           </span>
         </div>
         <span className="small muted" style={{ lineHeight: 1.45 }}>Anything switched off disappears from the Builder’s options and from the player app, and the game ignores it. Checkpoints keep their settings, so switching a feature back on restores them. Changes reach players after you publish.</span>
-        <FeatureChecklist value={f} onChange={set} goalTab={<span className="small muted" style={{ padding: '6px 0' }}>A lock at the end (the cryptex finale) is set on the <Link to={O.build('goal')}>Goal</Link> tab.</span>} />
+        <FeatureChecklist value={f} onChange={set} goalTab={<span className="small muted" style={{ padding: '6px 0' }}>A lock at the end is set on the <Link to={O.build('goal')}>Goal</Link> tab.</span>} />
       </section>
       {warnings.length > 0 && (
         <section className="card r16" style={{ borderColor: '#C9A867', background: '#FBF5E8' }}>

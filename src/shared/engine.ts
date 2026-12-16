@@ -188,7 +188,7 @@ export function finaleIndex(hunt: Hunt): number {
   return featuresOf(hunt).cryptex && hunt.stops.at(-1)?.type === 'Lockbox' ? hunt.stops.length - 1 : -1;
 }
 
-/** The mini-game a checkpoint's link opens. Never the finale's: players go straight to the number cryptex. */
+/** The mini-game a checkpoint's link opens. Never the finale's: players go straight to the lock. */
 export function linkChallenge(hunt: Hunt, index: number) {
   return index === finaleIndex(hunt) ? undefined : hunt.stops[index]?.challenge;
 }

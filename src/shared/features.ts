@@ -39,7 +39,7 @@ export const FEATURE_GROUPS: { title: string; items: { key: Flag; label: string;
   ] },
   { title: 'Puzzles', items: [
     { key: 'answers', label: 'Answers', blurb: 'A question to answer after finding a checkpoint' },
-    { key: 'cryptex', label: 'Cryptex finale', blurb: 'Checkpoints give digits; the last checkpoint is a combination lock' },
+    { key: 'cryptex', label: 'Lock at the end', blurb: 'Teams open a lock at the last checkpoint (on the phone, or a real cryptex or padlock) with digits or a word they collect' },
   ] },
   { title: 'Help and competition', items: [
     { key: 'hints', label: 'Hints', blurb: 'Three tiered hints per checkpoint, with point costs' },
@@ -120,7 +120,7 @@ export function effectiveHunt(h: Hunt): Hunt {
     return out;
   };
   const stops = h.stops.map(strip);
-  // The finale opens the number cryptex directly: a link mini-game there is ignored (E.linkChallenge).
+  // The finale opens the lock directly: a link mini-game there is ignored (E.linkChallenge).
   const last = stops.at(-1);
   if (f.cryptex && last?.type === 'Lockbox' && last.challenge) stops[stops.length - 1] = { ...last, challenge: undefined };
   return { ...h, stops, ...(f.phases ? {} : { phases: undefined }) };
@@ -180,7 +180,7 @@ export function gameWarnings(h: Hunt): GameWarning[] {
       first ? { stopId: first.id, tab: 'arrival', ...(team ? { teamId: team.id } : {}) } : 'features');
   }
   const last = h.stops[h.stops.length - 1];
-  if (f.cryptex && last?.type === 'Lockbox' && last.challenge) w.push({ text: 'The final Lockbox has a link mini-game. It’s ignored: players go straight to the number cryptex. Set its link to “Clue only”.', fix: { stopId: last.id, tab: 'activity' } });
+  if (f.cryptex && last?.type === 'Lockbox' && last.challenge) w.push({ text: 'The final Lockbox has a link mini-game. It’s ignored: players go straight to the lock. Set its link to “Clue only”.', fix: { stopId: last.id, tab: 'activity' } });
   return w;
 }
 

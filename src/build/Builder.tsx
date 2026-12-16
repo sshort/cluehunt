@@ -831,7 +831,7 @@ function TriggerTab({ stop }: { stop: Stop }) {
   return (
     <div className="row wrap" style={{ gap: 24, alignItems: 'flex-start' }}>
       {staff && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Password</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Brief the staff member with the password <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b>. Players type it on their clue screen. There’s no QR code or tag to print. Change the password above.</span></div>}
-      {finale && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Finale</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Players open the number cryptex from the final clue, once they’ve finished the other checkpoints: there’s nothing to scan and no tag to print. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback.</span></div>}
+      {finale && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Finale</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Players open the lock from the final clue, once they’ve finished the other checkpoints: there’s nothing to scan and no tag to print. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback.</span></div>}
       {f.qr && !noTag && (
       <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>{cache ? 'Card for inside the cache' : 'QR code'}</h2>
