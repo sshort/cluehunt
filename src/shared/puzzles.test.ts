@@ -336,6 +336,21 @@ describe('Letter grid and mask puzzles', () => {
     for (let i = 0; i < sides.length; i += 2) expect(sides[i] - sides[i + 1]).toBeCloseTo(g.slot, 1);
   });
 
+  it('sliceform: each strip slot opens in a narrow V too, so the rails find their way in', () => {
+    const h = seedHunt();
+    const p: SliceformPuzzle = { id: 'pz6', kind: 'sliceform', name: 'Dome', stopId: h.stops[3].id, widthMm: 160, strips: 6, cardMm: 0.4, answer: 'odd', seed: 's' };
+    h.puzzles = [p];
+    setWord(h, p.stopId, 'odd');
+    const g = sliceformGeometry(p);
+    const strip = sliceformCutSvg(p, puzzleVariants(p, h)[0], 0).match(/<path d="([^"]+)"/)![1].split(' Z')[0];
+    const slots = [...strip.matchAll(/H ([\d.]+) L ([\d.]+) [\d.]+ V [\d.]+ H ([\d.]+) V [\d.]+ L ([\d.]+) /g)].map((m) => m.slice(1).map(Number));
+    expect(slots).toHaveLength(g.rails.length);
+    for (const [mouthL, l, r, mouthR] of slots) {
+      expect(mouthR - mouthL).toBeCloseTo(g.slot + 1.2, 1);
+      expect(r - l).toBeCloseTo(g.slot, 1);
+    }
+  });
+
   it('sliceform: a marked strip has as many notches in its left end as its place from the torch, clear of the holes and slots', () => {
     const h = seedHunt();
     const p: SliceformPuzzle = { id: 'pz5', kind: 'sliceform', name: 'Dome', stopId: h.stops[3].id, widthMm: 100, strips: 8, cardMm: 0.4, answer: 'odd', seed: 's' };

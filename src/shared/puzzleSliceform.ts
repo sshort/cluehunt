@@ -186,11 +186,21 @@ export function sliceformNotches(g: SliceformGeometry, j: number): number[] {
   return Array.from({ length: j + 1 }, (_, k) => top - NOTCH.below - k * NOTCH.pitch);
 }
 
-/** Strip j's outline (with its slots from the bottom, and notches if marked), as an SVG path at (ox, oy), top left. */
+/**
+ * A narrow V at the mouth of every slot, so pieces find their way together: this much wider each side,
+ * narrowing over this depth (mm). The rails' Vs line a strip up front to back, the strips' line the
+ * rails up across; below the V a slot is its own snug width.
+ */
+const LEAD_IN = { flare: 0.6, depth: 1.5 } as const;
+
+/** Strip j's outline (with its slots from the bottom, each with a V lead-in, and notches if marked), as an SVG path at (ox, oy), top left. */
 function stripPath(g: SliceformGeometry, j: number, ox: number, oy: number, h: number, marked = false): string {
   const Y = (z: number) => n(oy + h - z);
   const d: string[] = [`M ${n(ox)} ${Y(0)}`];
-  for (const rx of g.rails) d.push(`H ${n(ox + rx - g.slot / 2)} V ${Y(RAIL / 2)} H ${n(ox + rx + g.slot / 2)} V ${Y(0)}`);
+  for (const rx of g.rails) {
+    const a = ox + rx - g.slot / 2, b = ox + rx + g.slot / 2;
+    d.push(`H ${n(a - LEAD_IN.flare)} L ${n(a)} ${Y(LEAD_IN.depth)} V ${Y(RAIL / 2)} H ${n(b)} V ${Y(LEAD_IN.depth)} L ${n(b + LEAD_IN.flare)} ${Y(0)}`);
+  }
   d.push(`H ${n(ox + g.width)} V ${Y(sliceformTop(g, j, g.width))}`);
   for (let x = g.width - 2; x > 0; x -= 2) d.push(`L ${n(ox + x)} ${Y(sliceformTop(g, j, x))}`);
   d.push(`L ${n(ox)} ${Y(sliceformTop(g, j, 0))}`);
@@ -199,10 +209,7 @@ function stripPath(g: SliceformGeometry, j: number, ox: number, oy: number, h: n
   return d.join(' ');
 }
 
-/** A narrow V at the mouth of each rail slot, so a strip finds its way in: this much wider each side, narrowing over this depth (mm). */
-const LEAD_IN = { flare: 0.6, depth: 1.5 } as const;
-
-/** A rail's outline, with its slots from one long edge (each with a V lead-in); turned stands it on end (its slots open to the left). */
+/** A rail's outline, with its slots from one long edge (each with a V lead-in, as the strips'); turned stands it on end (its slots open to the left). */
 export function sliceformRailPath(g: SliceformGeometry, ox: number, oy: number, turned = false): string {
   const pts: [number, number][] = [[0, RAIL], [g.railLength, RAIL], [g.railLength, 0]];
   for (let j = g.strips - 1; j >= 0; j--) {
