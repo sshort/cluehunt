@@ -61,6 +61,7 @@ const HEAD = 17; // the board's heading
 const BX = 3, BY = 3, BW = SHEET.w - 6; // the board on its sheet
 const SLIT_X = BX + 82; // the slits, and the start of each strip's row
 const TAB = 10; // a strip's blank end, tucked through the slit
+const POINT = 2.5; // its corners cut off at 45° this far, so its tip finds the slit
 const GAP_X = 5, GAP_Y = 4; // between strips on their sheets
 
 export interface AcrosticGeometry {
@@ -139,6 +140,10 @@ ${Array.from({ length: g.rows }, (_, i) => `<path d="${slit(i)}" ${CUT}/>`).join
 </svg>`;
 }
 
+/** A strip's outline at (x, y): its blank end pointed, its corners cut off so the tip finds the slit. */
+export const acrosticStripPath = (x: number, y: number, length: number) =>
+  `M ${n(x + POINT)} ${n(y)} H ${n(x + length)} V ${n(y + STRIP)} H ${n(x + POINT)} L ${n(x)} ${n(y + STRIP - POINT)} V ${n(y + POINT)} Z`;
+
 /** Where each strip goes on its sheets: columns of strips, as many sheets as it takes. */
 function stripPlaces(p: AcrosticPuzzle, v: PuzzleVariant): { word: string; sheet: number; x: number; y: number }[] {
   const g = acrosticGeometry(p, v);
@@ -166,7 +171,7 @@ export function acrosticStripsSvg(p: AcrosticPuzzle, v: PuzzleVariant, sheet: nu
   const font = Math.min(STRIP * 0.6, g.cell * 0.72);
   const label = v.name.slice(0, 16);
   const strips = stripPlaces(p, v).filter((s) => s.sheet === sheet).map(({ word, x, y }) => [
-    `<rect x="${n(x)}" y="${n(y)}" width="${n(g.stripLength)}" height="${STRIP}" fill="#fffdf5" stroke="${FAINT}" stroke-width="0.3"/>`,
+    `<path d="${acrosticStripPath(x, y, g.stripLength)}" fill="#fffdf5" stroke="${FAINT}" stroke-width="0.3"/>`,
     // The first letter shaded like the board's column, so the column still shows with every strip in.
     `<rect x="${n(x + TAB)}" y="${n(y)}" width="${n(g.cell)}" height="${STRIP}" fill="${SHADE}"/>`,
     `<path d="M ${n(x + TAB)} ${n(y)} v ${STRIP}" stroke="${FAINT}" stroke-width="0.3" stroke-dasharray="1 1"/>`,
@@ -184,10 +189,10 @@ ${strips.join('\n')}
 </svg>`;
 }
 
-/** The strips' Cricut cut file: one rectangle per strip. */
+/** The strips' Cricut cut file: each strip's outline, its blank end pointed. */
 export function acrosticStripsCutSvg(p: AcrosticPuzzle, v: PuzzleVariant, sheet: number): string {
   const g = acrosticGeometry(p, v);
-  const rects = stripPlaces(p, v).filter((s) => s.sheet === sheet).map(({ x, y }) => `<rect x="${n(x)}" y="${n(y)}" width="${n(g.stripLength)}" height="${STRIP}" ${CUT}/>`);
+  const rects = stripPlaces(p, v).filter((s) => s.sheet === sheet).map(({ x, y }) => `<path d="${acrosticStripPath(x, y, g.stripLength)}" ${CUT}/>`);
   return `${sheetOpen(stripSheet(p, v, sheet))}
 <g id="cut">
 ${rects.join('\n')}
@@ -235,7 +240,7 @@ export function acrosticFiles(p: AcrosticPuzzle, variants: PuzzleVariant[], plac
         const name = `${base}-strips${count > 1 ? `-${s + 1}` : ''}`;
         return [
           print(puzzleFile(place, `${p.name} · ${v.name} strips${of}`, acrosticStripsSvg(p, v, s), `${name}.svg`, `${strips} word strips, ${STRIP} × ${Math.round(g.stripLength)} mm, decoys included. ${cut ? 'Print it from Design Space on paper or thin card, with its cut lines attached.' : 'Print at 100% on paper or thin card.'}`, v.team)),
-          ...(cut ? [puzzleFile(place, `${p.name} · ${v.name} strips cut file${of}`, acrosticStripsCutSvg(p, v, s), `${name}-cut.svg`, 'Cricut cut file: one rectangle per strip. Attach it to the strips sheet for Print Then Cut.', v.team)] : []),
+          ...(cut ? [puzzleFile(place, `${p.name} · ${v.name} strips cut file${of}`, acrosticStripsCutSvg(p, v, s), `${name}-cut.svg`, 'Cricut cut file: each strip’s outline, its blank end pointed so it finds the slit. Attach it to the strips sheet for Print Then Cut.', v.team)] : []),
         ];
       }).flat(),
     ];
