@@ -758,7 +758,7 @@ function SliceformSettings({ p, edit }: { p: SliceformPuzzle; edit: EditFn<Slice
     </label>
     <label className="row small" style={{ gap: 8, flex: '1 1 260px', alignSelf: 'flex-end', paddingBottom: 8 }}>
       <input type="checkbox" checked={!!p.marked} onChange={(e) => edit((x) => { if (e.target.checked) x.marked = true; else delete x.marked; })} />
-      Mark which way round each strip goes (easier)
+      Mark each strip’s place and way round: notches cut in its left end (easier)
     </label>
     <span className="small muted" style={{ flex: '1 1 100%', lineHeight: 1.5 }}>
       Built, it’s {p.widthMm} × {Math.round(g.railLength)} mm and {Math.round(g.low + g.rise)} mm tall at the top of the dome. Up to {sliceformMaxLetters(p.widthMm)} letters fit at this width. More strips hide the letters better, but each one has to be the right way round. The slots are {Math.round(g.slot * 100) / 100} mm wide, for card {p.cardMm} mm thick: set it under Card or paper.
