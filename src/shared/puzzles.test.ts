@@ -5,7 +5,7 @@ import { parseHuntFile } from './io';
 import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, liftPuzzleTeams, puzzleFiles, puzzleProblem, puzzleVariants, type GridMaskPuzzle } from './puzzles';
 import { jigsawCuts, jigsawCutSvg, jigsawPrintSvg, type JigsawPuzzle } from './puzzleJigsaw';
 import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytalePieces, scytaleRead, type ScytalePuzzle } from './puzzleScytale';
-import { SLICEFORM_SHEET_MM, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
+import { SLICEFORM_SHEET_MM, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformNotches, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
 import { TANGRAM_PIECES, tangramCutSvg, tangramPrintSvg, tangramQr, type TangramPuzzle } from './puzzleTangram';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import { acrosticBoardCutSvg, acrosticEntries, acrosticRead, acrosticStrips, acrosticStripsCutSvg, type AcrosticPuzzle } from './puzzleAcrostic';
@@ -317,5 +317,30 @@ describe('Letter grid and mask puzzles', () => {
     expect(puzzleProblem({ ...p, widthMm: 100 }, h)).toMatch(/too long/);
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, cardMm: 9, strips: 3, marked: true }] }), seedHunt());
     expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'sliceform', widthMm: 130, strips: 4, cardMm: 1, marked: true });
+  });
+
+  it('sliceform: a marked strip has as many notches in its left end as its place from the torch, clear of the holes and slots', () => {
+    const h = seedHunt();
+    const p: SliceformPuzzle = { id: 'pz5', kind: 'sliceform', name: 'Dome', stopId: h.stops[3].id, widthMm: 100, strips: 8, cardMm: 0.4, answer: 'odd', seed: 's' };
+    h.puzzles = [p];
+    setWord(h, p.stopId, 'odd');
+    const v = puzzleVariants(p, h)[0];
+    const l = sliceformLayout(p, v), g = l.g;
+    for (let j = 0; j < g.strips; j++) {
+      const notches = sliceformNotches(g, j);
+      expect(notches).toHaveLength(j + 1);
+      for (const z of notches) expect(z - 1.25).toBeGreaterThan(7); // above the slots
+      for (const [x] of sliceformHoles(l, j)) expect(x).toBeGreaterThan(5); // the 3 mm notches miss every hole
+    }
+    // Each sheet's strip outlines carry their notches: a V is three L steps, out 3 mm and back.
+    const vs = (svg: string) => [...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => {
+      const xs = [...m[1].split(' Z')[0].matchAll(/L ([\d.]+) [\d.]+/g)].map((t) => +t[1]);
+      return xs.filter((x, i) => Math.abs(xs[i + 1] - x - 3) < 0.01 && xs[i + 2] === x).length;
+    });
+    const count = sliceformSheetCount(p);
+    const marked = Array.from({ length: count }, (_, s) => vs(sliceformCutSvg({ ...p, marked: true }, v, s))).flat().filter((k) => k > 0).sort((a, b) => a - b);
+    expect(marked).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(Array.from({ length: count }, (_, s) => vs(sliceformCutSvg(p, v, s))).flat().every((k) => k === 0)).toBe(true);
+    expect(sliceformCutSvg({ ...p, marked: true }, v, 0)).toContain('1 · ◀ NOTCHES LEFT · TORCH SIDE');
   });
 });

@@ -16,7 +16,7 @@ export interface SliceformPuzzle extends PuzzleBase {
   widthMm: number; // the strips' length, 100–160
   strips: number; // strips one behind the other, 4–8
   cardMm: number; // the card's thickness: the slots are a little wider
-  marked?: boolean; // easier: each strip says which way round it goes
+  marked?: boolean; // easier: notches cut in each strip's left end say where it goes and which way round
 }
 
 export const SLICEFORM_LIMITS = { minMm: 100, maxMm: 160, minStrips: 4, maxStrips: 8, minCard: 0.2, maxCard: 1, minGsm: 150, maxGsm: 750 } as const;
@@ -179,14 +179,23 @@ export function sliceformRead(l: SliceformLayout, lit: boolean[][], answer: stri
 
 interface Piece { kind: 'strip' | 'rail'; index: number; w: number; h: number; x: number; y: number; sheet: number; turned?: boolean }
 
-/** Strip j's outline (with its slots from the bottom), as an SVG path at (ox, oy), top left. */
-function stripPath(g: SliceformGeometry, j: number, ox: number, oy: number, h: number): string {
+/** A marked strip's notches: V cuts in its left end, as many as its place from the torch (1 nearest). */
+const NOTCH = { depth: 3, half: 1.25, pitch: 4.5, below: 5 } as const;
+export function sliceformNotches(g: SliceformGeometry, j: number): number[] {
+  const top = sliceformTop(g, j, 0);
+  return Array.from({ length: j + 1 }, (_, k) => top - NOTCH.below - k * NOTCH.pitch);
+}
+
+/** Strip j's outline (with its slots from the bottom, and notches if marked), as an SVG path at (ox, oy), top left. */
+function stripPath(g: SliceformGeometry, j: number, ox: number, oy: number, h: number, marked = false): string {
   const Y = (z: number) => n(oy + h - z);
   const d: string[] = [`M ${n(ox)} ${Y(0)}`];
   for (const rx of g.rails) d.push(`H ${n(ox + rx - g.slot / 2)} V ${Y(RAIL / 2)} H ${n(ox + rx + g.slot / 2)} V ${Y(0)}`);
   d.push(`H ${n(ox + g.width)} V ${Y(sliceformTop(g, j, g.width))}`);
   for (let x = g.width - 2; x > 0; x -= 2) d.push(`L ${n(ox + x)} ${Y(sliceformTop(g, j, x))}`);
-  d.push(`L ${n(ox)} ${Y(sliceformTop(g, j, 0))} Z`);
+  d.push(`L ${n(ox)} ${Y(sliceformTop(g, j, 0))}`);
+  if (marked) for (const z of sliceformNotches(g, j)) d.push(`L ${n(ox)} ${Y(z + NOTCH.half)} L ${n(ox + NOTCH.depth)} ${Y(z)} L ${n(ox)} ${Y(z - NOTCH.half)}`);
+  d.push('Z');
   return d.join(' ');
 }
 
@@ -237,27 +246,28 @@ export const sliceformSheetCount = (p: SliceformPuzzle) => Math.max(...packed(sl
 
 const sheetOpen = () => `<svg xmlns="http://www.w3.org/2000/svg" width="${SLICEFORM_SHEET_MM.w}mm" height="${SLICEFORM_SHEET_MM.h}mm" viewBox="0 0 ${SLICEFORM_SHEET_MM.w} ${SLICEFORM_SHEET_MM.h}">`;
 
-function pieceShapes(l: SliceformLayout, piece: Piece): string {
+function pieceShapes(l: SliceformLayout, piece: Piece, marked = false): string {
   const { g } = l;
   if (piece.kind === 'rail') return railPath(g, piece.x, piece.y, piece.turned);
   const holes = sliceformHoles(l, piece.index).map(([x, z, w, h]) => {
     const X = piece.x + x, Y = piece.y + piece.h - z - h;
     return `M ${n(X)} ${n(Y)} h ${n(w)} v ${n(h)} h ${n(-w)} Z`;
   });
-  return [stripPath(g, piece.index, piece.x, piece.y, piece.h), ...holes].join(' ');
+  return [stripPath(g, piece.index, piece.x, piece.y, piece.h, marked), ...holes].join(' ');
 }
 
 /**
- * One sheet's Cricut cut file: every outline, slot and hole in red. Marked strips get a grey label
- * (a Cricut pen draws it, or hide it) saying which strip it is and which end goes left.
+ * One sheet's Cricut cut file: every outline, slot and hole in red. Marked strips have notches cut in
+ * their left end (strip 1, nearest the torch, has one), which work on black card with no pen, and a
+ * grey label (a Cricut pen draws it, or hide it) saying the same.
  */
 export function sliceformCutSvg(p: SliceformPuzzle, v: PuzzleVariant, sheet: number): string {
   const l = sliceformLayout(p, v);
   const pieces = packed(l.g).filter((x) => x.sheet === sheet);
-  const labels = p.marked ? pieces.filter((x) => x.kind === 'strip').map((x) => `<text x="${n(x.x + 3)}" y="${n(x.y + x.h - 2)}">${x.index + 1} · ◀ LEFT · TORCH SIDE</text>`) : [];
+  const labels = p.marked ? pieces.filter((x) => x.kind === 'strip').map((x) => `<text x="${n(x.x + 5)}" y="${n(x.y + x.h - 2)}">${x.index + 1} · ◀ NOTCHES LEFT · TORCH SIDE</text>`) : [];
   return `${sheetOpen()}
 <g id="cut">
-${pieces.map((x) => `<path d="${pieceShapes(l, x)}" ${CUT}/>`).join('\n')}
+${pieces.map((x) => `<path d="${pieceShapes(l, x, p.marked)}" ${CUT}/>`).join('\n')}
 </g>
 <g id="label" fill="#8a948f" font-family="Arial, sans-serif" font-size="2.6">
 ${labels.join('\n')}
@@ -272,7 +282,7 @@ export function sliceformSheetPreviewSvg(p: SliceformPuzzle, v: PuzzleVariant, s
   const pieces = packed(l.g).filter((x) => x.sheet === sheet);
   return `${sheetOpen()}
 <rect width="${SLICEFORM_SHEET_MM.w}" height="${SLICEFORM_SHEET_MM.h}" fill="#fff"/>
-${pieces.map((x) => `<path d="${pieceShapes(l, x)}" fill="#24302b" fill-rule="evenodd"/>`).join('\n')}
+${pieces.map((x) => `<path d="${pieceShapes(l, x, p.marked)}" fill="#24302b" fill-rule="evenodd"/>`).join('\n')}
 </svg>`;
 }
 
