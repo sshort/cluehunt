@@ -199,12 +199,16 @@ function stripPath(g: SliceformGeometry, j: number, ox: number, oy: number, h: n
   return d.join(' ');
 }
 
-/** A rail's outline, with its slots from one long edge; turned stands it on end (its slots open to the left). */
-function railPath(g: SliceformGeometry, ox: number, oy: number, turned = false): string {
+/** A narrow V at the mouth of each rail slot, so a strip finds its way in: this much wider each side, narrowing over this depth (mm). */
+const LEAD_IN = { flare: 0.6, depth: 1.5 } as const;
+
+/** A rail's outline, with its slots from one long edge (each with a V lead-in); turned stands it on end (its slots open to the left). */
+export function sliceformRailPath(g: SliceformGeometry, ox: number, oy: number, turned = false): string {
   const pts: [number, number][] = [[0, RAIL], [g.railLength, RAIL], [g.railLength, 0]];
   for (let j = g.strips - 1; j >= 0; j--) {
     const y = RAIL_END + j * GAP;
-    pts.push([y + g.slot / 2, 0], [y + g.slot / 2, RAIL / 2], [y - g.slot / 2, RAIL / 2], [y - g.slot / 2, 0]);
+    const a = y + g.slot / 2, b = y - g.slot / 2;
+    pts.push([a + LEAD_IN.flare, 0], [a, LEAD_IN.depth], [a, RAIL / 2], [b, RAIL / 2], [b, LEAD_IN.depth], [b - LEAD_IN.flare, 0]);
   }
   pts.push([0, 0]);
   const at = ([u, v]: [number, number]) => (turned ? `${n(ox + v)} ${n(oy + u)}` : `${n(ox + u)} ${n(oy + v)}`);
@@ -248,7 +252,7 @@ const sheetOpen = () => `<svg xmlns="http://www.w3.org/2000/svg" width="${SLICEF
 
 function pieceShapes(l: SliceformLayout, piece: Piece, marked = false): string {
   const { g } = l;
-  if (piece.kind === 'rail') return railPath(g, piece.x, piece.y, piece.turned);
+  if (piece.kind === 'rail') return sliceformRailPath(g, piece.x, piece.y, piece.turned);
   const holes = sliceformHoles(l, piece.index).map(([x, z, w, h]) => {
     const X = piece.x + x, Y = piece.y + piece.h - z - h;
     return `M ${n(X)} ${n(Y)} h ${n(w)} v ${n(h)} h ${n(-w)} Z`;
