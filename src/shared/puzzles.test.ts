@@ -5,7 +5,7 @@ import { parseHuntFile } from './io';
 import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, liftPuzzleTeams, puzzleFiles, puzzleProblem, puzzleVariants, type GridMaskPuzzle } from './puzzles';
 import { jigsawCuts, jigsawCutSvg, jigsawPrintSvg, type JigsawPuzzle } from './puzzleJigsaw';
 import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytalePieces, scytaleRead, type ScytalePuzzle } from './puzzleScytale';
-import { SLICEFORM_SHEET_MM, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformNotches, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
+import { SLICEFORM_SHEET_MM, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformNotches, sliceformRailPath, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
 import { TANGRAM_PIECES, tangramCutSvg, tangramPrintSvg, tangramQr, type TangramPuzzle } from './puzzleTangram';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import { acrosticBoardCutSvg, acrosticEntries, acrosticRead, acrosticStrips, acrosticStripsCutSvg, type AcrosticPuzzle } from './puzzleAcrostic';
@@ -317,6 +317,17 @@ describe('Letter grid and mask puzzles', () => {
     expect(puzzleProblem({ ...p, widthMm: 100 }, h)).toMatch(/too long/);
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, cardMm: 9, strips: 3, marked: true }] }), seedHunt());
     expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'sliceform', widthMm: 130, strips: 4, cardMm: 1, marked: true });
+  });
+
+  it('sliceform: each rail slot opens in a narrow V, so a strip finds its way in', () => {
+    const g = sliceformGeometry({ widthMm: 160, strips: 6, cardMm: 0.4 });
+    const pts = [...sliceformRailPath(g, 0, 0).matchAll(/([\d.]+) ([\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+    const mouths = pts.filter(([, v]) => v === 0).map(([u]) => u).slice(1, -1); // the slots' corners on the open edge (not the rail's ends)
+    expect(mouths).toHaveLength(2 * g.strips);
+    for (let i = 0; i < mouths.length; i += 2) expect(mouths[i] - mouths[i + 1]).toBeCloseTo(g.slot + 1.2, 1);
+    // Below the V, the slot is its own width, so the strip still fits snugly.
+    const sides = pts.filter(([, v]) => v === 1.5).map(([u]) => u);
+    for (let i = 0; i < sides.length; i += 2) expect(sides[i] - sides[i + 1]).toBeCloseTo(g.slot, 1);
   });
 
   it('sliceform: a marked strip has as many notches in its left end as its place from the torch, clear of the holes and slots', () => {
