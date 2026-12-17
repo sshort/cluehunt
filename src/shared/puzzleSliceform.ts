@@ -217,12 +217,13 @@ export function sliceformRailPath(g: SliceformGeometry, ox: number, oy: number, 
 
 /**
  * Every piece on A4 sheets: the strips in rows, then each rail stood on end in the space beside a
- * row of strips when it fits there, or else in rows of its own.
+ * row of strips when it fits there (one a row, so the rails spread over the sheets and stay clear of
+ * the sheet's edge), or else in rows of its own.
  */
 function packed(g: SliceformGeometry): Piece[] {
   const W = SLICEFORM_SHEET_MM.w, H = SLICEFORM_SHEET_MM.h, M = 6, GAPM = 5;
   const out: Piece[] = [];
-  const rows: { sheet: number; y: number; h: number; x: number }[] = [];
+  const rows: { sheet: number; y: number; h: number; x: number; rail?: boolean }[] = [];
   let sheet = 0, x = M, y = M, row = 0;
   const flow = (it: Omit<Piece, 'x' | 'y' | 'sheet'>) => {
     if (x > M && x + it.w > W - M) { x = M; y += row + GAPM; row = 0; }
@@ -238,10 +239,11 @@ function packed(g: SliceformGeometry): Piece[] {
   const stripH = Math.ceil(g.low + g.rise);
   for (let j = 0; j < g.strips; j++) flow({ kind: 'strip', index: j, w: g.width, h: stripH });
   g.rails.forEach((_, i) => {
-    const r = rows.find((r) => r.x + RAIL <= W - M && g.railLength <= r.h);
+    const r = rows.find((r) => !r.rail && r.x + RAIL <= W - M && g.railLength <= r.h);
     if (!r) return flow({ kind: 'rail', index: i, w: g.railLength, h: RAIL });
     out.push({ kind: 'rail', index: i, w: RAIL, h: g.railLength, x: r.x, y: r.y, sheet: r.sheet, turned: true });
     r.x += RAIL + GAPM;
+    r.rail = true;
   });
   return out;
 }
