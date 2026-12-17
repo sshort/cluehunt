@@ -311,8 +311,14 @@ describe('Letter grid and mask puzzles', () => {
       expect(sliceformSheetCount(p)).toBeLessThanOrEqual(3);
     }
     const p = h.puzzles![0] as SliceformPuzzle;
-    // A4: six 160 mm strips and their rails (stood on end beside the strips) take two sheets.
-    expect(sliceformSheetCount({ ...p, widthMm: 160, strips: 6, cardMm: 0.4 })).toBe(2);
+    // A4: six 160 mm strips and their rails (stood on end beside the strips, one a row) take two sheets:
+    // three rails on the first and two on the second, each well clear of the sheet's edge.
+    const big = { ...p, widthMm: 160, strips: 6, cardMm: 0.4 };
+    expect(sliceformSheetCount(big)).toBe(2);
+    const v0 = puzzleVariants(big, h)[0];
+    const rails = (s: number) => [...sliceformCutSvg(big, v0, s).matchAll(/<path d="M ([\d.]+) /g)].map((m) => +m[1]).filter((x) => x > 160); // a rail on end starts at its right edge
+    expect([rails(0).length, rails(1).length]).toEqual([3, 2]);
+    for (const x of [...rails(0), ...rails(1)]) expect(x).toBeLessThan(SLICEFORM_SHEET_MM.w - 15);
     setWord(h, p.stopId, 'christmas');
     expect(puzzleProblem({ ...p, widthMm: 100 }, h)).toMatch(/too long/);
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, cardMm: 9, strips: 3, marked: true }] }), seedHunt());
