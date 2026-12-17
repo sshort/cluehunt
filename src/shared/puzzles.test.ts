@@ -255,7 +255,14 @@ describe('Letter grid and mask puzzles', () => {
       expect(strips).toHaveLength(v.answer.length + 3);
       expect(strips).toEqual(expect.arrayContaining(['TABLE', 'RIVET', 'EMBER']));
       expect(acrosticBoardCutSvg(p, v).match(/<path[^>]*e00000/g)).toHaveLength(v.answer.length); // a slit per clue
-      expect(acrosticStripsCutSvg(p, v, 0).match(/<rect/g)).toHaveLength(strips.length);
+      // One outline per strip, its blank end pointed: corners cut off 2.5 mm, so the tip is 7 mm across.
+      const outlines = [...acrosticStripsCutSvg(p, v, 0).matchAll(/<path d="M ([\d.]+) ([\d.]+) H [\d.]+ V [\d.]+ H [\d.]+ L ([\d.]+) ([\d.]+) V ([\d.]+) Z"/g)];
+      expect(outlines).toHaveLength(strips.length);
+      for (const [, x, y, tipX, low, high] of outlines.map((m) => m.map(Number))) {
+        expect(x - tipX).toBeCloseTo(2.5, 1);
+        expect(low - high).toBeCloseTo(7, 1);
+        expect(high - y).toBeCloseTo(2.5, 1);
+      }
     }
     expect(acrosticEntries('Egg - Laid at Easter\nIce-cream: Cold: and sweet')).toEqual([{ word: 'EGG', clue: 'Laid at Easter' }, { word: 'ICECREAM', clue: 'Cold: and sweet' }]);
     // Files: board, strips and their cut files per team; by hand, no cut files.
