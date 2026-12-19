@@ -230,6 +230,8 @@ export interface EventDay {
   windowEnd: string; // HH:MM or ''
   hideTopAfter: string; // HH:MM, or '' for 15 minutes before the window ends (never, with no window)
   timeLimitMin: number; // minutes from each wave's start; 0 = no limit
+  /** Teams start in waves the Games Master starts one by one. Off (the default): one start for everyone, and late arrivals start as they join. */
+  waves: boolean;
 }
 
 export const HIDE_BEFORE_END_MIN = 15;
@@ -248,7 +250,17 @@ export function cleanDay(data: unknown): EventDay {
     windowEnd: time(d.windowEnd),
     hideTopAfter: time(d.hideTopAfter),
     timeLimitMin: Number.isFinite(m) && m > 0 ? Math.round(Math.min(m, 1440)) : 0,
+    waves: d.waves === true,
   };
+}
+
+/**
+ * The wave a team made from a printed join code goes in, given the latest wave started (0: none).
+ * With waves on, the next one to start. With waves off, the one running, so a late team starts
+ * as it joins; unless it still needs a Builder team, when it waits for the Games Master.
+ */
+export function printedTeamWave(latestStarted: number, wavesOn: boolean, needsBuilderTeam: boolean): number {
+  return wavesOn || needsBuilderTeam ? latestStarted + 1 : Math.max(1, latestStarted);
 }
 
 /** What a hunt written before the Games Master set the day said (published hunts carry these). */

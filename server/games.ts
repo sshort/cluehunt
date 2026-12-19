@@ -119,7 +119,42 @@ export async function myGames(q: Queryable, organiserId: string) {
      where m.organiser_id = $1 order by g.created_at`,
     [organiserId],
   )).rows;
-  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at), demo: r.demo }));
+  const runs = await runSummaries(q, rows.map((r) => r.id));
+  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at), demo: r.demo, run: runs.get(r.id)! }));
+}
+
+export interface RunSummary {
+  status: 'waiting' | 'live' | 'paused' | 'ended';
+  teams: number; // live teams with someone in them
+  players: number;
+  startedAt: number | null; // the first wave's start
+}
+
+/** Where each game's live run is, for the games lists: from its teams, players and wave/pause/end events. */
+async function runSummaries(q: Queryable, ids: string[]): Promise<Map<string, RunSummary>> {
+  const out = new Map<string, RunSummary>(ids.map((id) => [id, { status: 'waiting', teams: 0, players: 0, startedAt: null }]));
+  if (!ids.length) return out;
+  const counts = (await q.query<{ game_id: string; teams: number; players: number }>(
+    `select t.game_id, count(distinct t.id)::int as teams, count(p.id)::int as players
+     from teams t join players p on p.game_id = t.game_id and p.team_id = t.id
+     where t.game_id = any($1) and t.session = 'live' group by t.game_id`,
+    [ids],
+  )).rows;
+  for (const c of counts) Object.assign(out.get(c.game_id)!, { teams: c.teams, players: c.players });
+  const events = (await q.query<{ game_id: string; kind: string; t: string | number }>(
+    `select game_id, kind, t from events where game_id = any($1) and session = 'live' and kind in ('wave', 'pause', 'resume', 'end') order by t, seq`,
+    [ids],
+  )).rows;
+  for (const e of events) {
+    const r = out.get(e.game_id)!;
+    if (e.kind === 'wave') {
+      r.startedAt ??= Number(e.t);
+      if (r.status === 'waiting') r.status = 'live';
+    } else if (e.kind === 'pause' && r.status === 'live') r.status = 'paused';
+    else if (e.kind === 'resume' && r.status === 'paused') r.status = 'live';
+    else if (e.kind === 'end') r.status = 'ended';
+  }
+  return out;
 }
 
 /** The game and this organiser's role in it, or a 404 (not 403, so slugs of others' games stay private). */

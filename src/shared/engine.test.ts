@@ -603,7 +603,19 @@ describe('Event day (Games Master)', () => {
     const hunt = { ...seedHunt(), couple: 'Old hosts', date: 'Then', windowStart: '18:00', windowEnd: '20:00', hideTopAfter: '21:00', timeLimitMin: 90 };
     expect(E.eventDay(hunt, [])).toMatchObject({ hosts: 'Old hosts', windowEnd: '20:00', timeLimitMin: 90 });
     const evs = [ev(2, { hosts: 'B', windowStart: '19:00', windowEnd: '21:00' }), ev(1, { hosts: 'A' }), ev(3, { hosts: 'T' }, 'test')];
-    expect(E.eventDay(hunt, evs)).toEqual({ hosts: 'B', date: '', windowStart: '19:00', windowEnd: '21:00', hideTopAfter: '', timeLimitMin: 0 });
+    expect(E.eventDay(hunt, evs)).toEqual({ hosts: 'B', date: '', windowStart: '19:00', windowEnd: '21:00', hideTopAfter: '', timeLimitMin: 0, waves: false });
+  });
+  it('starts everyone together unless the Games Master turns waves on', () => {
+    expect(E.cleanDay({}).waves).toBe(false);
+    expect(E.cleanDay({ waves: 'yes' }).waves).toBe(false);
+    expect(E.eventDay(seedHunt(), [ev(1, { waves: true })]).waves).toBe(true);
+  });
+  it('puts a team from a printed code in the next wave, or with waves off in the running one', () => {
+    expect(E.printedTeamWave(0, true, false)).toBe(1);
+    expect(E.printedTeamWave(2, true, false)).toBe(3);
+    expect(E.printedTeamWave(0, false, false)).toBe(1);
+    expect(E.printedTeamWave(2, false, false)).toBe(2); // starts as it joins
+    expect(E.printedTeamWave(2, false, true)).toBe(3); // still needs a Builder team: waits
   });
   it('hides the top three at the set time, else 15 minutes before the window ends, else never', () => {
     const base = E.cleanDay({});

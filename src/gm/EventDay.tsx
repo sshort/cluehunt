@@ -1,5 +1,5 @@
-// Games Master → Event day: the day itself (hosts, date, hunt window, hunt length, when the top
-// three are hidden). Not part of the hunt design, so changing it needs no publish: saving sends
+// Games Master → Event day: the day itself (hosts, date, hunt window, waves or one start, hunt length,
+// when the top three are hidden). Not part of the hunt design, so changing it needs no publish: saving sends
 // one 'day' event that every phone picks up, and it stays for the next run.
 import { useEffect, useState } from 'react';
 import * as E from '../shared/engine';
@@ -81,6 +81,21 @@ export function EventDayPage() {
           </div>
 
           <div className="col" style={group}>
+            <h3 style={{ fontSize: 15, fontWeight: 600 }}>Starting</h3>
+            <div className="col" role="radiogroup" aria-label="How teams start" style={{ gap: 8 }}>
+              {([
+                [false, 'Everyone together', 'One Start button on the Console. Anyone who joins after it starts straight away.'],
+                [true, 'In waves', 'Put teams in waves on the Teams page, then start each wave from the Console: for a big group, or staggered starts.'],
+              ] as const).map(([on, label, blurb]) => (
+                <label key={label} className="row" style={{ gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+                  <input type="radio" name="waves" checked={day.waves === on} onChange={() => set({ waves: on })} style={{ marginTop: 3, accentColor: 'var(--green)' }} />
+                  <span className="col" style={{ gap: 1 }}><b style={{ fontSize: 14, fontWeight: 600 }}>{label}</b><span className="small muted">{blurb}</span></span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="col" style={group}>
             <h3 style={{ fontSize: 15, fontWeight: 600 }}>Hunt length</h3>
             <div className="row wrap" style={{ gap: 10, alignItems: 'center' }}>
               <input className="fld sm" type="number" min={0} max={1440} aria-label="Hunt length in minutes" style={{ width: 110 }} placeholder="No limit" value={day.timeLimitMin || ''} onChange={(e) => set({ timeLimitMin: Math.round(Math.min(Math.max(+e.target.value || 0, 0), 1440)) })} />
@@ -88,7 +103,7 @@ export function EventDayPage() {
               {LENGTHS.map((m) => <button key={m} type="button" className="mini" style={{ minWidth: 48 }} aria-pressed={day.timeLimitMin === m} onClick={() => set({ timeLimitMin: m })}>{m}</button>)}
               <button type="button" className="mini" aria-pressed={!day.timeLimitMin} onClick={() => set({ timeLimitMin: 0 })}>No limit</button>
             </div>
-            <span className="small muted" style={hint}>Counts from each wave’s start. Phones warn at 15 and 5 minutes left and say when time’s up. With no limit you can still send the warnings from the Console.</span>
+            <span className="small muted" style={hint}>Counts from {day.waves ? 'each wave’s start' : 'the start'}. Phones warn at 15 and 5 minutes left and say when time’s up. With no limit you can still send the warnings from the Console.</span>
           </div>
 
           <div className="col" style={group}>

@@ -153,7 +153,7 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .org-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .desk-title { font-family: var(--display); font-weight: 600; font-size: 20px; text-decoration: none; color: inherit; }
 .desk-main { max-width: 1440px; margin: 0 auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .split { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .split > .main { flex: 999 1 620px; min-width: 0; }
 .split > .side { flex: 1 1 320px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -411,3 +411,61 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .phone[data-theme="indoor"] .segmented button { color: var(--muted); }
 .phone[data-theme="indoor"] .keep-light .segmented button[aria-pressed="true"] { background: #fff; color: var(--ink); }
 .phone[data-theme="indoor"] .mini[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+
+/* Games Master console: the run panel (status, clock, the next thing to press). */
+.run-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; padding: 18px 20px; border-radius: 16px; border: 1px solid var(--border); background: var(--card); }
+.run-panel.waiting { background: var(--paper); border-color: #C9A867; }
+.run-panel.live { background: var(--tint); border-color: #A9CBB7; }
+.run-panel.paused { background: var(--warn-bg); border-color: #C9A867; }
+.run-panel.ended { background: var(--sand); }
+.run-info { flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.run-word { display: flex; align-items: center; gap: 10px; font: 600 30px/1.1 var(--display); }
+.run-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--muted); flex: none; }
+.run-panel.waiting .run-word { color: var(--brass-text); } .run-panel.waiting .run-dot { background: var(--brass-dark); }
+.run-panel.live .run-word { color: var(--green-hover); } .run-panel.live .run-dot { background: var(--green); animation: run-pulse 2s ease-in-out infinite; }
+.run-panel.paused .run-word { color: var(--brass-text); } .run-panel.paused .run-dot { background: var(--brass-dark); }
+@keyframes run-pulse { 50% { box-shadow: 0 0 0 6px rgba(47,107,79,.18); } }
+.run-clock { font-size: 15px; font-weight: 600; color: var(--ink); }
+.run-late { color: var(--error); }
+.run-facts { font-size: 14px; color: var(--body); line-height: 1.45; }
+.run-blocked { font-size: 14px; font-weight: 600; color: var(--brass-text); }
+.run-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.run-go { height: 52px; padding: 0 26px; border-radius: 12px; border: 0; background: var(--green); color: #fff; font-size: 17px; font-weight: 600; }
+.run-go:hover:not(:disabled) { background: var(--green-hover); }
+.run-go.brass { background: var(--brass); color: #2A1E06; }
+.run-go.brass:hover:not(:disabled) { background: #D9A94C; }
+.run-btn { height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--field); background: #fff; font-weight: 600; }
+@media (max-width: 600px) {
+  .run-panel { padding: 16px; }
+  .run-word { font-size: 26px; }
+  .run-actions { width: 100%; }
+  .run-actions .run-go { flex: 1 1 100%; }
+  .run-actions .run-btn { flex: 1 1 0; }
+}
+
+/* Games lists: one card per game; the card opens its page, the button does the usual thing. */
+.game-cards { list-style: none; margin: 0; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.game-card { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px 4px 4px; background: #fff; }
+.game-card:hover { border-color: var(--border); background: var(--paper); }
+.game-card-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 8px 10px 10px; text-decoration: none; color: var(--ink); border-radius: 10px; }
+.game-card-main:hover { color: var(--ink); }
+.game-card-title { font-size: 15px; font-weight: 600; }
+.game-card-meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.game-card-chev { color: var(--muted); font-size: 22px; line-height: 1; }
+.game-card-go { flex: none; }
+.run-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 10px; background: var(--sand); color: #4A524D; }
+.run-chip .run-dot { width: 8px; height: 8px; background: var(--green); }
+.run-chip.live { background: var(--tint); color: var(--green-hover); }
+.run-chip.paused { background: var(--warn-bg); color: var(--brass-text); }
+.run-chip.waiting { background: var(--paper); color: var(--brass-text); border: 1px solid #E2D3AE; }
+.run-chip.big { font-size: 15px; padding: 6px 14px; align-self: flex-start; }
+.run-chip.big .run-dot { width: 10px; height: 10px; }
+
+/* A game's page: every way in, the usual one filled in. */
+.game-ways { display: flex; flex-direction: column; gap: 8px; }
+.game-way { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: #fff; text-decoration: none; color: var(--ink); }
+.game-way:hover { background: var(--paper); color: var(--ink); }
+.game-way.main { background: var(--green); border-color: var(--green); color: #fff; }
+.game-way.main:hover { background: var(--green-hover); color: #fff; }
+.game-way-label { font-size: 17px; font-weight: 600; }
+.game-way-about { font-size: 13px; opacity: .8; }

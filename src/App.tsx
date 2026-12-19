@@ -16,6 +16,7 @@ import { Finale } from './play/Finale';
 import { HotCold } from './play/HotCold';
 import { GameScope, LegacyPlay, LegacyTag, OrgGameScope, PickGame, ToGm, ToLastGm } from './play/GameRoutes';
 import { GamesHome } from './build/Games';
+import { GamePage } from './build/GamePage';
 import { Join } from './play/Join';
 import { About } from './play/About';
 import { Ranks } from './play/Ranks';
@@ -95,6 +96,9 @@ export function App() {
         <Route path="/build" element={<GamesHome app="build" />} />
         <Route path="/build/games" element={<GamesHome app="build" />} />
         <Route path="/gm" element={<GamesHome app="gm" />} />
+        {/* One game's page, from either list: its status and every way in. */}
+        <Route path="/games/:slug" element={<GamePage />} />
+        <Route path="/games" element={<Navigate to="/gm" replace />} />
         <Route path="/workshop" element={<Workshop />} />
         {/* Older links that didn't name a game: the same page in this device's last server game. */}
         <Route path="/test/rehearsal" element={<ToLastGm sub="rehearsal" />} />
