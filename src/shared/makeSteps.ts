@@ -151,7 +151,7 @@ function kindSteps(p: MadePuzzle, variants: PuzzleVariant[], files: PrintableFil
     ];
     case 'acrostic': {
       const hand = cutBy(p) === 'hand';
-      const attach = (what: string, file: string) => `Cricut Print Then Cut: in Design Space upload ${what} and its cut file (step 3). Select both and click Attach (bottom of the Layers panel), so the cuts stay with the print: if they aren’t attached, Design Space prints ${what} and cuts on a separate, blank mat. Then print it from Design Space${file}.`;
+      const attach = (what: string, file: string) => `Cricut Print Then Cut: in Design Space upload ${what} and its cut file (step 3). The picture comes in too big (Make It then says the image is too large): set its width as shown beside the file, padlock locked. Line the two up, select both and click Attach (bottom of the Layers panel), so the cuts stay with the print: if they aren’t attached, Design Space prints ${what} and cuts on a separate, blank mat. Then print it from Design Space${file}.`;
       return [
         { id: 'board', title: 'Print the board', use: hand ? PRINT : PTC_PRINT, files: named(files, /-board\.(svg|png)$/), material: material(p, 'board'),
           text: `The board is the clues: numbered, a slit beside each, and the shaded column that reads down. ${hand ? 'Print each team’s board at 100% (no “fit to page”) on card.' : attach('each team’s board', ' on card')}` },

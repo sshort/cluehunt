@@ -8,7 +8,7 @@ import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytal
 import { SLICEFORM_FRAME, SLICEFORM_FRAME_Z, SLICEFORM_SHEET_MM, sliceformFramePath, sliceformFrameSvg, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformNotches, sliceformRailPath, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
 import { TANGRAM_PIECES, tangramCutSvg, tangramPrintSvg, tangramQr, type TangramPuzzle } from './puzzleTangram';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
-import { acrosticBoardCutSvg, acrosticEntries, acrosticRead, acrosticStrips, acrosticStripsCutSvg, type AcrosticPuzzle } from './puzzleAcrostic';
+import { acrosticBoardCutSvg, acrosticBoardSvg, acrosticSheetCount, acrosticStripsSvg, acrosticEntries, acrosticRead, acrosticStrips, acrosticStripsCutSvg, type AcrosticPuzzle } from './puzzleAcrostic';
 import { wheelDecode, wheelLayout, type CipherWheelPuzzle } from './puzzleWheel';
 import { sealHunt } from './seal';
 import type { Hunt } from './types';
@@ -231,6 +231,23 @@ describe('Letter grid and mask puzzles', () => {
     expect(puzzleProblem({ ...p, object: ' ' }, h)).toMatch(/wind it round/);
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, stripMm: 12 }] }), seedHunt());
     expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'scytale', diameterMm: 110, object: 'the bollard', stripMm: 12 });
+  });
+
+  it('acrostic: at its longest, every picture and cut file fits Print Then Cut (the Cricut says “image is too large” past it)', () => {
+    const h = hunt();
+    const at = h.stops[2].id;
+    setWord(h, at, 'christmasday');
+    const words = ['CANDLELIGHTS', 'HOLLYBERRIES', 'REINDEERSLED', 'ICICLESHINES', 'STOCKINGFULL', 'TINSELGARLAN', 'MISTLETOEKIS', 'ANGELSSINGIN', 'SNOWFLAKESAR', 'DECORATIONSS', 'ADVENTCANDLE', 'YULELOGFIRES'];
+    const p: AcrosticPuzzle = { id: 'pz8', kind: 'acrostic', name: 'Acrostic', stopId: at, answer: '', seed: 'a', decoys: 'BAUBLESHINES, CRACKERPULLS, GINGERBREADS, POINSETTIAS, SLEIGHBELLSS, WREATHONDOOR, CAROLSINGERS, PUDDINGFLAME',
+      words: { '': words.map((w) => `${w}: A clue that runs on for long enough to need two lines here`).join('\n') } };
+    h.puzzles = [p];
+    const v = puzzleVariants(p, h)[0];
+    const size = (svg: string) => { const m = /width="([\d.]+)mm" height="([\d.]+)mm"/.exec(svg)!; return { w: +m[1], h: +m[2] }; };
+    const fits = (svg: string) => { const z = size(svg); expect(z.w).toBeLessThanOrEqual(PRINT_THEN_CUT_MM.w); expect(z.h).toBeLessThanOrEqual(PRINT_THEN_CUT_MM.h); };
+    fits(acrosticBoardSvg(p, v));
+    fits(acrosticBoardCutSvg(p, v));
+    expect(acrosticSheetCount(p, v)).toBeGreaterThan(1);
+    for (let s = 0; s < acrosticSheetCount(p, v); s++) { fits(acrosticStripsSvg(p, v, s)); fits(acrosticStripsCutSvg(p, v, s)); }
   });
 
   it('acrostic: each team’s first letters spell its answer; decoys are extra strips; the checks catch a wrong list', () => {

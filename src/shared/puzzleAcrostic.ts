@@ -143,7 +143,7 @@ ${Array.from({ length: g.rows }, (_, i) => `<path d="${slit(i)}" ${CUT}/>`).join
 function stripPlaces(p: AcrosticPuzzle, v: PuzzleVariant): { word: string; sheet: number; x: number; y: number }[] {
   const g = acrosticGeometry(p, v);
   const cols = Math.max(1, Math.floor((SHEET.w - 8 + GAP_X) / (g.stripLength + GAP_X)));
-  const perCol = Math.floor((SHEET.h - 8 + GAP_Y) / (STRIP + GAP_Y));
+  const perCol = Math.floor((SHEET.h - 12 + GAP_Y) / (STRIP + GAP_Y)); // 4 mm above, 8 below for the label: within Print Then Cut's height
   const perSheet = cols * perCol;
   return acrosticStrips(p, v).map((word, i) => {
     const at = i % perSheet;

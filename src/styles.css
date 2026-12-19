@@ -326,6 +326,8 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .make-files li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
 .make-files li > span { flex: 1 1 200px; min-width: 0; }
 .make-files a.mini { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink); }
+.make-files .ds-size { flex: 1 1 100%; font-size: 13px; line-height: 1.4; color: var(--brass-text); }
+.make-files .ds-size.muted { color: var(--muted); }
 
 /* Checkpoint locations on a real map (LocationMap). */
 .location-map { width: 100%; border-radius: 12px; border: 1px solid var(--line); z-index: 0; }

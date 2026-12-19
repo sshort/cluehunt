@@ -8,7 +8,7 @@ import type { MadePuzzle } from '../shared/puzzles';
 import type { PuzzleVariant } from '../shared/puzzleKit';
 import { filesFor, makeFingerprint, makeSteps, type MakeStep } from '../shared/makeSteps';
 import { parcelSymbol } from '../shared/puzzleParcel';
-import { svgSizeMm } from '../shared/puzzleKit';
+import { n, svgSizeMm } from '../shared/puzzleKit';
 import { stopVersion } from '../shared/clueSets';
 import { useOrgLinks } from '../play/GameRoutes';
 import { TeamBadge } from '../components/TeamBadge';
@@ -101,6 +101,7 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, ed
                   <a className="mini" href={f.path} download={f.fileName} onClick={f.png ? savePng(f) : undefined} aria-label={`Download ${short(f)}`} title={f.description}>Download</a>
                   {!isCutFile(f) && <button type="button" className="mini" onClick={() => void printFile(f)} aria-label={`Print ${short(f)}`}
                     title={printThenCut(p) ? 'Prints it here at its real size, to cut by hand. For Cricut Print Then Cut, print it from Design Space instead: that adds the marks the Cricut reads.' : 'Prints it at its real size: keep the print dialog’s scale at 100% (no “fit to page”).'}>Print</button>}
+                  {(isCutFile(f) || (f.png && printThenCut(p))) && <DesignSpaceSize f={f} />}
                 </li>)}
               </ul>}
               <UploadHelp files={s.files.filter((f) => isCutFile(f) || printThenCut(p))} />
@@ -139,16 +140,31 @@ function Check({ p, hunt, variants, these, kind, workshop, onArrival, arrivalHre
  * How to get a step's Cricut files into Design Space. Cricut lets no other app put a file on its canvas,
  * so it's upload by hand: these steps, and each file's size to check.
  */
+const inchesOf = (mm: number) => (mm / 25.4).toFixed(2);
+
+/**
+ * The size a file must be in Design Space, beside its download. A picture (PNG) always comes in too
+ * big, and Make It then says the image is too large, so it says to set the width; a cut file (SVG)
+ * keeps its size, so it says what to check.
+ */
+function DesignSpaceSize({ f }: { f: PrintableFile }) {
+  const z = svgSizeMm(f.path);
+  if (!z) return null;
+  return f.png
+    ? <span className="ds-size">In Design Space: padlock locked, set <b>W to {inchesOf(z.w)} in</b> ({n(z.w / 10)} cm), so it’s {z.w} × {z.h} mm. It comes in too big, and Make It says the image is too large.</span>
+    : <span className="ds-size muted">In Design Space it should be {z.w} × {z.h} mm ({inchesOf(z.w)} × {inchesOf(z.h)} in).</span>;
+}
+
 function UploadHelp({ files }: { files: PrintableFile[] }) {
   if (!files.length) return null;
-  const inches = (mm: number) => (mm / 25.4).toFixed(2);
+  const inches = inchesOf;
   return (
     <details className="small">
       <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Getting {files.length > 1 ? 'them' : 'it'} into Cricut Design Space</summary>
       <ol style={{ margin: '6px 0 0', paddingLeft: 20, lineHeight: 1.6 }}>
         <li>Download {files.length > 1 ? 'the files' : 'the file'} above.</li>
         <li>In Cricut Design Space, start a new project, then <b>Upload</b> → <b>Upload Image</b> → <b>Browse</b>, and choose {files.length > 1 ? 'a file' : 'it'} from your Downloads folder. Upload it, select it and <b>Add to Canvas</b>.{files.length > 1 ? ' Do the same for each file.' : ''}</li>
-        <li>Check the size on the canvas{files.length > 1 ? ', file by file' : ''}; if it differs, unlock the size and type it in:
+        <li>Set the size on the canvas{files.length > 1 ? ', file by file' : ''}. A picture (.png) always comes in too big, and Make It then says the image is too large: select it, keep the padlock locked and type in its width (W). Check a cut file (.svg) too:
           <ul style={{ margin: '2px 0 0', paddingLeft: 18 }}>
             {files.map((f) => { const z = svgSizeMm(f.path); return <li key={f.fileName + f.label}>{f.fileName}: {z ? <b>{z.w} × {z.h} mm ({inches(z.w)} × {inches(z.h)} in)</b> : 'as set in the step'}</li>; })}
           </ul>
