@@ -5,7 +5,7 @@ import { parseHuntFile } from './io';
 import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, liftPuzzleTeams, puzzleFiles, puzzleProblem, puzzleVariants, type GridMaskPuzzle } from './puzzles';
 import { jigsawCuts, jigsawCutSvg, jigsawPrintSvg, type JigsawPuzzle } from './puzzleJigsaw';
 import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytalePieces, scytaleRead, type ScytalePuzzle } from './puzzleScytale';
-import { SLICEFORM_SHEET_MM, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformNotches, sliceformRailPath, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
+import { SLICEFORM_FRAME, SLICEFORM_FRAME_Z, SLICEFORM_SHEET_MM, sliceformFramePath, sliceformFrameSvg, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformNotches, sliceformRailPath, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
 import { TANGRAM_PIECES, tangramCutSvg, tangramPrintSvg, tangramQr, type TangramPuzzle } from './puzzleTangram';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
 import { acrosticBoardCutSvg, acrosticEntries, acrosticRead, acrosticStrips, acrosticStripsCutSvg, type AcrosticPuzzle } from './puzzleAcrostic';
@@ -323,6 +323,38 @@ describe('Letter grid and mask puzzles', () => {
     expect(puzzleProblem({ ...p, widthMm: 100 }, h)).toMatch(/too long/);
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, cardMm: 9, strips: 3, marked: true }] }), seedHunt());
     expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'sliceform', widthMm: 130, strips: 4, cardMm: 1, marked: true });
+  });
+
+  it('sliceform: a frame of its own squares the strips up: each slit is its strip’s length, so the strip can’t slide across', () => {
+    const h = seedHunt();
+    for (const [widthMm, strips] of [[160, 8], [100, 4], [130, 6]]) {
+      const p: SliceformPuzzle = { id: 'pz7', kind: 'sliceform', name: 'Dome', stopId: h.stops[3].id, widthMm, strips, cardMm: 0.4, answer: 'odd', seed: 's', marked: true };
+      h.puzzles = [p];
+      setWord(h, p.stopId, 'odd');
+      const g = sliceformGeometry(p);
+      const rects = [...sliceformFramePath(g, 0, 0).matchAll(/M ([\d.]+) ([\d.]+) h ([\d.-]+) v ([\d.-]+)/g)].map((m) => m.slice(1).map(Number));
+      const [outline, ...slits] = rects;
+      expect(outline).toEqual([0, 0, g.frameWidth, g.railLength]);
+      expect(slits).toHaveLength(strips);
+      for (const [x, , len, wide] of slits) {
+        expect(len).toBeCloseTo(widthMm + SLICEFORM_FRAME.endPlay, 2); // strip ends butt against the slit's ends
+        expect(x).toBeCloseTo(SLICEFORM_FRAME.side - SLICEFORM_FRAME.endPlay / 2, 2);
+        expect(wide).toBeCloseTo(g.slot + SLICEFORM_FRAME.slitPlay, 2);
+      }
+      expect(slits[1][1] - slits[0][1]).toBeCloseTo(12, 1); // the strips' spacing, as the rails' slots
+      // Its own file on A4, so pieces already cut need only this; the pieces sheets don't change.
+      const variants = puzzleVariants(p, h);
+      const files = puzzleFiles(h).filter((f) => f.fileName?.endsWith('-frame.svg'));
+      expect(files).toHaveLength(variants.length);
+      expect(puzzleFiles(h).filter((f) => /-pieces(-\d+)?\.svg$/.test(f.fileName ?? ''))).toHaveLength(variants.length * sliceformSheetCount(p));
+      const svg = sliceformFrameSvg(p, variants[0]);
+      for (const m of svg.matchAll(/M ([\d.]+) ([\d.]+) h ([\d.]+) v ([\d.]+)/g)) {
+        expect(+m[1] + +m[3]).toBeLessThanOrEqual(SLICEFORM_SHEET_MM.w);
+        expect(+m[2] + +m[4]).toBeLessThanOrEqual(SLICEFORM_SHEET_MM.h);
+      }
+      // A marked strip's notches stay above the frame, so its end is whole where the frame holds it.
+      for (let j = 0; j < strips; j++) for (const z of sliceformNotches(g, j)) expect(z - 1.25).toBeGreaterThan(SLICEFORM_FRAME_Z + 0.5);
+    }
   });
 
   it('sliceform: each rail slot opens in a narrow V, so a strip finds its way in', () => {

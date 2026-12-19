@@ -1,4 +1,5 @@
-// A sliceform to make: card strips slotted into low crossing rails to build a dome. Each strip is
+// A sliceform to make: card strips slotted into low crossing rails to build a dome, squared up by a
+// flat frame dropped over the top. Each strip is
 // full of small square holes. Shine a torch through it from about a metre in front and light gets
 // through only where every strip has a hole: the answer, lit up in the dark shadow on a wall or card
 // behind it. On its own a strip is just random holes (the letters hide among decoys), and every strip
@@ -34,6 +35,14 @@ export const SLICEFORM_SHEET_MM = { w: 210, h: 297 } as const;
 const GAP = 12; // between strips
 const RAIL = 14; // the crossing rails' height
 const RAIL_END = 8; // rails run this far past the front and back strips
+/**
+ * The frame: flat card that drops over the built dome and rests on the rails' tops, one slit per strip.
+ * Slot joints hinge, so on their own the strips and rails rack sideways like a folding sliceform; each
+ * slit is the strip's length plus END_PLAY, so the strip's ends butt against its ends and every strip
+ * keeps its place across. Its sides run SIDE past the strips' ends; its slits are SLIT_PLAY wider
+ * than the slots, to drop over the strips easily (front to back only tilts a strip, which barely shows).
+ */
+export const SLICEFORM_FRAME = { side: 8, endPlay: 0.3, slitPlay: 0.4 } as const;
 const BRIDGE = 1; // card left between neighbouring holes
 const DECOYS = 0.75; // the chance a dot that isn't part of the answer is a hole in a strip (but one that blocks it)
 const MIN_CELL = 4; // narrowest letter dot, mm
@@ -64,6 +73,7 @@ export interface SliceformGeometry {
   slot: number; // slot width
   rails: number[]; // the crossing rails' x
   railLength: number;
+  frameWidth: number; // the frame across, past both ends of the strips
   z0: number; // the letters' bottom and top
   z1: number;
   torchZ: number; // the torch's height: the middle of the letters
@@ -76,7 +86,7 @@ export function sliceformGeometry(p: Pick<SliceformPuzzle, 'widthMm' | 'strips' 
   const low = Math.ceil(z1 + 4);
   const count = Math.max(2, Math.ceil((width - 16) / 40) + 1);
   const rails = Array.from({ length: count }, (_, i) => 8 + ((width - 16) * i) / (count - 1));
-  return { width, strips: p.strips, low, rise: Math.round(width * 0.2), slot: p.cardMm + 0.15, rails, railLength: (p.strips - 1) * GAP + RAIL_END * 2, z0, z1, torchZ: (z0 + z1) / 2 };
+  return { width, strips: p.strips, low, rise: Math.round(width * 0.2), slot: p.cardMm + 0.15, rails, railLength: (p.strips - 1) * GAP + RAIL_END * 2, frameWidth: width + 2 * SLICEFORM_FRAME.side, z0, z1, torchZ: (z0 + z1) / 2 };
 }
 
 /** Strip j's top edge at x: a dome across the strips and from front to back. */
@@ -223,6 +233,25 @@ export function sliceformRailPath(g: SliceformGeometry, ox: number, oy: number, 
 }
 
 /**
+ * The frame's outline and slits, at (ox, oy), top left: across is x (the strips' length), down is
+ * front to back, strip 0's slit nearest the top. It's the rails' length front to back, so it sits
+ * square on them.
+ */
+export function sliceformFramePath(g: SliceformGeometry, ox: number, oy: number): string {
+  const { side, endPlay, slitPlay } = SLICEFORM_FRAME;
+  const d = [`M ${n(ox)} ${n(oy)} h ${n(g.frameWidth)} v ${n(g.railLength)} h ${n(-g.frameWidth)} Z`];
+  const half = (g.slot + slitPlay) / 2, len = g.width + endPlay;
+  for (let j = 0; j < g.strips; j++) {
+    const y = oy + RAIL_END + j * GAP;
+    d.push(`M ${n(ox + side - endPlay / 2)} ${n(y - half)} h ${n(len)} v ${n(2 * half)} h ${n(-len)} Z`);
+  }
+  return d.join(' ');
+}
+
+/** How high the frame sits: on the rails' tops. A marked strip's notches stay above it. */
+export const SLICEFORM_FRAME_Z = RAIL;
+
+/**
  * Every piece on A4 sheets: the strips in rows, then each rail stood on end in the space beside a
  * row of strips when it fits there (one a row, so the rails spread over the sheets and stay clear of
  * the sheet's edge), or else in rows of its own.
@@ -289,6 +318,24 @@ ${labels.join('\n')}
 </svg>`;
 }
 
+/**
+ * The frame's own Cricut cut file, on an A4 sheet of its own: a separate file, so it can be cut for
+ * pieces already made (it fits any set cut for the same width, strips and card).
+ */
+export function sliceformFrameSvg(p: SliceformPuzzle, v: PuzzleVariant): string {
+  const g = sliceformGeometry(p);
+  const ox = (SLICEFORM_SHEET_MM.w - g.frameWidth) / 2, oy = 20;
+  return `${sheetOpen()}
+<g id="cut">
+<path d="${sliceformFramePath(g, ox, oy)}" ${CUT}/>
+</g>
+<g id="label" fill="#8a948f" font-family="Arial, sans-serif" font-size="2.6">
+<text x="${n(ox)}" y="${n(oy - 3)}">FRAME · drop it over the built dome, flat, onto the rails (either way round)</text>
+<text x="${SLICEFORM_SHEET_MM.w - 4}" y="${SLICEFORM_SHEET_MM.h - 3}" text-anchor="end">${esc(`${p.name} · ${v.name} · frame`)}</text>
+</g>
+</svg>`;
+}
+
 /** The same sheet as the card will look once cut: dark pieces with their holes, for the preview. */
 export function sliceformSheetPreviewSvg(p: SliceformPuzzle, v: PuzzleVariant, sheet: number): string {
   const l = sliceformLayout(p, v);
@@ -333,10 +380,15 @@ export function sliceformFiles(p: SliceformPuzzle, variants: PuzzleVariant[], pl
   const g = sliceformGeometry(p);
   return variants.flatMap((v) => {
     const base = `${fileSlug(p.name)}-${fileSlug(v.name)}`;
-    return Array.from({ length: count }, (_, s) => {
-      const of = count > 1 ? ` (sheet ${s + 1} of ${count})` : '';
-      return puzzleFile(place, `${p.name} · ${v.name} pieces${of}`, sliceformCutSvg(p, v, s), `${base}-pieces${count > 1 ? `-${s + 1}` : ''}.svg`,
-        `Cricut cut file: ${g.strips} strips full of holes and ${g.rails.length} slotted rails${of ? ', across all the sheets' : ''}. Cut from ${p.materials?.pieces ? 'card' : 'black card'}, ${p.cardMm} mm thick${p.materials?.pieces ? '' : ` (about ${sliceformGsmFromMm(p.cardMm)} gsm)`}.`, v.team);
-    });
+    const card = `${p.materials?.pieces ? 'card' : 'black card'}, ${p.cardMm} mm thick${p.materials?.pieces ? '' : ` (about ${sliceformGsmFromMm(p.cardMm)} gsm)`}`;
+    return [
+      ...Array.from({ length: count }, (_, s) => {
+        const of = count > 1 ? ` (sheet ${s + 1} of ${count})` : '';
+        return puzzleFile(place, `${p.name} · ${v.name} pieces${of}`, sliceformCutSvg(p, v, s), `${base}-pieces${count > 1 ? `-${s + 1}` : ''}.svg`,
+          `Cricut cut file: ${g.strips} strips full of holes and ${g.rails.length} slotted rails${of ? ', across all the sheets' : ''}. Cut from ${card}.`, v.team);
+      }),
+      puzzleFile(place, `${p.name} · ${v.name} frame`, sliceformFrameSvg(p, v), `${base}-frame.svg`,
+        `Cricut cut file: the flat frame that drops over the built dome and keeps every strip in its place across (${n(g.frameWidth)} × ${n(g.railLength)} mm). A file of its own, so it can be cut for pieces already made. Cut from ${card}.`, v.team),
+    ];
   });
 }
