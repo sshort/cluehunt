@@ -124,3 +124,20 @@ describe('sealed players’ copy', () => {
     expect(E.deriveTeam(copy, team, gm, E.sessionState(gm, 'live')).digits[0]?.digit).toBe(8);
   });
 });
+
+describe('a sealed checkpoint the Games Master checks', () => {
+  it('opens its digit from the held answer once approved', () => {
+    const hunt = seedHunt();
+    hunt.phases = [];
+    const stop = hunt.stops.find((s) => s.answer)!;
+    stop.answer = { value: 'roses', match: 'exact', prompt: 'Where?' };
+    stop.digit = 4;
+    stop.gmCheck = true;
+    const copy = sealed(hunt);
+    const before = copy.stops.slice(0, copy.stops.findIndex((s) => s.id === stop.id)).map((s, i): HuntEvent => ({ id: `g${i}`, t: 1, kind: 'gm_unlock', session: 'live', teamId: team.id, stopId: s.id }));
+    const evs: HuntEvent[] = [{ id: 'w', t: 0, kind: 'wave', session: 'live', data: { n: 1 } }, ...before, { id: 's', t: 2, kind: 'solved', session: 'live', teamId: team.id, stopId: stop.id, data: { input: 'roses' } }];
+    expect(E.deriveTeam(copy, team, evs, E.sessionState(evs, 'live')).digits.find((d) => d.stop.id === stop.id)).toBeUndefined();
+    evs.push({ id: 'a', t: 3, kind: 'gm_approve', session: 'live', teamId: team.id, stopId: stop.id });
+    expect(E.deriveTeam(copy, team, evs, E.sessionState(evs, 'live')).digits.find((d) => d.stop.id === stop.id)?.digit).toBe(4);
+  });
+});

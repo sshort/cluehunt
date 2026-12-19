@@ -1250,6 +1250,25 @@ export const gm = {
     append(team.session, [{ kind: 'gm_hint', teamId: team.id, stopId: st.stop.id, data: { tier: st.hintsShown + 1 } }]);
     return true;
   },
+  /** A checkpoint the Games Master checks: approve the team's solve, and it moves on. */
+  approve(team: Team) {
+    const { st } = ctx(team.id);
+    if (!st.awaiting) return;
+    append(team.session, [{ kind: 'gm_approve', teamId: team.id, stopId: st.awaiting.stopId }]);
+  },
+  /** …or send it back to finish the checkpoint properly, with a reason its phones show. */
+  sendBack(team: Team, reason = '') {
+    const { st } = ctx(team.id);
+    if (!st.awaiting) return;
+    append(team.session, [{ kind: 'gm_reject', teamId: team.id, stopId: st.awaiting.stopId, data: { reason } }]);
+  },
+  /** Give a team points, or take them away (pts below zero), at any time. */
+  points(team: Team, pts: number, reason = '') {
+    const data = E.gmPointsData({ pts, reason });
+    if (!data) return false;
+    append(team.session, [{ kind: 'gm_points', teamId: team.id, data }]);
+    return true;
+  },
   unlockHotCold(team: Team) {
     const { st } = ctx(team.id);
     if (!st.stop) return;
@@ -1435,7 +1454,7 @@ export const gm = {
 /** One step of a sample team, so the console has something moving. */
 export function simulateBotStep() {
   const { hunt, session, states } = allTeamStates(db, 'live');
-  const bots = states.filter((s) => s.team.bot && s.started && !s.finished);
+  const bots = states.filter((s) => s.team.bot && s.started && !s.finished && !s.awaiting); // a bot waiting at a checked checkpoint waits for the Games Master, like a team
   if (!bots.length || session.paused || session.ended) return;
   const st = bots[Math.floor(Math.random() * bots.length)];
   const stop = st.stop!;
@@ -1469,6 +1488,14 @@ export function eventText(d: DB, e: HuntEvent): string {
       return `Hint ${e.data?.tier ?? ''} granted free to ${team}`;
     case 'gm_hotcold':
       return `Hot or cold unlocked early for ${team} at ${stop}`;
+    case 'gm_approve':
+      return `${stop} approved for ${team}`;
+    case 'gm_reject':
+      return `${team} sent back to finish ${stop}${e.data?.reason ? `: “${e.data.reason}”` : ''}`;
+    case 'gm_points': {
+      const pts = Number(e.data?.pts ?? 0);
+      return `${pts > 0 ? `+${pts}` : pts} pts for ${team}${reason}`;
+    }
     case 'gm_message':
       return `Message to ${team}: “${e.data?.text}”`;
     case 'gm_lock':
@@ -1492,7 +1519,7 @@ export function eventText(d: DB, e: HuntEvent): string {
   }
 }
 
-export const AUDIT_KINDS = new Set(['help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'gm_lock', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal']);
+export const AUDIT_KINDS = new Set(['help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'gm_lock', 'gm_approve', 'gm_reject', 'gm_points', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal']);
 
 /* ---------------- server games on organiser devices (Phase 3) ---------------- */
 //

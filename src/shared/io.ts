@@ -457,6 +457,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       code,
       ...(ans && str(ans.value) ? { answer: { value: str(ans.value), match: ['exact', 'list', 'number'].includes(ans.match) ? ans.match : 'exact', prompt: str(ans.prompt, 'What did you find?') } } : {}),
       ...(str(s.instruction) ? { instruction: str(s.instruction) } : {}),
+      ...(s.gmCheck === true ? { gmCheck: true } : {}),
       ...(Number.isInteger(s.digit) && s.digit >= 0 && s.digit <= 9 ? { digit: s.digit } : {}),
       ...(typeof s.letter === 'string' && /^[A-Za-z]$/.test(s.letter) ? { letter: s.letter.toUpperCase() } : {}),
       ...(type === 'Lockbox' && s.opensWith === 'word' ? { opensWith: 'word' as const } : {}),

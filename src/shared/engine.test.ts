@@ -783,3 +783,118 @@ describe('a second lock on the box: the first team gets the cryptex, later teams
     expect(r.hunt.stops.at(-1)!.lock!.second).toEqual({ code: '347' });
   });
 });
+
+describe('checkpoints the Games Master checks', () => {
+  /** A harness whose first checkpoint is scan-only and checked by the Games Master. */
+  function checked() {
+    const h = harness();
+    const s0 = h.hunt.stops[0];
+    s0.gmCheck = true;
+    s0.challenge = undefined;
+    delete s0.answer;
+    return { h, s0 };
+  }
+  const solveFirst = (h: ReturnType<typeof harness>, s0: Stop) => {
+    const { ss, st } = h.state();
+    const r = E.submitCode(h.hunt, st, ss, s0.code, 'p1');
+    expect(r.kind).toBe('solved');
+    h.push(r.events);
+  };
+
+  it('holds a solve until the Games Master approves it, then gives the points and moves on', () => {
+    const { h, s0 } = checked();
+    solveFirst(h, s0);
+    let { ss, st } = h.state();
+    expect(st.index).toBe(0);
+    expect(st.score).toBe(0);
+    expect(st.awaiting?.stopId).toBe(s0.id);
+    expect(st.awaiting?.by).toBe('p1');
+    expect(E.isFlagged(h.hunt, st, h.now())).toBe(true);
+    // Nothing more from the phone while it waits: no second solve, no paid hint.
+    expect(E.blockReason(st, ss)).toMatch(/Games Master/);
+    expect(E.revealHint(h.hunt, st, ss, 'p1').ok).toBe(false);
+    expect(E.submitCode(h.hunt, st, ss, s0.code, 'p1').kind).toBe('blocked');
+    h.push([{ kind: 'gm_approve', teamId: team.id, stopId: s0.id }]);
+    ({ ss, st } = h.state());
+    expect(st.awaiting).toBeNull();
+    expect(st.index).toBe(1);
+    expect(st.score).toBe(h.hunt.scoring.solvePts);
+    expect(st.solved[0]).toMatchObject({ stopId: s0.id, by: 'p1', viaGm: false });
+    expect(st.arrivedAt).toBe(h.now()); // the next checkpoint starts at the approval
+    expect(E.blockReason(st, ss)).toBeNull();
+  });
+
+  it('sends a team back to solve it again, and a stray approval does nothing', () => {
+    const { h, s0 } = checked();
+    h.push([{ kind: 'gm_approve', teamId: team.id, stopId: s0.id }]); // nothing waiting yet
+    expect(h.state().st.index).toBe(0);
+    solveFirst(h, s0);
+    h.push([{ kind: 'gm_reject', teamId: team.id, stopId: s0.id, data: { reason: 'Finish the jigsaw' } }]);
+    let { st } = h.state();
+    expect(st.awaiting).toBeNull();
+    expect(st.sentBack).toMatchObject({ reason: 'Finish the jigsaw' });
+    expect(st.index).toBe(0);
+    expect(st.score).toBe(0);
+    solveFirst(h, s0);
+    ({ st } = h.state());
+    expect(st.awaiting?.stopId).toBe(s0.id);
+    h.push([{ kind: 'gm_approve', teamId: team.id, stopId: s0.id }]);
+    ({ st } = h.state());
+    expect(st.index).toBe(1);
+    expect(st.sentBack).toBeNull();
+    expect(st.solved).toHaveLength(1);
+  });
+
+  it('a GM unlock still moves a waiting team on', () => {
+    const { h, s0 } = checked();
+    solveFirst(h, s0);
+    h.push([{ kind: 'gm_unlock', teamId: team.id, stopId: s0.id, data: { reason: 'test' } }]);
+    const { st } = h.state();
+    expect(st.awaiting).toBeNull();
+    expect(st.index).toBe(1);
+  });
+
+  it('credits the solver on the players’ leaderboard only once approved', () => {
+    const { h, s0 } = checked();
+    const players = [{ id: 'p1', name: 'Ann', teamId: team.id }];
+    solveFirst(h, s0);
+    expect(E.rankPlayers(h.hunt, players, [team], h.events, 'live')[0]).toMatchObject({ pts: 0, solves: 0 });
+    h.push([{ kind: 'gm_reject', teamId: team.id, stopId: s0.id }]);
+    solveFirst(h, s0);
+    h.push([{ kind: 'gm_approve', teamId: team.id, stopId: s0.id }]);
+    expect(E.rankPlayers(h.hunt, players, [team], h.events, 'live')[0]).toMatchObject({ pts: h.hunt.scoring.solvePts, solves: 1 });
+  });
+});
+
+describe('Games Master points', () => {
+  it('adds and takes away points at any time, with the reason in the breakdown', () => {
+    const h = harness();
+    h.push([{ kind: 'gm_points', teamId: team.id, data: { pts: 15, reason: 'Best costume' } }]);
+    h.push([{ kind: 'gm_points', teamId: team.id, data: { pts: -4 } }]);
+    const { st } = h.state();
+    expect(st.score).toBe(11);
+    expect(st.breakdown).toEqual([
+      { label: 'Games Master: Best costume', pts: 15 },
+      { label: 'Games Master adjustment', pts: -4 },
+    ]);
+  });
+
+  it('ignores points that aren’t a whole, non-zero number within the limit', () => {
+    for (const pts of [0, 1.5, '5', E.MAX_GM_POINTS + 1, -E.MAX_GM_POINTS - 1, Number.NaN, undefined]) {
+      expect(E.gmPointsData({ pts })).toBeNull();
+      const h = harness();
+      h.push([{ kind: 'gm_points', teamId: team.id, data: { pts } }]);
+      expect(h.state().st.score).toBe(0);
+    }
+    expect(E.gmPointsData({ pts: -3, reason: `  ${'x'.repeat(300)} ` })).toEqual({ pts: -3, reason: 'x'.repeat(200) });
+  });
+
+  it('counts after a team has finished, and moves it on the leaderboard', () => {
+    const h = harness();
+    for (let i = 0; i < h.hunt.stops.length; i++) h.push([{ kind: 'gm_unlock', teamId: team.id, stopId: h.hunt.stops[i].id, data: {} }]);
+    const before = h.state().st;
+    expect(before.finished).toBe(true);
+    h.push([{ kind: 'gm_points', teamId: team.id, data: { pts: -100, reason: 'Late back' } }]);
+    expect(h.state().st.score).toBe(before.score - 100);
+  });
+});

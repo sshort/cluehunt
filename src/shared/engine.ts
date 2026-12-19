@@ -11,7 +11,7 @@ import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKin
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
 /** Every event kind (the server checks what organisers send against this). */
-export const EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['join', 'found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'gm_lock', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal', 'day']);
+export const EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['join', 'found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'gm_lock', 'gm_approve', 'gm_reject', 'gm_points', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal', 'day']);
 
 /** What a player's phone records (and may send to the server). The rest come from the Games Master. */
 export const PLAYER_EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'where']);
@@ -329,6 +329,22 @@ export interface TeamState {
   messages: HuntEvent[];
   lastFound: { stop: Stop; t: number } | null;
   lockChoice: 'first' | 'second' | null; // the Games Master's choice of lock at a finale with a second lock
+  /** Solved a checkpoint the Games Master checks (Stop.gmCheck), waiting for their Approve: the solve, held back. */
+  awaiting: { stopId: string; t: number; by?: string; event: HuntEvent } | null;
+  /** The Games Master's latest Send back at the current checkpoint (cleared on moving on). */
+  sentBack: { t: number; reason: string } | null;
+}
+
+/** Biggest change one Games Master points adjustment may make, plus or minus. */
+export const MAX_GM_POINTS = 1000;
+
+/** A Games Master points adjustment's data, checked: a whole, non-zero number of points and a short reason. */
+export function gmPointsData(d: unknown): { pts: number; reason?: string } | null {
+  const o = d && typeof d === 'object' ? d as Record<string, unknown> : {};
+  const pts = o.pts;
+  if (typeof pts !== 'number' || !Number.isInteger(pts) || pts === 0 || Math.abs(pts) > MAX_GM_POINTS) return null;
+  const reason = typeof o.reason === 'string' ? o.reason.trim().slice(0, 200) : '';
+  return { pts, ...(reason ? { reason } : {}) };
 }
 
 export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], session: SessionState): TeamState {
@@ -361,6 +377,8 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     messages: [],
     lastFound: null,
     lockChoice: null,
+    awaiting: null,
+    sentBack: null,
   };
 
   const stopById = new Map(hunt.stops.map((s, i) => [s.id, { s, i }]));
@@ -382,6 +400,8 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     st.hintsShown = 0;
     st.hotColdUnlockedByGm = false;
     st.helpAt = null;
+    st.awaiting = null;
+    st.sentBack = null;
     if (st.index >= hunt.stops.length) {
       st.finished = true;
       st.finishedAt = e.t;
@@ -401,11 +421,31 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
         break;
       case 'solved':
       case 'finale_open':
-        solve(e, false);
+        if (st.awaiting) break; // already waiting for the Games Master here
+        // A checkpoint the Games Master checks: the solve waits for their Approve.
+        if (onCurrent && cur.gmCheck) st.awaiting = { stopId: cur.id, t: e.t, ...(e.playerId ? { by: e.playerId } : {}), event: e };
+        else solve(e, false);
         break;
       case 'gm_unlock':
         solve(e, true);
         break;
+      case 'gm_approve':
+        // The held solve goes through now, with what it carried (the answer that unseals a digit, say).
+        if (st.awaiting && e.stopId === st.awaiting.stopId) solve({ ...st.awaiting.event, t: e.t }, false);
+        break;
+      case 'gm_reject':
+        if (st.awaiting && e.stopId === st.awaiting.stopId) {
+          st.awaiting = null;
+          st.sentBack = { t: e.t, reason: typeof e.data?.reason === 'string' ? e.data.reason : '' };
+        }
+        break;
+      case 'gm_points': {
+        const p = gmPointsData(e.data);
+        if (!p) break;
+        st.score += p.pts;
+        st.breakdown.push({ label: p.reason ? `Games Master: ${p.reason}` : 'Games Master adjustment', pts: p.pts });
+        break;
+      }
       case 'hint':
       case 'gm_hint': {
         if (!onCurrent) break;
@@ -483,7 +523,7 @@ export function countdownStage(leftMs: number | null): 15 | 5 | 'up' | null {
 }
 
 export function isFlagged(hunt: Hunt, st: TeamState, now: number): boolean {
-  return st.started && !st.finished && (st.helpAt !== null || minutesAtStop(st, now) >= hunt.scoring.flagAfterMin);
+  return st.started && !st.finished && (st.helpAt !== null || st.awaiting !== null || minutesAtStop(st, now) >= hunt.scoring.flagAfterMin);
 }
 
 export type HotColdStatus = { available: false; reason: 'off' | 'indoor' | 'locked' | 'finished' | 'not-started'; unlocksInMs?: number } | { available: true };
@@ -534,11 +574,29 @@ export function rankPlayers(hunt: Hunt, players: Player[], teams: Team[], events
     if (team) rows.set(p.id, { player: p, team, pts: 0, solves: 0, hints: 0 });
   }
   const tierByTeamStop = new Map<string, number>();
+  const checked = new Set(hunt.stops.filter((s) => s.gmCheck).map((s) => s.id));
+  const heldBy = new Map<string, string>(); // team:stop → who solved a checkpoint the Games Master checks
   for (const e of events) {
-    if (e.session !== session || !e.playerId) continue;
+    if (e.session !== session) continue;
+    // A checked checkpoint's solve counts for its solver once the Games Master approves it.
+    if (e.kind === 'gm_approve') {
+      const k = `${e.teamId}:${e.stopId}`;
+      const r = rows.get(heldBy.get(k) ?? '');
+      heldBy.delete(k);
+      if (r) {
+        r.pts += hunt.scoring.solvePts;
+        r.solves += 1;
+      }
+      continue;
+    }
+    if (e.kind === 'gm_reject') heldBy.delete(`${e.teamId}:${e.stopId}`);
+    if (!e.playerId) continue;
     const r = rows.get(e.playerId);
     if (!r) continue;
-    if (e.kind === 'solved' || e.kind === 'finale_open') {
+    if ((e.kind === 'solved' || e.kind === 'finale_open') && e.stopId && checked.has(e.stopId)) {
+      const k = `${e.teamId}:${e.stopId}`;
+      if (!heldBy.has(k)) heldBy.set(k, e.playerId);
+    } else if (e.kind === 'solved' || e.kind === 'finale_open') {
       r.pts += hunt.scoring.solvePts;
       r.solves += 1;
     } else if (e.kind === 'hint') {
@@ -693,6 +751,7 @@ export function blockReason(st: TeamState, session: SessionState): string | null
   if (session.paused) return 'The hunt is paused. Hold tight.';
   if (!st.started) return `Your wave (${st.team.wave}) hasn’t started yet.`;
   if (st.finished) return 'You’ve finished the hunt.';
+  if (st.awaiting) return 'Waiting for the Games Master to check this checkpoint.';
   return null;
 }
 
