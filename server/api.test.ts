@@ -595,6 +595,43 @@ describe('play', () => {
     expect(await send(found('e_pc_dead_spot', now - 2 * H))).toEqual({ stored: 1 });
   });
 
+  it('holds a checked checkpoint for the Games Master, and shares points with every phone', async () => {
+    const owner = await login('owner@example.com');
+    const hunt = seedHunt();
+    hunt.phases = [];
+    const stop = { ...hunt.stops[0], gmCheck: true, challenge: undefined, answer: undefined };
+    hunt.stops = [stop, ...hunt.stops.slice(1)];
+    expect((await call('POST', '/organiser/games', { cookie: owner, body: { title: 'GM Check', slug: 'gm-check', hunt } })).status).toBe(201);
+    expect((await call('POST', '/organiser/games/gm-check/publish', { cookie: owner })).status).toBe(201);
+    const gmEvents = (events: unknown[]) => call('POST', '/organiser/games/gm-check/events', { cookie: owner, body: { events } });
+    expect((await gmEvents([{ id: 'e_gc_wave', t: Date.now(), kind: 'wave', session: 'live', data: { n: 1 } }])).status).toBe(200);
+    const a = (await call('POST', '/play/gm-check/join', { body: { name: 'Ann', mode: 'solo', starterKey: hunt.starterKey } })).json;
+    const b = (await call('POST', '/play/gm-check/join', { body: { name: 'Bob', mode: 'solo', starterKey: hunt.starterKey } })).json;
+    const base = { session: 'live', teamId: a.team.id, playerId: a.player.id, stopId: stop.id };
+    const send = async (events: unknown[]) => (await call('POST', '/play/gm-check/events', { body: { events }, headers: { authorization: `Bearer ${a.token}` } })).json;
+    expect(await send([{ ...base, id: 'e_gc_found', t: Date.now(), kind: 'found', data: { code: stop.code } }, { ...base, id: 'e_gc_solved', t: Date.now(), kind: 'solved' }])).toEqual({ stored: 2 });
+    // Waiting: a second solve isn't taken, and a phone can't approve itself.
+    expect(await send([{ ...base, id: 'e_gc_solved2', t: Date.now(), kind: 'solved' }])).toEqual({ stored: 0, rejected: ['e_gc_solved2'] });
+    expect((await call('POST', '/play/gm-check/events', { body: { events: [{ ...base, id: 'e_gc_self', t: Date.now(), kind: 'gm_approve' }] }, headers: { authorization: `Bearer ${a.token}` } })).status).toBe(400);
+    const next = hunt.stops[1];
+    expect(await send([{ ...base, stopId: next.id, id: 'e_gc_early', t: Date.now(), kind: 'found', data: { code: next.code } }])).toEqual({ stored: 0, rejected: ['e_gc_early'] });
+    // Points must be a whole number for a team.
+    expect((await gmEvents([{ id: 'e_gc_bad', t: Date.now(), kind: 'gm_points', session: 'live', teamId: a.team.id, data: { pts: 2.5 } }])).status).toBe(400);
+    expect((await gmEvents([{ id: 'e_gc_noteam', t: Date.now(), kind: 'gm_points', session: 'live', data: { pts: 5 } }])).status).toBe(400);
+    expect((await gmEvents([
+      { id: 'e_gc_approve', t: Date.now(), kind: 'gm_approve', session: 'live', teamId: a.team.id, stopId: stop.id },
+      { id: 'e_gc_pts', t: Date.now(), kind: 'gm_points', session: 'live', teamId: a.team.id, data: { pts: 7, reason: 'Tidy desk' } },
+    ])).status).toBe(200);
+    // The team's own phone sees the reason; another team's sees the approval and the points, not why.
+    const mine = (await call('GET', '/play/gm-check/events?after=0', { headers: { authorization: `Bearer ${a.token}` } })).json.events;
+    expect(mine.find((e: { id: string }) => e.id === 'e_gc_pts').data).toEqual({ pts: 7, reason: 'Tidy desk' });
+    const theirs = (await call('GET', '/play/gm-check/events?after=0', { headers: { authorization: `Bearer ${b.token}` } })).json.events;
+    expect(theirs.find((e: { id: string }) => e.id === 'e_gc_pts').data).toEqual({ pts: 7 });
+    expect(theirs.some((e: { id: string }) => e.id === 'e_gc_approve')).toBe(true);
+    // Moved on: the next checkpoint's found is accepted.
+    expect(await send([{ ...base, stopId: next.id, id: 'e_gc_next', t: Date.now(), kind: 'found', data: { code: next.code } }])).toEqual({ stored: 1 });
+  });
+
   it('fetches web pictures only for editors, only public https addresses', async () => {
     const owner = await login('owner@example.com');
     const ask = (url: string, cookie?: string) => call('POST', '/organiser/games/sedgeford/web-picture', { cookie, body: { url } });

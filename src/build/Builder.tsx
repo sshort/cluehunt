@@ -769,6 +769,15 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
           </>}
         </div>
       ) : <>
+        <div className="col" style={{ gap: 6 }}>
+          <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>
+            <input type="checkbox" checked={!!stop.gmCheck} onChange={(e) => edit((s) => { s.gmCheck = e.target.checked || undefined; })} style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
+            The Games Master checks before the team moves on
+          </label>
+          <span className="small muted">{stop.gmCheck
+            ? 'Once the team solves it, their phones wait. The Games Master sees “Waiting for you” and can Approve (the points and the next clue follow) or Send back (they finish it and solve it again). Use it where a team could guess the answer without doing the puzzle.'
+            : 'For a puzzle that has to be finished properly, not guessed: the team shows the Games Master before getting the next clue.'}</span>
+        </div>
         {(challengeKinds(f).length > 0 || stop.challenge) && <ChallengeEditor stop={stop} edit={edit} />}
         {f.answers && <div className="col" style={{ gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
           <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>

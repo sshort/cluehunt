@@ -171,6 +171,8 @@ export interface Stop {
   /** Printed on the default clues' team card for the puzzle here. */
   cardText?: string;
   instruction?: string; // e.g. "Shine your UV torch on the card"
+  /** The Games Master checks the team's work (a finished puzzle, say) before it moves on: a solve here waits for their Approve. */
+  gmCheck?: boolean;
   digit?: number; // lockbox digit this stop unlocks (absent from players' copy: see sealedDigit)
   lock?: PhysicalLock; // the finale only: a real cryptex or padlock instead of the one on the phone
   opensWith?: 'word'; // the finale only: its wheels are letters, set to the mystery word (missing: number wheels, the checkpoints' digits)
@@ -448,6 +450,9 @@ export type EventKind =
   | 'gm_hotcold'
   | 'gm_message'
   | 'gm_lock' // which lock a team opens at a finale with a second lock (data: lock 'first' | 'second')
+  | 'gm_approve' // a checkpoint the Games Master checks (Stop.gmCheck): the team's solve is approved and it moves on
+  | 'gm_reject' // …or sent back to finish it (data: reason?)
+  | 'gm_points' // points given or taken away at any time (data: pts, a whole number, plus or minus; reason?)
   // session-wide
   | 'announce'
   | 'wave'

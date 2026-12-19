@@ -77,6 +77,21 @@ function useShareWhere(active: boolean, me: ReturnType<typeof useMe>, events: Hu
   }, [active]);
 }
 
+function toastTitle(e: HuntEvent): string {
+  if (e.kind === 'gm_points') {
+    const pts = Number(e.data?.pts ?? 0);
+    return pts > 0 ? `+${pts} pts from the Games Master` : `${pts} pts from the Games Master`;
+  }
+  if (e.kind === 'gm_reject') return 'Not quite done yet';
+  return e.kind === 'gm_message' ? 'Message from the Games Master' : 'Announcement';
+}
+
+function toastText(e: HuntEvent): string {
+  if (e.kind === 'gm_points') return String(e.data?.reason ?? '') || (Number(e.data?.pts) > 0 ? 'Well done!' : 'Points taken away.');
+  if (e.kind === 'gm_reject') return String(e.data?.reason ?? '') || 'The Games Master has sent you back to finish this checkpoint.';
+  return String(e.data?.text ?? '');
+}
+
 export function PlayShell({ children, dark = false, tabs = true }: { children: ReactNode; dark?: boolean; tabs?: boolean }) {
   const me = useMe();
   const pending = usePendingSync();
@@ -88,7 +103,9 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
 
   const ctx = me ? teamState(db, me.team) : null;
   const theme = usePlayerTheme(ctx?.hunt);
-  const incoming = ctx ? [...ctx.session.announcements.filter((a) => a.t >= (ctx.st.startedAt ?? 0) - 3600_000), ...ctx.st.messages].sort((a, b) => a.t - b.t) : [];
+  // The Games Master's points for this team, and a checkpoint sent back, pop up like messages.
+  const fromGm = me ? db.events.filter((e) => e.teamId === me.team.id && e.session === me.team.session && (e.kind === 'gm_points' || e.kind === 'gm_reject')) : [];
+  const incoming = ctx ? [...ctx.session.announcements.filter((a) => a.t >= (ctx.st.startedAt ?? 0) - 3600_000), ...ctx.st.messages, ...fromGm].sort((a, b) => a.t - b.t) : [];
   const unseen = incoming.filter((e) => !seen.includes(e.id));
   const next = unseen[0] ?? null;
 
@@ -145,8 +162,8 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
         {toast && (
           <div className="toast" role="status">
             <div className="grow">
-              <div className="small" style={{ color: 'var(--brass)', fontWeight: 600, marginBottom: 2 }}>{toast.kind === 'gm_message' ? 'Message from the Games Master' : 'Announcement'}</div>
-              {String(toast.data?.text ?? '')}
+              <div className="small" style={{ color: 'var(--brass)', fontWeight: 600, marginBottom: 2 }}>{toastTitle(toast)}</div>
+              {toastText(toast)}
             </div>
             <button onClick={dismiss}>OK</button>
           </div>

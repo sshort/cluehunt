@@ -5,7 +5,7 @@
 // - setup, kit and rehearsal: merged item by item (last write wins per item)
 // - teams, and events from the Games Master: by id
 import { randomUUID } from 'node:crypto';
-import { cleanDay, EVENT_KINDS, normalizeCode } from '../src/shared/engine';
+import { cleanDay, EVENT_KINDS, gmPointsData, normalizeCode } from '../src/shared/engine';
 import type { DB, Hunt, HuntEvent, KitItem, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from '../src/shared/types';
 import { ROLES, type Role } from './auth';
 import type { Queryable } from './db';
@@ -220,6 +220,11 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown) {
       // The event day is the live game's, and only its checked values are kept.
       if (e.session !== 'live' || e.teamId !== undefined) throw new ApiError(400, 'Event day settings belong to the live game.');
       e.data = { ...cleanDay(e.data) };
+    }
+    if (e.kind === 'gm_points') {
+      const p = gmPointsData(e.data);
+      if (!p || !e.teamId) throw new ApiError(400, 'A points change needs a team and a whole number of points.');
+      e.data = p;
     }
     if (e.kind === 'wave' && e.session === 'live') {
       const hunt = (await q.query<{ hunt: Hunt }>('select hunt from hunt_versions where game_id = $1 order by version desc limit 1', [game.id])).rows[0]?.hunt;

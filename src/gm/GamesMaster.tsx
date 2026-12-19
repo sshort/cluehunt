@@ -125,6 +125,39 @@ function PiecePicker({ team, pieces, onClose }: { team: { id: string; name: stri
   );
 }
 
+/** Give a team points or take them away, with a reason for its phones and the log. */
+function AdjustPoints({ team }: { team: E.TeamState['team'] }) {
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [done, setDone] = useState('');
+  const n = Math.abs(Math.trunc(Number(amount)));
+  const ok = Number.isFinite(n) && n > 0 && n <= E.MAX_GM_POINTS;
+  const send = (sign: 1 | -1) => {
+    if (!ok || !gm.points(team, sign * n, reason.trim())) return;
+    setDone(`${sign > 0 ? 'Added' : 'Took away'} ${n} pts${reason.trim() ? `: ${reason.trim()}` : ''}`);
+    setAmount('');
+    setReason('');
+  };
+  return (
+    <div className="col" style={{ gap: 8, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+      <h3 style={{ fontSize: 15, fontWeight: 600 }}>Add or take away points</h3>
+      <div className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }}>
+        <label className="lbl" style={{ width: 90 }}>Points
+          <input className="fld sm" inputMode="numeric" value={amount} placeholder="e.g. 5" aria-label="Points" onChange={(e) => { setAmount(e.target.value.replace(/\D/g, '').slice(0, 4)); setDone(''); }} />
+        </label>
+        <label className="lbl grow" style={{ minWidth: 180 }}>Reason (the team sees it)
+          <input className="fld sm" value={reason} maxLength={200} placeholder="e.g. Best team costume" onChange={(e) => setReason(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(1)} />
+        </label>
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="primary-sm" disabled={!ok} onClick={() => send(1)}>+ Add{ok ? ` ${n}` : ''}</button>
+        <button className="mini" disabled={!ok} onClick={() => send(-1)} style={{ color: ok ? 'var(--error)' : undefined }}>− Take away{ok ? ` ${n}` : ''}</button>
+      </div>
+      {done && <span className="small" role="status" style={{ color: 'var(--green-hover)', fontWeight: 600 }}>{done}</span>}
+    </div>
+  );
+}
+
 function ScoreDetails({ state: s, rank, tie, now, onClose }: { state: E.TeamState; rank: number | null; tie: string; now: number; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
@@ -142,6 +175,7 @@ function ScoreDetails({ state: s, rank, tie, now, onClose }: { state: E.TeamStat
           <div className="spread" style={{ fontWeight: 600, paddingTop: 6 }}><span>Total</span><span>{s.score} pts</span></div>
         </div>
         <div className="small muted">{s.hintsUsed} hints · {s.wrongTotal} wrong answers · {s.pings} hot-or-cold pings</div>
+        <AdjustPoints team={s.team} />
         {rank && <div className="note" style={{ fontSize: 13 }}><div><b>Tie breaker</b><br />{tie}<br />Order: points, finished, checkpoints solved, elapsed time, fewest pings, team name.</div></div>}
       </div>
     </dialog>
@@ -385,7 +419,8 @@ export function GamesMaster() {
                             <span className="small muted" title={players.map((p) => p.name).join(', ')} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{players.length ? players.map((p) => p.name).join(', ') : 'No players yet'} · wave {s.team.wave}</span>
                             {isSoloCode(s.team.code) && players.some((p) => (soloNames.get(p.name.trim().toLowerCase()) ?? 0) > 1) && <span className="small" style={{ color: 'var(--brass-text)', fontWeight: 600 }} title="Another solo player has the same name: maybe one person on two phones or browsers. Players → Remove takes out the spare.">Possible duplicate</span>}
                             {s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Asked for help {E.fmtClock(s.helpAt)}</span>}
-                            {flag && !s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Needs attention</span>}
+                            {s.awaiting && <span className="small" style={{ color: 'var(--brass-text)', fontWeight: 600 }}>Waiting for you to check {s.stop?.name ?? 'this checkpoint'} · since {E.fmtClock(s.awaiting.t)}</span>}
+                            {flag && !s.helpAt && !s.awaiting && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Needs attention</span>}
                           </div>
                         </td>
                         <td className="nowrap">{!s.started ? <span className="muted">Waiting</span> : s.finished ? <b style={{ color: 'var(--green-hover)' }}>Finished</b> : `${E.stopLabel(hunt, s.index)} · ${s.stop!.name}`}</td>
@@ -397,8 +432,12 @@ export function GamesMaster() {
                         <td style={{ fontWeight: 600 }}>{s.score}</td>
                         <td>
                           <div className="row" style={{ gap: 6 }}>
-                            <button className="mini" onClick={() => setScoreOf(s.team.id)}>Score details</button>
-                            {s.started && !s.finished && s.index === E.finaleIndex(hunt) && E.physicalLock(hunt)?.finish === 'host'
+                            {s.awaiting && <>
+                              <button className="mini" style={{ background: 'var(--brass)', color: '#2A1E06', borderColor: 'transparent' }} title={`${s.team.name} has solved ${s.stop?.name}: approve once you’ve checked their work`} aria-label={`Approve ${s.stop?.name} for ${s.team.name}`} onClick={() => gm.approve(s.team)}>Approve</button>
+                              <button className="mini" title={`Send ${s.team.name} back to finish ${s.stop?.name}`} aria-label={`Send ${s.team.name} back`} onClick={() => { const r = prompt(`Send ${s.team.name} back to finish ${s.stop?.name}? Tell them why (their phones show it):`, 'Finish the puzzle, then show us again.'); if (r !== null) gm.sendBack(s.team, r.trim()); }}>Send back</button>
+                            </>}
+                            <button className="mini" onClick={() => setScoreOf(s.team.id)} title="Each point change, and add or take away points">Score / points</button>
+                            {s.awaiting ? null : s.started && !s.finished && s.index === E.finaleIndex(hunt) && E.physicalLock(hunt)?.finish === 'host'
                               ? <button className="mini" style={{ background: 'var(--brass)', color: '#2A1E06', borderColor: 'transparent' }} title={`${s.team.name} opened the ${E.lockName(hunt)}: mark them finished`} aria-label={`Mark ${s.team.name} finished`} onClick={() => { if (confirm(`Mark ${s.team.name} finished? Do this once they’ve shown you the open ${E.lockName(hunt)}.`)) gm.unlock(s.team, `Opened the real ${E.lockName(hunt)}`); }}>Finished</button>
                               : <button className="mini" title={`Unlock ${s.stop?.name ?? 'this checkpoint'} for ${s.team.name}`} aria-label={`Unlock checkpoint for ${s.team.name}`} disabled={!s.started || s.finished} onClick={() => { const r = prompt(`Unlock ${s.stop?.name} for ${s.team.name}? Reason for the log:`, ''); if (r !== null) gm.unlock(s.team, r); }}>Unlock</button>}
                             {raceLock && s.index === E.finaleIndex(hunt) && !s.finished && (() => {

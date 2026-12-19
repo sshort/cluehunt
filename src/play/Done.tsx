@@ -27,7 +27,8 @@ function DoneBody() {
   const f = featuresOf(hunt);
   const last = st.solved.at(-1);
   const stop = last && hunt.stops.find((s) => s.id === last.stopId);
-  if (!last || !stop) return <Navigate to={L.play('clue')} replace />;
+  // Solved a checkpoint the Games Master checks: the clue page waits for their approval.
+  if (!last || !stop || st.awaiting) return <Navigate to={L.play('clue')} replace />;
 
   const lines = st.breakdown.filter((b) => b.stopId === stop.id);
   const net = lines.reduce((a, b) => a + b.pts, 0);

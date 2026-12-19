@@ -2,7 +2,7 @@ import { prepareSight, useSightReadiness } from '../components/sightReady';
 import type { Hunt } from '../shared/types';
 import { TeamBadge } from '../components/TeamBadge';
 import { teamMark } from '../shared/clueSets';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IconBulb, IconScan } from '../components/Icons';
 import { missionLine, piecesTitle } from '../shared/goal';
@@ -81,6 +81,20 @@ function ClueBody() {
   const phase = st.started && !st.finished ? E.phaseBlock(hunt, stop, clock(me.team) === null ? null : now) : null;
   const blocked = E.blockReason(st, session) ?? phase?.message ?? null;
 
+  // Waiting for the Games Master's check: once they approve, show what the checkpoint gave.
+  const wasWaiting = useRef<string | null>(null);
+  useEffect(() => {
+    if (st.awaiting) wasWaiting.current = st.awaiting.stopId;
+    else if (wasWaiting.current) {
+      const approved = st.solved.at(-1)?.stopId === wasWaiting.current;
+      wasWaiting.current = null;
+      if (approved) {
+        fx.success();
+        nav(L.play('done'));
+      }
+    }
+  }, [st.awaiting, st.solved.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const enterCode = () => {
     const r = scanCode(me, code);
     const d = describe(r);
@@ -158,7 +172,15 @@ function ClueBody() {
           <h1 className="display" style={{ fontSize: 24 }}>{st.found ? stop.name : isFinale ? 'The final clue' : `Clue ${st.index + 1}`}</h1>
           <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: 'pre-line', fontStyle: 'italic' }}><ClueText text={stop.clue} /></p>
 
-          {stop.type === 'Mini-game' && !st.challengeDone && stop.challenge ? (
+          {st.sentBack && !st.awaiting && <div className="err" role="status"><b>Sent back by the Games Master.</b> {st.sentBack.reason || 'Finish this checkpoint, then solve it again.'}</div>}
+          {st.awaiting ? (
+            <div className="col" style={{ gap: 8, background: 'var(--warn-bg)', borderRadius: 12, padding: '12px 14px' }} role="status">
+              <b style={{ color: 'var(--brass-text)' }}>Solved! Now show the Games Master</b>
+              <span style={{ fontSize: 14, lineHeight: 1.5 }}>The Games Master checks this one before you move on: show them your finished work. Your next clue appears here as soon as they approve it.</span>
+              {stop.instruction && <span style={{ fontSize: 14, lineHeight: 1.5 }}>{stop.instruction}</span>}
+              <span className="small muted">Waiting since {E.fmtClock(st.awaiting.t)}</span>
+            </div>
+          ) : stop.type === 'Mini-game' && !st.challengeDone && stop.challenge ? (
             <>
               <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />Solve this mini-game to unlock the checkpoint and continue.</div>
               <Link to={L.play('challenge')} className="btn" style={{ background: 'var(--brass)', color: '#2A1E06' }}>Play: {stop.challenge.title}</Link>
@@ -201,7 +223,7 @@ function ClueBody() {
             <Link to={L.play('scan')} className="btn outline" style={{ height: 48 }}><IconScan size={20} /> {findItText(f, st.stop)}</Link>
           )}
           {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
-          {phase ? <PhaseClosed block={phase} now={now} compact /> : blocked && <div className="err">{blocked}</div>}
+          {phase ? <PhaseClosed block={phase} now={now} compact /> : blocked && !st.awaiting && <div className="err">{blocked}</div>}
         </section>
       ) : null}
 
