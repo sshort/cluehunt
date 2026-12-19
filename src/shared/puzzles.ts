@@ -478,6 +478,9 @@ const KIND_NAMES: Record<MadePuzzle['kind'], string> = {
   gridMask: 'Letter grid & mask', jigsaw: 'Jigsaw', tangram: 'QR tangram', scytale: 'Scytale', sliceform: 'Sliceform', cipherWheel: 'Cipher wheel', parcel: 'Folded parcel', acrostic: 'Acrostic',
 };
 
+/** A puzzle as people call it: its name, else its kind ("Jigsaw"). */
+export const puzzleName = (p: MadePuzzle) => p.name.trim() || KIND_NAMES[p.kind];
+
 export function puzzleFiles(hunt: Hunt, pictures: Record<string, string> = {}, only?: string): PrintableFile[] {
   const out: PrintableFile[] = [];
   for (const p of hunt.puzzles ?? []) {
