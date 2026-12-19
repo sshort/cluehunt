@@ -13,7 +13,7 @@ import { isKitFile, printablesForHunt, storedPrintableFiles } from '../shared/pr
 import { puzzleFiles } from '../shared/puzzles';
 import { huntForClueSet, joinCodeCards } from '../shared/clueSets';
 import { JoinCardsSummary } from './JoinCodes';
-import { DEFAULT_OPTIONS, fileSheets, packHtml, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
+import { DEFAULT_OPTIONS, fileSheets, packHtml, sheetOn, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
 import { AddPrintable } from './AddPrintable';
 import { getDB, liveHunt, saveDraft, useDB, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -159,7 +159,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>Sheets</h2>
             {SHEETS[pack].map((s) => (
               <label key={s.kind} className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14 }}>
-                <input type="checkbox" checked={o.sheets[s.kind] !== false} onChange={(e) => set({ sheets: { ...o.sheets, [s.kind]: e.target.checked } })} style={{ marginTop: 3 }} />
+                <input type="checkbox" checked={sheetOn(o, s.kind)} onChange={(e) => set({ sheets: { ...o.sheets, [s.kind]: e.target.checked } })} style={{ marginTop: 3 }} />
                 <span className="col" style={{ gap: 1 }}><span style={{ fontWeight: 600 }}>{s.label}</span><span className="small muted">{s.about}</span></span>
               </label>
             ))}
