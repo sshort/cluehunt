@@ -157,13 +157,15 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
     const code = normalizeCode(String(input.teamCode ?? ''));
     team = await joinableTeam(q, g.id, code);
     // A join code printed from the Builder: its first player makes the live team, in the next
-    // wave to start, in the code's Builder team if it has one. The Games Master can change that, its wave and players.
+    // wave to start (with waves off, the running one), in the code's Builder team if it has one. The Games Master can change that, its wave and players.
     const printed = !team ? printedJoinCode(g.hunt, code) : undefined;
     if (printed) {
       const started = (await q.query<{ n: number | null }>("select max((data->>'n')::int) as n from events where game_id = $1 and session = 'live' and kind = 'wave'", [g.id])).rows[0]?.n ?? 0;
+      const clueSetId = printed.clueSetId && g.hunt.clueSets?.some((s) => s.id === printed.clueSetId) ? printed.clueSetId : null;
+      const wavesOn = (await latestDay(q, slug))?.waves ?? false;
       await q.query(
         `insert into teams (game_id, id, name, code, wave, session, clue_set_id) values ($1, $2, $3, $4, $5, 'live', $6) on conflict do nothing`,
-        [g.id, `t_${randomUUID()}`, printed.label || 'Team', printed.code, started + 1, printed.clueSetId && g.hunt.clueSets?.some((s) => s.id === printed.clueSetId) ? printed.clueSetId : null],
+        [g.id, `t_${randomUUID()}`, printed.label || 'Team', printed.code, E.printedTeamWave(started, wavesOn, !!g.hunt.clueSets?.length && !clueSetId), clueSetId],
       );
       team = await joinableTeam(q, g.id, code);
     }

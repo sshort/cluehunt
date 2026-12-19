@@ -224,7 +224,7 @@ export function Join() {
             <button aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>{hunt.assignsTeams ? 'No team code' : 'Play solo'}</button>
             <button aria-pressed={mode === 'team'} onClick={() => setMode('team')}>Join a team</button>
           </div>}
-          {f.teams && mode === 'solo' && hunt.assignsTeams && <div className="small muted">{f.starterKey ? 'Join with your name and the starter key.' : 'Join with your name.'} The Games Master will put you in a team before your wave starts.</div>}
+          {f.teams && mode === 'solo' && hunt.assignsTeams && <div className="small muted">{f.starterKey ? 'Join with your name and the starter key.' : 'Join with your name.'} The Games Master will put you in a team before you start.</div>}
           {f.teams && mode === 'team' && (
             <>
               <label className="lbl" style={{ color: 'var(--ink)' }}>Team code

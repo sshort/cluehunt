@@ -204,7 +204,7 @@ function hostScript(p: PackInput): string {
     <h2>${esc(hunt.title)} · host script</h2>
     <table class="kv"><tbody>
       ${day.hosts ? `<tr><th>Hosts</th><td>${esc(day.hosts)}</td></tr>` : ''}
-      <tr><th>When</th><td>${esc([day.date, day.windowStart && day.windowEnd ? `${day.windowStart}–${day.windowEnd}` : '', day.timeLimitMin ? `${day.timeLimitMin} min per wave` : ''].filter(Boolean).join(' · ')) || 'Not set (Games Master → Event day)'}</td></tr>
+      <tr><th>When</th><td>${esc([day.date, day.windowStart && day.windowEnd ? `${day.windowStart}–${day.windowEnd}` : '', day.timeLimitMin ? `${day.timeLimitMin} min${day.waves ? ' per wave' : ''}` : ''].filter(Boolean).join(' · ')) || 'Not set (Games Master → Event day)'}</td></tr>
       ${hunt.venue ? `<tr><th>Where</th><td>${esc(hunt.venue)}</td></tr>` : ''}
       <tr><th>Join link</th><td class="code">${esc(p.joinUrl)}</td></tr>
       ${p.starterKey ? `<tr><th>Starter key</th><td><b class="key">${esc(p.starterKey)}</b></td></tr>` : ''}

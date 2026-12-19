@@ -15,8 +15,11 @@ export function Teams() {
   const teamsOn = featuresOf(liveHunt(db)).teams;
   const clueSets = liveHunt(db).clueSets ?? [];
   const started = E.sessionState(db.events, 'live').wavesStarted;
+  const wavesOn = E.eventDay(liveHunt(db), db.events).waves;
   const [name, setName] = useState('');
-  const [wave, setWave] = useState(3);
+  const [pickedWave, setWave] = useState(1);
+  // Waves off: a new team is in the wave running (or the first), so it starts as it joins.
+  const wave = wavesOn ? pickedWave : Math.max(1, ...started.keys());
   const { move, intoNewTeam, moving, error, setError } = useTeamMoves();
   const live = db.teams.filter((t) => t.session === 'live' && !t.bot);
   const add = () => {
@@ -41,18 +44,18 @@ export function Teams() {
       {!teamsOn && <div className="note">Teams are switched off in the published hunt. Everyone joins solo; publish a hunt with Teams enabled to use these codes.</div>}
       <section className="card flush r16">
         <div className="spread" style={{ padding: '16px 16px 8px' }}><h2 style={{ fontSize: 16, fontWeight: 600 }}>Teams</h2><span className="small muted">Codes go on the team cards</span></div>
-        {clueSets.length > 0 && <p className="small muted" style={{ padding: '0 16px 8px' }}>This hunt has Builder teams with their own clues and pictures. Choose which one each team plays, and put every solo player in a team, before its wave starts: a wave can’t start until everyone in it has a Builder team.</p>}
+        {clueSets.length > 0 && <p className="small muted" style={{ padding: '0 16px 8px' }}>This hunt has Builder teams with their own clues and pictures. Choose which one each team plays, and put every solo player in a team, {wavesOn ? 'before its wave starts: a wave can’t start until everyone in it has a Builder team.' : 'before the hunt starts: it can’t start until everyone has a Builder team.'}</p>}
         {error && <div className="err" role="alert" style={{ margin: '0 16px 8px' }}>{error}</div>}
         {unused.length > 0 && <p className="small muted" style={{ padding: '0 16px 8px' }}>Printed codes not used yet (each becomes a team when its first player joins): {unused.map((c) => `${c.label} · ${c.code}`).join(', ')}</p>}
         <div className="scroll-x">
           <table>
-            <thead><tr><th>Team</th><th>Code</th><th>Wave</th>{clueSets.length > 0 && <th>Plays</th>}<th>Players</th><th></th></tr></thead>
+            <thead><tr><th>Team</th><th>Code</th>{wavesOn && <th>Wave</th>}{clueSets.length > 0 && <th>Plays</th>}<th>Players</th><th></th></tr></thead>
             <tbody>{live.map((t) => <tr key={t.id}>
-              <td><b style={{ fontWeight: 600 }}>{t.name}</b>{isSoloCode(t.code) && clueSets.length > 0 && !started.has(t.wave) && <div className="small" style={{ color: 'var(--brass-text)' }}>Joined solo: put them in a team. Their wave can’t start until you do.</div>}</td>
+              <td><b style={{ fontWeight: 600 }}>{t.name}</b>{isSoloCode(t.code) && clueSets.length > 0 && !started.has(t.wave) && <div className="small" style={{ color: 'var(--brass-text)' }}>Joined solo: put them in a team. {wavesOn ? 'Their wave' : 'They'} can’t start until you do.</div>}</td>
               <td style={{ letterSpacing: '.06em' }}>{t.code}</td>
-              <td><select className="fld sm" style={{ width: 80, height: 34 }} value={t.wave} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.wave = +e.target.value; })}>
+              {wavesOn && <td><select className="fld sm" style={{ width: 80, height: 34 }} value={t.wave} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.wave = +e.target.value; })}>
                 {[1, 2, 3, 4].map((w) => <option key={w} value={w}>{w}</option>)}
-              </select></td>
+              </select></td>}
               {clueSets.length > 0 && <td><select className="fld sm" value={t.clueSetId ?? ''} disabled={started.has(t.wave)} onChange={(e) => update((d) => { d.teams.find((x) => x.id === t.id)!.clueSetId = e.target.value || undefined; })}>
                 <option value="">Choose a Builder team</option>
                 {t.clueSetId && !clueSets.some((s) => s.id === t.clueSetId) && <option value={t.clueSetId}>Removed in the Builder: plays the defaults</option>}
@@ -77,14 +80,14 @@ export function Teams() {
               })()}</td>
               <td>{(() => {
                 const playing = started.has(t.wave) && db.players.some((p) => p.teamId === t.id);
-                return <button className="mini" style={{ color: playing ? undefined : 'var(--error)' }} disabled={playing} title={playing ? 'Its wave has started: remove its players first if they’ve left' : undefined} onClick={() => void removeTeam(t)}>Remove</button>;
+                return <button className="mini" style={{ color: playing ? undefined : 'var(--error)' }} disabled={playing} title={playing ? 'It’s playing: remove its players first if they’ve left' : undefined} onClick={() => void removeTeam(t)}>Remove</button>;
               })()}</td>
             </tr>)}</tbody>
           </table>
         </div>
         <div className="row wrap" style={{ padding: 16, gap: 10 }}>
           <input className="fld sm" style={{ flex: '1 1 220px' }} placeholder="Team name, e.g. Team Hawthorn" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-          <select className="fld sm" style={{ width: 110 }} value={wave} onChange={(e) => setWave(+e.target.value)}>{[1, 2, 3, 4].map((w) => <option key={w} value={w}>Wave {w}</option>)}</select>
+          {wavesOn && <select className="fld sm" style={{ width: 110 }} aria-label="Wave" value={pickedWave} onChange={(e) => setWave(+e.target.value)}>{[1, 2, 3, 4].map((w) => <option key={w} value={w}>Wave {w}</option>)}</select>}
           <button className="primary-sm" onClick={add}>Add team</button>
         </div>
       </section>

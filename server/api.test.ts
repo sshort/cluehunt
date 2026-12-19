@@ -391,6 +391,9 @@ describe('organiser games', () => {
     const r = await call('GET', '/organiser/games', { cookie: owner });
     expect(r.json.games).toHaveLength(1);
     expect(r.json.games[0]).toMatchObject({ slug: 'sedgeford', role: 'owner', version: expect.any(Number) });
+    // Where its live run is, for the games lists: the demo's sample run has started.
+    expect(r.json.games[0].run).toMatchObject({ status: 'live', teams: expect.any(Number), players: expect.any(Number), startedAt: expect.any(Number) });
+    expect(r.json.games[0].run.teams).toBeGreaterThan(0);
     expect((await call('GET', '/organiser/games', { cookie: other })).json.games).toEqual([]);
   });
 
@@ -1021,7 +1024,7 @@ describe('organiser devices sync', () => {
     const kept = (await call('GET', '/organiser/games/sedgeford/sync', { cookie: owner })).json.events.filter((e: { session: string }) => e.session === 'live');
     expect(kept.map((e: { kind: string }) => e.kind)).toEqual(['day']);
     // Bad times are dropped, the length capped, unknown fields gone.
-    expect(kept[0].data).toEqual({ hosts: 'Sam & Alex', date: 'Sat 19 December', windowStart: '18:30', windowEnd: '', hideTopAfter: '', timeLimitMin: 1440 });
+    expect(kept[0].data).toEqual({ hosts: 'Sam & Alex', date: 'Sat 19 December', windowStart: '18:30', windowEnd: '', hideTopAfter: '', timeLimitMin: 1440, waves: false });
     const preview = (await call('GET', '/play/sedgeford')).json.hunt;
     expect([preview.couple, preview.date, preview.timeLimitMin]).toEqual(['Sam & Alex', 'Sat 19 December', 1440]);
     await db.query("delete from events where kind = 'day'");
@@ -1099,7 +1102,7 @@ describe('Printed join codes', () => {
   it('makes a live team when the first player joins with a printed code, and again after a new run', async () => {
     const d = sampleHuntDB();
     d.draft.features = { ...d.draft.features, teams: true };
-    d.draft.joinCodes = [{ label: 'Table 1', code: 'TABL-PRINTED12' }, { label: 'Red', code: 'REDX-PRINTED34', clueSetId: 'red' }];
+    d.draft.joinCodes = [{ label: 'Table 1', code: 'TABL-PRINTED12' }, { label: 'Red', code: 'REDX-PRINTED34', clueSetId: 'red' }, { label: 'Red 2', code: 'BLUE-PRINTED56', clueSetId: 'red' }];
     d.draft.clueSets = [{ id: 'red', name: 'Red', overrides: {} }];
     d.teams = d.teams.filter((t) => t.session !== 'live');
     d.players = d.players.filter((p) => d.teams.some((t) => t.id === p.teamId));
@@ -1134,6 +1137,19 @@ describe('Printed join codes', () => {
       expect(await liveTeams()).toEqual([]);
       expect((await join('Cal')).status).toBe(201);
       expect(await liveTeams()).toHaveLength(1);
+      // Once the hunt has started, a printed code's team waits for the next wave; with waves off
+      // (the default) it joins the running one and starts as it joins.
+      const post = (events: unknown[]) => call('POST', '/organiser/games/printed-code-test/events', { cookie, body: { events } });
+      const joinAs = (name: string, teamCode: string) => call('POST', '/play/printed-code-test/join', { body: { name, mode: 'team', teamCode, starterKey: d.draft.starterKey } });
+      const waveOf = async (code: string) => ((await call('GET', '/organiser/games/printed-code-test/sync', { cookie })).json.teams as { code: string; wave: number }[]).find((t) => t.code === code)?.wave;
+      for (const wavesOn of [false, true]) {
+        expect((await call('POST', '/organiser/games/printed-code-test/reset-live', { cookie })).status).toBe(200);
+        if (wavesOn) expect((await post([{ id: 'e_day', t: Date.now(), kind: 'day', session: 'live', data: { waves: true } }])).status).toBe(200);
+        expect((await joinAs('Rae', 'REDX-PRINTED34')).status).toBe(201);
+        expect((await post([{ id: `e_w_${wavesOn}`, t: Date.now(), kind: 'wave', session: 'live', data: { n: 1, teams: 1 } }])).status).toBe(200);
+        expect((await joinAs('Bo', 'BLUE-PRINTED56')).status).toBe(201);
+        expect(await waveOf('BLUE-PRINTED56')).toBe(wavesOn ? 2 : 1);
+      }
     } finally {
       await db.query("delete from games where slug = 'printed-code-test'");
     }

@@ -1052,7 +1052,11 @@ function joinLocal(opts: { name: string; mode: JoinMode; teamCode?: string }): J
     const code = E.normalizeCode(opts.teamCode ?? '');
     team = code ? db.teams.find((t) => E.normalizeCode(t.code) === code && !t.bot) : undefined;
     const printed = !team && opts.mode === 'team' ? printedJoinCode(liveHunt(), code) : undefined;
-    if (printed) team = { id: uid('t'), name: printed.label || 'Team', code: printed.code, wave: live.wavesStarted.size ? Math.max(...live.wavesStarted.keys()) + 1 : 1, session: 'live', ...(printed.clueSetId && liveHunt().clueSets?.some((s) => s.id === printed.clueSetId) ? { clueSetId: printed.clueSetId } : {}) };
+    if (printed) {
+      const clueSetId = printed.clueSetId && liveHunt().clueSets?.some((s) => s.id === printed.clueSetId) ? printed.clueSetId : undefined;
+      const wave = E.printedTeamWave(live.wavesStarted.size ? Math.max(...live.wavesStarted.keys()) : 0, E.eventDay(liveHunt(), db.events).waves, !!liveHunt().clueSets?.length && !clueSetId);
+      team = { id: uid('t'), name: printed.label || 'Team', code: printed.code, wave, session: 'live', ...(clueSetId ? { clueSetId } : {}) };
+    }
     if (!team) return { ok: false, error: opts.mode === 'rejoin' ? 'We don’t recognise that code. It’s your team code, or the code shown on your clue screen if you play solo.' : 'We don’t recognise that team code. It’s on your table card.' };
     const own = opts.mode === 'rejoin' && isSoloCode(team.code) ? db.players.find((p) => p.teamId === team!.id) : undefined;
     if (own) {
@@ -1085,6 +1089,19 @@ export function teamState(d: DB, team: Team) {
   const hunt = huntForTeam(huntForClueSet(liveHunt(d), team), team, d.events);
   const session = E.sessionState(d.events, team.session);
   return { hunt, session, st: E.deriveTeam(hunt, team, d.events, session) };
+}
+
+/**
+ * Teams whose wave hasn't started: `ready` can start now; `blocked` joined but still need a Builder
+ * team. `joined` counts the ready teams that have players (the ones worth saying "start" for).
+ */
+export function waitingToStart(d: DB, session: SessionKind = 'live') {
+  const started = E.sessionState(d.events, session).wavesStarted;
+  const waiting = d.teams.filter((t) => t.session === session && !started.has(t.wave));
+  const hasPlayers = (t: Team) => d.players.some((p) => p.teamId === t.id);
+  const blocked = unassignedTeams(liveHunt(d), waiting.filter(hasPlayers));
+  const ready = waiting.filter((t) => !blocked.includes(t));
+  return { ready, blocked, joined: ready.filter(hasPlayers).length };
 }
 
 /** The live run's final standings, best first: what a new run keeps under Past runs. */
@@ -1293,6 +1310,19 @@ export const gm = {
     const ids = db.teams.filter((t) => t.session === session && t.wave === n).map((t) => t.id);
     const routes = assignRoutes(liveHunt(), ids, n);
     append(session, [{ kind: 'wave', data: { n, teams: ids.length, ...(Object.keys(routes).length ? { routes } : {}) } }]);
+  },
+  /**
+   * Waves off: start every team that's waiting, together. Before the hunt that's everyone, in wave 1;
+   * after it, late teams start now in a wave of their own. Teams that still need a Builder team wait.
+   */
+  startWaiting(session: SessionKind = 'live') {
+    const { ready } = waitingToStart(db, session);
+    const started = E.sessionState(db.events, session).wavesStarted;
+    if (!ready.length && started.size) return;
+    const n = started.size ? Math.max(...started.keys()) + 1 : 1;
+    const ids = new Set(ready.map((t) => t.id));
+    update((d) => { for (const t of d.teams) if (ids.has(t.id)) t.wave = n; });
+    gm.startWave(n, session);
   },
   pause(session: SessionKind = 'live') {
     append(session, [{ kind: 'pause' }]);

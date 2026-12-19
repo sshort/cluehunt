@@ -96,6 +96,8 @@ export interface ServerGame {
   publishedAt: string | null;
   savedAt: string | null;
   demo?: boolean;
+  /** Where its live run is: not started (waiting), live, paused or ended; who has joined. */
+  run?: { status: 'waiting' | 'live' | 'paused' | 'ended'; teams: number; players: number; startedAt: number | null };
 }
 
 /** A finished run's final standings, kept when the game is cleared for the next group. */

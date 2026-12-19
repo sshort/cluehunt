@@ -68,7 +68,8 @@ import { doorKey, downloadText } from '../components/Qr';
 import * as E from '../shared/engine';
 import type { Hunt } from '../shared/types';
 import { featuresOf } from '../shared/features';
-import { teamMark, unassignedTeams } from '../shared/clueSets';
+import { teamMark } from '../shared/clueSets';
+import { RunPanel } from './RunPanel';
 import { AssignWaiting } from './AssignWaiting';
 import { TeamBadge } from '../components/TeamBadge';
 import { allTeamStates, AUDIT_KINDS, eventText, gm, isSoloCode, runResults, update, useDB, useNow, useOpenGame } from '../shared/store';
@@ -167,7 +168,7 @@ function ScoreDetails({ state: s, rank, tie, now, onClose }: { state: E.TeamStat
     <dialog ref={ref} className="install-dialog" aria-label={`Score details for ${s.team.name}`} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()} style={{ width: 'min(560px, calc(100vw - 32px))', maxWidth: 'none', maxHeight: '85vh', overflowY: 'auto' }}>
       <div className="col" style={{ gap: 14 }}>
         <div className="spread" style={{ gap: 12 }}><h2 style={{ fontSize: 20, fontWeight: 600 }}>{s.team.name} · score details</h2><button className="mini" onClick={() => ref.current?.close()}>Close</button></div>
-        <div className="small muted">{rank ? `Rank #${rank}` : 'Waiting for wave'} · {s.finished ? 'Finished' : s.started ? `${s.index} checkpoints solved` : 'Not started'} · {s.started ? `${E.fmtDuration(E.elapsedMs(s, now))} elapsed${s.finished ? '' : ' so far'}` : 'No elapsed time'}</div>
+        <div className="small muted">{rank ? `Rank #${rank}` : 'Not started'} · {s.finished ? 'Finished' : s.started ? `${s.index} checkpoints solved` : 'Not started'} · {s.started ? `${E.fmtDuration(E.elapsedMs(s, now))} elapsed${s.finished ? '' : ' so far'}` : 'No elapsed time'}</div>
         <div className="col" style={{ gap: 6 }}>
           {s.breakdown.length === 0 && <span className="small muted">No points earned or lost yet.</span>}
           {s.breakdown.map((b, i) => <div key={i} className="spread small" style={{ gap: 12, borderBottom: '1px solid var(--border)', paddingBottom: 5 }}><span>{b.label}</span><b style={{ color: b.pts < 0 ? 'var(--error)' : undefined, whiteSpace: 'nowrap' }}>{b.pts > 0 ? '+' : ''}{b.pts}</b></div>)}
@@ -188,7 +189,7 @@ export function GamesMaster() {
   const db = useDB();
   const game = useOpenGame();
   const now = useNow(1000);
-  const { hunt, session, states } = allTeamStates(db, 'live');
+  const { hunt, states } = allTeamStates(db, 'live');
   const day = E.eventDay(hunt, db.events);
   const [text, setText] = useState('');
   const [msgTo, setMsgTo] = useState<E.TeamState | null>(null);
@@ -204,16 +205,6 @@ export function GamesMaster() {
   const [joinQr, setJoinQr] = useState(false);
   const [schedMin, setSchedMin] = useState(10);
   const [sent, setSent] = useState('');
-  // Wave 1 can always start, even before anyone has joined: solo players who join later go into
-  // the latest started wave and begin at once; teams start when their own wave does.
-  const waves = [...new Set([...(session.wavesStarted.size ? [] : [1]), ...db.teams.filter((t) => t.session === 'live').map((t) => t.wave)])].sort((a, b) => a - b);
-  const nextWave = waves.find((w) => !session.wavesStarted.has(w) && (!hunt.clueSets?.length || db.teams.some((t) => t.session === 'live' && t.wave === w && db.players.some((p) => p.teamId === t.id))));
-  const waveTeams = db.teams.filter((t) => t.session === 'live' && t.wave === nextWave && db.players.some((p) => p.teamId === t.id));
-  const missingClueSets = unassignedTeams(hunt, waveTeams);
-  const clueSetReady = !hunt.clueSets?.length || (waveTeams.length > 0 && missingClueSets.length === 0);
-  const startedWaves = [...session.wavesStarted.entries()].sort((a, b) => b[0] - a[0]);
-  const latest = startedWaves[0];
-  const firstStart = Math.min(...[...session.wavesStarted.values()]);
 
   const playing = states.filter((s) => s.started && !s.finished);
   const atCryptex = states.filter((s) => s.finished || s.index === E.finaleIndex(hunt)).length;
@@ -259,7 +250,6 @@ export function GamesMaster() {
   const f = featuresOf(hunt);
   const raceLock = !!E.physicalLock(hunt)?.second; // a second lock on the box: the GM can swap who has which
   const lastHelp = (teamId: string) => [...db.events].reverse().find((e) => e.kind === 'help' && e.teamId === teamId && e.session === 'live');
-  const status = session.ended ? ['ENDED', '#56645B'] : session.paused ? ['PAUSED', '#B5832A'] : ['LIVE', '#2F6B4F'];
   // What phones did lately: joins and messages to the Games Master (test play is labelled).
   const playerName = (id?: string) => db.players.find((p) => p.id === id)?.name ?? 'Someone';
   const teamOf = (id?: string) => db.teams.find((t) => t.id === id);
@@ -273,7 +263,7 @@ export function GamesMaster() {
   const liveTeams = states.length;
   const newRun = async () => {
     const keep = game.cloud ? 'This run’s final standings are kept under Past runs (with a CSV download).' : 'This game is only on this device, so its results are downloaded as a CSV first.';
-    if (!confirm(`Start a new run for the next group?\n\n${keep}\n\nThen all ${liveTeams} team${liveTeams === 1 ? '' : 's'}, their players and progress are cleared, and phones that joined are signed out. The hunt, join QR and starter key stay the same: the next group joins as normal, and you start them with Start wave 1.`)) return;
+    if (!confirm(`Start a new run for the next group?\n\n${keep}\n\nThen all ${liveTeams} team${liveTeams === 1 ? '' : 's'}, their players and progress are cleared, and phones that joined are signed out. The hunt, join QR and starter key stay the same: the next group joins as normal, and you start them from the Console.`)) return;
     if (!game.cloud) downloadText(`${game.slug}-results.csv`, resultsCsv(runResults(db)), 'text/csv');
     setResetting(true);
     const err = await gm.resetLive(true);
@@ -333,34 +323,10 @@ export function GamesMaster() {
       <GameBar app="gm" />
       <header className="desk-header">
         <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
-        <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: status[1], color: '#fff', padding: '5px 10px', borderRadius: 999 }}>{status[0]}</span>
         <CopyBadge />
-        <span style={{ fontSize: 14, color: 'var(--muted)' }}>
-          {hunt.title}
-          {latest ? ` · Wave ${latest[0]} started ${E.fmtClock(latest[1])} · ${Math.round((now - firstStart) / 60000)} min elapsed` : ' · not started'}
-          {latest && day.timeLimitMin && !session.ended ? <b style={{ color: latest[1] + day.timeLimitMin * 60000 - now <= 15 * 60000 ? 'var(--error)' : 'var(--ink)', fontWeight: 600 }}>{(() => {
-            const left = latest[1] + day.timeLimitMin * 60000 - now;
-            return left > 0 ? ` · ${Math.ceil(left / 60000)} min left` : ' · time’s up';
-          })()}</b> : null}
-        </span>
+        <span style={{ fontSize: 14, color: 'var(--muted)' }}>{hunt.title}</span>
         <div className="row wrap" style={{ marginLeft: 'auto' }}>
           <button className="ghost" onClick={() => setJoinQr(true)}>Join QR</button>
-          {nextWave !== undefined && !session.ended && <button className="brass-btn" onClick={() => gm.startWave(nextWave)} disabled={!clueSetReady} title={!clueSetReady ? 'Everyone in this wave needs a team first: put solo players in a team, and choose the version each team plays (see above).' : states.length ? undefined : 'Nobody has joined yet. Anyone who joins after this starts straight away.'}>{states.length || session.wavesStarted.size ? `Start wave ${nextWave}` : 'Start the hunt'}</button>}
-          {!clueSetReady && <Link to={O.gm('teams')} className="small" style={{ color: 'var(--brass-text)' }}>{(() => {
-            if (!missingClueSets.length) return 'Wait for a team to join with its team code';
-            const solo = missingClueSets.filter((t) => isSoloCode(t.code)).length;
-            const teams = missingClueSets.length - solo;
-            return [teams && `${teams} team${teams === 1 ? ' needs' : 's need'} a Builder team`, solo && `${solo} solo player${solo === 1 ? ' needs' : 's need'} a team`].filter(Boolean).join(' · ');
-          })()}</Link>}
-          {!session.ended && <button className="ghost" onClick={() => (session.paused ? gm.resume() : gm.pause())}>{session.paused ? 'Resume all' : 'Pause all'}</button>}
-          {!session.ended ? (
-            <button className="ghost" onClick={() => confirm('End the hunt for everyone?') && gm.end()}>End hunt</button>
-          ) : (
-            <>
-              {!session.revealed && <button className="brass-btn" onClick={() => gm.reveal()}>Reveal results</button>}
-              <button className={session.revealed ? 'brass-btn' : 'ghost'} disabled={resetting} onClick={newRun}>{resetting ? 'Starting…' : 'Start a new run'}</button>
-            </>
-          )}
         </div>
       </header>
       <GmNav />
@@ -385,6 +351,7 @@ export function GamesMaster() {
       )}
 
       <div className="desk-main">
+        <RunPanel newRun={newRun} resetting={resetting} />
         <div className="stats">
           <div className="card stat"><span>Teams playing</span><span className="num">{playing.length} <small>of {states.length}</small></span></div>
           <div className="card stat"><span>{f.cryptex ? "Reached the cryptex" : "Finished"}</span><span className="num">{atCryptex}</span></div>
@@ -416,7 +383,7 @@ export function GamesMaster() {
                         <td className="nowrap">
                           <div className="col" style={{ gap: 2 }}>
                             <span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} piece={pieces.get(s.team.id)} logo={logoOf(s.team.id)} name={s.team.name} onPick={() => setPieceFor(s.team.id)} /><b style={{ fontWeight: 600 }}>{s.team.name}</b></span>
-                            <span className="small muted" title={players.map((p) => p.name).join(', ')} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{players.length ? players.map((p) => p.name).join(', ') : 'No players yet'} · wave {s.team.wave}</span>
+                            <span className="small muted" title={players.map((p) => p.name).join(', ')} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{players.length ? players.map((p) => p.name).join(', ') : 'No players yet'}{day.waves ? ` · wave ${s.team.wave}` : ''}</span>
                             {isSoloCode(s.team.code) && players.some((p) => (soloNames.get(p.name.trim().toLowerCase()) ?? 0) > 1) && <span className="small" style={{ color: 'var(--brass-text)', fontWeight: 600 }} title="Another solo player has the same name: maybe one person on two phones or browsers. Players → Remove takes out the spare.">Possible duplicate</span>}
                             {s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Asked for help {E.fmtClock(s.helpAt)}</span>}
                             {s.awaiting && <span className="small" style={{ color: 'var(--brass-text)', fontWeight: 600 }}>Waiting for you to check {s.stop?.name ?? 'this checkpoint'} · since {E.fmtClock(s.awaiting.t)}</span>}

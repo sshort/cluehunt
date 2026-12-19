@@ -10,7 +10,7 @@ import { parseHuntFile, type ImportResult } from '../shared/io';
 import { blankHunt } from '../shared/games';
 import { JoinQrActions } from '../components/JoinQr';
 import { doorKey, joinUrl, Qr } from '../components/Qr';
-import { buildPath, cleanSlugInput, gmPath, joinPath } from '../shared/slug';
+import { buildPath, cleanSlugInput, gmPath } from '../shared/slug';
 import { api, type ExampleHunt, type ServerGame } from '../shared/api';
 import { RemoteSignInTv } from '../auth/RemoteSignIn';
 import { changeServerSlug, deleteGame, deleteServerGame, reconcileServerGames, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
@@ -275,7 +275,7 @@ export function FeaturesSection() {
   );
 }
 
-const ROLE_NAMES: Record<string, string> = { owner: 'Owner', editor: 'Editor', gm: 'Games Master', crew: 'Setup' }; // the setup role is stored as "crew"
+export const ROLE_NAMES: Record<string, string> = { owner: 'Owner', editor: 'Editor', gm: 'Games Master', crew: 'Setup' }; // the setup role is stored as "crew"
 
 export { useOrganiser };
 
@@ -286,14 +286,12 @@ export { useOrganiser };
 export function GamesHome({ app }: { app: 'build' | 'gm' }) {
   const { games: local } = useGames();
   const { who, setWho, check } = useOrganiser();
-  const nav = useNavigate();
   const [mine, setMine] = useState<ServerGame[] | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [deleting, setDeleting] = useState<ServerGame | null>(null);
   const signedIn = !!who && who !== 'offline';
   useEffect(() => {
     if (!signedIn) return setMine(null);
@@ -350,33 +348,9 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
             ) : shown.length === 0 ? (
               <span className="muted" style={{ padding: '0 16px 16px' }}>No games yet. {app === 'build' ? 'Press + New game to make one.' : <Link to="/build/games">Make one in the Builder.</Link>}</span>
             ) : (
-              <div className="scroll-x">
-                <table>
-                  <thead><tr><th>Game</th><th>Players join at</th><th>Your role</th><th>Published</th><th></th></tr></thead>
-                  <tbody>
-                    {shown.map((g) => (
-                      <tr key={g.id}>
-                        <td><b style={{ fontWeight: 600 }}>{g.title}</b></td>
-                        <td className="muted nowrap">{joinPath(g.slug)}</td>
-                        <td className="muted">{ROLE_NAMES[g.role] ?? g.role}</td>
-                        <td className="muted">{g.version ? `v${g.version}` : 'Not yet'}</td>
-                        <td>
-                          <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
-                            {app === 'gm' ? (
-                              <button className="primary-sm" onClick={() => nav(gmPath(g.slug, g.role === 'crew' ? 'setup' : ''))}>{g.role === 'crew' ? 'Set up' : 'Run'}</button>
-                            ) : (
-                              <>
-                                <button className="primary-sm" onClick={() => nav(buildPath(g.slug))}>Edit</button>
-                                {g.role === 'owner' && <button className="mini" style={{ color: 'var(--error)' }} onClick={() => setDeleting(g)}>Delete</button>}
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="game-cards">
+                {shown.map((g) => <GameCard key={g.id} game={g} app={app} />)}
+              </ul>
             )}
           </section>
         )}
@@ -401,8 +375,46 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
         )}
       </div>
       {creating && <NewGameDialog onClose={() => setCreating(false)} />}
-      {deleting && <DeleteGameDialog game={deleting} onClose={(done) => { setDeleting(null); if (done) api.myGames().then((r) => setMine(r.games), () => {}); }} />}
     </div>
+  );
+}
+
+/**
+ * Where a game's live run is, as a coloured chip: not published, not started (with who has joined),
+ * live, paused or ended. `big` for the game page.
+ */
+export function RunChip({ game, big }: { game: ServerGame; big?: boolean }) {
+  const r = game.run;
+  const joined = r && r.teams ? ` · ${r.teams} team${r.teams === 1 ? '' : 's'}` : '';
+  const [cls, text] = !game.version
+    ? ['draft', 'Not published']
+    : !r || r.status === 'waiting'
+      ? ['waiting', `Not started${r?.teams ? ` · ${r.teams} joined` : ''}`]
+      : r.status === 'live' ? ['live', `Live${joined}`] : r.status === 'paused' ? ['paused', `Paused${joined}`] : ['ended', 'Ended'];
+  return <span className={`run-chip ${cls}${big ? ' big' : ''}`}>{cls === 'live' && <span className="run-dot" aria-hidden />}{text}</span>;
+}
+
+/** What a game's main button does for your role: run it, edit it, or (the setup role) set it up. */
+export function mainAction(game: ServerGame, app: 'build' | 'gm' | 'page'): { label: string; to: string } {
+  const canEdit = game.role === 'owner' || game.role === 'editor';
+  if (game.role === 'crew') return { label: 'Set up', to: gmPath(game.slug, 'setup') };
+  if (app === 'build' || (app === 'page' && canEdit && !game.version)) return { label: 'Edit', to: buildPath(game.slug) };
+  return { label: 'Run', to: gmPath(game.slug) };
+}
+
+/** One game in a games list: the card opens the game's page; its button does the usual thing. */
+function GameCard({ game: g, app }: { game: ServerGame; app: 'build' | 'gm' }) {
+  const main = mainAction(g, app);
+  return (
+    <li className="game-card">
+      <Link to={`/games/${encodeURIComponent(g.slug)}`} state={{ from: app }} className="game-card-main" aria-label={`${g.title} (${g.slug}): details`}>
+        <span className="game-card-title">{g.title}</span>
+        <span className="game-card-meta">/g/{g.slug} · {ROLE_NAMES[g.role] ?? g.role}{g.version ? ` · v${g.version}` : ''}</span>
+        <RunChip game={g} />
+      </Link>
+      <span className="game-card-chev" aria-hidden>›</span>
+      <Link to={main.to} className="primary-sm game-card-go">{main.label}</Link>
+    </li>
   );
 }
 
@@ -467,7 +479,7 @@ export function GameLinkCard() {
 }
 
 /** Delete a server game for good, after typing its link: every run, team, player and picture goes. */
-function DeleteGameDialog({ game, onClose }: { game: ServerGame; onClose: (deleted: boolean) => void }) {
+export function DeleteGameDialog({ game, onClose }: { game: ServerGame; onClose: (deleted: boolean) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);

@@ -152,7 +152,7 @@ function ClueBody() {
       {!st.started ? (
         <section className="card r16">
           <h1 className="display" style={{ fontSize: 24 }}>Almost time</h1>
-          <p style={{ lineHeight: 1.5 }}>You’re in wave {me.team.wave}. The Games Master will start it soon; your first clue appears here automatically.</p>
+          <p style={{ lineHeight: 1.5 }}>{E.eventDay(hunt, db.events).waves ? `You’re in wave ${me.team.wave}. The Games Master will start it soon` : 'The Games Master will start the hunt soon'}; your first clue appears here automatically.</p>
         </section>
       ) : st.finished ? (
         <section className="card r16" style={{ background: 'var(--ink)', color: 'var(--bg)', border: 0 }}>
