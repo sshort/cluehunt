@@ -761,7 +761,7 @@ function SliceformSettings({ p, edit }: { p: SliceformPuzzle; edit: EditFn<Slice
       Mark each strip’s place and way round: notches cut in its left end (easier)
     </label>
     <span className="small muted" style={{ flex: '1 1 100%', lineHeight: 1.5 }}>
-      Built, it’s {p.widthMm} × {Math.round(g.railLength)} mm and {Math.round(g.low + g.rise)} mm tall at the top of the dome. Up to {sliceformMaxLetters(p.widthMm)} letters fit at this width. More strips hide the letters better, but each one has to be the right way round. The slots are {Math.round(g.slot * 100) / 100} mm wide, for card {p.cardMm} mm thick: set it under Card or paper.
+      Built, it’s {p.widthMm} × {Math.round(g.railLength)} mm ({Math.round(g.frameWidth)} mm across its frame) and {Math.round(g.low + g.rise)} mm tall at the top of the dome. The frame drops over the top and keeps every strip in place across. Up to {sliceformMaxLetters(p.widthMm)} letters fit at this width. More strips hide the letters better, but each one has to be the right way round. The slots are {Math.round(g.slot * 100) / 100} mm wide, for card {p.cardMm} mm thick: set it under Card or paper.
     </span>
   </>;
 }
