@@ -8,7 +8,7 @@ import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytal
 import { SLICEFORM_FRAME, SLICEFORM_FRAME_Z, SLICEFORM_SHEET_MM, sliceformFramePath, sliceformFrameSvg, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformNotches, sliceformRailPath, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
 import { TANGRAM_PIECES, tangramCutSvg, tangramPrintSvg, tangramQr, type TangramPuzzle } from './puzzleTangram';
 import { PRINT_THEN_CUT_MM } from './puzzleJigsaw';
-import { acrosticBoardCutSvg, acrosticBoardSvg, acrosticSheetCount, acrosticStripsSvg, acrosticEntries, acrosticRead, acrosticStrips, acrosticStripsCutSvg, type AcrosticPuzzle } from './puzzleAcrostic';
+import { ACROSTIC_SLIT_W, acrosticBoardCutSvg, acrosticBoardSvg, acrosticSheetCount, acrosticStripsSvg, acrosticEntries, acrosticRead, acrosticStrips, acrosticStripsCutSvg, type AcrosticPuzzle } from './puzzleAcrostic';
 import { wheelDecode, wheelLayout, type CipherWheelPuzzle } from './puzzleWheel';
 import { sealHunt } from './seal';
 import type { Hunt } from './types';
@@ -271,8 +271,21 @@ describe('Letter grid and mask puzzles', () => {
       const strips = acrosticStrips(p, v);
       expect(strips).toHaveLength(v.answer.length + 3);
       expect(strips).toEqual(expect.arrayContaining(['TABLE', 'RIVET', 'EMBER']));
-      expect(acrosticBoardCutSvg(p, v).match(/<path[^>]*e00000/g)).toHaveLength(v.answer.length); // a slit per clue
-      expect(acrosticStripsCutSvg(p, v, 0).match(/<rect/g)).toHaveLength(strips.length);
+      // Each cut file is one shape, so Design Space keeps the slits in the board and the strips where they print.
+      const board = acrosticBoardCutSvg(p, v);
+      expect(board.match(/<path[^>]*e00000/g)).toHaveLength(1);
+      expect(board.match(/<rect/g)).toBeNull();
+      const shapes = board.match(/<path d="([^"]+)"/)![1].split('Z').filter((x) => x.trim());
+      expect(shapes).toHaveLength(1 + v.answer.length); // the outline, and a closed slit per clue
+      expect(shapes.every((x) => x.trim().startsWith('M'))).toBe(true);
+      // Each slit is an opening wide enough for a card strip (not a bare line), as long as before.
+      const slits = shapes.slice(1).map((x) => x.match(/-?[\d.]+/g)!.map(Number)).map(([x0, y0, x1, y1]) => ({ w: x1 - x0, h: y1 - y0 }));
+      for (const sl of slits) { expect(sl.w).toBeCloseTo(ACROSTIC_SLIT_W, 2); expect(sl.h).toBeCloseTo(13, 2); }
+      expect(ACROSTIC_SLIT_W).toBeGreaterThanOrEqual(1);
+      expect(acrosticBoardSvg(p, v)).toContain(`stroke-width="${ACROSTIC_SLIT_W}"`); // printed as wide as it's cut
+      const stripCut = acrosticStripsCutSvg(p, v, 0);
+      expect(stripCut.match(/<path[^>]*e00000/g)).toHaveLength(1);
+      expect(stripCut.match(/<path d="([^"]+)"/)![1].split('Z').filter((x) => x.trim())).toHaveLength(strips.length);
     }
     expect(acrosticEntries('Egg - Laid at Easter\nIce-cream: Cold: and sweet')).toEqual([{ word: 'EGG', clue: 'Laid at Easter' }, { word: 'ICECREAM', clue: 'Cold: and sweet' }]);
     // Files: board, strips and their cut files per team; by hand, no cut files.

@@ -95,7 +95,14 @@ const INK = '#152d26';
 const FAINT = '#c6d3cb';
 const SHADE = '#f3e3b5';
 const rowTop = (i: number) => BY + HEAD + i * PITCH + (PITCH - STRIP) / 2;
-const slit = (i: number) => `M ${n(SLIT_X)} ${n(rowTop(i) - 0.5)} v ${STRIP + 1}`;
+/**
+ * A slit: an opening ACROSTIC_SLIT_W wide (room for a card strip to pass, where a bare cut line has
+ * none), half a millimetre longer at each end than a strip is wide.
+ */
+export const ACROSTIC_SLIT_W = 1;
+const slitTop = (i: number) => rowTop(i) - 0.5;
+const SLIT_LEN = STRIP + 1;
+const slit = (i: number) => `M ${n(SLIT_X)} ${n(slitTop(i))} v ${SLIT_LEN}`;
 
 /** The board to print: its clues, numbered, a slit beside each and the shaded column that reads down. */
 export function acrosticBoardSvg(p: AcrosticPuzzle, v: PuzzleVariant): string {
@@ -111,7 +118,7 @@ export function acrosticBoardSvg(p: AcrosticPuzzle, v: PuzzleVariant): string {
       `<rect x="${n(SLIT_X)}" y="${n(top)}" width="${n(rowEnd - SLIT_X)}" height="${STRIP}" fill="none" stroke="${FAINT}" stroke-width="0.25" stroke-dasharray="1 1"/>`,
       `<text x="${BX + 5}" y="${n(mid)}" font-size="3.4" font-weight="700" dominant-baseline="central">${i + 1}.</text>`,
       ...lines.map((l, k) => `<text x="${BX + 12}" y="${n(ys[k])}" font-size="3" dominant-baseline="central">${esc(l)}</text>`),
-      `<path d="${slit(i)}" stroke="${INK}" stroke-width="0.4"/>`,
+      `<path d="${slit(i)}" stroke="${INK}" stroke-width="${ACROSTIC_SLIT_W}"/>`, // the opening, as wide as it's cut
     ].join('\n');
   });
   const size = boardSheet(g);
@@ -128,13 +135,24 @@ ${rows.join('\n')}
 </svg>`;
 }
 
-/** The board's Cricut cut file: its outline and the slits. */
+/** A closed rectangle as path data, corners rounded by r. */
+function box(x: number, y: number, w: number, h: number, r = 0): string {
+  if (!r) return `M ${n(x)} ${n(y)} H ${n(x + w)} V ${n(y + h)} H ${n(x)} Z`;
+  const a = (ex: number, ey: number) => `A ${r} ${r} 0 0 1 ${n(ex)} ${n(ey)}`;
+  return `M ${n(x + r)} ${n(y)} H ${n(x + w - r)} ${a(x + w, y + r)} V ${n(y + h - r)} ${a(x + w - r, y + h)} H ${n(x + r)} ${a(x, y + h - r)} V ${n(y + r)} ${a(x + r, y)} Z`;
+}
+
+
+/**
+ * The board's Cricut cut file: its outline and the slits as one shape (one path), so Design Space
+ * keeps the slits inside the board. As separate shapes it can lay them out on the mat apart from it.
+ */
 export function acrosticBoardCutSvg(p: AcrosticPuzzle, v: PuzzleVariant): string {
   const g = acrosticGeometry(p, v);
+  const d = [box(BX, BY, BW, g.boardHeight, 2), ...Array.from({ length: g.rows }, (_, i) => box(SLIT_X - ACROSTIC_SLIT_W / 2, slitTop(i), ACROSTIC_SLIT_W, SLIT_LEN))];
   return `${sheetOpen(boardSheet(g))}
 <g id="cut">
-<rect x="${BX}" y="${BY}" width="${BW}" height="${n(g.boardHeight)}" rx="2" ${CUT}/>
-${Array.from({ length: g.rows }, (_, i) => `<path d="${slit(i)}" ${CUT}/>`).join('\n')}
+<path d="${d.join(' ')}" ${CUT}/>
 </g>
 </svg>`;
 }
@@ -184,13 +202,13 @@ ${strips.join('\n')}
 </svg>`;
 }
 
-/** The strips' Cricut cut file: one rectangle per strip. */
+/** The strips' Cricut cut file: a rectangle per strip, all in one path, so they stay where the strips print. */
 export function acrosticStripsCutSvg(p: AcrosticPuzzle, v: PuzzleVariant, sheet: number): string {
   const g = acrosticGeometry(p, v);
-  const rects = stripPlaces(p, v).filter((s) => s.sheet === sheet).map(({ x, y }) => `<rect x="${n(x)}" y="${n(y)}" width="${n(g.stripLength)}" height="${STRIP}" ${CUT}/>`);
+  const d = stripPlaces(p, v).filter((s) => s.sheet === sheet).map(({ x, y }) => box(x, y, g.stripLength, STRIP));
   return `${sheetOpen(stripSheet(p, v, sheet))}
 <g id="cut">
-${rects.join('\n')}
+<path d="${d.join(' ')}" ${CUT}/>
 </g>
 </svg>`;
 }

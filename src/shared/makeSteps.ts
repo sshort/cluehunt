@@ -159,7 +159,7 @@ function kindSteps(p: MadePuzzle, variants: PuzzleVariant[], files: PrintableFil
           text: `The strips are the words, one to a strip, with any decoys mixed in. ${hand ? 'Print each team’s strip sheets at 100% (no “fit to page”) on paper or thin card.' : attach('each strip sheet', ' on paper or thin card, one sheet at a time')}` },
         hand
           ? { id: 'cut', title: 'Cut them out', use: KNIFE, files: [], text: 'Cut out the board and every strip along their printed edges with a craft knife and steel ruler. Cut each slit along its dark line, right to both ends, so a strip slides through.' }
-          : { id: 'cut', title: 'Cut them out', use: PTC_CUT, files: named(files, /-(board|strips(-\d+)?)-cut\.(svg|png)$/), text: 'Put each printed sheet on the mat: Design Space reads the marks and cuts the board’s outline and slits, or the strips. Push the slits open with a fingernail.' },
+          : { id: 'cut', title: 'Cut them out', use: PTC_CUT, files: named(files, /-(board|strips(-\d+)?)-cut\.(svg|png)$/), text: 'Put each printed sheet on the mat: Design Space reads the marks and cuts the board’s outline and slits, or the strips. Each slit is a 1 mm opening: push out the thin sliver of card if it stays in.' },
         { id: 'check', title: 'Test it', files: [], check: 'read',
           text: 'Solve the clues and tuck the blank end of each word’s strip into the slit beside its clue, letters up, so the strip lies along its row. Read the shaded column top to bottom: it spells the answer. The decoy strips are left over.' },
         pack('Take the strips out, shuffle each team’s strips (decoys included) and put them in an envelope with that team’s board. Every team’s board and strips are different, so keep them together.'),
