@@ -131,7 +131,7 @@ function Check({ p, hunt, variants, these, kind, workshop, onArrival, arrivalHre
   if (!shows || !reads.length) return null;
   return (
     <ul className="small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
-      {reads.map((x) => <li key={x.key}>{x.name}{p.kind === 'parcel' ? `, the ${parcelSymbol(variants, x).name} under the tick` : ''}: it should {kind === 'scan' ? 'scan as' : 'read'} <b style={{ letterSpacing: '.08em' }}>{x.answer}</b></li>)}
+      {reads.map((x) => <li key={x.key}>{x.name}{p.kind === 'parcel' ? `, the ${parcelSymbol(variants, x).name} in the marked corner` : ''}: it should {kind === 'scan' ? 'scan as' : 'read'} <b style={{ letterSpacing: '.08em' }}>{x.answer}</b></li>)}
     </ul>
   );
 }

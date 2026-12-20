@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cleanPuzzle } from './io';
-import { PARCEL_PATTERNS, PARCEL_PATTERN_MM, PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelFiles, parcelPatternSvg, parcelLetters, parcelProblem, parcelRead, parcelSymbol, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
+import { PARCEL_CARD, PARCEL_CLEAR, PARCEL_PATTERNS, PARCEL_PATTERN_MM, PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelFiles, parcelPatternSvg, parcelLetters, parcelProblem, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
 import type { PuzzleVariant } from './puzzleKit';
 
 const p: ParcelPuzzle = { id: 'pz1', kind: 'parcel', name: 'Parcel', stopId: 'present', answer: '', seed: 'seed-1', decoys: 'STOCKING, SNOWBALL' };
@@ -28,21 +27,65 @@ describe('folded parcel', () => {
     expect(PARCEL_SYMBOLS.map((s) => parcelRead(p, two, two[0], s.key)).slice(1, 3)).toEqual(['STOCKING', 'SNOWBALL']);
   });
 
-  it('reads the windows from the back: the letter side’s places mirror the wrapper’s windows', () => {
-    // The wrapper's windows, across from the tick on its front.
-    const svg = parcelWrapperSvg(p, 8);
-    const windows = [...svg.matchAll(/M([\d.]+) ([\d.]+)H([\d.]+)V/g)].filter(([, x, , r]) => +r - +x === 12).map(([, x, y]) => [+x + 6 - 75, +y + 6 - 100]);
-    expect(windows).toEqual(PARCEL_WINDOWS.map((w) => [w.dx, w.y + 0]));
-    // Holly (x 10 on the symbol side) is at 50 on the letter side; a window right of the tick shows letters left of it.
-    const letters = parcelLetters(p, two, two[0]);
-    expect(letters.find((l) => l.y === 20 && l.text === 'EN')?.x).toBe(50 - 3);
-    expect(letters.find((l) => l.y === 40 && l.text === 'VE')?.x).toBe(50 + 5);
+  // The folding, worked out step by step (not with the module's own sums): a point on the letter side,
+  // from the card's centre, is at (−x, y) on the symbol side (glued back to back, TOP marks level);
+  // the card is turned `turn` clockwise, seen from inside; seen from outside, left and right swap.
+  const turnCw = (x: number, y: number, deg: number) => {
+    const r = (deg * Math.PI) / 180;
+    return [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
+  };
+  const fromOutside = (x: number, y: number, turn: number) => { const [ix, iy] = turnCw(-x, y, turn); return { x: -ix, y: iy }; };
+  // Which way a letter's "up" points from outside, in degrees (0: upright).
+  const upFromOutside = (letterTurn: number, turn: number) => {
+    const [ux, uy] = turnCw(0, -1, letterTurn);
+    const o = fromOutside(ux, uy, turn);
+    return Math.round((Math.atan2(o.x, -o.y) * 180) / Math.PI + 360) % 360;
+  };
+
+  it('shows each corner’s word upright in the windows, and nothing else near them, whichever way the card is turned', () => {
+    for (const team of two) {
+      const letters = parcelLetters(p, two, team);
+      for (const s of PARCEL_SYMBOLS) {
+        const word = parcelRead(p, two, team, s.key);
+        const k = PARCEL_WINDOWS.slice(0, 4);
+        k.forEach((w, i) => {
+          const near = letters.filter((l) => { const o = fromOutside(l.x, l.y, s.turn); return Math.max(Math.abs(o.x - w.x), Math.abs(o.y - w.y)) < PARCEL_CLEAR; });
+          expect(near, `${s.key} window ${i}`).toHaveLength(1); // its own pair, and nothing else within 11.5 mm
+          const o = fromOutside(near[0].x, near[0].y, s.turn);
+          expect(Math.hypot(o.x - w.x, o.y - w.y)).toBeLessThan(0.01); // in the middle of the window
+          expect(upFromOutside(near[0].turn, s.turn)).toBe(0); // upright
+          expect(near[0].text).toBe(word.slice(i * 2, i * 2 + 2));
+        });
+      }
+    }
   });
 
-  it('matches the Christmas kit’s corrected wrapper', () => {
-    const kit = readFileSync('public/printables/christmas-present/christmas-present-net.svg', 'utf8');
-    const centres = (svg: string) => [...svg.matchAll(/M([\d.]+) ([\d.]+)H([\d.]+)V/g)].filter(([, x, , r]) => +r - +x === 12).map(([, x, y]) => [+x + 6, +y + 6]);
-    expect(centres(parcelWrapperSvg(p, 8))).toEqual(centres(kit));
+  it('puts each symbol in the marked corner, upright, when the card is turned for it', () => {
+    const svg = parcelSymbolsSvg(p, two, two[1]);
+    for (const s of PARCEL_SYMBOLS) {
+      // The corner group the symbol's label is in: the last "translate(x y) rotate(r)" before it.
+      const before = svg.slice(0, svg.indexOf(`>${s.label}</text>`));
+      const m = [...before.matchAll(/translate\(([\d.]+) ([\d.]+)\) rotate\((-?\d+)\)/g)].pop()!;
+      // From the symbol side's centre, turned with the card (seen from inside): top left.
+      const [x, y] = turnCw(+m[1] - PARCEL_CARD / 2, +m[2] - PARCEL_CARD / 2, s.turn);
+      expect(x < -30 && y < -30, s.key).toBe(true);
+      expect((+m[3] + s.turn + 360) % 360, s.key).toBe(0); // drawn turned back, so upright there
+    }
+    // The team's own is ringed and marked.
+    expect(svg).toMatch(/YOURS/);
+    expect(svg).toContain('Your symbol: BELL');
+    expect(parcelSymbolsSvg(p, two, two[0])).toContain('Your symbol: HOLLY');
+  });
+
+  it('cuts the wrapper’s windows where the folded card shows its letters, and marks the top-left corner (inside)', () => {
+    const svg = parcelWrapperSvg(p, 8);
+    const centres = [...svg.matchAll(/M([\d.]+) ([\d.]+)H([\d.]+)V/g)].filter(([, x, , r]) => +r - +x === 12).map(([, x, y]) => [+x + 6, +y + 6]);
+    // Cut with the inside face up: from outside, left and right swap about the square's centre (75, 150).
+    expect(centres).toEqual(PARCEL_WINDOWS.map((w) => [75 - w.x, 150 + w.y]));
+    expect(svg).toContain('M29 112V104H37'); // the L score in the central square's top-left corner
+    expect([...parcelWrapperSvg(p, 5).matchAll(/M([\d.]+) [\d.]+H([\d.]+)V/g)].filter(([, x, r]) => +r - +x === 12)).toHaveLength(3); // three windows for five letters
+    // The card can't slide: 1.5 mm short of the square each way.
+    expect(PARCEL_CARD).toBe(97);
   });
 
   it('wants 3–8 letters, at most four teams, and one wrapper for all', () => {
@@ -53,10 +96,12 @@ describe('folded parcel', () => {
     expect(parcelProblem(p, [v('a', 'ROBIN'), v('b', 'ROBINS')])).toBeNull();
   });
 
-  it('makes a wrapper and a symbol side for everyone, and a letter side per team', () => {
+  it('makes a wrapper for everyone, and both sides of each team’s insert card', () => {
     const files = parcelFiles(p, two, { where: 'Checkpoint 7 · Wrap the Last Present', checkpointId: 'present' });
-    expect(files.map((f) => f.fileName)).toEqual(['parcel-wrapper.svg', 'parcel-symbols.png', 'parcel-elves-letters.png', 'parcel-reindeers-letters.png', ...PARCEL_PATTERNS.map((x) => `parcel-pattern-${x.key}.svg`)]);
-    expect(files[2].label).toMatch(/letter side \(holly\)/);
+    expect(files.map((f) => f.fileName)).toEqual(['parcel-wrapper.svg', 'parcel-elves-symbols.png', 'parcel-elves-letters.png', 'parcel-reindeers-symbols.png', 'parcel-reindeers-letters.png', ...PARCEL_PATTERNS.map((x) => `parcel-pattern-${x.key}.svg`)]);
+    expect(files[1].label).toMatch(/elves insert card: symbol side \(holly\)/);
+    expect(files[3].label).toMatch(/reindeers insert card: symbol side \(bell\)/);
+    expect(files[1].description).toMatch(/97 × 97 mm/);
   });
 
   it('offers wrapping patterns to print on the wrapper card, for every team, with a Print button', () => {

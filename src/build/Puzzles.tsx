@@ -70,7 +70,7 @@ export const KINDS: { kind: MadePuzzle['kind']; label: string; blurb: string; ma
   { kind: 'tangram', label: 'QR tangram', blurb: 'The seven tangram pieces cut from a square printed with the answer as a QR code (or a picture). Put the square back together and scan it in the app.', make: (id) => ({ id, kind: 'tangram', name: 'QR tangram', stopId: '', face: 'qr', sizeMm: 120, answer: '', answerOnPicture: true, guideLines: false, seed: newSeed() }) },
   { kind: 'scytale', label: 'Scytale (wrap strip)', blurb: 'A strip of jumbled letters that only reads when wound round the right thing: a pencil, a can, a drainpipe at the checkpoint. You give its diameter.', make: (id) => ({ id, kind: 'scytale', name: 'Scytale', stopId: '', diameterMm: 8, object: 'a pencil', answer: '', seed: newSeed() }) },
   { kind: 'sliceform', label: 'Sliceform (torch shadow)', blurb: 'Slotted card strips that build a dome. Each strip is just random holes; built the right way round, a torch shone through it lights up the answer in its shadow.', make: (id) => ({ id, kind: 'sliceform', name: 'Sliceform', stopId: '', widthMm: 160, strips: 6, cardMm: 0.4, answer: '', seed: newSeed() }) },
-  { kind: 'parcel', label: 'Folded parcel', blurb: 'A card wrapper with windows and a two-sided insert card per team. Teams line their symbol up with a tick, fold the wrapper round the card and turn it over: the windows spell the answer. Other symbols spell decoy words.', make: (id) => ({ id, kind: 'parcel', name: 'Folded parcel', stopId: '', answer: '', seed: newSeed() }) },
+  { kind: 'parcel', label: 'Folded parcel', blurb: 'A card wrapper with windows and a square, two-sided insert card per team. Teams turn the card so their ringed symbol is in the wrapper’s marked corner, fold the wrapper round it and turn it over: the windows spell the answer. Other corners spell decoy words.', make: (id) => ({ id, kind: 'parcel', name: 'Folded parcel', stopId: '', answer: '', seed: newSeed() }) },
   { kind: 'acrostic', label: 'Acrostic (word strips)', blurb: 'A board of numbered clues with a slit beside each, and a pile of word strips. Players tuck each clue’s word into its slit; the first letters, read down, spell the answer. Each team has its own words and clues; decoy strips fit no clue.', make: (id) => ({ id, kind: 'acrostic', name: 'Acrostic', stopId: '', answer: '', seed: newSeed() }) },
   { kind: 'cipherWheel', label: 'Cipher wheel', blurb: 'Two card discs joined with a paper fastener, and a coded message card: set the key, decode the answer. Each team’s wheel is scrambled differently.', make: (id) => ({ id, kind: 'cipherWheel', name: 'Cipher wheel', stopId: '', sizeMm: 140, answer: '', seed: newSeed() }) },
 ];
@@ -394,7 +394,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
     : p.kind === 'tangram' ? (p.face === 'qr' ? 'the word in the code (or scan it in the app)' : 'the word on the finished picture')
     : p.kind === 'scytale' ? 'the word that lines up along the wound strip'
     : p.kind === 'sliceform' ? 'the word lit up in its shadow'
-    : p.kind === 'parcel' ? 'what the windows spell, with the team’s symbol under the tick'
+    : p.kind === 'parcel' ? 'what the windows spell, with the team’s symbol in the marked corner'
     : p.kind === 'acrostic' ? 'the word the strips’ first letters spell down the shaded column'
     : 'the decoded message';
   return (
@@ -869,10 +869,10 @@ function ParcelPreview({ p, v, variants }: { p: ParcelPuzzle; v: PuzzleVariant; 
     <div className="col" style={{ gap: 10 }}>
       <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
         <Fig src={svgDataUrl(parcelWrapperSvg(p, v.answer.length))} alt="The wrapper" w={160} h={240} caption="Wrapper (cut and score)" file={fileName(p, v, 'wrapper')} />
-        <Fig src={svgDataUrl(parcelSymbolsSvg())} alt="The symbol side" w={120} h={200} caption="Symbol side (every team)" file={fileName(p, v, 'symbols')} />
-        <Fig src={svgDataUrl(parcelLettersSvg(p, variants, v))} alt={`${v.name}’s letter side`} w={120} h={200} caption={<>{v.name}’s letter side · symbol: <b>{mine.name}</b></>} file={fileName(p, v, 'letters')} />
+        <Fig src={svgDataUrl(parcelSymbolsSvg(p, variants, v))} alt={`${v.name}’s symbol side`} w={170} h={170} caption={<>{v.name}’s symbol side · <b>{mine.name}</b> ringed</>} file={fileName(p, v, 'symbols')} />
+        <Fig src={svgDataUrl(parcelLettersSvg(p, variants, v))} alt={`${v.name}’s letter side`} w={170} h={170} caption={`${v.name}’s letter side`} file={fileName(p, v, 'letters')} />
       </div>
-      <span className="small">Folded with each symbol under the tick, {v.name}’s windows read: {PARCEL_SYMBOLS.map((s, i) => {
+      <span className="small">Folded with each symbol in the wrapper’s marked corner, {v.name}’s windows read: {PARCEL_SYMBOLS.map((s, i) => {
         const read = parcelRead(p, variants, v, s.key);
         return <span key={s.key}>{i ? ' · ' : ''}{s.name} <b style={{ letterSpacing: '.08em', color: s.key === mine.key ? 'var(--green-hover)' : 'var(--ink)' }}>{read}</b>{s.key === mine.key ? (read === v.answer ? ' ✓' : ' ⚠') : decoys.get(s.key) === read ? '' : ' ⚠'}</span>;
       })}</span>
