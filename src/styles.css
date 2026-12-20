@@ -322,6 +322,7 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .status-chip.ok { background: #e3efe6; color: var(--green); }
 .card-menu { position: absolute; top: 100%; right: 0; margin-top: 6px; z-index: 20; padding: 6px; gap: 2px; min-width: 200px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
 /* A Make it step's files: one row each, its name then Download (and Print). */
+.pin-tidy { gap: 6px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
 .make-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .make-files li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
 .make-files li > span { flex: 1 1 200px; min-width: 0; }

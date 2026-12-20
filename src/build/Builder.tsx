@@ -9,6 +9,7 @@ import { joinPath } from '../shared/slug';
 import { PictureField } from './PictureField';
 import { FloorPlan, FloorTabs } from '../components/FloorPlan';
 import { SiteMap } from '../components/SiteMap';
+import { alignPins, spacePins, type PinAt } from '../shared/pinLayout';
 import { planGeo } from '../shared/planGeo';
 import type { MapMark } from './LocationMap';
 import { StorageFullNote } from '../components/StorageFull';
@@ -1479,8 +1480,19 @@ function PlanCard({ hunt, set, sel, setSel, picker }: { hunt: Hunt; set: (fn: (h
   const [floor, setFloor] = useState(() => (chosen ? E.floorOf(hunt, chosen) : ''));
   const [rooms, setRooms] = useState(false);
   const [note, setNote] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
   const floors = E.floorsOf(hunt);
   const f = floors.find((x) => x.id === floor) ?? floors[0];
+  // Pins picked to tidy: only ones on this floor's plan (switching floor, or a pin leaving the plan, drops them).
+  const onThis = hunt.stops.filter((s) => E.onPlan(s) && E.floorOf(hunt, s) === f.id);
+  const tidy = onThis.filter((s) => picked.includes(s.id));
+  const pickPins = (ids: string[], mode: 'toggle' | 'add') => setPicked((now) => {
+    const keep = now.filter((id) => onThis.some((s) => s.id === id));
+    if (mode === 'add') return [...new Set([...keep, ...ids])];
+    return ids.reduce((acc, id) => (acc.includes(id) ? acc.filter((x) => x !== id) : [...acc, id]), keep);
+  });
+  const movePins = (moves: PinAt[]) => set((h) => E.movePins(h, moves));
+  const at = tidy.map((s) => ({ id: s.id, x: s.map.x, y: s.map.y }));
   // Picking a checkpoint on another floor: show that floor.
   const [seen, setSeen] = useState(sel);
   if (seen !== sel) { setSeen(sel); if (chosen && E.onPlan(chosen)) setFloor(E.floorOf(hunt, chosen)); }
@@ -1550,7 +1562,23 @@ function PlanCard({ hunt, set, sel, setSel, picker }: { hunt: Hunt; set: (fn: (h
         </label>
       </div>
       {rooms && <div className="note small">Naming rooms: click the plan where a room is and type its name; click a name to change or remove it. Untick <b>Name rooms</b> to place checkpoints again. A pin placed near a named room takes the room as its location.</div>}
+      {!rooms && onThis.length > 1 && <div className="row wrap pin-tidy" role="toolbar" aria-label="Line up and space the picked pins">
+        <span className="small" style={{ fontWeight: 600 }}>{tidy.length ? `${tidy.length} picked` : 'Tidy pins'}</span>
+        {tidy.length < 2
+          ? <span className="small muted">Shift-click pins, or Shift-drag a box round them, to line them up or space them evenly.</span>
+          : <>
+            {([['left', 'Left', '⇤'], ['centre', 'Centre', '↔'], ['right', 'Right', '⇥']] as const).map(([how, label, icon]) =>
+              <button key={how} type="button" className="mini" title={`Line them up: their ${label.toLowerCase()} on one line`} onClick={() => movePins(alignPins(at, how))}><span aria-hidden>{icon}</span> {label}</button>)}
+            {([['top', 'Top', '⤒'], ['middle', 'Middle', '↕'], ['bottom', 'Bottom', '⤓']] as const).map(([how, label, icon]) =>
+              <button key={how} type="button" className="mini" title={`Line them up: their ${label.toLowerCase()} on one line`} onClick={() => movePins(alignPins(at, how))}><span aria-hidden>{icon}</span> {label}</button>)}
+            <button type="button" className="mini" disabled={tidy.length < 3} title={tidy.length < 3 ? 'Pick three or more' : 'Equal gaps across, between the two end pins'} onClick={() => movePins(spacePins(at, 'x'))}>Space evenly across</button>
+            <button type="button" className="mini" disabled={tidy.length < 3} title={tidy.length < 3 ? 'Pick three or more' : 'Equal gaps down, between the top and bottom pins'} onClick={() => movePins(spacePins(at, 'y'))}>Space evenly down</button>
+          </>}
+        {tidy.length > 0 && <button type="button" className="mini" onClick={() => setPicked([])}>Clear</button>}
+        {tidy.length < onThis.length && <button type="button" className="mini" onClick={() => setPicked(onThis.map((s) => s.id))}>Pick all</button>}
+      </div>}
       <FloorPlan hunt={hunt} floor={f.id} onFloor={setFloor} tabs={false} showRooms selected={sel} pins={builderPins} height={460}
+        picked={rooms ? [] : tidy.map((s) => s.id)} onPickPins={rooms ? undefined : pickPins} onMoveMany={rooms ? undefined : movePins}
         onRoom={rooms ? onRoomClick : undefined}
         onPick={(x, y) => {
           if (rooms) {
@@ -1566,7 +1594,7 @@ function PlanCard({ hunt, set, sel, setSel, picker }: { hunt: Hunt; set: (fn: (h
         <input type="checkbox" checked={!!hunt.playerPlan} onChange={(e) => set((h) => { if (e.target.checked) h.playerPlan = true; else delete h.playerPlan; })} style={{ marginTop: 3 }} />
         <span><b>Players can open the plan</b> <span className="muted">(the pictures and room names only: never the checkpoint pins). Handy in a big house; leave it off if the plan gives spots away.</span></span>
       </label>
-      <span className="small muted">Drag a pin to move it, or click a pin to select it and then click the plan where it goes. The Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
+      <span className="small muted">Drag a pin to move it: it snaps into line with other pins, and to their spacing (hold Alt not to). Or click a pin to select it and then click the plan where it goes. Arrow keys nudge the selected or picked pins (Shift: further). The Games Master sees everything. Pins stay where they are on the plan when you change the picture.</span>
     </section>
   );
 }

@@ -1018,6 +1018,14 @@ export function roomAt(floor: PlanFloor, x: number, y: number): PlanRoom | undef
  * Put a checkpoint's pin on a plan. Near a named room, the room becomes its location, if the location
  * is still a placeholder, empty, or another room's name (the pin moved rooms). Returns that room's name.
  */
+/** Move pins already on the plan (lining up, spacing, nudging): only where they sit, not their floor or location. */
+export function movePins(h: Hunt, moves: { id: string; x: number; y: number }[]) {
+  for (const m of moves) {
+    const s = h.stops.find((t) => t.id === m.id);
+    if (s && onPlan(s)) s.map = { ...s.map, x: m.x, y: m.y };
+  }
+}
+
 export function placeOnPlan(h: Hunt, stopId: string, floorId: string, x: number, y: number): string | undefined {
   const s = h.stops.find((t) => t.id === stopId);
   return s && pinStop(h, s, floorId, x, y);
