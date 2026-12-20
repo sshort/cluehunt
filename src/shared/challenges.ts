@@ -20,6 +20,7 @@ export const CHALLENGE_KINDS: { kind: ChallengeKind; name: string; blurb: string
   { kind: 'compass', name: 'Compass lock', blurb: 'Face the target bearing and hold steady for three seconds' },
   { kind: 'steady', name: 'Steady hand', blurb: 'Keep a rolling ball inside the centre ring for three seconds' },
   { kind: 'shake', name: 'Shake to charge', blurb: 'Shake the phone or tap to charge a device' },
+  { kind: 'activity', name: 'Activity', blurb: 'A game or activity that isn’t in the app (dominoes, a quiz, a craft): the phone says what to do, and players tap “We’ve done it” when they’ve finished' },
   // Christmas set
   { kind: 'cracker', name: 'Cracker Snap', blurb: 'Pull the cracker while the swinging needle is in the gold band, one pull at a time' },
   { kind: 'lights', name: 'Fairy Light Untangler', blurb: 'Drag the bulbs until none of the wires cross' },
@@ -61,6 +62,8 @@ export function defaultChallenge(kind: ChallengeKind): Challenge {
       return { kind, title: 'Compass lock', prompt: 'Face the marked bearing and hold the needle steady.', holdSec: 3, tolerance: 15 };
     case 'steady':
       return { kind, title: 'Steady hand', prompt: 'Tilt the phone to keep the rolling ball in the centre ring.', holdSec: 3, tolerance: 5, rollSpeed: 3 };
+    case 'activity':
+      return { kind, title: 'Activity', prompt: 'Do the activity at this checkpoint, then tap “We’ve done it”.' };
     case 'shake':
       return { kind, title: 'Shake to charge', prompt: 'Shake the phone to charge the device. Tap the button if motion is unavailable.', shakes: 6 };
     case 'cracker':
@@ -481,6 +484,7 @@ export type Proof =
   | { kind: 'compass'; samples: [number, number][]; variant?: number }
   | { kind: 'steady'; samples: [number, number, number][] }
   | { kind: 'shake'; bursts: number[] }
+  | { kind: 'activity' } // done away from the phone: nothing to check (the Games Master can approve it)
   | { kind: 'cracker'; taps: number[] } // ms into each pull when PULL! was tapped
   | { kind: 'lights'; points: [number, number][]; variant?: number } // bulb positions and layout number
   | { kind: 'sleigh'; path: number[]; variant?: number } // cells flown over and layout number
@@ -539,6 +543,8 @@ export function verify(c: Challenge, key: string, proof: Proof): boolean {
       return steadyValid(c, proof.samples);
     case 'shake':
       return shakeValid(c, proof.bursts);
+    case 'activity':
+      return true;
     case 'cracker': {
       const plan = X.crackerPlan(c, key);
       return Array.isArray(proof.taps) && proof.taps.length === plan.length && plan.every((p, i) => X.crackerHit(p, proof.taps[i]));
@@ -561,6 +567,8 @@ export function solve(c: Challenge, key: string): Proof {
   switch (c.kind) {
     case 'button':
       return { kind: 'button', heldMs: (c.holdSec ?? 3) * 1000 };
+    case 'activity':
+      return { kind: 'activity' };
     case 'switches': {
       const n = switchSize(c);
       const start = switchStart(c, key);

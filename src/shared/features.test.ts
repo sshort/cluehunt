@@ -67,7 +67,7 @@ describe('features', () => {
   });
 
   it('without a cryptex, the last stop is an ordinary stop and finishes the hunt', () => {
-    const hunt = effectiveHunt({ ...seedHunt(0), phases: [], features: off({ cryptex: false, answers: false, challenges: { button: false, switches: false, jigsaw: false, sequence: false, marble: false, cipher: false, dial: false, cryptex: false, rhythm: false, scratch: false, compass: false, steady: false, shake: false, cracker: false, lights: false, sleigh: false, chimes: false, wrapping: false } }) });
+    const hunt = effectiveHunt({ ...seedHunt(0), phases: [], features: off({ cryptex: false, answers: false, challenges: { button: false, switches: false, jigsaw: false, sequence: false, marble: false, cipher: false, dial: false, cryptex: false, rhythm: false, scratch: false, compass: false, steady: false, shake: false, activity: false, cracker: false, lights: false, sleigh: false, chimes: false, wrapping: false } }) });
     expect(E.finaleIndex(hunt)).toBe(-1);
     expect(E.stopLabel(hunt, hunt.stops.length - 1)).toBe(String(hunt.stops.length));
     const g = play(hunt);
@@ -193,5 +193,24 @@ describe('photo stops', () => {
     expect(p.decoys).toHaveLength(1);
     expect(p.strictness).toBe('normal');
     expect(r.warnings.some((w) => /decoy/.test(w))).toBe(true);
+  });
+});
+
+describe('Activity: a game or activity that isn’t in the app', () => {
+  it('fills a Mini-game checkpoint, keeps through a hunt file, and is done with a tap', async () => {
+    const { defaultChallenge, solve, verify } = await import('./challenges');
+    const h = seedHunt(0);
+    const stop = h.stops[1];
+    stop.type = 'Mini-game';
+    delete stop.challenge;
+    expect(featureWarnings(h).join(' ')).toMatch(/Mini-game checkpoint with no game/);
+    stop.challenge = { ...defaultChallenge('activity'), title: 'Domino Slalom', prompt: 'Build a run of dominoes round the baubles, then knock it down.' };
+    expect(featureWarnings(h).join(' ')).not.toMatch(/no game/);
+    const back = parseHuntFile(exportHunt(h), h);
+    if (!back.ok) throw new Error('did not parse');
+    expect(back.hunt.stops[1].challenge).toEqual(stop.challenge);
+    expect(featuresOf(back.hunt).challenges.activity).toBe(true); // on in a hunt that listed its games before it existed
+    expect(verify(stop.challenge, stop.code, solve(stop.challenge, stop.code))).toBe(true);
+    expect(verify(stop.challenge, stop.code, { kind: 'button', heldMs: 9000 })).toBe(false);
   });
 });

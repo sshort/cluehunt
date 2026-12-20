@@ -138,6 +138,8 @@ export function ChallengeWidget({ challenge, seedKey, title, onDone, disabled }:
       return <CompassLock c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'steady':
       return <SteadyHand c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
+    case 'activity':
+      return <ActivityDone onDone={finish} disabled={disabled} />;
     case 'shake':
       return <ShakeCharge c={challenge} seedKey={seedKey} onDone={finish} disabled={disabled} />;
     case 'cracker':
@@ -412,6 +414,27 @@ function SafeDial({ c, seedKey, onDone, disabled }: { c: Challenge; seedKey: str
 }
 
 /* ---------------- hold button ---------------- */
+
+/**
+ * An activity away from the phone (dominoes, a quiz, a craft): its prompt says what to do, and this
+ * says when it's done. A second tap confirms, so a stray tap doesn't finish it.
+ */
+function ActivityDone({ onDone, disabled }: { onDone: (p: C.Proof) => void; disabled?: boolean }) {
+  const [sure, setSure] = useState(false);
+  return (
+    <div className="col" style={{ gap: 10, alignItems: 'center' }}>
+      {!sure
+        ? <button type="button" className="primary-sm" style={{ minWidth: 220, height: 52, fontSize: 18, justifyContent: 'center' }} disabled={disabled} onClick={() => setSure(true)}>We’ve done it</button>
+        : <>
+          <span style={{ fontWeight: 600 }}>Finished the activity?</span>
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="primary-sm" disabled={disabled} onClick={() => onDone({ kind: 'activity' })}>Yes, we’re done</button>
+            <button type="button" className="mini" style={{ height: 38 }} onClick={() => setSure(false)}>Not yet</button>
+          </div>
+        </>}
+    </div>
+  );
+}
 
 function HoldButton({ sec, onDone, disabled }: { sec: number; onDone: (p: C.Proof) => void; disabled?: boolean }) {
   const [p, setP] = useState(0);

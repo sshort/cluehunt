@@ -145,7 +145,9 @@ export function MiniGamesSection() {
           )}
 
           <div className="note" style={{ marginTop: 2 }}>
-            <span className="grow">The server replays the player’s moves, so a preview here can’t skip a checkpoint. Leave the picture blank for a generated one.</span>
+            <span className="grow">{challenge.kind === 'activity'
+              ? 'The app can’t see an activity done away from the phone, so it takes the team’s word for it. To check it yourself, tick “The Games Master checks before the team moves on” on the checkpoint’s At the checkpoint tab.'
+              : 'The server replays the player’s moves, so a preview here can’t skip a checkpoint. Leave the picture blank for a generated one.'}</span>
           </div>
 
           <div className="row wrap" style={{ gap: 10, borderTop: '1px solid var(--line)', paddingTop: 14 }}>
@@ -231,6 +233,8 @@ function proofText(proof: C.Proof): string {
       return `Hold ${Math.round(proof.samples[0][1])}° for three seconds.`;
     case 'steady':
       return 'Keep the bubble centred for three seconds.';
+    case 'activity':
+      return 'Do the activity, then tap “We’ve done it” and confirm.';
     case 'shake':
       return 'Shake or tap six times, at least a quarter-second apart.';
     case 'cracker':
