@@ -28,7 +28,7 @@ export const PUZZLE_PARTS: Record<MadePuzzle['kind'], { key: string; item: strin
     { key: 'discs', item: 'Cipher wheel', advice: 'White 200–250 gsm card for the discs and message card, and one paper fastener (brad) per wheel.' },
   ],
   parcel: [
-    { key: 'wrapper', item: 'Parcel wrapper', advice: 'Smooth, opaque 216 gsm cardstock, or Christmas card patterned on one side, cut pattern side down so the pattern is outside. Score the fold lines before folding.' },
+    { key: 'wrapper', item: 'Parcel wrapper', advice: 'Smooth, opaque 216 gsm cardstock: Christmas card patterned on one side, or plain matte card printed with a wrapping pattern. Cut it pattern side down so the pattern is outside. Score the fold lines before folding.' },
     { key: 'insert', item: 'Parcel insert cards', advice: 'Opaque white matte 120–160 gsm paper or card for each side. Join with thin double-sided adhesive and check that the letters can’t show through.' },
   ],
   acrostic: [
@@ -50,7 +50,7 @@ const CUT_KINDS = new Set<MadePuzzle['kind']>(['gridMask', 'sliceform', 'parcel'
 export function partOfFile(kind: MadePuzzle['kind'], fileName = ''): string {
   if (kind === 'gridMask') return /-mask\.(svg|png)$/.test(fileName) ? 'mask' : 'grid';
   if (kind === 'jigsaw') return /-pieces\.(svg|png)$/.test(fileName) ? 'backing' : 'picture';
-  if (kind === 'parcel') return /-wrapper\.(svg|png)$/.test(fileName) ? 'wrapper' : 'insert';
+  if (kind === 'parcel') return /-(wrapper|pattern-[a-z-]+)\.(svg|png)$/.test(fileName) ? 'wrapper' : 'insert';
   if (kind === 'acrostic') return /-strips(-\d+)?(-cut)?\.(svg|png)$/.test(fileName) ? 'strips' : 'board';
   return PUZZLE_PARTS[kind][0].key;
 }

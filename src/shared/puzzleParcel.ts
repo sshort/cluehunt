@@ -139,6 +139,59 @@ ${PARCEL_SYMBOLS.map((s) => s.draw).join('\n')}
 </svg>`;
 }
 
+// Wrapping patterns to print on plain card before the wrapper is cut from it, printed side down so
+// the pattern ends up outside. A sheet fills A4's printable area (the Print button's 10 mm margins,
+// 190 × 277 mm) less a little, so the 150 × 225 wrapper in the middle of the sheet lands on the
+// pattern whichever way the sheet is turned over onto the mat.
+export const PARCEL_PATTERN_MM = { w: 186, h: 270 } as const;
+
+/** A five-pointed star centred on (cx, cy), `r` to its points. */
+const star = (cx: number, cy: number, r: number) => `M${Array.from({ length: 10 }, (_, i) => {
+  const a = -Math.PI / 2 + (i * Math.PI) / 5;
+  const rr = i % 2 ? r * 0.42 : r;
+  return `${n(cx + rr * Math.cos(a))} ${n(cy + rr * Math.sin(a))}`;
+}).join('L')}Z`;
+
+/** A six-armed snowflake centred on (cx, cy), `r` to the tips of its arms. */
+const flake = (cx: number, cy: number, r: number) => Array.from({ length: 6 }, (_, i) => {
+  const a = (i * Math.PI) / 3;
+  const [dx, dy] = [Math.cos(a), Math.sin(a)];
+  const [bx, by] = [cx + dx * r * 0.6, cy + dy * r * 0.6];
+  const twig = (t: number) => `M${n(bx)} ${n(by)}L${n(bx + r * 0.3 * Math.cos(a + t))} ${n(by + r * 0.3 * Math.sin(a + t))}`;
+  return `M${n(cx)} ${n(cy)}L${n(cx + dx * r)} ${n(cy + dy * r)}${twig(0.7)}${twig(-0.7)}`;
+}).join('');
+
+/** A holly sprig: two leaves and three berries, at (x, y), turned by `deg`. */
+const holly = (x: number, y: number, deg: number) => `<g transform="translate(${x} ${y}) rotate(${deg})">
+<path d="M0 0Q2 -2.2 4 -1.4Q5 -3.4 7 -2.6Q8 -4.6 10.5 -3.6Q9 -1.6 10 0Q8 0.4 7 2Q5 1.2 4 2.4Q2 1.2 0 0Z" fill="#2e6b3f"/>
+<path d="M0 0Q-2 -2.2 -4 -1.4Q-5 -3.4 -7 -2.6Q-8 -4.6 -10.5 -3.6Q-9 -1.6 -10 0Q-8 0.4 -7 2Q-5 1.2 -4 2.4Q-2 1.2 0 0Z" fill="#24563d"/>
+<circle cx="-1.2" cy="1.6" r="1.4" fill="#b3202a"/><circle cx="1.3" cy="1.8" r="1.4" fill="#c62828"/><circle cx="0" cy="-0.4" r="1.4" fill="#a31d1d"/>
+</g>`;
+
+/** Each pattern: its name, and a tile (w × h mm) repeated over the sheet. */
+export const PARCEL_PATTERNS = [
+  { key: 'candy-stripe', name: 'candy stripe', w: 12, h: 12, tile: '<rect width="12" height="12" fill="#fdf8f2"/><rect width="6" height="12" fill="#c62828"/>', turn: 45 },
+  { key: 'polka-dot', name: 'green polka dot', w: 12, h: 12, tile: '<rect width="12" height="12" fill="#1f6b45"/><circle cx="3" cy="3" r="1.7" fill="#fdf8f2"/><circle cx="9" cy="9" r="1.7" fill="#fdf8f2"/>' },
+  { key: 'kraft-snowflake', name: 'kraft snowflakes', w: 30, h: 30, tile: `<rect width="30" height="30" fill="#c8a27a"/><path d="${flake(8, 8, 5.5)}${flake(23, 22, 4)}" fill="none" stroke="#fffdf5" stroke-width="0.7" stroke-linecap="round"/><circle cx="23" cy="7" r="0.8" fill="#fffdf5"/><circle cx="7" cy="23" r="0.8" fill="#fffdf5"/>` },
+  { key: 'gold-stars', name: 'gold stars on navy', w: 24, h: 24, tile: `<rect width="24" height="24" fill="#1d2b53"/><path d="${star(6, 6, 3.6)}${star(18, 17, 2.4)}" fill="#e0b23c"/><circle cx="18" cy="5" r="0.6" fill="#f3e3b0"/><circle cx="5" cy="18" r="0.6" fill="#f3e3b0"/>` },
+  { key: 'tartan', name: 'red tartan', w: 24, h: 24, tile: '<rect width="24" height="24" fill="#b3202a"/><g fill="#1f3d2b" opacity="0.55"><rect x="4" width="8" height="24"/><rect y="4" width="24" height="8"/></g><g fill="#152d26" opacity="0.5"><rect x="7" width="2" height="24"/><rect y="7" width="24" height="2"/></g><g fill="#f2d16b" opacity="0.8"><rect x="17.6" width="0.8" height="24"/><rect y="17.6" width="24" height="0.8"/></g>' },
+  // Each sprig stays inside its tile: a pattern clips at the tile's edge.
+  { key: 'holly', name: 'holly on cream', w: 44, h: 44, tile: `<rect width="44" height="44" fill="#fbf6ea"/>${holly(12, 12, -20)}${holly(32, 33, 25)}<circle cx="33" cy="11" r="0.9" fill="#c62828"/><circle cx="11" cy="33" r="0.9" fill="#c62828"/>` },
+] as const;
+
+export type ParcelPatternKey = (typeof PARCEL_PATTERNS)[number]['key'];
+
+/** A sheet of one wrapping pattern, PARCEL_PATTERN_MM, edge to edge: nothing on it but the pattern. */
+export function parcelPatternSvg(key: ParcelPatternKey): string {
+  const pat = PARCEL_PATTERNS.find((x) => x.key === key)!;
+  const { w, h } = PARCEL_PATTERN_MM;
+  const turn = 'turn' in pat ? ` patternTransform="rotate(${pat.turn})"` : '';
+  return `${svgOpen(w, h)}
+<defs><pattern id="wrap-${pat.key}" width="${pat.w}" height="${pat.h}" patternUnits="userSpaceOnUse"${turn}>${pat.tile}</pattern></defs>
+<rect width="${w}" height="${h}" fill="url(#wrap-${pat.key})"/>
+</svg>`;
+}
+
 /** A variant's letter side: glued behind a symbol side, it makes that team's insert card. */
 export function parcelLettersSvg(p: ParcelPuzzle, variants: PuzzleVariant[], v: PuzzleVariant): string {
   return `${svgOpen(60, 100)}
@@ -167,7 +220,7 @@ export function parcelFiles(p: ParcelPuzzle, variants: PuzzleVariant[], place: P
   const longest = Math.max(...variants.map((v) => v.answer.length));
   return [
     puzzleFile(place, `${p.name} · wrapper (cut and score)`, parcelWrapperSvg(p, longest), `${slug}-wrapper.svg`,
-      '150 × 225 mm Cricut cut-and-score file, one per team, from smooth opaque cardstock (about 216 gsm). For a parcel that looks wrapped, use card patterned on one side, pattern side down on the mat: '
+      '150 × 225 mm Cricut cut-and-score file, one per team, from smooth opaque cardstock (about 216 gsm). For a parcel that looks wrapped, use card patterned on one side (or plain card printed with a wrapping pattern), pattern side down on the mat: '
       + 'the Cricut scores the plain side, which goes inside, and the pattern ends up outside. In Design Space keep it at 150 × 225 mm, '
       + 'ungroup it, set the red CUT layer to Basic Cut and the blue dashed SCORE layer to Score (scoring stylus or wheel), and Attach them so the folds and the short tick stay in place. '
       + 'Hide or delete the grey label: uploaded text would be cut. Check every window is cut right out, then fold along the score lines before handing it out.'),
@@ -180,5 +233,10 @@ export function parcelFiles(p: ParcelPuzzle, variants: PuzzleVariant[], place: P
       `60 × 100 mm print for ${v.name} only: print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card and keep it out of sight. `
       + `Glue it back to back with a symbol side (plain backs together, top edges level) and trim to the border; check the letters don’t show through. `
       + `The symbol for ${v.name} is the ${parcelSymbol(variants, v).name}: with it under the wrapper’s tick, folded and turned over, the windows read ${v.answer || 'the answer'}. Tell the team its symbol in its clue.`, v.team))),
+    // Optional: shared by every team. Printed, not cut, so the description doesn't name a cutter.
+    ...PARCEL_PATTERNS.map((pat) => puzzleFile(place, `${p.name} · wrapping pattern: ${pat.name}`, parcelPatternSvg(pat.key), `${slug}-pattern-${pat.key}.svg`,
+      `Optional: a ${PARCEL_PATTERN_MM.w} × ${PARCEL_PATTERN_MM.h} mm all-over pattern to print on the wrapper card before cutting it, so the parcel looks wrapped. `
+      + 'Print it with the Print button at 100% on an A4 sheet of plain matte 216–250 gsm card (the printer’s rear or manual feed), one sheet per team. '
+      + 'Then cut the wrapper from it printed side down, in the middle of the sheet.')),
   ];
 }

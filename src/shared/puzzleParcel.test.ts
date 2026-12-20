@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cleanPuzzle } from './io';
-import { PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelFiles, parcelLetters, parcelProblem, parcelRead, parcelSymbol, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
+import { PARCEL_PATTERNS, PARCEL_PATTERN_MM, PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelFiles, parcelPatternSvg, parcelLetters, parcelProblem, parcelRead, parcelSymbol, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
 import type { PuzzleVariant } from './puzzleKit';
 
 const p: ParcelPuzzle = { id: 'pz1', kind: 'parcel', name: 'Parcel', stopId: 'present', answer: '', seed: 'seed-1', decoys: 'STOCKING, SNOWBALL' };
@@ -55,8 +55,34 @@ describe('folded parcel', () => {
 
   it('makes a wrapper and a symbol side for everyone, and a letter side per team', () => {
     const files = parcelFiles(p, two, { where: 'Checkpoint 7 · Wrap the Last Present', checkpointId: 'present' });
-    expect(files.map((f) => f.fileName)).toEqual(['parcel-wrapper.svg', 'parcel-symbols.png', 'parcel-elves-letters.png', 'parcel-reindeers-letters.png']);
+    expect(files.map((f) => f.fileName)).toEqual(['parcel-wrapper.svg', 'parcel-symbols.png', 'parcel-elves-letters.png', 'parcel-reindeers-letters.png', ...PARCEL_PATTERNS.map((x) => `parcel-pattern-${x.key}.svg`)]);
     expect(files[2].label).toMatch(/letter side \(holly\)/);
+  });
+
+  it('offers wrapping patterns to print on the wrapper card, for every team, with a Print button', () => {
+    const files = parcelFiles(p, two, { where: 'Checkpoint 7 · Wrap the Last Present', checkpointId: 'present' }).filter((f) => /-pattern-/.test(f.fileName!));
+    expect(files).toHaveLength(PARCEL_PATTERNS.length);
+    for (const f of files) {
+      expect(f.teamPack).toBeUndefined();
+      // Downloads gives a file a Print button unless it reads as a cut file.
+      expect(`${f.label} ${f.description}`).not.toMatch(/cricut|cut file/i);
+    }
+  });
+
+  it('draws each pattern edge to edge, big enough for the wrapper in the middle of the sheet either way up', () => {
+    const { w, h } = PARCEL_PATTERN_MM;
+    // The Print button prints at 10 mm from the paper's top-left corner; turned over onto the mat, that edge
+    // swaps sides. The wrapper sits in the middle of the A4 sheet: (30, 36) to (180, 261).
+    for (const [x0, y0] of [[10, 10], [210 - 10 - w, 297 - 10 - h], [210 - 10 - w, 10], [10, 297 - 10 - h]]) {
+      expect(x0 <= 30 && x0 + w >= 180 && y0 <= 36 && y0 + h >= 261, `${x0},${y0}`).toBe(true);
+    }
+    expect(w <= 190 && h <= 277).toBe(true);
+    for (const pat of PARCEL_PATTERNS) {
+      const svg = parcelPatternSvg(pat.key);
+      expect(svg).toContain(`width="${w}mm" height="${h}mm"`);
+      expect(svg).toContain(`fill="url(#wrap-${pat.key})"`);
+      expect(svg).not.toMatch(/NaN|undefined/);
+    }
   });
 
   it('keeps its decoys through a hunt file', () => {

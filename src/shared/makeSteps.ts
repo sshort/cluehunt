@@ -94,8 +94,13 @@ function kindSteps(p: MadePuzzle, variants: PuzzleVariant[], files: PrintableFil
       ];
     }
     case 'parcel': return [
+      { id: 'pattern', title: 'Print a wrapping pattern (optional)', use: PRINT, files: named(files, /-pattern-[a-z-]+\.(svg|png)$/), material: material(p, 'wrapper'),
+        text: 'Skip this if you have card patterned on one side, or want plain parcels. Otherwise pick a pattern and print one sheet per team with the Print button at 100% (“Actual size”, not “Fit to page”) on A4 plain matte 216–250 gsm card, '
+          + 'fed through the printer’s rear or manual feed. Print straight onto the card, not onto vinyl: the Cricut scores the side facing up, which must be the plain side, and vinyl cracks along the folds. '
+          + 'If your printer can’t take card that thick, print on matte sticker paper and stick it smoothly onto the card. Let the ink dry before cutting.' },
       { id: 'wrapper', title: 'Cut the wrappers', use: 'Cricut (cut and score)', files: named(files, /-wrapper\.(svg|png)$/), material: material(p, 'wrapper'),
-        text: 'One per team. For a parcel that looks wrapped, use card patterned on one side (about 216–250 gsm) and put it on the mat pattern side down: the plain side is scored and goes inside, and the pattern ends up outside. '
+        text: 'One per team. For a parcel that looks wrapped, use card patterned on one side (about 216–250 gsm), or a sheet you printed in step 1, and put it on the mat pattern side down: the plain side is scored and goes inside, and the pattern ends up outside. '
+          + 'On a printed sheet, the pattern doesn’t reach the paper’s edges: in Design Space’s mat preview, drag the wrapper to the middle of the A4 sheet (about 30 mm from its left edge and 36 mm from its top). '
           + 'Upload the wrapper to Design Space and keep it at 150 × 225 mm. Ungroup it, set the red lines to Cut and the blue dashed lines to Score (a scoring stylus or wheel), then Attach them so the folds and the tick stay in place. Hide or delete the grey label: uploaded text would be cut. '
           + 'Check every window is cut right out, and fold along the score lines. Thicker card: check one folds neatly round its insert first.' },
       { id: 'symbols', title: 'Print the symbol sides', use: 'Inkjet printer: the Print button here, or Design Space', files: named(files, /-symbols\.(svg|png)$/), material: material(p, 'insert'),
