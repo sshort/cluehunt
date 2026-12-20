@@ -31,6 +31,16 @@ describe('how a venue is mapped', () => {
     expect(E.offPlan(back.hunt).map((s) => s.id)).toEqual([id]);
     expect(E.offMap(back.hunt).length).toBe(back.hunt.stops.length);
   });
+  it('puts a pin outside the plan (a hand-edited file) in the tray, where it can be placed again', () => {
+    const h = fresh();
+    h.stops[0].map = { x: 21, y: 89 }; // below the plan: pins live in 100 × 70
+    h.stops[1].map = { x: 104, y: 20 };
+    expect(E.offPlan(h).map((s) => s.id)).toEqual([h.stops[0].id, h.stops[1].id]);
+    expect(E.onPlan({ map: { x: 100, y: 70 } })).toBe(true);
+    expect(E.onPlan({ map: { x: 0, y: 0 } })).toBe(true);
+    E.placeOnPlan(h, h.stops[0].id, '', 30, 60);
+    expect(E.offPlan(h).map((s) => s.id)).toEqual([h.stops[1].id]);
+  });
 });
 
 import { sealHunt } from './seal';

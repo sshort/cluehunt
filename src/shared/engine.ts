@@ -1046,10 +1046,10 @@ export function fillFromPlan(h: Hunt, floorId: string): { estimated: number; pin
   if (!geo) return { estimated, pinned };
   for (const s of h.stops) {
     const real = plannedGps(s);
-    if (!s.map.unplaced && floorOf(h, s) === floorId && !real) {
+    if (onPlan(s) && floorOf(h, s) === floorId && !real) {
       s.gps = { ...geo.toMap(s.map.x, s.map.y), by: 'estimate' };
       estimated++;
-    } else if (s.map.unplaced && real) {
+    } else if (!onPlan(s) && real) {
       const p = geo.toPlan(real.lat, real.lng);
       if (p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 70) { s.map = { ...p, ...(floorId ? { floor: floorId } : {}) }; pinned++; }
     }
@@ -1058,7 +1058,12 @@ export function fillFromPlan(h: Hunt, floorId: string): { estimated: number; pin
 }
 
 /** Checkpoints not on the site plan yet (added since the plan was drawn). */
-export const offPlan = (h: Hunt) => h.stops.filter((s) => s.map.unplaced);
+/**
+ * On the site plan: placed, and inside it (pins live in a 100 × 70 space). A pin outside it, from a
+ * hand-edited hunt file, would be drawn off the plan's edge, where nobody can see or drag it.
+ */
+export const onPlan = (s: Pick<Stop, 'map'>) => !s.map.unplaced && s.map.x >= 0 && s.map.x <= 100 && s.map.y >= 0 && s.map.y <= 70;
+export const offPlan = (h: Hunt) => h.stops.filter((s) => !onPlan(s));
 /** Checkpoints without a real GPS location yet. */
 export const offMap = (h: Hunt) => h.stops.filter((s) => !plannedGps(s));
 

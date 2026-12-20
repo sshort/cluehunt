@@ -3,6 +3,7 @@
 // laid over the plan.
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { PlanRoom, Stop } from '../shared/types';
+import { onPlan } from '../shared/engine';
 
 /** A plan picture this map can show (an upload, a web address or a data URL). */
 const showable = (plan?: string): plan is string => !!plan && /^(https:|data:image\/|\/api\/media\/)/.test(plan);
@@ -178,7 +179,7 @@ export function SiteMap({ plan, fit = 'shape', stops, labels, dots = [], selecte
         </g>
       ))}
       {pins !== 'off' && stops.map((s, i) => {
-        if (s.map.unplaced && drag?.id !== s.id) return null; // not on the plan yet
+        if (!onPlan(s) && drag?.id !== s.id) return null; // not on the plan yet (or outside it): in the tray
         const r = PIN_R[pins] * (s.id === selected ? 1.25 : 1);
         const finale = s.type === 'Lockbox';
         const sel = s.id === selected;

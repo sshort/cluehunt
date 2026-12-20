@@ -1112,7 +1112,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
       <Field label="Backup spot"><input className="fld sm" value={stop.backupSpot} placeholder="If this spot is unavailable" onChange={(e) => edit((s) => { s.backupSpot = e.target.value; })} /></Field>
       <div className="row wrap"><Field label={stop.type === 'Live staff' ? 'Manual code (the staff password)' : 'Manual code'} flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
       {mapStyle !== 'gps' && <div className="col" style={{ gap: 8 }}>
-        <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>{stop.map.unplaced ? 'Not on the plan yet: click where it goes' : 'Click to move it'}</span></span>
+        <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>{!E.onPlan(stop) ? 'Not on the plan yet: click where it goes' : 'Click to move it'}</span></span>
         <FloorPlan hunt={hunt} floor={floor} onFloor={setFloor} selected={stop.id} pins={builderPins} height={220} onPick={(x, y) => edit((s) => { E.pinStop(hunt, s, floor, x, y); })} onMovePin={(_, x, y) => edit((s) => { E.pinStop(hunt, s, floor, x, y); })} draggable={[stop.id]} />
         {E.floorsOf(hunt).length > 1 && <span className="small muted">Pick a floor, then click where it goes on it.</span>}
       </div>}
@@ -1422,7 +1422,7 @@ function AlignCard({ hunt, set }: { hunt: Hunt; set: (fn: (h: Hunt) => void) => 
   const geo = planGeo(anchors);
   const letter = (i: number) => String.fromCharCode(65 + i);
   const setAnchors = (list: GeoAnchor[]) => set((h) => E.patchFloor(h, f.id, { geo: list.length ? list : undefined }));
-  const here = hunt.stops.filter((s) => !s.map.unplaced && E.floorOf(hunt, s) === f.id);
+  const here = hunt.stops.filter((s) => E.onPlan(s) && E.floorOf(hunt, s) === f.id);
   const ghosts: MapMark[] = geo ? here.map((s) => ({ ...geo.toMap(s.map.x, s.map.y), label: E.stopLabel(hunt, hunt.stops.indexOf(s)), title: `${s.name}: where the plan puts it`, ghost: true })) : [];
   const fill = () => {
     const r = E.fillFromPlan(structuredClone(hunt), f.id); // the counts, from a copy (the draft updates after)
@@ -1483,7 +1483,7 @@ function PlanCard({ hunt, set, sel, setSel, picker }: { hunt: Hunt; set: (fn: (h
   const f = floors.find((x) => x.id === floor) ?? floors[0];
   // Picking a checkpoint on another floor: show that floor.
   const [seen, setSeen] = useState(sel);
-  if (seen !== sel) { setSeen(sel); if (chosen && !chosen.map.unplaced) setFloor(E.floorOf(hunt, chosen)); }
+  if (seen !== sel) { setSeen(sel); if (chosen && E.onPlan(chosen)) setFloor(E.floorOf(hunt, chosen)); }
   const place = (id: string, x: number, y: number) => {
     const s = hunt.stops.find((t) => t.id === id);
     const near = E.roomAt(f, x, y);
