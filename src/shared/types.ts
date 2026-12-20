@@ -93,6 +93,7 @@ export interface StopGps {
 export type ChallengeKind =
   | 'button' | 'switches' | 'jigsaw' | 'sequence' | 'marble' | 'cipher' | 'dial' | 'rhythm' | 'scratch'
   | 'compass' | 'steady' | 'shake' | 'cryptex'
+  | 'activity' // a game or activity away from the phone: players say when they've done it
   // Christmas set
   | 'cracker' | 'lights' | 'sleigh' | 'chimes' | 'wrapping';
 
