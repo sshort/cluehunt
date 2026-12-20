@@ -68,7 +68,7 @@ describe('making a puzzle, step by step', () => {
     const p = byKind(h, 'parcel');
     const vs = puzzleVariants(p, h);
     const mine = filesFor(puzzleFiles(h, {}, p.id), vs[0]);
-    expect(mine.map((f) => f.fileName?.replace(/^.*-(\w+)\.(svg|png)$/, '$1'))).toEqual(['wrapper', 'symbols', 'letters']);
+    expect(mine.map((f) => f.fileName?.replace(/^.*-(\w+)\.(svg|png)$/, '$1'))).toEqual(['wrapper', 'symbols', 'letters', 'stripe', 'dot', 'snowflake', 'stars', 'tartan', 'holly']);
   });
 
   it('says what each parcel step is made with, and on what', () => {
@@ -76,8 +76,9 @@ describe('making a puzzle, step by step', () => {
     const p = byKind(h, 'parcel');
     const vs = puzzleVariants(p, h);
     const steps = makeSteps(p, vs, puzzleFiles(h, {}, p.id));
-    expect(steps.map((s) => s.use?.split(' ')[0])).toEqual(['Cricut', 'Inkjet', 'Inkjet', 'By', 'By', 'By']);
-    expect(steps.slice(0, 4).map((s) => s.material?.item)).toEqual(['Parcel wrapper', 'Parcel insert cards', 'Parcel insert cards', 'Adhesive']);
+    expect(steps.map((s) => s.use?.split(' ')[0])).toEqual(['Inkjet', 'Cricut', 'Inkjet', 'Inkjet', 'By', 'By', 'By']);
+    expect(steps.slice(0, 5).map((s) => s.material?.item)).toEqual(['Parcel wrapper', 'Parcel wrapper', 'Parcel insert cards', 'Parcel insert cards', 'Adhesive']);
+    expect(steps[0].files.map((f) => f.fileName)).toHaveLength(6);
   });
 
   it('unticks when the puzzle changes, not its name', () => {
