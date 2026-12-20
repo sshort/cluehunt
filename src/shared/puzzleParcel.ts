@@ -14,6 +14,11 @@
 // from the square's centre. The card's letter side is seen from outside through the windows: turning
 // the card by r (clockwise, seen from inside) turns what's seen from outside by −r. So a word that
 // reads in the windows with the card turned r is printed on the letter side turned by r.
+//
+// Wrappers already cut (before the square insert) have the old windows and a tick at the middle of
+// the square's top edge instead of the L. Their windows look the same turned half way round, so only
+// two of the four turns can show different words: there, two symbols, on the middles of the top and
+// right edges, the team's own at the tick (two teams at most).
 import { CUT, esc, fileSlug, forDesignSpace, n, puzzleFile, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import type { PrintableFile } from './types';
 
@@ -21,6 +26,11 @@ export interface ParcelPuzzle extends PuzzleBase {
   kind: 'parcel';
   /** Words the other symbols show, in place of the built-in ones (any separators; letters only). */
   decoys?: string;
+  /**
+   * For wrappers already cut before the square insert (the bundled Christmas kit's, with the tick and
+   * zigzag windows): fit the insert cards to those. Unset: the current wrapper.
+   */
+  cutWrappers?: boolean;
 }
 
 export const PARCEL_LIMITS = { minAnswer: 3, maxAnswer: 8, maxTeams: 4 } as const;
@@ -42,12 +52,35 @@ export const PARCEL_SYMBOLS = [
   { key: 'snowflake', name: 'snowflake', label: 'SNOW', corner: 'bl', turn: 90, draw: '<g fill="none" stroke="#315c78" stroke-width="0.8"><path d="M0 -4.5V4.5 M-4.5 0H4.5 M-3.2 -3.2L3.2 3.2 M3.2 -3.2L-3.2 3.2"/></g>' },
 ] as const;
 
+type Placed = { key: string; name: string; label: string; corner: string; turn: number; draw: string };
+
+/** The symbols a parcel uses, each placed: all four in the corners, or two at the edges for wrappers already cut. */
+export function parcelSymbols(p: ParcelPuzzle): readonly Placed[] {
+  return p.cutWrappers ? [{ ...PARCEL_SYMBOLS[0], corner: 't', turn: 0 }, { ...PARCEL_SYMBOLS[1], corner: 'r', turn: 270 }] : PARCEL_SYMBOLS;
+}
+
+/** Most teams a parcel can have: one per symbol. */
+export const parcelMaxTeams = (p: ParcelPuzzle) => parcelSymbols(p).length;
+
+/** Where a team's symbol goes on the wrapper, in words. */
+export const parcelMark = (p: ParcelPuzzle) => p.cutWrappers ? 'at the wrapper’s scored tick' : 'in the wrapper’s marked corner';
+
 /**
  * Each window's centre, seen from outside the folded parcel, from the central square's centre (mm,
  * y down), top to bottom. Chosen so that in each of the four turns every other word's letters stay
  * at least 11.5 mm (across or down) from every window: a card shifted a millimetre shows nothing stray.
  */
 export const PARCEL_WINDOWS = [{ x: -4, y: -24 }, { x: 8, y: -4 }, { x: -8, y: 16 }, { x: 0, y: 36 }] as const;
+
+/**
+ * The old wrapper's windows, the same way (the tick was at x = 75, the windows
+ * 3 and 5 mm either side of it, 20 mm apart from 20 mm below the top fold). Turned a quarter, every
+ * other word's letters stay 15 mm from them; turned a half, they land on each other.
+ */
+export const PARCEL_OLD_WINDOWS = [{ x: -3, y: -30 }, { x: 5, y: -10 }, { x: -5, y: 10 }, { x: 3, y: 30 }] as const;
+
+/** The windows a parcel's wrapper has. */
+export const parcelWindows = (p: ParcelPuzzle): readonly { x: number; y: number }[] => p.cutWrappers ? PARCEL_OLD_WINDOWS : PARCEL_WINDOWS;
 
 /** Which symbol is a variant's: the variants in order, holly first. */
 export function parcelSymbol(variants: PuzzleVariant[], v: PuzzleVariant) {
@@ -90,7 +123,7 @@ export function parcelDecoys(p: ParcelPuzzle, variants: PuzzleVariant[], v: Puzz
   const pool = [...new Set([...own, ...builtIn])].filter((w) => !answers.has(w));
   const mine = parcelSymbol(variants, v);
   const out = new Map<string, string>();
-  for (const s of PARCEL_SYMBOLS) {
+  for (const s of parcelSymbols(p)) {
     if (s.key === mine.key) continue;
     // Run out of words: random letters, still not an answer.
     let word = pool.shift();
@@ -113,16 +146,18 @@ export function parcelLetters(p: ParcelPuzzle, variants: PuzzleVariant[], v: Puz
   const decoys = parcelDecoys(p, variants, v);
   const mine = parcelSymbol(variants, v);
   const out: { x: number; y: number; turn: number; text: string }[] = [];
-  for (const s of PARCEL_SYMBOLS) {
+  const windows = parcelWindows(p);
+  for (const s of parcelSymbols(p)) {
     const word = s.key === mine.key ? v.answer : decoys.get(s.key)!;
-    pairs(word).forEach((pair, k) => out.push({ ...letterPlace(PARCEL_WINDOWS[k], s.turn), text: pair }));
+    pairs(word).forEach((pair, k) => out.push({ ...letterPlace(windows[k], s.turn), text: pair }));
   }
   // Filler: pieces of real words (random letters like QX would make the real pairs stand out).
   const rand = rng(`${p.seed}:${v.key}:filler`);
-  const reach = PARCEL_SYMBOLS.flatMap((s) => PARCEL_WINDOWS.map((w) => turnPoint(w, s.turn)));
+  const reach = parcelSymbols(p).flatMap((s) => windows.map((w) => turnPoint(w, s.turn)));
   const edge = PARCEL_CARD / 2 - 6;
   for (let y = -edge; y <= edge; y += 9) for (let x = -edge; x <= edge; x += 9) {
     const at = { x: n(x), y: n(y) };
+    if (Math.abs(at.x) < 10 && at.y < -edge + 3) continue; // the ▲ TOP mark
     if (reach.every((r) => far(r, at, PARCEL_CLEAR + 0.5)) && out.every((o) => far(o, at, 8))) out.push({ ...at, turn: [0, 90, 180, 270][Math.floor(rand() * 4)], text: FILLER[Math.floor(rand() * FILLER.length)] });
   }
   return out;
@@ -134,11 +169,12 @@ export function parcelLetters(p: ParcelPuzzle, variants: PuzzleVariant[], v: Puz
  * the window and upright there.
  */
 export function parcelRead(p: ParcelPuzzle, variants: PuzzleVariant[], v: PuzzleVariant, symbolKey: string): string {
-  const s = PARCEL_SYMBOLS.find((x) => x.key === symbolKey)!;
+  const s = parcelSymbols(p).find((x) => x.key === symbolKey)!;
   const letters = parcelLetters(p, variants, v);
+  const windows = parcelWindows(p);
   // Seen from outside, the card's letter side is turned by −turn: a letter at L shows at turn(L, −turn), turned (L.turn − turn).
   return pairs(v.answer).map((_, k) => {
-    const w = PARCEL_WINDOWS[k];
+    const w = windows[k];
     const seen = letters.filter((l) => { const at = turnPoint(l, -s.turn); return Math.abs(at.x - w.x) < WINDOW / 2 && Math.abs(at.y - w.y) < WINDOW / 2; });
     return seen.length === 1 && (seen[0].turn - s.turn + 360) % 360 === 0 ? seen[0].text : '?';
   }).join('');
@@ -152,10 +188,12 @@ const windowOnWrapper = (w: { x: number; y: number }) => ({ x: 25 + SQUARE / 2 -
 
 /**
  * The wrapper: one for every team. Red cuts (outline and windows), blue dashes score (the folds, and
- * an L in the central square's top-left corner, seen from inside: the corner the team's symbol goes in).
+ * an L in the central square's top-left corner, seen from inside: the corner the team's symbol goes in;
+ * for wrappers already cut, the old tick above the middle of its top edge).
  */
 export function parcelWrapperSvg(p: ParcelPuzzle, letters: number): string {
-  const windows = PARCEL_WINDOWS.slice(0, Math.ceil(letters / 2)).map((w) => {
+  const mark = p.cutWrappers ? 'M75 94V100' : 'M29 112V104H37';
+  const windows = parcelWindows(p).slice(0, Math.ceil(letters / 2)).map((w) => {
     const c = windowOnWrapper(w);
     const [x, y] = [c.x - WINDOW / 2, c.y - WINDOW / 2];
     return `<path d="M${n(x)} ${n(y)}H${n(x + WINDOW)}V${n(y + WINDOW)}H${n(x)}Z" ${CUT}/>`;
@@ -166,21 +204,24 @@ export function parcelWrapperSvg(p: ParcelPuzzle, letters: number): string {
 ${windows.join('\n')}
 </g>
 <g id="SCORE">
-<path d="M25 100H125 M25 200H125 M25 100V200 M125 100V200 M29 112V104H37" ${SCORE}/>
+<path d="M25 100H125 M25 200H125 M25 100V200 M125 100V200 ${mark}" ${SCORE}/>
 </g>
 <text x="75" y="60" font-size="3" text-anchor="middle" font-family="Arial, sans-serif" fill="#999">${esc(p.name)} · wrapper</text>
 </svg>`;
 }
 
 /** Each corner's symbol centre on the symbol side (from its top-left). */
-const CORNER_AT: Record<string, { x: number; y: number }> = { tl: { x: 13, y: 12 }, tr: { x: PARCEL_CARD - 13, y: 12 }, br: { x: PARCEL_CARD - 13, y: PARCEL_CARD - 12 }, bl: { x: 13, y: PARCEL_CARD - 12 } };
+const CORNER_AT: Record<string, { x: number; y: number }> = {
+  tl: { x: 13, y: 12 }, tr: { x: PARCEL_CARD - 13, y: 12 }, br: { x: PARCEL_CARD - 13, y: PARCEL_CARD - 12 }, bl: { x: 13, y: PARCEL_CARD - 12 },
+  t: { x: PARCEL_CARD / 2, y: 16 }, r: { x: PARCEL_CARD - 16, y: PARCEL_CARD / 2 }, // the middles of edges, for wrappers already cut
+};
 
 /** A small "TOP" on a side's top edge, so the two sides are glued the right way round. */
 const topMark = `<text x="${PARCEL_CARD / 2}" y="4" font-size="2.2" text-anchor="middle" font-family="Arial, sans-serif" fill="#999">▲ TOP</text>`;
 
 /**
- * A team's symbol side: the four symbols, each upright when its corner is in the marked corner, the
- * team's own ringed in gold and marked YOURS.
+ * A team's symbol side: the symbols, each upright when its place is at the wrapper's mark, the team's
+ * own ringed in gold and marked YOURS.
  */
 export function parcelSymbolsSvg(p: ParcelPuzzle, variants: PuzzleVariant[], v: PuzzleVariant): string {
   const mine = parcelSymbol(variants, v);
@@ -189,7 +230,7 @@ export function parcelSymbolsSvg(p: ParcelPuzzle, variants: PuzzleVariant[], v: 
 <rect width="${PARCEL_CARD}" height="${PARCEL_CARD}" fill="#fffdf5"/>
 <rect x="0.5" y="0.5" width="${PARCEL_CARD - 1}" height="${PARCEL_CARD - 1}" fill="none" stroke="#152d26" stroke-width="0.5"/>
 ${topMark}
-${PARCEL_SYMBOLS.map((s) => {
+${parcelSymbols(p).map((s) => {
     const at = CORNER_AT[s.corner];
     const own = s.key === mine.key;
     // Turned back by the corner's turn, so it's upright once that corner is in the marked one.
@@ -202,7 +243,7 @@ ${own ? '<text y="-6.2" font-size="2.2" font-weight="700" text-anchor="middle" f
   }).join('\n')}
 <g font-family="Arial, sans-serif" text-anchor="middle" fill="#152d26">
 <text x="${c}" y="${c - 3}" font-size="3.4" font-weight="700">Your symbol: ${esc(mine.label)}</text>
-<text x="${c}" y="${c + 2.5}" font-size="2.6">Put it in the corner with the scored mark,</text>
+<text x="${c}" y="${c + 2.5}" font-size="2.6">${p.cutWrappers ? 'Put it at the edge with the scored tick,' : 'Put it in the corner with the scored mark,'}</text>
 <text x="${c}" y="${c + 6}" font-size="2.6">fold the parcel round it and turn it over.</text>
 </g>
 <text x="${c}" y="${PARCEL_CARD - 2.5}" font-size="2" text-anchor="middle" font-family="Arial, sans-serif" fill="#bbb">${esc(`${p.name} · ${v.name}`)}</text>
@@ -276,8 +317,9 @@ ${parcelLetters(p, variants, v).map((l) => `<text transform="translate(${n(c + l
 </svg>`;
 }
 
-export function parcelProblem(_p: ParcelPuzzle, variants: PuzzleVariant[]): string | null {
-  if (variants.length > PARCEL_LIMITS.maxTeams) return `a parcel has ${PARCEL_LIMITS.maxTeams} symbols, so at most ${PARCEL_LIMITS.maxTeams} teams can play it.`;
+export function parcelProblem(p: ParcelPuzzle, variants: PuzzleVariant[]): string | null {
+  const most = parcelMaxTeams(p);
+  if (variants.length > most) return p.cutWrappers ? `wrappers already cut have room for ${most} symbols, so at most ${most} teams can play it.` : `a parcel has ${most} symbols, so at most ${most} teams can play it.`;
   for (const v of variants) {
     if (v.answer.length < PARCEL_LIMITS.minAnswer || v.answer.length > PARCEL_LIMITS.maxAnswer) return `${v.name}’s answer needs ${PARCEL_LIMITS.minAnswer}–${PARCEL_LIMITS.maxAnswer} letters (the wrapper has up to four windows, two letters each).`;
   }
@@ -292,9 +334,10 @@ export function parcelFiles(p: ParcelPuzzle, variants: PuzzleVariant[], place: P
   const longest = Math.max(...variants.map((v) => v.answer.length));
   return [
     puzzleFile(place, `${p.name} · wrapper (cut and score)`, parcelWrapperSvg(p, longest), `${slug}-wrapper.svg`,
-      '150 × 225 mm Cricut cut-and-score file, one per team, from smooth opaque cardstock (about 216 gsm). For a parcel that looks wrapped, use card patterned on one side (or plain card printed with a wrapping pattern), pattern side down on the mat: '
+      (p.cutWrappers ? 'The old wrapper, with the tick, to match the wrappers you’ve already cut: use those, or cut more from this. ' : '')
+      + '150 × 225 mm Cricut cut-and-score file, one per team, from smooth opaque cardstock (about 216 gsm). For a parcel that looks wrapped, use card patterned on one side (or plain card printed with a wrapping pattern), pattern side down on the mat: '
       + 'the Cricut scores the plain side, which goes inside, and the pattern ends up outside. In Design Space keep it at 150 × 225 mm, '
-      + 'ungroup it, set the red CUT layer to Basic Cut and the blue dashed SCORE layer to Score (scoring stylus or wheel), and Attach them so the folds and the corner mark stay in place. '
+      + `ungroup it, set the red CUT layer to Basic Cut and the blue dashed SCORE layer to Score (scoring stylus or wheel), and Attach them so the folds and the ${p.cutWrappers ? 'tick' : 'corner mark'} stay in place. `
       + 'Hide or delete the grey label: uploaded text would be cut. Check every window is cut right out, then fold along the score lines before handing it out.'),
     // The inserts are printed on an inkjet (Make it's Print button), or from Design Space as PNGs:
     // Design Space can't use an SVG's text. Print Then Cut then cuts each card out round its edge.
@@ -309,7 +352,7 @@ export function parcelFiles(p: ParcelPuzzle, variants: PuzzleVariant[], place: P
         forDesignSpace(puzzleFile(place, `${p.name} · ${v.name} insert card: letter side`, parcelLettersSvg(p, variants, v), `${slug}-${fileSlug(v.name)}-letters.svg`,
           `${size} print for ${v.name} only: print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card and keep it out of sight. `
           + `Glue it back to back with ${v.name}’s symbol side (plain backs together, both ▲ TOP marks at the same edge) and trim to the border; check the letters don’t show through. `
-          + `With the ${sym} in the wrapper’s marked corner, folded and turned over, the windows read ${v.answer || 'the answer'}.`, v.team)),
+          + `With the ${sym} ${parcelMark(p)}, folded and turned over, the windows read ${v.answer || 'the answer'}.`, v.team)),
       ];
     }),
     // Optional: shared by every team. Printed, not cut, so the description doesn't name a cutter.

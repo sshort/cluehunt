@@ -340,7 +340,7 @@ export function cleanPuzzle(raw: unknown, stopIds: Set<string>, setIds: Set<stri
   }
   if (p.kind === 'parcel') {
     const decoys = str(p.decoys).toUpperCase().replace(/[^A-Z ,]+/g, ' ').trim().slice(0, 200);
-    return { ...base, kind: 'parcel', name: base.name || 'Folded parcel', ...(decoys ? { decoys } : {}) };
+    return { ...base, kind: 'parcel', name: base.name || 'Folded parcel', ...(decoys ? { decoys } : {}), ...(p.cutWrappers === true ? { cutWrappers: true } : {}) };
   }
   if (p.kind === 'cipherWheel') {
     const clue = str(p.clue).trim().slice(0, 60);
