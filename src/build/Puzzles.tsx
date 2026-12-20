@@ -13,7 +13,7 @@ import { ACROSTIC_LIMITS, acrosticBoardSvg, acrosticDecoys, acrosticEntries, acr
 import { SCYTALE_LIMITS, SCYTALE_OBJECTS, scytaleGeometry, scytaleLetters, scytalePieces, scytalePrintSvg, scytaleRead, scytaleSheetCount, type ScytalePuzzle } from '../shared/puzzleScytale';
 import { SLICEFORM_LIMITS, SLICEFORM_SHEET_MM, sliceformMmFromGsm, SLICEFORM_TORCH_MM, sliceformGeometry, sliceformLayout, sliceformMaxLetters, sliceformRead, sliceformShadow, sliceformShadowSvg, sliceformSheetCount, sliceformSheetPreviewSvg, type SliceformPuzzle } from '../shared/puzzleSliceform';
 import { TANGRAM_LIMITS, tangramCutSvg, tangramPrintSvg, type TangramPuzzle } from '../shared/puzzleTangram';
-import { PARCEL_LIMITS, PARCEL_SYMBOLS, parcelDecoys, parcelLettersSvg, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from '../shared/puzzleParcel';
+import { PARCEL_LIMITS, parcelDecoys, parcelLettersSvg, parcelMark, parcelMaxTeams, parcelRead, parcelSymbol, parcelSymbols, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from '../shared/puzzleParcel';
 import { WHEEL_LIMITS, wheelCardSvg, wheelCutSvg, wheelDecode, wheelGeometry, wheelLayout, wheelPrintSvg, type CipherWheelPuzzle } from '../shared/puzzleWheel';
 import { getDB, saveDraft, uid, useDB } from '../shared/store';
 import { needsReprint, usePuzzleDifferences } from './workshopDiff';
@@ -386,7 +386,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
     : p.kind === 'tangram' ? `${p.face === 'qr' ? 'QR code' : 'picture'} · ${p.sizeMm} mm`
     : p.kind === 'scytale' ? `round ${p.object} · ${p.diameterMm} mm`
     : p.kind === 'sliceform' ? `${p.strips} strips · ${p.widthMm} mm`
-    : p.kind === 'parcel' ? `${Math.min(4, Math.max(1, variants.length))} team symbol${variants.length > 1 ? 's' : ''} · 150 × 225 mm wrapper`
+    : p.kind === 'parcel' ? `${Math.min(parcelMaxTeams(p), Math.max(1, variants.length))} team symbol${variants.length > 1 ? 's' : ''} · 150 × 225 mm wrapper`
     : p.kind === 'acrostic' ? `${variants.length > 1 ? 'a word list per team' : 'clue strips'} · ${acrosticDecoys(p).length || 'no'} decoy${acrosticDecoys(p).length === 1 ? '' : 's'}`
     : `${p.sizeMm} mm wheel`;
   const reads = p.kind === 'gridMask' ? 'what the windows show'
@@ -394,7 +394,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
     : p.kind === 'tangram' ? (p.face === 'qr' ? 'the word in the code (or scan it in the app)' : 'the word on the finished picture')
     : p.kind === 'scytale' ? 'the word that lines up along the wound strip'
     : p.kind === 'sliceform' ? 'the word lit up in its shadow'
-    : p.kind === 'parcel' ? 'what the windows spell, with the team’s symbol in the marked corner'
+    : p.kind === 'parcel' ? `what the windows spell, with the team’s symbol ${parcelMark(p).replace('the wrapper’s ', 'the ')}`
     : p.kind === 'acrostic' ? 'the word the strips’ first letters spell down the shaded column'
     : 'the decoded message';
   return (
@@ -661,7 +661,11 @@ function ParcelSettings({ p, edit }: { p: ParcelPuzzle; edit: EditFn<ParcelPuzzl
   return <>
     <label className="lbl" style={{ flex: '1 1 320px' }}>Words the other symbols show (optional)
       <input className="fld sm" value={p.decoys ?? ''} placeholder="e.g. STOCKING, SNOWBALL, REINDEER" maxLength={200} onChange={(e) => edit((x) => { x.decoys = e.target.value || undefined; })} />
-      <span className="small muted">Real words the same length as the answer, so a team on the wrong symbol reads a believable word. Blank, or too few: common words are picked. Answers are {PARCEL_LIMITS.minAnswer}–{PARCEL_LIMITS.maxAnswer} letters, for up to {PARCEL_LIMITS.maxTeams} teams.</span>
+      <span className="small muted">Real words the same length as the answer, so a team on the wrong symbol reads a believable word. Blank, or too few: common words are picked. Answers are {PARCEL_LIMITS.minAnswer}–{PARCEL_LIMITS.maxAnswer} letters, for up to {parcelMaxTeams(p)} teams.</span>
+    </label>
+    <label className="row" style={{ gap: 8, alignItems: 'flex-start', flex: '1 1 100%' }}>
+      <input type="checkbox" checked={!!p.cutWrappers} onChange={(e) => edit((x) => { x.cutWrappers = e.target.checked || undefined; })} />
+      <span><b>For wrappers already cut</b><br /><span className="muted">Wrappers cut before the square insert (the Christmas kit’s, with a tick above the square and zigzag windows) still take the 97 mm card, but their windows look the same turned half way round, so only two symbols fit: one at the middle of the top edge, under the tick, and one at the middle of the right edge. Two teams at most, each answer with as many windows as the wrappers have.</span></span>
     </label>
   </>;
 }
@@ -872,7 +876,7 @@ function ParcelPreview({ p, v, variants }: { p: ParcelPuzzle; v: PuzzleVariant; 
         <Fig src={svgDataUrl(parcelSymbolsSvg(p, variants, v))} alt={`${v.name}’s symbol side`} w={170} h={170} caption={<>{v.name}’s symbol side · <b>{mine.name}</b> ringed</>} file={fileName(p, v, 'symbols')} />
         <Fig src={svgDataUrl(parcelLettersSvg(p, variants, v))} alt={`${v.name}’s letter side`} w={170} h={170} caption={`${v.name}’s letter side`} file={fileName(p, v, 'letters')} />
       </div>
-      <span className="small">Folded with each symbol in the wrapper’s marked corner, {v.name}’s windows read: {PARCEL_SYMBOLS.map((s, i) => {
+      <span className="small">Folded with each symbol {parcelMark(p)}, {v.name}’s windows read: {parcelSymbols(p).map((s, i) => {
         const read = parcelRead(p, variants, v, s.key);
         return <span key={s.key}>{i ? ' · ' : ''}{s.name} <b style={{ letterSpacing: '.08em', color: s.key === mine.key ? 'var(--green-hover)' : 'var(--ink)' }}>{read}</b>{s.key === mine.key ? (read === v.answer ? ' ✓' : ' ⚠') : decoys.get(s.key) === read ? '' : ' ⚠'}</span>;
       })}</span>

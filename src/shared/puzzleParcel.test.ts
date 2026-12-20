@@ -1,11 +1,14 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cleanPuzzle } from './io';
-import { PARCEL_CARD, PARCEL_CLEAR, PARCEL_PATTERNS, PARCEL_PATTERN_MM, PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelFiles, parcelPatternSvg, parcelLetters, parcelProblem, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
+import { PARCEL_CARD, PARCEL_CLEAR, PARCEL_PATTERNS, PARCEL_PATTERN_MM, PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelFiles, parcelSymbols, parcelWindows, parcelPatternSvg, parcelLetters, parcelProblem, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
 import type { PuzzleVariant } from './puzzleKit';
 
 const p: ParcelPuzzle = { id: 'pz1', kind: 'parcel', name: 'Parcel', stopId: 'present', answer: '', seed: 'seed-1', decoys: 'STOCKING, SNOWBALL' };
 const v = (key: string, answer: string): PuzzleVariant => ({ key, name: key || 'Default', answer });
 const two = [v('elves', 'ENVELOPE'), v('reindeers', 'ENVELOPE')];
+// For wrappers already cut: the old windows and tick, two symbols.
+const old: ParcelPuzzle = { ...p, cutWrappers: true };
 
 describe('folded parcel', () => {
   it('gives each team its own symbol, in order', () => {
@@ -42,15 +45,15 @@ describe('folded parcel', () => {
     return Math.round((Math.atan2(o.x, -o.y) * 180) / Math.PI + 360) % 360;
   };
 
-  it('shows each corner’s word upright in the windows, and nothing else near them, whichever way the card is turned', () => {
-    for (const team of two) {
-      const letters = parcelLetters(p, two, team);
-      for (const s of PARCEL_SYMBOLS) {
-        const word = parcelRead(p, two, team, s.key);
-        const k = PARCEL_WINDOWS.slice(0, 4);
-        k.forEach((w, i) => {
+  it('shows each symbol’s word upright in the windows, and nothing else near them, whichever way the card is turned', () => {
+    for (const pz of [p, old]) for (const team of two) {
+      const letters = parcelLetters(pz, two, team);
+      for (const s of parcelSymbols(pz)) {
+        const word = parcelRead(pz, two, team, s.key);
+        expect(word, `${pz.cutWrappers ? 'old ' : ''}${s.key}`).not.toContain('?');
+        parcelWindows(pz).forEach((w, i) => {
           const near = letters.filter((l) => { const o = fromOutside(l.x, l.y, s.turn); return Math.max(Math.abs(o.x - w.x), Math.abs(o.y - w.y)) < PARCEL_CLEAR; });
-          expect(near, `${s.key} window ${i}`).toHaveLength(1); // its own pair, and nothing else within 11.5 mm
+          expect(near, `${pz.cutWrappers ? 'old ' : ''}${s.key} window ${i}`).toHaveLength(1); // its own pair, and nothing else within 11.5 mm
           const o = fromOutside(near[0].x, near[0].y, s.turn);
           expect(Math.hypot(o.x - w.x, o.y - w.y)).toBeLessThan(0.01); // in the middle of the window
           expect(upFromOutside(near[0].turn, s.turn)).toBe(0); // upright
@@ -75,6 +78,38 @@ describe('folded parcel', () => {
     expect(svg).toMatch(/YOURS/);
     expect(svg).toContain('Your symbol: BELL');
     expect(parcelSymbolsSvg(p, two, two[0])).toContain('Your symbol: HOLLY');
+  });
+
+  it('fits wrappers already cut: their windows and tick, two symbols at the middles of the edges, the team’s own under the tick', () => {
+    // The bundled Christmas kit's wrapper is one already cut: the same windows and tick, to the 0.1 mm.
+    const kit = readFileSync('public/printables/christmas-present/christmas-present-net.svg', 'utf8');
+    const kitWindows = kit.match(/M72 114H84V126H72Z M64 134H76V146H64Z M74 154H86V166H74Z M66 174H78V186H66Z/);
+    expect(kitWindows).not.toBeNull();
+    const svg = parcelWrapperSvg(old, 8);
+    for (const box of kitWindows![0].split(' M').map((x, i) => (i ? 'M' : '') + x)) expect(svg).toContain(box);
+    expect(svg).toContain('M75 94V100'); // the tick
+    expect(svg).not.toContain('M29 112V104H37');
+    // Two symbols: holly at the top edge (the tick), bell at the right, which a quarter turn brings to the tick.
+    expect(parcelSymbols(old).map((s) => s.key)).toEqual(['holly', 'bell']);
+    const sym = parcelSymbolsSvg(old, two, two[1]);
+    for (const s of parcelSymbols(old)) {
+      const before = sym.slice(0, sym.indexOf(`>${s.label}</text>`));
+      const m = [...before.matchAll(/translate\(([\d.]+) ([\d.]+)\) rotate\((-?\d+)\)/g)].pop()!;
+      const [x, y] = turnCw(+m[1] - PARCEL_CARD / 2, +m[2] - PARCEL_CARD / 2, s.turn);
+      expect(Math.abs(x) < 1 && y < -30, s.key).toBe(true); // at the middle of the top edge, under the tick
+      expect((+m[3] + s.turn + 360) % 360, s.key).toBe(0);
+    }
+    expect(sym).not.toContain('>MITTEN<');
+    expect(sym).toContain('scored tick');
+    // Each team reads its answer at the tick and the other word a quarter turn round.
+    for (const team of [v('elves', 'ENVELOPE'), v('reindeers', 'CRACKERS')]) {
+      const vs = [v('elves', 'ENVELOPE'), v('reindeers', 'CRACKERS')];
+      const reads = parcelSymbols(old).map((s) => parcelRead(old, vs, team, s.key));
+      expect(reads).toContain(team.answer);
+      expect(reads.filter((r) => r !== team.answer && !vs.some((x) => x.answer === r))).toHaveLength(1);
+    }
+    expect(parcelProblem(old, two)).toBeNull();
+    expect(parcelProblem(old, [...two, v('third', 'ENVELOPE')])).toMatch(/at most 2 teams/);
   });
 
   it('cuts the wrapper’s windows where the folded card shows its letters, and marks the top-left corner (inside)', () => {
@@ -130,7 +165,9 @@ describe('folded parcel', () => {
     }
   });
 
-  it('keeps its decoys through a hunt file', () => {
+  it('keeps its decoys, and the wrappers-already-cut setting, through a hunt file', () => {
     expect(cleanPuzzle({ ...p, decoys: 'stocking, snow-ball <b>' }, new Set(['present']), new Set())).toMatchObject({ kind: 'parcel', decoys: 'STOCKING, SNOW BALL  B' });
+    expect(cleanPuzzle({ ...old }, new Set(['present']), new Set())).toMatchObject({ cutWrappers: true });
+    expect(cleanPuzzle({ ...p, cutWrappers: 'yes' } as never, new Set(['present']), new Set())).not.toHaveProperty('cutWrappers');
   });
 });

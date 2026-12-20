@@ -7,7 +7,7 @@ import type { Hunt, PrintableFile } from '../shared/types';
 import type { MadePuzzle } from '../shared/puzzles';
 import type { PuzzleVariant } from '../shared/puzzleKit';
 import { filesFor, makeFingerprint, makeSteps, type MakeStep } from '../shared/makeSteps';
-import { parcelSymbol } from '../shared/puzzleParcel';
+import { parcelMark, parcelSymbol } from '../shared/puzzleParcel';
 import { n, svgSizeMm } from '../shared/puzzleKit';
 import { stopVersion } from '../shared/clueSets';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -131,7 +131,7 @@ function Check({ p, hunt, variants, these, kind, workshop, onArrival, arrivalHre
   if (!shows || !reads.length) return null;
   return (
     <ul className="small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
-      {reads.map((x) => <li key={x.key}>{x.name}{p.kind === 'parcel' ? `, the ${parcelSymbol(variants, x).name} in the marked corner` : ''}: it should {kind === 'scan' ? 'scan as' : 'read'} <b style={{ letterSpacing: '.08em' }}>{x.answer}</b></li>)}
+      {reads.map((x) => <li key={x.key}>{x.name}{p.kind === 'parcel' ? `, the ${parcelSymbol(variants, x).name} ${parcelMark(p)}` : ''}: it should {kind === 'scan' ? 'scan as' : 'read'} <b style={{ letterSpacing: '.08em' }}>{x.answer}</b></li>)}
     </ul>
   );
 }
