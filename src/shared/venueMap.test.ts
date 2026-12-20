@@ -41,6 +41,16 @@ describe('how a venue is mapped', () => {
     E.placeOnPlan(h, h.stops[0].id, '', 30, 60);
     expect(E.offPlan(h).map((s) => s.id)).toEqual([h.stops[1].id]);
   });
+  it('moves several pins at once, leaving pins off the plan alone', () => {
+    const h = fresh();
+    const [a, b] = h.stops;
+    b.map = { x: 50, y: 35, unplaced: true };
+    const floorBefore = a.map.floor;
+    E.movePins(h, [{ id: a.id, x: 12.5, y: 40 }, { id: b.id, x: 1, y: 1 }]);
+    expect(a.map).toMatchObject({ x: 12.5, y: 40 });
+    expect(a.map.floor).toBe(floorBefore);
+    expect(b.map).toEqual({ x: 50, y: 35, unplaced: true });
+  });
 });
 
 import { sealHunt } from './seal';
