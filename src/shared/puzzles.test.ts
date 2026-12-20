@@ -286,6 +286,14 @@ describe('Letter grid and mask puzzles', () => {
       const stripCut = acrosticStripsCutSvg(p, v, 0);
       expect(stripCut.match(/<path[^>]*e00000/g)).toHaveLength(1);
       expect(stripCut.match(/<path d="([^"]+)"/)![1].split('Z').filter((x) => x.trim())).toHaveLength(strips.length);
+      // Each strip's blank end pointed: corners cut off 2.5 mm, so the tip is 7 mm across.
+      const outlines = [...stripCut.matchAll(/M ([\d.]+) ([\d.]+) H [\d.]+ V [\d.]+ H [\d.]+ L ([\d.]+) ([\d.]+) V ([\d.]+) Z/g)];
+      expect(outlines).toHaveLength(strips.length);
+      for (const [, x, y, tipX, low, high] of outlines.map((m) => m.map(Number))) {
+        expect(x - tipX).toBeCloseTo(2.5, 1);
+        expect(low - high).toBeCloseTo(7, 1);
+        expect(high - y).toBeCloseTo(2.5, 1);
+      }
     }
     expect(acrosticEntries('Egg - Laid at Easter\nIce-cream: Cold: and sweet')).toEqual([{ word: 'EGG', clue: 'Laid at Easter' }, { word: 'ICECREAM', clue: 'Cold: and sweet' }]);
     // Files: board, strips and their cut files per team; by hand, no cut files.
