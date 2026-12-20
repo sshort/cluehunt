@@ -229,7 +229,7 @@ export function GamesMaster() {
   const logoOf = (id: string) => marks.get(id)?.logo;
   const [pieceFor, setPieceFor] = useState<string | null>(null);
   const digitTotal = hunt.stops.filter(E.hasDigit).length;
-  const dots: MapDot[] = playing.filter((s) => !s.stop!.map.unplaced).map((s) => ({ key: s.team.id, floor: E.floorOf(hunt, s.stop!), x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), ...(logoOf(s.team.id) ? { image: logoOf(s.team.id) } : {}), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
+  const dots: MapDot[] = playing.filter((s) => E.onPlan(s.stop!)).map((s) => ({ key: s.team.id, floor: E.floorOf(hunt, s.stop!), x: s.stop!.map.x, y: s.stop!.map.y, color: colorFor(s.team.id), icon: pieces.get(s.team.id), ...(logoOf(s.team.id) ? { image: logoOf(s.team.id) } : {}), flagged: E.isFlagged(hunt, s, now), label: `${s.team.name} at ${s.stop!.name}` }));
   // Hunts sharing positions, with a lined-up plan: a team's piece goes where it was last seen, not its checkpoint.
   if (hunt.trackTeams) {
     const geos = new Map(E.floorsOf(hunt).map((f) => [f.id, planGeo(f.geo)] as const));

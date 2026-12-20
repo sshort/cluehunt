@@ -59,7 +59,7 @@ function WhereItGoes({ hunt, stop }: { hunt: Hunt; stop: Stop }) {
   const g = E.stopGps(stop);
   const desk = E.gpsFromDesk(E.plannedGps(stop));
   const onMap = style !== 'plan' && !!g;
-  const onPlan = style !== 'gps' && !stop.map.unplaced && E.floorsOf(hunt).some((f) => f.plan);
+  const onPlan = style !== 'gps' && E.onPlan(stop) && E.floorsOf(hunt).some((f) => f.plan);
   if (!onMap && !onPlan) return null;
   return (
     <details className="where-goes" open>

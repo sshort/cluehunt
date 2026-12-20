@@ -13,7 +13,7 @@ export function FloorTabs({ hunt, floor, onFloor, count = true }: { hunt: Hunt; 
   return (
     <div className="row wrap floor-tabs" role="tablist" aria-label="Floors" style={{ gap: 4 }}>
       {floors.map((f) => {
-        const n = hunt.stops.filter((s) => !s.map.unplaced && E.floorOf(hunt, s) === f.id).length;
+        const n = hunt.stops.filter((s) => E.onPlan(s) && E.floorOf(hunt, s) === f.id).length;
         return <button key={f.id || 'main'} type="button" role="tab" aria-selected={floor === f.id} className={`mini${floor === f.id ? ' on' : ''}`} onClick={() => onFloor(f.id)}>{f.name}{count ? ` · ${n}` : ''}</button>;
       })}
     </div>
