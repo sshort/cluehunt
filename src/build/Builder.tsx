@@ -26,7 +26,8 @@ import { huntIssues } from '../shared/issues';
 import { goalSummary } from '../shared/goal';
 import { GoalCard } from './GoalCard';
 import { lockType } from '../shared/locks';
-import { checkpointWord, liftPuzzleTeams, puzzleAnswerOptional, puzzleFor } from '../shared/puzzles';
+import { setStickers, stickersOn } from '../shared/stickers';
+import { checkpointWord, liftPuzzleTeams, puzzleAnswerOptional, puzzleFor, puzzlesAt } from '../shared/puzzles';
 import { letterStops, mysteryLetters, mysteryTitle } from '../shared/mysteryWord';
 import { PeopleCard } from './People';
 import { PhotoTab } from './PhotoTab';
@@ -744,6 +745,29 @@ function MysteryWordHere({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: E
   </div>;
 }
 
+/** Whether the crew pack prints stickers for this checkpoint: on by default where there's a puzzle. */
+function StickersHere({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
+  const O = useOrgLinks();
+  const on = stickersOn(hunt, stop);
+  const puzzle = puzzlesAt(hunt, stop.id).length > 0;
+  const change = (next: boolean) => {
+    const h = structuredClone(getDB().draft);
+    setStickers(h, stop.id, next);
+    saveDraft(h);
+  };
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>
+        <input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
+        Print stickers for this checkpoint
+      </label>
+      <span className="small muted">{puzzle
+        ? 'One for each puzzle each team gets here, to put on its packed puzzle. On by default where there’s a puzzle.'
+        : 'One for each team with its name and this checkpoint, for a bag, envelope or prop.'} Print them from <Link to={`${O.build('print')}?pack=crew`}>Print → Crew pack → Checkpoint stickers</Link>.</span>
+    </div>
+  );
+}
+
 /** Once there: the instruction, a mini-game, a question to answer, and the cryptex digit it gives. */
 function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
   const O = useOrgLinks();
@@ -755,6 +779,7 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
       <span className="small muted">What players do once they’re here{arrivalOf(stop) === 'none' ? ' (from the clue: there’s no arrival check)' : ''}, and what it gives them.</span>
       {nothingToDo(stop, f) && <div className="err">With no arrival check, players need something to do here: ask a question or add a mini-game.</div>}
       {!finale && <CheckpointPuzzles stop={stop} />}
+      <StickersHere stop={stop} hunt={hunt} />
       <Field label="Instruction for players (optional)">
         <input className="fld sm" value={stop.instruction ?? ''} placeholder="e.g. Shine your UV torch on the card" onChange={(e) => edit((s) => { s.instruction = e.target.value || undefined; })} />
         <span className="small muted">{instructionWhen(stop)}</span>
