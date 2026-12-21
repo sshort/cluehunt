@@ -67,17 +67,16 @@ describe('folded parcel', () => {
     const svg = parcelSymbolsSvg(p, two, two[1]);
     for (const s of PARCEL_SYMBOLS) {
       // The corner group the symbol's label is in: the last "translate(x y) rotate(r)" before it.
-      const before = svg.slice(0, svg.indexOf(`>${s.label}</text>`));
-      const m = [...before.matchAll(/translate\(([\d.]+) ([\d.]+)\) rotate\((-?\d+)\)/g)].pop()!;
+      const m = svg.match(new RegExp(`id="symbol-${s.key}" transform="translate\\(([\\d.]+) ([\\d.]+)\\) rotate\\((-?\\d+)\\)`))!;
       // From the symbol side's centre, turned with the card (seen from inside): top left.
       const [x, y] = turnCw(+m[1] - PARCEL_CARD / 2, +m[2] - PARCEL_CARD / 2, s.turn);
       expect(x < -30 && y < -30, s.key).toBe(true);
       expect((+m[3] + s.turn + 360) % 360, s.key).toBe(0); // drawn turned back, so upright there
     }
-    // The team's own is ringed and marked.
-    expect(svg).toMatch(/YOURS/);
-    expect(svg).toContain('Your symbol: BELL');
-    expect(parcelSymbolsSvg(p, two, two[0])).toContain('Your symbol: HOLLY');
+    // Nothing gives the team's symbol away: no ring, no names, and every team's side looks the same.
+    for (const give of ['YOURS', 'Your symbol', '<circle r="9.5"', ...PARCEL_SYMBOLS.map((x) => `>${x.label}<`)]) expect(svg, give).not.toContain(give);
+    const strip = (x: string) => x.replace(/<text[^>]*fill="#bbb">[^<]*<\/text>/, '');
+    expect(strip(parcelSymbolsSvg(p, two, two[0]))).toBe(strip(svg));
   });
 
   it('fits wrappers already cut: their windows and tick, two symbols at the middles of the edges, the team’s own under the tick', () => {
@@ -93,8 +92,7 @@ describe('folded parcel', () => {
     expect(parcelSymbols(old).map((s) => s.key)).toEqual(['holly', 'bell']);
     const sym = parcelSymbolsSvg(old, two, two[1]);
     for (const s of parcelSymbols(old)) {
-      const before = sym.slice(0, sym.indexOf(`>${s.label}</text>`));
-      const m = [...before.matchAll(/translate\(([\d.]+) ([\d.]+)\) rotate\((-?\d+)\)/g)].pop()!;
+      const m = sym.match(new RegExp(`id="symbol-${s.key}" transform="translate\\(([\\d.]+) ([\\d.]+)\\) rotate\\((-?\\d+)\\)`))!;
       const [x, y] = turnCw(+m[1] - PARCEL_CARD / 2, +m[2] - PARCEL_CARD / 2, s.turn);
       expect(Math.abs(x) < 1 && y < -30, s.key).toBe(true); // at the middle of the top edge, under the tick
       expect((+m[3] + s.turn + 360) % 360, s.key).toBe(0);

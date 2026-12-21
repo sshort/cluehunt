@@ -4,7 +4,11 @@ This table puzzle supports **two to four teams**. Each team gets two things: a *
 
 ![The parcel wrapper, and the two sides of an insert card](img/parcel-1-pieces.svg)
 
-The Christmas hunt now makes the parcel as a **Folded parcel** puzzle (Builder → Puzzles), so it shows on the checkpoint like any other puzzle, and its files are in each team's pack under Print → Downloads. Any hunt can add one, with its own answers and decoy words. The steps below are the same for those files; the bundled files linked here are for older copies of the Christmas hunt.
+The Christmas hunt now makes the parcel as a **Folded parcel** puzzle (Builder → Puzzles), so it shows on the checkpoint like any other puzzle, and its files are in each team's pack under Print → Downloads. Any hunt can add one, with its own answers and decoy words. **That puzzle has changed from the kit described below:** its insert is a **97 × 97 mm square** (W 9.7 cm in Design Space), not 60 × 100 mm, and players turn it so their symbol is in the wrapper's marked corner (or at the tick, for wrappers already cut) instead of sliding it. Its symbol side doesn't name or mark any symbol: each team's clue says which is theirs. Follow the steps on the puzzle's card in the Builder (Make it) for those files; two inserts fit on a sheet of A4, one above the other.
+
+The rest of this guide is for the bundled kit files linked here, from older copies of the Christmas hunt.
+
+Design Space measures in centimetres: type **15 × 22.5 cm** for the wrapper, not 150.
 
 ## Make one per team
 
