@@ -218,20 +218,23 @@ const CORNER_AT: Record<string, { x: number; y: number }> = {
   t: { x: PARCEL_CARD / 2, y: 16 }, r: { x: PARCEL_CARD - 16, y: PARCEL_CARD / 2 }, // the middles of edges, for wrappers already cut
 };
 
-/** A small "TOP" on a side's top edge, so the two sides are glued the right way round. */
+/**
+ * A small "TOP" on the letter side's top edge, so the two sides are glued the right way round. Only
+ * there: on the symbol side it would mark the way round the holly is upright, the first team's.
+ * The symbol side's top is the edge the holly is upright at.
+ */
 const topMark = `<text x="${PARCEL_CARD / 2}" y="4" font-size="2.2" text-anchor="middle" font-family="Arial, sans-serif" fill="#999">▲ TOP</text>`;
 
 /**
  * A team's symbol side: the symbols, each upright when its place is at the wrapper's mark. Pictures
  * only, and nothing marks the team's own: which is theirs is the clue's to tell (a riddle, say).
- * The teams' sides look alike; each file is still the team's, to pair with its letter side.
+ * No words at all: any text reads upright one way round, the holly's, which would give that away.
+ * So every team's symbol side is the same, and any of them goes with any letter side.
  */
-export function parcelSymbolsSvg(p: ParcelPuzzle, _variants: PuzzleVariant[], v: PuzzleVariant): string {
-  const c = PARCEL_CARD / 2;
+export function parcelSymbolsSvg(p: ParcelPuzzle, _variants: PuzzleVariant[], _v: PuzzleVariant): string {
   return `${svgOpen(PARCEL_CARD, PARCEL_CARD)}
 <rect width="${PARCEL_CARD}" height="${PARCEL_CARD}" fill="#fffdf5"/>
 <rect x="0.5" y="0.5" width="${PARCEL_CARD - 1}" height="${PARCEL_CARD - 1}" fill="none" stroke="#152d26" stroke-width="0.5"/>
-${topMark}
 ${parcelSymbols(p).map((s) => {
     const at = CORNER_AT[s.corner];
     // Turned back by the corner's turn, so it's upright once that corner is in the marked one. Drawn
@@ -240,14 +243,6 @@ ${parcelSymbols(p).map((s) => {
 <g transform="scale(1.5)">${s.draw}</g>
 </g>`;
   }).join('\n')}
-<g font-family="Arial, sans-serif" text-anchor="middle" fill="#152d26">
-<text x="${c}" y="${c - 7}" font-size="3.4" font-weight="700">Which symbol is yours?</text>
-<text x="${c}" y="${c - 2.8}" font-size="3.4" font-weight="700">Your clue says.</text>
-<text x="${c}" y="${c + 3}" font-size="2.6">${p.cutWrappers ? 'Put it at the edge with the' : 'Put it in the corner with the'}</text>
-<text x="${c}" y="${c + 6.5}" font-size="2.6">${p.cutWrappers ? 'scored tick, fold the parcel' : 'scored mark, fold the parcel'}</text>
-<text x="${c}" y="${c + 10}" font-size="2.6">round it and turn it over.</text>
-</g>
-<text x="${c}" y="${PARCEL_CARD - 2.5}" font-size="2" text-anchor="middle" font-family="Arial, sans-serif" fill="#bbb">${esc(`${p.name} · ${v.name}`)}</text>
 </svg>`;
 }
 
@@ -342,18 +337,18 @@ export function parcelFiles(p: ParcelPuzzle, variants: PuzzleVariant[], place: P
       + 'Hide or delete the grey label: uploaded text would be cut. Check every window is cut right out, then fold along the score lines before handing it out.'),
     // The inserts are printed on an inkjet (Make it's Print button), or from Design Space as PNGs:
     // Design Space can't use an SVG's text. Print Then Cut then cuts each card out round its edge.
-    // Each team has both sides. The symbol sides look alike (nothing marks the team's own), but each is
-    // its team's file, to glue to its letter side.
+    // Each team has both sides. The symbol sides are all the same (nothing marks the team's own); each
+    // team still gets one in its pack.
     ...variants.flatMap((v) => {
       const sym = parcelSymbol(variants, v).name;
       const size = `${PARCEL_CARD} × ${PARCEL_CARD} mm`;
       return [
         forDesignSpace(puzzleFile(place, `${p.name} · ${v.name} insert card: symbol side (${sym})`, parcelSymbolsSvg(p, variants, v), `${slug}-${fileSlug(v.name)}-symbols.svg`,
-          `${size} print for ${v.name}: the four symbols, unlabelled, with nothing to say which is ${v.name}’s (the ${sym}): its clue tells players. Print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card. `
-          + `Glue it back to back with ${v.name}’s letter side (plain backs together, both ▲ TOP marks at the same edge, both printed sides facing out), then trim to the border. Hand it out symbol side up.`, v.team)),
+          `${size} print, the same for every team: the four symbols and no words, so nothing says which is ${v.name}’s (the ${sym}): its clue tells players. Print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card. `
+          + `Glue it back to back with ${v.name}’s letter side (plain backs together, both printed sides facing out: hold this side with the holly upright, and put the letter side’s ▲ TOP at its top edge), then trim to the border. Hand it out symbol side up.`, v.team)),
         forDesignSpace(puzzleFile(place, `${p.name} · ${v.name} insert card: letter side`, parcelLettersSvg(p, variants, v), `${slug}-${fileSlug(v.name)}-letters.svg`,
           `${size} print for ${v.name} only: print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card and keep it out of sight. `
-          + `Glue it back to back with ${v.name}’s symbol side (plain backs together, both ▲ TOP marks at the same edge) and trim to the border; check the letters don’t show through. `
+          + `Glue it back to back with ${v.name}’s symbol side (plain backs together, its ▲ TOP at the top edge of the symbol side held with the holly upright) and trim to the border; check the letters don’t show through. `
           + `With the ${sym} ${parcelMark(p)}, folded and turned over, the windows read ${v.answer || 'the answer'}.`, v.team)),
       ];
     }),

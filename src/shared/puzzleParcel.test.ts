@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cleanPuzzle } from './io';
-import { PARCEL_CARD, PARCEL_CLEAR, PARCEL_PATTERNS, PARCEL_PATTERN_MM, PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelFiles, parcelSymbols, parcelWindows, parcelPatternSvg, parcelLetters, parcelProblem, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
+import { PARCEL_CARD, PARCEL_CLEAR, PARCEL_PATTERNS, PARCEL_PATTERN_MM, PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelFiles, parcelSymbols, parcelWindows, parcelPatternSvg, parcelLetters, parcelLettersSvg, parcelProblem, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
 import type { PuzzleVariant } from './puzzleKit';
 
 const p: ParcelPuzzle = { id: 'pz1', kind: 'parcel', name: 'Parcel', stopId: 'present', answer: '', seed: 'seed-1', decoys: 'STOCKING, SNOWBALL' };
@@ -74,9 +74,13 @@ describe('folded parcel', () => {
       expect((+m[3] + s.turn + 360) % 360, s.key).toBe(0); // drawn turned back, so upright there
     }
     // Nothing gives the team's symbol away: no ring, no names, and every team's side looks the same.
-    for (const give of ['YOURS', 'Your symbol', '<circle r="9.5"', ...PARCEL_SYMBOLS.map((x) => `>${x.label}<`)]) expect(svg, give).not.toContain(give);
-    const strip = (x: string) => x.replace(/<text[^>]*fill="#bbb">[^<]*<\/text>/, '');
-    expect(strip(parcelSymbolsSvg(p, two, two[0]))).toBe(strip(svg));
+    for (const give of ['YOURS', 'Your symbol', 'Your clue', 'TOP', '<circle r="9.5"', ...PARCEL_SYMBOLS.map((x) => `>${x.label}<`)]) expect(svg, give).not.toContain(give);
+    // The holly is upright on the symbol side as printed: its top is the edge to glue the letter side's TOP to.
+    expect(svg).toMatch(/id="symbol-holly" transform="translate\([\d.]+ [\d.]+\) rotate\(0\)"/);
+    expect(parcelLettersSvg(p, two, two[1])).toContain('▲ TOP');
+    // No words at all (they'd read upright only the holly's way round), so every team's is the same.
+    expect(svg).not.toContain('<text');
+    expect(parcelSymbolsSvg(p, two, two[0])).toBe(svg);
   });
 
   it('fits wrappers already cut: their windows and tick, two symbols at the middles of the edges, the team’s own under the tick', () => {
@@ -98,7 +102,7 @@ describe('folded parcel', () => {
       expect((+m[3] + s.turn + 360) % 360, s.key).toBe(0);
     }
     expect(sym).not.toContain('>MITTEN<');
-    expect(sym).toContain('scored tick');
+    expect(sym).not.toContain('<text'); // how to lay it is the clue's and hints' to say
     // Each team reads its answer at the tick and the other word a quarter turn round.
     for (const team of [v('elves', 'ENVELOPE'), v('reindeers', 'CRACKERS')]) {
       const vs = [v('elves', 'ENVELOPE'), v('reindeers', 'CRACKERS')];
