@@ -1,6 +1,6 @@
 // A folded parcel to make: a card wrapper (cut and scored) with square windows, and a square insert
-// card per team. One side of the insert shows four symbols, one in each corner, with the team's own
-// ringed; the other, the team's letter side, is hidden. Players lay the insert symbol side up on the
+// card per team. One side of the insert shows four symbols, one in each corner, unlabelled and the
+// same for every team: only the team's clue says which is theirs. The other, the letter side, is hidden. Players lay the insert symbol side up on the
 // wrapper's central square, turned so their symbol is in the corner with the scored corner mark, fold
 // the wrapper round it and turn it over: the windows spell their answer, two letters each. Turned to
 // another symbol, the windows spell a decoy word instead.
@@ -46,10 +46,12 @@ const WINDOW = 12;
  * `draw` is centred on (0, 0), about 8 mm across.
  */
 export const PARCEL_SYMBOLS = [
-  { key: 'holly', name: 'holly', label: 'HOLLY', corner: 'tl', turn: 0, draw: '<g transform="scale(1.4) translate(-3 -1.5)"><path d="M0 2Q1 -1 3 1Q5 -1 6 2Q4 3 3 2Q2 3 0 2Z" fill="#24563d"/><circle cx="3" cy="4" r="1" fill="#a93232"/></g>' },
-  { key: 'bell', name: 'bell', label: 'BELL', corner: 'tr', turn: 270, draw: '<g transform="scale(1.2) translate(-3 -4)"><path d="M0 5V3Q0 0 3 0Q6 0 6 3V5L7 6H-1Z" fill="#6b4d23"/><circle cx="3" cy="7" r="1" fill="#6b4d23"/></g>' },
-  { key: 'mitten', name: 'mitten', label: 'MITTEN', corner: 'br', turn: 180, draw: '<g transform="scale(1.2) translate(-8.5 -6.5)"><path d="M5 10V5Q5 3 7 3Q9 3 9 5V6Q10 4 11 5Q12 6 10 9L9 10Z" fill="#8a3544"/></g>' },
-  { key: 'snowflake', name: 'snowflake', label: 'SNOW', corner: 'bl', turn: 90, draw: '<g fill="none" stroke="#315c78" stroke-width="0.8"><path d="M0 -4.5V4.5 M-4.5 0H4.5 M-3.2 -3.2L3.2 3.2 M3.2 -3.2L-3.2 3.2"/></g>' },
+  // Drawn to be recognised without a name (the card has none): spiky leaves and berries, a bell with
+  // its clapper, a mitten with its thumb and cuff, a six-armed flake with its twigs.
+  { key: 'holly', name: 'holly', label: 'HOLLY', corner: 'tl', turn: 0, draw: '<g transform="scale(0.52)"><path d="M0 0Q2 -2.2 4 -1.4Q5 -3.4 7 -2.6Q8 -4.6 10.5 -3.6Q9 -1.6 10 0Q8 0.4 7 2Q5 1.2 4 2.4Q2 1.2 0 0Z" fill="#2e6b3f"/><path d="M0 0Q-2 -2.2 -4 -1.4Q-5 -3.4 -7 -2.6Q-8 -4.6 -10.5 -3.6Q-9 -1.6 -10 0Q-8 0.4 -7 2Q-5 1.2 -4 2.4Q-2 1.2 0 0Z" fill="#24563d"/><circle cx="-1.4" cy="1.8" r="1.6" fill="#b3202a"/><circle cx="1.5" cy="2" r="1.6" fill="#c62828"/><circle cx="0" cy="-0.5" r="1.6" fill="#a31d1d"/></g>' },
+  { key: 'bell', name: 'bell', label: 'BELL', corner: 'tr', turn: 270, draw: '<g fill="#b8862b"><circle cy="-4" r="0.7"/><path d="M-3.3 2.4C-3.3 -1 -2.4 -3.5 0 -3.5C2.4 -3.5 3.3 -1 3.3 2.4L4.4 3.4H-4.4Z"/><circle cy="4.3" r="0.9" fill="#7a5718"/></g>' },
+  { key: 'mitten', name: 'mitten', label: 'MITTEN', corner: 'br', turn: 180, draw: '<g fill="#a8323f"><path d="M-2.4 2.4V-1.6Q-2.4 -4.3 0.2 -4.3Q2.7 -4.3 2.7 -1.6V2.4Z"/><path d="M-2.3 0.9L-3.9 -0.9Q-4.7 -2.1 -3.7 -2.7Q-3 -3 -2.3 -2.1Z"/><rect x="-2.9" y="2.2" width="6.1" height="2" rx="0.5" fill="#f3e9da" stroke="#a8323f" stroke-width="0.4"/></g>' },
+  { key: 'snowflake', name: 'snowflake', label: 'SNOW', corner: 'bl', turn: 90, draw: '<path d="M0 0L0 -4.5M0 -2.48L1.01 -3.56M0 -2.48L-1.01 -3.56M0 0L3.9 -2.25M2.14 -1.24L3.59 -0.9M2.14 -1.24L2.58 -2.66M0 0L3.9 2.25M2.14 1.24L2.58 2.66M2.14 1.24L3.59 0.9M0 0L0 4.5M0 2.48L-1.01 3.56M0 2.48L1.01 3.56M0 0L-3.9 2.25M-2.14 1.24L-3.59 0.9M-2.14 1.24L-2.58 2.66M0 0L-3.9 -2.25M-2.14 -1.24L-2.58 -2.66M-2.14 -1.24L-3.59 -0.9" fill="none" stroke="#315c78" stroke-width="0.7" stroke-linecap="round"/>' },
 ] as const;
 
 type Placed = { key: string; name: string; label: string; corner: string; turn: number; draw: string };
@@ -220,11 +222,11 @@ const CORNER_AT: Record<string, { x: number; y: number }> = {
 const topMark = `<text x="${PARCEL_CARD / 2}" y="4" font-size="2.2" text-anchor="middle" font-family="Arial, sans-serif" fill="#999">▲ TOP</text>`;
 
 /**
- * A team's symbol side: the symbols, each upright when its place is at the wrapper's mark, the team's
- * own ringed in gold and marked YOURS.
+ * A team's symbol side: the symbols, each upright when its place is at the wrapper's mark. Pictures
+ * only, and nothing marks the team's own: which is theirs is the clue's to tell (a riddle, say).
+ * The teams' sides look alike; each file is still the team's, to pair with its letter side.
  */
-export function parcelSymbolsSvg(p: ParcelPuzzle, variants: PuzzleVariant[], v: PuzzleVariant): string {
-  const mine = parcelSymbol(variants, v);
+export function parcelSymbolsSvg(p: ParcelPuzzle, _variants: PuzzleVariant[], v: PuzzleVariant): string {
   const c = PARCEL_CARD / 2;
   return `${svgOpen(PARCEL_CARD, PARCEL_CARD)}
 <rect width="${PARCEL_CARD}" height="${PARCEL_CARD}" fill="#fffdf5"/>
@@ -232,19 +234,18 @@ export function parcelSymbolsSvg(p: ParcelPuzzle, variants: PuzzleVariant[], v: 
 ${topMark}
 ${parcelSymbols(p).map((s) => {
     const at = CORNER_AT[s.corner];
-    const own = s.key === mine.key;
-    // Turned back by the corner's turn, so it's upright once that corner is in the marked one.
-    return `<g transform="translate(${at.x} ${at.y}) rotate(${-s.turn})">
-${own ? '<circle r="9.5" fill="#fbf1d2" stroke="#c99a2e" stroke-width="0.9"/>' : ''}
-<g transform="translate(0 -1.5)">${s.draw}</g>
-<text y="6.2" font-size="2.4" text-anchor="middle" font-family="Arial, sans-serif" fill="#152d26">${s.label}</text>
-${own ? '<text y="-6.2" font-size="2.2" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" fill="#8a6414">YOURS</text>' : ''}
+    // Turned back by the corner's turn, so it's upright once that corner is in the marked one. Drawn
+    // half as big again as `draw`, about 12 mm across: with no label, the picture alone must say what it is.
+    return `<g id="symbol-${s.key}" transform="translate(${at.x} ${at.y}) rotate(${-s.turn})">
+<g transform="scale(1.5)">${s.draw}</g>
 </g>`;
   }).join('\n')}
 <g font-family="Arial, sans-serif" text-anchor="middle" fill="#152d26">
-<text x="${c}" y="${c - 3}" font-size="3.4" font-weight="700">Your symbol: ${esc(mine.label)}</text>
-<text x="${c}" y="${c + 2.5}" font-size="2.6">${p.cutWrappers ? 'Put it at the edge with the scored tick,' : 'Put it in the corner with the scored mark,'}</text>
-<text x="${c}" y="${c + 6}" font-size="2.6">fold the parcel round it and turn it over.</text>
+<text x="${c}" y="${c - 7}" font-size="3.4" font-weight="700">Which symbol is yours?</text>
+<text x="${c}" y="${c - 2.8}" font-size="3.4" font-weight="700">Your clue says.</text>
+<text x="${c}" y="${c + 3}" font-size="2.6">${p.cutWrappers ? 'Put it at the edge with the' : 'Put it in the corner with the'}</text>
+<text x="${c}" y="${c + 6.5}" font-size="2.6">${p.cutWrappers ? 'scored tick, fold the parcel' : 'scored mark, fold the parcel'}</text>
+<text x="${c}" y="${c + 10}" font-size="2.6">round it and turn it over.</text>
 </g>
 <text x="${c}" y="${PARCEL_CARD - 2.5}" font-size="2" text-anchor="middle" font-family="Arial, sans-serif" fill="#bbb">${esc(`${p.name} · ${v.name}`)}</text>
 </svg>`;
@@ -341,13 +342,14 @@ export function parcelFiles(p: ParcelPuzzle, variants: PuzzleVariant[], place: P
       + 'Hide or delete the grey label: uploaded text would be cut. Check every window is cut right out, then fold along the score lines before handing it out.'),
     // The inserts are printed on an inkjet (Make it's Print button), or from Design Space as PNGs:
     // Design Space can't use an SVG's text. Print Then Cut then cuts each card out round its edge.
-    // Each team has both sides: its symbol side rings its own symbol.
+    // Each team has both sides. The symbol sides look alike (nothing marks the team's own), but each is
+    // its team's file, to glue to its letter side.
     ...variants.flatMap((v) => {
       const sym = parcelSymbol(variants, v).name;
       const size = `${PARCEL_CARD} × ${PARCEL_CARD} mm`;
       return [
         forDesignSpace(puzzleFile(place, `${p.name} · ${v.name} insert card: symbol side (${sym})`, parcelSymbolsSvg(p, variants, v), `${slug}-${fileSlug(v.name)}-symbols.svg`,
-          `${size} print for ${v.name}: its own symbol, the ${sym}, is ringed and marked YOURS. Print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card. `
+          `${size} print for ${v.name}: the four symbols, unlabelled, with nothing to say which is ${v.name}’s (the ${sym}): its clue tells players. Print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card. `
           + `Glue it back to back with ${v.name}’s letter side (plain backs together, both ▲ TOP marks at the same edge, both printed sides facing out), then trim to the border. Hand it out symbol side up.`, v.team)),
         forDesignSpace(puzzleFile(place, `${p.name} · ${v.name} insert card: letter side`, parcelLettersSvg(p, variants, v), `${slug}-${fileSlug(v.name)}-letters.svg`,
           `${size} print for ${v.name} only: print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card and keep it out of sight. `
