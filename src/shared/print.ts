@@ -8,7 +8,7 @@ import { stopVersion, teamMark } from './clueSets';
 import { combination, dayFromHunt, dayLine, finaleIndex, lockName, physicalLock, secondLockCodeText, stopLabel, type EventDay } from './engine';
 import { effectiveHunt, featuresOf } from './features';
 import type { Hunt, KitItem, PrintableFile, SetupItem, Stop, Team, TeamMark } from './types';
-import { J8160, puzzleStickers } from './stickers';
+import { J8160, checkpointStickers } from './stickers';
 
 /** The host's line about a real finale lock: what to set it to, and how teams finish. */
 function lockLine(hunt: Hunt): string {
@@ -35,7 +35,7 @@ export const SHEETS: Record<PackKind, { kind: SheetKind; label: string; about: s
     { kind: 'tags', label: 'Checkpoint tags', about: 'QR and code for every checkpoint, with cut lines' },
     { kind: 'checklist', label: 'Setup checklist', about: 'Every item, route by route, with tick boxes for setup and pack up' },
     { kind: 'labels', label: 'Kit and item labels', about: 'One label per kit item and per placed item' },
-    { kind: 'stickers', label: 'Puzzle stickers', about: 'One per puzzle per team: the team, its checkpoint and the puzzle. Prints on Avery J8160 (or L7160) A4 sticker sheets, 21 a sheet, at 100% with Default margins. Try a plain sheet held against the stickers first' },
+    { kind: 'stickers', label: 'Checkpoint stickers', about: 'One per team for each checkpoint with stickers on (its At the checkpoint tab; on by default where there’s a puzzle): the team, the checkpoint and any puzzle. Prints on Avery J8160 (or L7160) A4 sticker sheets, 21 a sheet, at 100% with Default margins. Try a plain sheet held against the stickers first' },
   ],
 };
 
@@ -44,7 +44,7 @@ export interface PrintOptions {
   paper: 'A4' | 'Letter';
   inkSaver: boolean; // no tints or coloured accents
   largePrint: boolean; // 16 pt, one clue per page
-  sheets: Partial<Record<SheetKind, boolean>>; // missing: on (puzzle stickers: off, see sheetOn)
+  sheets: Partial<Record<SheetKind, boolean>>; // missing: on (checkpoint stickers: off, see sheetOn)
   blankScorecards: number; // extra unnamed scorecards (and one per team)
 }
 
@@ -304,23 +304,23 @@ function labels(p: PackInput): string {
 }
 
 /**
- * Puzzle stickers on Avery J8160: each sheet an A4 page of its own with no print margin, the
+ * Checkpoint stickers on Avery J8160: each sheet an A4 page of its own with no print margin, the
  * stickers exactly where the labels are. The team's mark goes on the left when it has one.
  */
 function stickers(p: PackInput): string {
-  const list = puzzleStickers(p.hunt, printTeams(p.teams));
-  if (!list.length) return sheet('Puzzle stickers', '<p>No puzzles at checkpoints yet: make them on Builder → Puzzles.</p>', 'crew');
+  const list = checkpointStickers(p.hunt, printTeams(p.teams));
+  if (!list.length) return sheet('Checkpoint stickers', '<p>No checkpoint has stickers on yet: turn them on in the Builder, on a checkpoint’s At the checkpoint tab. Checkpoints with a puzzle have them on already.</p>', 'crew');
   const one = (s: (typeof list)[number]) => {
     const mark = markHtml(s.mark, 15);
     return `<div class="sticker">${mark ? `<div class="sticker-mark">${mark}</div>` : ''}<div class="sticker-text">`
       + (s.team ? `<b class="sticker-team">${esc(s.team)}</b>` : '<span class="sticker-team sticker-blank">Team: <span class="line"></span></span>')
       + (s.also ? `<span class="sticker-also">${esc(s.also)}</span>` : '')
-      + `<span class="sticker-stop">${esc(s.checkpoint)}</span><span class="sticker-puzzle">${esc(s.puzzle)} · ${esc(p.hunt.title)}</span></div></div>`;
+      + `<span class="sticker-stop">${esc(s.checkpoint)}</span><span class="sticker-puzzle">${s.puzzle ? `${esc(s.puzzle)} · ` : ''}${esc(p.hunt.title)}</span></div></div>`;
   };
   const pages: string[] = [];
   for (let i = 0; i < list.length; i += J8160.perSheet) {
     const n = Math.ceil(list.length / J8160.perSheet);
-    pages.push(`<section class="page sticker-page" aria-label="Puzzle stickers"><div class="sticker-note">Puzzle stickers · Avery J8160 / L7160 · print at 100% (actual size) on A4${n > 1 ? ` · sheet ${i / J8160.perSheet + 1} of ${n}` : ''}</div><div class="sticker-grid">${list.slice(i, i + J8160.perSheet).map(one).join('')}</div></section>`);
+    pages.push(`<section class="page sticker-page" aria-label="Checkpoint stickers"><div class="sticker-note">Checkpoint stickers · Avery J8160 / L7160 · print at 100% (actual size) on A4${n > 1 ? ` · sheet ${i / J8160.perSheet + 1} of ${n}` : ''}</div><div class="sticker-grid">${list.slice(i, i + J8160.perSheet).map(one).join('')}</div></section>`);
   }
   return pages.join('');
 }

@@ -165,6 +165,7 @@ export function sealHunt(hunt: Hunt, salt: string, combination: string): Hunt {
   const stops = hunt.stops.map((s): Stop => {
     const out: Stop = { ...s };
     delete out.spotPhoto; // organisers' reference photo: players never need it
+    delete out.stickers; // a print setting
     out.map = { x: 50, y: 35 }; // where it is on the plan: players never see pins (and the plan may be theirs to open)
     if (s.sight) out.sight = { ...s.sight, refs: s.sight.refs.map(playerRef) }; // fingerprints only, not the photos
     let forms: string[] = [];
