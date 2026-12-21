@@ -31,7 +31,7 @@ describe('folded parcel', () => {
   });
 
   // The folding, worked out step by step (not with the module's own sums): a point on the letter side,
-  // from the card's centre, is at (−x, y) on the symbol side (glued back to back, TOP marks level);
+  // from the card's centre, is at (−x, y) on the symbol side (glued back to back, their tops level);
   // the card is turned `turn` clockwise, seen from inside; seen from outside, left and right swap.
   const turnCw = (x: number, y: number, deg: number) => {
     const r = (deg * Math.PI) / 180;
@@ -75,9 +75,13 @@ describe('folded parcel', () => {
     }
     // Nothing gives the team's symbol away: no ring, no names, and every team's side looks the same.
     for (const give of ['YOURS', 'Your symbol', 'Your clue', 'TOP', '<circle r="9.5"', ...PARCEL_SYMBOLS.map((x) => `>${x.label}<`)]) expect(svg, give).not.toContain(give);
-    // The holly is upright on the symbol side as printed: its top is the edge to glue the letter side's TOP to.
+    // The holly is upright on the symbol side as printed, like the letter side: the two are glued tops level.
     expect(svg).toMatch(/id="symbol-holly" transform="translate\([\d.]+ [\d.]+\) rotate\(0\)"/);
-    expect(parcelLettersSvg(p, two, two[1])).toContain('▲ TOP');
+    // Nor does the letter side say which way up it goes: no TOP, and the team's name once along each edge, each turned out to its edge.
+    const letters = parcelLettersSvg(p, two, two[1]);
+    expect(letters).not.toContain('TOP');
+    const names = [...letters.matchAll(/rotate\((\d+)\)">reindeers</g)].map((m) => +m[1]).sort((a, b) => a - b);
+    expect(names).toEqual([0, 90, 180, 270]);
     // No words at all (they'd read upright only the holly's way round), so every team's is the same.
     expect(svg).not.toContain('<text');
     expect(parcelSymbolsSvg(p, two, two[0])).toBe(svg);
