@@ -159,7 +159,8 @@ export function parcelLetters(p: ParcelPuzzle, variants: PuzzleVariant[], v: Puz
   const edge = PARCEL_CARD / 2 - 6;
   for (let y = -edge; y <= edge; y += 9) for (let x = -edge; x <= edge; x += 9) {
     const at = { x: n(x), y: n(y) };
-    if (Math.abs(at.x) < 10 && at.y < -edge + 3) continue; // the ▲ TOP mark
+    // Clear of the team's name at the middle of each edge.
+    if ((Math.abs(at.x) < 15 && Math.abs(at.y) > edge - 3) || (Math.abs(at.y) < 15 && Math.abs(at.x) > edge - 3)) continue;
     if (reach.every((r) => far(r, at, PARCEL_CLEAR + 0.5)) && out.every((o) => far(o, at, 8))) out.push({ ...at, turn: [0, 90, 180, 270][Math.floor(rand() * 4)], text: FILLER[Math.floor(rand() * FILLER.length)] });
   }
   return out;
@@ -219,11 +220,18 @@ const CORNER_AT: Record<string, { x: number; y: number }> = {
 };
 
 /**
- * A small "TOP" on the letter side's top edge, so the two sides are glued the right way round. Only
- * there: on the symbol side it would mark the way round the holly is upright, the first team's.
- * The symbol side's top is the edge the holly is upright at.
+ * The team's name along each of a side's four edges, each reading out from its own edge, so it
+ * doesn't say which way up the card is: one name upright one way round would point at the
+ * holly's, the first team's. No TOP mark either, for the same reason: the gluing steps say how
+ * to keep the two sides the right way round (a pencilled arrow on each plain back).
  */
-const topMark = `<text x="${PARCEL_CARD / 2}" y="4" font-size="2.2" text-anchor="middle" font-family="Arial, sans-serif" fill="#999">▲ TOP</text>`;
+const edgeNames = (name: string) => {
+  const c = PARCEL_CARD / 2;
+  const at = PARCEL_CARD - 2.6;
+  return `<g font-size="2" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" fill="#bbb">
+${[[c, at, 0], [c, 2.6, 180], [2.6, c, 90], [at, c, 270]].map(([x, y, r]) => `<text transform="translate(${x} ${y}) rotate(${r})">${esc(name)}</text>`).join('\n')}
+</g>`;
+};
 
 /**
  * A team's symbol side: the symbols, each upright when its place is at the wrapper's mark. Pictures
@@ -305,11 +313,10 @@ export function parcelLettersSvg(p: ParcelPuzzle, variants: PuzzleVariant[], v: 
   return `${svgOpen(PARCEL_CARD, PARCEL_CARD)}
 <rect width="${PARCEL_CARD}" height="${PARCEL_CARD}" fill="#fffdf5"/>
 <rect x="0.5" y="0.5" width="${PARCEL_CARD - 1}" height="${PARCEL_CARD - 1}" fill="none" stroke="#152d26" stroke-width="0.5"/>
-${topMark}
 <g fill="#152d26" font-family="Arial, sans-serif" font-size="4.2" font-weight="700" text-anchor="middle" dominant-baseline="middle">
 ${parcelLetters(p, variants, v).map((l) => `<text transform="translate(${n(c + l.x)} ${n(c + l.y)}) rotate(${l.turn})">${l.text}</text>`).join('\n')}
 </g>
-<text x="${c}" y="${PARCEL_CARD - 2.5}" font-size="2" text-anchor="middle" font-family="Arial, sans-serif" fill="#bbb">${esc(`${p.name} · ${v.name}`)}</text>
+${edgeNames(v.name)}
 </svg>`;
 }
 
@@ -345,10 +352,10 @@ export function parcelFiles(p: ParcelPuzzle, variants: PuzzleVariant[], place: P
       return [
         forDesignSpace(puzzleFile(place, `${p.name} · ${v.name} insert card: symbol side (${sym})`, parcelSymbolsSvg(p, variants, v), `${slug}-${fileSlug(v.name)}-symbols.svg`,
           `${size} print, the same for every team: the four symbols and no words, so nothing says which is ${v.name}’s (the ${sym}): its clue tells players. Print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card. `
-          + `Glue it back to back with ${v.name}’s letter side (plain backs together, both printed sides facing out: hold this side with the holly upright, and put the letter side’s ▲ TOP at its top edge), then trim to the border. Hand it out symbol side up.`, v.team)),
+          + `Glue it back to back with ${v.name}’s letter side (plain backs together, both printed sides facing out, the pencilled arrows on the backs together: see the steps), then trim to the border. Hand it out symbol side up.`, v.team)),
         forDesignSpace(puzzleFile(place, `${p.name} · ${v.name} insert card: letter side`, parcelLettersSvg(p, variants, v), `${slug}-${fileSlug(v.name)}-letters.svg`,
           `${size} print for ${v.name} only: print it at 100% (no “fit to page”) on opaque white matte 120–160 gsm paper or card and keep it out of sight. `
-          + `Glue it back to back with ${v.name}’s symbol side (plain backs together, its ▲ TOP at the top edge of the symbol side held with the holly upright) and trim to the border; check the letters don’t show through. `
+          + `Glue it back to back with ${v.name}’s symbol side (plain backs together, the pencilled arrows on the backs together: see the steps) and trim to the border; check the letters don’t show through. `
           + `With the ${sym} ${parcelMark(p)}, folded and turned over, the windows read ${v.answer || 'the answer'}.`, v.team)),
       ];
     }),
