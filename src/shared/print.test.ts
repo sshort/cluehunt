@@ -8,7 +8,7 @@ import { DEFAULT_OPTIONS, packHtml, packSheets, printTeams, type PackKind, type 
 const db = seedDB(0);
 const input = {
   hunt: db.draft, teams: db.teams, setup: db.setup, kit: db.kit, starterKey: 'ROSE',
-  joinUrl: 'https://hunt.example/g/test/join?key=ROSE', tagUrl: (c: string) => `https://hunt.example/g/test/t/${c}`,
+  joinUrl: 'https://hunt.example/g/test/join?key=ROSE',
   qr: (t: string) => `<svg data-qr="${t}"></svg>`,
 };
 const html = (pack: PackKind, more: Partial<PrintOptions> = {}) => packHtml(input, { ...DEFAULT_OPTIONS, pack, ...more });
@@ -83,22 +83,13 @@ describe('print pack', () => {
     expect(one).not.toContain('class="team-version"');
   });
 
-  it('prints a tag for every code-bearing checkpoint and the setup checklist', () => {
+  it('prints the setup checklist in the crew pack', () => {
     const h = html('crew');
-    const fin = db.draft.stops.at(-1)!; // the finale opens from its clue: no tag
-    for (const s of db.draft.stops.filter((x) => x !== fin && !['Mini-game', 'Sight', 'Live staff'].includes(x.type))) {
-      expect(h).toContain(`<p class="tagcode">${s.code}</p>`);
-      // NFC-only checkpoints get a tag box and the URL to write, not a QR.
-      if (s.type === 'NFC') expect(h).toContain(`write <span class="code">https://hunt.example/g/test/t/${s.code}</span>`);
-      else expect(h).toContain(`data-qr="https://hunt.example/g/test/t/${s.code}"`);
-    }
-    expect(h).not.toContain('<p class="tagcode">BAR-09</p>'); // a live staff password has no tag
-    expect(h).not.toContain(`<p class="tagcode">${fin.code}</p>`);
     for (const i of db.setup) expect(h).toContain(i.code);
   });
 
   it('follows the options', () => {
-    expect(packSheets({ ...DEFAULT_OPTIONS, pack: 'crew', sheets: { labels: false } })).toEqual(['tags', 'checklist']);
+    expect(packSheets({ ...DEFAULT_OPTIONS, pack: 'crew', sheets: { labels: false } })).toEqual(['checklist']);
     expect(html('player', { paper: 'Letter' })).toContain('size: letter');
     const large = pages(html('player', { largePrint: true, sheets: { join: false, scorecards: false } }));
     expect(large).toHaveLength(db.draft.stops.length); // one clue per page

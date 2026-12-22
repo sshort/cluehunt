@@ -6,7 +6,7 @@ import { sameJson } from '../shared/sameJson';
 import * as E from '../shared/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { doorKey, joinUrl, qrSvg, tagUrl } from '../components/Qr';
+import { doorKey, joinUrl, qrSvg } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
 import { isKitFile, printablesForHunt, storedPrintableFiles } from '../shared/printableCatalog';
@@ -14,6 +14,7 @@ import { puzzleFiles } from '../shared/puzzles';
 import { huntForClueSet, joinCodeCards } from '../shared/clueSets';
 import { JoinCardsSummary } from './JoinCodes';
 import { DEFAULT_OPTIONS, fileSheets, packHtml, sheetOn, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
+import { TagsForm } from './TagsForm';
 import { StickerForm } from './StickerForm';
 import { AddPrintable } from './AddPrintable';
 import { getDB, liveHunt, saveDraft, useDB, useOpenGame } from '../shared/store';
@@ -87,7 +88,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   // An uploaded file's pages, by full address: a pack opened in a new tab (a blob: page) can't resolve /api/media/….
   const printFiles = useMemo(() => printables.map((f) => (f.pages ? { ...f, pages: f.pages.map((pg) => ({ ...pg, src: new URL(pg.src, window.location.href).href })) } : f)), [JSON.stringify(printables.map((f) => [f.path, f.pages, f.pack, f.perTeam, f.hidden, f.label]))]);
   const ownSheets = fileSheets(printFiles, pack);
-  const view = params.get('tab') === 'stickers' ? 'stickers' : printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
+  const view = params.get('tab') === 'stickers' ? 'stickers' : params.get('tab') === 'tags' ? 'tags' : printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || !sameJson(live, db.draft));
   // Players join the published hunt, so join links carry its key, not the draft's. With
@@ -104,7 +105,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const html = useMemo(() => packHtml({
     hunt, teams, setup, kit, starterKey: key, day,
     ...(chosenSet ? { forTeam: { name: chosenSet.name, mark: { ...(chosenSet.symbol ? { symbol: chosenSet.symbol } : {}), ...(chosenSet.logo ? { logo: chosenSet.logo } : {}) } } } : {}),
-    joinUrl: joinUrl(game.slug, key), tagUrl: (c) => tagUrl(game.slug, c), qr: (t) => qrSvg(t, '#111', '', 300),
+    joinUrl: joinUrl(game.slug, key), qr: (t) => qrSvg(t, '#111', '', 300),
     files: printFiles,
   }, o), [hunt, chosenSet, teams, setup, kit, game.slug, JSON.stringify(day), JSON.stringify(o), printFiles]);
 
@@ -113,7 +114,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
     set({ pack: k });
     setParams((p) => { p.set('pack', k); return p; }, { replace: true });
   };
-  const chooseView = (next: 'print' | 'stickers' | 'downloads') => {
+  const chooseView = (next: 'print' | 'stickers' | 'tags' | 'downloads') => {
     setParams((p) => { if (next !== 'print') p.set('tab', next); else p.delete('tab'); return p; }, { replace: true });
   };
   const print = () => {
@@ -133,6 +134,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
       <div role="tablist" aria-label="Print studio" className="tabs print-studio-tabs">
         <button type="button" role="tab" id="print-studio-print-tab" aria-controls="print-studio-print" aria-selected={view === 'print'} className={view === 'print' ? 'active' : ''} onClick={() => chooseView('print')}>Print</button>
         <button type="button" role="tab" id="print-studio-stickers-tab" aria-controls="print-studio-stickers" aria-selected={view === 'stickers'} className={view === 'stickers' ? 'active' : ''} onClick={() => chooseView('stickers')}>Stickers</button>
+        <button type="button" role="tab" id="print-studio-tags-tab" aria-controls="print-studio-tags" aria-selected={view === 'tags'} className={view === 'tags' ? 'active' : ''} onClick={() => chooseView('tags')}>Tags</button>
         {!!printables.length && <button type="button" role="tab" id="print-studio-downloads-tab" aria-controls="print-studio-downloads" aria-selected={view === 'downloads'} className={view === 'downloads' ? 'active' : ''} onClick={() => chooseView('downloads')}>Downloads ({printables.filter((f) => !f.unused && !f.hidden).length})</button>}
       </div>
       <div id="print-studio-print" role="tabpanel" aria-labelledby="print-studio-print-tab" hidden={view !== 'print'} className="split" style={{ alignItems: 'flex-start' }}>
@@ -200,6 +202,11 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
           <iframe ref={frame} title="Print preview" srcDoc={html} style={{ width: '100%', height: 'min(80vh, 1100px)', border: 0, display: 'block', background: '#E8E4DA' }} />
         </section>
       </div>
+      {view === 'tags' && (
+        <div id="print-studio-tags" role="tabpanel" aria-labelledby="print-studio-tags-tab">
+          <TagsForm key={game.slug} hunt={effectiveHunt(baseHunt)} live={live} setup={db.setup} slug={game.slug} options={o} onOptions={set} />
+        </div>
+      )}
       {view === 'stickers' && (
         <div id="print-studio-stickers" role="tabpanel" aria-labelledby="print-studio-stickers-tab">
           <StickerForm key={game.slug} hunt={effectiveHunt(baseHunt)} teams={source === 'live' ? db.teams : joinCodeCards(baseHunt)} inkSaver={o.inkSaver} onInkSaver={(inkSaver) => set({ inkSaver })} />

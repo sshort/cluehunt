@@ -2,7 +2,8 @@
 // own data, as one HTML document the browser prints or saves as PDF.
 //   player:    join cards, clue cards, scorecards (no answers, codes, hints or combination)
 //   organiser: the host script (everything, every page marked ORGANISER ONLY)
-//   crew:      checkpoint tags (QR + code), setup checklist, kit and item labels
+//   crew:      setup checklist, kit and item labels
+// Checkpoint stickers and QR cards are documents of their own (Print → Stickers and Tags).
 // Pure: the caller passes the links and a QR drawer, so this runs in tests too.
 import { stopVersion, teamMark } from './clueSets';
 import { combination, dayFromHunt, dayLine, finaleIndex, lockName, physicalLock, secondLockCodeText, stopLabel, type EventDay } from './engine';
@@ -22,7 +23,7 @@ function lockLine(hunt: Hunt): string {
   return `A real ${name}${lock.wheels ? ` with ${lock.wheels} wheels` : ''}: set it to ${combination(hunt)}. ${how[0].toUpperCase()}${how.slice(1)}.${second}`;
 }
 export type PackKind = 'player' | 'organiser' | 'crew';
-export type SheetKind = 'join' | 'clues' | 'scorecards' | 'host' | 'tags' | 'checklist' | 'labels' | `file:${string}`;
+export type SheetKind = 'join' | 'clues' | 'scorecards' | 'host' | 'checklist' | 'labels' | `file:${string}`;
 
 export const SHEETS: Record<PackKind, { kind: SheetKind; label: string; about: string }[]> = {
   player: [
@@ -32,7 +33,6 @@ export const SHEETS: Record<PackKind, { kind: SheetKind; label: string; about: s
   ],
   organiser: [{ kind: 'host', label: 'Host script', about: 'Run of show, codes, passwords, answers, hints, digits, the combination and how to unlock' }],
   crew: [
-    { kind: 'tags', label: 'Checkpoint tags', about: 'QR and code for every checkpoint, with cut lines' },
     { kind: 'checklist', label: 'Setup checklist', about: 'Every item, route by route, with tick boxes for setup and pack up' },
     { kind: 'labels', label: 'Kit and item labels', about: 'One label per kit item and per placed item' },
   ],
@@ -45,6 +45,8 @@ export interface PrintOptions {
   largePrint: boolean; // 16 pt, one clue per page
   sheets: Partial<Record<SheetKind, boolean>>; // missing: on
   blankScorecards: number; // extra unnamed scorecards (and one per team)
+  tagColor?: string; // QR cards: the QR code's colour
+  tagLetter?: string; // QR cards: the letter in its middle ('' none; missing: the hunt title's first)
 }
 
 export const DEFAULT_OPTIONS: PrintOptions = { pack: 'player', paper: 'A4', inkSaver: false, largePrint: false, sheets: {}, blankScorecards: 2 };
@@ -55,7 +57,6 @@ export interface PackInput {
   setup: SetupItem[];
   kit: KitItem[];
   joinUrl: string; // the game's join link (with the starter key when it has one)
-  tagUrl: (code: string) => string; // what a checkpoint's QR opens
   qr: (text: string) => string; // an SVG
   starterKey?: string;
   day?: EventDay; // the Games Master's event day; without it, what the hunt says
@@ -121,12 +122,6 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '
 const nl = (s: string) => esc(s).replace(/\n/g, '<br>');
 /** A code, kept on one line when it's short (a long "code" is a sentence: let it wrap). */
 const codeSpan = (c: string) => `<span class="${c.length <= 14 ? 'key' : 'muted'}">${esc(c)}</span>`;
-
-/** Whether a checkpoint has something to print a tag for (a QR or a code to find). The finale opens from its clue. */
-export function hasTag(s: Stop, hunt?: Hunt): boolean {
-  if (hunt && hunt.stops.indexOf(s) === finaleIndex(hunt)) return false;
-  return !['Clue', 'Mini-game', 'Sight', 'Live staff'].includes(s.type);
-}
 
 /** The teams that print a card: the organiser's teams, not sample bots, test teams or players' own solo teams. */
 export function printTeams(teams: Team[]): Team[] {
@@ -258,23 +253,32 @@ function hostScript(p: PackInput): string {
 
 const digits = (hunt: Hunt) => hunt.stops.some((s) => s.digit !== undefined);
 
-function tags(p: PackInput): string {
-  const { hunt } = p;
-  const stops = hunt.stops.filter((s) => hasTag(s, hunt));
-  if (!stops.length) return sheet('Checkpoint tags', '<p>No checkpoint here needs a printed tag (mini-games, Sight, live staff and the finale have none).</p>', 'crew');
-  const cards = stops.map((s) => {
-    const url = p.tagUrl(s.code);
-    const nfc = s.type.includes('NFC');
-    const qr = s.type !== 'NFC';
-    return `<div class="cut"><div class="card tag">
-      ${qr ? `<div class="qr qr-m">${p.qr(url)}</div>` : '<div class="nfc">NFC tag</div>'}
-      <p class="tagcode">${esc(s.code)}</p>
-      <p class="muted">Scan with your phone’s camera, or type the code</p>
-      <p class="small">${esc(stopLabel(hunt, hunt.stops.indexOf(s)))} · ${esc(s.name)}</p>
-      ${nfc ? `<p class="small">NFC: write <span class="code">${esc(url)}</span> as a URL record</p>` : ''}
-    </div></div>`;
-  });
-  return sheet('Checkpoint tags', `<div class="grid g3">${cards.join('')}</div>`, 'crew');
+/**
+ * Checkpoints' QR cards (Print → Tags): a document of its own, three across, each with a cut line.
+ * The checkpoint's name is outside the line, so it isn't on the card players see.
+ */
+export function tagCardsHtml(hunt: Hunt, stops: Stop[], o: { paper: PrintOptions['paper']; url: (code: string) => string; qr: (text: string) => string }): string {
+  const card = (s: Stop) => `<div class="tag"><p class="where">${esc(stopLabel(hunt, hunt.stops.indexOf(s)))} · ${esc(s.name)}</p>
+    <div class="cut"><div class="qr">${o.qr(o.url(s.code))}</div><p class="tagcode">${esc(s.code)}</p><p class="how">${s.type === 'Hidden cache' ? 'Type this code on your clue screen, or scan it' : 'Scan with your phone’s camera, or type the code'}</p></div></div>`;
+  const [w, h] = o.paper === 'A4' ? ['210mm', '297mm'] : ['8.5in', '11in'];
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${esc(hunt.title)}: QR cards</title><style>
+@page { size: ${o.paper === 'A4' ? 'A4' : 'letter'}; margin: 10mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 9pt/1.35 Inter, system-ui, sans-serif; color: #111; background: #fff; }
+p { margin: 0; }
+.tags { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5mm; padding-right: .5mm; }
+.tag { break-inside: avoid; min-width: 0; display: flex; flex-direction: column; }
+.where { font-size: 8pt; color: #555; margin-bottom: 1mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cut { flex: 1; border: 0.3mm dashed #999; padding: 4mm; text-align: center; }
+.qr { width: 40mm; margin: 0 auto; } .qr svg { display: block; width: 100%; height: auto; }
+.tagcode { font: 700 15pt/1.15 ui-monospace, monospace; letter-spacing: .06em; margin: 1mm 0; overflow-wrap: anywhere; }
+.how { color: #555; }
+.none { text-align: center; padding: 40px 20px; }
+@media screen {
+  body { background: #E8E4DA; padding: 16px 0; }
+  .tags { width: ${w}; min-height: ${h}; margin: 0 auto; background: #fff; padding: 10mm; align-content: start; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+}
+</style><body>${stops.length ? `<div class="tags">${stops.map(card).join('')}</div>` : '<p class="none">Pick checkpoints to see their cards here.</p>'}</body></html>`;
 }
 
 function checklist(p: PackInput): string {
@@ -372,7 +376,6 @@ export function packHtml(p: PackInput, o: PrintOptions): string {
       case 'clues': return clueCards(p, o);
       case 'scorecards': return scorecards(p, o);
       case 'host': return hostScript(p);
-      case 'tags': return tags(p);
       case 'checklist': return checklist(p);
       case 'labels': return labels(p);
     }
@@ -410,8 +413,6 @@ p { margin: 1.2mm 0; }
 .clue .label { font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: ${base - 2}pt; color: #555; }
 .clue .riddle { font: ${base + 2}pt/1.45 Fraunces, Georgia, serif; }
 .answer-line span, .line { display: inline-block; min-width: 40mm; border-bottom: 0.3mm solid #333; height: 4mm; }
-.tag .tagcode { font: 700 ${base + 6}pt/1 ui-monospace, monospace; letter-spacing: .08em; }
-.tag .nfc { width: 32mm; height: 32mm; border: 0.4mm solid #333; border-radius: 3mm; display: flex; align-items: center; justify-content: center; font-weight: 600; }
 .lbl { min-height: 22mm; justify-content: center; gap: .5mm; }
 table { width: 100%; border-collapse: collapse; }
 th, td { border-bottom: 0.2mm solid #ccc; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }

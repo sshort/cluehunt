@@ -3,15 +3,16 @@
 // and many can be fixed with one tap (`quickFix`); old Sight fingerprints are fixed by the page itself
 // (`fingerprints`), since that needs the recognition model in the browser.
 import { clueSetPublishProblem } from './clueSets';
-import { plannedGps } from './engine';
+import { normalizeCode, plannedGps } from './engine';
 import { featuresForStopType, featuresOf, gameWarnings, type WarningFix } from './features';
 import { goalIssues } from './goal';
 import { puzzlePlaced, puzzleProblem, puzzlesAt } from './puzzles';
 import { stalePuzzleRefs } from './sightPuzzle';
 import { isKitFile, printablesForHunt } from './printableCatalog';
-import type { Hunt, Stop } from './types';
+import { oldTags } from './tags';
+import type { Hunt, SetupItem, Stop } from './types';
 
-export type IssueFix = WarningFix | { stopId: string; tab: 'clue' | 'place' } | 'puzzles' | 'teams' | 'print';
+export type IssueFix = WarningFix | { stopId: string; tab: 'clue' | 'place' } | 'puzzles' | 'teams' | 'print' | 'tags';
 
 export interface Issue {
   text: string;
@@ -34,7 +35,8 @@ const at = (stops: Stop[], tab: 'clue' | 'place' | 'arrival' | 'activity'): Issu
 /** The finale: the last checkpoint when it's the Lockbox (it has its own screens). */
 const isFinale = (h: Hunt, s: Stop) => s === h.stops.at(-1) && s.type === 'Lockbox';
 
-export function huntIssues(h: Hunt): Issue[] {
+/** `made`: the game's setup items and link name, to find printed cards and tags whose code has changed since. */
+export function huntIssues(h: Hunt, made?: { setup: SetupItem[]; slug: string }): Issue[] {
   const f = featuresOf(h);
   const out: Issue[] = [];
   const turnOn = (label: string, change: (f: ReturnType<typeof featuresOf>) => void) => ({ label, apply: (x: Hunt) => { const next = structuredClone(featuresOf(x)); change(next); x.features = next; } });
@@ -66,9 +68,12 @@ export function huntIssues(h: Hunt): Issue[] {
 
   // A code typed on the phone opens the first checkpoint with it: a second one could never be reached that way.
   const byCode = new Map<string, Stop[]>();
-  for (const s of h.stops) if (s.code?.trim()) byCode.set(s.code.trim().toUpperCase(), [...(byCode.get(s.code.trim().toUpperCase()) ?? []), s]);
-  const twice = [...byCode.entries()].filter(([, ss]) => ss.length > 1);
-  for (const [code, ss] of twice) out.push({ text: `${ss.length} checkpoints use the code ${code} (${ss.map((s) => s.name).join(', ')}): each needs its own`, fix: { stopId: ss[1].id, tab: 'clue' } });
+  for (const s of h.stops) if (s.code?.trim()) byCode.set(normalizeCode(s.code), [...(byCode.get(normalizeCode(s.code)) ?? []), s]);
+  const twice = [...byCode.values()].filter((ss) => ss.length > 1);
+  for (const ss of twice) out.push({ text: `${ss.length} checkpoints use the code ${ss[0].code.trim().toUpperCase()} (${ss.map((s) => s.name).join(', ')}): each needs its own`, fix: { stopId: ss[1].id, tab: 'arrival' } });
+
+  const old = made ? oldTags(h, made.setup, made.slug) : [];
+  if (old.length) out.push({ text: `${plural(old.length, 'has', 'have')} a printed QR card or NFC tag with an old code (${old.map((s) => s.name).join(', ')}): make ${old.length > 1 ? 'them' : 'it'} again, or scanning won’t work`, fix: 'tags' });
 
   if (f.hotCold) {
     const noGps = h.stops.filter((s) => s.hotCold.enabled && !plannedGps(s));
@@ -76,15 +81,15 @@ export function huntIssues(h: Hunt): Issue[] {
   }
 
   // Reference photos made from a puzzle's picture, which has changed since (or the version plays another puzzle now).
-  const old = stalePuzzleRefs(h);
-  if (old.length) {
-    const first = old[0];
+  const stale = stalePuzzleRefs(h);
+  if (stale.length) {
+    const first = stale[0];
     const where = (r: typeof first) => {
       const stop = h.stops.find((s) => s.id === r.stopId)!;
       const team = r.teamId ? h.clueSets?.find((c) => c.id === r.teamId) : undefined;
       return `${stop.name}${team ? ` (${team.name})` : ''}`;
     };
-    const places = [...new Set(old.map(where))];
+    const places = [...new Set(stale.map(where))];
     out.push({
       text: `${places.length > 1 ? `${places.length} Sight checkpoint versions have` : `${places[0]} has`} a reference photo of an older puzzle picture${places.length > 1 ? ` (${places.join(', ')})` : ` (${first.puzzle.name}’s picture has changed)`}: the camera looks for the old picture`,
       fix: { stopId: first.stopId, tab: 'arrival', ...(first.teamId ? { teamId: first.teamId } : {}) },

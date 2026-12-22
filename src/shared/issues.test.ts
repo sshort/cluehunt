@@ -47,7 +47,7 @@ describe('huntIssues', () => {
     h.stops[4].code = h.stops[3].code.toLowerCase();
     const issues = huntIssues(h);
     expect(issues.find((i) => /no clue/.test(i.text))?.fix).toEqual({ stopId: h.stops[2].id, tab: 'clue' });
-    expect(issues.find((i) => /use the code/.test(i.text))?.fix).toEqual({ stopId: h.stops[4].id, tab: 'clue' });
+    expect(issues.find((i) => /use the code/.test(i.text))?.fix).toEqual({ stopId: h.stops[4].id, tab: 'arrival' });
   });
 
   it('lists old Sight fingerprints, fixed on the page', () => {
