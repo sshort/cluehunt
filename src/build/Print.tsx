@@ -2,9 +2,10 @@
 // preview of exactly what prints, and the browser's Print (or Save as PDF). The Builder
 // prints the draft; the Games Master prints the published hunt. Settings are kept per
 // game on this device, never in the hunt.
+import { printDocument } from './printPage';
 import { sameJson } from '../shared/sameJson';
 import * as E from '../shared/engine';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { doorKey, joinUrl, qrSvg } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
@@ -46,7 +47,6 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const asked = params.get('pack') as PackKind | null;
   const pack: PackKind = asked && SHEETS[asked] && (asked !== 'organiser' || organiser) ? asked : opt.pack === 'organiser' && !organiser ? 'player' : opt.pack;
   const o = { ...opt, pack };
-  const frame = useRef<HTMLIFrameElement>(null);
   const [note, setNote] = useState('');
   useEffect(() => localStorage.setItem(`cluehunt.print.${game.slug}`, JSON.stringify(o)), [JSON.stringify(o), game.slug]);
 
@@ -117,12 +117,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   const chooseView = (next: 'print' | 'stickers' | 'tags' | 'downloads') => {
     setParams((p) => { if (next !== 'print') p.set('tab', next); else p.delete('tab'); return p; }, { replace: true });
   };
-  const print = () => {
-    const w = frame.current?.contentWindow;
-    if (!w) return;
-    w.focus();
-    w.print();
-  };
+  const print = () => void printDocument(html);
   const openTab = () => {
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     if (!window.open(url, '_blank')) setNote('Allow pop-ups to open the pack in a new tab.');
@@ -199,7 +194,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
           </div>
         </aside>
         <section className="main card flush" aria-label="Preview" style={{ overflow: 'hidden' }}>
-          <iframe ref={frame} title="Print preview" srcDoc={html} style={{ width: '100%', height: 'min(80vh, 1100px)', border: 0, display: 'block', background: '#E8E4DA' }} />
+          <iframe title="Print preview" srcDoc={html} style={{ width: '100%', height: 'min(80vh, 1100px)', border: 0, display: 'block', background: '#E8E4DA' }} />
         </section>
       </div>
       {view === 'tags' && (
