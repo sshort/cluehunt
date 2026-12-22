@@ -3,7 +3,7 @@ import { OrgNav } from '../components/OrgNav';
 import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
-import { downloadDataUrl, downloadText, printQrCard, Qr, qrPngDataUrl, qrSvg, tagUrl } from '../components/Qr';
+import { downloadDataUrl, printQrCard, Qr, qrPngDataUrl, tagUrl } from '../components/Qr';
 import { starterPath } from '../shared/joinScan';
 import { joinPath } from '../shared/slug';
 import { PictureField } from './PictureField';
@@ -23,6 +23,7 @@ import { CheckpointPuzzles, PuzzlesSection, useLiftedDraft } from './Puzzles';
 import { GoalSection } from './Goal';
 import { IssuesSection, useIssueLink } from './Issues';
 import { huntIssues } from '../shared/issues';
+import { canTag, madeTag, needsTag, sameCode, tagKinds } from '../shared/tags';
 import { goalSummary } from '../shared/goal';
 import { GoalCard } from './GoalCard';
 import { lockType } from '../shared/locks';
@@ -58,7 +59,6 @@ import type { ChallengeKind, ClueSet, ClueSetOverride, Features, Hunt, MatchRule
 import { useOrgLinks } from '../play/GameRoutes';
 
 
-const QR_COLORS = [['Sage', '#2F6B4F'], ['Brass', '#B5832A'], ['Ink', '#1F2A24']] as const;
 
 
 function useDraft() {
@@ -81,7 +81,7 @@ export function BuildHeader() {
   const dirty = useMemo(() => !live || !sameJson(live.hunt, db.draft), [db.draft, live]);
   const [flash, setFlash] = useState('');
   const f = featuresOf(db.draft);
-  const issueCount = useMemo(() => huntIssues(db.draft).length, [db.draft]);
+  const issueCount = useMemo(() => huntIssues(db.draft, { setup: db.setup, slug: O.slug }).length, [db.draft, db.setup, O.slug]);
   const [publishing, setPublishing] = useState(false);
   const cloud = useCloudStatus();
   // Only owners and editors open the Builder; the server refuses changes from anyone else.
@@ -492,7 +492,7 @@ function StopsSection() {
   );
   if (!wide && !phoneEditor) return <div className="col" style={{ padding: '14px 14px 0', gap: 12 }}>{goal}{list}</div>;
 
-  const issues = huntIssues(hunt);
+  const issues = huntIssues(hunt, { setup: getDB().setup, slug: O.slug });
   const top = issues[0];
   const open = top && issueLink(top.fix, hunt);
   return (
@@ -683,12 +683,15 @@ function ClueTab({ stop, edit }: { stop: Stop; edit: Edit }) {
 }
 
 /** The checkpoint's code: what players type, what its QR code and NFC tag open, and the Games Master's fallback. */
-function CodeField({ stop, edit }: { stop: Stop; edit: Edit }) {
+function CodeField({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
+  const twin = sameCode(hunt, stop);
   const a = arrivalOf(stop);
   const typed = a === 'Live staff' || a === 'Hidden cache';
   return (
     <Field label={a === 'Live staff' ? 'Password the staff member gives' : a === 'Hidden cache' ? 'Code inside the cache' : 'Manual code'}>
       <input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em', maxWidth: 320 }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} />
+      {twin && <span className="small err" role="alert">{twin.name} has this code too. Each checkpoint needs its own: a scan only opens the first.</span>}
+      {!stop.code.trim() && <span className="small err" role="alert">Every checkpoint needs a code.</span>}
       <span className="small muted">{typed ? 'Players type this on their clue screen. Say how to get it in the clue.'
         : a === 'none' || a === 'finale' ? 'Not needed here: only a Games Master fallback.'
         : 'Players can type this if scanning fails. It’s also in the QR code and tag link, so changing it means printing and writing them again.'}</span>
@@ -699,7 +702,7 @@ function CodeField({ stop, edit }: { stop: Stop; edit: Edit }) {
 /** Arriving: how players prove they're at the checkpoint, and what that needs (a code to print, a photo, a view). */
 function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; hunt: Hunt; changeType: (type: StopType) => void }) {
   const a = arrivalOf(stop);
-  if (a === 'finale') return <><TriggerTab stop={stop} /><CodeField stop={stop} edit={edit} /></>;
+  if (a === 'finale') return <><TagsHere stop={stop} /><CodeField stop={stop} edit={edit} hunt={hunt} /></>;
   const choose = (v: Arrival) => changeType(v === 'none' ? (stop.challenge ? 'Mini-game' : 'Clue') : v);
   return (
     <>
@@ -712,7 +715,7 @@ function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; 
         </div>
         <span className="small muted">{ARRIVALS.find((x) => x.value === a)?.about} Choosing one also turns on its feature for this hunt.</span>
       </div>
-      <CodeField stop={stop} edit={edit} />
+      <CodeField stop={stop} edit={edit} hunt={hunt} />
       {a === 'Photo' && <>
         {!stop.photo?.target && photoCovered(hunt, stop) && <div className="note"><span>Every team has its own photo here (its version), so a default isn’t needed. Add one only for teams you add later.</span></div>}
         <PhotoTab stop={stop} edit={edit} hunt={hunt} />
@@ -723,10 +726,7 @@ function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; 
       </>}
       {a === 'none'
         ? <div className="note"><span>Nothing to place or scan: players do this checkpoint on their phone, from the clue. Give them a question or a mini-game on <b>At the checkpoint</b>.</span></div>
-        : <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-            {a === 'Sight' || a === 'Photo' ? <h2 style={{ fontSize: 15, fontWeight: 600 }}>Backup code</h2> : null}
-            <TriggerTab stop={stop} />
-          </div>}
+        : <TagsHere stop={stop} />}
     </>
   );
 }
@@ -810,73 +810,28 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
   );
 }
 
-function TriggerTab({ stop }: { stop: Stop }) {
-  const [color, setColor] = useState<string>(QR_COLORS[0][1]);
-  const [mono, setMono] = useState(true);
-  const [writeQr, setWriteQr] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [nfcMsg, setNfcMsg] = useState('');
-  const game = useOpenGame();
-  const url = tagUrl(game.slug, stop.code);
-  const canWebNfc = 'NDEFReader' in window;
-  const draft = useDB().draft;
-  const f = featuresOf(draft);
-  const finale = isFinale(draft, stop);
-  // Nothing to scan: a mini-game is played from the clue, a staff password is typed, the finale opens from its clue.
-  const mini = stop.type === 'Mini-game';
-  const staff = stop.type === 'Live staff';
-  const cache = stop.type === 'Hidden cache';
-  const noTag = mini || staff || finale;
-
-  const writeNfc = async () => {
-    try {
-      // @ts-expect-error Web NFC is Android Chrome only
-      await new window.NDEFReader().write({ records: [{ recordType: 'url', data: url }] });
-      setNfcMsg('Written. Tap the tag to test it.');
-    } catch (e) {
-      setNfcMsg(e instanceof Error ? e.message : 'Write failed.');
-    }
-  };
-
+/** Where a checkpoint's QR card and NFC tag come from, and whether they're made; or why it has none. */
+function TagsHere({ stop }: { stop: Stop }) {
+  const O = useOrgLinks();
+  const slug = useOpenGame().slug;
+  const db = useDB();
+  const kinds = tagKinds(db.draft).filter((k) => canTag(db.draft, stop, k));
+  const say = (text: ReactNode) => <span className="small muted" style={{ lineHeight: 1.45 }}>{text}</span>;
+  if (isFinale(db.draft, stop)) return say('Players open the lock from the final clue, once they’ve finished the other checkpoints: there’s nothing to scan and no tag to print.');
+  if (stop.type === 'Live staff') return say('Brief the staff member with this password. There’s no QR code or tag to print.');
+  if (!kinds.length) return say(<>Players type the code on the Scan screen, or open <b style={{ color: 'var(--ink)' }}>{tagUrl(slug, stop.code)}</b>.</>);
   return (
-    <div className="row wrap" style={{ gap: 24, alignItems: 'flex-start' }}>
-      {staff && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Password</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Brief the staff member with the password <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b>. Players type it on their clue screen. There’s no QR code or tag to print. Change the password above.</span></div>}
-      {finale && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Finale</h2><span className="small muted" style={{ lineHeight: 1.45 }}>Players open the lock from the final clue, once they’ve finished the other checkpoints: there’s nothing to scan and no tag to print. Its code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback.</span></div>}
-      {f.qr && !noTag && (
-      <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>{cache ? 'Card for inside the cache' : 'QR code'}</h2>
-        {cache && <span className="small muted" style={{ lineHeight: 1.45 }}>Players type the code on their clue screen, or scan the QR on this card. Either works.</span>}
-        <div className="row" style={{ gap: 16 }}>
-          <Qr text={url} color={color} monogram={mono ? 'S' : ''} label={`QR for ${stop.code}`} />
-          <div className="col" style={{ gap: 10 }}>
-            <div className="row" style={{ gap: 6 }}>
-              {QR_COLORS.map(([name, c]) => (
-                <button key={c} aria-label={name} aria-pressed={color === c} onClick={() => setColor(c)} style={{ width: 28, height: 28, borderRadius: 14, background: c, border: color === c ? '2px solid var(--ink)' : '1px solid var(--border)', outline: color === c ? '2px solid #fff' : 'none', outlineOffset: -4 }} />
-              ))}
-            </div>
-            <label className="row small muted"><input type="checkbox" checked={mono} onChange={(e) => setMono(e.target.checked)} />Monogram in centre · 4 cm</label>
-            <span className="small muted">Prints with the code <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> beside it</span>
-          </div>
-        </div>
-        <button className="ghost" style={{ alignSelf: 'flex-start' }} onClick={() => downloadText(`${stop.code}.svg`, printSheet(stop, url, color, mono))}>Download print file</button>
-      </div>
-      )}
-      {f.nfc && !noTag && !cache && (
-      <div className="col" style={{ flex: '1 1 280px', gap: 14 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>NFC tag {stop.type.includes('NFC') ? '' : <span className="muted" style={{ fontWeight: 400 }}>(backup)</span>}</h2>
-        <label className="lbl">Tag link<input className="fld sm" readOnly value={url} onFocus={(e) => e.target.select()} /></label>
-        <div className="row wrap">
-          <button className="ghost" onClick={async () => { await navigator.clipboard?.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied' : 'Copy link'}</button>
-          <button className="ghost" onClick={() => setWriteQr(!writeQr)}>{writeQr ? 'Hide write QR' : 'Show write QR'}</button>
-          {canWebNfc && <button className="ghost" onClick={writeNfc}>Write tag now</button>}
-          <a className="ghost" href={url} target="_blank" rel="noreferrer">Test link</a>
-        </div>
-        {writeQr && <div className="row"><Qr text={url} color="#1F2A24" size={140} label="Scan with your phone to open the link in NFC Tools" /><span className="small muted" style={{ lineHeight: 1.45 }}>Scan this on the phone that has NFC Tools, then “Write → Add a record → URL”.</span></div>}
-        {nfcMsg && <span className="small">{nfcMsg}</span>}
-        <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Write it with a free app such as NFC Tools. Use NTAG213; on-metal tags for metal surfaces.</span>
-      </div>
-      )}
-      {!f.qr && !f.nfc && !noTag && <div className="col" style={{ flex: '1 1 100%', gap: 8 }}><h2 style={{ fontSize: 15, fontWeight: 600 }}>Code</h2><span className="small muted">Players type <b style={{ color: 'var(--ink)', letterSpacing: '.06em' }}>{stop.code}</b> on the Scan screen, or open <b style={{ color: 'var(--ink)' }}>{url}</b>. Change the code in Placement.</span></div>}
+    <div className="note" style={{ alignItems: 'center' }}>
+      <span className="grow col" style={{ gap: 2 }}>
+        {kinds.map((k) => {
+          const made = madeTag(db.setup, slug, stop, k);
+          const what = k === 'qr' ? 'QR card' : 'NFC tag';
+          return <span key={k}><b>{what}:</b> {!made ? (needsTag(db.draft, stop, k) ? `not marked as ${k === 'qr' ? 'printed' : 'written'} yet` : 'optional here, as a backup')
+            : made.old ? <span className="err">made with an old code, so it won’t work: {k === 'qr' ? 'print' : 'write'} it again</span>
+            : `${k === 'qr' ? 'printed' : 'written'} ${new Date(made.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`}</span>;
+        })}
+      </span>
+      <Link className="ghost sm" to={`${O.build('print')}?tab=tags`}>Print → Tags</Link>
     </div>
   );
 }
@@ -952,11 +907,6 @@ function ChallengeEditor({ stop, edit, locked }: { stop: Stop; edit: Edit; locke
       )}
     </div>
   );
-}
-
-function printSheet(stop: Stop, url: string, color: string, mono: boolean) {
-  const qr = qrSvg(url, color, mono ? 'S' : '', 151); // ~4 cm at 96 dpi
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="220" viewBox="0 0 200 220"><rect width="200" height="220" fill="#fff"/><g transform="translate(24 16)">${qr.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g><text x="100" y="196" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="600" letter-spacing="1.5" fill="#1F2A24">${stop.code}</text></svg>`;
 }
 
 function HintsTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {

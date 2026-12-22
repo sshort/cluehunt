@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { huntIssues, type Issue, type IssueFix } from '../shared/issues';
 import { SIGHT_FP } from '../shared/sight';
-import { saveDraft, useDB } from '../shared/store';
+import { saveDraft, useDB, useOpenGame } from '../shared/store';
 import type { Hunt, SightStop } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { freshFingerprints, viewFromPicture } from './SightTab';
@@ -12,7 +12,7 @@ import { moveToWorkshop } from './Puzzles';
 import { stalePuzzleRefs } from '../shared/sightPuzzle';
 
 const TAB_NAMES = { clue: 'Clue', arrival: 'Arrival', activity: 'At the checkpoint', place: 'Placement' } as const;
-const PAGE_NAMES: Record<string, string> = { features: 'Features', goal: 'Goal', puzzles: 'Puzzles', teams: 'Teams', print: 'Print' };
+const PAGE_NAMES: Record<string, string> = { features: 'Features', goal: 'Goal', puzzles: 'Puzzles', teams: 'Teams', print: 'Print', tags: 'Print → Tags' };
 
 /** Open a checkpoint in the Builder at one of its tabs (in a team's version), as Puzzles does. */
 export function openCheckpointAt(stopId: string, tab: string, teamId = '') {
@@ -26,7 +26,7 @@ export function useIssueLink() {
   const O = useOrgLinks();
   const nav = useNavigate();
   return (fix: IssueFix, hunt: Hunt) => {
-    if (typeof fix === 'string') return { label: `Open ${PAGE_NAMES[fix]}`, go: () => nav(O.build(fix)) };
+    if (typeof fix === 'string') return { label: `Open ${PAGE_NAMES[fix]}`, go: () => nav(fix === 'tags' ? `${O.build('print')}?tab=tags` : O.build(fix)) };
     const stop = hunt.stops.find((s) => s.id === fix.stopId);
     const team = 'teamId' in fix && fix.teamId ? hunt.clueSets?.find((c) => c.id === fix.teamId) : undefined;
     return {
@@ -77,7 +77,7 @@ async function updatePuzzlePictures(hunt: Hunt): Promise<{ hunt: Hunt; failed: s
 export function IssuesSection() {
   const db = useDB();
   const hunt = db.draft;
-  const issues = huntIssues(hunt);
+  const issues = huntIssues(hunt, { setup: db.setup, slug: useOpenGame().slug });
   const link = useIssueLink();
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
