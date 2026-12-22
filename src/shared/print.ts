@@ -8,7 +8,7 @@ import { stopVersion, teamMark } from './clueSets';
 import { combination, dayFromHunt, dayLine, finaleIndex, lockName, physicalLock, secondLockCodeText, stopLabel, type EventDay } from './engine';
 import { effectiveHunt, featuresOf } from './features';
 import type { Hunt, KitItem, PrintableFile, SetupItem, Stop, Team, TeamMark } from './types';
-import { J8160, checkpointStickers } from './stickers';
+import { J8160, stickerSheets, type Sticker } from './stickers';
 
 /** The host's line about a real finale lock: what to set it to, and how teams finish. */
 function lockLine(hunt: Hunt): string {
@@ -22,7 +22,7 @@ function lockLine(hunt: Hunt): string {
   return `A real ${name}${lock.wheels ? ` with ${lock.wheels} wheels` : ''}: set it to ${combination(hunt)}. ${how[0].toUpperCase()}${how.slice(1)}.${second}`;
 }
 export type PackKind = 'player' | 'organiser' | 'crew';
-export type SheetKind = 'join' | 'clues' | 'scorecards' | 'host' | 'tags' | 'checklist' | 'labels' | 'stickers' | `file:${string}`;
+export type SheetKind = 'join' | 'clues' | 'scorecards' | 'host' | 'tags' | 'checklist' | 'labels' | `file:${string}`;
 
 export const SHEETS: Record<PackKind, { kind: SheetKind; label: string; about: string }[]> = {
   player: [
@@ -35,7 +35,6 @@ export const SHEETS: Record<PackKind, { kind: SheetKind; label: string; about: s
     { kind: 'tags', label: 'Checkpoint tags', about: 'QR and code for every checkpoint, with cut lines' },
     { kind: 'checklist', label: 'Setup checklist', about: 'Every item, route by route, with tick boxes for setup and pack up' },
     { kind: 'labels', label: 'Kit and item labels', about: 'One label per kit item and per placed item' },
-    { kind: 'stickers', label: 'Checkpoint stickers', about: 'One per team for each checkpoint with stickers on (its At the checkpoint tab; on by default where there’s a puzzle): the team, the checkpoint and any puzzle. Prints on Avery J8160 (or L7160) A4 sticker sheets, 21 a sheet, at 100% with Default margins. Try a plain sheet held against the stickers first' },
   ],
 };
 
@@ -44,7 +43,7 @@ export interface PrintOptions {
   paper: 'A4' | 'Letter';
   inkSaver: boolean; // no tints or coloured accents
   largePrint: boolean; // 16 pt, one clue per page
-  sheets: Partial<Record<SheetKind, boolean>>; // missing: on (checkpoint stickers: off, see sheetOn)
+  sheets: Partial<Record<SheetKind, boolean>>; // missing: on
   blankScorecards: number; // extra unnamed scorecards (and one per team)
 }
 
@@ -304,25 +303,45 @@ function labels(p: PackInput): string {
 }
 
 /**
- * Checkpoint stickers on Avery J8160: each sheet an A4 page of its own with no print margin, the
- * stickers exactly where the labels are. The team's mark goes on the left when it has one.
+ * Checkpoint stickers on Avery J8160: a document of its own (Print → Stickers), each sheet an A4
+ * page with no print margin, the stickers exactly where the labels are. The team's mark goes on the
+ * left when it has one.
  */
-function stickers(p: PackInput): string {
-  const list = checkpointStickers(p.hunt, printTeams(p.teams));
-  if (!list.length) return sheet('Checkpoint stickers', '<p>No checkpoint has stickers on yet: turn them on in the Builder, on a checkpoint’s At the checkpoint tab. Checkpoints with a puzzle have them on already.</p>', 'crew');
-  const one = (s: (typeof list)[number]) => {
+export function stickersHtml(hunt: Hunt, list: Sticker[], inkSaver = false): string {
+  const one = (s: Sticker) => {
     const mark = markHtml(s.mark, 15);
     return `<div class="sticker">${mark ? `<div class="sticker-mark">${mark}</div>` : ''}<div class="sticker-text">`
-      + (s.team ? `<b class="sticker-team">${esc(s.team)}</b>` : '<span class="sticker-team sticker-blank">Team: <span class="line"></span></span>')
+      + (s.team ? `<b class="sticker-team">${esc(s.team)}</b>` : '<span class="sticker-blank">Team: <span class="line"></span></span>')
       + (s.also ? `<span class="sticker-also">${esc(s.also)}</span>` : '')
-      + `<span class="sticker-stop">${esc(s.checkpoint)}</span><span class="sticker-puzzle">${s.puzzle ? `${esc(s.puzzle)} · ` : ''}${esc(p.hunt.title)}</span></div></div>`;
+      + `<span class="sticker-stop">${esc(s.checkpoint)}</span><span class="sticker-puzzle">${s.puzzle ? `${esc(s.puzzle)} · ` : ''}${esc(hunt.title)}</span></div></div>`;
   };
-  const pages: string[] = [];
-  for (let i = 0; i < list.length; i += J8160.perSheet) {
-    const n = Math.ceil(list.length / J8160.perSheet);
-    pages.push(`<section class="page sticker-page" aria-label="Checkpoint stickers"><div class="sticker-note">Checkpoint stickers · Avery J8160 / L7160 · print at 100% (actual size) on A4${n > 1 ? ` · sheet ${i / J8160.perSheet + 1} of ${n}` : ''}</div><div class="sticker-grid">${list.slice(i, i + J8160.perSheet).map(one).join('')}</div></section>`);
-  }
-  return pages.join('');
+  const n = stickerSheets(list.length);
+  const pages = Array.from({ length: n }, (_, i) => `<section class="sticker-page" aria-label="Checkpoint stickers"><div class="sticker-note">Checkpoint stickers · Avery J8160 / L7160 · print at 100% (actual size) on A4${n > 1 ? ` · sheet ${i + 1} of ${n}` : ''}</div><div class="sticker-grid">${list.slice(i * J8160.perSheet, (i + 1) * J8160.perSheet).map(one).join('')}</div></section>`);
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${esc(hunt.title)}: Checkpoint stickers</title><style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 11pt/1.4 Inter, system-ui, sans-serif; color: #111; background: #fff; }
+.sticker-page { position: relative; width: 210mm; height: 297mm; overflow: hidden; break-after: page; background: #fff; }
+.sticker-page:last-child { break-after: auto; }
+.sticker-note { position: absolute; top: 6mm; left: ${J8160.left}mm; font-size: 7pt; color: #777; }
+/* ${J8160.cols} labels across, ${J8160.w} × ${J8160.h} mm each. */
+.sticker-grid { position: absolute; top: ${J8160.top}mm; left: ${J8160.left}mm; display: grid; grid-template-columns: repeat(${J8160.cols}, ${J8160.w}mm); grid-auto-rows: ${J8160.h}mm; column-gap: ${J8160.gapX}mm; }
+.sticker { display: flex; align-items: center; gap: 3mm; padding: 3mm 4mm; overflow: hidden; break-inside: avoid; }
+.sticker-mark { flex: none; width: 15mm; display: flex; justify-content: center; }
+.mark { display: inline-block; vertical-align: middle; line-height: 1; object-fit: contain; border-radius: 1mm; }
+.sticker-text { display: flex; flex-direction: column; gap: .8mm; min-width: 0; line-height: 1.15; }
+.sticker-team { font: 700 12pt/1.1 Fraunces, Georgia, serif; color: ${inkSaver ? '#000' : '#2F6B4F'}; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sticker-blank { font-size: 9pt; font-weight: 600; } .line { display: inline-block; min-width: 28mm; border-bottom: 0.3mm solid #333; height: 4mm; }
+.sticker-also { font-size: 8pt; font-weight: 600; color: #333; }
+.sticker-stop { font-size: 8.5pt; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sticker-puzzle { font-size: 7pt; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.none { text-align: center; padding: 40px 20px; }
+@media screen {
+  body { background: #E8E4DA; padding: 16px 0; }
+  .sticker-page { margin: 0 auto 16px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  .sticker { outline: 0.2mm dashed #ccc; border-radius: 1.5mm; }
+}
+</style><body>${pages.join('') || '<p class="none">Pick checkpoints to see their stickers here.</p>'}</body></html>`;
 }
 
 /* ---------------- the document ---------------- */
@@ -333,12 +352,9 @@ function sheet(title: string, body: string, audience: PackKind): string {
   return `<section class="page" aria-label="${esc(title)}">${audience === 'crew' ? '<div class="crewmark">Crew</div>' : ''}${body}</section>`;
 }
 
-/** Sheets that print on special paper (sticker sheets): off until ticked. Every other sheet is on until unticked. */
-const OPT_IN: SheetKind[] = ['stickers'];
-
-/** Whether a sheet is ticked. */
+/** Whether a sheet is ticked: on until unticked. */
 export function sheetOn(o: PrintOptions, k: SheetKind): boolean {
-  return OPT_IN.includes(k) ? o.sheets[k] === true : o.sheets[k] !== false;
+  return o.sheets[k] !== false;
 }
 
 /** The sheets this pack prints, in order. */
@@ -359,7 +375,6 @@ export function packHtml(p: PackInput, o: PrintOptions): string {
       case 'tags': return tags(p);
       case 'checklist': return checklist(p);
       case 'labels': return labels(p);
-      case 'stickers': return stickers(p);
     }
   });
   const accent = o.inkSaver ? '#000' : '#2F6B4F';
@@ -414,19 +429,6 @@ th { font-size: ${base - 2}pt; color: #444; }
 .upload-page { display: block; outline: 0.2mm dashed #999; outline-offset: 0; object-fit: fill; break-inside: avoid; }
 .fit-note { margin: 0 0 2mm; }
 .crewmark { font-weight: 600; font-size: ${base - 2}pt; color: #555; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 2mm; }
-/* Avery J8160: its own A4 page, no print margin, labels ${J8160.w} × ${J8160.h} mm, ${J8160.cols} across. */
-@page stickers { size: A4; margin: 0; }
-.sticker-page { page: stickers; width: 210mm; height: 297mm; padding: 0; overflow: hidden; }
-.sticker-note { position: absolute; top: 6mm; left: ${J8160.left}mm; font-size: 7pt; color: #777; }
-.sticker-grid { position: absolute; top: ${J8160.top}mm; left: ${J8160.left}mm; display: grid; grid-template-columns: repeat(${J8160.cols}, ${J8160.w}mm); grid-auto-rows: ${J8160.h}mm; column-gap: ${J8160.gapX}mm; }
-.sticker { display: flex; align-items: center; gap: 3mm; padding: 3mm 4mm; overflow: hidden; break-inside: avoid; }
-.sticker-mark { flex: none; width: 15mm; display: flex; justify-content: center; }
-.sticker-text { display: flex; flex-direction: column; gap: .8mm; min-width: 0; line-height: 1.15; }
-.sticker-team { font: 700 12pt/1.1 Fraunces, Georgia, serif; color: ${accent}; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.sticker-blank { font: 600 9pt Inter, system-ui, sans-serif; color: #111; } .sticker-blank .line { min-width: 28mm; }
-.sticker-also { font-size: 8pt; font-weight: 600; color: #333; }
-.sticker-stop { font-size: 8.5pt; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.sticker-puzzle { font-size: 7pt; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media screen {
   .page.sticker-page { width: 210mm; min-height: 0; height: 297mm; padding: 0; }
   .sticker { outline: 0.2mm dashed #ccc; border-radius: 1.5mm; }
