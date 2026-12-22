@@ -37,6 +37,8 @@ export function MysteryWordCard() {
   }
   const word = mysteryLetters(m.word);
   const pool = letterStops(hunt);
+  // A letter left on the checkpoint that asks for the word, or one after it, can't be used: listed too, to clear it.
+  const rows = hunt.stops.filter((s) => pool.includes(s) || s.letter);
   const given = hunt.stops.filter((s) => s.letter);
   const { missing, extra } = letterTally(hunt);
   const problem = mysteryWordProblem(hunt);
@@ -84,10 +86,10 @@ export function MysteryWordCard() {
         </div>
         <div className="scroll-x"><table>
           <thead><tr><th>#</th><th>Checkpoint</th><th>Letter it gives (blank: none)</th></tr></thead>
-          <tbody>{pool.map((s) => (
+          <tbody>{rows.map((s) => (
             <tr key={s.id}>
               <td>{E.stopLabel(hunt, index(s.id))}</td>
-              <td><Link to={O.build()} style={{ textDecoration: 'none' }}>{s.name}</Link></td>
+              <td><Link to={O.build()} style={{ textDecoration: 'none' }}>{s.name}</Link>{!pool.includes(s) && <span className="small err"> · can’t be used: the word is asked for by then. Clear its letter</span>}</td>
               <td><input className="fld sm" aria-label={`Letter at ${s.name}`} value={s.letter ?? ''} maxLength={1} placeholder="—" style={{ width: 56, textTransform: 'uppercase', textAlign: 'center' }}
                 onChange={(e) => set((h) => { const x = h.stops.find((y) => y.id === s.id)!; const v = mysteryLetters(e.target.value).slice(-1); if (v) x.letter = v; else delete x.letter; })} /></td>
             </tr>
