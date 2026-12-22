@@ -1,10 +1,10 @@
 // Checkpoint stickers: one for each puzzle each team gets (or, at a checkpoint without one, one for
 // each team), saying whose it is and where it goes, so what's packed reaches the right table and
-// checkpoint. Each checkpoint has them on or off (Stop.stickers). Printed on Avery J8160 (L7160 for laser):
-// A4, 21 labels of 63.5 × 38.1 mm, 3 across and 7 down.
+// checkpoint. Print → Stickers picks the checkpoints. Printed on Avery J8160 (L7160 for laser): A4,
+// 21 labels of 63.5 × 38.1 mm, 3 across and 7 down.
 import { stopLabel } from './engine';
 import { playedVersions, puzzleName, puzzlesAt, puzzleVariants } from './puzzles';
-import { teamMark } from './clueSets';
+import { stopVersion, teamMark } from './clueSets';
 import type { ClueSet, Hunt, Stop, Team, TeamMark } from './types';
 
 export interface Sticker {
@@ -18,27 +18,39 @@ export interface Sticker {
 /** Avery J8160 / L7160, mm. */
 export const J8160 = { perSheet: 21, cols: 3, w: 63.5, h: 38.1, top: 15.15, left: 7.25, gapX: 2.54 } as const;
 
-/** Whether a checkpoint gets stickers: its own setting, else on when a puzzle is placed there. */
-export function stickersOn(hunt: Hunt, stop: Stop): boolean {
-  return stop.stickers ?? puzzlesAt(hunt, stop.id).length > 0;
-}
+/** How many sheets a number of stickers takes. */
+export const stickerSheets = (n: number) => Math.ceil(n / J8160.perSheet);
 
-/** Turn a checkpoint's stickers on or off, keeping only a choice that differs from the default. */
-export function setStickers(hunt: Hunt, stopId: string, on: boolean): void {
-  const stop = hunt.stops.find((s) => s.id === stopId);
-  if (!stop) return;
-  delete stop.stickers;
-  if (stickersOn(hunt, stop) !== on) stop.stickers = on;
+/** What a checkpoint has players do, for picking checkpoints by type. One can be several. */
+export type CheckpointKind = 'puzzle' | 'activity' | 'game' | 'question' | 'other';
+
+export const CHECKPOINT_KINDS: { kind: CheckpointKind; label: string }[] = [
+  { kind: 'puzzle', label: 'Puzzles' },
+  { kind: 'activity', label: 'Activities' },
+  { kind: 'game', label: 'Phone games' },
+  { kind: 'question', label: 'Questions' },
+  { kind: 'other', label: 'Other' },
+];
+
+/** A checkpoint's kinds, counting what any Builder team does there: 'other' when it's none of the rest. */
+export function checkpointKinds(hunt: Hunt, stop: Stop): CheckpointKind[] {
+  const versions = [stop, ...(hunt.clueSets ?? []).map((s) => stopVersion(hunt, stop, s.id))];
+  const out: CheckpointKind[] = [];
+  if (puzzlesAt(hunt, stop.id).length) out.push('puzzle');
+  if (versions.some((s) => s.challenge?.kind === 'activity')) out.push('activity');
+  if (versions.some((s) => s.challenge && s.challenge.kind !== 'activity')) out.push('game');
+  if (versions.some((s) => s.answer)) out.push('question');
+  return out.length ? out : ['other'];
 }
 
 /**
- * The stickers for every checkpoint that has them on, in checkpoint order: one for each puzzle
+ * The stickers for the checkpoints picked (`stopIds`), in checkpoint order: one for each puzzle
  * there for each team that plays it or, with no puzzle there, one for each team.
  * A Builder team's version: one for each of `teams` that plays it (at least one, named after the
  * Builder team). The default version: one per team that plays the defaults, or one to write a name
  * on when there are no teams yet. A letter grid's table kits: one per kit.
  */
-export function checkpointStickers(hunt: Hunt, teams: Team[]): Sticker[] {
+export function checkpointStickers(hunt: Hunt, teams: Team[], stopIds: string[]): Sticker[] {
   const out: Sticker[] = [];
   const sets = hunt.clueSets ?? [];
   const add = (base: Pick<Sticker, 'checkpoint' | 'puzzle'>, v: { key: string; name: string; team?: ClueSet }) => {
@@ -55,7 +67,7 @@ export function checkpointStickers(hunt: Hunt, teams: Team[]): Sticker[] {
     } else out.push({ ...base, team: v.name, mark: {} }); // a table kit: Kit A, Kit B…
   };
   hunt.stops.forEach((stop, i) => {
-    if (!stickersOn(hunt, stop)) return;
+    if (!stopIds.includes(stop.id)) return;
     const checkpoint = `${stopLabel(hunt, i)} · ${stop.name}`;
     const here = puzzlesAt(hunt, stop.id);
     for (const p of here) for (const v of puzzleVariants(p, hunt)) add({ checkpoint, puzzle: puzzleName(p) }, v);

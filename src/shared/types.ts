@@ -174,8 +174,6 @@ export interface Stop {
   instruction?: string; // e.g. "Shine your UV torch on the card"
   /** The Games Master checks the team's work (a finished puzzle, say) before it moves on: a solve here waits for their Approve. */
   gmCheck?: boolean;
-  /** Whether the crew pack's stickers include this checkpoint (stickers.ts). Missing: on when a puzzle is placed here, off otherwise. */
-  stickers?: boolean;
   digit?: number; // lockbox digit this stop unlocks (absent from players' copy: see sealedDigit)
   lock?: PhysicalLock; // the finale only: a real cryptex or padlock instead of the one on the phone
   opensWith?: 'word'; // the finale only: its wheels are letters, set to the mystery word (missing: number wheels, the checkpoints' digits)

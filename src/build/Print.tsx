@@ -14,6 +14,7 @@ import { puzzleFiles } from '../shared/puzzles';
 import { huntForClueSet, joinCodeCards } from '../shared/clueSets';
 import { JoinCardsSummary } from './JoinCodes';
 import { DEFAULT_OPTIONS, fileSheets, packHtml, sheetOn, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
+import { StickerForm } from './StickerForm';
 import { AddPrintable } from './AddPrintable';
 import { getDB, liveHunt, saveDraft, useDB, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -86,7 +87,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   // An uploaded file's pages, by full address: a pack opened in a new tab (a blob: page) can't resolve /api/media/….
   const printFiles = useMemo(() => printables.map((f) => (f.pages ? { ...f, pages: f.pages.map((pg) => ({ ...pg, src: new URL(pg.src, window.location.href).href })) } : f)), [JSON.stringify(printables.map((f) => [f.path, f.pages, f.pack, f.perTeam, f.hidden, f.label]))]);
   const ownSheets = fileSheets(printFiles, pack);
-  const view = printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
+  const view = params.get('tab') === 'stickers' ? 'stickers' : printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || !sameJson(live, db.draft));
   // Players join the published hunt, so join links carry its key, not the draft's. With
@@ -112,8 +113,8 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
     set({ pack: k });
     setParams((p) => { p.set('pack', k); return p; }, { replace: true });
   };
-  const chooseView = (next: 'print' | 'downloads') => {
-    setParams((p) => { if (next === 'downloads') p.set('tab', next); else p.delete('tab'); return p; }, { replace: true });
+  const chooseView = (next: 'print' | 'stickers' | 'downloads') => {
+    setParams((p) => { if (next !== 'print') p.set('tab', next); else p.delete('tab'); return p; }, { replace: true });
   };
   const print = () => {
     const w = frame.current?.contentWindow;
@@ -129,13 +130,12 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
 
   return (
     <>
-      {!!printables.length && (
-        <div role="tablist" aria-label="Print studio" className="tabs print-studio-tabs">
-          <button type="button" role="tab" id="print-studio-print-tab" aria-controls="print-studio-print" aria-selected={view === 'print'} className={view === 'print' ? 'active' : ''} onClick={() => chooseView('print')}>Print</button>
-          <button type="button" role="tab" id="print-studio-downloads-tab" aria-controls="print-studio-downloads" aria-selected={view === 'downloads'} className={view === 'downloads' ? 'active' : ''} onClick={() => chooseView('downloads')}>Downloads ({printables.filter((f) => !f.unused && !f.hidden).length})</button>
-        </div>
-      )}
-      <div id="print-studio-print" role={printables.length ? 'tabpanel' : undefined} aria-labelledby={printables.length ? 'print-studio-print-tab' : undefined} hidden={view !== 'print'} className="split" style={{ alignItems: 'flex-start' }}>
+      <div role="tablist" aria-label="Print studio" className="tabs print-studio-tabs">
+        <button type="button" role="tab" id="print-studio-print-tab" aria-controls="print-studio-print" aria-selected={view === 'print'} className={view === 'print' ? 'active' : ''} onClick={() => chooseView('print')}>Print</button>
+        <button type="button" role="tab" id="print-studio-stickers-tab" aria-controls="print-studio-stickers" aria-selected={view === 'stickers'} className={view === 'stickers' ? 'active' : ''} onClick={() => chooseView('stickers')}>Stickers</button>
+        {!!printables.length && <button type="button" role="tab" id="print-studio-downloads-tab" aria-controls="print-studio-downloads" aria-selected={view === 'downloads'} className={view === 'downloads' ? 'active' : ''} onClick={() => chooseView('downloads')}>Downloads ({printables.filter((f) => !f.unused && !f.hidden).length})</button>}
+      </div>
+      <div id="print-studio-print" role="tabpanel" aria-labelledby="print-studio-print-tab" hidden={view !== 'print'} className="split" style={{ alignItems: 'flex-start' }}>
         <aside className="side col" style={{ gap: 14, flex: '0 1 340px' }}>
           <section className="card col" style={{ gap: 8 }} aria-label="Pack">
             <h2 style={{ fontSize: 16, fontWeight: 600 }}>Which pack</h2>
@@ -200,6 +200,11 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
           <iframe ref={frame} title="Print preview" srcDoc={html} style={{ width: '100%', height: 'min(80vh, 1100px)', border: 0, display: 'block', background: '#E8E4DA' }} />
         </section>
       </div>
+      {view === 'stickers' && (
+        <div id="print-studio-stickers" role="tabpanel" aria-labelledby="print-studio-stickers-tab">
+          <StickerForm key={game.slug} hunt={effectiveHunt(baseHunt)} teams={source === 'live' ? db.teams : joinCodeCards(baseHunt)} inkSaver={o.inkSaver} onInkSaver={(inkSaver) => set({ inkSaver })} />
+        </div>
+      )}
       {!!printables.length && (
         <div id="print-studio-downloads" role="tabpanel" aria-labelledby="print-studio-downloads-tab" hidden={view !== 'downloads'}>
           <p className="small muted" style={{ margin: '0 0 12px' }}>Puzzles not at a checkpoint yet are under <b>Puzzles</b>. To make and test puzzles before a hunt needs them, use the <Link to="/workshop">Workshop</Link>; add one to this hunt from a checkpoint’s <i>At the checkpoint</i> tab.</p>
