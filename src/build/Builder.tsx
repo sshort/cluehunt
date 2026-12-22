@@ -671,7 +671,6 @@ function ClueTab({ stop, edit }: { stop: Stop; edit: Edit }) {
       <Field label="Clue shown to players"><textarea className="fld" rows={5} value={stop.clue} onChange={(e) => edit((s) => { s.clue = e.target.value; })} /></Field>
       <div className="row wrap" style={{ gap: 8, fontSize: 13 }}>
         <span style={{ padding: '7px 12px', borderRadius: 999, background: 'var(--sand)' }}>{stop.type === 'Lockbox' ? 'Cryptex combination: digits in checkpoint order' : 'Clue card'}</span>
-        <button onClick={() => alert('Media upload goes to the file store (compressed to ~100–200 KB). Not wired in this model.')} style={{ padding: '7px 12px', borderRadius: 999, border: '1px dashed #BDB6A6', background: 'transparent', fontSize: 13, color: 'var(--body)' }}>+ Add photo, video or audio</button>
       </div>
       {stop.notes.length > 0 && (
         <div className="col" style={{ gap: 6 }}>
