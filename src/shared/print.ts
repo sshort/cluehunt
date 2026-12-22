@@ -307,21 +307,22 @@ function labels(p: PackInput): string {
 }
 
 /**
- * Checkpoint stickers on Avery J8160: a document of its own (Print → Stickers), each sheet an A4
- * page with no print margin, the stickers exactly where the labels are. The team's mark goes on the
- * left when it has one.
+ * Stickers on Avery J8160: a document of its own (Print → Stickers), each sheet an A4 page with no
+ * print margin, the stickers exactly where the labels are. The team's mark goes on the left when it
+ * has one. `used`: labels already gone from the first sheet, left blank (and marked in the preview).
  */
-export function stickersHtml(hunt: Hunt, list: Sticker[], inkSaver = false): string {
+export function stickersHtml(hunt: Hunt, list: Sticker[], inkSaver = false, used = 0): string {
   const one = (s: Sticker) => {
     const mark = markHtml(s.mark, 15);
-    return `<div class="sticker">${mark ? `<div class="sticker-mark">${mark}</div>` : ''}<div class="sticker-text">`
+    return `<div class="sticker${s.checkpoint ? '' : ' sticker-plain'}">${mark ? `<div class="sticker-mark">${mark}</div>` : ''}<div class="sticker-text">`
       + (s.team ? `<b class="sticker-team">${esc(s.team)}</b>` : '<span class="sticker-blank">Team: <span class="line"></span></span>')
       + (s.also ? `<span class="sticker-also">${esc(s.also)}</span>` : '')
-      + `<span class="sticker-stop">${esc(s.checkpoint)}</span><span class="sticker-puzzle">${s.puzzle ? `${esc(s.puzzle)} · ` : ''}${esc(hunt.title)}</span></div></div>`;
+      + `${s.checkpoint ? `<span class="sticker-stop">${esc(s.checkpoint)}</span>` : ''}<span class="sticker-puzzle">${s.puzzle ? `${esc(s.puzzle)} · ` : ''}${esc(hunt.title)}</span></div></div>`;
   };
-  const n = stickerSheets(list.length);
-  const pages = Array.from({ length: n }, (_, i) => `<section class="sticker-page" aria-label="Checkpoint stickers"><div class="sticker-note">Checkpoint stickers · Avery J8160 / L7160 · print at 100% (actual size) on A4${n > 1 ? ` · sheet ${i + 1} of ${n}` : ''}</div><div class="sticker-grid">${list.slice(i * J8160.perSheet, (i + 1) * J8160.perSheet).map(one).join('')}</div></section>`);
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${esc(hunt.title)}: Checkpoint stickers</title><style>
+  const n = stickerSheets(list.length, used);
+  const cells = [...Array.from({ length: used }, () => '<div class="sticker-used"></div>'), ...list.map(one)];
+  const pages = Array.from({ length: n }, (_, i) => `<section class="sticker-page" aria-label="Stickers"><div class="sticker-note${used && !i ? ' screen-only' : ''}">Stickers · Avery J8160 / L7160 · print at 100% (actual size) on A4${n > 1 ? ` · sheet ${i + 1} of ${n}` : ''}</div><div class="sticker-grid">${cells.slice(i * J8160.perSheet, (i + 1) * J8160.perSheet).join('')}</div></section>`);
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${esc(hunt.title)}: Stickers</title><style>
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 11pt/1.4 Inter, system-ui, sans-serif; color: #111; background: #fff; }
@@ -339,13 +340,16 @@ body { margin: 0; font: 11pt/1.4 Inter, system-ui, sans-serif; color: #111; back
 .sticker-also { font-size: 8pt; font-weight: 600; color: #333; }
 .sticker-stop { font-size: 8.5pt; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sticker-puzzle { font-size: 7pt; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sticker-plain .sticker-team { font-size: 15pt; } .sticker-plain .sticker-also { font-size: 10pt; }
+@media print { .screen-only { display: none; } }
 .none { text-align: center; padding: 40px 20px; }
 @media screen {
   body { background: #E8E4DA; padding: 16px 0; }
   .sticker-page { margin: 0 auto 16px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
   .sticker { outline: 0.2mm dashed #ccc; border-radius: 1.5mm; }
+  .sticker-used { border-radius: 1.5mm; background: repeating-linear-gradient(135deg, #e6e2d8 0 2mm, #f3f0e9 2mm 4mm); }
 }
-</style><body>${pages.join('') || '<p class="none">Pick checkpoints to see their stickers here.</p>'}</body></html>`;
+</style><body>${pages.join('') || '<p class="none">Pick checkpoints or teams to see their stickers here.</p>'}</body></html>`;
 }
 
 /* ---------------- the document ---------------- */
