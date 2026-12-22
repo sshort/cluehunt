@@ -1048,13 +1048,58 @@ function GpsFields({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
   );
 }
 
+/** Hot or cold on or off for this checkpoint, and what it's set to: the unlock time is on Scoring, the circle on Venue map. */
+function HotColdHere({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
+  const O = useOrgLinks();
+  const hc = stop.hotCold;
+  return (
+    <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
+      <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>
+        <input type="checkbox" checked={hc.enabled} onChange={(e) => edit((s) => { s.hotCold.enabled = e.target.checked; })} style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
+        Hot or cold for this checkpoint
+      </label>
+      {hc.enabled
+        ? <span className="small muted">Unlocks after {unlockText(stop)} here (<Link to={O.build('scoring')}>change for every checkpoint</Link>), with a {hc.radiusM} m target circle (<Link to={O.build('map')}>change on the map</Link>).</span>
+        : <span className="small muted">A GPS {hunt.hotColdView === 'radar' ? 'radar' : 'meter'} that helps players close in on the spot. For outdoor checkpoints.</span>}
+      {hc.enabled && !E.plannedGps(stop) && <div className="err">Hot or cold needs a real GPS location. Set it above or on the route walk{E.stopGps(stop) ? ' (the current one is only an estimate from the site plan)' : ''}.</div>}
+    </div>
+  );
+}
+
+const unlockText = (stop: Stop) => { const s = Math.round(stop.hotCold.unlockMin * 60); return s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} s`; };
+
+/** Venue map: the target circle of each checkpoint with hot or cold on, one at a time (drawn on the map as it changes). */
+function TargetCircles({ hunt, set, sel, setSel }: { hunt: Hunt; set: (fn: (h: Hunt) => void) => void; sel: string; setSel: (id: string) => void }) {
+  if (!featuresOf(hunt).hotCold) return null;
+  const on = hunt.stops.filter((s) => s.hotCold.enabled);
+  if (!on.length) return null;
+  const stop = on.find((s) => s.id === sel);
+  const m = stop?.hotCold.radiusM ?? 0;
+  const change = (v: number) => set((h) => { const s = h.stops.find((x) => x.id === sel); if (s) s.hotCold.radiusM = v; });
+  return (
+    <div className="col" role="group" aria-label="Hot or cold target circles" style={{ gap: 10 }}>
+      <b style={{ fontSize: 14, fontWeight: 600 }}>Hot or cold target circles</b>
+      <div className="row wrap" style={{ gap: 6 }}>
+        {on.map((s) => <button key={s.id} type="button" className={`chip${s.id === sel ? ' on' : ''}`} aria-pressed={s.id === sel} onClick={() => setSel(s.id)}>{E.stopLabel(hunt, hunt.stops.indexOf(s))} · {s.name}: {s.hotCold.radiusM} m{E.plannedGps(s) ? '' : ' ⚠'}</button>)}
+      </div>
+      {stop ? <>
+        <div className="row wrap" style={{ gap: 12, alignItems: 'center' }}>
+          <input type="range" min={5} max={Math.max(150, m)} step={5} value={m} aria-label={`Target circle for ${stop.name}, metres`} onChange={(e) => change(+e.target.value)} style={{ flex: '1 1 200px', maxWidth: 420, accentColor: 'var(--green)' }} />
+          <label className="row small" style={{ gap: 6 }}><input className="fld sm" type="number" min={5} max={500} aria-label="Metres" value={m || ''} onChange={(e) => change(Math.min(500, Math.max(0, Math.round(+e.target.value || 0))))} onBlur={() => { if (m < 5) change(5); }} style={{ width: 84 }} /> m</label>
+        </div>
+        <span className="small muted">{stop.name}: Cold over {m * 2} m, Warm within {m * 2} m, Hot within {m} m, In the area within {Math.round(m / 2)} m.</span>
+        {!E.plannedGps(stop) && <span className="small err">{stop.name} has no real GPS location yet, so there’s no circle to draw and hot or cold can’t work there.</span>}
+      </> : <span className="small muted">Pick one to change its circle.</span>}
+    </div>
+  );
+}
+
 function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
   const [builderPins] = usePinSize('builder');
   const mapStyle = E.venueMapStyle(hunt);
   const [floor, setFloor] = useState(() => E.floorOf(hunt, stop));
   const [floorFor, setFloorFor] = useState(stop.id);
   if (floorFor !== stop.id) { setFloorFor(stop.id); setFloor(E.floorOf(hunt, stop)); }
-  const hc = stop.hotCold;
   return (
     <>
       <Field label="“Find me” description"><input className="fld sm" value={stop.findMe} onChange={(e) => edit((s) => { s.findMe = e.target.value; })} /></Field>
@@ -1071,25 +1116,7 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
           <GpsFields stop={stop} hunt={hunt} />
         </details>
         : <GpsFields stop={stop} hunt={hunt} />}
-      {featuresOf(hunt).hotCold && <div className="col" style={{ gap: 12, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 600 }}>Hot or cold</h2>
-        <div className="row wrap" style={{ gap: 16 }}>
-          <Field label="Hot or cold for this checkpoint" flex="1 1 160px">
-            <select className="fld sm" value={hc.enabled ? 'on' : 'off'} onChange={(e) => edit((s) => { s.hotCold.enabled = e.target.value === 'on'; })}>
-              <option value="on">On (outdoor, GPS)</option>
-              <option value="off">Off</option>
-            </select>
-          </Field>
-          <Field label="Unlocks after (seconds at this checkpoint)" flex="1 1 160px"><input className="fld sm" type="number" min={0} step={5} value={Math.round(hc.unlockMin * 60)} onChange={(e) => edit((s) => { s.hotCold.unlockMin = Math.max(0, +e.target.value || 0) / 60; })} /></Field>
-          <Field label="Target circle (m)" flex="1 1 160px"><input className="fld sm" type="number" min={5} value={hc.radiusM} onChange={(e) => edit((s) => { s.hotCold.radiusM = +e.target.value; })} /></Field>
-        </div>
-        {hc.enabled && (
-          E.plannedGps(stop)
-            ? <span className="ok" style={{ fontWeight: 500 }}>Target: this checkpoint’s GPS location above ({E.GPS_SOURCE[E.plannedGps(stop)!.by].toLowerCase()}).</span>
-            : <div className="err">Hot or cold needs a real GPS location. Set it above or on the route walk{E.stopGps(stop) ? ' (the current one is only an estimate from the site plan)' : ''}.</div>
-        )}
-        <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Pings are free and don’t cost points. {hunt.hotColdView === 'radar' ? `This game uses the radar: each ping shows the distance and direction, one every ${hunt.scoring.pingCooldownSec} s. The Games Master sees the zones:` : `Each shows for ${hunt.scoring.pingShowSec} s, then cools down for ${hunt.scoring.pingCooldownSec} s. Zones:`} Cold &gt; {hc.radiusM * 2} m, Warm ≤ {hc.radiusM * 2} m, Hot ≤ {hc.radiusM} m, In the area ≤ {Math.round(hc.radiusM / 2)} m. Pings are counted for the Games Master and can break ties.</span>
-      </div>}
+      {featuresOf(hunt).hotCold && <HotColdHere stop={stop} hunt={hunt} edit={edit} />}
     </>
   );
 }
@@ -1269,15 +1296,16 @@ function ScoringSection() {
 
 /**
  * How long a team must be at a checkpoint before its meter or radar unlocks, set for
- * every checkpoint at once (each checkpoint's Placement tab can still change its own).
+ * every checkpoint at once. An older hunt may still have different times: they stay until one is typed here.
  */
 function UnlockAll({ hunt, set }: { hunt: Hunt; set: (fn: (h: Hunt) => void) => void }) {
-  const secs = [...new Set(hunt.stops.map((s) => Math.round(s.hotCold.unlockMin * 60)))];
+  const on = hunt.stops.filter((s) => s.hotCold.enabled);
+  const secs = [...new Set((on.length ? on : hunt.stops).map((s) => Math.round(s.hotCold.unlockMin * 60)))];
   return (
     <Field label="Unlocks after (s at a checkpoint)" flex="0 1 220px">
       <input className="fld sm" type="number" min={0} step={5} value={secs.length === 1 ? secs[0] : ''} placeholder={secs.length > 1 ? 'Varies: type to set all' : undefined}
         onChange={(e) => set((h) => { const m = Math.max(0, +e.target.value || 0) / 60; h.stops.forEach((s) => { s.hotCold.unlockMin = m; }); })} />
-      <span className="small muted">For every checkpoint. Change one on its Placement tab.</span>
+      <span className="small muted">For every checkpoint{secs.length > 1 ? `: now ${secs.sort((a, b) => a - b).join(', ')} s at different ones` : ''}.</span>
     </Field>
   );
 }
@@ -1563,7 +1591,8 @@ function MapSection() {
   const O = useOrgLinks();
   const { hunt, set } = useDraft();
   const [mapPins] = usePinSize('builder');
-  const [sel, setSel] = useState(hunt.stops[0].id);
+  // Starts at the checkpoint last open in the Builder.
+  const [sel, setSel] = useState(() => hunt.stops.find((s) => s.id === sessionStorage.getItem('cluehunt.build.sel'))?.id ?? hunt.stops[0].id);
   const idx = hunt.stops.findIndex((s) => s.id === sel);
   const style = E.venueMapStyle(hunt);
   const picker = (
@@ -1611,6 +1640,7 @@ function MapSection() {
           <span style={{ fontSize: 14 }}><b style={{ fontWeight: 600 }}>GPS locations:</b> {hunt.stops.filter((s) => E.plannedGps(s)).length} of {hunt.stops.length} set{hunt.stops.some((s) => s.hotCold.enabled && !E.plannedGps(s)) ? ` · ${hunt.stops.filter((s) => s.hotCold.enabled && !E.plannedGps(s)).length} hot-or-cold checkpoints still need one` : ''}</span>
           <Link to={O.build('walk')} className="primary-sm">Walk the route</Link>
         </div>
+        <TargetCircles hunt={hunt} set={set} sel={sel} setSel={setSel} />
         <GoogleMapsPanel hunt={hunt} />
         <span className="small muted">Each checkpoint’s Placement tab can also take a pasted map link, the place its photo was taken, or a reading from your phone at the spot.</span>
         <label className="row small" style={{ gap: 8, alignItems: 'flex-start', borderTop: '1px solid var(--line)', paddingTop: 12 }}>
@@ -1618,6 +1648,7 @@ function MapSection() {
           <span><b>Show where teams are on the Games Master’s map</b> <span className="muted">(off by default). For big outdoor trails: while a team plays, its phones share their location about once a minute, only with the Games Master. Players are told when they join and see a note while it’s on.</span></span>
         </label>
       </section>}
+      {style === 'plan' && featuresOf(hunt).hotCold && hunt.stops.some((s) => s.hotCold.enabled) && <section className="card r16"><TargetCircles hunt={hunt} set={set} sel={sel} setSel={setSel} /></section>}
       {style === 'both' && <AlignCard hunt={hunt} set={set} />}
       {style !== 'gps' && <PlanCard hunt={hunt} set={set} sel={sel} setSel={setSel} picker={style === 'plan' ? picker : <span className="small muted">Placing {E.stopLabel(hunt, idx)} · {hunt.stops[idx]?.name}</span>} />}
     </Section>
