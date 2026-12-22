@@ -99,7 +99,7 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, ed
                 {s.files.map((f) => <li key={f.fileName + f.label}>
                   <span title={f.description}>{short(f).charAt(0).toUpperCase() + short(f).slice(1)}</span>
                   <a className="mini" href={f.path} download={f.fileName} onClick={f.png ? savePng(f) : undefined} aria-label={`Download ${short(f)}`} title={f.description}>Download</a>
-                  {!isCutFile(f) && <button type="button" className="mini" onClick={() => void printFile(f)} aria-label={`Print ${short(f)}`}
+                  {!isCutFile(f) && <button type="button" className="mini" onClick={() => void printFile(f).catch(() => alert('Couldn’t print that: its picture didn’t load. Check your connection and try again.'))} aria-label={`Print ${short(f)}`}
                     title={printThenCut(p) ? 'Prints it here at its real size, to cut by hand. For Cricut Print Then Cut, print it from Design Space instead: that adds the marks the Cricut reads.' : 'Prints it at its real size: keep the print dialog’s scale at 100% (no “fit to page”).'}>Print</button>}
                   {(isCutFile(f) || (f.png && printThenCut(p))) && <DesignSpaceSize f={f} />}
                 </li>)}

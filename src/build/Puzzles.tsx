@@ -104,7 +104,7 @@ export function PuzzlesSection() {
         <p className="muted" style={{ lineHeight: 1.5, margin: 0 }}>Physical puzzles to print, cut and make. Open one’s <b>Make it</b> to build and test it step by step.</p>
         <details className="small muted">
           <summary style={{ cursor: 'pointer' }}>How puzzles work</summary>
-          <p style={{ lineHeight: 1.5, margin: '6px 0 0' }}>A puzzle here is only its design. Its checkpoint says who plays it, each team’s answer and what goes on its team card (each Builder team’s <b>Version</b> tab), and every team that plays it gets its own variant, so tables can’t copy each other. Its files are on its Make it tab, and on <b>Print → Downloads</b> packed by team. Keep spare puzzles, and make ones for any hunt, in the <Link to="/workshop">Workshop</Link>.</p>
+          <p style={{ lineHeight: 1.5, margin: '6px 0 0' }}>A puzzle here is only its design. Its checkpoint says who plays it, each team’s answer and what goes on its team card (pick a team there for its own), and every team that plays it gets its own variant, so tables can’t copy each other. Its files are on its Make it tab, and on <b>Print → Downloads</b> packed by team. Keep spare puzzles, and make ones for any hunt, in the <Link to="/workshop">Workshop</Link>.</p>
         </details>
       </div>
       {puzzles.map((p) => <HuntPuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} startOn={params.get('tab') === 'make' && p.id === params.get('open') ? 'make' : undefined} />)}
