@@ -1,5 +1,5 @@
 // Which physical puzzle each Builder team plays at a checkpoint, its answer and its team card: all the
-// checkpoint's (Stop.puzzleId, a team's Version tab), never the puzzle's.
+// checkpoint's (Stop.puzzleId, a team's version), never the puzzle's.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { seedHunt } from '../../test/fixtures/sedgeford';
@@ -23,7 +23,7 @@ const hunt = (): Hunt => {
 };
 
 describe('a different physical puzzle per team at one checkpoint', () => {
-  it('picking a puzzle on a team’s Version tab brings it to the checkpoint; the other team keeps its own', () => {
+  it('picking a puzzle in a team’s version brings it to the checkpoint; the other team keeps its own', () => {
     const h = hunt();
     const stopId = h.stops[1].id;
     choosePuzzleFor(h, stopId, 'deer', 'wheel');
@@ -48,7 +48,7 @@ describe('a different physical puzzle per team at one checkpoint', () => {
     expect(puzzleProblem(h.puzzles![2], h)).toMatch(/nobody who plays this hunt plays it there/);
   });
 
-  it('each team’s answer is the checkpoint’s: the default, or its own on its Version tab', () => {
+  it('each team’s answer is the checkpoint’s: the default, or its own in its version', () => {
     const h = hunt();
     const stop = h.stops[1];
     choosePuzzleFor(h, stop.id, 'deer', 'wheel');
@@ -61,7 +61,7 @@ describe('a different physical puzzle per team at one checkpoint', () => {
     expect(clueSetPublishProblem(h)).toBeNull();
     // A team with no answer anywhere: the checkpoint needs one.
     delete stop.answer;
-    expect(puzzleProblem(h.puzzles![0], h)).toMatch(/Elves has no answer at checkpoint .*Elves Version tab/);
+    expect(puzzleProblem(h.puzzles![0], h)).toMatch(/Elves has no answer at checkpoint .*in Elves’s version/);
   });
 
   it('a team with no puzzle needs its own question', () => {

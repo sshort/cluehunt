@@ -16,7 +16,7 @@ export interface PuzzleBase {
   stopId: string; // the checkpoint it's played at
   /**
    * A sample word, to preview the puzzle before it's at a checkpoint (and in the Workshop). At a
-   * checkpoint, each team's answer is the checkpoint's (its Version tab for a Builder team).
+   * checkpoint, each team's answer is the checkpoint's (its version for a Builder team).
    */
   answer: string;
   /** Older hunts only (moved to the checkpoint by liftPuzzleTeams): each Builder team's answer, and who played it. */

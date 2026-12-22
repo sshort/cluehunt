@@ -5,6 +5,23 @@ import { goalProblems, goalSummary, huntGoal } from '../shared/goal';
 import type { Hunt } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
+/** The goal in one line, above the checkpoint editor: what opens it, where its pieces come from, and whether it adds up. */
+export function GoalLine({ hunt }: { hunt: Hunt }) {
+  const O = useOrgLinks();
+  const g = huntGoal(hunt);
+  const problems = goalProblems(hunt);
+  const pieces = g.kind === 'lock' ? g.pieces : g.word?.pieces ?? [];
+  const nums = pieces.map((p) => String(p.index + 1));
+  return (
+    <section aria-label="The hunt’s goal" className="row wrap" style={{ gap: '4px 14px', fontSize: 13, color: 'var(--body)' }}>
+      <b>Goal</b>
+      <span>{g.kind === 'finish' ? 'No lock at the end' : <>{g.lock ? 'Real' : 'On-phone'} {g.type.name}{g.code && <> opens with <b style={{ letterSpacing: '.08em' }}>{g.code}</b></>}</>}{nums.length > 0 && `, from checkpoint${nums.length > 1 ? 's' : ''} ${nums.length > 1 ? `${nums.slice(0, -1).join(', ')} and ${nums.at(-1)}` : nums[0]}`}</span>
+      {problems.length ? <span className="err" title={problems.join(' ')}>{problems.length === 1 ? problems[0] : `${problems.length} things to fix`}</span> : <span style={{ color: 'var(--green-hover)', fontWeight: 600 }}>Adds up</span>}
+      <Link to={O.build('goal')} style={{ fontWeight: 600 }}>Change</Link>
+    </section>
+  );
+}
+
 export function GoalCard({ hunt, onOpenStop }: { hunt: Hunt; onOpenStop: (id: string) => void }) {
   const O = useOrgLinks();
   const g = huntGoal(hunt);

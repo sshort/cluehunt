@@ -1785,3 +1785,14 @@ hunt design, so they now live in **Games Master → Event day** (`/gm/:slug/day`
 - **Readers:** leaderboard (`E.topThreeHidden`), phone countdown, Join and About, print packs
   (`PackInput.day`), Playtest timing, Setup plan and the GM header. Builder → Settings → Event day
   was removed; `/build/:slug/event` redirects to the GM page.
+
+### The checkpoint editor's Overview (2026-12-22)
+
+- **Editor:** `src/build/CheckpointEditor.tsx` (the page, its rows and tabs, a phone's screens), with the
+  fields it's made of in `src/build/CheckpointFields.tsx` (moved from `Builder.tsx`, unchanged).
+- **Teams:** the separate team form is gone. Each part is given to a team or cleared on its own
+  (`src/shared/teamParts.ts`). What's stored is the same `ClueSetOverride`, so there's no data change.
+- **Needs:** `src/shared/checkpointInfo.ts` says what each checkpoint lacks, in the list and on the page,
+  in place of the banner above the editor. **Issues** still lists everything.
+- **Rollback:** no data or schema change, so redeploy the image before it, or revert the PR. `main` before
+  it was commit `2317ddd` (tag `before-checkpoint-editor-redesign`).

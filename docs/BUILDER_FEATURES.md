@@ -79,7 +79,17 @@ On a server game, each person can have a role:
 
 **Builder → Stops**
 
-Each stop is one place players go. The list groups stops by zone, numbers them, and marks the finale with a star.
+Each stop (the app calls it a **checkpoint**) is one place players go. The list groups them by zone, numbers them, marks the finale with a star, and says what each one still needs (a clue, a picture, GPS, something to do).
+
+The editor opens on **Overview**: the whole checkpoint in the order players meet it (clue, hints, arrival, at the checkpoint, what they get, hiding spot), with words edited in place. Three tabs hold what needs more room:
+
+- **Arrival** — how players prove they're there, the code, and the photo or picture to recognise
+- **At the checkpoint** — physical puzzle, mini-game settings, question, and the Games Master's check
+- **Placement** — hiding spot, backup, pin, GPS, and hot or cold
+
+If the hunt has Builder teams, pick **Default** or a team beside the checkpoint's name. A team can have its own clue, hints, photo or picture, puzzle (and team card), mini-game, and question, each on its own: anything else follows the default. A team's own mini-game needs a default one to differ from. The name, code, arrival method, instruction and hiding spot are shared by every team.
+
+On a phone, tap a checkpoint, then **Edit all details**: the overview is a list to read, and each row opens full screen.
 
 For every stop you can set:
 
@@ -323,7 +333,7 @@ For each phase you can set:
 - **Message between daily windows**
 - **Message after it closes**
 
-Then assign stops to phases in the phase table or in each stop's **Clue** tab.
+Then assign stops to phases in the phase table.
 
 - **Always active** stops ignore phases.
 - Outside the schedule, a stop's QR/NFC link, clue, answers and hints show the phase message instead.
@@ -552,7 +562,6 @@ Camera QR scanning, NFC writing and GPS need a secure context. `localhost` works
 
 ### Not wired yet
 
-- **+ Add photo, video or audio** in the Clue tab is a placeholder; it shows a "not wired" message.
 - The **AR toast** link is a placeholder until a WebAR platform is chosen.
 - In-browser NFC writing needs Web NFC, typically Android Chrome. Otherwise use an app such as NFC Tools.
 
