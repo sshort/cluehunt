@@ -27,7 +27,7 @@ import { goalSummary } from '../shared/goal';
 import { GoalCard } from './GoalCard';
 import { lockType } from '../shared/locks';
 import { checkpointWord, liftPuzzleTeams, puzzleAnswerOptional, puzzleFor } from '../shared/puzzles';
-import { letterStops, mysteryLetters, mysteryTitle } from '../shared/mysteryWord';
+import { mysteryTitle } from '../shared/mysteryWord';
 import { PeopleCard } from './People';
 import { PhotoTab } from './PhotoTab';
 import { SightTab } from './SightTab';
@@ -632,8 +632,9 @@ function activityShort(stop: Stop, f: Features): string {
 /** With no arrival check, players need something to do: a question or a mini-game. */
 const nothingToDo = (stop: Stop, f: Features) => arrivalOf(stop) === 'none' && !(f.answers && stop.answer) && !stop.challenge;
 
-/** Name, place, area, minutes and phase: one line that opens to edit. Shared by every team's version. */
+/** Name, place, area and minutes (and its phase, set on Phases): one line that opens to edit. Shared by every team's version. */
 function BasicsStrip({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
+  const O = useOrgLinks();
   const [open, setOpen] = useState(false);
   const f = featuresOf(hunt);
   const phase = hunt.phases?.find((p) => p.id === stop.phaseId);
@@ -655,13 +656,8 @@ function BasicsStrip({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
           <datalist id="hunt-zones">{[...new Set(hunt.stops.map((s) => s.zone).filter(Boolean))].map((z) => <option key={z} value={z} />)}</datalist>
         </Field>
         <Field label="Estimated minutes" flex="0 1 160px"><input className="fld sm" type="number" min={1} value={stop.estMin} onChange={(e) => edit((s) => { s.estMin = +e.target.value; })} /></Field>
-        {f.phases && <Field label="Phase (when it’s open)">
-          <select className="fld sm" value={stop.phaseId ?? ''} onChange={(e) => edit((s) => { s.phaseId = e.target.value || undefined; })}>
-            <option value="">No phase: always active</option>
-            {(hunt.phases ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} · {E.describeSchedule(p)}</option>)}
-          </select>
-        </Field>}
       </div>
+      {f.phases && <span className="small muted">{phase ? <>Phase: <b>{phase.name}</b> ({E.describeSchedule(phase)}).</> : 'In no phase: always active.'} Change it on <Link to={O.build('phases')}>Phases</Link>.</span>}
       <button className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(false)}>Done</button>
     </div>
   );
@@ -687,10 +683,24 @@ function ClueTab({ stop, edit }: { stop: Stop; edit: Edit }) {
   );
 }
 
+/** The checkpoint's code: what players type, what its QR code and NFC tag open, and the Games Master's fallback. */
+function CodeField({ stop, edit }: { stop: Stop; edit: Edit }) {
+  const a = arrivalOf(stop);
+  const typed = a === 'Live staff' || a === 'Hidden cache';
+  return (
+    <Field label={a === 'Live staff' ? 'Password the staff member gives' : a === 'Hidden cache' ? 'Code inside the cache' : 'Manual code'}>
+      <input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em', maxWidth: 320 }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} />
+      <span className="small muted">{typed ? 'Players type this on their clue screen. Say how to get it in the clue.'
+        : a === 'none' || a === 'finale' ? 'Not needed here: only a Games Master fallback.'
+        : 'Players can type this if scanning fails. It’s also in the QR code and tag link, so changing it means printing and writing them again.'}</span>
+    </Field>
+  );
+}
+
 /** Arriving: how players prove they're at the checkpoint, and what that needs (a code to print, a photo, a view). */
 function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; hunt: Hunt; changeType: (type: StopType) => void }) {
   const a = arrivalOf(stop);
-  if (a === 'finale') return <TriggerTab stop={stop} />;
+  if (a === 'finale') return <><TriggerTab stop={stop} /><CodeField stop={stop} edit={edit} /></>;
   const choose = (v: Arrival) => changeType(v === 'none' ? (stop.challenge ? 'Mini-game' : 'Clue') : v);
   return (
     <>
@@ -703,12 +713,7 @@ function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; 
         </div>
         <span className="small muted">{ARRIVALS.find((x) => x.value === a)?.about} Choosing one also turns on its feature for this hunt.</span>
       </div>
-      {(a === 'Live staff' || a === 'Hidden cache') && (
-        <Field label={a === 'Live staff' ? 'Password the staff member gives' : 'Code inside the cache'}>
-          <input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em', maxWidth: 320 }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} />
-          <span className="small muted">Players type this on their clue screen. Say how to get it in the clue.</span>
-        </Field>
-      )}
+      <CodeField stop={stop} edit={edit} />
       {a === 'Photo' && <>
         {!stop.photo?.target && photoCovered(hunt, stop) && <div className="note"><span>Every team has its own photo here (its version), so a default isn’t needed. Add one only for teams you add later.</span></div>}
         <PhotoTab stop={stop} edit={edit} hunt={hunt} />
@@ -718,7 +723,7 @@ function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; 
         <SightTab stop={stop} hunt={hunt} />
       </>}
       {a === 'none'
-        ? <div className="note"><span>Nothing to place or scan: players do this checkpoint on their phone, from the clue. Give them a question or a mini-game on <b>At the checkpoint</b>. Its code <b style={{ letterSpacing: '.06em' }}>{stop.code}</b> still works as a Games Master fallback.</span></div>
+        ? <div className="note"><span>Nothing to place or scan: players do this checkpoint on their phone, from the clue. Give them a question or a mini-game on <b>At the checkpoint</b>.</span></div>
         : <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
             {a === 'Sight' || a === 'Photo' ? <h2 style={{ fontSize: 15, fontWeight: 600 }}>Backup code</h2> : null}
             <TriggerTab stop={stop} />
@@ -727,29 +732,30 @@ function ArrivalTab({ stop, edit, hunt, changeType }: { stop: Stop; edit: Edit; 
   );
 }
 
-/** A checkpoint's part in the mystery word: the letter it gives, or that it asks for the word. */
-function MysteryWordHere({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
+/** What this checkpoint gives towards the goal (a digit, a letter), or that it asks for the mystery word. All set on Goal. */
+function GoalPieces({ stop, hunt }: { stop: Stop; hunt: Hunt }) {
   const O = useOrgLinks();
+  const f = featuresOf(hunt);
   const name = mysteryTitle(hunt);
-  const asks = hunt.mysteryWord?.stopId === stop.id;
-  const can = letterStops(hunt).some((s) => s.id === stop.id);
-  if (!asks && !can && !stop.letter) return null;
-  return <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-    {asks ? <span className="small"><b>{name}:</b> players unscramble their letters here, so its answer is the word. Change the word and letters on the <Link to={O.build('goal')}>Goal</Link> tab.</span> : <>
-      <Field label={`${name}: letter this checkpoint gives`}>
-        <input className="fld sm" maxLength={1} placeholder="None" value={stop.letter ?? ''} style={{ maxWidth: 120, textTransform: 'uppercase' }} onChange={(e) => edit((s) => { const v = mysteryLetters(e.target.value).slice(-1); if (v) s.letter = v; else delete s.letter; })} />
-      </Field>
-      <span className="small muted">{!can ? 'This checkpoint comes after the word is asked for, so its letter can’t be used: clear it.' : stop.letter ? `Players get ${stop.letter} here.` : 'Blank: no letter here.'} All the letters are on the <Link to={O.build('goal')}>Goal</Link> tab.</span>
-    </>}
-  </div>;
+  const digits = f.cryptex && (!E.finaleOpensWithWord(hunt) || stop.digit !== undefined);
+  if (!digits && !hunt.mysteryWord) return null;
+  const gives = [
+    digits && stop.digit !== undefined && <span key="digit">the digit <b>{stop.digit}</b></span>,
+    hunt.mysteryWord && stop.letter && <span key="letter">the letter <b>{stop.letter}</b> ({name})</span>,
+  ].filter(Boolean);
+  return (
+    <span className="small" style={{ borderTop: '1px solid var(--line)', paddingTop: 18, lineHeight: 1.5 }}>
+      {hunt.mysteryWord?.stopId === stop.id && <><b>{name}:</b> players unscramble their letters here, so its answer is the word. </>}
+      <b>Towards the goal:</b> {gives.length ? <>players get {gives[0]}{gives[1] && <> and {gives[1]}</>} here.</> : 'nothing given here.'} Change it on <Link to={O.build('goal')}>Goal</Link>.
+    </span>
+  );
 }
 
-/** Once there: the instruction, a mini-game, a question to answer, and the cryptex digit it gives. */
+/** Once there: the instruction, a mini-game, a question to answer, and what it gives towards the goal. */
 function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit }) {
   const O = useOrgLinks();
   const f = featuresOf(hunt);
   const finale = isFinale(hunt, stop);
-  const digitNo = hunt.stops.slice(0, hunt.stops.findIndex((s) => s.id === stop.id) + 1).filter((s) => s.digit !== undefined).length;
   return (
     <>
       <span className="small muted">What players do once they’re here{arrivalOf(stop) === 'none' ? ' (from the clue: there’s no arrival check)' : ''}, and what it gives them.</span>
@@ -799,13 +805,7 @@ function ActivityTab({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
             </div>
           </>}
         </div>}
-        {f.cryptex && (!E.finaleOpensWithWord(hunt) || stop.digit !== undefined) && <div className="col" style={{ gap: 8, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-          <Field label="Cryptex digit this checkpoint gives">
-            <input className="fld sm" inputMode="numeric" maxLength={1} placeholder="None" value={stop.digit ?? ''} onChange={(e) => edit((s) => { const v = e.target.value.replace(/\D/g, ''); s.digit = v === '' ? undefined : +v; })} style={{ maxWidth: 120 }} />
-          </Field>
-          <span className="small muted">{stop.digit !== undefined ? `Players get ${stop.digit} here: the ${ordinal(digitNo)} digit of the combination (digits go in checkpoint order).` : 'Blank: no digit here.'}</span>
-        </div>}
-        {hunt.mysteryWord && <MysteryWordHere stop={stop} hunt={hunt} edit={edit} />}
+        <GoalPieces stop={stop} hunt={hunt} />
       </>}
     </>
   );
@@ -1111,7 +1111,6 @@ function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) 
       <Field label="“Find me” description"><input className="fld sm" value={stop.findMe} onChange={(e) => edit((s) => { s.findMe = e.target.value; })} /></Field>
       <PictureField label="Photo of the spot (organisers only: players never see it)" value={stop.spotPhoto} allowUrl={false} maxSide={1280} onFile={(f) => void notePhotoPlace(stop.id, f, 'spot photo')} onChange={(url) => edit((s) => { if (url) s.spotPhoto = url; else delete s.spotPhoto; })} />
       <Field label="Backup spot"><input className="fld sm" value={stop.backupSpot} placeholder="If this spot is unavailable" onChange={(e) => edit((s) => { s.backupSpot = e.target.value; })} /></Field>
-      <div className="row wrap"><Field label={stop.type === 'Live staff' ? 'Manual code (the staff password)' : 'Manual code'} flex="0 1 280px"><input className="fld sm" value={stop.code} style={{ letterSpacing: '.06em' }} onChange={(e) => edit((s) => { s.code = e.target.value.toUpperCase(); })} /></Field></div>
       {mapStyle !== 'gps' && <div className="col" style={{ gap: 8 }}>
         <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>{!E.onPlan(stop) ? 'Not on the plan yet: click where it goes' : 'Click to move it'}</span></span>
         <FloorPlan hunt={hunt} floor={floor} onFloor={setFloor} selected={stop.id} pins={builderPins} height={220} onPick={(x, y) => edit((s) => { E.pinStop(hunt, s, floor, x, y); })} onMovePin={(_, x, y) => edit((s) => { E.pinStop(hunt, s, floor, x, y); })} draggable={[stop.id]} />
