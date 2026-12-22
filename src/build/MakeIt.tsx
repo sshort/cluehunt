@@ -7,7 +7,7 @@ import type { Hunt, PrintableFile } from '../shared/types';
 import type { MadePuzzle } from '../shared/puzzles';
 import type { PuzzleVariant } from '../shared/puzzleKit';
 import { filesFor, makeFingerprint, makeSteps, type MakeStep } from '../shared/makeSteps';
-import { parcelMark, parcelSymbol } from '../shared/puzzleParcel';
+import { parcelGluePictures, parcelMark, parcelSymbol, type ParcelPuzzle } from '../shared/puzzleParcel';
 import { n, svgSizeMm } from '../shared/puzzleKit';
 import { stopVersion } from '../shared/clueSets';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -93,13 +93,14 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, ed
               </label>
               <p className="small">{s.text}</p>
               {s.use && <p className="small"><b>Use:</b> {s.use}</p>}
+              {p.kind === 'parcel' && s.id === 'glue' && <GluePictures p={p} variants={variants} these={these} />}
               {s.material && <p className="small muted"><b>{s.material.item}:</b> {s.material.advice}</p>}
               {s.warning && <p className="small" style={{ color: 'var(--brass-text)' }}>{s.warning}</p>}
               {s.files.length > 0 && <ul className="make-files">
                 {s.files.map((f) => <li key={f.fileName + f.label}>
                   <span title={f.description}>{short(f).charAt(0).toUpperCase() + short(f).slice(1)}</span>
                   <a className="mini" href={f.path} download={f.fileName} onClick={f.png ? savePng(f) : undefined} aria-label={`Download ${short(f)}`} title={f.description}>Download</a>
-                  {!isCutFile(f) && <button type="button" className="mini" onClick={() => void printFile(f)} aria-label={`Print ${short(f)}`}
+                  {!isCutFile(f) && <button type="button" className="mini" onClick={() => void printFile(f).catch(() => alert('Couldn’t print that: its picture didn’t load. Check your connection and try again.'))} aria-label={`Print ${short(f)}`}
                     title={printThenCut(p) ? 'Prints it here at its real size, to cut by hand. For Cricut Print Then Cut, print it from Design Space instead: that adds the marks the Cricut reads.' : 'Prints it at its real size: keep the print dialog’s scale at 100% (no “fit to page”).'}>Print</button>}
                   {(isCutFile(f) || (f.png && printThenCut(p))) && <DesignSpaceSize f={f} />}
                 </li>)}
@@ -112,6 +113,20 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, ed
       </ol>
       {!workshop && <span className="small muted">To print every puzzle at once, or a whole team’s pack: <Link to={`${O.build('print')}?tab=downloads`}>Print → Downloads</Link>.</span>}
     </section>
+  );
+}
+
+/** A parcel's insert: which way round its two sides are glued, for the teams being made. Organisers only: the answers are ringed. */
+function GluePictures({ p, variants, these }: { p: ParcelPuzzle; variants: PuzzleVariant[]; these: PuzzleVariant[] }) {
+  return (
+    <div className="glue-pictures">
+      {parcelGluePictures(p, variants, these).map((x) => (
+        <figure key={x.title}>
+          <img src={`data:image/svg+xml,${encodeURIComponent(x.svg)}`} alt={`${x.title}. ${x.text}`} />
+          <figcaption className="small"><b>{x.title}.</b> {x.text}</figcaption>
+        </figure>
+      ))}
+    </div>
   );
 }
 

@@ -320,6 +320,76 @@ ${edgeNames(v.name)}
 </svg>`;
 }
 
+/** The drawing inside one of our SVGs, to put in another. */
+const inside = (svg: string) => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>'));
+
+export interface GluePicture { title: string; text: string; svg: string }
+
+/**
+ * Pictures of which way round an insert's two sides are glued, drawn from the print files themselves.
+ * The sides meet like the pages of a closing book, so both tops are the same edge and left and right
+ * swap: the symbol at the top left of the symbol side is behind the top right of the letter side.
+ * For the organiser only: each letter side has its team's answer ringed.
+ */
+export function parcelGluePictures(p: ParcelPuzzle, variants: PuzzleVariant[], teams: PuzzleVariant[]): GluePicture[] {
+  if (!teams.length) return [];
+  const [W, M, T] = [133, 18, 20]; // the picture's side, and the card's place in it
+  const c = PARCEL_CARD / 2;
+  const label = (x: number, y: number, text: string, size = 5) => `<text x="${n(x)}" y="${n(y)}" font-size="${size}" font-weight="700" text-anchor="middle" font-family="Arial, sans-serif" fill="#1F4A36">${esc(text)}</text>`;
+  const up = (x: number, y: number, len: number) => `<path d="M${n(x)} ${n(y)}V${n(y - len)}M${n(x - 3)} ${n(y - len + 3.5)}L${n(x)} ${n(y - len)}L${n(x + 3)} ${n(y - len + 3.5)}" fill="none" stroke="#1F4A36" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const card = (body: string, extra = '') => `${svgOpen(W, W)}
+${up(M + c - 13, 16, 11)}${label(M + c + 4, 13, 'TOP', 7)}
+<g transform="translate(${M} ${T})">${body}</g>${extra}
+</svg>`;
+  const symbols = parcelSymbols(p);
+  const first = symbols[0]; // the holly: upright, and at the top, when the card is the right way up
+  const where = p.cutWrappers ? 'in the middle of the top edge' : 'at the top left';
+  const out: GluePicture[] = [{
+    title: 'Symbol side',
+    text: `This way up: the ${first.name} ${where}, upright. It’s the same for every team.`,
+    svg: card(inside(parcelSymbolsSvg(p, variants, teams[0]))),
+  }];
+  for (const v of teams) {
+    const mine = symbols.find((s) => s.key === parcelSymbol(variants, v).key)!;
+    const rings = parcelAnswerPlaces(p, variants, v);
+    const letters = inside(parcelLettersSvg(p, variants, v));
+    // Rings go under the letters, over the card.
+    const at = letters.indexOf('<g fill=');
+    const ringed = `${letters.slice(0, at)}${rings.map((r) => `<circle cx="${n(c + r.x)}" cy="${n(c + r.y)}" r="5.6" fill="#ffd84d" stroke="#8a5a00" stroke-width="0.6"/>`).join('')}${letters.slice(at)}`;
+    // Each symbol beside the place it's behind: left and right swapped.
+    const behind = symbols.map((s) => {
+      const q = CORNER_AT[s.corner];
+      const x = M + PARCEL_CARD - q.x;
+      const side = s.corner === 't' ? { x: x + 24, y: T - 9 } : { x: x < M + c ? M - 9 : M + PARCEL_CARD + 9, y: T + q.y };
+      return `<g transform="translate(${n(side.x)} ${n(side.y)})">${s.draw}</g>`;
+    }).join('');
+    const lie = { 0: 'upright', 90: 'on their side, reading downwards', 180: 'upside down', 270: 'on their side, reading upwards' }[mine.turn]!;
+    out.push({
+      title: `${v.name}: letter side`,
+      text: `This way up: the ringed letters are ${lie}${mine.turn ? ` (that’s right for the ${mine.name})` : ''}, and spell ${v.answer}. The symbols outside the card show what’s behind each ${p.cutWrappers ? 'edge' : 'corner'} once it’s glued.`,
+      svg: card(ringed, behind),
+    });
+  }
+  const back = (x: number, text: string, y = 46) => `<rect x="${x}" y="${y}" width="56" height="56" fill="#fff" stroke="#152d26" stroke-width="0.7"/>${up(x + 28, y + 38, 26)}${label(x + 28, y + 49, text, 5.4)}`;
+  out.push({
+    title: 'Glue them',
+    text: 'Lay both printed side down, side by side, tops away from you, and pencil an arrow to the top on each plain back. Glue one back and close them like a book: the arrows end up together inside, pointing the same way.',
+    svg: `${svgOpen(W, W)}
+${back(8, 'symbols’ back')}${back(69, 'letters’ back')}
+<path d="M66.5 40V108" stroke="#8a5a00" stroke-width="0.8" stroke-dasharray="3 2"/>
+<path d="M36 38C44 14 89 14 97 36M91.5 32.5L97 36.6L99.6 30.2" fill="none" stroke="#8a5a00" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+${label(66.5, 118, 'close like a book', 6)}
+</svg>`,
+  });
+  return out;
+}
+
+/** Where a team's own answer is on its letter side, from the card's centre, in reading order. */
+export function parcelAnswerPlaces(p: ParcelPuzzle, variants: PuzzleVariant[], v: PuzzleVariant): { x: number; y: number; turn: number; text: string }[] {
+  const mine = parcelSymbols(p).find((s) => s.key === parcelSymbol(variants, v).key);
+  return mine ? pairs(v.answer).map((text, k) => ({ ...letterPlace(parcelWindows(p)[k], mine.turn), text })) : [];
+}
+
 export function parcelProblem(p: ParcelPuzzle, variants: PuzzleVariant[]): string | null {
   const most = parcelMaxTeams(p);
   if (variants.length > most) return p.cutWrappers ? `wrappers already cut have room for ${most} symbols, so at most ${most} teams can play it.` : `a parcel has ${most} symbols, so at most ${most} teams can play it.`;
