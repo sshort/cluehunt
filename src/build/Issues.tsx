@@ -11,7 +11,7 @@ import { freshFingerprints, viewFromPicture } from './SightTab';
 import { moveToWorkshop } from './Puzzles';
 import { stalePuzzleRefs } from '../shared/sightPuzzle';
 
-const TAB_NAMES = { clue: 'Clue', arrival: 'Arrival', activity: 'At the checkpoint', place: 'Placement' } as const;
+const TAB_NAMES = { clue: 'Overview', arrival: 'Arrival', activity: 'At the checkpoint', place: 'Placement' } as const;
 const PAGE_NAMES: Record<string, string> = { features: 'Features', goal: 'Goal', puzzles: 'Puzzles', teams: 'Teams', print: 'Print', tags: 'Print → Tags' };
 
 /** Open a checkpoint in the Builder at one of its tabs (in a team's version), as Puzzles does. */
