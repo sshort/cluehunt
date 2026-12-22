@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { seedHunt } from '../../test/fixtures/sedgeford';
 import { clueSetPublishProblem } from './clueSets';
 import { parseHuntFile } from './io';
-import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, liftPuzzleTeams, puzzleFiles, puzzleProblem, puzzleVariants, type GridMaskPuzzle } from './puzzles';
+import { gridKits, maskReads, maskReadsTurned, maskTurns, maskSvg, liftPuzzleTeams, puzzleFiles, puzzleProblem, puzzlesWithoutFiles, puzzleVariants, type GridMaskPuzzle } from './puzzles';
 import { jigsawCuts, jigsawCutSvg, jigsawPrintSvg, type JigsawPuzzle } from './puzzleJigsaw';
 import { SCYTALE_OBJECTS, scytaleCutSvg, scytaleGeometry, scytaleLetters, scytalePieces, scytaleRead, type ScytalePuzzle } from './puzzleScytale';
 import { SLICEFORM_FRAME, SLICEFORM_FRAME_Z, SLICEFORM_SHEET_MM, sliceformFramePath, sliceformFrameSvg, sliceformCutSvg, sliceformGeometry, sliceformHoles, sliceformLayout, sliceformMaxLetters, sliceformNotches, sliceformRailPath, sliceformRead, sliceformShadow, sliceformSheetCount, sliceformTop, type SliceformPuzzle } from './puzzleSliceform';
@@ -444,5 +444,22 @@ describe('Letter grid and mask puzzles', () => {
     expect(marked).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(Array.from({ length: count }, (_, s) => vs(sliceformCutSvg(p, v, s))).flat().every((k) => k === 0)).toBe(true);
     expect(sliceformCutSvg({ ...p, marked: true }, v, 0)).toContain('1 · ◀ NOTCHES LEFT · TORCH SIDE');
+  });
+});
+
+describe('puzzles with no files yet', () => {
+  it('says which aren’t at a checkpoint and which need an answer', () => {
+    const h = seedHunt();
+    const stop = h.stops[1];
+    const parcel = (id: string, stopId: string) => ({ id, kind: 'parcel' as const, name: id, stopId, answer: 'HOLLY', seed: id, decoys: '' });
+    h.clueSets = [];
+    h.puzzles = [parcel('spare', ''), parcel('placed', stop.id)];
+    delete stop.answer;
+    const ids = () => { const r = puzzlesWithoutFiles(h); return [r.unplaced.map((p) => p.id), r.unready.map((p) => p.id)]; };
+    expect(ids()).toEqual([['spare'], ['placed']]);
+    expect(puzzleFiles(h)).toEqual([]);
+    stop.answer = { value: 'HOLLY', match: 'exact', prompt: '?' };
+    expect(ids()).toEqual([['spare'], []]);
+    expect(puzzleFiles(h).length).toBeGreaterThan(0);
   });
 });

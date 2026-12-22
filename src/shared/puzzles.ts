@@ -469,8 +469,17 @@ ${riddle ? lines.slice(0, 4).map((l, i) => `<text x="7" y="${28 + i * 5.5}" font
 </svg>`;
 }
 
+/** The hunt's puzzles that make no files yet: not at a checkpoint, or there with no answer (or nobody playing them). */
+export function puzzlesWithoutFiles(hunt: Hunt): { unplaced: MadePuzzle[]; unready: MadePuzzle[] } {
+  const all = hunt.puzzles ?? [];
+  return {
+    unplaced: all.filter((p) => !puzzlePlaced(p, hunt)),
+    unready: all.filter((p) => puzzlePlaced(p, hunt) && !puzzleVariants(p, hunt).some((v) => v.answer || puzzleAnswerOptional(p))),
+  };
+}
+
 /**
- * Every file the hunt's puzzles at checkpoints make, for Print → Downloads, grouped by checkpoint and
+ * Every file the hunt's puzzles at checkpoints make, for Print → Puzzle files, grouped by checkpoint and
  * packed by team (`only`: one puzzle's, placed or not).
  * `pictures` holds uploaded pictures as data URLs, so a jigsaw's (or tangram's) print file carries its picture.
  */

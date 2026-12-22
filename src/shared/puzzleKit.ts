@@ -80,7 +80,7 @@ export const fileSlug = (s: string) => s.normalize('NFKD').toLowerCase().replace
 /** Cut lines: one colour, no fill, so a Cricut cuts every shape. */
 export const CUT = 'fill="none" stroke="#e00000" stroke-width="0.25"';
 
-/** Where a puzzle's files go on Print → Downloads: its checkpoint's group. */
+/** Where a puzzle's files go on Print → Puzzle files: its checkpoint's group. */
 export interface PuzzlePlace {
   where: string; // "Checkpoint 5 · The Carol Code", or "Puzzles" with no checkpoint
   checkpointId?: string;

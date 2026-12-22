@@ -10,7 +10,7 @@ import { doorKey, joinUrl, qrSvg } from '../components/Qr';
 import { effectiveHunt } from '../shared/features';
 import { plannedKit, plannedSetup } from '../shared/io';
 import { isKitFile, printablesForHunt, storedPrintableFiles } from '../shared/printableCatalog';
-import { puzzleFiles } from '../shared/puzzles';
+import { puzzleFiles, puzzleName, puzzlesWithoutFiles } from '../shared/puzzles';
 import { huntForClueSet, joinCodeCards } from '../shared/clueSets';
 import { JoinCardsSummary } from './JoinCodes';
 import { DEFAULT_OPTIONS, fileSheets, packHtml, sheetOn, SHEETS, type PackKind, type PrintOptions } from '../shared/print';
@@ -19,7 +19,7 @@ import { StickerForm } from './StickerForm';
 import { AddPrintable } from './AddPrintable';
 import { getDB, liveHunt, saveDraft, useDB, useOpenGame } from '../shared/store';
 import { useOrgLinks } from '../play/GameRoutes';
-import type { PrintableFile } from '../shared/types';
+import type { Hunt, PrintableFile } from '../shared/types';
 import { PrintableDownloads } from './PrintableDownloads';
 import { usePictureData } from './Puzzles';
 
@@ -35,6 +35,26 @@ function loadOptions(slug: string): PrintOptions {
   } catch {
     return DEFAULT_OPTIONS;
   }
+}
+
+/** Puzzle files: which of the hunt's puzzles have no files yet and why, and where files come from when there are none. */
+function NoFilesYet({ hunt, empty, draft }: { hunt: Hunt; empty: boolean; draft: boolean }) {
+  const O = useOrgLinks();
+  const { unplaced, unready } = puzzlesWithoutFiles(hunt);
+  const names = (ps: typeof unplaced) => ps.map(puzzleName).join(', ');
+  const puzzles = draft ? <Link to={O.build('puzzles')}>Puzzles</Link> : <b>Builder → Puzzles</b>;
+  const why = <>
+    {unplaced.length > 0 && <span><b>Not at a checkpoint yet:</b> {names(unplaced)}. Pick {unplaced.length === 1 ? 'one for it' : 'one for each'} on {puzzles} to get {unplaced.length === 1 ? 'its' : 'their'} files here.</span>}
+    {unready.length > 0 && <span><b>Not ready:</b> {names(unready)}. {unready.length === 1 ? 'Its checkpoint needs' : 'Their checkpoints need'} an answer, or no team plays {unready.length === 1 ? 'it' : 'them'} there{draft ? <>: see <Link to={O.build('issues')}>Issues</Link></> : ''}.</span>}
+  </>;
+  if (!empty) return unplaced.length || unready.length ? <div className="note small" style={{ margin: '0 0 12px' }}><span className="col" style={{ gap: 4 }}>{why}</span></div> : null;
+  return (
+    <section className="card r16 col" style={{ gap: 10, maxWidth: 680 }} aria-label="No files yet">
+      <h2 style={{ fontSize: 16, fontWeight: 600 }}>No files yet</h2>
+      {unplaced.length || unready.length ? why : <span>This hunt has no puzzles to print and cut. Make one on {puzzles} and put it at a checkpoint, and its files show here.</span>}
+      <span className="small muted">Files you upload are listed here too: add one on the <b>Print</b> tab{draft ? '' : ' in the Builder'}, under Sheets.</span>
+    </section>
+  );
 }
 
 export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'live'; organiser?: boolean }) {
@@ -88,7 +108,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
   // An uploaded file's pages, by full address: a pack opened in a new tab (a blob: page) can't resolve /api/media/….
   const printFiles = useMemo(() => printables.map((f) => (f.pages ? { ...f, pages: f.pages.map((pg) => ({ ...pg, src: new URL(pg.src, window.location.href).href })) } : f)), [JSON.stringify(printables.map((f) => [f.path, f.pages, f.pack, f.perTeam, f.hidden, f.label]))]);
   const ownSheets = fileSheets(printFiles, pack);
-  const view = params.get('tab') === 'stickers' ? 'stickers' : params.get('tab') === 'tags' ? 'tags' : printables.length && params.get('tab') === 'downloads' ? 'downloads' : 'print';
+  const view = params.get('tab') === 'stickers' ? 'stickers' : params.get('tab') === 'tags' ? 'tags' : params.get('tab') === 'downloads' ? 'downloads' : 'print';
   const live = db.versions.at(-1)?.hunt;
   const unpublished = source === 'draft' && (!live || !sameJson(live, db.draft));
   // Players join the published hunt, so join links carry its key, not the draft's. With
@@ -135,7 +155,7 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
         <button type="button" role="tab" id="print-studio-print-tab" aria-controls="print-studio-print" aria-selected={view === 'print'} className={view === 'print' ? 'active' : ''} onClick={() => chooseView('print')}>Print</button>
         <button type="button" role="tab" id="print-studio-stickers-tab" aria-controls="print-studio-stickers" aria-selected={view === 'stickers'} className={view === 'stickers' ? 'active' : ''} onClick={() => chooseView('stickers')}>Stickers</button>
         <button type="button" role="tab" id="print-studio-tags-tab" aria-controls="print-studio-tags" aria-selected={view === 'tags'} className={view === 'tags' ? 'active' : ''} onClick={() => chooseView('tags')}>Tags</button>
-        {!!printables.length && <button type="button" role="tab" id="print-studio-downloads-tab" aria-controls="print-studio-downloads" aria-selected={view === 'downloads'} className={view === 'downloads' ? 'active' : ''} onClick={() => chooseView('downloads')}>Downloads ({printables.filter((f) => !f.unused && !f.hidden).length})</button>}
+        <button type="button" role="tab" id="print-studio-downloads-tab" aria-controls="print-studio-downloads" aria-selected={view === 'downloads'} className={view === 'downloads' ? 'active' : ''} onClick={() => chooseView('downloads')}>Puzzle files{printables.filter((f) => !f.unused && !f.hidden).length ? ` (${printables.filter((f) => !f.unused && !f.hidden).length})` : ''}</button>
       </div>
       <div id="print-studio-print" role="tabpanel" aria-labelledby="print-studio-print-tab" hidden={view !== 'print'} className="split" style={{ alignItems: 'flex-start' }}>
         <aside className="side col" style={{ gap: 14, flex: '0 1 340px' }}>
@@ -212,16 +232,14 @@ export function PrintStudio({ source, organiser = true }: { source: 'draft' | 'l
           <StickerForm key={game.slug} hunt={effectiveHunt(baseHunt)} teams={source === 'live' ? db.teams : joinCodeCards(baseHunt)} inkSaver={o.inkSaver} onInkSaver={(inkSaver) => set({ inkSaver })} />
         </div>
       )}
-      {!!printables.length && (
-        <div id="print-studio-downloads" role="tabpanel" aria-labelledby="print-studio-downloads-tab" hidden={view !== 'downloads'}>
-          <p className="small muted" style={{ margin: '0 0 12px' }}>Puzzles not at a checkpoint yet are under <b>Puzzles</b>. To make and test puzzles before a hunt needs them, use the <Link to="/workshop">Workshop</Link>; add one to this hunt from a checkpoint’s <i>At the checkpoint</i> tab.</p>
-          <PrintableDownloads key={game.slug} files={printables} slug={game.slug} puzzles={baseHunt.puzzles ?? []}
-            onHide={source === 'draft' ? hideFile : undefined} puzzlesHref={source === 'draft' ? O.build('puzzles') : undefined}
-            onAssign={source === 'draft' ? assignFile : undefined}
-            teams={(baseHunt.clueSets ?? []).map((t) => ({ id: t.id, name: t.name }))}
-            checkpoints={baseHunt.stops.map((st, i) => ({ id: st.id, label: `${i + 1}. ${st.name}` }))} />
-        </div>
-      )}
+      <div id="print-studio-downloads" role="tabpanel" aria-labelledby="print-studio-downloads-tab" hidden={view !== 'downloads'}>
+        <NoFilesYet hunt={baseHunt} empty={!printables.some((f) => !f.unused)} draft={source === 'draft'} />
+        {printables.some((f) => !f.unused) && <PrintableDownloads key={game.slug} files={printables} slug={game.slug} puzzles={baseHunt.puzzles ?? []}
+          onHide={source === 'draft' ? hideFile : undefined} puzzlesHref={source === 'draft' ? O.build('puzzles') : undefined}
+          onAssign={source === 'draft' ? assignFile : undefined}
+          teams={(baseHunt.clueSets ?? []).map((t) => ({ id: t.id, name: t.name }))}
+          checkpoints={baseHunt.stops.map((st, i) => ({ id: st.id, label: `${i + 1}. ${st.name}` }))} />}
+      </div>
     </>
   );
 }
