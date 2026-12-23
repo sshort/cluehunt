@@ -1015,6 +1015,71 @@ describe('organiser devices sync', () => {
     expect(kinds).toEqual(['wave']);
   });
 
+  describe('ending a hunt', () => {
+    const slug = 'end-check';
+    const hunt = seedHunt();
+    const [first, second] = hunt.stops;
+    let owner2 = '';
+    let n = 0;
+    const org = (events: unknown[], extra: object = {}) => call('POST', `/organiser/games/${slug}/events`, { cookie: owner2, body: { events, ...extra } });
+    const ev = (kind: string, t: number, data?: object) => ({ id: `e_ec_${kind}_${n++}`, t, kind, session: 'live', ...(data ? { data } : {}) });
+    const events = async () => (await call('GET', `/organiser/games/${slug}/sync`, { cookie: owner2 })).json.events as import('../src/shared/types').HuntEvent[];
+    const ended = async () => E.sessionState(await events(), 'live').ended;
+    const join = async (name: string) => {
+      const p = (await call('POST', `/play/${slug}/join`, { body: { name, mode: 'solo', starterKey: hunt.starterKey } })).json;
+      const headers = { authorization: `Bearer ${p.token}` };
+      const at = (stop: typeof first, kind: string, t: number) => ({ id: `e_ec_${name}_${kind}_${n++}`, t, kind, session: 'live', teamId: p.team.id, playerId: p.player.id, stopId: stop.id, ...(kind === 'found' ? { data: { code: stop.code } } : {}) });
+      return { headers, at, send: async (list: unknown[]) => (await call('POST', `/play/${slug}/events`, { body: { events: list }, headers })).json };
+    };
+
+    beforeAll(async () => {
+      owner2 = await login('owner@example.com');
+      const id = (await db.query<{ id: string }>("select id from organisers where email = 'owner@example.com'")).rows[0].id;
+      hunt.stops = hunt.stops.map((s) => ({ ...s, type: 'QR', phaseId: undefined, answer: undefined, challenge: undefined, gmCheck: undefined })) as typeof hunt.stops;
+      await db.tx((q) => importDeviceGame(q, { ...sampleHuntDB(), draft: hunt, versions: [{ version: 1, publishedAt: Date.now(), hunt }], teams: [], players: [], events: [] }, slug, id));
+    });
+    afterAll(async () => { await db.query('delete from games where slug = $1', [slug]); });
+
+    it('drops an End hunt pressed before the latest start, or that waited too long, but not a fresh one', async () => {
+      const now = Date.now();
+      expect((await org([ev('wave', now - 5 * 60_000, { n: 1 })])).json).toEqual({ stored: 1 });
+      const days = ev('end', now - 5 * 86_400_000);
+      expect((await org([days], { sentAt: now })).json).toEqual({ stored: 0, dropped: [days.id] });
+      const before = ev('end', now - 6 * 60_000);
+      expect((await org([before], { sentAt: now })).json).toEqual({ stored: 0, dropped: [before.id] });
+      expect(await ended()).toBe(false);
+      // A device whose clock is an hour slow can still end the hunt: its own clock says it was just pressed.
+      const slow = ev('end', now - 3_600_000);
+      expect((await org([slow], { sentAt: slow.t + 500 })).json).toEqual({ stored: 1 });
+      expect((await org([slow], { sentAt: slow.t + 3_600_000 })).json).toEqual({ stored: 0 }); // a retry isn't taken for a late one
+      expect(await ended()).toBe(true);
+    });
+
+    it('undoes an End hunt, and says who pressed what to organisers only', async () => {
+      const p = await join('Ann');
+      const undoes = (await events()).filter((e) => e.kind === 'end').map((e) => e.id);
+      expect((await org([ev('unend', Date.now(), { undoes, by: 'Someone else' })])).status).toBe(200);
+      const all = await events();
+      expect(E.sessionState(all, 'live').ended).toBe(false);
+      expect(all.find((e) => e.kind === 'unend')!.data).toEqual({ undoes, by: 'Olive Owner' });
+      const mine = (await call('GET', `/play/${slug}/events?after=0`, { headers: p.headers })).json.events as { kind: string; data?: object }[];
+      expect(mine.find((e) => e.kind === 'unend')!.data).toEqual({ undoes });
+      expect(JSON.stringify(mine)).not.toContain('Olive');
+      const status = async () => (await call('GET', '/organiser/games', { cookie: owner2 })).json.games.find((g: { slug: string }) => g.slug === slug).run.status;
+      expect(await status()).toBe('live');
+      await org([ev('end', Date.now())], { sentAt: Date.now() }); // it can be ended again
+      expect([await status(), await ended()]).toEqual(['ended', true]);
+    });
+
+    it('keeps progress a phone made without signal before the hunt ended, not after', async () => {
+      const p = await join('Bob');
+      const end = (await events()).filter((e) => e.kind === 'end').at(-1)!.t;
+      expect(await p.send([p.at(first, 'found', end - 60_000), p.at(first, 'solved', end - 50_000)])).toEqual({ stored: 2 });
+      const late = [p.at(second, 'found', end + 1000), p.at(second, 'solved', end + 2000)];
+      expect(await p.send(late)).toEqual({ stored: 0, rejected: late.map((e) => e.id) });
+    });
+  });
+
   it('keeps the Games Master’s event day through a new run, checked, and shows it before joining', async () => {
     const day = { id: 'e_day_1', t: Date.now(), kind: 'day', session: 'live', data: { hosts: 'Sam & Alex', date: 'Sat 19 December', windowStart: '18:30', windowEnd: 'soon', hideTopAfter: '', timeLimitMin: 5000, extra: 'x' } };
     expect((await call('POST', '/organiser/games/sedgeford/events', { cookie: owner, body: { events: [{ ...day, id: 'e_day_test', session: 'test' }] } })).status).toBe(400);

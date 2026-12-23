@@ -5,7 +5,7 @@
 // - setup, kit and rehearsal: merged item by item (last write wins per item)
 // - teams, and events from the Games Master: by id
 import { randomUUID } from 'node:crypto';
-import { cleanDay, EVENT_KINDS, gmPointsData, normalizeCode } from '../src/shared/engine';
+import { cleanDay, EVENT_KINDS, gmPointsData, normalizeCode, sessionState, STALE_END_MS } from '../src/shared/engine';
 import type { DB, Hunt, HuntEvent, KitItem, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from '../src/shared/types';
 import { ROLES, type Role } from './auth';
 import type { Queryable } from './db';
@@ -204,14 +204,36 @@ export async function putTeams(q: Queryable, game: Game, input: unknown) {
   return { ok: true };
 }
 
-/** Events from an organiser device (Games Master commands, dry runs, sample teams), stored once per id. */
-export async function orgEvents(q: Queryable, game: Game, input: unknown) {
+/** Hunt-wide commands whose log entry says who pressed them. */
+const SIGNED_KINDS = new Set(['wave', 'pause', 'resume', 'end', 'unend', 'reveal']);
+
+/**
+ * Whether an End hunt is too old to act on: it was pressed before the latest start, or it waited on a
+ * device without a connection for over STALE_END_MS. `sentAt` is that device's own clock as it sends,
+ * so a device whose clock is wrong can still end the hunt.
+ */
+async function staleEnd(q: Queryable, game: Game, t: number, sentAt: unknown): Promise<boolean> {
+  const now = Date.now();
+  const waited = Math.max(0, (typeof sentAt === 'number' && Number.isFinite(sentAt) ? sentAt : now) - t);
+  if (waited > STALE_END_MS) return true;
+  const started = (await q.query<{ at: string | null }>(
+    "select max(least(t, (extract(epoch from received_at) * 1000)::bigint)) as at from events where game_id = $1 and session = 'live' and kind = 'wave'", [game.id],
+  )).rows[0]?.at;
+  return started != null && now - waited < Number(started);
+}
+
+/**
+ * Events from an organiser device (Games Master commands, dry runs, sample teams), stored once per id.
+ * `dropped`: End hunts that came too late to act on, for the device to take back.
+ */
+export async function orgEvents(q: Queryable, game: Game, input: unknown, by?: string, sentAt?: unknown) {
   if (!Array.isArray(input) || input.length > 500) throw new ApiError(400, 'Send up to 500 events.');
   const teams = new Set((await q.query<{ id: string }>('select id from teams where game_id = $1', [game.id])).rows.map((r) => r.id));
   const resetAt = Number((await q.query<{ live_reset_at: string }>('select live_reset_at from games where id = $1', [game.id])).rows[0]?.live_reset_at ?? 0);
   let stored = 0;
+  const dropped: string[] = [];
   for (const raw of input) {
-    const e = (isObj(raw) ? raw : {}) as Partial<HuntEvent>;
+    const e = (isObj(raw) ? { ...raw } : {}) as Partial<HuntEvent>;
     if (!str(e.id, 64) || typeof e.t !== 'number' || !e.kind || !EVENT_KINDS.has(e.kind) || !['live', 'test'].includes(e.session as string)) {
       throw new ApiError(400, `Event ${String(e.id ?? '?')} is not valid.`);
     }
@@ -243,6 +265,17 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown) {
     // A hunt-wide event from before the live session was cleared (an End hunt that was still on
     // its way when Start a new run cleared the run) would end or pause the new run: drop it.
     if (e.session === 'live' && !e.teamId && e.t < resetAt) continue;
+    if (e.kind === 'end' && e.session === 'live') {
+      const sent = (await q.query('select 1 from events where game_id = $1 and id = $2', [game.id, e.id])).rows.length > 0;
+      if (!sent && await staleEnd(q, game, e.t, sentAt)) {
+        dropped.push(e.id!);
+        continue;
+      }
+    }
+    if (SIGNED_KINDS.has(e.kind) && (e.data === undefined || isObj(e.data))) {
+      const { by: _claimed, ...data } = (e.data ?? {}) as Record<string, unknown>; // the server says who, not the device
+      e.data = by ? { ...data, by } : e.data === undefined ? undefined : data;
+    }
     if (e.data !== undefined && (!isObj(e.data) || JSON.stringify(e.data).length > 4096)) throw new ApiError(400, `Event ${e.id}: bad data.`);
     stored += (await q.query(
       `insert into events (game_id, id, t, kind, session, team_id, player_id, stop_id, data)
@@ -250,7 +283,7 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown) {
       [game.id, e.id, Math.round(e.t), e.kind, e.session, e.teamId ?? null, e.playerId ?? null, str(e.stopId, 64) ? e.stopId : null, e.data === undefined ? null : JSON.stringify(e.data)],
     )).rows.length;
   }
-  return { stored };
+  return { stored, ...(dropped.length ? { dropped } : {}) };
 }
 
 /** Dry-run "Clear test data": test teams, their players and every test event. */
@@ -286,7 +319,10 @@ export async function resetLive(q: Queryable, game: Game, results?: unknown, cle
 
 /** Whether the live hunt has been ended (so a Games Master may start the next run). */
 export async function liveEnded(q: Queryable, game: Game): Promise<boolean> {
-  return (await q.query(`select 1 from events where game_id = $1 and session = 'live' and kind = 'end' limit 1`, [game.id])).rows.length > 0;
+  const rows = (await q.query<{ id: string; t: string; kind: HuntEvent['kind']; data: HuntEvent['data'] | null }>(
+    `select id, t, kind, data from events where game_id = $1 and session = 'live' and kind in ('end', 'unend')`, [game.id],
+  )).rows;
+  return sessionState(rows.map((r) => ({ id: r.id, t: Number(r.t), kind: r.kind, session: 'live' as const, ...(r.data ? { data: r.data } : {}) })), 'live').ended;
 }
 
 /** Earlier runs of this game, newest first. */

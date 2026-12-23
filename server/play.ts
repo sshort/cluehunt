@@ -79,7 +79,7 @@ export async function playSync(q: Queryable, slug: string, after: number, token:
   const cursor = rows.length ? Number(rows[rows.length - 1].seq) : after;
   // Every phone works out every team's score for the leaderboard, so it sees what changes one: an
   // approved checkpoint, and a Games Master's points (the number only, not the reason).
-  const publicKinds = new Set(['wave', 'pause', 'resume', 'end', 'reveal', 'announce', 'join', 'solved', 'finale_open', 'hint', 'wrong', 'ping', 'gm_unlock', 'gm_approve', 'gm_points', 'day']);
+  const publicKinds = new Set(['wave', 'pause', 'resume', 'end', 'unend', 'reveal', 'announce', 'join', 'solved', 'finale_open', 'hint', 'wrong', 'ping', 'gm_unlock', 'gm_approve', 'gm_points', 'day']);
   const digits = new Map(g.hunt.stops.filter((s) => s.digit !== undefined).map((s) => [s.id, s.digit!]));
   const letters = new Map(g.hunt.stops.filter((s) => s.letter).map((s) => [s.id, s.letter!]));
   const events = rows.filter((r) => r.team_id === player.team_id || publicKinds.has(r.kind)).map((r) => {
@@ -93,6 +93,11 @@ export async function playSync(q: Queryable, slug: string, after: number, token:
     else if (r.kind === 'gm_unlock' && r.stop_id) {
       if (digits.has(r.stop_id)) event.data = { ...(event.data ?? {}), digit: digits.get(r.stop_id)! };
       if (letters.has(r.stop_id)) event.data = { ...(event.data ?? {}), letter: letters.get(r.stop_id)! };
+    }
+    // Which organiser started, paused or ended the hunt is for the Games Master's log only.
+    else if (!r.team_id && event.data && 'by' in event.data) {
+      const { by: _by, ...rest } = event.data;
+      event.data = rest;
     }
     return event;
   });
@@ -366,16 +371,18 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
   const rejected: string[] = [];
   for (const e of clean) {
     if (have.has(e.id)) continue;
-    const session = E.sessionState(prior, p.session);
     const hunt = huntForTeam(huntForClueSet(g.hunt, { ...team, ...(team.clue_set_id ? { clueSetId: team.clue_set_id } : {}) }), team, prior); // the team's own order on a rotated route
+    const now = Date.now();
+    const recordedAt = Math.min(now + CLOCK_DRIFT_MS, Math.max(now - OFFLINE_GRACE_MS, e.t));
+    // Progress made without signal before the hunt was ended or paused still counts.
+    const session = E.sessionWhenRecorded(prior, p.session, recordedAt);
     const st = E.deriveTeam(hunt, team, prior, session);
     const stop = st.stop;
-    const now = Date.now();
     // Phase windows are checked at the time the phone recorded the event, so a
     // stop solved in a dead spot just before its phase closed still counts. A
     // phone clock can't push it far: up to OFFLINE_GRACE_MS back, CLOCK_DRIFT_MS ahead.
     // A dry run (test session, usually another day) ignores phase times, as the phone does.
-    const when = p.session === 'test' ? null : Math.min(now + CLOCK_DRIFT_MS, Math.max(now - OFFLINE_GRACE_MS, e.t));
+    const when = p.session === 'test' ? null : recordedAt;
     let valid = true;
     if (e.kind === 'where') {
       // Only when the hunt shares positions, and at most one a team every 40 s; the data kept is just the place.

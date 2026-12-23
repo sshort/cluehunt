@@ -141,11 +141,13 @@ async function runSummaries(q: Queryable, ids: string[]): Promise<Map<string, Ru
     [ids],
   )).rows;
   for (const c of counts) Object.assign(out.get(c.game_id)!, { teams: c.teams, players: c.players });
-  const events = (await q.query<{ game_id: string; kind: string; t: string | number }>(
-    `select game_id, kind, t from events where game_id = any($1) and session = 'live' and kind in ('wave', 'pause', 'resume', 'end') order by t, seq`,
+  const events = (await q.query<{ game_id: string; id: string; kind: string; t: string | number; data: { undoes?: string[] } | null }>(
+    `select game_id, id, kind, t, data from events where game_id = any($1) and session = 'live' and kind in ('wave', 'pause', 'resume', 'end', 'unend') order by t, seq`,
     [ids],
   )).rows;
+  const undone = new Set(events.flatMap((e) => (e.kind === 'unend' && Array.isArray(e.data?.undoes) ? e.data.undoes.map((id) => `${e.game_id} ${id}`) : [])));
   for (const e of events) {
+    if (undone.has(`${e.game_id} ${e.id}`)) continue;
     const r = out.get(e.game_id)!;
     if (e.kind === 'wave') {
       r.startedAt ??= Number(e.t);

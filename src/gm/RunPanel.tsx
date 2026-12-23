@@ -85,6 +85,7 @@ export function RunPanel({ newRun, resetting }: { newRun: () => void; resetting:
           <button className="run-btn" onClick={() => confirm('End the hunt for everyone?') && gm.end()}>End hunt</button>
         </>}
         {status === 'ended' && <>
+          <button className="run-btn" title="Ended by mistake? Every phone carries on where it was." onClick={() => confirm('Undo End hunt?\n\nThe same run carries on: teams keep their progress and phones can play again.') && gm.undoEnd()}>Undo end</button>
           {!session.revealed && <button className="run-go brass" onClick={() => gm.reveal()}>Reveal results</button>}
           <button className={session.revealed ? 'run-go' : 'run-btn'} disabled={resetting} onClick={newRun}>{resetting ? 'Starting…' : 'Start a new run'}</button>
         </>}

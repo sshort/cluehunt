@@ -643,7 +643,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/games/:slug/events', async (c) => {
     const b = await body(c);
-    return c.json(await db.tx(async (q) => O.orgEvents(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), b.events)));
+    return c.json(await db.tx(async (q) => O.orgEvents(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), b.events, me(c).name || me(c).email, b.sentAt)));
   });
 
   app.post('/organiser/games/:slug/players/:playerId/revoke', async (c) => {

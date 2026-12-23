@@ -7,7 +7,7 @@ import * as E from '../shared/engine';
 import { buzz, fx } from '../shared/feedback';
 import { useInstall } from '../shared/install';
 import { useOnline } from '../shared/offline';
-import { shareWhere, teamState, useDB, useMe, useNow, usePendingSync } from '../shared/store';
+import { dismissRefusedSolves, shareWhere, teamState, useDB, useMe, useNow, usePendingSync, useRefusedSolves } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { usePlayerTheme } from './theme';
 import type { HuntEvent } from '../shared/types';
@@ -95,6 +95,7 @@ function toastText(e: HuntEvent): string {
 export function PlayShell({ children, dark = false, tabs = true }: { children: ReactNode; dark?: boolean; tabs?: boolean }) {
   const me = useMe();
   const pending = usePendingSync();
+  const refused = useRefusedSolves();
   const db = useDB();
   const L = useGameLinks();
   const now = useNow(5000);
@@ -179,6 +180,18 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
         )}
         <InstallBanner />
         {pending > 0 && <div className="mode-banner" role="status" style={{ background: 'var(--sand)', color: 'var(--body)', textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>{pending} {pending === 1 ? 'action is' : 'actions are'} provisional until the hunt server checks {pending === 1 ? 'it' : 'them'}.</div>}
+        {refused.length > 0 && (
+          <div className="toast" role="alert">
+            <div className="grow">
+              <div className="small" style={{ color: 'var(--brass)', fontWeight: 600, marginBottom: 2 }}>Not added to your score</div>
+              The hunt server didn’t accept {refused.map((e) => {
+                const i = ctx.hunt.stops.findIndex((s) => s.id === e.stopId);
+                return `Checkpoint ${i < 0 ? '?' : E.stopLabel(ctx.hunt, i)}${typeof e.data?.input === 'string' ? ` (“${e.data.input}”)` : ''}`;
+              }).join(', ')}. Show this to the Games Master, who can unlock {refused.length === 1 ? 'it' : 'them'} for you.
+            </div>
+            <button onClick={dismissRefusedSolves}>OK</button>
+          </div>
+        )}
         {children}
         {tabs && (
           <nav aria-label="Hunt" className="tabbar">
