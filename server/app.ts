@@ -46,6 +46,7 @@
 //   POST /api/organiser/games/:slug/players/:playerId/move     a player to another team, before either team's wave starts
 //   POST /api/organiser/games/:slug/clear-test
 //   POST /api/organiser/games/:slug/reset-live   owner: remove every live team, player and event
+//   GET  /api/organiser/games/:slug/log          the diagnostic log, newest first (owner, editor, gm)
 //   POST /api/organiser/games/:slug/copy-as-demo {slug}  owner: copy it, progress and all, as a demo game
 //   GET  /api/organiser/games/:slug/stream  server-sent events: `change` when the game changes (then sync)
 //   POST /api/organiser/import {slug, game}   move a device's game to the server
@@ -57,6 +58,7 @@ import { randomBytes } from 'node:crypto';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { HTTPException } from 'hono/http-exception';
+import { cleanDevice, note, runLog } from './runLog';
 import * as A from './auth';
 import type { Db } from './db';
 import * as G from './games';
@@ -643,7 +645,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/games/:slug/events', async (c) => {
     const b = await body(c);
-    return c.json(await db.tx(async (q) => O.orgEvents(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), b.events, me(c).name || me(c).email, b.sentAt)));
+    return c.json(await db.tx(async (q) => O.orgEvents(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), b.events, me(c).name || me(c).email, b.sentAt, b.device)));
   });
 
   app.post('/organiser/games/:slug/players/:playerId/revoke', async (c) => {
@@ -673,12 +675,22 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const out = await db.tx(async (q) => {
       // Clearing without keeping results is the owner's call. Starting the next run after the
       // hunt has ended keeps the results, so any Games Master on the game may do it.
-      if (b.results === undefined) return O.resetLive(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), undefined, b.clearedAt);
+      const noted = (game: { id: string }) => note(q, game.id, 'new_run', { by: me(c).name || me(c).email, device: cleanDevice(b.device) });
+      if (b.results === undefined) {
+        const own = await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']);
+        await noted(own);
+        return O.resetLive(q, own, undefined, b.clearedAt);
+      }
       const game = await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN);
       if (game.role !== 'owner' && !(await O.liveEnded(q, game))) throw new G.ApiError(403, 'End the hunt first, or ask the game’s owner.');
+      await noted(game);
       return O.resetLive(q, game, b.results, b.clearedAt);
     });
     return c.json(out);
+  });
+
+  app.get('/organiser/games/:slug/log', async (c) => {
+    return c.json(await runLog(db, (await G.gameFor(db, c.req.param('slug'), me(c).id, O.RUN)).id));
   });
 
   app.get('/organiser/games/:slug/runs', async (c) => {

@@ -2,6 +2,7 @@
 // game, joins it, sends its team's events and picks up everyone else's. The
 // phones still run the engine offline; the server checks progress before it
 // becomes authoritative.
+import { note } from './runLog';
 import { sealHunt } from '../src/shared/seal';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import * as E from '../src/shared/engine';
@@ -316,6 +317,8 @@ export async function movePlayer(q: Queryable, gameId: string, playerId: string,
 export const OFFLINE_GRACE_MS = 3 * 60 * 60_000;
 /** How far ahead of the server a phone's clock may be. */
 export const CLOCK_DRIFT_MS = 2 * 60_000;
+/** A solve that reaches the server this long after it was made is noted: the phone had no signal (or its clock is slow). */
+const LATE_SOLVE_MS = 2 * 60_000;
 
 /** The player a token belongs to, in this game. */
 async function playerFor(q: Queryable, gameId: string, token: string | undefined) {
@@ -369,6 +372,11 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
   const have = new Set(prior.map((e) => e.id));
   let stored = 0;
   const rejected: string[] = [];
+  // For the diagnostic log: solves that didn't count, and ones that took a while to arrive.
+  const refusedAt = new Map<string, string[]>();
+  const late: string[] = [];
+  let lateMs = 0;
+  const named = (hunt: Hunt, id: string | undefined) => { const i = hunt.stops.findIndex((s) => s.id === id); return i < 0 ? 'an unknown checkpoint' : `Checkpoint ${E.stopLabel(hunt, i)} (${hunt.stops[i].name})`; };
   for (const e of clean) {
     if (have.has(e.id)) continue;
     const hunt = huntForTeam(huntForClueSet(g.hunt, { ...team, ...(team.clue_set_id ? { clueSetId: team.clue_set_id } : {}) }), team, prior); // the team's own order on a rotated route
@@ -403,6 +411,12 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
         : st.found && E.submitCode(hunt, st, session, stop.code, p.id, when).events.some((x) => x.kind === 'solved'));
     }
     if (e.kind === 'finale_open') valid = !!stop && e.stopId === stop.id && typeof e.data?.combo === 'string' && E.tryFinale(hunt, st, session, e.data.combo, p.id, when).ok;
+    const solve = e.kind === 'solved' || e.kind === 'finale_open';
+    // One a teammate had already solved isn't a loss, so it isn't noted.
+    if (!valid && solve && !st.solved.some((s) => s.stopId === e.stopId)) {
+      const why = session.ended ? 'It was solved after the hunt ended.' : session.paused ? 'It was solved while the hunt was paused.' : !st.started ? 'The team hadn’t started.' : 'The answer or the order didn’t check out.';
+      refusedAt.set(why, [...(refusedAt.get(why) ?? []), named(hunt, e.stopId)]);
+    }
     if (!valid) {
       rejected.push(e.id);
       continue;
@@ -418,8 +432,18 @@ export async function recordEvents(q: Queryable, slug: string, token: string | u
       continue;
     }
     stored += inserted;
+    if (solve && now - e.t > LATE_SOLVE_MS) {
+      late.push(named(hunt, e.stopId));
+      lateMs = Math.max(lateMs, now - e.t);
+    }
     have.add(e.id);
     prior.push(accepted);
+  }
+  if (refusedAt.size || late.length) {
+    const player = (await q.query<{ name: string }>('select name from players where game_id = $1 and id = $2', [g.id, p.id])).rows[0]?.name ?? '';
+    const who = { player, team: team.name };
+    if (late.length) await note(q, g.id, 'late', { ...who, checkpoints: late.slice(0, 50), waitedMs: Math.min(lateMs, OFFLINE_GRACE_MS) });
+    for (const [reason, stops] of refusedAt) await note(q, g.id, 'refused', { ...who, checkpoints: [...new Set(stops)].slice(0, 50), reason });
   }
   return { stored, ...(rejected.length ? { rejected } : {}) };
 }

@@ -63,6 +63,7 @@ import { MessageDialog, QuickPicks } from './MessageDialog';
 import { gameMessages, standardMessagesFor } from '../shared/messages';
 import { useSiteMessages } from '../shared/siteMessages';
 import { PlayersDialog } from './PlayersDialog';
+import { DiagnosticLog } from './DiagnosticLog';
 import { PastRuns, resultsCsv } from './PastRuns';
 import { doorKey, downloadText } from '../components/Qr';
 import * as E from '../shared/engine';
@@ -516,6 +517,7 @@ export function GamesMaster() {
                 ))}
               </div>
             </section>
+            {game.cloud && <DiagnosticLog key={game.slug} slug={game.slug} />}
           </div>
         </div>
       </div>

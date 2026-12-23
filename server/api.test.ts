@@ -1071,12 +1071,37 @@ describe('organiser devices sync', () => {
       expect([await status(), await ended()]).toEqual(['ended', true]);
     });
 
+    it('logs who did what on which device, and what was ignored or refused, through a new run', async () => {
+      const log = async () => (await call('GET', `/organiser/games/${slug}/log`, { cookie: owner2 })).json.log as import('../src/shared/runLog').RunLogEntry[];
+      const now = Date.now();
+      const before = (await log()).length;
+      await org([ev('end', now - 3_600_000)], { sentAt: now, device: 'iPad · Safari · K7QF' });
+      expect((await log())[0]).toMatchObject({ kind: 'command', data: { action: 'end', result: 'too late', by: 'Olive Owner', device: 'iPad · Safari · K7QF', waitedMs: 3_600_000 } });
+      const p = await join('Cat');
+      const endedAt = (await events()).filter((e) => e.kind === 'end').at(-1)!.t;
+      const [found, solved] = [p.at(first, 'found', endedAt - 600_000), p.at(first, 'solved', endedAt - 600_000)];
+      await p.send([found, solved, p.at(second, 'found', now + 60_000), p.at(second, 'solved', now + 60_000)]);
+      const [refused, late] = await log();
+      expect(late).toMatchObject({ kind: 'late', data: { player: 'Cat', checkpoints: [expect.stringContaining(first.name)] } });
+      expect(refused).toMatchObject({ kind: 'refused', data: { player: 'Cat', reason: 'It was solved after the hunt ended.', checkpoints: [expect.stringContaining(second.name)] } });
+      await p.send([found, solved]); // a retry adds nothing
+      expect(await log()).toHaveLength(before + 3);
+      // Players and other organisers can't read it.
+      expect((await call('GET', `/organiser/games/${slug}/log`, { headers: p.headers })).status).toBe(401);
+      expect((await call('GET', `/organiser/games/${slug}/log`, { cookie: await login('other@example.com') })).status).toBe(404);
+    });
+
     it('keeps progress a phone made without signal before the hunt ended, not after', async () => {
       const p = await join('Bob');
       const end = (await events()).filter((e) => e.kind === 'end').at(-1)!.t;
       expect(await p.send([p.at(first, 'found', end - 60_000), p.at(first, 'solved', end - 50_000)])).toEqual({ stored: 2 });
       const late = [p.at(second, 'found', end + 1000), p.at(second, 'solved', end + 2000)];
       expect(await p.send(late)).toEqual({ stored: 0, rejected: late.map((e) => e.id) });
+      // The log outlives the run.
+      expect((await call('POST', `/organiser/games/${slug}/reset-live`, { cookie: owner2, body: { device: 'Mac · Safari · AB12' } })).status).toBe(200);
+      const log = (await call('GET', `/organiser/games/${slug}/log`, { cookie: owner2 })).json.log;
+      expect(log[0]).toMatchObject({ kind: 'new_run', data: { by: 'Olive Owner', device: 'Mac · Safari · AB12' } });
+      expect(log.length).toBeGreaterThan(4);
     });
   });
 

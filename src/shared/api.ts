@@ -1,5 +1,7 @@
 // The phone's side of the play API (server/play.ts). Same origin: Caddy proxies
 // /api/* to the API, and Vite does in development.
+import { deviceLabel } from './deviceLabel';
+import type { RunLogEntry } from './runLog';
 import type { DB, Hunt, HuntEvent, KitItem, Player, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from './types';
 import type { MadePuzzle } from './puzzles';
 import type { SiteMessages } from './messages';
@@ -229,12 +231,13 @@ export const api = {
   putState: (slug: string, patch: StatePatch) => call<{ stateAt: string; before: string }>('PUT', `${org(slug)}/state`, patch, undefined, 30_000),
   setStopGps: (slug: string, stopId: string, gps: StopGps | null) => call<{ savedAt: string; before: string }>('PUT', `${org(slug)}/stops/${s(stopId)}/gps`, { gps }),
   putTeams: (slug: string, teams: Team[]) => call<{ ok: true }>('PUT', `${org(slug)}/teams`, { teams }),
-  orgEvents: (slug: string, events: HuntEvent[]) => call<{ stored: number; dropped?: string[] }>('POST', `${org(slug)}/events`, { events, sentAt: Date.now() }),
+  orgEvents: (slug: string, events: HuntEvent[]) => call<{ stored: number; dropped?: string[] }>('POST', `${org(slug)}/events`, { events, sentAt: Date.now(), device: deviceLabel() }),
   clearTest: (slug: string) => call<{ ok: true }>('POST', `${org(slug)}/clear-test`, {}),
   removePlayer: (slug: string, playerId: string) => call<{ ok: true; teamRemoved: boolean }>('POST', `${org(slug)}/players/${encodeURIComponent(playerId)}/remove`, {}),
   removeTeam: (slug: string, teamId: string) => call<{ ok: true; players: number }>('DELETE', `${org(slug)}/teams/${encodeURIComponent(teamId)}`),
   movePlayer: (slug: string, playerId: string, teamId: string) => call<{ ok: true; teamRemoved: boolean }>('POST', `${org(slug)}/players/${encodeURIComponent(playerId)}/move`, { teamId }),
-  resetLive: (slug: string, results?: RunResults, clearedAt = Date.now()) => call<{ ok: true; teams: number; run?: number }>('POST', `${org(slug)}/reset-live`, { ...(results ? { results } : {}), clearedAt }),
+  resetLive: (slug: string, results?: RunResults, clearedAt = Date.now()) => call<{ ok: true; teams: number; run?: number }>('POST', `${org(slug)}/reset-live`, { ...(results ? { results } : {}), clearedAt, device: deviceLabel() }),
+  runLog: (slug: string) => call<{ log: RunLogEntry[] }>('GET', `${org(slug)}/log`),
   pastRuns: (slug: string) => call<{ runs: PastRun[] }>('GET', `${org(slug)}/runs`),
   importGame: (slug: string, game: DB, demo = false) => call<{ id: string; slug: string; title: string }>('POST', '/organiser/import', { slug, game, demo }, undefined, 60_000),
   copyAsDemo: (slug: string, newSlug: string) => call<{ slug: string; title: string }>('POST', `${org(slug)}/copy-as-demo`, { slug: newSlug }),
