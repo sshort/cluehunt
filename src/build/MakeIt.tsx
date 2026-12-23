@@ -111,7 +111,7 @@ export function MakeIt({ p, hunt, variants, files, progress, sight, workshop, ed
           );
         })}
       </ol>
-      {!workshop && <span className="small muted">To print every puzzle at once, or a whole team’s pack: <Link to={`${O.build('print')}?tab=downloads`}>Print → Downloads</Link>.</span>}
+      {!workshop && <span className="small muted">To print every puzzle at once, or a whole team’s pack: <Link to={`${O.build('print')}?tab=downloads`}>Print → Puzzle files</Link>.</span>}
     </section>
   );
 }

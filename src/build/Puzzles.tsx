@@ -84,7 +84,7 @@ export function PuzzlesSection() {
   const { hunt, set } = useDraftPuzzles();
   const puzzles = hunt.puzzles ?? [];
   const [params] = useSearchParams();
-  // Every card starts closed; ?open=<id> (from a checkpoint, Issues or Print → Downloads) opens that one.
+  // Every card starts closed; ?open=<id> (from a checkpoint, Issues or Print → Puzzle files) opens that one.
   const [open, setOpen] = useState(() => puzzles.find((p) => p.id === params.get('open'))?.id ?? '');
   const [picking, setPicking] = useState(false);
   const add = (make: (id: string) => MadePuzzle) => {
@@ -104,7 +104,7 @@ export function PuzzlesSection() {
         <p className="muted" style={{ lineHeight: 1.5, margin: 0 }}>Physical puzzles to print, cut and make. Open one’s <b>Make it</b> to build and test it step by step.</p>
         <details className="small muted">
           <summary style={{ cursor: 'pointer' }}>How puzzles work</summary>
-          <p style={{ lineHeight: 1.5, margin: '6px 0 0' }}>A puzzle here is only its design. Its checkpoint says who plays it, each team’s answer and what goes on its team card (pick a team there for its own), and every team that plays it gets its own variant, so tables can’t copy each other. Its files are on its Make it tab, and on <b>Print → Downloads</b> packed by team. Keep spare puzzles, and make ones for any hunt, in the <Link to="/workshop">Workshop</Link>.</p>
+          <p style={{ lineHeight: 1.5, margin: '6px 0 0' }}>A puzzle here is only its design. Its checkpoint says who plays it, each team’s answer and what goes on its team card (pick a team there for its own), and every team that plays it gets its own variant, so tables can’t copy each other. Its files are on its Make it tab, and on <b>Print → Puzzle files</b> packed by team. Keep spare puzzles, and make ones for any hunt, in the <Link to="/workshop">Workshop</Link>.</p>
         </details>
       </div>
       {puzzles.map((p) => <HuntPuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} startOn={params.get('tab') === 'make' && p.id === params.get('open') ? 'make' : undefined} />)}
@@ -154,7 +154,7 @@ function MaterialSettings({ p, edit }: { p: MadePuzzle; edit: EditFn<MadePuzzle>
     <div className="col" style={{ gap: 8 }}>
       <span className="small" style={{ fontWeight: 600 }}>Card or paper</span>
       {PUZZLE_PARTS[p.kind].map((part) => <MaterialRow key={part.key} p={p} part={part} edit={edit} />)}
-      <span className="small muted">Leave blank to use the suggestion. Give a weight in gsm or a thickness in mm{p.kind === 'sliceform' ? ' (the slots are cut to fit it: a measured thickness is best, as card of the same weight varies)' : ''}, and what it is. It shows under Recommended materials on Print → Downloads and on the puzzle’s files.</span>
+      <span className="small muted">Leave blank to use the suggestion. Give a weight in gsm or a thickness in mm{p.kind === 'sliceform' ? ' (the slots are cut to fit it: a measured thickness is best, as card of the same weight varies)' : ''}, and what it is. It shows under Recommended materials on Print → Puzzle files and on the puzzle’s files.</span>
     </div>
   );
 }
@@ -363,7 +363,7 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
   actions?: ReactNode;
   /** Less used actions, in its ⋯ menu (Remove goes last). */
   menu?: CardMenuItem[];
-  /** Open on Make it (a link from Print → Downloads), not Design. */
+  /** Open on Make it (a link from Print → Puzzle files), not Design. */
   startOn?: 'make';
 }) {
   // An open card is either its design (settings, answers, preview) or making it (steps, files, test).

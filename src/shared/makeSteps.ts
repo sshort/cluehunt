@@ -1,6 +1,6 @@
 // How to make a puzzle, step by step: each step's files, card or paper, and any warning, so a puzzle's
 // card can walk an organiser through printing, cutting, assembling and testing it. The files are the
-// ones puzzleFiles makes (the same as Print → Downloads), picked out by name.
+// ones puzzleFiles makes (the same as Print → Puzzle files), picked out by name.
 import type { PrintableFile } from './types';
 import type { MadePuzzle } from './puzzles';
 import type { PuzzleVariant } from './puzzleKit';

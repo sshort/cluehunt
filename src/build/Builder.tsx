@@ -317,7 +317,7 @@ function ClueSetsSection() {
       </div>
     </section>}
     {sets.length > 0 && <div className="note small" style={{ lineHeight: 1.5 }}>
-      <span><b>What each team prints:</b> <Link to={`${O.build('print')}?tab=downloads`}>Print → Downloads</Link> (pick a team to see its pack). Your puzzles go to teams with <b>Made for</b> on <Link to={O.build('puzzles')}>Puzzles</Link>; the Christmas kit’s files are given to a team on their cards in Downloads.</span>
+      <span><b>What each team prints:</b> <Link to={`${O.build('print')}?tab=downloads`}>Print → Puzzle files</Link> (pick a team to see its pack). Your puzzles go to teams with <b>Made for</b> on <Link to={O.build('puzzles')}>Puzzles</Link>; the Christmas kit’s files are given to a team on their cards in Downloads.</span>
     </div>}
   </div>;
 }

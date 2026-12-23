@@ -42,7 +42,7 @@ export function AddPrintable({ pack, onAdd }: { pack: PackKind; onAdd: (file: Pr
   if (!open) return <button type="button" className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => { setInto(pack); setOpen(true); }}>Add your own file…</button>;
   return (
     <div className="col" style={{ gap: 8, padding: 10, borderRadius: 10, background: 'var(--tint)' }} role="group" aria-label="Add your own file">
-      <span className="small muted" style={{ lineHeight: 1.4 }}>A PDF or picture you made elsewhere, such as a how-to-play card. It prints at its real size with the pack you choose, and is listed under Downloads.</span>
+      <span className="small muted" style={{ lineHeight: 1.4 }}>A PDF or picture you made elsewhere, such as a how-to-play card. It prints at its real size with the pack you choose, and is listed under Puzzle files.</span>
       <input type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" aria-label="File to add" onChange={(e) => void choose(e.target.files?.[0])} />
       <label className="col" style={{ gap: 3, fontSize: 13 }}>Name
         <input className="fld sm" value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. How to play" />

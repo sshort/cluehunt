@@ -104,7 +104,7 @@ export function huntIssues(h: Hunt, made?: { setup: SetupItem[]; slug: string })
     fix: 'puzzles', toWorkshop: orphans.map((p) => p.id),
   });
 
-  // A checkpoint still using the Christmas kit's bundled print files: they're only on Print → Downloads,
+  // A checkpoint still using the Christmas kit's bundled print files: they're only on Print → Puzzle files,
   // so the checkpoint doesn't show its physical puzzle. A made puzzle shows there (and replaces them).
   const kitAt = new Map<string, Set<string>>();
   for (const f of printablesForHunt(h)) {
@@ -114,7 +114,7 @@ export function huntIssues(h: Hunt, made?: { setup: SetupItem[]; slug: string })
   for (const [stopId, kinds] of kitAt) {
     const stop = h.stops.find((s) => s.id === stopId)!;
     if (kinds.has('Folded present')) out.push({
-      text: `${stop.name} uses the Christmas kit’s bundled parcel files, which only show on Print → Downloads: make it a Folded parcel puzzle, so the checkpoint shows it`,
+      text: `${stop.name} uses the Christmas kit’s bundled parcel files, which only show on Print → Puzzle files: make it a Folded parcel puzzle, so the checkpoint shows it`,
       fix: { stopId, tab: 'activity' },
       quickFix: { label: 'Make it a Folded parcel', apply: (x) => {
         const s = x.stops.find((y) => y.id === stopId);
@@ -122,7 +122,7 @@ export function huntIssues(h: Hunt, made?: { setup: SetupItem[]; slug: string })
         (x.puzzles ??= []).push({ id: `pz_parcel_${Math.random().toString(36).slice(2, 8)}`, kind: 'parcel', name: 'Parcel', stopId, answer, seed: Math.random().toString(36).slice(2, 10), decoys: 'STOCKING, SNOWBALL, REINDEER' });
       } },
     });
-    if (kinds.has('Carol masks')) out.push({ text: `${stop.name} uses the Christmas kit’s bundled mask and grid files, which only show on Print → Downloads: make it a Letter grid & mask puzzle on Puzzles, so the checkpoint shows it`, fix: 'puzzles' });
+    if (kinds.has('Carol masks')) out.push({ text: `${stop.name} uses the Christmas kit’s bundled mask and grid files, which only show on Print → Puzzle files: make it a Letter grid & mask puzzle on Puzzles, so the checkpoint shows it`, fix: 'puzzles' });
   }
 
   for (const p of goalIssues(h)) out.push({ text: p.text, fix: 'goal', ...(p.quickFix ? { quickFix: p.quickFix } : {}) });
