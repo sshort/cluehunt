@@ -285,6 +285,20 @@ create table site_settings (
 insert into site_settings (id) values ('site');
 `,
   },
+  {
+    // The diagnostic log (server/runLog.ts): outlives Start a new run, which clears events.
+    id: '017_run_log',
+    sql: `
+create table run_log (
+  id bigint generated always as identity primary key,
+  game_id text not null references games(id) on delete cascade,
+  at timestamptz not null default now(),
+  kind text not null,
+  data jsonb not null
+);
+create index run_log_game on run_log (game_id, id);
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */
