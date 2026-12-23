@@ -8,6 +8,7 @@ export interface PickRow {
   stop: Stop;
   kinds: string[];
   note?: ReactNode; // under its name, after its kinds
+  extra?: ReactNode; // beside it while it's ticked (its copies)
 }
 
 export function CheckpointPicker({ hunt, rows, kinds: all, picked, onPick }: {
@@ -46,14 +47,17 @@ export function CheckpointPicker({ hunt, rows, kinds: all, picked, onPick }: {
         {hidden > 0 && <span className="small muted">{hidden} more ticked, not shown</span>}
       </div>
       <div className="col" style={{ gap: 2, maxHeight: 400, overflowY: 'auto' }}>
-        {shown.map(({ stop, kinds: ks, note }) => (
-          <label key={stop.id} className="row" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14, padding: '6px 2px', cursor: 'pointer' }}>
+        {shown.map(({ stop, kinds: ks, note, extra }) => (
+          <div key={stop.id} className="row" style={{ gap: 8 }}>
+          <label className="row grow" style={{ gap: 10, alignItems: 'flex-start', fontSize: 14, padding: '6px 2px', cursor: 'pointer' }}>
             <input type="checkbox" checked={picked.includes(stop.id)} onChange={(e) => onPick(e.target.checked ? [...picked, stop.id] : picked.filter((id) => id !== stop.id))} style={{ width: 18, height: 18, flex: 'none', accentColor: 'var(--green)' }} />
             <span className="col" style={{ gap: 1, minWidth: 0 }}>
               <span style={{ fontWeight: 600 }}>{stopLabel(hunt, hunt.stops.indexOf(stop))} · {stop.name}</span>
               <span className="small muted">{all.filter((k) => !k.filterOnly && ks.includes(k.kind)).map((k) => k.label).join(', ')}{note}</span>
             </span>
           </label>
+          {picked.includes(stop.id) && extra}
+          </div>
         ))}
         {!shown.length && <span className="small muted">No checkpoints match.</span>}
       </div>
