@@ -11,7 +11,7 @@ import type { DeviceNeeds, EventKind, Hunt, HuntEvent, Phase, Player, SessionKin
 export type NewEvent = Omit<HuntEvent, 'id' | 't' | 'session'>;
 
 /** Every event kind (the server checks what organisers send against this). */
-export const EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['join', 'found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'gm_lock', 'gm_approve', 'gm_reject', 'gm_points', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal', 'day']);
+export const EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['join', 'found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'gm_lock', 'gm_approve', 'gm_reject', 'gm_points', 'announce', 'wave', 'pause', 'resume', 'end', 'unend', 'reveal', 'day']);
 
 /** What a player's phone records (and may send to the server). The rest come from the Games Master. */
 export const PLAYER_EVENT_KINDS: ReadonlySet<EventKind> = new Set<EventKind>(['found', 'challenge', 'solved', 'wrong', 'hint', 'ping', 'finale_wrong', 'finale_open', 'help', 'where']);
@@ -205,8 +205,10 @@ export interface SessionState {
 
 export function sessionState(events: HuntEvent[], session: SessionKind): SessionState {
   const s: SessionState = { wavesStarted: new Map(), paused: false, ended: false, revealed: false, announcements: [] };
+  // An undo names what it takes back, so it works whatever order the events arrive in.
+  const undone = new Set(events.flatMap((e) => (e.kind === 'unend' && e.session === session && Array.isArray(e.data?.undoes) ? e.data.undoes : [])));
   for (const e of events) {
-    if (e.session !== session) continue;
+    if (e.session !== session || undone.has(e.id)) continue;
     if (e.kind === 'wave') s.wavesStarted.set(Number(e.data?.n), e.t);
     else if (e.kind === 'pause') s.paused = true;
     else if (e.kind === 'resume') s.paused = false;
@@ -216,6 +218,20 @@ export function sessionState(events: HuntEvent[], session: SessionKind): Session
   }
   return s;
 }
+
+/**
+ * The session as it bears on something a phone recorded at `at`, perhaps without signal, and sent
+ * later: a hunt ended or paused since then doesn't undo what a team had already done.
+ */
+export function sessionWhenRecorded(events: HuntEvent[], session: SessionKind, at: number): SessionState {
+  const now = sessionState(events, session);
+  if (!now.ended && !now.paused) return now;
+  const then = sessionState(events.filter((e) => e.t <= at || !['end', 'pause', 'resume'].includes(e.kind)), session);
+  return { ...now, ended: now.ended && then.ended, paused: now.paused && then.paused };
+}
+
+/** An End hunt that takes longer than this to reach the server is too old to act on. */
+export const STALE_END_MS = 10 * MIN;
 
 /* ---------------- event day (Games Master) ---------------- */
 
@@ -715,6 +731,13 @@ export function describeSchedule(phase: Phase): string {
 
 export function phaseOf(hunt: Hunt, stop: Stop | null | undefined): Phase | undefined {
   return stop?.phaseId ? hunt.phases?.find((p) => p.id === stop.phaseId) : undefined;
+}
+
+/** A log entry's time: "19:15" today, otherwise with its date, "Sat 12 Jun 19:15". */
+export function fmtLogTime(t: number, now: number): string {
+  const d = new Date(t);
+  if (d.toDateString() === new Date(now).toDateString()) return fmtClock(t);
+  return `${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} ${fmtClock(t)}`;
 }
 
 /** "at 19:15" today, "tomorrow at 19:15", otherwise "on Sat 12 Jun at 19:15". */

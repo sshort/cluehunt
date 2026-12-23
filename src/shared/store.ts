@@ -30,6 +30,7 @@ const SCHEMA = 2; // bump when the seed changes shape: stored data is replaced w
 const gameKey = (id: string) => `cluehunt.game.${id}`;
 const meKey = (id: string) => `cluehunt.me.${id}`;
 const syncKey = (id: string) => `cluehunt.sync.${id}`;
+const refusedKey = (id: string) => `cluehunt.refused.${id}`;
 const cloudKey = (id: string) => `cluehunt.cloud.${id}`;
 
 export interface GameIndex {
@@ -342,6 +343,23 @@ const SYNC_MS = 4000;
 const syncState = (id: string): SyncState => readJson<SyncState>(syncKey(id)) ?? { cursor: 0, outbox: [] };
 const pendingSync = new Map<string, number>();
 
+/** Solved checkpoints from this phone that the server didn't accept: kept to tell the player, never dropped in silence. */
+export function useRefusedSolves(): HuntEvent[] {
+  const d = useDB();
+  const me = useMe();
+  if (!me || !openGame().server) return [];
+  const refused = readJson<HuntEvent[]>(refusedKey(tab.openId)) ?? [];
+  if (!refused.length) return refused;
+  // A teammate got there first, or the Games Master unlocked it since: nothing was lost.
+  const solved = new Set(teamState(d, me.team).st.solved.map((s) => s.stopId));
+  return refused.filter((e) => e.teamId === me.team.id && !solved.has(e.stopId!));
+}
+
+export function dismissRefusedSolves() {
+  localStorage.removeItem(refusedKey(tab.openId));
+  notify();
+}
+
 /** Events from this phone still waiting to reach the server ("saved on this phone"). */
 export function usePendingSync(): number {
   useDB();
@@ -384,6 +402,8 @@ async function sendOutbox(id: string) {
       const result = await api.send(meta.slug, me.token, batch);
       if (result.rejected?.length) {
         const bad = new Set(result.rejected);
+        const solves = batch.filter((e) => bad.has(e.id) && (e.kind === 'solved' || e.kind === 'finale_open'));
+        if (solves.length) writeJson(refusedKey(id), [...(readJson<HuntEvent[]>(refusedKey(id)) ?? []), ...solves]);
         update((d) => { d.events = d.events.filter((e) => !bad.has(e.id)); });
         console.warn('The hunt server rejected unverified progress', result.rejected);
       }
@@ -564,6 +584,7 @@ export function deleteGame(id: string): boolean {
   localStorage.removeItem(gameKey(id));
   localStorage.removeItem(meKey(id));
   localStorage.removeItem(syncKey(id));
+  localStorage.removeItem(refusedKey(id));
   localStorage.removeItem(cloudKey(id));
   if (localStorage.getItem(LAST_PLAYED) === id) localStorage.removeItem(LAST_PLAYED);
   const active = index.active === id ? games[0].id : index.active;
@@ -1029,6 +1050,7 @@ export async function joinHunt(opts: { name: string; mode: JoinMode; teamCode?: 
     db = dbFromSnapshot(snap);
     writeJson(gameKey(id), db);
     writeJson(syncKey(id), { cursor: snap.cursor, outbox: [] } satisfies SyncState);
+    localStorage.removeItem(refusedKey(id));
     notify();
     localStorage.setItem(LAST_PLAYED, id);
     clearSignedOut(slug);
@@ -1333,6 +1355,11 @@ export const gm = {
   end(session: SessionKind = 'live') {
     append(session, [{ kind: 'end' }]);
   },
+  /** Take back End hunt (and Reveal results, if pressed since): the same run carries on. */
+  undoEnd(session: SessionKind = 'live') {
+    const undoes = db.events.filter((e) => e.session === session && (e.kind === 'end' || e.kind === 'reveal')).map((e) => e.id);
+    if (undoes.length) append(session, [{ kind: 'unend', data: { undoes } }]);
+  },
   reveal(session: SessionKind = 'live') {
     append(session, [{ kind: 'reveal' }]);
   },
@@ -1509,6 +1536,7 @@ export function eventText(d: DB, e: HuntEvent): string {
   const idx = hunt.stops.findIndex((s) => s.id === e.stopId);
   const stop = idx >= 0 ? `Checkpoint ${E.stopLabel(hunt, idx)}` : '';
   const reason = e.data?.reason ? ` (${e.data.reason})` : '';
+  const by = typeof e.data?.by === 'string' ? ` by ${e.data.by}` : '';
   switch (e.kind) {
     case 'help':
       return `${team} asked for help at ${stop}${e.data?.text ? `: “${e.data.text}”` : ''}`;
@@ -1533,15 +1561,17 @@ export function eventText(d: DB, e: HuntEvent): string {
     case 'announce':
       return `Announcement: “${e.data?.text}”`;
     case 'wave':
-      return `Wave ${e.data?.n} started · ${e.data?.teams ?? '?'} teams`;
+      return `Wave ${e.data?.n} started${by} · ${e.data?.teams ?? '?'} teams`;
     case 'pause':
-      return 'Hunt paused';
+      return `Hunt paused${by}`;
     case 'resume':
-      return 'Hunt resumed';
+      return `Hunt resumed${by}`;
     case 'end':
-      return 'Hunt ended';
+      return `Hunt ended${by}`;
+    case 'unend':
+      return `End hunt undone${by}: the run carries on`;
     case 'reveal':
-      return 'Results revealed at the toast';
+      return `Results revealed at the toast${by}`;
     case 'day':
       return 'Event day settings changed';
     default:
@@ -1549,7 +1579,7 @@ export function eventText(d: DB, e: HuntEvent): string {
   }
 }
 
-export const AUDIT_KINDS = new Set(['help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'gm_lock', 'gm_approve', 'gm_reject', 'gm_points', 'announce', 'wave', 'pause', 'resume', 'end', 'reveal']);
+export const AUDIT_KINDS = new Set(['help', 'gm_unlock', 'gm_hint', 'gm_hotcold', 'gm_message', 'gm_lock', 'gm_approve', 'gm_reject', 'gm_points', 'announce', 'wave', 'pause', 'resume', 'end', 'unend', 'reveal']);
 
 /* ---------------- server games on organiser devices (Phase 3) ---------------- */
 //
@@ -1873,6 +1903,21 @@ export async function syncCloud(id: string): Promise<void> {
 /** A refusal that sending again won't fix (403, 400, 409 except a draft conflict): drop that change and say why. */
 const refused = (err: unknown) => err instanceof ApiFailure && err.status >= 400 && err.status < 500 && err.status !== 401;
 
+/** End hunts that waited here too long for the server to act on: undo them on this device and say so. */
+function takeBackLateEnds(ends: HuntEvent[]) {
+  const ids = new Set(ends.map((e) => e.id));
+  const was = applyingRemote;
+  applyingRemote = true;
+  try {
+    update((d) => { d.events = d.events.filter((e) => !ids.has(e.id)); });
+  } finally {
+    applyingRemote = was;
+  }
+  const when = E.fmtWhen(ends[ends.length - 1].t, Date.now());
+  // After this sync, not in the middle of it.
+  setTimeout(() => globalThis.alert?.(`End hunt was pressed on this device ${when}, but only reached the server now, so it wasn’t used. If the hunt should end, press End hunt again.`), 0);
+}
+
 async function sendCloud(id: string, slug: string) {
   const take = (fn: (p: CloudPending) => CloudPending) => {
     const st = cloudState(id);
@@ -1906,8 +1951,10 @@ async function sendCloud(id: string, slug: string) {
     const events = db.events.filter((e) => ids.has(e.id));
     const drop = () => take((x) => ({ ...x, events: x.events?.filter((e) => !ids.has(e)) }));
     await attempt('Events', async () => {
-      for (let i = 0; i < events.length; i += 500) await api.orgEvents(slug, events.slice(i, i + 500));
+      const late = new Set<string>();
+      for (let i = 0; i < events.length; i += 500) (await api.orgEvents(slug, events.slice(i, i + 500))).dropped?.forEach((x) => late.add(x));
       drop();
+      if (late.size) takeBackLateEnds(events.filter((e) => late.has(e.id)));
     }, drop);
   }
 
@@ -2070,7 +2117,8 @@ async function pullCloud(id: string, slug: string) {
       const teamIds = new Set(d.teams.map((t) => t.id)); // a team removed on the server takes its events with it
       const kept = d.events.filter((e) => (e.session !== 'test' || testIds.has(e.id) || pendingEvents.has(e.id)) && !(liveReset && e.session === 'live' && !fresh.some((f) => f.id === e.id)) && (!e.teamId || teamIds.has(e.teamId)));
       if (liveReset) droppedLive = new Set(d.events.filter((e) => e.session === 'live' && !fresh.some((f) => f.id === e.id)).map((e) => e.id));
-      d.events = [...kept, ...fresh];
+      const theirs = new Map(r.events.map((e) => [e.id, e])); // the server's copy says who pressed what
+      d.events = [...kept.map((e) => theirs.get(e.id) ?? e), ...fresh];
       if (fresh.length) d.events.sort((a, b) => a.t - b.t);
       d.sync = { cursor: r.cursor, savedAt: copySavedAt, stateAt: copyStateAt, liveEpoch: r.liveEpoch ?? 0 };
     });

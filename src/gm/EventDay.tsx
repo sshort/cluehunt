@@ -77,7 +77,7 @@ export function EventDayPage() {
               {(day.windowStart || day.windowEnd) && <button type="button" className="ghost" onClick={() => set({ windowStart: '', windowEnd: '' })}>No window</button>}
             </div>
             {!windowOk && <span className="small err">Set both ends of the window, or neither.</span>}
-            <span className="small muted" style={hint}>Optional: when the hunt runs. Playtest checks the checkpoints fit in it, and it sets when the top three are hidden.</span>
+            <span className="small muted" style={hint}>Optional: when the hunt is planned to run. It doesn’t stop the hunt: only <b>End hunt</b> on the Console does. Playtest checks the checkpoints fit in it, and it sets when the top three are hidden.</span>
           </div>
 
           <div className="col" style={group}>

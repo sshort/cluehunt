@@ -460,6 +460,7 @@ export type EventKind =
   | 'pause'
   | 'resume'
   | 'end'
+  | 'unend' // End hunt undone (data: undoes, the ids of the end and reveal events it takes back)
   | 'reveal'
   | 'day'; // the Games Master's event-day settings (data: EventDay); the latest wins, and it outlives a new run
 

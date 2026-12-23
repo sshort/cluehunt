@@ -510,7 +510,7 @@ export function GamesMaster() {
                 {audit.length === 0 && <span className="muted">Nothing yet</span>}
                 {audit.map((e) => (
                   <div key={e.id} className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-                    <span className="muted" style={{ width: 40, flex: 'none' }}>{E.fmtClock(e.t)}</span>
+                    <span className="muted" style={{ minWidth: 40, flex: 'none' }}>{E.fmtLogTime(e.t, now)}</span>
                     <span style={{ color: e.kind === 'help' ? 'var(--error)' : undefined }}>{eventText(db, e)}</span>
                   </div>
                 ))}
