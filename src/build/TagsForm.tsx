@@ -1,5 +1,6 @@
 // Print → Tags: pick checkpoints, then print their QR cards or write their NFC tags one at a time.
 // What was made, and with which code, is kept on the setup items, so everyone running the game sees it.
+import { printDocument } from './printPage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadText, Qr, qrSvg, tagUrl } from '../components/Qr';
 import { stopLabel } from '../shared/engine';
@@ -77,20 +78,13 @@ export function TagsForm({ hunt, live, setup, slug, options, onOptions }: {
 }
 
 function QrCards({ hunt, stops, slug, options: o, onOptions, onMade }: { hunt: Hunt; stops: Stop[]; slug: string; options: PrintOptions; onOptions: (o: Partial<PrintOptions>) => void; onMade?: () => void }) {
-  const frame = useRef<HTMLIFrameElement>(null);
   const color = COLORS.some(([, c]) => c === o.tagColor) ? o.tagColor! : COLORS[0][1];
   const letter = o.tagLetter ?? titleLetter(hunt.title);
   const html = useMemo(() => tagCardsHtml(hunt, stops, { paper: o.paper, url: (c) => tagUrl(slug, c), qr: (t) => qrSvg(t, color, letter, 300) }), [hunt, stops.map((s) => s.id).join(), o.paper, slug, color, letter]);
   // Which cards the "did they print?" question is about: gone once the ticks change.
   const key = stops.map((s) => `${s.id}:${s.code}`).join();
   const [printed, setPrinted] = useState('');
-  const print = () => {
-    const w = frame.current?.contentWindow;
-    if (!w) return;
-    w.focus();
-    w.print();
-    setPrinted(key);
-  };
+  const print = () => void printDocument(html).then(() => setPrinted(key));
   const download = () => {
     const files = stops.map((s) => ({ name: `${stopLabel(hunt, hunt.stops.indexOf(s))}-${slugify(s.name)}-${s.code.replace(/[^A-Za-z0-9-]/g, '')}.svg`.replace('★', 'finale'), text: cardSvg(s.code, tagUrl(slug, s.code), color, letter) }));
     if (files.length === 1) return downloadText(files[0].name, files[0].text);
@@ -126,7 +120,7 @@ function QrCards({ hunt, stops, slug, options: o, onOptions, onMade }: { hunt: H
         )}
       </div>
       <div className="card flush" style={{ overflow: 'hidden' }}>
-        <iframe ref={frame} title="QR card preview" srcDoc={html} style={{ width: '100%', height: 'min(75vh, 1000px)', border: 0, display: 'block', background: '#E8E4DA' }} />
+        <iframe title="QR card preview" srcDoc={html} style={{ width: '100%', height: 'min(75vh, 1000px)', border: 0, display: 'block', background: '#E8E4DA' }} />
       </div>
       <span className="small muted" style={{ lineHeight: 1.45 }}>Print at 100% scale. The checkpoint’s name sits outside the cut line, so players don’t see it. Test one card with a phone before cutting them all.</span>
     </section>

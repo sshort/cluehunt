@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cleanPuzzle } from './io';
-import { PARCEL_CARD, PARCEL_CLEAR, PARCEL_PATTERNS, PARCEL_PATTERN_MM, PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelFiles, parcelSymbols, parcelWindows, parcelPatternSvg, parcelLetters, parcelLettersSvg, parcelProblem, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
+import { PARCEL_CARD, PARCEL_CLEAR, PARCEL_PATTERNS, PARCEL_PATTERN_MM, PARCEL_SYMBOLS, PARCEL_WINDOWS, parcelAnswerPlaces, parcelFiles, parcelGluePictures, parcelSymbols, parcelWindows, parcelPatternSvg, parcelLetters, parcelLettersSvg, parcelProblem, parcelRead, parcelSymbol, parcelSymbolsSvg, parcelWrapperSvg, type ParcelPuzzle } from './puzzleParcel';
 import type { PuzzleVariant } from './puzzleKit';
 
 const p: ParcelPuzzle = { id: 'pz1', kind: 'parcel', name: 'Parcel', stopId: 'present', answer: '', seed: 'seed-1', decoys: 'STOCKING, SNOWBALL' };
@@ -61,6 +61,28 @@ describe('folded parcel', () => {
         });
       }
     }
+  });
+
+  it('rings each team’s answer in the gluing pictures: the letters its windows show, once glued as pictured and folded', () => {
+    for (const pz of [p, old]) for (const team of two) {
+      const s = parcelSymbols(pz).find((x) => x.key === parcelSymbol(two, team).key)!;
+      const rings = parcelAnswerPlaces(pz, two, team);
+      expect(rings.map((r) => r.text).join('')).toBe(team.answer);
+      const letters = parcelLetters(pz, two, team);
+      rings.forEach((r, i) => {
+        expect(letters).toContainEqual(r); // printed just there
+        const o = fromOutside(r.x, r.y, s.turn);
+        expect(Math.hypot(o.x - parcelWindows(pz)[i].x, o.y - parcelWindows(pz)[i].y)).toBeLessThan(0.01);
+      });
+    }
+  });
+
+  it('pictures the symbol side, each team’s letter side and the gluing', () => {
+    expect(parcelGluePictures(p, two, two).map((x) => x.title)).toEqual(['Symbol side', 'elves: letter side', 'reindeers: letter side', 'Glue them']);
+    expect(parcelGluePictures(p, two, [two[1]]).map((x) => x.title)).toEqual(['Symbol side', 'reindeers: letter side', 'Glue them']);
+    expect(parcelGluePictures(p, two, two)[1].text).toMatch(/upright, and spell ENVELOPE/);
+    expect(parcelGluePictures(p, two, two)[2].text).toMatch(/reading upwards \(that’s right for the bell\)/);
+    expect(parcelGluePictures(p, two, [])).toEqual([]);
   });
 
   it('puts each symbol in the marked corner, upright, when the card is turned for it', () => {

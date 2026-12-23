@@ -6,7 +6,7 @@
 // right and top to bottom. Each Builder team gets its own variant (its own layout, and its own answer
 // if it has one). With shared grids every table gets every grid, and a wrong grid shows a decoy word.
 // A puzzle is only a design: its checkpoint says who plays it (Stop.puzzleId, and each Builder team's
-// Version tab), each version's answer and the text on its team card, so the paper and the check agree.
+// version), each version's answer and the text on its team card, so the paper and the check agree.
 import { materialText, partOfFile } from './printMaterials';
 import { CUT, esc, fileSlug as slug, LETTERS, n, puzzleFile, puzzleWord, rng, type PuzzleBase, type PuzzlePlace, type PuzzleVariant } from './puzzleKit';
 import { jigsawFiles, jigsawProblem, type JigsawPuzzle } from './puzzleJigsaw';
@@ -62,7 +62,7 @@ export const puzzlesAt = (hunt: Hunt, stopId: string) => (hunt.puzzles ?? []).fi
 /**
  * The physical puzzle one version of the hunt plays at a checkpoint ('' the default clues, else a
  * Builder team's id). The default: the checkpoint's choice, else the first puzzle placed there. A
- * Builder team: its Version tab's choice, else the default's.
+ * Builder team: its version's choice, else the default's.
  */
 export function puzzleFor(hunt: Hunt, stopId: string, key: string): MadePuzzle | undefined {
   const h = lifted(hunt);
@@ -83,7 +83,7 @@ export function checkpointWord(hunt: Hunt, stopId: string, key: string): string 
   return puzzleWord(a.match === 'list' ? a.value.split(/[,|]/)[0] ?? '' : a.value);
 }
 
-/** What a version's team card says at a checkpoint (the checkpoint's card text, or its Version tab's). */
+/** What a version's team card says at a checkpoint (the checkpoint's card text, or its version's). */
 export function checkpointCard(hunt: Hunt, stopId: string, key: string): string {
   const own = key ? hunt.clueSets?.find((s) => s.id === key)?.overrides[stopId]?.cardText : undefined;
   return (own ?? hunt.stops.find((s) => s.id === stopId)?.cardText ?? '').trim();
@@ -273,9 +273,9 @@ export function puzzleProblem(p: MadePuzzle, hunt: Hunt): string | null {
   const variants = puzzleVariants(p, h);
   const i = h.stops.findIndex((s) => s.id === p.stopId);
   const where = i >= 0 ? `checkpoint ${stopLabel(h, i)}` : '';
-  if (!variants.length) return `${p.name || 'A puzzle'}: it’s at ${where}, but nobody who plays this hunt plays it there. Pick it for a team on the checkpoint’s Version tab, or take it off the checkpoint.`;
+  if (!variants.length) return `${p.name || 'A puzzle'}: it’s at ${where}, but nobody who plays this hunt plays it there. Pick a team on the checkpoint and give it this puzzle, or take it off the checkpoint.`;
   if (!puzzleAnswerOptional(p)) for (const v of variants) if (!v.answer) return `${p.name || 'A puzzle'}: ${where
-    ? `${v.team ? `${v.name} has` : 'the checkpoint has'} no answer at ${where}. Set it on the checkpoint${v.team ? `’s ${v.name} Version tab` : ''} (letters only).`
+    ? `${v.team ? `${v.name} has` : 'the checkpoint has'} no answer at ${where}. Set it on the checkpoint${v.team ? `, in ${v.name}’s version` : ''} (letters only).`
     : 'give it a sample word to preview it (letters only).'}`;
   const own = p.kind === 'jigsaw' ? jigsawProblem(p, variants)
     : p.kind === 'cipherWheel' ? wheelProblem(p, variants)
@@ -301,7 +301,7 @@ export function checkpointPuzzlesProblem(hunt: Hunt): string | null {
     for (const v of playedVersions(h)) {
       if (!v.team || puzzleFor(h, stop.id, v.key) || v.team.overrides[stop.id]?.answer) continue;
       if (!puzzleFor(h, stop.id, '')) continue; // nobody on the default either: the default question stands
-      return `${where}: ${v.name} has no physical puzzle there, so it would have to answer ${stop.answer?.value ? `“${stop.answer.value}”` : 'the default question'} without one. Pick its puzzle on its Version tab, or give it its own question and answer there.`;
+      return `${where}: ${v.name} has no physical puzzle there, so it would have to answer ${stop.answer?.value ? `“${stop.answer.value}”` : 'the default question'} without one. Pick its puzzle in its version, or give it its own question and answer there.`;
     }
   }
   return null;
@@ -542,7 +542,7 @@ export const hasPuzzleTeams = (h: Hunt) => !!h.puzzles?.some((p) => p.playedBy |
 /**
  * Move what older hunts kept on each puzzle onto its checkpoint: each version's answer (as the
  * puzzle used to write it), which puzzle each version plays (Stop.puzzleId, and a Builder team's
- * Version tab) and a team card's riddle (card text). Changes the hunt in place; does nothing to a
+ * version) and a team card's riddle (card text). Changes the hunt in place; does nothing to a
  * hunt already moved.
  */
 export function liftPuzzleTeams(h: Hunt): Hunt {

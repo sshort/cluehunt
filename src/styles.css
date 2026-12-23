@@ -299,6 +299,10 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 /* A puzzle card's Make it: numbered steps, ticked off as you go. */
 .make-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .make-step { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 10px; }
+.glue-pictures { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.glue-pictures figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.glue-pictures img { width: 100%; max-width: 340px; height: auto; background: var(--paper); border-radius: 10px; }
+.glue-pictures figcaption { line-height: 1.5; max-width: 340px; }
 .make-step p { margin: 0; line-height: 1.5; }
 .make-step label { cursor: pointer; }
 .make-step[data-state="done"] { opacity: .6; }
@@ -472,3 +476,47 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .game-way.main:hover { background: var(--green-hover); color: #fff; }
 .game-way-label { font-size: 17px; font-weight: 600; }
 .game-way-about { font-size: 13px; opacity: .8; }
+
+/* The checkpoint editor: the Overview's rows, whose each part is, and a phone's screens. */
+.fld:disabled { background: var(--paper); border-color: var(--line); color: var(--body); opacity: 1; cursor: default; }
+textarea.fld:disabled { resize: none; }
+.cp-row { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 10px 24px; padding: 20px 24px; border-top: 1px solid var(--line); }
+.cp-row:first-child { border-top: 0; }
+.cp-row-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.cp-row-head h2 { font-size: 15px; font-weight: 600; }
+.cp-row-head .cp-whose { flex-direction: column; align-items: flex-start; }
+.cp-part-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 12px; min-height: 28px; }
+.cp-part-head h3 { font-size: 13px; font-weight: 600; color: var(--body); }
+.cp-whose { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.cp-link { font-size: 13px; font-weight: 600; text-decoration: none; text-align: left; padding: 4px 0; }
+.cp-link:hover { text-decoration: underline; color: var(--green-hover); }
+.own-tag, .needs-tag { font-size: 12px; font-weight: 600; border-radius: 6px; padding: 4px 8px; background: var(--tint); color: var(--green-hover); }
+.needs-tag { background: var(--warn-bg); color: var(--brass-text); align-self: flex-start; }
+.cp-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; background: var(--paper); border-radius: 10px; padding: 10px 10px 10px 14px; }
+.cp-box > .grow { flex-basis: 180px; }
+.cp-thumb { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); background: var(--paper); flex: none; }
+.cp-sub { border-top: 1px solid var(--line); padding-top: 14px; }
+.cp-sentence { font-size: 14px; line-height: 1.5; }
+.cp-sentence::first-letter { text-transform: uppercase; }
+.cp-tab { padding: 22px 24px 26px; display: flex; flex-direction: column; gap: 18px; align-items: stretch; }
+.cp-band { background: var(--tint); padding: 10px 24px; font-size: 13px; line-height: 1.45; }
+.cp-code { font-size: 13px; font-weight: 600; letter-spacing: .06em; background: var(--sand); border-radius: 6px; padding: 5px 9px; }
+.cp-versions { display: flex; flex-wrap: wrap; gap: 2px; background: var(--sand); border-radius: 10px; padding: 3px; }
+.cp-versions button { border: 0; border-radius: 8px; min-height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; background: transparent; }
+.cp-versions button[aria-pressed="true"] { background: #fff; }
+.cp-menu { position: absolute; top: 100%; right: 0; margin-top: 6px; z-index: 20; padding: 8px; gap: 2px; width: 250px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.cp-phone { background: #fff; min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: calc(130px + env(safe-area-inset-bottom)); } /* room to scroll clear of the no-connection notice */
+.cp-phone-head { background: #fff; padding: 10px 20px 12px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border); }
+.cp-phone-head .cp-versions { align-self: flex-start; }
+.cp-phone-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid var(--line); padding: 14px 20px; }
+.cp-phone-title { font-size: 13px; font-weight: 600; color: var(--muted); }
+.cp-phone-body { font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.cp-chev { color: var(--muted); font-size: 24px; line-height: 1; }
+.cp-phone-foot { display: flex; gap: 10px; padding: 16px 20px; }
+.cp-phone-foot button { flex: 1; justify-content: center; min-height: 44px; }
+@media (max-width: 899px) {
+  .cp-row { grid-template-columns: minmax(0, 1fr); padding: 18px 20px; }
+  .cp-row-head .cp-whose { flex-direction: row; align-items: center; }
+  .cp-tab { padding: 18px 20px 26px; }
+  .cp-phone .cp-link { min-height: 40px; }
+}

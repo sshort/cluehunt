@@ -10,9 +10,11 @@ import { huntGoal } from '../shared/goal';
 import { sampleGps } from '../shared/hotcold';
 import { mapsPointUrl } from '../shared/gmaps';
 import { PictureField } from './PictureField';
+import { checkpointNeeds, checkpointSummary } from '../shared/checkpointInfo';
+import { teamName, teamPartsAt } from '../shared/teamParts';
 import { insertStop, moveStop, nextStopName } from '../shared/games';
 import { getDB, saveDraft, setStopGps } from '../shared/store';
-import type { Hunt, Stop } from '../shared/types';
+import type { ClueSet, Hunt, Stop } from '../shared/types';
 
 const PLACEHOLDER = /^\[.*\]$/;
 /** A reading vaguer than this isn't saved: a laptop's Wi-Fi guess can be hundreds of metres out. */
@@ -28,13 +30,15 @@ function setHunt(fn: (h: Hunt) => void) {
   saveDraft(next);
 }
 
-export function CheckpointList({ hunt, selectedId, onSelect, wide, onEditAll, canEdit }: {
+export function CheckpointList({ hunt, selectedId, onSelect, wide, onEditAll, canEdit, team }: {
   hunt: Hunt;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   wide: boolean;
   onEditAll: (id: string) => void;
   canEdit: boolean;
+  /** The Builder team whose version is showing: marks the checkpoints where it has its own. */
+  team?: ClueSet;
 }) {
   const [gpsNote, setGpsNote] = useState<Record<string, string>>({});
   const [drag, setDrag] = useState<{ from: number; to: number; dy: number } | null>(null);
@@ -110,6 +114,14 @@ export function CheckpointList({ hunt, selectedId, onSelect, wide, onEditAll, ca
     handle.addEventListener('pointercancel', onUp);
   };
 
+  /** Where teams differ: for one team's version, only where it has its own. */
+  const teamNote = (s: Stop) => {
+    if (team) return teamPartsAt(s, team).length ? `${teamName(team)} differ` : '';
+    const own = (hunt.clueSets ?? []).filter((t) => teamPartsAt(s, t).length);
+    return own.length > 1 ? 'Different for each team' : own.length ? `${teamName(own[0])} differ` : '';
+  };
+  const needs = (s: Stop) => checkpointNeeds(hunt, s, team?.id).map((n, i) => (i ? n.text.toLowerCase().replace('gps', 'GPS') : n.text)).join(', ');
+
   const quickCard = (s: Stop, i: number) => {
     const g = E.plannedGps(s);
     const isFinale = i === last;
@@ -176,8 +188,10 @@ export function CheckpointList({ hunt, selectedId, onSelect, wide, onEditAll, ca
                     {goal.word && i === goal.word.index && <span className="piece-badge letter" title={`Asks for the ${goal.word.title}`}>? word</span>}
                   </span>
                   <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {s.type}{s.findMe && !PLACEHOLDER.test(s.findMe) ? ` · ${s.findMe}` : ''}
+                    {checkpointSummary(hunt, s)}{!wide && s.findMe && !PLACEHOLDER.test(s.findMe) ? ` · ${s.findMe}` : ''}
                   </span>
+                  {teamNote(s) && <span className="small" style={{ fontWeight: 600, color: 'var(--green-hover)' }}>{teamNote(s)}</span>}
+                  {needs(s) && <span className="small" style={{ fontWeight: 600, color: 'var(--brass-text)' }}>{needs(s)}</span>}
                 </span>
                 {s.spotPhoto && <img src={s.spotPhoto} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, flex: 'none' }} />}
               </button>
@@ -195,8 +209,8 @@ export function CheckpointList({ hunt, selectedId, onSelect, wide, onEditAll, ca
   );
 }
 
-/** The spot at a glance, above the full editor: photo, description and GPS (edited in the Place tab). */
-export function SpotSummary({ stop, onPlace }: { stop: Stop; onPlace: () => void }) {
+/** The spot at a glance, on the Overview: photo, description and GPS (edited on Placement). */
+export function SpotSummary({ stop, onPlace }: { stop: Stop; onPlace?: () => void }) {
   const g = E.plannedGps(stop);
   const desc = stop.findMe && !PLACEHOLDER.test(stop.findMe) ? stop.findMe : '';
   if (!stop.spotPhoto && !desc && !g) return null;
@@ -207,7 +221,7 @@ export function SpotSummary({ stop, onPlace }: { stop: Stop; onPlace: () => void
         {desc && <span>{desc}</span>}
         <span className="muted">{g ? <>📍 {E.GPS_SOURCE[g.by]}{g.acc !== undefined ? ` (±${Math.round(g.acc)} m)` : ''} · <a href={mapsPointUrl(g)} target="_blank" rel="noreferrer">Google Maps</a></> : 'No GPS location'}</span>
       </span>
-      <button className="mini" onClick={onPlace}>Edit spot</button>
+      {onPlace && <button className="ghost sm" onClick={onPlace}>Open placement</button>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // Builder → Puzzles: physical mini-games the app makes the files for: a letter grid and mask, a
 // jigsaw, a cipher wheel, a QR tangram, a scytale, a torch-shadow sliceform and an acrostic. A puzzle is only a
 // design: its checkpoint says who plays it, each team's answer and what its team card says (the
-// Version tabs), and each team that plays it gets its own variant. Its files appear on Print →
+// version), and each team that plays it gets its own variant. Its files appear on Print →
 // Downloads, packed by team.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -104,7 +104,7 @@ export function PuzzlesSection() {
         <p className="muted" style={{ lineHeight: 1.5, margin: 0 }}>Physical puzzles to print, cut and make. Open one’s <b>Make it</b> to build and test it step by step.</p>
         <details className="small muted">
           <summary style={{ cursor: 'pointer' }}>How puzzles work</summary>
-          <p style={{ lineHeight: 1.5, margin: '6px 0 0' }}>A puzzle here is only its design. Its checkpoint says who plays it, each team’s answer and what goes on its team card (each Builder team’s <b>Version</b> tab), and every team that plays it gets its own variant, so tables can’t copy each other. Its files are on its Make it tab, and on <b>Print → Puzzle files</b> packed by team. Keep spare puzzles, and make ones for any hunt, in the <Link to="/workshop">Workshop</Link>.</p>
+          <p style={{ lineHeight: 1.5, margin: '6px 0 0' }}>A puzzle here is only its design. Its checkpoint says who plays it, each team’s answer and what goes on its team card (pick a team there for its own), and every team that plays it gets its own variant, so tables can’t copy each other. Its files are on its Make it tab, and on <b>Print → Puzzle files</b> packed by team. Keep spare puzzles, and make ones for any hunt, in the <Link to="/workshop">Workshop</Link>.</p>
         </details>
       </div>
       {puzzles.map((p) => <HuntPuzzleCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? '' : p.id)} startOn={params.get('tab') === 'make' && p.id === params.get('open') ? 'make' : undefined} />)}
@@ -456,12 +456,12 @@ export function PuzzleCard({ p, hunt, edit, onPlace, onRemove, open, onToggle, a
               {puzzleHasTeamCard(p) && <td className="small">{v.card || <span className="muted">its symbol</span>}</td>}
             </tr>)}</tbody>
           </table></div> : <span className="small" style={{ color: 'var(--brass-text)' }}>Nobody plays it at this checkpoint yet.</span>}
-          <span className="small muted">Players type {reads}. Who plays it, each team’s answer{puzzleHasTeamCard(p) ? ' and its team card' : ''} are set on <Link to={O.build()} onClick={() => openCheckpoint(p.stopId)}>checkpoint {E.stopLabel(hunt, stopIndex)}</Link>{sets.length ? ' (each Builder team on its Version tab)' : ''}, not here.</span>
+          <span className="small muted">Players type {reads}. Who plays it, each team’s answer{puzzleHasTeamCard(p) ? ' and its team card' : ''} are set on <Link to={O.build()} onClick={() => openCheckpoint(p.stopId)}>checkpoint {E.stopLabel(hunt, stopIndex)}</Link>{sets.length ? ' (each Builder team in its version)' : ''}, not here.</span>
         </div> : <div className="col" style={{ gap: 8 }}>
           <label className="lbl" style={{ maxWidth: 360 }}>Sample word{puzzleAnswerOptional(p) ? ' (optional)' : ''}
             <input className="fld sm" value={p.answer} placeholder="e.g. TINSEL" onChange={(e) => edit((x) => { x.answer = e.target.value; })} style={{ textTransform: 'uppercase', letterSpacing: '.08em' }} />
           </label>
-          <span className="small muted">Letters only, to preview it. Players type {reads}. {workshop ? 'In a hunt, the answer is its checkpoint’s (and each Builder team’s own, on its Version tab).' : 'Once it’s at a checkpoint, the answer is the checkpoint’s (a checkpoint with no answer yet takes this word), and each Builder team’s is on its Version tab. Until then it isn’t played, and doesn’t stop you publishing.'}</span>
+          <span className="small muted">Letters only, to preview it. Players type {reads}. {workshop ? 'In a hunt, the answer is its checkpoint’s (and each Builder team’s own, in its version).' : 'Once it’s at a checkpoint, the answer is the checkpoint’s (a checkpoint with no answer yet takes this word), and each Builder team’s is in its version. Until then it isn’t played, and doesn’t stop you publishing.'}</span>
         </div>}
 
         {problem && <div className="note small" role="status"><span><b>Not ready:</b> {problem.replace(/^[^:]+: /, '')}</span></div>}
@@ -508,10 +508,30 @@ export function playedByNames(p: MadePuzzle, hunt: Hunt): string {
 }
 
 /**
+ * The physical puzzle one version of a checkpoint plays, as a plain choice (the Overview, and a team
+ * following the default): none, one that's here, or one of the hunt's not at a checkpoint. `onMore`
+ * goes to the At the checkpoint tab, for the Workshop and team cards.
+ */
+export function PuzzleChoice({ stop, team, disabled, onMore }: { stop: Stop; team?: ClueSet; disabled?: boolean; onMore: () => void }) {
+  const { hunt, set } = useDraftPuzzles();
+  const here = puzzlesAt(hunt, stop.id);
+  const waiting = (hunt.puzzles ?? []).filter((p) => !puzzlePlaced(p, hunt));
+  const mine = puzzleFor(hunt, stop.id, team?.id ?? '');
+  if (!here.length && !waiting.length) return <span className="muted" style={{ fontSize: 14 }}>None here. {!disabled && <button type="button" className="linklike cp-link" onClick={onMore}>Add a puzzle</button>}</span>;
+  return (
+    <select className="fld sm" aria-label="Physical puzzle" disabled={disabled} value={mine?.id ?? ''} onChange={(e) => set((h) => choosePuzzleFor(h, stop.id, team?.id ?? '', e.target.value))}>
+      <option value="">None</option>
+      {here.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}</option>)}
+      {waiting.length > 0 && <optgroup label="This hunt’s puzzles not at a checkpoint">{waiting.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}</option>)}</optgroup>}
+    </select>
+  );
+}
+
+/**
  * A checkpoint's physical puzzles (its At the checkpoint tab): what's here and who plays each, and
  * adding one, from this hunt's puzzles not at a checkpoint yet or from the Workshop (copied into the
- * hunt). On a Builder team's Version tab (`team`), which puzzle that team plays, and what its team
- * card says. The answers are the checkpoint's own (and each team's, on its Version tab).
+ * hunt). In a Builder team's version (`team`), which puzzle that team plays, and what its team
+ * card says. The answers are the checkpoint's own (and each team's, in its version).
  */
 export function CheckpointPuzzles({ stop, team }: { stop: Stop; team?: ClueSet }) {
   const { hunt, set } = useDraftPuzzles();
@@ -568,7 +588,7 @@ export function CheckpointPuzzles({ stop, team }: { stop: Stop; team?: ClueSet }
         const who = playedByNames(p, hunt);
         return (
           <div key={p.id} className="note small" role="note" style={{ alignItems: 'center' }}>
-            <span style={{ flex: 1 }}><b>Physical puzzle:</b> {nameAndKind(p)}. {sets.length ? (who ? `Played here by ${who}.` : 'Nobody plays it here yet: pick it on a team’s Version tab.') : `It shows this checkpoint’s answer${stop.answer?.value ? ` (${puzzleWord(stop.answer.value)})` : ''}: set it below.`} Change the puzzle itself in <Link to={`${O.build('puzzles')}?open=${p.id}`}>Puzzles</Link>.</span>
+            <span style={{ flex: 1 }}><b>Physical puzzle:</b> {nameAndKind(p)}. {sets.length ? (who ? `Played here by ${who}.` : 'Nobody plays it here yet: pick it in a team’s version.') : `It shows this checkpoint’s answer${stop.answer?.value ? ` (${puzzleWord(stop.answer.value)})` : ''}: set it below.`} Change the puzzle itself in <Link to={`${O.build('puzzles')}?open=${p.id}`}>Puzzles</Link>.</span>
             <button className="mini" onClick={() => set((h) => { const x = h.puzzles?.find((y) => y.id === p.id); if (x) placePuzzle(h, x, ''); })} title="It stays in the hunt’s Puzzles, for later">Take off this checkpoint</button>
           </div>
         );
@@ -578,7 +598,7 @@ export function CheckpointPuzzles({ stop, team }: { stop: Stop; team?: ClueSet }
           <option value="">None</option>
           {here.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}</option>)}
         </select>
-        <span className="small muted">Each Builder team’s Version tab can pick another puzzle here, or none. The answer below is the default’s; a team’s own is on its Version tab.</span>
+        <span className="small muted">Each Builder team’s version can pick another puzzle here, or none. The answer below is the default’s; a team’s own is in its version.</span>
       </label>}
       {cardBox}
       <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
@@ -620,7 +640,7 @@ function GridSettings({ p, edit, variants, teams }: { p: GridMaskPuzzle; edit: E
           {noTeams && <label className="lbl" style={{ flex: '0 1 120px' }}>Table kits<select className="fld sm" value={p.kits ?? 4} onChange={(e) => edit((x) => { x.kits = +e.target.value; })}>{[2, 3, 4, 5, 6].map((k) => <option key={k}>{k}</option>)}</select></label>}
           <label className="lbl" style={{ flex: '1 1 320px' }}>Decoy words (blank for a built-in list)<input className="fld sm" value={p.decoys ?? ''} placeholder="e.g. BELL, NOEL, SNOW" onChange={(e) => edit((x) => { x.decoys = e.target.value || undefined; })} /></label>
         </div>
-        <span className="small muted">{noTeams ? 'With no Builder teams, every kit has the same answer; what differs is which grid is theirs.' : 'One kit per Builder team that plays it, each with its own symbol. What each team’s card says is on its checkpoint’s Version tab.'} Decoys need the same number of letters as the answer they stand in for.</span>
+        <span className="small muted">{noTeams ? 'With no Builder teams, every kit has the same answer; what differs is which grid is theirs.' : 'One kit per Builder team that plays it, each with its own symbol. What each team’s card says is in its checkpoint’s version.'} Decoys need the same number of letters as the answer they stand in for.</span>
         {noTeams ? <div className="scroll-x"><table>
           <thead><tr><th>Grid</th><th>Kit</th><th>Riddle on its team card (blank shows the symbol)</th></tr></thead>
           <tbody>{kits.map((k) => (
@@ -651,7 +671,7 @@ function JigsawSettings({ p, edit }: { p: JigsawPuzzle; edit: EditFn<JigsawPuzzl
         <label className="row small" style={{ gap: 8 }} title="Each team’s answer in big letters across the picture: the finished jigsaw shows the word they type in. It needs an answer at the checkpoint."><input type="checkbox" checked={p.answerOnPicture} onChange={(e) => edit((x) => { x.answerOnPicture = e.target.checked; })} />Print the answer across the picture</label>
       </div>
     </div>
-    {p.answerOnPicture && <span className="small muted" style={{ flex: '1 1 100%' }}><b>Print the answer across the picture:</b> each team’s answer at the checkpoint is printed in big letters over the picture, so the finished jigsaw shows the word to type in. It needs an answer at the checkpoint (each team’s on its Version tab). Untick it when the picture is the point, such as one the camera recognises at a Sight checkpoint.</span>}
+    {p.answerOnPicture && <span className="small muted" style={{ flex: '1 1 100%' }}><b>Print the answer across the picture:</b> each team’s answer at the checkpoint is printed in big letters over the picture, so the finished jigsaw shows the word to type in. It needs an answer at the checkpoint (each team’s in its version). Untick it when the picture is the point, such as one the camera recognises at a Sight checkpoint.</span>}
     {!p.answerOnPicture && <span className="small muted" style={{ flex: '1 1 100%' }}>Without the answer on the picture, the answer is optional. Give one if players find it another way (written on the back of the pieces, or a question about the picture); leave it blank when the picture is the clue itself, such as the thing a Sight checkpoint asks them to find. Then the puzzle sets no answer.</span>}
     {cutBy(p) === 'printThenCut' && !fitsPrintThenCut(p) && <span className="small" style={{ flex: '1 1 100%', color: 'var(--brass-text)' }}>Bigger than Cricut Print Then Cut’s {PRINT_THEN_CUT_MM.w} × {PRINT_THEN_CUT_MM.h} mm: fine to cut by hand, too big to print and cut on a Cricut.</span>}
   </>;
