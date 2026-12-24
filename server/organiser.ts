@@ -355,7 +355,7 @@ export async function copyAsDemo(q: Queryable, game: Game, organiserId: string, 
   if (problem) throw new ApiError(409, problem);
   const id = `g_${randomUUID()}`;
   const title = `${game.title.replace(/ \(demo\)$/, '')} (demo)`;
-  await q.query('insert into games (id, slug, title, created_by, demo) values ($1, $2, $3, $4, true)', [id, slug, title, organiserId]);
+  await q.query('insert into games (id, slug, title, created_by, demo, tags) select $1, $2, $3, $4, true, tags from games where id = $5', [id, slug, title, organiserId, game.id]);
   await q.query(`insert into game_members (game_id, organiser_id, role) values ($1, $2, 'owner')`, [id, organiserId]);
   await q.query('insert into hunt_drafts (game_id, hunt, saved_at, saved_by) select $1, hunt, saved_at, saved_by from hunt_drafts where game_id = $2', [id, game.id]);
   await q.query('insert into hunt_versions (game_id, version, hunt, published_at, published_by) select $1, version, hunt, published_at, published_by from hunt_versions where game_id = $2', [id, game.id]);

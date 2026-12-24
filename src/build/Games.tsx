@@ -5,7 +5,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHALLENGE_KINDS } from '../shared/challenges';
 import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS, noTrigger } from '../shared/features';
+import { gameStatus, isFiltered, NO_FILTERS, STATUS_NAMES } from '../shared/gameList';
 import type { NewGameFrom } from '../shared/games';
+import { GameListControls, useGameList } from './GameListControls';
 import { parseHuntFile, type ImportResult } from '../shared/io';
 import { blankHunt } from '../shared/games';
 import { JoinQrActions } from '../components/JoinQr';
@@ -313,6 +315,8 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
   const older = local.filter((g) => !g.cloud && !g.server && !g.sample);
   const canEdit = (g: ServerGame) => g.role === 'owner' || g.role === 'editor';
   const shown = mine && (app === 'build' ? mine.filter(canEdit) : mine);
+  const list = useGameList(shown ?? [], app);
+  const filtered = isFiltered(list.filters);
   return (
     <div className="desk">
       <OrgNav />
@@ -348,9 +352,16 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
             ) : shown.length === 0 ? (
               <span className="muted" style={{ padding: '0 16px 16px' }}>No games yet. {app === 'build' ? 'Press + New game to make one.' : <Link to="/build/games">Make one in the Builder.</Link>}</span>
             ) : (
-              <ul className="game-cards">
-                {shown.map((g) => <GameCard key={g.id} game={g} app={app} />)}
-              </ul>
+              <>
+                {(shown.length > 1 || filtered) && <GameListControls list={list} roleNames={ROLE_NAMES} />}
+                {list.shown.length === 0 ? (
+                  <span className="muted" style={{ padding: '0 16px 16px' }}>No games match. <button className="mini" onClick={() => list.setFilters(NO_FILTERS)}>Show all games</button></span>
+                ) : (
+                  <ul className="game-cards">
+                    {list.shown.map((g) => <GameCard key={g.id} game={g} app={app} />)}
+                  </ul>
+                )}
+              </>
             )}
           </section>
         )}
@@ -386,11 +397,8 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
 export function RunChip({ game, big }: { game: ServerGame; big?: boolean }) {
   const r = game.run;
   const joined = r && r.teams ? ` · ${r.teams} team${r.teams === 1 ? '' : 's'}` : '';
-  const [cls, text] = !game.version
-    ? ['draft', 'Not published']
-    : !r || r.status === 'waiting'
-      ? ['waiting', `Not started${r?.teams ? ` · ${r.teams} joined` : ''}`]
-      : r.status === 'live' ? ['live', `Live${joined}`] : r.status === 'paused' ? ['paused', `Paused${joined}`] : ['ended', 'Ended'];
+  const cls = gameStatus(game);
+  const text = STATUS_NAMES[cls] + (cls === 'waiting' ? (r?.teams ? ` · ${r.teams} joined` : '') : cls === 'live' || cls === 'paused' ? joined : '');
   return <span className={`run-chip ${cls}${big ? ' big' : ''}`}>{cls === 'live' && <span className="run-dot" aria-hidden />}{text}</span>;
 }
 
@@ -407,10 +415,13 @@ function GameCard({ game: g, app }: { game: ServerGame; app: 'build' | 'gm' }) {
   const main = mainAction(g, app);
   return (
     <li className="game-card">
-      <Link to={`/games/${encodeURIComponent(g.slug)}`} state={{ from: app }} className="game-card-main" aria-label={`${g.title} (${g.slug}): details`}>
+      <Link to={`/games/${encodeURIComponent(g.slug)}`} state={{ from: app }} className="game-card-main" aria-label={`${g.title} (${g.slug}): details${g.tags?.length ? `. Tags: ${g.tags.join(', ')}` : ''}`}>
         <span className="game-card-title">{g.title}</span>
         <span className="game-card-meta">/g/{g.slug} · {ROLE_NAMES[g.role] ?? g.role}{g.version ? ` · v${g.version}` : ''}</span>
-        <RunChip game={g} />
+        <span className="game-tags">
+          <RunChip game={g} />
+          {g.tags?.map((t) => <span key={t} className="game-tag">{t}</span>)}
+        </span>
       </Link>
       <span className="game-card-chev" aria-hidden>›</span>
       <Link to={main.to} className="primary-sm game-card-go">{main.label}</Link>

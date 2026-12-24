@@ -33,6 +33,7 @@
 //   PUT  /api/organiser/games/:slug/draft {hunt, baseSavedAt?}
 //   POST /api/organiser/games/:slug/publish
 //   PATCH /api/organiser/games/:slug {slug}  change the link (old links stop working)
+//   PUT  /api/organiser/games/:slug/tags {tags}      (owners, editors) replace its tags, for finding it in the games lists
 //   GET  /api/organiser/games/:slug/members          who can open the game, and their roles
 //   PUT  /api/organiser/games/:slug/members {email, role}   (owners) add someone or change their role
 //   DELETE /api/organiser/games/:slug/members/:organiserId  (owners) take someone off
@@ -542,6 +543,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const slug = text(b.slug, 64);
     await db.tx(async (q) => G.changeSlug(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), slug));
     return c.json({ slug });
+  });
+
+  app.put('/organiser/games/:slug/tags', async (c) => {
+    const b = await body(c);
+    return c.json({ tags: await db.tx(async (q) => G.setTags(q, await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT), b.tags)) });
   });
 
   app.delete('/organiser/games/:slug', async (c) => {

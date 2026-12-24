@@ -5,6 +5,7 @@ import { cleanDay, normalizeCode, type EventDay } from '../src/shared/engine';
 import { featuresOf } from '../src/shared/features';
 import { clueSetPublishProblem } from '../src/shared/clueSets';
 import { blankHunt, refreshRehearsal, refreshSetup, rehearsalFor, setupFor } from '../src/shared/games';
+import { cleanTags } from '../src/shared/gameList';
 import { exportPackage, parseHuntFile } from '../src/shared/io';
 import { slugError, slugify, uniqueSlug } from '../src/shared/slug';
 import type { DB, Hunt, KitItem, RehearsalCheck, SetupItem } from '../src/shared/types';
@@ -111,8 +112,8 @@ export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerI
 }
 
 export async function myGames(q: Queryable, organiserId: string) {
-  const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string; demo: boolean }>(
-    `select g.id, g.slug, g.title, m.role, l.version, l.published_at, d.saved_at, g.demo
+  const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string; created_at: string; demo: boolean; tags: string[] }>(
+    `select g.id, g.slug, g.title, m.role, l.version, l.published_at, d.saved_at, g.created_at, g.demo, g.tags
      from game_members m join games g on g.id = m.game_id
      join hunt_drafts d on d.game_id = g.id
      left join (${LATEST}) l on l.game_id = g.id
@@ -120,7 +121,7 @@ export async function myGames(q: Queryable, organiserId: string) {
     [organiserId],
   )).rows;
   const runs = await runSummaries(q, rows.map((r) => r.id));
-  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at), demo: r.demo, run: runs.get(r.id)! }));
+  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at), createdAt: isoOrNull(r.created_at), demo: r.demo, tags: r.tags, run: runs.get(r.id)! }));
 }
 
 export interface RunSummary {
@@ -251,6 +252,14 @@ export async function changeSlug(q: Queryable, game: GameRow, slug: string) {
   const problem = await slugProblem(q, slug, game.id);
   if (problem) throw new ApiError(409, problem);
   await q.query('update games set slug = $2 where id = $1', [game.id, slug]);
+}
+
+/** Replace a game's tags; returns them as kept. */
+export async function setTags(q: Queryable, game: GameRow, input: unknown): Promise<string[]> {
+  const tags = cleanTags(input);
+  if (typeof tags === 'string') throw new ApiError(400, tags);
+  await q.query('update games set tags = $2 where id = $1', [game.id, JSON.stringify(tags)]);
+  return tags;
 }
 
 /** Who can open this game, and their roles: owners first, then by name. */

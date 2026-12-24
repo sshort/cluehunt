@@ -1796,3 +1796,13 @@ hunt design, so they now live in **Games Master → Event day** (`/gm/:slug/day`
   in place of the banner above the editor. **Issues** still lists everything.
 - **Rollback:** no data or schema change, so redeploy the image before it, or revert the PR. `main` before
   it was commit `2317ddd` (tag `before-checkpoint-editor-redesign`).
+
+### Tags, filters and sorting in Your games (2026-12-24)
+
+- **Storage:** `games.tags`, a JSON list of strings (migration `018_game_tags`). They belong to the game,
+  not the hunt: shared by everyone on it, and never in drafts, versions, hunt files or what phones get.
+  Set with `PUT /api/organiser/games/:slug/tags` (owners and editors; not with an API key).
+- **The list:** `src/shared/gameList.ts` cleans tags, and searches, filters and sorts;
+  `src/build/GameListControls.tsx` is the row above the list. All in the browser: the server still
+  sends every game. The default order is now recently edited (it was oldest first).
+- **Rollback:** the column is additive, and older images ignore it.
