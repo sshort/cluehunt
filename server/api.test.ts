@@ -434,6 +434,24 @@ describe('organiser games', () => {
     expect(list.find((g: { slug: string }) => g.slug === 'garden-do').title).toBe('Garden Party');
   });
 
+  it('tags: owners and editors set them, everyone on the game sees them, players never do', async () => {
+    const tagsOf = async (cookie: string, slug = 'sedgeford') => (await call('GET', '/organiser/games', { cookie })).json.games.find((g: { slug: string }) => g.slug === slug)?.tags;
+    const put = (cookie: string, tags: unknown) => call('PUT', '/organiser/games/sedgeford/tags', { cookie, body: { tags } });
+    expect(await tagsOf(owner)).toEqual([]);
+    expect((await put(owner, [' #Christmas ', 'christmas', 'Big  house'])).json).toEqual({ tags: ['Christmas', 'Big house'] });
+    expect(await tagsOf(owner)).toEqual(['Christmas', 'Big house']);
+    expect((await put(owner, 'Christmas')).status).toBe(400);
+    expect((await put(owner, ['x'.repeat(31)])).status).toBe(400);
+    expect((await put(other, ['Mine'])).status).toBe(404);
+    const gm = await login('gm@example.com');
+    await call('PUT', '/organiser/games/sedgeford/members', { cookie: owner, body: { email: 'gm@example.com', role: 'gm' } });
+    expect(await tagsOf(gm)).toEqual(['Christmas', 'Big house']);
+    expect((await put(gm, [])).status).toBe(403);
+    for (const path of ['/games/sedgeford', '/play/sedgeford']) expect(JSON.stringify((await call('GET', path)).json)).not.toContain('Big house');
+    expect(await tagsOf(owner)).toEqual(['Christmas', 'Big house']);
+    expect((await put(owner, [])).json).toEqual({ tags: [] });
+  });
+
   it('roles: a games master can read but not edit; the last owner stays', async () => {
     expect((await call('PUT', '/organiser/games/sedgeford/members', { cookie: owner, body: { email: 'gm@example.com', role: 'gm' } })).status).toBe(200);
     const gm = await login('gm@example.com');
@@ -1429,6 +1447,7 @@ describe('API keys and export', () => {
       ['POST', '/organiser/games/sedgeford/publish', {}],
       ['DELETE', '/organiser/games/pushed-game', undefined],
       ['PATCH', '/organiser/games/pushed-game', { slug: 'other' }],
+      ['PUT', '/organiser/games/pushed-game/tags', { tags: ['x'] }],
       ['PUT', '/organiser/games/sedgeford/members', { email: 'x@example.com', role: 'editor' }],
       ['PUT', '/organiser/games/sedgeford/state', { rehearsalNotes: 'x' }],
       ['POST', '/organiser/games/sedgeford/events', { events: [] }],

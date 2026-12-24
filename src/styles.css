@@ -460,6 +460,17 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .game-card-meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .game-card-chev { color: var(--muted); font-size: 22px; line-height: 1; }
 .game-card-go { flex: none; }
+.game-filters { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 8px; }
+.game-filter-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-filter-row > select { flex: 1 1 140px; width: auto; min-width: 0; }
+.game-filter-row > .game-search { flex: 3 1 240px; width: auto; min-width: 0; }
+.game-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.game-tag { display: inline-flex; align-items: center; font-size: 12px; border-radius: 6px; padding: 3px 8px; border: 1px solid var(--border); background: #fff; color: var(--body); overflow-wrap: anywhere; }
+.game-tag.edit { font-size: 14px; padding: 0 0 0 10px; min-height: 36px; }
+.game-tag.edit:not(:has(button)) { padding-right: 10px; }
+.game-tag button { width: 36px; height: 36px; border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; }
+.game-tag button:hover:not(:disabled) { color: var(--error); }
+@media (max-width: 600px) { .game-filters .chip { min-height: 36px; padding: 6px 12px; } }
 .run-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 10px; background: var(--sand); color: #4A524D; }
 .run-chip .run-dot { width: 8px; height: 8px; background: var(--green); }
 .run-chip.live { background: var(--tint); color: var(--green-hover); }

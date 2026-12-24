@@ -299,6 +299,12 @@ create table run_log (
 create index run_log_game on run_log (game_id, id);
 `,
   },
+  {
+    // Organisers' labels for finding a game in Your games (a list of strings). They're the game's, not
+    // the hunt's: never in a draft, a published version or a hunt file, so players don't get them.
+    id: '018_game_tags',
+    sql: `alter table games add column tags jsonb not null default '[]'::jsonb;`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

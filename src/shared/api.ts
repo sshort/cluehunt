@@ -97,7 +97,10 @@ export interface ServerGame {
   version: number | null;
   publishedAt: string | null;
   savedAt: string | null;
+  createdAt?: string | null;
   demo?: boolean;
+  /** Organisers' labels for finding it in the games lists (gameList.ts). */
+  tags?: string[];
   /** Where its live run is: not started (waiting), live, paused or ended; who has joined. */
   run?: { status: 'waiting' | 'live' | 'paused' | 'ended'; teams: number; players: number; startedAt: number | null };
 }
@@ -204,6 +207,7 @@ export const api = {
   removeMember: (slug: string, organiserId: string) => call<{ ok: true }>('DELETE', `${org(slug)}/members/${encodeURIComponent(organiserId)}`),
   deleteGame: (slug: string) => call<{ ok: true }>('DELETE', `${org(slug)}`, { confirm: slug }),
   changeSlug: (slug: string, to: string) => call<{ slug: string }>('PATCH', `${org(slug)}`, { slug: to }),
+  setTags: (slug: string, tags: string[]) => call<{ tags: string[] }>('PUT', `${org(slug)}/tags`, { tags }),
   examples: () => call<{ examples: ExampleHunt[] }>('GET', '/organiser/examples'),
   exampleFile: async (name: string): Promise<string> => {
     const res = await fetch(`/api/organiser/examples/${encodeURIComponent(name)}`, { credentials: 'same-origin' });

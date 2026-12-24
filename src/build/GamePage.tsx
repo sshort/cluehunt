@@ -8,6 +8,8 @@ import { useOrganiser } from '../auth/organiser';
 import { api, type ServerGame } from '../shared/api';
 import { fmtClock } from '../shared/engine';
 import { buildPath, gmPath, joinPath } from '../shared/slug';
+import { allTags } from '../shared/gameList';
+import { GameTags } from './GameTags';
 import { DeleteGameDialog, mainAction, ROLE_NAMES, RunChip } from './Games';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -20,12 +22,13 @@ export function GamePage() {
   const { who } = useOrganiser();
   const signedIn = !!who && who !== 'offline';
   const [game, setGame] = useState<ServerGame | null | undefined>(undefined);
+  const [known, setKnown] = useState<string[]>([]); // the tags on all your games, to pick from
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!signedIn) return;
-    api.myGames().then((r) => setGame(r.games.find((g) => g.slug === slug) ?? null), (err) => setError(err.message));
+    api.myGames().then((r) => { setGame(r.games.find((g) => g.slug === slug) ?? null); setKnown(allTags(r.games)); }, (err) => setError(err.message));
   }, [signedIn, slug]);
   const back = from === 'build' ? '/build/games' : '/gm';
 
@@ -97,6 +100,8 @@ export function GamePage() {
       </span>
       <span className="small muted">The QR code to show or print, with the starter key, is under <b>Join QR</b> in the console.</span>
     </section>
+
+    <GameTags key={game.slug} game={game} known={known} canEdit={canEdit} onChange={(tags) => setGame({ ...game, tags })} />
 
     {game.role === 'owner' && (
       <section className="card r16" style={{ gap: 8, borderColor: '#E3C3BA' }}>
