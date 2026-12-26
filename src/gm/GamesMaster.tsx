@@ -169,7 +169,7 @@ function ScoreDetails({ state: s, rank, tie, now, onClose }: { state: E.TeamStat
     <dialog ref={ref} className="install-dialog" aria-label={`Score details for ${s.team.name}`} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current?.close()} style={{ width: 'min(560px, calc(100vw - 32px))', maxWidth: 'none', maxHeight: '85vh', overflowY: 'auto' }}>
       <div className="col" style={{ gap: 14 }}>
         <div className="spread" style={{ gap: 12 }}><h2 style={{ fontSize: 20, fontWeight: 600 }}>{s.team.name} · score details</h2><button className="mini" onClick={() => ref.current?.close()}>Close</button></div>
-        <div className="small muted">{rank ? `Rank #${rank}` : 'Not started'} · {s.finished ? 'Finished' : s.started ? `${s.index} checkpoints solved` : 'Not started'} · {s.started ? `${E.fmtDuration(E.elapsedMs(s, now))} elapsed${s.finished ? '' : ' so far'}` : 'No elapsed time'}</div>
+        <div className="small muted">{rank ? `Rank #${rank}` : 'Not started'} · {s.finished ? 'Finished' : s.started ? `${s.index} checkpoints solved` : 'Not started'} · {s.started ? `${E.fmtDuration(E.elapsedMs(s, now))} elapsed${s.finished || s.huntEndedAt ? '' : ' so far'}` : 'No elapsed time'}</div>
         <div className="col" style={{ gap: 6 }}>
           {s.breakdown.length === 0 && <span className="small muted">No points earned or lost yet.</span>}
           {s.breakdown.map((b, i) => <div key={i} className="spread small" style={{ gap: 12, borderBottom: '1px solid var(--border)', paddingBottom: 5 }}><span>{b.label}</span><b style={{ color: b.pts < 0 ? 'var(--error)' : undefined, whiteSpace: 'nowrap' }}>{b.pts > 0 ? '+' : ''}{b.pts}</b></div>)}
@@ -386,7 +386,7 @@ export function GamesMaster() {
                             <span className="row" style={{ gap: 7 }}><TeamDot color={colorFor(s.team.id)} piece={pieces.get(s.team.id)} logo={logoOf(s.team.id)} name={s.team.name} onPick={() => setPieceFor(s.team.id)} /><b style={{ fontWeight: 600 }}>{s.team.name}</b></span>
                             <span className="small muted" title={players.map((p) => p.name).join(', ')} style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis' }}>{players.length ? players.map((p) => p.name).join(', ') : 'No players yet'}{day.waves ? ` · wave ${s.team.wave}` : ''}</span>
                             {isSoloCode(s.team.code) && players.some((p) => (soloNames.get(p.name.trim().toLowerCase()) ?? 0) > 1) && <span className="small" style={{ color: 'var(--brass-text)', fontWeight: 600 }} title="Another solo player has the same name: maybe one person on two phones or browsers. Players → Remove takes out the spare.">Possible duplicate</span>}
-                            {s.helpAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Asked for help {E.fmtClock(s.helpAt)}</span>}
+                            {s.helpAt && !s.huntEndedAt && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Asked for help {E.fmtClock(s.helpAt)}</span>}
                             {s.awaiting && <span className="small" style={{ color: 'var(--brass-text)', fontWeight: 600 }}>Waiting for you to check {s.stop?.name ?? 'this checkpoint'} · since {E.fmtClock(s.awaiting.t)}</span>}
                             {flag && !s.helpAt && !s.awaiting && <span className="small" style={{ color: 'var(--error)', fontWeight: 600 }}>Needs attention</span>}
                           </div>

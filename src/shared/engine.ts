@@ -199,12 +199,13 @@ export interface SessionState {
   wavesStarted: Map<number, number>;
   paused: boolean;
   ended: boolean;
+  endedAt: number | null; // when End hunt was pressed (null while it runs, or after Undo end)
   revealed: boolean;
   announcements: HuntEvent[];
 }
 
 export function sessionState(events: HuntEvent[], session: SessionKind): SessionState {
-  const s: SessionState = { wavesStarted: new Map(), paused: false, ended: false, revealed: false, announcements: [] };
+  const s: SessionState = { wavesStarted: new Map(), paused: false, ended: false, endedAt: null, revealed: false, announcements: [] };
   // An undo names what it takes back, so it works whatever order the events arrive in.
   const undone = new Set(events.flatMap((e) => (e.kind === 'unend' && e.session === session && Array.isArray(e.data?.undoes) ? e.data.undoes : [])));
   for (const e of events) {
@@ -212,7 +213,10 @@ export function sessionState(events: HuntEvent[], session: SessionKind): Session
     if (e.kind === 'wave') s.wavesStarted.set(Number(e.data?.n), e.t);
     else if (e.kind === 'pause') s.paused = true;
     else if (e.kind === 'resume') s.paused = false;
-    else if (e.kind === 'end') s.ended = true;
+    else if (e.kind === 'end') {
+      s.ended = true;
+      s.endedAt = Math.min(s.endedAt ?? e.t, e.t); // pressed twice: the first one counts
+    }
     else if (e.kind === 'reveal') s.revealed = true;
     else if (e.kind === 'announce') s.announcements.push(e);
   }
@@ -227,7 +231,8 @@ export function sessionWhenRecorded(events: HuntEvent[], session: SessionKind, a
   const now = sessionState(events, session);
   if (!now.ended && !now.paused) return now;
   const then = sessionState(events.filter((e) => e.t <= at || !['end', 'pause', 'resume'].includes(e.kind)), session);
-  return { ...now, ended: now.ended && then.ended, paused: now.paused && then.paused };
+  const ended = now.ended && then.ended;
+  return { ...now, ended, endedAt: ended ? now.endedAt : null, paused: now.paused && then.paused };
 }
 
 /** An End hunt that takes longer than this to reach the server is too old to act on. */
@@ -339,6 +344,7 @@ export interface TeamState {
   stop: Stop | null; // current stop
   finished: boolean;
   finishedAt: number | null;
+  huntEndedAt: number | null; // when the hunt ended for everyone: this team's clocks stop there
   arrivedAt: number | null; // when the current stop became active
   found: boolean; // current stop's trigger found
   challengeDone: boolean; // current stop's challenge solved (true when it has none)
@@ -387,6 +393,7 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
     stop: hunt.stops[0] ?? null,
     finished: false,
     finishedAt: null,
+    huntEndedAt: session.endedAt,
     arrivedAt: waveStart,
     found: false,
     challengeDone: !linkChallenge(hunt, 0),
@@ -523,14 +530,19 @@ export function deriveTeam(hunt: Hunt, team: Team, allEvents: HuntEvent[], sessi
   return st;
 }
 
+/** The time a team's clocks show: now, or when the hunt ended. */
+function clockAt(st: TeamState, now: number): number {
+  return Math.min(now, st.huntEndedAt ?? now);
+}
+
 export function minutesAtStop(st: TeamState, now: number): number {
   if (!st.arrivedAt || st.finished) return 0;
-  return Math.max(0, (now - st.arrivedAt) / MIN);
+  return Math.max(0, (clockAt(st, now) - st.arrivedAt) / MIN);
 }
 
 export function elapsedMs(st: TeamState, now: number): number {
   if (!st.startedAt) return 0;
-  return (st.finishedAt ?? now) - st.startedAt;
+  return Math.max(0, (st.finishedAt ?? clockAt(st, now)) - st.startedAt);
 }
 
 /** The countdown warnings phones give, in minutes left. */
@@ -550,8 +562,9 @@ export function countdownStage(leftMs: number | null): 15 | 5 | 'up' | null {
   return passed.length ? passed[passed.length - 1] : null;
 }
 
+/** Whether a team needs the Games Master now. Never once the hunt has ended. */
 export function isFlagged(hunt: Hunt, st: TeamState, now: number): boolean {
-  return st.started && !st.finished && (st.helpAt !== null || st.awaiting !== null || minutesAtStop(st, now) >= hunt.scoring.flagAfterMin);
+  return st.started && !st.finished && !st.huntEndedAt && (st.helpAt !== null || st.awaiting !== null || minutesAtStop(st, now) >= hunt.scoring.flagAfterMin);
 }
 
 export type HotColdStatus = { available: false; reason: 'off' | 'indoor' | 'locked' | 'finished' | 'not-started'; unlocksInMs?: number } | { available: true };
