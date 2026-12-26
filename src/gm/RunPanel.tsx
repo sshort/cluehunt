@@ -54,7 +54,7 @@ export function RunPanel({ newRun, resetting }: { newRun: () => void; resetting:
   const status = session.ended ? 'ended' : session.paused ? 'paused' : started ? 'live' : 'waiting';
   const word = { ended: 'Ended', paused: 'Paused', live: 'Live', waiting: 'Not started' }[status];
   const clock = started
-    ? [`Started ${E.fmtClock(firstStart)}`, `${Math.round((now - firstStart) / 60_000)} min in`, day.waves && latest && latest[0] > 1 ? `wave ${latest[0]} started ${E.fmtClock(latest[1])}` : ''].filter(Boolean).join(' · ')
+    ? [`Started ${E.fmtClock(firstStart)}`, session.endedAt ? `ended ${E.fmtClock(session.endedAt)} after ${Math.max(0, Math.round((session.endedAt - firstStart) / 60_000))} min` : `${Math.round((now - firstStart) / 60_000)} min in`, day.waves && latest && latest[0] > 1 ? `wave ${latest[0]} started ${E.fmtClock(latest[1])}` : ''].filter(Boolean).join(' · ')
     : '';
   const facts = status === 'waiting'
     ? states.length

@@ -214,6 +214,24 @@ describe('engine', () => {
     expect(E.rankTeams([a, b, c], 1000).map((r) => r.st.team.id)).toEqual(['c', 'b', 'a']);
   });
 
+  it('End hunt stops the clocks and the attention flags; Undo end starts them again', () => {
+    const h = harness();
+    h.push([{ kind: 'help', teamId: 't1', stopId: h.hunt.stops[0].id }]);
+    const end = T0 + 40 * 60_000;
+    const later = end + 3 * 3600_000;
+    const at = (events: HuntEvent[]) => E.deriveTeam(h.hunt, team, events, E.sessionState(events, 'live'));
+    const running = at(h.events);
+    expect(E.isFlagged(h.hunt, running, end)).toBe(true);
+    const ended: HuntEvent[] = [...h.events, { id: 'end1', t: end, kind: 'end', session: 'live' }, { id: 'end2', t: end + 60_000, kind: 'end', session: 'live' }];
+    const st = at(ended);
+    expect(E.minutesAtStop(st, later)).toBe(E.minutesAtStop(running, end));
+    expect(E.elapsedMs(st, later)).toBe(E.elapsedMs(running, end));
+    expect(E.isFlagged(h.hunt, st, later)).toBe(false);
+    const undone = at([...ended, { id: 'un', t: later, kind: 'unend', session: 'live', data: { undoes: ['end1', 'end2'] } }]);
+    expect(E.elapsedMs(undone, later)).toBe(E.elapsedMs(running, later));
+    expect(E.isFlagged(h.hunt, undone, later)).toBe(true);
+  });
+
   it('seed DB produces flagged live teams and a complete dry run', () => {
     const now = Date.now();
     const db = seedDB(now);
