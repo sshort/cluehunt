@@ -512,6 +512,8 @@ export function startSync(id: string): () => void {
   const tick = () => {
     if (document.visibilityState === 'visible') void syncOnce(id);
   };
+  // Not joined yet: pull() has no token to sync with, so fetch the public preview again (it may have been republished).
+  if (id === tab.openId && !getMe()?.token) void freshPreview(id, meta.slug, getMe()?.run);
   tick();
   const timer = setInterval(tick, SYNC_MS);
   window.addEventListener('online', tick);

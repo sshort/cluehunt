@@ -46,6 +46,10 @@ export function Join() {
     setTeamCode('');
     setMode(f.teams ? 'team' : 'solo');
   }, [hunt.liveRun]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Teams switched off in a newer version while this screen was open: there's no team to join.
+  useEffect(() => {
+    if (!f.teams) setMode((m) => (m === 'team' ? 'solo' : m));
+  }, [f.teams]);
   const [sameName, setSameName] = useState(''); // the name someone already plays solo under
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
