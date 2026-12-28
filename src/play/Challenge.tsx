@@ -13,6 +13,8 @@ import { answer, solveChallenge, teamState, useDB, useMe } from '../shared/store
 import type { Challenge, MarbleDir, Stop } from '../shared/types';
 import { useGameLinks } from './GameRoutes';
 import { PlayShell } from './PlayShell';
+import { clueSteps } from '../shared/clueSteps';
+import { Steps } from './Steps';
 import { CarolChimes, CrackerSnap, FairyLights, SleighRoute, WrappingFold } from './XmasGames';
 import { CompassLock, Cryptex, RhythmKnock, ScratchCard, ShakeCharge, SteadyHand } from './FirstWaveGames';
 
@@ -38,14 +40,22 @@ function ChallengeForCurrentStop() {
 
 /** Runs the challenge for `stop` and submits the result. Used by /play/challenge and the tag link. */
 export function StopChallenge({ stop }: { stop: Stop }) {
+  const db = useDB();
   const me = useMe()!;
   const nav = useNavigate();
   const L = useGameLinks();
+  const { hunt } = teamState(db, me.team);
+  const next = useRef<HTMLDivElement>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [asking, setAsking] = useState(false); // solved, and the stop's answer comes next: ask it here
   const [input, setInput] = useState('');
   const c = stop.challenge!;
+  const steps = clueSteps(hunt, stop, { found: true, challengeDone: asking });
+  // The question appears under the puzzle, often off the bottom of the screen: bring it into view.
+  useEffect(() => {
+    if (asking) next.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [asking]);
 
   const check = () => {
     const r = answer(me, input);
@@ -71,7 +81,7 @@ export function StopChallenge({ stop }: { stop: Stop }) {
         setTimeout(() => nav(L.play('finale')), 1400);
       } else if (stop.answer) {
         // The answer is often in the solved puzzle (a tag, a word): keep it on screen while they type.
-        setMsg({ ok: true, text: 'Unlocked! Now answer below.' });
+        setMsg({ ok: true, text: '' });
         setAsking(true);
       } else {
         setMsg({ ok: true, text: 'Unlocked! One more step on the clue screen.' });
@@ -86,19 +96,21 @@ export function StopChallenge({ stop }: { stop: Stop }) {
   return (
     <section className="card r16" style={{ gap: 12 }}>
       <div className="row" style={{ gap: 6 }}><span className="tag green">{C.challengeName(c.kind)}</span><span className="tag">{stop.code}</span><span style={{ marginLeft: 'auto' }}><SoundToggle /></span></div>
+      {!asking && <Steps steps={steps} />}
       <h1 className="display" style={{ fontSize: 24 }}>{c.title}</h1>
       <p style={{ fontSize: 15, lineHeight: 1.5 }}>{c.prompt}</p>
       <ChallengeWidget key={attempt} challenge={c} seedKey={stop.code} title={stop.name} onDone={submit} disabled={!!msg?.ok} />
+      {asking && <div ref={next}><Steps steps={steps} /></div>}
       {asking && stop.instruction && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
       {asking && stop.answer && (
-        <label className="lbl" style={{ color: 'var(--ink)' }}>{stop.answer.prompt}
+        <label className="lbl" style={{ color: 'var(--ink)', fontSize: 17, lineHeight: 1.4 }}>{stop.answer.prompt}
           <div className="row">
             <input className="fld grow" placeholder="Digit or word" value={input} inputMode={stop.answer.match === 'number' ? 'numeric' : 'text'} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && input.trim() && check()} />
             <button className="btn" onClick={check} disabled={!input.trim()}>Check</button>
           </div>
         </label>
       )}
-      {msg && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
+      {msg?.text && <div className={msg.ok ? 'ok' : 'err'} role="status">{msg.text}</div>}
       <Link to={L.play('clue')} className="small" style={{ alignSelf: 'center' }}>{asking ? 'Back to my clue (the puzzle won’t open again)' : 'Back to my clue'}</Link>
     </section>
   );

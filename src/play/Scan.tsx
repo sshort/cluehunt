@@ -20,7 +20,7 @@ export function describe(r: E.CodeResult): { ok: boolean; title: string; text: s
     case 'solved':
       return { ok: true, title: `Found: ${r.stop.name}`, text: 'Checkpoint solved!' };
     case 'found':
-      return { ok: true, title: `Found: ${r.stop.name}`, text: r.stop.type === 'Lockbox' ? 'Now open the cryptex.' : 'One more step: answer on the clue screen.' };
+      return { ok: true, title: `Found: ${r.stop.name}`, text: r.stop.type === 'Lockbox' ? 'Now open the cryptex.' : 'That’s this step done. Next: answer a question.' };
     case 'challenge':
       return { ok: true, title: `Found: ${r.stop.name}`, text: `One more step: solve the puzzle (${r.stop.challenge!.title}) to carry on.` };
     case 'closed':
@@ -93,7 +93,7 @@ function ScanBody() {
     const r = scanCode(me, raw);
     const d = describe(r);
     setResult(d);
-    if (d.ok) (r.kind === 'challenge' ? fx.step() : fx.success());
+    if (d.ok) (r.kind === 'solved' ? fx.success() : fx.step());
     else fx.fail();
     if (d.ok) timer.current = window.setTimeout(() => nav(L.play(r.kind === 'challenge' ? 'challenge' : r.kind === 'solved' ? 'done' : r.kind === 'found' && r.stop.type === 'Lockbox' ? 'finale' : 'clue')), r.kind === 'challenge' ? 900 : 1400);
   };
@@ -122,7 +122,7 @@ function ScanBody() {
 
       {result && (
         <div className="card" role="status" style={{ gap: 4, borderColor: result.ok ? 'var(--green)' : '#E3B3A6', background: result.ok ? 'var(--tint)' : 'var(--error-bg)' }}>
-          <b style={{ color: result.ok ? 'var(--green-hover)' : 'var(--error)' }}>{result.title}</b>
+          <b style={{ color: result.ok ? 'var(--ink)' : 'var(--error)' }}>{result.title}</b>
           <span style={{ fontSize: 14 }}>{result.text}</span>
         </div>
       )}

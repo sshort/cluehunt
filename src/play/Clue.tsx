@@ -16,6 +16,8 @@ import { answer, askForHelp, clock, hint, scanCode, teamState, useDB, useMe, use
 import { useGameLinks } from './GameRoutes';
 import { RejoinCode } from './Join';
 import { PlayShell } from './PlayShell';
+import { clueSteps } from '../shared/clueSteps';
+import { Steps } from './Steps';
 
 /** Keep clue text readable while making HTTPS research pages easy to open. */
 function ClueText({ text }: { text: string }) {
@@ -77,6 +79,9 @@ function ClueBody() {
   const letterTotal = hunt.mysteryWord ? hunt.stops.filter(E.hasLetter).length : 0;
   const stop = st.stop;
   const isFinale = st.index === E.finaleIndex(hunt);
+  const steps = stop ? clueSteps(hunt, stop, st) : [];
+  // Part-way through: the next step leads, and the clue folds away underneath.
+  const midway = !st.awaiting && steps.some((s) => s.isDone);
   const mission = missionLine(hunt);
   const phase = st.started && !st.finished ? E.phaseBlock(hunt, stop, clock(me.team) === null ? null : now) : null;
   const blocked = E.blockReason(st, session) ?? phase?.message ?? null;
@@ -114,8 +119,8 @@ function ClueBody() {
       fx.success();
       nav(L.play('done'));
     } else {
-      fx.success();
-      setMsg({ ok: true, text: 'That’s it! Now answer below.' });
+      fx.step();
+      setMsg(null); // the steps show it's done and what's next
     }
   };
 
@@ -170,7 +175,15 @@ function ClueBody() {
             {stop.hotCold.enabled && <span className="tag">Outdoors</span>}
           </div>
           <h1 className="display" style={{ fontSize: 24 }}>{st.found ? stop.name : isFinale ? 'The final clue' : `Clue ${st.index + 1}`}</h1>
-          <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: 'pre-line', fontStyle: 'italic' }}><ClueText text={stop.clue} /></p>
+          {!st.awaiting && <Steps steps={steps} />}
+          {midway ? (
+            <details key={stop.id} className="small">
+              <summary>Read the clue again</summary>
+              <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: 'pre-line', fontStyle: 'italic', marginTop: 8 }}><ClueText text={stop.clue} /></p>
+            </details>
+          ) : (
+            <p style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: 'pre-line', fontStyle: 'italic' }}><ClueText text={stop.clue} /></p>
+          )}
 
           {st.sentBack && !st.awaiting && <div className="err" role="status"><b>Sent back by the Games Master.</b> {st.sentBack.reason || 'Finish this checkpoint, then solve it again.'}</div>}
           {st.awaiting ? (
@@ -200,7 +213,7 @@ function ClueBody() {
           ) : (st.found || stop.type === 'Clue') && stop.answer ? (
             <>
               {stop.instruction && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
-              <label className="lbl" style={{ color: 'var(--ink)' }}>{stop.answer.prompt}
+              <label className="lbl" style={{ color: 'var(--ink)', ...(midway && { fontSize: 17, lineHeight: 1.4 }) }}>{stop.answer.prompt}
                 <div className="row">
                   <input className="fld grow" placeholder="Digit or word" value={input} inputMode={stop.answer.match === 'number' ? 'numeric' : 'text'} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && check()} style={{ fontWeight: 400 }} />
                   <button className="btn" onClick={check} disabled={!input.trim() || !!blocked}>Check</button>
