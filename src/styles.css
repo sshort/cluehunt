@@ -97,6 +97,15 @@ textarea.fld { height: auto; padding: 12px; line-height: 1.5; resize: vertical; 
 .note { display: flex; gap: 10px; align-items: flex-start; background: var(--paper); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: var(--body); }
 .err { color: var(--error); font-size: 13px; }
 .ok { color: var(--green-hover); font-size: 13px; font-weight: 600; }
+.clue-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.4; }
+.clue-steps li { display: flex; align-items: center; gap: 10px; padding: 0 12px; color: var(--muted); }
+.clue-steps li.done { color: var(--green); font-weight: 600; }
+.phone[data-theme="indoor"] .clue-steps li.done { color: #86D1A8; }
+.phone[data-theme="indoor"] .keep-light .clue-steps li.done { color: var(--green); }
+.clue-steps li.now { padding: 10px 12px; border-radius: 10px; background: var(--tint); color: var(--ink); font-size: 16px; font-weight: 600; }
+.clue-step-mark { flex: none; width: 24px; height: 24px; border-radius: 12px; border: 1.5px solid currentColor; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+.clue-steps li.done .clue-step-mark { background: #2F6B4F; border-color: #2F6B4F; color: #fff; }
+.clue-step-count { display: block; font-size: 12px; opacity: .8; }
 .segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--sand); border-radius: 12px; padding: 4px; gap: 4px; }
 .segmented button { height: 40px; border: 0; border-radius: 9px; font-weight: 600; font-size: 14px; background: transparent; }
 .segmented button[aria-pressed="true"] { background: #fff; }
