@@ -1806,3 +1806,45 @@ hunt design, so they now live in **Games Master → Event day** (`/gm/:slug/day`
   `src/build/GameListControls.tsx` is the row above the list. All in the browser: the server still
   sends every game. The default order is now recently edited (it was oldest first).
 - **Rollback:** the column is additive, and older images ignore it.
+
+## Organisations (multi-tenant), from 2026-12-29
+
+Cluehunt will host several organisations (families, clubs, Scout Groups, charities, companies),
+and none may see another's data. The plan is the Claude Doc "Cluehunt: accounts, organisations
+and admin oversight". Separation is enforced twice: by the app's own checks, and by Postgres
+row-level security. Each phase is its own PR and release; games keep running through all of
+them, apart from the few seconds of API restart in each deploy.
+
+| # | Phase | Rollback |
+| --- | --- | --- |
+| 0 | Every organiser query runs in `asOrganiser` (`server/scope.ts`); route sweep test (`server/scope.test.ts`) | Image tag |
+| 1 | Organisation tables; an optional `org_id` on games, Workshop puzzles, pictures, API keys and play tables, filled for existing rows. Nothing enforced | Image tag |
+| 2 | The app checks organisations: games by membership or Guest access, Workshop, people lookup and API keys per organisation, organiser-only pictures behind sign-in | Image tag |
+| 3 | Row-level security, narrow exceptions for players, sign-in and admin lists; the API moves to a login that can't bypass it | Point `DATABASE_URL` back at the owner login |
+| 3b | `org_id` becomes required | Image tag |
+| 4 | Invites, organisation roles and page, suspend, sign out everywhere, activity log | Image tag |
+| 5 | Admin oversight, support visits, bin, limits, export and deletion, second sign-in step, young people setting | Image tag |
+| 6 | Several live runs of one game (its own plan; never while a game is live) | Own plan |
+
+Rules for every phase:
+
+- **Migrations only add.** The old API keeps serving while `migrate` runs, so it must work on the
+  new schema; a new column starts optional and is filled in automatically.
+- **Links don't change.** Game links, join codes, QR codes, NFC tags and player sign-ins stay as
+  they are; players never need an account.
+- **Phase 3 ships at a quiet time,** never during a live hunt. After it, rolling back by image tag
+  no longer works (older code never names an organisation): switch the API to the owner login.
+- **Pictures players see stay public.** Anything a published version uses keeps its random link.
+
+### Phase 0: scoped organiser queries (2026-12-29)
+
+- **What:** every route under `/api/organiser/*` runs its queries in one transaction that first sets
+  `cluehunt.organiser_id` (transaction-local, so a pooled connection never carries it on). Nothing
+  reads it yet. Only the sign-in lookups (session cookie, API key) still use the pool directly;
+  they become narrow exceptions in phase 3, as do the public, play and admin routes.
+- **Tests:** `server/scope.test.ts` takes every route under `/organiser/games/:slug` from the app's
+  route table and tries it as an organiser who isn't on the game: each must answer "No such game"
+  and leave the game's rows unchanged. A route added later is tried without editing the test.
+- **Behaviour:** none changes. Reads that ran outside a transaction (game detail, sync, members,
+  export, log, Workshop list) now run inside one.
+- **Rollback:** no schema change; redeploy the image before it.
