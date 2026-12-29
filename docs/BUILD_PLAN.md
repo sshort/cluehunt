@@ -1818,7 +1818,7 @@ them, apart from the few seconds of API restart in each deploy.
 | # | Phase | Rollback |
 | --- | --- | --- |
 | 0 | Every organiser query runs in `asOrganiser` (`server/scope.ts`); route sweep test (`server/scope.test.ts`) | Image tag |
-| 1 | Organisation tables; an optional `org_id` on games, Workshop puzzles, pictures, API keys and play tables, filled for existing rows. Nothing enforced | Image tag |
+| 1 | Organisation tables; an optional `org_id` on games, Workshop puzzles, pictures and API keys, filled for existing rows and by triggers for new ones. Rows under a game belong through it. Nothing enforced | Image tag |
 | 2 | The app checks organisations: games by membership or Guest access, Workshop, people lookup and API keys per organisation, organiser-only pictures behind sign-in | Image tag |
 | 3 | Row-level security, narrow exceptions for players, sign-in and admin lists; the API moves to a login that can't bypass it | Point `DATABASE_URL` back at the owner login |
 | 3b | `org_id` becomes required | Image tag |
@@ -1848,3 +1848,22 @@ Rules for every phase:
 - **Behaviour:** none changes. Reads that ran outside a transaction (game detail, sync, members,
   export, log, Workshop list) now run inside one.
 - **Rollback:** no schema change; redeploy the image before it.
+
+### Phase 1: organisation tables (2026-12-29)
+
+- **Schema (migration `019_organisations`):** `orgs` and `org_members` (role `admin` or `member`), and
+  an optional `org_id` on `games`, `workshop_puzzles`, `media` and `api_keys`. Drafts, versions, teams,
+  players, events, state, past runs and the log belong to an organisation through their game, so the
+  tables live play writes are not changed.
+- **Existing rows:** each organiser who owns a game, keeps a Workshop puzzle or picture, or has an API
+  key gets an organisation of their own, `org_<their id>`, named after them, with them as admin. A game
+  goes to its creator's organisation if they still own it, else its first owner's; a game with no
+  owner gets none. Game roles don't change: anyone else on a game is in effect a Guest.
+- **New rows:** triggers fill a missing `org_id` from the maker's organisation (made if they have
+  none), or for a game's picture from the game. So the API from before the migration, still serving
+  while `migrate` runs, gets it filled too. A demo copy keeps the original game's organisation.
+- **Behaviour:** none changes; nothing reads `org_id` yet.
+- **Tests:** `server/orgs.test.ts` builds a database at migration 018 with the awkward cases (a game
+  handed to another owner, an ownerless import, a Games Master with nothing of their own, a leftover
+  Workshop picture), migrates it and checks where each row went; then new rows through the app.
+- **Rollback:** additive. An older image ignores the new tables, columns and triggers.

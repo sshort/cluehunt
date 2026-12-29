@@ -305,6 +305,98 @@ create index run_log_game on run_log (game_id, id);
     id: '018_game_tags',
     sql: `alter table games add column tags jsonb not null default '[]'::jsonb;`,
   },
+  {
+    // Organisations, phase 1 (docs/BUILD_PLAN.md → Organisations): the tables, and an organisation on
+    // each root row (games, Workshop puzzles, pictures, API keys). The rows under a game (drafts,
+    // versions, teams, players, events, state, runs, log) belong to it through the game, so the
+    // tables live play writes are not touched. Nothing is enforced yet, and org_id stays optional:
+    // the API from before this migration keeps running on it during a deploy, and the triggers fill
+    // org_id on what it inserts.
+    //
+    // Who goes where: every organiser who owns a game, keeps a Workshop puzzle or has an API key gets
+    // an organisation of their own (`org_` + their id), with them as its admin. A game goes to its
+    // creator's organisation if they still own it, else to its first owner's; a game with no owner (an
+    // import with no owner given) has none until someone rescues it. Everyone else on a
+    // game keeps their game role and is a Guest of that organisation. Links and codes don't change.
+    id: '019_organisations',
+    sql: `
+create table orgs (
+  id text primary key,
+  name text not null,
+  created_at timestamptz not null default now(),
+  created_by text references organisers(id) on delete set null
+);
+
+create table org_members (
+  org_id text not null references orgs(id) on delete cascade,
+  organiser_id text not null references organisers(id) on delete cascade,
+  role text not null check (role in ('admin', 'member')),
+  created_at timestamptz not null default now(),
+  primary key (org_id, organiser_id)
+);
+create index org_members_organiser on org_members (organiser_id);
+
+alter table games add column org_id text references orgs(id);
+alter table workshop_puzzles add column org_id text references orgs(id);
+alter table media add column org_id text references orgs(id);
+alter table api_keys add column org_id text references orgs(id);
+create index games_org on games (org_id);
+create index workshop_puzzles_org on workshop_puzzles (org_id);
+create index media_org on media (org_id);
+
+-- An organiser's own organisation: the oldest one they run, made (named after them) if they have none.
+create function org_for_organiser(who text) returns text language plpgsql as $$
+declare found text;
+begin
+  if who is null then return null; end if;
+  select m.org_id into found from org_members m where m.organiser_id = who and m.role = 'admin' order by m.created_at, m.org_id limit 1;
+  if found is not null then return found; end if;
+  insert into orgs (id, name, created_by)
+    select 'org_' || o.id, coalesce(nullif(trim(o.name), ''), o.email), o.id from organisers o where o.id = who
+    on conflict (id) do nothing;
+  if not exists (select 1 from orgs where id = 'org_' || who) then return null; end if;
+  insert into org_members (org_id, organiser_id, role) values ('org_' || who, who, 'admin') on conflict do nothing;
+  return 'org_' || who;
+end $$;
+
+-- Existing rows.
+select org_for_organiser(o.id) from organisers o
+ where exists (select 1 from game_members m where m.organiser_id = o.id and m.role = 'owner')
+    or exists (select 1 from workshop_puzzles w where w.owner_id = o.id)
+    or exists (select 1 from api_keys k where k.organiser_id = o.id)
+    or exists (select 1 from media p where p.owner_id = o.id and p.game_id is null)
+ order by o.created_at, o.id;
+
+update games g set org_id = 'org_' || coalesce(
+  (select m.organiser_id from game_members m where m.game_id = g.id and m.organiser_id = g.created_by and m.role = 'owner'),
+  (select min(m.organiser_id) from game_members m where m.game_id = g.id and m.role = 'owner'))
+ where g.org_id is null and exists (select 1 from game_members m where m.game_id = g.id and m.role = 'owner');
+update workshop_puzzles set org_id = 'org_' || owner_id where org_id is null;
+update api_keys set org_id = 'org_' || organiser_id where org_id is null;
+update media p set org_id = coalesce((select g.org_id from games g where g.id = p.game_id), case when p.game_id is null then 'org_' || p.owner_id end)
+ where p.org_id is null;
+
+-- New rows that don't say: the organisation of whoever made them (or, for a picture, of its game).
+create function fill_org_id() returns trigger language plpgsql as $$
+begin
+  if new.org_id is null then
+    if tg_table_name = 'games' then new.org_id := org_for_organiser(new.created_by);
+    elsif tg_table_name = 'workshop_puzzles' then new.org_id := org_for_organiser(new.owner_id);
+    elsif tg_table_name = 'api_keys' then new.org_id := org_for_organiser(new.organiser_id);
+    elsif tg_table_name = 'media' then
+      if new.game_id is not null then select g.org_id into new.org_id from games g where g.id = new.game_id;
+      else new.org_id := org_for_organiser(new.owner_id);
+      end if;
+    end if;
+  end if;
+  return new;
+end $$;
+create trigger games_fill_org before insert on games for each row execute function fill_org_id();
+create trigger workshop_puzzles_fill_org before insert on workshop_puzzles for each row execute function fill_org_id();
+create trigger api_keys_fill_org before insert on api_keys for each row execute function fill_org_id();
+create trigger media_fill_org before insert on media for each row execute function fill_org_id();
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */
