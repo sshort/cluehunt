@@ -48,7 +48,7 @@ export function SiteOrgs() {
             <span className="small muted">{[plural(o.members, 'member'), plural(o.games, 'game'), `${size(o.bytes)} of pictures`, ...(o.invites ? [`${plural(o.invites, 'invite')} waiting`] : [])].join(' · ')}</span>
             <span className="small muted" style={{ overflowWrap: 'anywhere' }}>{o.admins.length ? `Run by ${o.admins.join(', ')}` : 'No admin yet'}</span>
           </span>
-          <Link className="mini" to={`/account/organisation?id=${encodeURIComponent(o.id)}`} aria-label={`People in ${o.name}`}>People</Link>
+          <Link className="mini" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to={`/account/organisation?id=${encodeURIComponent(o.id)}`} aria-label={`People in ${o.name}`}>People</Link>
         </div>
       ))}
     </section>
