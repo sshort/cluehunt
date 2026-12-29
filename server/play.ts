@@ -33,7 +33,7 @@ const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
 export async function playGame(q: Queryable, slug: string): Promise<PlayGame> {
   const r = (await q.query<{ id: string; slug: string; version: number; published_at: string; hunt: Hunt; live_epoch: number }>(
     `select g.id, g.slug, v.version, v.published_at, v.hunt, g.live_epoch from games g
-     join hunt_versions v on v.game_id = g.id where g.slug = $1 order by v.version desc limit 1`,
+     join hunt_versions v on v.game_id = g.id where g.slug = $1 and g.deleted_at is null order by v.version desc limit 1`,
     [slug],
   )).rows[0];
   if (!r) throw new ApiError(404, 'No published hunt with that link.');

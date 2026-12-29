@@ -1,6 +1,7 @@
 // API entry point: `node dist-server/main.js` (DATABASE_URL, PORT, CLUEHUNT_PUBLIC_URL).
 import { serve } from '@hono/node-server';
 import { createApp } from './app';
+import { emptyBin } from './bin';
 import { pgDb } from './db';
 
 const url = process.env.DATABASE_URL;
@@ -12,6 +13,11 @@ const db = pgDb(url);
 const app = createApp(db, { publicUrl: process.env.CLUEHUNT_PUBLIC_URL });
 const port = Number(process.env.PORT ?? 3000);
 const server = serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, () => console.log(`cluehunt api listening on :${port}`));
+
+// Games deleted over 30 days ago go for good.
+const tidy = () => emptyBin(db).then((n) => { if (n) console.log(`cluehunt: ${n} game(s) left the bin`); }, (err) => console.error('cluehunt: could not empty the bin', err));
+void tidy();
+setInterval(() => void tidy(), 12 * 60 * 60_000).unref();
 
 for (const sig of ['SIGTERM', 'SIGINT'] as const) {
   process.on(sig, () => {

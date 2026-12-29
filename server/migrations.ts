@@ -651,6 +651,15 @@ alter table activity enable row level security;
 create policy activity_add on activity for insert with check (actor_id = cluehunt_me());
 `,
   },
+  {
+    // Organisations, phase 5a: the bin. A deleted game is hidden everywhere (access.ts ROLE_SQL and
+    // the published-game queries) but kept for 30 days, link and all, so it can be put back.
+    id: '026_game_bin',
+    sql: `
+alter table games add column deleted_at timestamptz, add column deleted_by text;
+create index games_deleted on games (deleted_at) where deleted_at is not null;
+`,
+  },
 ];
 
 /**

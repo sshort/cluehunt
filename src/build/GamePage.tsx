@@ -106,7 +106,7 @@ export function GamePage() {
     {game.role === 'owner' && (
       <section className="card r16" style={{ gap: 8, borderColor: '#E3C3BA' }}>
         <h2 style={{ fontSize: 15, fontWeight: 600 }}>Delete this game</h2>
-        <span className="small muted">Removes it from the hunt server for everyone, with its runs, teams and pictures. It can’t be undone.</span>
+        <span className="small muted">Removes it from the hunt server for everyone, with its runs, teams and pictures. You can put it back from the bin for 30 days.</span>
         <button className="mini" style={{ color: 'var(--error)', alignSelf: 'flex-start' }} onClick={() => setDeleting(true)}>Delete…</button>
       </section>
     )}

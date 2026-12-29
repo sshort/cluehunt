@@ -1,7 +1,7 @@
 // The activity log's entries, and each one in words (Organisation page; Site settings → Activity).
 export type ActivityKind =
   | 'invite' | 'invite_cancel' | 'join' | 'org_role' | 'org_remove' | 'org_change' | 'share' | 'unshare'
-  | 'game_new' | 'game_link' | 'game_delete' | 'publish' | 'run_start' | 'run_end' | 'run_new' | 'run_clear'
+  | 'game_new' | 'game_link' | 'game_delete' | 'game_restore' | 'game_purge' | 'publish' | 'run_start' | 'run_end' | 'run_new' | 'run_clear'
   | 'key_new' | 'key_revoke' | 'account_new' | 'account_role' | 'suspend' | 'unsuspend' | 'sign_out';
 
 export interface ActivityEntry { id: number; at: string; org: string | null; game: string | null; by: string; kind: ActivityKind; detail: string }
@@ -21,6 +21,8 @@ export function activityText({ kind, detail: d, game }: ActivityEntry): string {
     case 'game_new': return `made ${g}${d ? ` (${d})` : ''}`;
     case 'game_link': return `changed the link of ${g} to ${d}`;
     case 'game_delete': return `deleted ${g}`;
+    case 'game_restore': return `put ${g} back from the bin`;
+    case 'game_purge': return `deleted ${g} for good`;
     case 'publish': return `published ${g}, ${d}`;
     case 'run_start': return `started ${g}`;
     case 'run_end': return `ended ${g}`;

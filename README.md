@@ -186,6 +186,7 @@ Phones receive a **sealed** copy of the published hunt (`src/shared/seal.ts`): a
 | `PUT …/:slug/draft`, `POST …/:slug/publish` | Save the draft (`baseSavedAt` guards against overwriting someone's changes); publish a version |
 | `PATCH …/:slug {slug}`, `PUT …/:slug/members {email, role}` | Change the link (owner only; for a published game the old link and codes printed with it stop working); set a member's role (owner, editor, gm, crew = the setup role) |
 | `GET/POST …/:slug/invites {email, role}`, `POST …/invites/:id/resend`, `DELETE …/invites/:id` | Owners: add someone in the organisation at once, or email anyone else an invite as a guest of this game |
+| `GET /api/organiser/bin`, `POST …/bin/:id/restore`, `DELETE …/bin/:id {confirm}` | Deleted games, kept 30 days: list the ones I can put back, put one back, or delete it for good |
 | `GET/PATCH /api/orgs/:id`, `PUT/DELETE /api/orgs/:id/people/:organiserId`, `POST /api/orgs/:id/invites {email, role}` | An organisation's admins (and site administrators): its people, roles and invites. Signed in only, never with an API key |
 | `POST /api/invites/look {token}`, `POST /api/invites/accept {token, name?, password?}` | What an invite is for, and taking it up |
 | `GET …/:slug/sync?after&version&savedAt&stateAt` | What changed for a device's copy: the draft, the published hunt and setup state only when they changed; teams, players, new events |

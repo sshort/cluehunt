@@ -33,7 +33,8 @@ const NORM = (col: string) => `upper(regexp_replace(${col}, '[^A-Za-z0-9]', '', 
 /** The latest published version of each game. */
 const LATEST = `
   select distinct on (v.game_id) v.game_id, v.version, v.hunt, v.published_at
-  from hunt_versions v order by v.game_id, v.version desc`;
+  from hunt_versions v join games b on b.id = v.game_id and b.deleted_at is null -- not in the bin
+  order by v.game_id, v.version desc`;
 
 const isoOrNull = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
 
@@ -250,13 +251,12 @@ export async function publish(q: Queryable, game: GameRow, organiserId: string) 
 }
 
 /**
- * Delete a game for good: its drafts, versions, teams, players, events, past runs,
- * members and pictures all go with it (every table cascades from games). `confirm`
- * must be the game's link, so a stray request can't delete the wrong game.
+ * Delete a game: into the bin for 30 days (bin.ts), hidden from everyone, its link kept for it.
+ * `confirm` must be the game's link, so a stray request can't delete the wrong game.
  */
-export async function deleteGame(q: Queryable, game: GameRow, confirm: string) {
+export async function deleteGame(q: Queryable, game: GameRow, confirm: string, by: string) {
   if (confirm !== game.slug) throw new ApiError(400, `Type the game’s link (${game.slug}) to delete it.`);
-  await q.query('delete from games where id = $1', [game.id]);
+  await q.query('update games set deleted_at = now(), deleted_by = $2 where id = $1', [game.id, by]);
 }
 
 /** Change a game's link, published or not: the old link, and codes printed with it, stop working. */
@@ -345,7 +345,7 @@ export async function gameForJoinCode(q: Queryable, text: string): Promise<{ slu
   if (!code) return null;
   const teams = (await q.query<{ slug: string; code: string }>(
     `select g.slug, t.code from teams t join games g on g.id = t.game_id
-     where ${NORM('t.code')} = $1 and not t.bot and exists (select 1 from hunt_versions v where v.game_id = g.id)`,
+     where ${NORM('t.code')} = $1 and not t.bot and g.deleted_at is null and exists (select 1 from hunt_versions v where v.game_id = g.id)`,
     [code],
   )).rows;
   // Join codes printed from the Builder, before anyone has used them.
@@ -408,7 +408,7 @@ export async function storeMedia(q: Queryable, to: { gameId: string | null; orga
 
 export async function media(q: Queryable, id: string): Promise<{ contentType: string; bytes: Uint8Array; players: boolean } | null> {
   if (!/^m_[0-9a-f-]{36}$/.test(id)) return null;
-  const r = (await q.query<{ content_type: string; bytes: Uint8Array; players: boolean }>('select content_type, bytes, players from media where id = $1', [id])).rows[0];
+  const r = (await q.query<{ content_type: string; bytes: Uint8Array; players: boolean }>('select p.content_type, p.bytes, p.players from media p left join games g on g.id = p.game_id where p.id = $1 and g.deleted_at is null', [id])).rows[0];
   return r ? { contentType: r.content_type, bytes: r.bytes, players: r.players } : null;
 }
 
