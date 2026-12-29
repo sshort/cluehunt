@@ -407,6 +407,48 @@ create trigger media_fill_org before insert on media for each row execute functi
     id: '020_player_pictures',
     sql: `alter table media add column players boolean not null default true;`,
   },
+  {
+    // Organisations: one default organisation for everything already here, in place of one per owner
+    // (019). Every organiser is a member (site administrators too: an organisation's admin opens all
+    // its games, and that's for a support visit). Members open the games they are on, as before,
+    // and share one Workshop again. Accounts made from now on join it too, until invites (phase 4)
+    // let new organisations bring their own people. An ownerless game now has an organisation.
+    id: '021_default_organisation',
+    sql: `
+insert into orgs (id, name) values ('org_default', 'Cluehunt') on conflict (id) do nothing;
+insert into org_members (org_id, organiser_id, role)
+  select 'org_default', id, 'member' from organisers on conflict (org_id, organiser_id) do nothing;
+
+update games set org_id = 'org_default' where org_id is distinct from 'org_default';
+update workshop_puzzles set org_id = 'org_default' where org_id is distinct from 'org_default';
+update media set org_id = 'org_default' where org_id is distinct from 'org_default';
+update api_keys set org_id = 'org_default' where org_id is distinct from 'org_default';
+delete from orgs where id <> 'org_default';
+
+-- An organiser's organisation for what they make: the one they run, else the oldest they're in,
+-- else the default (which they join).
+create or replace function org_for_organiser(who text) returns text language plpgsql as $$
+declare found text;
+begin
+  if who is null then return null; end if;
+  select m.org_id into found from org_members m where m.organiser_id = who
+    order by (m.role = 'admin') desc, m.created_at, m.org_id limit 1;
+  if found is not null then return found; end if;
+  if not exists (select 1 from organisers where id = who) then return null; end if;
+  insert into orgs (id, name) values ('org_default', 'Cluehunt') on conflict (id) do nothing;
+  insert into org_members (org_id, organiser_id, role) values ('org_default', who, 'member') on conflict do nothing;
+  return 'org_default';
+end $$;
+
+create function join_default_org() returns trigger language plpgsql as $$
+begin
+  insert into orgs (id, name) values ('org_default', 'Cluehunt') on conflict (id) do nothing;
+  insert into org_members (org_id, organiser_id, role) values ('org_default', new.id, 'member') on conflict do nothing;
+  return new;
+end $$;
+create trigger organisers_join_default after insert on organisers for each row execute function join_default_org();
+`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

@@ -62,7 +62,9 @@ describe('pictures', () => {
     expect(await fetchPic(spot, { cookie: cookies.lee })).toBe(200);
     const kimKey = (await call('POST', '/auth/api-keys', cookies.kim, { name: 'pull' })).json.key as string;
     expect(await fetchPic(spot, { key: kimKey })).toBe(200);
-    // Lee's key works for Lee's own organisation: Kim's game isn't in it, even though Lee is on it.
+    // Lee runs an organisation of his own: his key works for it, so not for Kim's game, though Lee is on it.
+    await db.query("insert into orgs (id, name) values ('org_lee', 'Lee''s club')");
+    await db.query("insert into org_members (org_id, organiser_id, role) select 'org_lee', id, 'admin' from organisers where email = 'lee@example.com'");
     expect((await call('POST', '/organiser/games', cookies.lee, { title: 'Lee', slug: 'lee-hunt' })).status).toBe(201);
     const leeKey = (await call('POST', '/auth/api-keys', cookies.lee, { name: 'pull' })).json.key as string;
     expect(await fetchPic(spot, { key: leeKey })).toBe(404);
@@ -71,6 +73,8 @@ describe('pictures', () => {
   it('a Workshop picture shows to its owner, and to anyone on a game whose draft uses it', async () => {
     const lib = (await call('POST', '/organiser/workshop/media', cookies.kim, { type: 'image/png', data: PNG })).json.url as string;
     expect(await fetchPic(lib, { cookie: cookies.kim })).toBe(200);
+    // Max isn't in Kim's organisation (he left the default one for Lee's club).
+    await db.query("delete from org_members where organiser_id = (select id from organisers where email = 'max@example.com')");
     expect(await fetchPic(lib, { cookie: cookies.max })).toBe(404);
     // Max edits Lee's hunt, which copies in Kim's Workshop jigsaw picture by its link.
     expect((await call('PUT', '/organiser/games/lee-hunt/members', cookies.lee, { email: 'max@example.com', role: 'editor' })).status).toBe(200);

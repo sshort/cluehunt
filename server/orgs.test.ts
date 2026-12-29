@@ -62,28 +62,19 @@ describe('migration 019 on existing data', () => {
     await pic('m_game', 'g_handed', null);
     await pic('m_dan', null, 'o_dan');
     await pic('m_fay', null, 'o_fay');
-    expect(await migrate(db)).toEqual(['019_organisations', '020_player_pictures']);
+    expect(await migrate(db)).toEqual(['019_organisations', '020_player_pictures', '021_default_organisation']);
   });
   afterAll(() => db.close());
 
-  it('gives an organisation to each person with something to put in it, named after them', async () => {
-    const orgs = (await db.query<{ id: string; name: string }>('select id, name from orgs order by id')).rows;
-    expect(orgs).toEqual([
-      { id: 'org_o_ann', name: 'Ann' },
-      { id: 'org_o_bob', name: 'bob@example.com' },
-      { id: 'org_o_dan', name: 'Dan' },
-      { id: 'org_o_eve', name: 'Eve' },
-      { id: 'org_o_fay', name: 'Fay' },
-    ]);
-    const admins = (await db.query<{ org_id: string; organiser_id: string; role: string }>('select org_id, organiser_id, role from org_members order by org_id')).rows;
-    expect(admins.every((m) => m.role === 'admin' && m.org_id === `org_${m.organiser_id}`)).toBe(true);
-    expect(admins.map((m) => m.organiser_id)).not.toContain('o_cat');
+  it('puts everyone in one default organisation, as members', async () => {
+    expect((await db.query('select id, name from orgs')).rows).toEqual([{ id: 'org_default', name: 'Cluehunt' }]);
+    const members = (await db.query<{ organiser_id: string; role: string }>("select organiser_id, role from org_members where org_id = 'org_default' order by organiser_id")).rows;
+    expect(members).toEqual(['o_ann', 'o_bob', 'o_cat', 'o_dan', 'o_eve', 'o_fay'].map((organiser_id) => ({ organiser_id, role: 'member' })));
+    expect((await db.query("select 1 from org_members where org_id <> 'org_default'")).rows).toEqual([]);
   });
 
-  it('puts each game with its owner, keeps game roles, and leaves an ownerless game alone', async () => {
-    expect(await orgOf(db, 'games', 'g_ann')).toBe('org_o_ann');
-    expect(await orgOf(db, 'games', 'g_handed')).toBe('org_o_bob');
-    expect(await orgOf(db, 'games', 'g_orphan')).toBeNull();
+  it('moves every game there, keeps game roles and links', async () => {
+    for (const g of ['g_ann', 'g_handed', 'g_orphan']) expect(await orgOf(db, 'games', g)).toBe('org_default');
     const roles = (await db.query('select game_id, organiser_id, role from game_members order by game_id, organiser_id')).rows;
     expect(roles).toEqual([
       { game_id: 'g_ann', organiser_id: 'o_ann', role: 'owner' },
@@ -94,26 +85,26 @@ describe('migration 019 on existing data', () => {
     expect((await db.query('select slug from games order by slug')).rows.map((r) => r.slug)).toEqual(['ann-hunt', 'handed-hunt', 'orphan-hunt']);
   });
 
-  it('puts Workshop puzzles, pictures and API keys with their owners', async () => {
-    expect(await orgOf(db, 'workshop_puzzles', 'lib_dan')).toBe('org_o_dan');
-    expect(await orgOf(db, 'api_keys', 'k_eve')).toBe('org_o_eve');
-    expect(await orgOf(db, 'media', 'm_game')).toBe('org_o_bob'); // its game's, not whoever uploaded it
-    expect(await orgOf(db, 'media', 'm_dan')).toBe('org_o_dan');
-    expect(await orgOf(db, 'media', 'm_fay')).toBe('org_o_fay');
+  it('moves Workshop puzzles, pictures and API keys there', async () => {
+    expect(await orgOf(db, 'workshop_puzzles', 'lib_dan')).toBe('org_default');
+    expect(await orgOf(db, 'api_keys', 'k_eve')).toBe('org_default');
+    for (const m of ['m_game', 'm_dan', 'm_fay']) expect(await orgOf(db, 'media', m)).toBe('org_default');
   });
 
-  it('fills in what an API from before the migration inserts', async () => {
+  it('fills in what an API from before the migration inserts, and new accounts join', async () => {
     await db.query("insert into games (id, slug, title, created_by) values ('g_old', 'old-api', 'Old API', 'o_ann')");
-    expect(await orgOf(db, 'games', 'g_old')).toBe('org_o_ann');
-    // Cat had nothing, so their first game makes their organisation.
-    await db.query("insert into games (id, slug, title, created_by) values ('g_cat', 'cat-hunt', 'Cat', 'o_cat')");
-    expect(await orgOf(db, 'games', 'g_cat')).toBe('org_o_cat');
-    expect(await one(db, "select role from org_members where organiser_id = 'o_cat'")).toEqual({ role: 'admin' });
+    expect(await orgOf(db, 'games', 'g_old')).toBe('org_default');
     await db.query("insert into media (id, game_id, content_type, bytes, size) values ('m_old', 'g_ann', 'image/png', '\\x00', 1)");
-    expect(await orgOf(db, 'media', 'm_old')).toBe('org_o_ann');
-    // An organisation given explicitly is kept.
-    await db.query("insert into games (id, slug, title, created_by, org_id) values ('g_set', 'set-org', 'Set', 'o_cat', 'org_o_ann')");
-    expect(await orgOf(db, 'games', 'g_set')).toBe('org_o_ann');
+    expect(await orgOf(db, 'media', 'm_old')).toBe('org_default');
+    await db.query("insert into organisers (id, email, name, password_hash) values ('o_new', 'new@example.com', 'New', 'x')");
+    expect((await db.query("select org_id, role from org_members where organiser_id = 'o_new'")).rows).toEqual([{ org_id: 'org_default', role: 'member' }]);
+    // Someone running an organisation of their own makes things there; an organisation given is kept.
+    await db.query("insert into orgs (id, name) values ('org_club', 'Club')");
+    await db.query("insert into org_members (org_id, organiser_id, role) values ('org_club', 'o_cat', 'admin')");
+    await db.query("insert into games (id, slug, title, created_by) values ('g_cat', 'cat-hunt', 'Cat', 'o_cat')");
+    expect(await orgOf(db, 'games', 'g_cat')).toBe('org_club');
+    await db.query("insert into games (id, slug, title, created_by, org_id) values ('g_set', 'set-org', 'Set', 'o_cat', 'org_default')");
+    expect(await orgOf(db, 'games', 'g_set')).toBe('org_default');
   });
 });
 
@@ -137,24 +128,23 @@ describe('new rows through the app', () => {
   });
   afterAll(() => db.close());
 
-  it('a new account has no organisation until it makes something', async () => {
-    expect((await db.query('select 1 from org_members where organiser_id = $1', [gwenId])).rows).toEqual([]);
+  it('a new account joins the default organisation', async () => {
+    expect((await db.query('select org_id, role from org_members where organiser_id = $1', [gwenId])).rows).toEqual([{ org_id: 'org_default', role: 'member' }]);
   });
 
-  it('puts a new game, its pictures, Workshop puzzles and API keys in the maker’s one organisation', async () => {
+  it('puts a new game, its pictures, Workshop puzzles and API keys in the maker’s organisation', async () => {
     expect((await call('POST', '/organiser/games', { title: 'First', slug: 'gwen-first' })).status).toBe(201);
     expect((await call('POST', '/organiser/games', { title: 'Second', slug: 'gwen-second' })).status).toBe(201);
     const games = (await db.query<{ org_id: string }>("select org_id from games where slug like 'gwen-%'")).rows;
-    expect(games.map((g) => g.org_id)).toEqual([`org_${gwenId}`, `org_${gwenId}`]);
+    expect(games.map((g) => g.org_id)).toEqual(['org_default', 'org_default']);
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     expect((await call('POST', '/organiser/games/gwen-first/media', { type: 'image/png', data: png })).status).toBe(201);
     expect((await call('POST', '/organiser/workshop', { puzzle: { kind: 'scytale', name: 'Wrap', diameterMm: 8, object: 'a pencil', answer: 'stocks', seed: 'abc' } })).status).toBe(201);
     expect((await call('POST', '/auth/api-keys', { name: 'export' })).status).toBe(201);
     const orgIds = async (t: string, col: string) => (await db.query<{ org_id: string }>(`select org_id from ${t} where ${col} = $1`, [gwenId])).rows.map((r) => r.org_id);
-    expect(await orgIds('media', 'created_by')).toEqual([`org_${gwenId}`]);
-    expect(await orgIds('workshop_puzzles', 'owner_id')).toEqual([`org_${gwenId}`]);
-    expect(await orgIds('api_keys', 'organiser_id')).toEqual([`org_${gwenId}`]);
-    expect((await db.query('select org_id from org_members where organiser_id = $1', [gwenId])).rows).toEqual([{ org_id: `org_${gwenId}` }]);
+    expect(await orgIds('media', 'created_by')).toEqual(['org_default']);
+    expect(await orgIds('workshop_puzzles', 'owner_id')).toEqual(['org_default']);
+    expect(await orgIds('api_keys', 'organiser_id')).toEqual(['org_default']);
   });
 
   it('keeps a demo copy in the original game’s organisation', async () => {
@@ -186,21 +176,24 @@ describe('phase 2: who can open what', () => {
       const res = await app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: `${n}@example.com`, password: PW }) });
       cookies[n] = (res.headers.get('set-cookie') ?? '').split(';')[0];
     }
-    // Hana's hunt is in her own organisation; Ivan's club hunt in his.
+    // Hana's hunt is in the default organisation; Ivan runs a club, and his club hunt is its.
     expect((await call('POST', '/organiser/games', { cookie: cookies.hana }, { title: 'Hana', slug: 'hana-hunt' })).status).toBe(201);
+    await db.query("insert into orgs (id, name) values ('org_club', 'Club')");
+    await db.query("insert into org_members (org_id, organiser_id, role) values ('org_club', $1, 'admin')", [ids.ivan]);
     expect((await call('POST', '/organiser/games', { cookie: cookies.ivan }, { title: 'Club', slug: 'club-hunt' })).status).toBe(201);
+    expect(await orgOf(db, 'games', (await one<{ id: string }>(db, "select id from games where slug = 'club-hunt'"))!.id)).toBe('org_club');
   });
   afterAll(() => db.close());
 
   it('an organisation’s admin opens every game in it as owner, without being on the game', async () => {
-    await db.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, 'admin')", [`org_${ids.ivan}`, ids.jade]);
+    await db.query("insert into org_members (org_id, organiser_id, role) values ('org_club', $1, 'admin')", [ids.jade]);
     expect(await slugs({ cookie: cookies.jade })).toEqual(['club-hunt:owner']);
     expect((await call('GET', '/organiser/games/club-hunt', { cookie: cookies.jade })).status).toBe(200);
     expect((await call('GET', '/organiser/games/hana-hunt', { cookie: cookies.jade })).status).toBe(404);
   });
 
   it('a member only opens the games they are on, with their game role', async () => {
-    await db.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, 'member')", [`org_${ids.ivan}`, ids.hana]);
+    await db.query("insert into org_members (org_id, organiser_id, role) values ('org_club', $1, 'member')", [ids.hana]);
     expect(await slugs({ cookie: cookies.hana })).toEqual(['hana-hunt:owner']);
     expect((await call('GET', '/organiser/games/club-hunt', { cookie: cookies.hana })).status).toBe(404);
     expect((await call('PUT', '/organiser/games/club-hunt/members', { cookie: cookies.ivan }, { email: 'hana@example.com', role: 'gm' })).status).toBe(200);
@@ -218,7 +211,7 @@ describe('phase 2: who can open what', () => {
     expect((await call('PUT', '/organiser/games/club-hunt/draft', { key }, { hunt: {} })).status).toBe(404);
     // A game it makes lands in its organisation.
     expect((await call('POST', '/organiser/games', { key }, { title: 'By key', slug: 'by-key' })).status).toBe(201);
-    expect(await orgOf(db, 'games', (await one<{ id: string }>(db, "select id from games where slug = 'by-key'"))!.id)).toBe(`org_${ids.hana}`);
+    expect(await orgOf(db, 'games', (await one<{ id: string }>(db, "select id from games where slug = 'by-key'"))!.id)).toBe('org_default');
     // Signed in, Hana still has both.
     expect(await slugs({ cookie: cookies.hana })).toEqual(['hana-hunt:owner', 'club-hunt:gm', 'by-key:owner']);
   });

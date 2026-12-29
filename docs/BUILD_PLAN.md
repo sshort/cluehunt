@@ -1877,9 +1877,9 @@ Rules for every phase:
 - **API keys:** a key carries its organisation (`api_keys.org_id`) and reaches only that organisation's
   games and Workshop, even where its owner is on a game elsewhere. A game made with a key lands in
   the key's organisation.
-- **Workshop (visible change):** you see your own puzzles and those of your organisations' members.
-  Sharing a game with someone no longer shows you their Workshop. Hunts that already copied a puzzle
-  in keep it. Tell organisers before this ships.
+- **Workshop:** you see your own puzzles and those of your organisations' members. Sharing a game
+  with someone doesn't show you their Workshop. Hunts that already copied a puzzle in keep it. (Since
+  migration 021 everyone already here is in one default organisation, so they share one Workshop.)
 - **Not yet:** organiser-only pictures behind sign-in (phase 2b), and looking up people only in your
   own organisation (phase 4, with invites: until then owners add helpers by email as today).
 - **Tests:** `server/orgs.test.ts` (admin, member, Guest and API key cases); `server/workshop.test.ts`.
@@ -1905,3 +1905,22 @@ Rules for every phase:
 - **Tests:** `server/pictureAccess.test.ts`; picture tests in `server/api.test.ts` and
   `server/workshop.test.ts` now sign in.
 - **Rollback:** additive. An older image ignores `media.players` and serves every picture openly again.
+
+### One default organisation for everything already here (2026-12-29)
+
+- **Why:** simpler than one organisation per owner (migration 019), and closer to how the site
+  worked before organisations. New organisations start empty, made for each club or family that joins.
+- **Migration `021_default_organisation`:** makes `org_default` ("Cluehunt"), adds every organiser as
+  a **member**, moves every game (ownerless imports too), Workshop puzzle, picture and API key into it,
+  and removes the per-owner organisations. Site administrators are members too: an organisation's
+  admin opens all its games, which the plan keeps for support visits, so promote someone only on
+  purpose (`update org_members set role = 'admin' where …`).
+- **Effect:** games as before (members open the games they are on). The Workshop is shared by
+  everyone in the default organisation: wider than before phase 2a (people you shared a game with).
+- **New accounts** join the default organisation (trigger on `organisers`) until phase 4's invites
+  bring people into their own organisations. What someone makes goes to the organisation they run,
+  else the oldest they are in.
+- **Rollback:** an older image ignores organisations. Undoing the move itself isn't needed for that.
+- **To revisit: Workshop puzzles.** Everyone in the default organisation sees every Workshop puzzle,
+  answers included (agreed for now, 2026-12-29). Decide later whether puzzles should be private to
+  their owner by default, shared per puzzle, or moved into new organisations as people join them.
