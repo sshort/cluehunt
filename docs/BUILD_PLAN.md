@@ -1823,7 +1823,7 @@ them, apart from the few seconds of API restart in each deploy.
 | 3 | Row-level security. Organiser routes switch to a role that can't bypass it; players, sign-in and admin lists stay on the database login | Clear `CLUEHUNT_RLS` and restart, or image tag |
 | 3b | `org_id` becomes required | Image tag |
 | 4 | Invites, organisation roles and page, suspend, sign out everywhere, activity log | Image tag |
-| 5 | Admin oversight, support visits, bin, second sign-in step and games lists for many games (5a–5e, done); limits, export and deletion, young people setting | Image tag |
+| 5 | Admin oversight, support visits, bin, second sign-in step games lists for many games, limits (5a–5f, done); export and deletion, young people setting | Image tag |
 | 6 | Several live runs of one game (its own plan; never while a game is live) | Own plan |
 
 Rules for every phase:
@@ -2076,3 +2076,20 @@ Rules for every phase:
   is sent. Your games are still all sent and filtered in the browser.
 - **Tests:** `server/oversight.test.ts`, `src/shared/gameList.test.ts`.
 - **Rollback:** no schema change; image tag.
+
+### Phase 5f: limits (2026-12-29)
+
+- **What:** each organisation can have a limit on people, games, and pictures and PDFs. Site administrators set
+  them under Site settings → Organisations → **Limits**; empty is no limit. The organisation's admins see what
+  they use on their Organisation page.
+- **New organisations** start with 30 people, 30 games and 500 MB (`src/shared/limits.ts`). Organisations from
+  before this, the default one included, have none.
+- **Only adding is refused:** making, importing, copying or restoring a game, uploading, inviting and joining.
+  Nothing is ever removed, and a live or paused game can always store a picture and be put back.
+- **What counts:** members and people invited to join (not guests); games outside the bin; every stored
+  picture and PDF, including those of games in the bin and ones a hunt no longer uses, since unused pictures
+  aren't deleted yet. Accounts a site administrator adds join the default organisation whatever its limit.
+- **How (migration `030_org_limits`, `server/limits.ts`):** `cluehunt_org_room` counts as the owner, so the
+  database lock can't hide games from it, and makes others adding to the same organisation wait their turn.
+- **Tests:** `server/limits.test.ts`.
+- **Rollback:** image tag; additive. An older image ignores limits.

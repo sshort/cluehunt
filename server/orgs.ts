@@ -10,6 +10,7 @@ import { addOrganiser, ROLES, startSession, tokenHash, type Organiser, type Role
 import { act } from './activity';
 import type { Queryable } from './db';
 import { ApiError, type GameRow } from './games';
+import { checkPeople, orgRoom } from './limits';
 
 export type OrgRole = 'admin' | 'member';
 export const INVITE_DAYS = 7;
@@ -74,8 +75,9 @@ export async function orgDetail(q: Queryable, id: string, by: Organiser) {
      from organisers o left join org_members m on m.organiser_id = o.id and m.org_id = $1
      where m.role is not null or exists (select 1 from game_members gm join games g on g.id = gm.game_id where gm.organiser_id = o.id and g.org_id = $1 and g.deleted_at is null)
      order by case m.role when 'admin' then 0 when 'member' then 1 else 2 end, lower(coalesce(nullif(o.name, ''), o.email))`, [id])).rows;
+  const room = (await orgRoom(q, id))!;
   const invites = toInvites((await q.query<Invite>(`${INVITE_SQL} where i.org_id = $1 order by i.created_at desc`, [id])).rows);
-  return { org: { id: o.id, name: o.name, guestInvites: o.guest_invites, role: o.role }, people, invites, you: by.id };
+  return { org: { id: o.id, name: o.name, guestInvites: o.guest_invites, role: o.role }, people, invites, you: by.id, limits: room.limits, usage: room.usage };
 }
 
 export async function changeOrg(q: Queryable, id: string, by: Organiser, change: { name?: unknown; guestInvites?: unknown }) {
@@ -151,7 +153,9 @@ export async function inviteToOrg(q: Queryable, id: string, by: Organiser, rawEm
   const email = cleanEmail(rawEmail);
   if ((await q.query('select 1 from org_members m join organisers p on p.id = m.organiser_id where m.org_id = $1 and lower(p.email) = lower($2)', [id, email])).rows.length) throw new ApiError(409, 'They’re already in this organisation.');
   if (email.toLowerCase() === by.email.toLowerCase()) throw new ApiError(400, 'You can’t invite yourself.');
-  return makeInvite(q, by, { orgId: id, gameId: null, email, role, place: o.name });
+  const sent = await makeInvite(q, by, { orgId: id, gameId: null, email, role, place: o.name });
+  await checkPeople(q, id);
+  return sent;
 }
 
 /**
@@ -185,10 +189,11 @@ export async function renewInvite(q: Queryable, where: InviteIn, inviteId: strin
   if ('orgId' in where) await manage(q, where.orgId, by);
   const w = inside(where);
   const token = newToken();
-  const r = (await q.query<{ email: string; place: string }>(
+  const r = (await q.query<{ email: string; place: string; game_id: string | null }>(
     `update invites i set token_hash = $3, expires_at = now() + interval '${INVITE_DAYS} days' where i.id = $1 and i.${w.col} = $2
-     returning i.email, coalesce((select title from games where id = i.game_id), (select name from orgs where id = i.org_id)) as place`, [inviteId, w.id, tokenHash(token)])).rows[0];
+     returning i.email, i.game_id, coalesce((select title from games where id = i.game_id), (select name from orgs where id = i.org_id)) as place`, [inviteId, w.id, tokenHash(token)])).rows[0];
   if (!r) throw new ApiError(404, 'That invite has gone: it was accepted or cancelled.');
+  if ('orgId' in where && !r.game_id) await checkPeople(q, where.orgId); // an expired one takes up a place again
   return { id: inviteId, email: r.email, token, place: r.place, inviter: nameOf(by) };
 }
 
@@ -235,6 +240,7 @@ export async function acceptInvite(q: Queryable, token: string, me: Organiser | 
     await q.query('delete from org_members where organiser_id = $1', [who]);
     session = await startSession(q, who);
   }
+  const already = !!(await roleIn(q, inv.org_id, who));
   let slug: string | null = null;
   let title = '';
   if (inv.game_id) {
@@ -245,6 +251,7 @@ export async function acceptInvite(q: Queryable, token: string, me: Organiser | 
     await q.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, $3) on conflict (org_id, organiser_id) do update set role = case when excluded.role = 'admin' then 'admin' else org_members.role end", [inv.org_id, who, inv.role]);
   }
   await q.query('delete from invites where id = $1', [inv.id]);
+  if (!inv.game_id && !already) await checkPeople(q, inv.org_id, true);
   await act(q, { id: who, name: await personName(q, who), email: inv.email }, 'join', inv.game_id ? { game: { id: inv.game_id, title } } : { orgId: inv.org_id }, ROLE_NAME[inv.role]);
   return { session, slug };
 }
