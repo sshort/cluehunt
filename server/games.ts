@@ -119,9 +119,9 @@ export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerI
 }
 
 export async function myGames(q: Queryable, who: Who) {
-  const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string; created_at: string; demo: boolean; tags: string[]; org: string }>(
+  const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string; created_at: string; demo: boolean; tags: string[]; org: string; org_id: string }>(
     `select * from (
-       select g.id, g.slug, g.title, ${ROLE_SQL} as role, l.version, l.published_at, d.saved_at, g.created_at, g.demo, g.tags, o.name as org
+       select g.id, g.slug, g.title, ${ROLE_SQL} as role, l.version, l.published_at, d.saved_at, g.created_at, g.demo, g.tags, o.name as org, g.org_id
        from games g
        join orgs o on o.id = g.org_id
        join hunt_drafts d on d.game_id = g.id
@@ -132,7 +132,7 @@ export async function myGames(q: Queryable, who: Who) {
     [who.id, who.keyOrg ?? null],
   )).rows;
   const runs = await runSummaries(q, rows.map((r) => r.id));
-  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at), createdAt: isoOrNull(r.created_at), demo: r.demo, tags: r.tags, org: r.org, run: runs.get(r.id)! }));
+  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at), createdAt: isoOrNull(r.created_at), demo: r.demo, tags: r.tags, org: r.org, orgId: r.org_id, run: runs.get(r.id)! }));
 }
 
 export interface RunSummary {

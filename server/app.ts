@@ -24,7 +24,8 @@
 //   POST /api/auth/second-step/options, POST …/confirm {response} | {code}   confirm it's me, for this sign-in
 //   POST /api/auth/sign-out-others           sign out my other devices
 //   GET/POST /api/auth/orgs {name, email}    site administrators: every organisation; make one, inviting its first admin
-//   GET  /api/auth/games                     site administrators: every game's name, status and people, never its contents
+//   GET  /api/auth/games?text&org&show&sort&page   site administrators: a page of every organisation's games: name, status
+//                                            and people, never contents; and how many run now, whatever is picked
 //   POST /api/auth/games/:id/restore, PUT /api/auth/games/:id/owner {email}   out of the bin; a new owner when it has none
 //   GET/POST/DELETE /api/auth/games/:id/visit {reason}   a support visit: read one hunt for an hour (CLUEHUNT_SUPPORT_VISITS)
 //   GET  /api/auth/activity?before           site administrators: everything in the activity log
@@ -92,6 +93,7 @@ import * as G from './games';
 import * as O from './organiser';
 import * as Orgs from './orgs';
 import * as Site from './oversight';
+import { pickSiteGames, siteQuery } from '../src/shared/siteGames';
 import * as S from './secondStep';
 import { endVisit, readVisit, startVisit, visitorMaySee } from './visits';
 import * as P from './play';
@@ -500,7 +502,8 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
   app.get('/auth/games', async (c) => {
     await admin(c);
-    return c.json({ games: await Site.siteGames(db), visits: visitsOn });
+    const all = await Site.siteGames(db);
+    return c.json({ ...pickSiteGames(all, siteQuery((k) => c.req.query(k))), visits: visitsOn });
   });
   const visitor = async (c: Context) => {
     const by = await admin(c);

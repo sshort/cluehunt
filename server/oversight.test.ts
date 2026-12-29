@@ -45,12 +45,39 @@ describe('the site administrator’s lists', () => {
     const r = await call('GET', '/auth/games', cookies.site);
     const g = await game();
     expect(g).toMatchObject({ slug: 'olive-hunt', org: 'Cluehunt', owners: ['olive'], ownerless: false, deletedAt: null });
-    expect(Object.keys(g).sort()).toEqual(['bytes', 'createdAt', 'deletedAt', 'demo', 'id', 'org', 'ownerless', 'owners', 'run', 'slug', 'title', 'version']);
+    expect(Object.keys(g).sort()).toEqual(['bytes', 'createdAt', 'deletedAt', 'demo', 'id', 'lastActivityAt', 'org', 'orgId', 'ownerless', 'owners', 'run', 'slug', 'title', 'version']);
     const hunt = seedDB().draft;
     for (const s of hunt.stops) if (s.code && s.code.length > 3) expect(r.text).not.toContain(s.code);
     for (const p of seedDB().players) expect(r.text).not.toContain(`"${p.name}"`);
     // And knowing it's there doesn't open it.
     expect((await call('GET', '/organiser/games/olive-hunt', cookies.site)).status).toBe(404);
+  });
+
+  it('find, filter and page the games, and always count every running one', async () => {
+    const made: string[] = [];
+    const list = async (query: string) => (await call('GET', `/auth/games?${query}`, cookies.site)).json;
+    const base = (await list('')).running;
+    await db.query("insert into orgs (id, name) values ('org_other', 'Other Club')");
+    await db.query("insert into games (id, slug, title, org_id, created_at) select 'many' || n, 'many-' || n, 'Many ' || n, 'org_other', now() - n * interval '1 day' from generate_series(1, 60) n");
+    // The oldest is live, so by newest it's on the second page.
+    await db.query("insert into hunt_versions (game_id, version, hunt) values ('many60', 1, '{}')");
+    await db.query("insert into events (game_id, id, t, kind, session, data) values ('many60', 'w', 1, 'wave', 'live', '{}')");
+    const first = await list('');
+    expect(first).toMatchObject({ page: 1, pages: 2, matched: 61, total: 61, running: base + 1 });
+    expect(first.games).toHaveLength(50);
+    expect(first.games.slice(0, base + 1).map((g: { slug: string }) => g.slug)).toContain('many-60');
+    const newest = await list('sort=newest');
+    expect(newest.games.map((g: { slug: string }) => g.slug)).not.toContain('many-60');
+    expect(newest.running).toBe(base + 1);
+    for (const g of [...newest.games, ...(await list('sort=newest&page=2')).games]) made.push(g.slug);
+    expect(new Set(made).size).toBe(61);
+    expect(await list('org=org_other&text=many%201&sort=name')).toMatchObject({ matched: 15, pages: 1, running: base + 1 });
+    expect(await list('org=org_other&show=live')).toMatchObject({ matched: 1, games: [{ slug: 'many-60', orgId: 'org_other' }] });
+    expect(await list('show=ownerless')).toMatchObject({ matched: 60 });
+    expect(await list('org=org_other&page=99')).toMatchObject({ page: 2 });
+    expect(await list('sort=drop&show=constructor&page=-1')).toMatchObject({ page: 1, matched: 61 });
+    await db.query("delete from games where org_id = 'org_other'");
+    await db.query("delete from orgs where id = 'org_other'");
   });
 
   it('say when each account last signed in', async () => {

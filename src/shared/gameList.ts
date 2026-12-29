@@ -14,6 +14,7 @@ export interface ListedGame {
   savedAt: string | null;
   createdAt?: string | null;
   tags?: string[];
+  orgId?: string;
   run?: { status: 'waiting' | 'live' | 'paused' | 'ended' };
 }
 
@@ -68,6 +69,14 @@ export interface GameFilters {
 export const NO_FILTERS: GameFilters = { text: '', status: '', role: '', tags: [] };
 
 export const isFiltered = (f: GameFilters) => !!(f.text.trim() || f.status || f.role || f.tags.length);
+
+/**
+ * The games to list for the organisation picked in the top bar. Always there too: a live or paused game,
+ * so a running hunt is never hidden by the wrong choice, and games of organisations they aren't in (guests).
+ */
+export function gamesInOrg<T extends ListedGame>(games: T[], picked: string, mine: string[]): T[] {
+  return games.filter((g) => !g.orgId || g.orgId === picked || !mine.includes(g.orgId) || g.run?.status === 'live' || g.run?.status === 'paused');
+}
 
 /** Filters without a role or tag no game in the list has any more, which couldn't be seen to be cleared. */
 export function usableFilters(f: GameFilters, games: ListedGame[]): GameFilters {

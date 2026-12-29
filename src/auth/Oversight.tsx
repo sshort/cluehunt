@@ -1,9 +1,10 @@
 // Site settings → Organisations and Games, for site administrators: names, status, people and storage,
 // never a hunt's contents. Making an organisation, and rescuing a game.
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { api, type SiteGame, type SiteOrg } from '../shared/api';
+import { api, type SiteGame, type SiteGamesPage, type SiteOrg } from '../shared/api';
 import { STATUS_NAMES } from '../shared/gameList';
+import { SITE_SHOW, SITE_SORTS, type SiteGamesQuery } from '../shared/siteGames';
 import { invitedMessage, ToldNote, type Told } from './Organisation';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -65,15 +66,34 @@ export function SiteOrgs() {
   </>;
 }
 
+const ANY: SiteGamesQuery = { text: '', org: '', show: '', sort: 'running', page: 1 };
+const ago = (iso: string) => {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
+  return m < 1 ? 'just now' : m < 60 ? `${plural(m, 'minute')} ago` : m < 48 * 60 ? `${plural(Math.round(m / 60), 'hour')} ago` : new Date(iso).toLocaleDateString();
+};
+
 export function SiteGames() {
-  const [games, setGames] = useState<SiteGame[] | null>(null);
-  const [visits, setVisits] = useState(false); // support visits are switched on
-  const [find, setFind] = useState('');
+  const [data, setData] = useState<SiteGamesPage | null>(null);
+  const [orgs, setOrgs] = useState<SiteOrg[]>([]);
+  const [q, setQ] = useState(ANY);
   const { busy, told, ask, setTold } = useAsk();
-  const load = async () => { const r = await api.siteGames(); setGames(r.games); setVisits(!!r.visits); };
-  useEffect(() => { load().catch((e) => setTold({ ok: false, text: (e as Error).message })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = useMemo(() => { const f = find.trim().toLowerCase(); return (games ?? []).filter((g) => `${g.title} ${g.slug} ${g.org} ${g.owners.join(' ')}`.toLowerCase().includes(f)); }, [games, find]);
-  const live = (games ?? []).filter((g) => !g.deletedAt && (g.run.status === 'live' || g.run.status === 'paused')).length;
+  const latest = useRef(0);
+  const load = async (query = q) => {
+    const n = ++latest.current;
+    const r = await api.siteGames(query);
+    if (n === latest.current) setData(r); // a slower answer to an earlier choice doesn't replace it
+  };
+  useEffect(() => { void api.siteOrgs().then((r) => setOrgs(r.orgs), () => {}); }, []);
+  const typed = useRef(q.text);
+  useEffect(() => {
+    // Typing waits for a pause; a choice loads at once.
+    const wait = typed.current !== q.text ? 250 : 0;
+    typed.current = q.text;
+    const t = setTimeout(() => void load(q).catch((e) => setTold({ ok: false, text: (e as Error).message })), wait);
+    return () => clearTimeout(t);
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (change: Partial<SiteGamesQuery>) => setQ({ ...q, page: 1, ...change });
+  const picked = !!(q.text.trim() || q.org || q.show);
   const giveOwner = (g: SiteGame) => {
     const email = prompt(`Who should own “${g.title}”? Enter the email of someone in ${g.org}:`)?.trim();
     if (email) void ask(async () => { await api.giveOwner(g.id, email); await load(); return { ok: true, text: `${email} now owns “${g.title}”.` }; });
@@ -81,21 +101,44 @@ export function SiteGames() {
   return <section className="card r16 col" aria-label="Games" style={{ gap: 8 }}>
     <div className="spread wrap"><h2>Games</h2><button type="button" className="mini" disabled={busy} onClick={() => void ask(async () => { await load(); return { ok: true, text: 'Up to date.' }; })}>Refresh</button></div>
     <span className="small muted" style={{ lineHeight: 1.5 }}>Every game’s name, status and people. Its clues and answers stay with its organisation.</span>
-    {games && <b className="small" role="status">{live ? `${plural(live, 'game')} running now: hold off updating the site.` : 'No game is running now.'}</b>}
-    {games && games.length > 5 && <input className="fld sm" type="search" aria-label="Find a game" placeholder="Find by name, link, organisation or owner" value={find} onChange={(e) => setFind(e.target.value)} />}
+    {data && <b className="small" role="status">{data.running ? `${plural(data.running, 'game')} live or paused now: check the last activity before updating the site.` : 'No game is running now.'}</b>}
+    {data && data.total > 0 && <div className="game-filters" role="search" aria-label="Find a game" style={{ padding: 0 }}>
+      <div className="game-filter-row">
+        <input className="fld sm game-search" type="search" aria-label="Find a game" placeholder="Name, link, organisation or owner" value={q.text} onChange={(e) => pick({ text: e.target.value })} />
+        {orgs.length > 1 && <select className="fld sm" aria-label="Organisation of the games" value={q.org} onChange={(e) => pick({ org: e.target.value })}>
+          <option value="">Any organisation</option>{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>}
+        <select className="fld sm" aria-label="Status" value={q.show} onChange={(e) => pick({ show: e.target.value as SiteGamesQuery['show'] })}>
+          <option value="">Any status</option>{Object.entries(SITE_SHOW).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+        <select className="fld sm" aria-label="Sort by" value={q.sort} onChange={(e) => pick({ sort: e.target.value as SiteGamesQuery['sort'] })}>
+          {Object.entries(SITE_SORTS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+      </div>
+      <div className="row wrap small muted" style={{ gap: 10, minHeight: 32 }}>
+        <span role="status">{picked ? `${data.matched} of ${plural(data.total, 'game')}` : plural(data.total, 'game')}</span>
+        {picked && <button type="button" className="mini" onClick={() => pick({ text: '', org: '', show: '' })}>Clear filters</button>}
+      </div>
+    </div>}
     {told && <ToldNote told={told} />}
-    {!games ? !told && <span className="small muted">Loading…</span> : shown.length === 0 ? <span className="small muted">No games.</span> : shown.map((g) => (
+    {!data ? !told && <span className="small muted">Loading…</span> : data.games.length === 0 ? <span className="small muted">{picked ? 'No games match.' : 'No games.'}</span> : data.games.map((g) => (
       <div key={g.id} className="row wrap" style={{ gap: 10, padding: '10px 0', borderTop: '1px solid var(--line)' }}>
         <span className="col grow" style={{ gap: 1, minWidth: 200, overflowWrap: 'anywhere' }}>
           <b style={{ fontWeight: 600 }}>{g.title}</b>
           <span className="small muted">/g/{g.slug} · {g.org}{g.demo && ' · demo'}</span>
           <span className="small muted">{[g.deletedAt ? `In the bin since ${new Date(g.deletedAt).toLocaleDateString()}` : STATUS_NAMES[g.version ? g.run.status : 'draft'], plural(g.run.teams, 'team'), plural(g.run.players, 'player'), `${size(g.bytes)} of pictures`].join(' · ')}</span>
+          {!g.deletedAt && <span className="small muted">Last activity {ago(g.lastActivityAt)}</span>}
           <span className="small muted">{g.owners.length ? `Owned by ${g.owners.join(', ')}` : 'No owner'}{g.ownerless && g.owners.length > 0 && ' (suspended)'}</span>
         </span>
-        {visits && !g.deletedAt && <Link className="mini" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to={`/account/support/${encodeURIComponent(g.id)}`} aria-label={`Support visit to ${g.title}`}>Support visit</Link>}
+        {data.visits && !g.deletedAt && <Link className="mini" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to={`/account/support/${encodeURIComponent(g.id)}`} aria-label={`Support visit to ${g.title}`}>Support visit</Link>}
         {g.deletedAt ? <button type="button" className="mini" disabled={busy} aria-label={`Put ${g.title} back`} onClick={() => void ask(async () => { await api.siteRestoreGame(g.id); await load(); return { ok: true, text: `“${g.title}” is back.` }; })}>Put back</button>
           : g.ownerless && <button type="button" className="mini" disabled={busy} aria-label={`Give ${g.title} an owner`} onClick={() => giveOwner(g)}>Give an owner</button>}
       </div>
     ))}
+    {data && data.pages > 1 && <nav className="row wrap" aria-label="Pages" style={{ gap: 10, alignItems: 'center', borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+      <button type="button" className="mini" disabled={data.page <= 1} onClick={() => pick({ page: data.page - 1 })}>Previous</button>
+      <span className="small muted">Page {data.page} of {data.pages}</span>
+      <button type="button" className="mini" disabled={data.page >= data.pages} onClick={() => pick({ page: data.page + 1 })}>Next</button>
+    </nav>}
   </section>;
 }
