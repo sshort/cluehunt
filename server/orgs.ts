@@ -99,19 +99,16 @@ const needsAdmin = async (q: Queryable, id: string) => {
 };
 
 export async function setOrgRole(q: Queryable, id: string, by: Organiser, organiserId: string, role: OrgRole) {
-  const o = await manage(q, id, by);
+  await manage(q, id, by);
   const was = await roleIn(q, id, organiserId);
   if (!was) throw new ApiError(404, 'They aren’t in this organisation. Invite them first.');
   if (was === role) return;
-  // An organisation's admin opens every game in it. A site administrator doesn't get that by helping
-  // themselves, except where nobody runs the organisation yet.
-  if (role === 'admin' && organiserId === by.id && o.role !== 'admin') {
-    const run = (await runBy(q, id));
-    if (run) throw new ApiError(403, 'This organisation has its own admin. Ask them to make you one.');
-  }
+  // A site administrator can always put an organisation's people right, by making themselves an admin too
+  // if need be. That opens every game in it, so its activity says plainly that they did.
+  const helping = role === 'admin' && organiserId === by.id;
   await q.query('update org_members set role = $3 where org_id = $1 and organiser_id = $2', [id, organiserId, role]);
   if (was === 'admin') await needsAdmin(q, id);
-  await act(q, by, 'org_role', { orgId: id }, `${await personName(q, organiserId)} from ${was} to ${role}`);
+  await act(q, by, 'org_role', { orgId: id }, helping ? `made themselves an admin (${was} before), as site administrator` : `${await personName(q, organiserId)} from ${was} to ${role}`);
 }
 
 /** Take someone out: off every game of the organisation, with their API keys for it and invites they sent. */
@@ -153,7 +150,6 @@ export async function inviteToOrg(q: Queryable, id: string, by: Organiser, rawEm
   const o = await manage(q, id, by);
   const email = cleanEmail(rawEmail);
   if ((await q.query('select 1 from org_members m join organisers p on p.id = m.organiser_id where m.org_id = $1 and lower(p.email) = lower($2)', [id, email])).rows.length) throw new ApiError(409, 'They’re already in this organisation.');
-  if (email.toLowerCase() === by.email.toLowerCase()) throw new ApiError(400, 'You can’t invite yourself.');
   const sent = await makeInvite(q, by, { orgId: id, gameId: null, email, role, place: o.name });
   await checkPeople(q, id);
   return sent;

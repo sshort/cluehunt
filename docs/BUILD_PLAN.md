@@ -1969,8 +1969,9 @@ Rules for every phase:
 - **Organisation page:** `/account/organisation`, for its admins and site administrators: people, roles,
   removal, waiting invites, name. Removing someone takes them off its games and deletes their API keys for
   it; not while they're the only owner of a game. An organisation always keeps an admin once it has one.
-- **Site administrators** manage an organisation's people but can't make themselves its admin, unless it
-  has none. The default organisation starts with none, so one can take it on there, on purpose.
+- **Site administrators** can always change an organisation's people and admins, to put things right when someone
+  leaves or loses their email. That includes making themselves an admin, or inviting themselves, even where it
+  has admins (since 2026-12-29); its activity says so. An organisation can have any number of admins.
 - **Accounts added in Site settings** still join the default organisation.
 - **Not yet:** choosing between organisations (what you make goes to one you're admin of, else the oldest
   you're in). Suspend, sign out everywhere and the activity log are phase 4b.
@@ -2099,7 +2100,8 @@ Rules for every phase:
 - **Export:** an organisation's admins get **Download everything** on their Organisation page: a ZIP of every hunt
   (as hunt files the Builder imports), published versions, teams, players, play and results, Workshop puzzles,
   people, invites and activity. No passwords, API keys, invite links or phones' sign-ins. Site administrators
-  can't, since it holds every answer. Each download is in the organisation's activity.
+  can't, since it holds every answer. Each download is in the organisation's activity. One who needs it can
+  make themselves an admin first (see phase 4a), which the activity shows.
 - **Kept small on the server:** the ZIP is written as it's sent, one at a time across the site. A game with over 20 MB
   of pictures has them beside its hunt file, not inside it.
 - **Deleting:** the admin asks, typing the name, which changes nothing by itself. A site administrator sees that
