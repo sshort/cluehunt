@@ -52,17 +52,20 @@ describe('the Workshop', () => {
     expect(changed.json.puzzle).toMatchObject({ diameterMm: 25, object: 'a broom handle' });
     expect(Date.parse(changed.json.updatedAt)).toBeGreaterThan(0);
 
-    // Gemma is on Olive's game but not in her organisation (a Guest): sharing a game no longer shows her Olive's Workshop.
-    expect((await call('GET', '/organiser/workshop', gemma)).json.puzzles).toEqual([]);
-    // Once she's a member of Olive's organisation, she sees it, but still can't change it.
+    // Gemma is on Olive's game: out of Olive's organisation (a Guest), sharing a game doesn't show her Olive's Workshop.
     const gemmaId = (await db.query<{ id: string }>("select id from organisers where email = 'gemma@example.com'")).rows[0].id;
     const oliveOrg = (await db.query<{ org_id: string }>('select org_id from workshop_puzzles where id = $1', [id])).rows[0].org_id;
+    await db.query('delete from org_members where organiser_id = $1', [gemmaId]);
+    expect((await call('GET', '/organiser/workshop', gemma)).json.puzzles).toEqual([]);
+    // As a member of Olive's organisation, she sees it, but still can't change it.
     await db.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, 'member')", [oliveOrg, gemmaId]);
     const seen = await call('GET', '/organiser/workshop', gemma);
     expect(seen.json.puzzles.map((x: { id: string; mine: boolean; ownerName: string }) => [x.id, x.mine, x.ownerName])).toEqual([[id, false, 'Olive']]);
     expect((await call('PUT', `/organiser/workshop/${id}`, gemma, { puzzle: scytale })).status).toBe(403);
     expect((await call('DELETE', `/organiser/workshop/${id}`, gemma)).status).toBe(403);
-    expect((await call('GET', '/organiser/workshop', stranger)).json.puzzles).toEqual([]);
+    // Stan shares no game with Olive, but they're both in the default organisation: he sees it, and can't change it.
+    expect((await call('GET', '/organiser/workshop', stranger)).json.puzzles.map((x: { id: string }) => x.id)).toEqual([id]);
+    expect((await call('DELETE', `/organiser/workshop/${id}`, stranger)).status).toBe(403);
   });
 
   it('stores pictures for you, not a game, and serves them to you', async () => {
