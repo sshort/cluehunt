@@ -464,7 +464,7 @@ describe('organiser games', () => {
     expect((await call('GET', '/organiser/games/sedgeford', { cookie: owner })).json.game.role).toBe('owner');
   });
 
-  it('deletes a game for good: owner only, after confirming its link', async () => {
+  it('deletes a game (to the bin, bin.test.ts): owner only, after confirming its link', async () => {
     const gm = await login('gm@example.com');
     expect((await call('DELETE', '/organiser/games/sedgeford', { cookie: gm, body: { confirm: 'sedgeford' } })).status).toBe(403);
     expect((await call('DELETE', '/organiser/games/garden-party-2', { cookie: other, body: { confirm: 'garden-party' } })).status).toBe(400);
@@ -474,7 +474,7 @@ describe('organiser games', () => {
     expect((await call('DELETE', '/organiser/games/garden-party-2', { cookie: other, body: { confirm: 'garden-party-2' } })).status).toBe(200);
     expect((await call('GET', '/organiser/games/garden-party-2', { cookie: other })).status).toBe(404);
     expect((await call('GET', pic.json.url.replace(/^\/api/, ''))).status).toBe(404); // its pictures went too
-    expect((await call('GET', '/organiser/slugs/garden-party-2', { cookie: other })).json).toEqual({ ok: true, problem: null });
+    expect((await call('GET', '/organiser/slugs/garden-party-2', { cookie: other })).json.ok).toBe(false); // kept while it's in the bin
     expect((await call('GET', '/organiser/games/sedgeford', { cookie: owner })).status).toBe(200);
   });
 });

@@ -35,6 +35,8 @@
 //   PUT  /api/organiser/workshop/:id {puzzle}    change one of mine
 //   DELETE /api/organiser/workshop/:id       remove one of mine
 //   POST /api/organiser/workshop/media {type,data}  a picture for a Workshop puzzle (mine, not a game's)
+//   GET  /api/organiser/bin                  deleted games I can put back (30 days)
+//   POST /api/organiser/bin/:id/restore, DELETE /api/organiser/bin/:id {confirm}   put one back; delete it for good
 //   GET  /api/organiser/examples             example hunts to start a game from (hunts/*.hunt.json)
 //   GET  /api/organiser/examples/:name       one example's hunt file
 //   POST /api/organiser/games {title,slug?,hunt?}
@@ -74,6 +76,7 @@ import { HTTPException } from 'hono/http-exception';
 import { cleanDevice, note, runLog } from './runLog';
 import { act, readActivity } from './activity';
 import * as A from './auth';
+import { binnedGame, binnedGames, purgeGame, restoreGame } from './bin';
 import type { Db, Queryable } from './db';
 import { asOrganiser, lockSwitch } from './scope';
 import { organiserMaySee } from './pictureAccess';
@@ -642,6 +645,24 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.get('/organiser/games', async (c) => c.json({ games: await org(c, (q) => G.myGames(q, who(c))) }));
 
+  app.get('/organiser/bin', async (c) => c.json({ games: await org(c, (q) => binnedGames(q, who(c))) }));
+  app.post('/organiser/bin/:id/restore', async (c) => {
+    const g = await org(c, async (q) => {
+      const g = await restoreGame(q, c.req.param('id'), who(c));
+      await act(q, me(c), 'game_restore', { game: g });
+      return g;
+    });
+    return c.json({ slug: g.slug });
+  });
+  app.delete('/organiser/bin/:id', async (c) => {
+    const b = await body(c);
+    await org(c, async (q) => {
+      await act(q, me(c), 'game_purge', { game: await binnedGame(q, c.req.param('id'), who(c)) }); // while its organisation can be looked up
+      await purgeGame(q, c.req.param('id'), who(c), text(b.confirm, 64));
+    });
+    return c.json({ ok: true });
+  });
+
   // Example hunts carry their answers, so organisers only.
   const examplesDir = opts.examplesDir ?? process.env.CLUEHUNT_HUNTS_DIR ?? 'hunts';
   app.get('/organiser/examples', async (c) => c.json({ examples: await listExamples(examplesDir) }));
@@ -758,8 +779,8 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const b = (c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json') ? await body(c) : {};
     await org(c, async (q) => {
       const game = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
-      await act(q, me(c), 'game_delete', { game }); // first, while its organisation can be looked up; undone if refused
-      await G.deleteGame(q, game, text(b.confirm, 64));
+      await G.deleteGame(q, game, text(b.confirm, 64), me(c).name || me(c).email);
+      await act(q, me(c), 'game_delete', { game });
     });
     return c.json({ ok: true });
   });

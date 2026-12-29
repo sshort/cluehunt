@@ -2001,3 +2001,16 @@ Rules for every phase:
   aren't in. With none picked: one they run, else the oldest they're in.
 - **Tests:** `server/invites.test.ts`.
 - **Rollback:** no schema change; image tag.
+
+### Phase 5a: the bin (2026-12-29)
+
+- **Deleting a game** (owners, after typing its link) now puts it in the bin for 30 days. It disappears at once
+  for everyone: organisers, phones, join codes, tags, pictures and invites. Its link stays taken.
+- **Putting it back:** its owners and its organisation's admins, from **Bin** under Builder → Games. Everything
+  returns as it was: link, codes, teams, progress. They can also delete it for good from there.
+- **After 30 days** it goes for good, with everything under it. The API checks at start-up and twice a day.
+- **How (migration `026_game_bin`, `server/bin.ts`):** `games.deleted_at`, checked in `ROLE_SQL`
+  (`server/access.ts`), the published-version query `LATEST`, and the play lookup. A new query that
+  reads games another way must check it too.
+- **Tests:** `server/bin.test.ts` tries every way in before, during and after.
+- **Rollback:** image tag, but an older image shows games in the bin as if they weren't deleted.

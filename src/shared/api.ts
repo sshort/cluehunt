@@ -132,6 +132,9 @@ export interface ServerGame {
   run?: { status: 'waiting' | 'live' | 'paused' | 'ended'; teams: number; players: number; startedAt: number | null };
 }
 
+/** A deleted game, kept 30 days. */
+export interface BinnedGame { id: string; slug: string; title: string; org: string; deletedAt: string; deletedBy: string; goesAt: string }
+
 /** A finished run's final standings, kept when the game is cleared for the next group. */
 export interface RunResults {
   title: string;
@@ -252,6 +255,9 @@ export const api = {
   lookInvite: (token: string) => call<InviteInfo>('POST', '/invites/look', { token }),
   acceptInvite: (token: string, account: { name?: string; password?: string } = {}) => call<{ slug: string | null }>('POST', '/invites/accept', { token, ...account }),
   removeMember: (slug: string, organiserId: string) => call<{ ok: true }>('DELETE', `${org(slug)}/members/${encodeURIComponent(organiserId)}`),
+  bin: () => call<{ games: BinnedGame[] }>('GET', '/organiser/bin'),
+  restoreGame: (id: string) => call<{ slug: string }>('POST', `/organiser/bin/${s(id)}/restore`, {}),
+  purgeGame: (g: BinnedGame) => call<{ ok: true }>('DELETE', `/organiser/bin/${s(g.id)}`, { confirm: g.slug }),
   deleteGame: (slug: string) => call<{ ok: true }>('DELETE', `${org(slug)}`, { confirm: slug }),
   changeSlug: (slug: string, to: string) => call<{ slug: string }>('PATCH', `${org(slug)}`, { slug: to }),
   setTags: (slug: string, tags: string[]) => call<{ tags: string[] }>('PUT', `${org(slug)}/tags`, { tags }),

@@ -70,9 +70,9 @@ export async function orgDetail(q: Queryable, id: string, by: Organiser) {
   const o = await manage(q, id, by);
   const people = (await q.query<{ id: string; email: string; name: string; role: OrgRole | 'guest'; games: number; suspended: boolean }>(
     `select o.id, o.email, o.name, o.suspended_at is not null as suspended, coalesce(m.role, 'guest') as role,
-            (select count(*)::int from game_members gm join games g on g.id = gm.game_id where gm.organiser_id = o.id and g.org_id = $1) as games
+            (select count(*)::int from game_members gm join games g on g.id = gm.game_id where gm.organiser_id = o.id and g.org_id = $1 and g.deleted_at is null) as games
      from organisers o left join org_members m on m.organiser_id = o.id and m.org_id = $1
-     where m.role is not null or exists (select 1 from game_members gm join games g on g.id = gm.game_id where gm.organiser_id = o.id and g.org_id = $1)
+     where m.role is not null or exists (select 1 from game_members gm join games g on g.id = gm.game_id where gm.organiser_id = o.id and g.org_id = $1 and g.deleted_at is null)
      order by case m.role when 'admin' then 0 when 'member' then 1 else 2 end, lower(coalesce(nullif(o.name, ''), o.email))`, [id])).rows;
   const invites = toInvites((await q.query<Invite>(`${INVITE_SQL} where i.org_id = $1 order by i.created_at desc`, [id])).rows);
   return { org: { id: o.id, name: o.name, guestInvites: o.guest_invites, role: o.role }, people, invites, you: by.id };
@@ -116,7 +116,7 @@ export async function removeFromOrg(q: Queryable, id: string, by: Organiser, org
   await manage(q, id, by);
   const stuck = (await q.query<{ title: string }>(
     `select g.title from games g join game_members m on m.game_id = g.id and m.organiser_id = $2 and m.role = 'owner'
-     where g.org_id = $1 and not exists (select 1 from game_members x where x.game_id = g.id and x.role = 'owner' and x.organiser_id <> $2) order by g.title`, [id, organiserId])).rows;
+     where g.org_id = $1 and g.deleted_at is null and not exists (select 1 from game_members x where x.game_id = g.id and x.role = 'owner' and x.organiser_id <> $2) order by g.title`, [id, organiserId])).rows;
   if (stuck.length) throw new ApiError(409, `They are the only owner of ${stuck.map((g) => `“${g.title}”`).join(', ')}. An organisation admin can make someone else an owner first (Builder → Settings → Sharing).`);
   const was = (await q.query<{ role: OrgRole }>('delete from org_members where org_id = $1 and organiser_id = $2 returning role', [id, organiserId])).rows[0]?.role;
   const off = (await q.query('delete from game_members m using games g where g.id = m.game_id and g.org_id = $1 and m.organiser_id = $2 returning m.game_id', [id, organiserId])).rows.length;
@@ -209,7 +209,7 @@ export async function inviteInfo(q: Queryable, token: string) {
     `select i.email, i.role, g.name as org, x.title as game, coalesce(nullif(o.name, ''), o.email) as inviter,
             exists (select 1 from organisers p where lower(p.email) = lower(i.email)) as "hasAccount"
      from invites i join orgs g on g.id = i.org_id left join games x on x.id = i.game_id left join organisers o on o.id = i.invited_by
-     where i.token_hash = $1 and i.expires_at > now()`, [tokenHash(token)])).rows[0];
+     where i.token_hash = $1 and i.expires_at > now() and x.deleted_at is null`, [tokenHash(token)])).rows[0];
   if (!r) throw new ApiError(404, GONE);
   return r;
 }
@@ -220,7 +220,7 @@ export async function inviteInfo(q: Queryable, token: string) {
  */
 export async function acceptInvite(q: Queryable, token: string, me: Organiser | null, account: { name: string; password: string }): Promise<{ session: string | null; slug: string | null }> {
   const inv = (await q.query<{ id: string; email: string; org_id: string; game_id: string | null; role: string }>(
-    'select id, email, org_id, game_id, role from invites where token_hash = $1 and expires_at > now() for update', [tokenHash(token)])).rows[0];
+    'select id, email, org_id, game_id, role from invites i where token_hash = $1 and expires_at > now() and not exists (select 1 from games g where g.id = i.game_id and g.deleted_at is not null) for update', [tokenHash(token)])).rows[0];
   if (!inv) throw new ApiError(404, GONE);
   let who = (await q.query<{ id: string }>('select id from organisers where lower(email) = lower($1)', [inv.email])).rows[0]?.id;
   let session: string | null = null;

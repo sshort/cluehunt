@@ -13,7 +13,7 @@ import { blankHunt } from '../shared/games';
 import { JoinQrActions } from '../components/JoinQr';
 import { doorKey, joinUrl, Qr } from '../components/Qr';
 import { buildPath, cleanSlugInput, gmPath } from '../shared/slug';
-import { api, type ExampleHunt, type ServerGame } from '../shared/api';
+import { api, type BinnedGame, type ExampleHunt, type ServerGame } from '../shared/api';
 import { RemoteSignInTv } from '../auth/RemoteSignIn';
 import { changeServerSlug, deleteGame, deleteServerGame, reconcileServerGames, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
@@ -369,6 +369,7 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
         {app === 'build' && mine && mine.length > (shown?.length ?? 0) && (
           <span className="small muted">Games you run or set up but don’t edit are in the <Link to="/gm">Games Master</Link>.</span>
         )}
+        {signedIn && app === 'build' && <Bin onRestored={() => void api.myGames().then((r) => setMine(r.games), () => {})} />}
         {signedIn && app === 'build' && older.length > 0 && (
           <section className="card r16" style={{ gap: 8 }}>
             <h2 style={{ fontSize: 15, fontWeight: 600 }}>Older games saved only in this browser</h2>
@@ -427,6 +428,43 @@ function GameCard({ game: g, app, showOrg }: { game: ServerGame; app: 'build' | 
       <Link to={main.to} className="primary-sm game-card-go">{main.label}</Link>
     </li>
   );
+}
+
+/** Deleted games you can put back, for 30 days. Nothing shows while it's empty. */
+function Bin({ onRestored }: { onRestored: () => void }) {
+  const [games, setGames] = useState<BinnedGame[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [told, setTold] = useState<{ ok: boolean; text: string } | null>(null);
+  const load = () => api.bin().then((r) => setGames(r.games), () => {}); // an older server has none
+  useEffect(() => void load(), []);
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    setBusy(true); setTold(null);
+    try { await fn(); setTold({ ok: true, text: ok }); }
+    catch (e) { setTold({ ok: false, text: (e as Error).message }); }
+    await load();
+    setBusy(false);
+  };
+  const purge = (g: BinnedGame) => {
+    const typed = prompt(`Delete “${g.title}” for good? This can’t be undone. Type its link, ${g.slug}, to confirm:`);
+    if (typed === null) return;
+    if (typed.trim() !== g.slug) return setTold({ ok: false, text: 'That isn’t its link, so nothing was deleted.' });
+    void run(() => api.purgeGame(g), `“${g.title}” is deleted for good.`);
+  };
+  if (!games.length && !told) return null;
+  return <section className="card r16" style={{ gap: 8 }} aria-label="Bin">
+    <h2 style={{ fontSize: 15, fontWeight: 600 }}>Bin</h2>
+    <span className="small muted">Deleted games are kept for 30 days. Putting one back brings back its link, codes, teams and progress.</span>
+    {games.map((g) => (
+      <div key={g.id} className="spread wrap" style={{ gap: 8 }}>
+        <span className="col" style={{ gap: 1 }}><b style={{ fontWeight: 600 }}>{g.title}</b><span className="muted small">/g/{g.slug} · deleted{g.deletedBy && ` by ${g.deletedBy}`} · goes for good {new Date(g.goesAt).toLocaleDateString()}</span></span>
+        <span className="row" style={{ gap: 6 }}>
+          <button className="mini" disabled={busy} aria-label={`Put ${g.title} back`} onClick={() => void run(async () => { await api.restoreGame(g.id); onRestored(); }, `“${g.title}” is back in your games.`)}>Put back</button>
+          <button className="mini" style={{ color: 'var(--error)' }} disabled={busy} aria-label={`Delete ${g.title} for good`} onClick={() => purge(g)}>Delete for good</button>
+        </span>
+      </div>
+    ))}
+    {told && <span className={told.ok ? 'small ok' : 'small err'} role="status">{told.text}</span>}
+  </section>;
 }
 
 /** Move one of this browser's older games to the server: pick its link there. */
@@ -513,8 +551,8 @@ export function DeleteGameDialog({ game, onClose }: { game: ServerGame; onClose:
       <form className="col" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); if (typed.trim() === game.slug) void go(); }}>
         <h2 className="display" style={{ fontSize: 20 }}>Delete “{game.title}”?</h2>
         <span className="small" style={{ lineHeight: 1.45 }}>
-          This deletes the game from the hunt server for everyone: its checkpoints and published versions, teams, players, past runs and results, and pictures. It can’t be undone.
-          {game.version ? ' Players’ join links stop working.' : ''} To keep a copy, <b>Export</b> it from the Builder first.
+          This deletes the game from the hunt server for everyone: its checkpoints and published versions, teams, players, past runs and results, and pictures. It stays in the <b>Bin</b>, under your games, for 30 days in case you want it back.
+          {game.version ? ' Players’ join links stop working.' : ''}
         </span>
         <label className="lbl"><span>Type <b style={{ fontFamily: 'ui-monospace, monospace' }}>{game.slug}</b> to confirm</span>
           <input className="fld" autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
@@ -522,7 +560,7 @@ export function DeleteGameDialog({ game, onClose }: { game: ServerGame; onClose:
         {error && <span className="err small" role="alert">{error}</span>}
         <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" className="ghost" onClick={() => ref.current?.close()}>Cancel</button>
-          <button type="submit" className="primary-sm" style={{ background: 'var(--error)' }} disabled={typed.trim() !== game.slug || busy}>{busy ? 'Deleting…' : 'Delete for good'}</button>
+          <button type="submit" className="primary-sm" style={{ background: 'var(--error)' }} disabled={typed.trim() !== game.slug || busy}>{busy ? 'Deleting…' : 'Delete'}</button>
         </div>
       </form>
     </dialog>
