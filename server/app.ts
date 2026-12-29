@@ -22,6 +22,7 @@
 //   GET/POST /api/auth/orgs {name, email}    site administrators: every organisation; make one, inviting its first admin
 //   GET  /api/auth/games                     site administrators: every game's name, status and people, never its contents
 //   POST /api/auth/games/:id/restore, PUT /api/auth/games/:id/owner {email}   out of the bin; a new owner when it has none
+//   GET/POST/DELETE /api/auth/games/:id/visit {reason}   a support visit: read one hunt for an hour (CLUEHUNT_SUPPORT_VISITS)
 //   GET  /api/auth/activity?before           site administrators: everything in the activity log
 //   GET  /api/orgs/:id/activity?before       an organisation's activity (its admins)
 //   GET  /api/orgs                           organisations I manage (site administrators: all)
@@ -87,6 +88,7 @@ import * as G from './games';
 import * as O from './organiser';
 import * as Orgs from './orgs';
 import * as Site from './oversight';
+import { endVisit, readVisit, startVisit, visitorMaySee } from './visits';
 import * as P from './play';
 import * as W from './workshop';
 import * as L from './live';
@@ -112,6 +114,8 @@ export interface AppOptions {
   examplesDir?: string;
   /** The database lock (row-level security) on organiser routes. Default: CLUEHUNT_RLS=on. */
   rls?: boolean;
+  /** Site administrators' support visits. Default: CLUEHUNT_SUPPORT_VISITS=on. */
+  supportVisits?: boolean;
 }
 
 /** `org`: where what they make goes, and whose Workshop they see: an API key's organisation, or the one picked in the app. Null: not said. */
@@ -214,6 +218,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // Uploaded pictures. Ids are random and a picture never changes, so phones may cache it forever.
   // Those players' phones load are open to anyone with the link; the rest only to organisers who
   // can open them, by session or API key (server/pictureAccess.ts). Refused looks like missing.
+  const visitsOn = opts.supportVisits ?? process.env.CLUEHUNT_SUPPORT_VISITS === 'on';
   app.get('/media/:id', async (c) => {
     const id = c.req.param('id');
     const m = await G.media(db, id);
@@ -222,7 +227,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const key = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
       const viaKey = key ? await A.apiKeyOrganiser(db, key) : null;
       const o = viaKey?.organiser ?? (await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE)));
-      if (!o || !(await organiserMaySee(db, id, { id: o.id, keyOrg: viaKey?.orgId ?? null }))) return c.json({ error: 'No such picture.' }, 404);
+      if (!o || !(await organiserMaySee(db, id, { id: o.id, keyOrg: viaKey?.orgId ?? null }))) {
+        // On a support visit, by signing in only, and not kept by the browser once it's over.
+        if (!o || viaKey || !visitsOn || !(await visitorMaySee(db, id, o.id))) return c.json({ error: 'No such picture.' }, 404);
+        return c.body(new Uint8Array(m.bytes), 200, { 'content-type': m.contentType, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+      }
       return c.body(new Uint8Array(m.bytes), 200, { 'content-type': m.contentType, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
     }
     return c.body(new Uint8Array(m.bytes), 200, { 'content-type': m.contentType, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
@@ -431,7 +440,24 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
   app.get('/auth/games', async (c) => {
     await admin(c);
-    return c.json({ games: await Site.siteGames(db) });
+    return c.json({ games: await Site.siteGames(db), visits: visitsOn });
+  });
+  const visitor = async (c: Context) => {
+    const by = await admin(c);
+    if (!visitsOn) throw new G.ApiError(403, 'Support visits are switched off on this server.');
+    c.header('cache-control', 'no-store');
+    return by;
+  };
+  app.get('/auth/games/:id/visit', async (c) => c.json(await readVisit(db, await visitor(c), c.req.param('id'))));
+  app.post('/auth/games/:id/visit', async (c) => {
+    const by = await visitor(c);
+    const b = await body(c);
+    return c.json(await db.tx((q) => startVisit(q, by, c.req.param('id'), text(b.reason, 1000))), 201);
+  });
+  app.delete('/auth/games/:id/visit', async (c) => {
+    const by = await visitor(c);
+    await db.tx((q) => endVisit(q, by, c.req.param('id')));
+    return c.json({ ok: true });
   });
   app.post('/auth/games/:id/restore', async (c) => {
     const by = await admin(c);

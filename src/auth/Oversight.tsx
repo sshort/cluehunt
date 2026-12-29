@@ -67,9 +67,10 @@ export function SiteOrgs() {
 
 export function SiteGames() {
   const [games, setGames] = useState<SiteGame[] | null>(null);
+  const [visits, setVisits] = useState(false); // support visits are switched on
   const [find, setFind] = useState('');
   const { busy, told, ask, setTold } = useAsk();
-  const load = async () => setGames((await api.siteGames()).games);
+  const load = async () => { const r = await api.siteGames(); setGames(r.games); setVisits(!!r.visits); };
   useEffect(() => { load().catch((e) => setTold({ ok: false, text: (e as Error).message })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => { const f = find.trim().toLowerCase(); return (games ?? []).filter((g) => `${g.title} ${g.slug} ${g.org} ${g.owners.join(' ')}`.toLowerCase().includes(f)); }, [games, find]);
   const live = (games ?? []).filter((g) => !g.deletedAt && (g.run.status === 'live' || g.run.status === 'paused')).length;
@@ -91,6 +92,7 @@ export function SiteGames() {
           <span className="small muted">{[g.deletedAt ? `In the bin since ${new Date(g.deletedAt).toLocaleDateString()}` : STATUS_NAMES[g.version ? g.run.status : 'draft'], plural(g.run.teams, 'team'), plural(g.run.players, 'player'), `${size(g.bytes)} of pictures`].join(' · ')}</span>
           <span className="small muted">{g.owners.length ? `Owned by ${g.owners.join(', ')}` : 'No owner'}{g.ownerless && g.owners.length > 0 && ' (suspended)'}</span>
         </span>
+        {visits && !g.deletedAt && <Link className="mini" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to={`/account/support/${encodeURIComponent(g.id)}`} aria-label={`Support visit to ${g.title}`}>Support visit</Link>}
         {g.deletedAt ? <button type="button" className="mini" disabled={busy} aria-label={`Put ${g.title} back`} onClick={() => void ask(async () => { await api.siteRestoreGame(g.id); await load(); return { ok: true, text: `“${g.title}” is back.` }; })}>Put back</button>
           : g.ownerless && <button type="button" className="mini" disabled={busy} aria-label={`Give ${g.title} an owner`} onClick={() => giveOwner(g)}>Give an owner</button>}
       </div>

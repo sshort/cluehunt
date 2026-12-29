@@ -1,5 +1,6 @@
 // The phone's side of the play API (server/play.ts). Same origin: Caddy proxies
 // /api/* to the API, and Vite does in development.
+import type { SupportVisit } from './supportVisit';
 import { deviceLabel } from './deviceLabel';
 import type { RunLogEntry } from './runLog';
 import type { DB, Hunt, HuntEvent, KitItem, Player, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from './types';
@@ -221,7 +222,10 @@ export const api = {
   claimRemoteSignIn: (id: string, verifier: string) => call<{ status: 'pending' | 'expired' | 'approved' }>('POST', `/auth/remote/${s(id)}/claim`, { verifier }),
   siteOrgs: () => call<{ orgs: SiteOrg[]; lock: boolean }>('GET', '/auth/orgs'),
   makeOrg: (name: string, email: string) => call<{ id: string } | ({ id: string } & Invited)>('POST', '/auth/orgs', { name, email }, undefined, 20_000),
-  siteGames: () => call<{ games: SiteGame[] }>('GET', '/auth/games'),
+  siteGames: () => call<{ games: SiteGame[]; visits: boolean }>('GET', '/auth/games'),
+  readVisit: (id: string) => call<SupportVisit>('GET', `/auth/games/${s(id)}/visit`),
+  startVisit: (id: string, reason: string) => call<{ until: string }>('POST', `/auth/games/${s(id)}/visit`, { reason }),
+  endVisit: (id: string) => call<{ ok: true }>('DELETE', `/auth/games/${s(id)}/visit`),
   siteRestoreGame: (id: string) => call<{ ok: true }>('POST', `/auth/games/${s(id)}/restore`, {}),
   giveOwner: (id: string, email: string) => call<{ ok: true }>('PUT', `/auth/games/${s(id)}/owner`, { email }),
   suspendAccount: (id: string, suspended: boolean) => call<{ accounts: Account[] }>('PUT', `/auth/accounts/${s(id)}`, { suspended }),

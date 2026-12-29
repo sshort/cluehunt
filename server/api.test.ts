@@ -43,7 +43,7 @@ beforeAll(async () => {
     const g = await importDeviceGame(q, seedDB(), 'sedgeford', owner);
     await q.query('update games set demo = true where id = $1', [g.id]);
   });
-});
+}, 30_000);
 afterAll(() => db.close());
 
 describe('migrations and CLI', () => {

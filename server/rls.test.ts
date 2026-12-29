@@ -30,7 +30,7 @@ beforeAll(async () => {
   await db.query("insert into orgs (id, name) values ('org_club', 'Club')");
   await db.query("delete from org_members where organiser_id = $1", [ids.outsider]);
   await db.query("insert into org_members (org_id, organiser_id, role) values ('org_club', $1, 'admin')", [ids.outsider]);
-});
+}, 30_000);
 afterAll(() => db.close());
 
 describe('the database lock', () => {

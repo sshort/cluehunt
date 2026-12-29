@@ -2027,3 +2027,17 @@ Rules for every phase:
 - **Accounts** shows when each last signed in (migration `027_last_sign_in`).
 - **Tests:** `server/oversight.test.ts`.
 - **Rollback:** image tag; additive.
+
+### Phase 5c: support visits (2026-12-29)
+
+- **Switched off** until site administrators have a second sign-in step, as the plan asks. Then: paste
+  the new `compose.production.yaml` into Coolify, set `CLUEHUNT_SUPPORT_VISITS=on` and redeploy.
+- **What it does:** Site settings → Games → **Support visit** asks for a reason, then shows one hunt for an
+  hour: checkpoints with clues and answers, the Builder's issues, every setting, the published version,
+  and the diagnostic log with players' names taken out. It only reads.
+- **The organisation sees it** in its Activity: who, which game, when, and the reason.
+- **How (migration `028_support_visits`, `server/visits.ts`):** its own read route. A visit gives no role on
+  the game, so no organiser route opens because of one. The hunt's organiser-only pictures load during
+  a visit, uncached.
+- **Tests:** `server/visits.test.ts`.
+- **Rollback:** clear the setting, or image tag; additive.

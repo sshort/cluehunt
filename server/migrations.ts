@@ -668,6 +668,24 @@ alter table organisers add column last_sign_in_at timestamptz;
 update organisers o set last_sign_in_at = (select max(s.created_at) from sessions s where s.organiser_id = o.id);
 `,
   },
+  {
+    // Organisations, phase 5c: support visits (visits.ts). No policy: with the lock on, organiser
+    // routes can't see or make one.
+    id: '028_support_visits',
+    sql: `
+create table support_visits (
+  id text primary key,
+  game_id text not null references games(id) on delete cascade,
+  organiser_id text not null references organisers(id) on delete cascade,
+  reason text not null,
+  created_at timestamptz not null default now(),
+  until timestamptz not null,
+  ended_at timestamptz
+);
+create index support_visits_who on support_visits (organiser_id, until);
+alter table support_visits enable row level security;
+`,
+  },
 ];
 
 /**

@@ -28,6 +28,7 @@ import { Workshop } from './workshop/Workshop';
 import { AccountSecurity, ForgotPassword, ResetPassword } from './auth/Account';
 import { SiteSettings } from './auth/SiteSettings';
 import { InvitePage, OrganisationPage } from './auth/Organisation';
+import { SupportVisitPage } from './auth/SupportVisit';
 import { RemoteSignInPhone } from './auth/RemoteSignIn';
 
 
@@ -70,6 +71,7 @@ export function App() {
         <Route path="/account/security" element={<AccountSecurity />} />
         <Route path="/account/organisation" element={<OrganisationPage />} />
         <Route path="/account/invite" element={<InvitePage />} />
+        <Route path="/account/support/:id" element={<SupportVisitPage />} />
         <Route path="/account/admin" element={<SiteSettings />} />
         <Route path="/account/admin/:tab" element={<SiteSettings />} />
         <Route path="/" element={<Home />} />
