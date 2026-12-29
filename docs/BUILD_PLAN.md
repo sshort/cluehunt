@@ -2047,7 +2047,7 @@ Rules for every phase:
 - **What changes:** a site administrator can add passkeys (fingerprint, face or device PIN) under Your
   account. From then on Site settings and support visits ask for one as well as the password, once every
   12 hours on each device. Signing in, their own games, TV sign-in, API keys and players are unchanged.
-- **Without a passkey** an administrator keeps their powers, with a reminder, so the update locks nobody
+- **Without a passkey** an administrator keeps their powers, with a reminder they can hide, so the update locks nobody
   out. Support visits need one.
 - **Recovery:** ten one-use codes, shown once with the first passkey. If those are lost too, run
   `node dist-server/cli.js second-step reset <email>` in the API container: it removes the account's

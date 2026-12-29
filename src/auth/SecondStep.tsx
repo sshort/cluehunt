@@ -76,7 +76,7 @@ export function SecondStep() {
   return <section className="card r16 col" aria-label="Passkeys" style={{ gap: 10 }}>
     <h2>Passkeys</h2>
     <span className="small muted" style={{ lineHeight: 1.5 }}>{first
-      ? 'You’re a site administrator, so protect your account with a passkey: your fingerprint, face or device PIN. Site settings will then ask for it as well as your password. Support visits need one.'
+      ? 'Optional: protect your administrator settings with your fingerprint, face or device PIN. Site settings will then ask for it as well as your password. Only support visits need one.'
       : 'Site settings and support visits ask for one of these as well as your password. Add one on each device you use, so losing one doesn’t lock you out.'}</span>
     {codes && <div className="note col" role="status" style={{ gap: 8, alignItems: 'stretch' }}>
       <b>Your recovery codes: save them now, they won’t be shown again.</b>
@@ -105,5 +105,16 @@ export function SecondStep() {
   </section>;
 }
 
-/** Site settings' reminder for an administrator with no passkey. */
-export const PasskeyReminder = () => <div className="note" role="status"><span>Your password alone opens these settings. <Link to="/account/security">Add a passkey</Link> to protect them.</span></div>;
+const HIDE = 'cluehunt.passkeyReminder.hidden';
+const hidden = () => { try { return localStorage.getItem(HIDE) === '1'; } catch { return false; } };
+
+/** Site settings' reminder for an administrator with no passkey. Passkeys are optional: "Don't show again" lasts on this device. */
+export function PasskeyReminder() {
+  const [gone, setGone] = useState(hidden);
+  if (gone) return null;
+  const hide = () => { setGone(true); try { localStorage.setItem(HIDE, '1'); } catch { /* no storage: until the page reloads */ } };
+  return <div className="note spread wrap" role="status" style={{ gap: 10 }}>
+    <span className="grow" style={{ minWidth: 200 }}>Your password alone opens these settings. You can <Link to="/account/security">add a passkey</Link> to protect them.</span>
+    <button type="button" className="mini" onClick={hide}>Don’t show again</button>
+  </div>;
+}
