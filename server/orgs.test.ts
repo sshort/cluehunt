@@ -164,3 +164,62 @@ describe('new rows through the app', () => {
     expect(await orgOf(db, 'games', (await one<{ id: string }>(db, "select id from games where slug = 'gwen-second-demo'"))!.id)).toBe('org_club');
   });
 });
+
+describe('phase 2: who can open what', () => {
+  let db: Db;
+  let app: ReturnType<typeof createApp>;
+  const cookies: Record<string, string> = {};
+  const ids: Record<string, string> = {};
+  const call = async (method: string, path: string, auth: { cookie?: string; key?: string }, body?: unknown) => {
+    const headers: Record<string, string> = { ...(auth.cookie ? { cookie: auth.cookie } : {}), ...(auth.key ? { authorization: `Bearer ${auth.key}` } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };
+    const res = await app.request(`/api${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    const text = await res.text();
+    return { status: res.status, json: text ? JSON.parse(text) : null };
+  };
+  const slugs = async (auth: { cookie?: string; key?: string }) => ((await call('GET', '/organiser/games', auth)).json.games as { slug: string; role: string }[]).map((g) => `${g.slug}:${g.role}`);
+  beforeAll(async () => {
+    db = pgliteDb();
+    await migrate(db);
+    app = createApp(db, { publicUrl: 'https://hunt.example', limiter: new LoginLimiter(20, 60_000) });
+    for (const n of ['hana', 'ivan', 'jade']) {
+      ids[n] = (await addOrganiser(db, `${n}@example.com`, n, PW)).id;
+      const res = await app.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: `${n}@example.com`, password: PW }) });
+      cookies[n] = (res.headers.get('set-cookie') ?? '').split(';')[0];
+    }
+    // Hana's hunt is in her own organisation; Ivan's club hunt in his.
+    expect((await call('POST', '/organiser/games', { cookie: cookies.hana }, { title: 'Hana', slug: 'hana-hunt' })).status).toBe(201);
+    expect((await call('POST', '/organiser/games', { cookie: cookies.ivan }, { title: 'Club', slug: 'club-hunt' })).status).toBe(201);
+  });
+  afterAll(() => db.close());
+
+  it('an organisation’s admin opens every game in it as owner, without being on the game', async () => {
+    await db.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, 'admin')", [`org_${ids.ivan}`, ids.jade]);
+    expect(await slugs({ cookie: cookies.jade })).toEqual(['club-hunt:owner']);
+    expect((await call('GET', '/organiser/games/club-hunt', { cookie: cookies.jade })).status).toBe(200);
+    expect((await call('GET', '/organiser/games/hana-hunt', { cookie: cookies.jade })).status).toBe(404);
+  });
+
+  it('a member only opens the games they are on, with their game role', async () => {
+    await db.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, 'member')", [`org_${ids.ivan}`, ids.hana]);
+    expect(await slugs({ cookie: cookies.hana })).toEqual(['hana-hunt:owner']);
+    expect((await call('GET', '/organiser/games/club-hunt', { cookie: cookies.hana })).status).toBe(404);
+    expect((await call('PUT', '/organiser/games/club-hunt/members', { cookie: cookies.ivan }, { email: 'hana@example.com', role: 'gm' })).status).toBe(200);
+    expect(await slugs({ cookie: cookies.hana })).toEqual(['hana-hunt:owner', 'club-hunt:gm']);
+    expect((await call('GET', '/organiser/games/club-hunt', { cookie: cookies.hana })).status).toBe(200);
+  });
+
+  it('an API key works for its own organisation only, even where its owner is on a game elsewhere', async () => {
+    const made = await call('POST', '/auth/api-keys', { cookie: cookies.hana }, { name: 'export', canEdit: true });
+    expect(made.status).toBe(201);
+    const key = made.json.key as string;
+    expect(await slugs({ key })).toEqual(['hana-hunt:owner']);
+    expect((await call('GET', '/organiser/games/club-hunt', { key })).status).toBe(404);
+    expect((await call('GET', '/organiser/games/club-hunt/export', { key })).status).toBe(404);
+    expect((await call('PUT', '/organiser/games/club-hunt/draft', { key }, { hunt: {} })).status).toBe(404);
+    // A game it makes lands in its organisation.
+    expect((await call('POST', '/organiser/games', { key }, { title: 'By key', slug: 'by-key' })).status).toBe(201);
+    expect(await orgOf(db, 'games', (await one<{ id: string }>(db, "select id from games where slug = 'by-key'"))!.id)).toBe(`org_${ids.hana}`);
+    // Signed in, Hana still has both.
+    expect(await slugs({ cookie: cookies.hana })).toEqual(['hana-hunt:owner', 'club-hunt:gm', 'by-key:owner']);
+  });
+});

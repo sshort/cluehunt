@@ -20,7 +20,7 @@
 //   GET  /api/site/messages             the messages every game shares (standard GM messages, players' help choices); anyone
 //   PUT  /api/site/messages {standard,help} | {reset:true}   site administrators: change them, or go back to the built-in ones
 //   GET  /api/organiser/games                my games, with my role
-//   GET  /api/organiser/workshop             the Workshop: my puzzles, then those of people I share a game with
+//   GET  /api/organiser/workshop             the Workshop: my puzzles, then my organisations'
 //   POST /api/organiser/workshop {puzzle}    add a puzzle to my Workshop
 //   PUT  /api/organiser/workshop/:id {puzzle}    change one of mine
 //   DELETE /api/organiser/workshop/:id       remove one of mine
@@ -89,7 +89,7 @@ export interface AppOptions {
   examplesDir?: string;
 }
 
-type Env = { Variables: { organiser: A.Organiser } };
+type Env = { Variables: { organiser: A.Organiser; keyOrg: string | null } };
 
 export function createApp(db: Db, opts: AppOptions = {}) {
   const app = new Hono<Env>().basePath('/api');
@@ -442,19 +442,23 @@ export function createApp(db: Db, opts: AppOptions = {}) {
         if (!KEY_WRITES.some(([method, re]) => method === c.req.method && re.test(path))) return c.json({ error: 'API keys can only save hunts: publish, delete and other changes are done in the app.' }, 403);
       }
       c.set('organiser', k.organiser);
+      c.set('keyOrg', k.orgId);
       return next();
     }
     const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
     if (!o) return c.json({ error: 'Sign in first.' }, 401);
     c.set('organiser', o);
+    c.set('keyOrg', null);
     await next();
   });
   const me = (c: Context<Env>) => c.get('organiser');
+  /** The organiser, and the one organisation their API key works for, if they came with one. */
+  const who = (c: Context<Env>): G.Who => ({ id: me(c).id, keyOrg: c.get('keyOrg') });
   /** Every organiser route's queries: one transaction that names who is asking (server/scope.ts). */
   const org = <T>(c: Context<Env>, fn: (q: Queryable) => Promise<T>) => asOrganiser(db, me(c).id, fn);
   const EDIT: A.Role[] = ['owner', 'editor'];
 
-  app.get('/organiser/games', async (c) => c.json({ games: await org(c, (q) => G.myGames(q, me(c).id)) }));
+  app.get('/organiser/games', async (c) => c.json({ games: await org(c, (q) => G.myGames(q, who(c))) }));
 
   // Example hunts carry their answers, so organisers only.
   const examplesDir = opts.examplesDir ?? process.env.CLUEHUNT_HUNTS_DIR ?? 'hunts';
@@ -467,7 +471,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/games', async (c) => {
     const b = await body(c);
-    const created = await org(c, (q) => G.createGame(q, me(c).id, { title: text(b.title), slug: text(b.slug, 64) || undefined, hunt: b.hunt }));
+    const created = await org(c, (q) => G.createGame(q, me(c).id, { title: text(b.title), slug: text(b.slug, 64) || undefined, hunt: b.hunt, orgId: c.get('keyOrg') }));
     return c.json(created, 201);
   });
 
@@ -479,32 +483,32 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // The game as a hunt file (?setup=0: the hunt alone), for scripts that keep hunts in a repo.
   app.get('/organiser/games/:slug/export', async (c) => {
     const { game, text } = await org(c, async (q) => {
-      const game = await G.gameFor(q, c.req.param('slug'), me(c).id, A.ROLES);
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), A.ROLES);
       return { game, text: await G.exportGame(q, game, c.req.query('setup') !== '0') };
     });
     return c.body(text, 200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="${game.slug}.hunt.json"`, 'cache-control': 'no-store' });
   });
 
   app.get('/organiser/games/:slug', async (c) => {
-    return c.json(await org(c, async (q) => G.gameDetail(q, await G.gameFor(q, c.req.param('slug'), me(c).id, A.ROLES))));
+    return c.json(await org(c, async (q) => G.gameDetail(q, await G.gameFor(q, c.req.param('slug'), who(c), A.ROLES))));
   });
 
   app.put('/organiser/games/:slug/draft', async (c) => {
     const b = await body(c);
     const out = await org(c, async (q) => {
-      const game = await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT);
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), EDIT);
       return G.saveDraft(q, game, me(c).id, b.hunt, typeof b.baseSavedAt === 'string' ? b.baseSavedAt : undefined);
     });
     return c.json(out);
   });
 
   app.post('/organiser/games/:slug/publish', async (c) => {
-    const out = await org(c, async (q) => G.publish(q, await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT), me(c).id));
+    const out = await org(c, async (q) => G.publish(q, await G.gameFor(q, c.req.param('slug'), who(c), EDIT), me(c).id));
     return c.json(out, 201);
   });
 
   // A picture for this game (compressed on the organiser's device): base64 in JSON.
-  app.get('/organiser/workshop', async (c) => c.json({ puzzles: await org(c, (q) => W.listWorkshop(q, me(c).id)) }));
+  app.get('/organiser/workshop', async (c) => c.json({ puzzles: await org(c, (q) => W.listWorkshop(q, me(c).id, c.get('keyOrg'))) }));
   app.post('/organiser/workshop', async (c) => {
     const b = await body(c);
     return c.json(await org(c, (q) => W.createWorkshopPuzzle(q, me(c).id, b.puzzle)), 201);
@@ -524,7 +528,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/games/:slug/media', async (c) => {
     const b = await body(c);
-    const out = await org(c, async (q) => G.saveMedia(q, await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT), me(c).id, b.type, b.data));
+    const out = await org(c, async (q) => G.saveMedia(q, await G.gameFor(q, c.req.param('slug'), who(c), EDIT), me(c).id, b.type, b.data));
     return c.json(out, 201);
   });
 
@@ -532,7 +536,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // back as the picture, for the Builder to shrink and store as one of this game's pictures.
   app.post('/organiser/games/:slug/web-picture', async (c) => {
     const b = await body(c);
-    await org(c, async (q) => G.gameFor(q, c.req.param('slug'), me(c).id, EDIT));
+    await org(c, async (q) => G.gameFor(q, c.req.param('slug'), who(c), EDIT));
     try {
       const pic = await fetchWebPicture(text(b.url, 2000));
       return new Response(new Uint8Array(pic.bytes), { headers: { 'content-type': pic.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -545,28 +549,28 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.patch('/organiser/games/:slug', async (c) => {
     const b = await body(c);
     const slug = text(b.slug, 64);
-    await org(c, async (q) => G.changeSlug(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), slug));
+    await org(c, async (q) => G.changeSlug(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']), slug));
     return c.json({ slug });
   });
 
   app.put('/organiser/games/:slug/tags', async (c) => {
     const b = await body(c);
-    return c.json({ tags: await org(c, async (q) => G.setTags(q, await G.gameFor(q, c.req.param('slug'), me(c).id, EDIT), b.tags)) });
+    return c.json({ tags: await org(c, async (q) => G.setTags(q, await G.gameFor(q, c.req.param('slug'), who(c), EDIT), b.tags)) });
   });
 
   app.delete('/organiser/games/:slug', async (c) => {
     const b = (c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json') ? await body(c) : {};
-    await org(c, async (q) => G.deleteGame(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), text(b.confirm, 64)));
+    await org(c, async (q) => G.deleteGame(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']), text(b.confirm, 64)));
     return c.json({ ok: true });
   });
 
   app.get('/organiser/games/:slug/members', async (c) => {
-    const members = await org(c, async (q) => G.listMembers(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.ANY)));
+    const members = await org(c, async (q) => G.listMembers(q, await G.gameFor(q, c.req.param('slug'), who(c), O.ANY)));
     return c.json({ members, you: me(c).id });
   });
 
   app.delete('/organiser/games/:slug/members/:organiserId', async (c) => {
-    await org(c, async (q) => G.removeMember(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), c.req.param('organiserId')));
+    await org(c, async (q) => G.removeMember(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']), c.req.param('organiserId')));
     return c.json({ ok: true });
   });
 
@@ -574,7 +578,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const b = await body(c);
     const role = text(b.role) as A.Role;
     if (!A.ROLES.includes(role)) throw new G.ApiError(400, `Role must be one of ${A.ROLES.join(', ')}.`);
-    await org(c, async (q) => G.setMember(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), text(b.email), role));
+    await org(c, async (q) => G.setMember(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']), text(b.email), role));
     return c.json({ ok: true });
   });
 
@@ -583,7 +587,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const v = Number(c.req.query(k) ?? 0);
       return Number.isSafeInteger(v) && v > 0 ? v : 0;
     };
-    return c.json(await org(c, async (q) => O.orgSync(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.ANY), { after: n('after'), version: n('version'), savedAt: c.req.query('savedAt'), stateAt: c.req.query('stateAt') })));
+    return c.json(await org(c, async (q) => O.orgSync(q, await G.gameFor(q, c.req.param('slug'), who(c), O.ANY), { after: n('after'), version: n('version'), savedAt: c.req.query('savedAt'), stateAt: c.req.query('stateAt') })));
   });
 
   // Change notices for this game, while the page is open. The device syncs on
@@ -591,7 +595,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // while and the session is checked again.
   app.get('/organiser/games/:slug/stream', async (c) => {
     // Checked once, in a short transaction: the stream itself carries no data and holds no connection.
-    const game = await org(c, (q) => G.gameFor(q, c.req.param('slug'), me(c).id, O.ANY));
+    const game = await org(c, (q) => G.gameFor(q, c.req.param('slug'), who(c), O.ANY));
     return streamSSE(c, async (stream) => {
       let wake: () => void = () => {};
       let pending = false;
@@ -636,31 +640,31 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.put('/organiser/games/:slug/state', async (c) => {
     const b = await body(c);
-    return c.json(await org(c, async (q) => O.putState(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.ANY), b)));
+    return c.json(await org(c, async (q) => O.putState(q, await G.gameFor(q, c.req.param('slug'), who(c), O.ANY), b)));
   });
 
   app.put('/organiser/games/:slug/stops/:stopId/gps', async (c) => {
     const b = await body(c);
-    return c.json(await org(c, async (q) => O.setStopGps(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.LOCATE), c.req.param('stopId'), b.gps ?? null)));
+    return c.json(await org(c, async (q) => O.setStopGps(q, await G.gameFor(q, c.req.param('slug'), who(c), O.LOCATE), c.req.param('stopId'), b.gps ?? null)));
   });
 
   app.delete('/organiser/games/:slug/teams/:teamId', async (c) => {
-    return c.json(await org(c, async (q) => O.removeTeam(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), c.req.param('teamId'))));
+    return c.json(await org(c, async (q) => O.removeTeam(q, await G.gameFor(q, c.req.param('slug'), who(c), O.RUN), c.req.param('teamId'))));
   });
 
   app.put('/organiser/games/:slug/teams', async (c) => {
     const b = await body(c);
-    return c.json(await org(c, async (q) => O.putTeams(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), b.teams)));
+    return c.json(await org(c, async (q) => O.putTeams(q, await G.gameFor(q, c.req.param('slug'), who(c), O.RUN), b.teams)));
   });
 
   app.post('/organiser/games/:slug/events', async (c) => {
     const b = await body(c);
-    return c.json(await org(c, async (q) => O.orgEvents(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN), b.events, me(c).name || me(c).email, b.sentAt, b.device)));
+    return c.json(await org(c, async (q) => O.orgEvents(q, await G.gameFor(q, c.req.param('slug'), who(c), O.RUN), b.events, me(c).name || me(c).email, b.sentAt, b.device)));
   });
 
   app.post('/organiser/games/:slug/players/:playerId/revoke', async (c) => {
     const changed = await org(c, async (q) => {
-      const game = await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN);
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), O.RUN);
       return q.query('update players set token_hash = null where game_id = $1 and id = $2 returning id', [game.id, c.req.param('playerId')]);
     });
     if (!changed.rows.length) throw new G.ApiError(404, 'No such player.');
@@ -668,17 +672,17 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   app.post('/organiser/games/:slug/players/:playerId/remove', async (c) => {
-    return c.json(await org(c, async (q) => P.removePlayer(q, (await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN)).id, c.req.param('playerId'))));
+    return c.json(await org(c, async (q) => P.removePlayer(q, (await G.gameFor(q, c.req.param('slug'), who(c), O.RUN)).id, c.req.param('playerId'))));
   });
 
   app.post('/organiser/games/:slug/players/:playerId/move', async (c) => {
     const b = await body(c);
-    return c.json(await org(c, async (q) => P.movePlayer(q, (await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN)).id, c.req.param('playerId'), b.teamId)));
+    return c.json(await org(c, async (q) => P.movePlayer(q, (await G.gameFor(q, c.req.param('slug'), who(c), O.RUN)).id, c.req.param('playerId'), b.teamId)));
   });
 
   app.post('/organiser/games/:slug/copy-as-demo', async (c) => {
     const b = await body(c);
-    const out = await org(c, async (q) => O.copyAsDemo(q, await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']), me(c).id, text(b.slug, 64)));
+    const out = await org(c, async (q) => O.copyAsDemo(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']), me(c).id, text(b.slug, 64)));
     return c.json(out, 201);
   });
 
@@ -689,11 +693,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       // hunt has ended keeps the results, so any Games Master on the game may do it.
       const noted = (game: { id: string }) => note(q, game.id, 'new_run', { by: me(c).name || me(c).email, device: cleanDevice(b.device) });
       if (b.results === undefined) {
-        const own = await G.gameFor(q, c.req.param('slug'), me(c).id, ['owner']);
+        const own = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
         await noted(own);
         return O.resetLive(q, own, undefined, b.clearedAt);
       }
-      const game = await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN);
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), O.RUN);
       if (game.role !== 'owner' && !(await O.liveEnded(q, game))) throw new G.ApiError(403, 'End the hunt first, or ask the game’s owner.');
       await noted(game);
       return O.resetLive(q, game, b.results, b.clearedAt);
@@ -702,15 +706,15 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   app.get('/organiser/games/:slug/log', async (c) => {
-    return c.json(await org(c, async (q) => runLog(q, (await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN)).id)));
+    return c.json(await org(c, async (q) => runLog(q, (await G.gameFor(q, c.req.param('slug'), who(c), O.RUN)).id)));
   });
 
   app.get('/organiser/games/:slug/runs', async (c) => {
-    return c.json(await org(c, async (q) => O.pastRuns(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN))));
+    return c.json(await org(c, async (q) => O.pastRuns(q, await G.gameFor(q, c.req.param('slug'), who(c), O.RUN))));
   });
 
   app.post('/organiser/games/:slug/clear-test', async (c) => {
-    return c.json(await org(c, async (q) => O.clearTest(q, await G.gameFor(q, c.req.param('slug'), me(c).id, O.RUN))));
+    return c.json(await org(c, async (q) => O.clearTest(q, await G.gameFor(q, c.req.param('slug'), who(c), O.RUN))));
   });
 
   app.post('/organiser/import', async (c) => {
