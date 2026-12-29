@@ -39,6 +39,9 @@ beforeAll(async () => {
     cookies[n] = (await call('POST', '/auth/login', '', { email: `${n}@example.com`, password: PW })).cookie;
   }
   await db.query('update organisers set is_site_admin = true where id = $1', [ids.site2]);
+  // Both have confirmed their second sign-in step (secondStep.test.ts).
+  for (const n of ['site', 'site2']) await db.query("insert into passkeys (id, organiser_id, public_key, name) values ($1, $1, 'x', 'Laptop')", [ids[n]]);
+  await db.query('update sessions set second_step_at = now()');
   await db.query("update org_members set role = 'admin' where organiser_id = $1", [ids.ada]);
   gameId = (await db.tx((q) => importDeviceGame(q, seedDB(), 'olive-hunt', ids.olive))).id;
   otherId = (await db.tx((q) => importDeviceGame(q, seedDB(), 'other-hunt', ids.olive))).id;
@@ -118,6 +121,15 @@ describe('support visits', () => {
     expect((await call('GET', visit(), cookies.site)).status).toBe(404);
     expect((await start()).status).toBe(404);
     await db.query('update games set deleted_at = null where id = $1', [gameId]);
+  });
+
+  it('stay shut to a sign-in that hasn’t confirmed its second step', async () => {
+    await start();
+    const cookie = (await call('POST', '/auth/login', '', { email: 'site@example.com', password: PW })).cookie;
+    expect((await call('GET', visit(), cookie)).status).toBe(403);
+    expect((await call('POST', visit(), cookie, { reason: WHY })).status).toBe(403);
+    expect((await call('GET', pic, cookie)).status).toBe(404);
+    expect((await call('GET', pic, cookies.site)).status).toBe(200);
   });
 
   it('show in the organisation’s own activity, with the reason', async () => {

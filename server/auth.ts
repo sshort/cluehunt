@@ -12,9 +12,14 @@ export interface Organiser {
   id: string;
   email: string;
   name: string;
+  /** May use administrator powers now: false while `secondStep` is 'needed'. */
   siteAdmin: boolean;
+  /** Site administrators, from a sign-in: no passkey yet, one to confirm, or confirmed (secondStep.ts). */
+  secondStep?: 'none' | 'needed' | 'done';
 }
 
+/** How long a confirmed second step lasts, in one sign-in. */
+export const SECOND_STEP_HOURS = 12;
 export const SESSION_COOKIE = 'cluehunt_session';
 export const SESSION_DAYS = 30;
 export class PasswordPolicyError extends Error {}
@@ -178,8 +183,15 @@ export async function startSession(q: Queryable, organiserId: string): Promise<s
 
 export async function sessionOrganiser(q: Queryable, token: string | undefined): Promise<Organiser | null> {
   if (!token) return null;
-  const row = (await q.query<Organiser>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin" from sessions s join organisers o on o.id = s.organiser_id where s.token_hash = $1 and s.expires_at > now() and o.suspended_at is null', [tokenHash(token)])).rows[0];
-  return row ?? null;
+  const row = (await q.query<Organiser & { confirmed: boolean; passkey: boolean }>(
+    `select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", coalesce(s.second_step_at > now() - interval '${SECOND_STEP_HOURS} hours', false) as confirmed,
+            exists (select 1 from passkeys p where p.organiser_id = o.id) as passkey
+     from sessions s join organisers o on o.id = s.organiser_id where s.token_hash = $1 and s.expires_at > now() and o.suspended_at is null`, [tokenHash(token)])).rows[0];
+  if (!row) return null;
+  const { confirmed, passkey, ...o } = row;
+  if (!o.siteAdmin) return o;
+  const secondStep = !passkey ? 'none' : confirmed ? 'done' : 'needed';
+  return { ...o, siteAdmin: secondStep !== 'needed', secondStep };
 }
 
 export async function endSession(q: Queryable, token: string | undefined) {
@@ -290,8 +302,9 @@ export async function revokeApiKey(q: Queryable, organiserId: string, id: string
 /** The organiser an API key belongs to, and whether it can save hunts (null: no such key). Notes when it was last used. */
 export async function apiKeyOrganiser(q: Queryable, key: string | undefined): Promise<{ organiser: Organiser; canEdit: boolean; orgId: string | null } | null> {
   if (!key?.startsWith(API_KEY_PREFIX)) return null;
-  const row = (await q.query<Organiser & { keyId: string; canEdit: boolean; orgId: string }>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", k.id as "keyId", k.can_edit as "canEdit", k.org_id as "orgId" from api_keys k join organisers o on o.id = k.organiser_id where k.token_hash = $1 and o.suspended_at is null', [tokenHash(key)])).rows[0];
+  const row = (await q.query<Organiser & { keyId: string; canEdit: boolean; orgId: string }>('select o.id, o.email, o.name, k.id as "keyId", k.can_edit as "canEdit", k.org_id as "orgId" from api_keys k join organisers o on o.id = k.organiser_id where k.token_hash = $1 and o.suspended_at is null', [tokenHash(key)])).rows[0];
   if (!row) return null;
   await q.query('update api_keys set last_used_at = now() where id = $1', [row.keyId]);
-  return { organiser: { id: row.id, email: row.email, name: row.name, siteAdmin: row.siteAdmin }, canEdit: row.canEdit, orgId: row.orgId };
+  // A key never carries administrator powers.
+  return { organiser: { id: row.id, email: row.email, name: row.name, siteAdmin: false }, canEdit: row.canEdit, orgId: row.orgId };
 }

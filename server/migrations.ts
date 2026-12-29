@@ -686,6 +686,33 @@ create index support_visits_who on support_visits (organiser_id, until);
 alter table support_visits enable row level security;
 `,
   },
+  {
+    // Organisations, phase 5d: site administrators' second sign-in step (secondStep.ts). No policies:
+    // with the lock on, organiser routes can't see passkeys or codes.
+    id: '029_second_step',
+    sql: `
+create table passkeys (
+  id text primary key,
+  organiser_id text not null references organisers(id) on delete cascade,
+  public_key text not null,
+  counter bigint not null default 0,
+  transports jsonb not null default '[]',
+  name text not null,
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz
+);
+create index passkeys_organiser on passkeys (organiser_id);
+create table recovery_codes (
+  id text primary key,
+  organiser_id text not null references organisers(id) on delete cascade,
+  code_hash text not null
+);
+create index recovery_codes_organiser on recovery_codes (organiser_id);
+alter table passkeys enable row level security;
+alter table recovery_codes enable row level security;
+alter table sessions add column second_step_at timestamptz, add column challenge text, add column challenge_until timestamptz;
+`,
+  },
 ];
 
 /**

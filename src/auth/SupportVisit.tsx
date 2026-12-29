@@ -8,10 +8,25 @@ import { logStamp, runLogText } from '../shared/runLog';
 import type { SupportVisit } from '../shared/supportVisit';
 import type { Hunt, Stop } from '../shared/types';
 import { Frame } from './Account';
+import { useOrganiser } from './organiser';
+import { ConfirmStep } from './SecondStep';
 
 const BACK = '/account/admin/games';
 
+/** Only once the second sign-in step is confirmed. */
 export function SupportVisitPage() {
+  const { who, check } = useOrganiser();
+  const step = who && who !== 'offline' ? who.secondStep : undefined;
+  if (step === 'done') return <Visit />;
+  return <Frame title="Support visit">
+    <Link to={BACK} className="small">← Games</Link>
+    {who === undefined ? <span className="small muted">Loading…</span> : who === 'offline' ? <div className="err" role="alert">Can’t reach the hunt server right now.</div>
+      : step === 'needed' ? <ConfirmStep onDone={check} />
+      : <section className="card r16">{step ? <span>Support visits need a passkey. <Link to="/account/security">Add one under Your account</Link>, then come back.</span> : 'Only site administrators can make support visits.'}</section>}
+  </Frame>;
+}
+
+function Visit() {
   const { id = '' } = useParams();
   const [visit, setVisit] = useState<SupportVisit | null | undefined>(undefined); // null: none open
   const [reason, setReason] = useState('');

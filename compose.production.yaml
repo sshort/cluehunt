@@ -45,7 +45,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:?Set a verified Cluehunt sender}
       # The database lock on organiser routes: "on" or empty (docs/BUILD_PLAN.md → Phase 3).
       CLUEHUNT_RLS: ${CLUEHUNT_RLS:-}
-      # Site administrators' support visits: leave off until they have a second sign-in step.
+      # Site administrators' support visits: "on" or empty. Each administrator also needs a passkey.
       CLUEHUNT_SUPPORT_VISITS: ${CLUEHUNT_SUPPORT_VISITS:-}
     expose:
       - "3000"

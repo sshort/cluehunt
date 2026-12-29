@@ -3,7 +3,8 @@
 // activity log. Reading is its own route: a visit gives no role on the game, so nothing that edits or
 // runs one (games.ts gameFor, the database lock) knows about it.
 //
-// Off unless CLUEHUNT_SUPPORT_VISITS=on: an administrator's account needs a second sign-in step first.
+// Off unless CLUEHUNT_SUPPORT_VISITS=on, and only for an administrator who confirmed their second
+// sign-in step (secondStep.ts).
 import { randomUUID } from 'node:crypto';
 import type { SupportVisit } from '../src/shared/supportVisit';
 import type { Hunt } from '../src/shared/types';

@@ -18,6 +18,10 @@
 //   POST /api/auth/accounts {email,name,siteAdmin}   site administrators: add one; emails a setup link
 //   PUT  /api/auth/accounts/:id {siteAdmin?, suspended?}  site administrators: change an account's role, suspend it
 //   POST /api/auth/accounts/:id/sign-out     site administrators: sign it out everywhere
+//   GET  /api/auth/second-step               site administrators: my passkeys and recovery codes left
+//   POST /api/auth/second-step/passkeys/options {password?}, POST …/passkeys {response, name}   add a passkey
+//   DELETE /api/auth/second-step/passkeys/:id, POST …/codes   remove one; ten new recovery codes
+//   POST /api/auth/second-step/options, POST …/confirm {response} | {code}   confirm it's me, for this sign-in
 //   POST /api/auth/sign-out-others           sign out my other devices
 //   GET/POST /api/auth/orgs {name, email}    site administrators: every organisation; make one, inviting its first admin
 //   GET  /api/auth/games                     site administrators: every game's name, status and people, never its contents
@@ -88,6 +92,7 @@ import * as G from './games';
 import * as O from './organiser';
 import * as Orgs from './orgs';
 import * as Site from './oversight';
+import * as S from './secondStep';
 import { endVisit, readVisit, startVisit, visitorMaySee } from './visits';
 import * as P from './play';
 import * as W from './workshop';
@@ -229,7 +234,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const o = viaKey?.organiser ?? (await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE)));
       if (!o || !(await organiserMaySee(db, id, { id: o.id, keyOrg: viaKey?.orgId ?? null }))) {
         // On a support visit, by signing in only, and not kept by the browser once it's over.
-        if (!o || viaKey || !visitsOn || !(await visitorMaySee(db, id, o.id))) return c.json({ error: 'No such picture.' }, 404);
+        if (!o || viaKey || !visitsOn || !o.siteAdmin || o.secondStep !== 'done' || !(await visitorMaySee(db, id, o.id))) return c.json({ error: 'No such picture.' }, 404);
         return c.body(new Uint8Array(m.bytes), 200, { 'content-type': m.contentType, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
       }
       return c.body(new Uint8Array(m.bytes), 200, { 'content-type': m.contentType, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
@@ -285,7 +290,9 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     }
     const token = await A.startSession(db, o.id);
     setCookie(c, A.SESSION_COOKIE, token, { httpOnly: true, secure, sameSite: 'Lax', path: '/api', maxAge: A.SESSION_DAYS * 86_400 });
-    return c.json({ organiser: { ...o, orgs: await Orgs.myOrgs(db, o.id) } });
+    // As the new sign-in sees it: administrator powers may wait for a second step.
+    const me = (await A.sessionOrganiser(db, token)) ?? o;
+    return c.json({ organiser: { ...me, orgs: await Orgs.myOrgs(db, o.id) } });
   });
 
   app.post('/auth/logout', async (c) => {
@@ -360,9 +367,62 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const admin = async (c: Context) => {
     const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
     if (!o) throw new G.ApiError(401, 'Sign in first.');
+    if (o.secondStep === 'needed') throw new G.ApiError(403, 'Confirm it’s you first: reload this page.');
     if (!o.siteAdmin) throw new G.ApiError(403, 'Only site administrators can manage accounts.');
     return o;
   };
+
+  /* ---------------- site administrators: second sign-in step ---------------- */
+
+  const site = (c: Context): S.Site => ({ origin: allowedOrigin ?? c.req.header('origin') ?? new URL(c.req.url).origin });
+  const stepper = async (c: Context) => {
+    const token = getCookie(c, A.SESSION_COOKIE);
+    const o = await A.sessionOrganiser(db, token);
+    if (!o || !token) throw new G.ApiError(401, 'Sign in first.');
+    if (!o.secondStep) throw new G.ApiError(403, 'Passkeys are for site administrators.');
+    return { o, token };
+  };
+  /** Ten wrong tries in 15 minutes, then wait. */
+  const guess = async (key: string, wrong: string, check: () => Promise<boolean>) => {
+    if (limiter.blocked([key])) throw new G.ApiError(429, 'Too many attempts. Wait 15 minutes and try again.');
+    if (await check()) return;
+    limiter.fail([key]);
+    throw new G.ApiError(400, wrong);
+  };
+  app.get('/auth/second-step', async (c) => c.json(await S.secondStepInfo(db, (await stepper(c)).o)));
+  app.post('/auth/second-step/passkeys/options', async (c) => {
+    const { o, token } = await stepper(c);
+    const b = await body(c);
+    if (o.secondStep === 'none') await guess(`change:${o.id}`, 'That isn’t your password.', () => S.passwordIs(db, o.id, typeof b.password === 'string' ? b.password : ''));
+    return c.json(await S.addOptions(db, o, token, site(c)));
+  });
+  app.post('/auth/second-step/passkeys', async (c) => {
+    const { o, token } = await stepper(c);
+    const b = await body(c);
+    return c.json(await S.addPasskey(db, o, token, site(c), b.response, text(b.name)), 201);
+  });
+  app.delete('/auth/second-step/passkeys/:id', async (c) => {
+    const { o } = await stepper(c);
+    await db.tx((q) => S.removePasskey(q, o, c.req.param('id')));
+    return c.json({ ok: true });
+  });
+  app.post('/auth/second-step/codes', async (c) => {
+    const { o } = await stepper(c);
+    await body(c);
+    return c.json({ codes: await db.tx((q) => S.replaceCodes(q, o)) });
+  });
+  app.post('/auth/second-step/options', async (c) => {
+    const { o, token } = await stepper(c);
+    await body(c);
+    return c.json(await S.confirmOptions(db, o, token, site(c)));
+  });
+  app.post('/auth/second-step/confirm', async (c) => {
+    const { o, token } = await stepper(c);
+    const b = await body(c);
+    if (typeof b.code === 'string') await guess(`recover:${o.id}`, 'That recovery code isn’t right, or has been used.', () => db.tx((q) => S.useCode(q, o, token, text(b.code))));
+    else await S.confirmPasskey(db, o, token, site(c), b.response);
+    return c.json({ ok: true });
+  });
 
   app.get('/auth/accounts', async (c) => {
     await admin(c);
@@ -445,6 +505,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const visitor = async (c: Context) => {
     const by = await admin(c);
     if (!visitsOn) throw new G.ApiError(403, 'Support visits are switched off on this server.');
+    if (by.secondStep !== 'done') throw new G.ApiError(403, 'Support visits need a passkey. Add one under Your account.');
     c.header('cache-control', 'no-store');
     return by;
   };

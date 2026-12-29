@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, type ApiKeyInfo, type Organiser, type PasswordPolicy } from '../shared/api';
 import { passwordProblem, ruleChecks } from '../shared/password';
+import { SecondStep } from './SecondStep';
 
 /** The password rule as a checklist that ticks off while someone types a new password. */
 export function RuleChecklist({ policy, password }: { policy: PasswordPolicy; password: string }) {
@@ -126,6 +127,7 @@ export function AccountSecurity() {
           <button className="btn" disabled={busy}>Change password</button>
         </form>
       </section>
+      {who.secondStep && <SecondStep />}
       <section className="card r16" aria-label="Other devices">
         <h2>Other devices</h2>
         <span className="small muted">Lost a phone, or signed in on someone else’s computer? This keeps you signed in here only. API keys keep working: revoke those below.</span>
