@@ -111,7 +111,7 @@ export async function setSiteAdmin(q: Queryable, id: string, siteAdmin: boolean)
   if (!done.rows.length) throw new AccountError('That account no longer exists.');
 }
 
-const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
+export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export async function createRemoteSignIn(q: Queryable) {
   const id = randomBytes(18).toString('base64url');

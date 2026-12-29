@@ -1,8 +1,9 @@
-// Builder → Settings → Sharing: who can open this game and what they can do. Owners add people
-// (by the email of their organiser account), change roles and take people off; everyone else sees
-// the list. Roles: owner and editor design it, the Games Master runs it, Setup places and packs up.
+// Builder → Settings → Sharing: who can open this game and what they can do. Owners add people by
+// email (someone outside the organisation gets an emailed invite, as a guest of this game), change
+// roles and take people off; everyone else sees the list. Roles: owner and editor design it, the Games Master runs it, Setup places and packs up.
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, ApiFailure, type Member, type Role } from '../shared/api';
+import { InviteList, invitedMessage, ToldNote, type Told } from '../auth/Organisation';
+import { api, ApiFailure, type Invite, type Member, type Role } from '../shared/api';
 import { useOpenGame } from '../shared/store';
 
 const ROLES: { role: Role; label: string; about: string }[] = [
@@ -21,19 +22,23 @@ export function PeopleCard() {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('editor');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const load = () => api.members(slug).then((r) => { setMembers(r.members); setYou(r.you); }, (e) => setMsg({ ok: false, text: e instanceof ApiFailure ? e.message : 'Couldn’t load who’s on this game.' }));
+  const [msg, setMsg] = useState<Told | null>(null);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const load = () => Promise.all([loadMembers(), owner ? api.gameInvites(slug).then((r) => setInvites(r.invites), () => {}) : undefined]);
+  const loadMembers = () => api.members(slug).then((r) => { setMembers(r.members); setYou(r.you); }, (e) => setMsg({ ok: false, text: e instanceof ApiFailure ? e.message : 'Couldn’t load who’s on this game.' }));
   useEffect(() => { if (game.cloud) void load(); }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!game.cloud) return null;
-  const run = async (fn: () => Promise<unknown>, ok: string) => {
+  const run = async (fn: () => Promise<unknown>, ok: string | ((r: never) => Told)) => {
     setBusy(true);
     setMsg(null);
     try {
-      await fn();
-      setMsg({ ok: true, text: ok });
+      const r = await fn();
+      setMsg(typeof ok === 'string' ? { ok: true, text: ok } : ok(r as never));
       await load();
+      return true;
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : 'That didn’t work.' });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -42,12 +47,12 @@ export function PeopleCard() {
     e.preventDefault();
     const who = email.trim();
     if (!who) return;
-    void run(() => api.setMember(slug, who, role), `${who} can now open this game as ${ROLES.find((r) => r.role === role)?.label}.`).then(() => setEmail(''));
+    void run(() => api.addToGame(slug, who, role), (r: Awaited<ReturnType<typeof api.addToGame>>) => ('added' in r ? { ok: true, text: `${who} can now open this game as ${ROLES.find((x) => x.role === role)?.label}.` } : invitedMessage(r))).then((ok) => { if (ok) setEmail(''); });
   };
   return (
     <section className="card r16">
       <h2 style={{ fontSize: 16, fontWeight: 600 }}>People</h2>
-      <span className="small muted">Who can open this game, and what they can do. {owner ? 'Add someone by the email of their organiser account.' : 'Owners can add people and change roles.'}</span>
+      <span className="small muted">Who can open this game, and what they can do. {owner ? 'Add someone by email: people outside your organisation get an invite.' : 'Owners can add people and change roles.'}</span>
       {members === null ? <span className="small muted">Loading…</span> : (
         <div className="col" style={{ gap: 0 }}>
           {members.map((m, i) => (
@@ -68,13 +73,15 @@ export function PeopleCard() {
       )}
       {owner && (
         <form className="row wrap" style={{ gap: 8, alignItems: 'flex-end', borderTop: '1px solid var(--line)', paddingTop: 12 }} onSubmit={add}>
-          <label className="lbl" style={{ flex: '1 1 240px' }}>Add someone (their account email)<input className="fld sm" type="email" value={email} placeholder="name@example.com" onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="lbl" style={{ flex: '1 1 240px' }}>Add or invite someone<input className="fld sm" type="email" value={email} placeholder="name@example.com" onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="lbl" style={{ flex: '0 1 200px' }}>As<select className="fld sm" value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}</select></label>
-          <button className="primary-sm" disabled={busy || !email.trim()}>Add</button>
+          <button className="primary-sm" disabled={busy || !email.trim()}>Add or invite</button>
         </form>
       )}
-      {owner && <span className="small muted">{ROLES.map((r) => `${r.label}: ${r.about.toLowerCase()}`).join(' · ')}. Someone without an account needs one first (Site settings → Accounts → Add an account).</span>}
-      {msg && <span className={msg.ok ? 'small ok' : 'small err'} role="status">{msg.text}</span>}
+      {owner && <span className="small muted">{ROLES.map((r) => `${r.label}: ${r.about.toLowerCase()}`).join(' · ')}</span>}
+      {owner && invites.length > 0 && <><b className="small">Waiting to be accepted</b>
+        <InviteList invites={invites} busy={busy} onResend={(i) => void run(() => api.resendGameInvite(slug, i.id), invitedMessage)} onCancel={(i) => void run(() => api.cancelGameInvite(slug, i.id), `Invite for ${i.email} cancelled.`)} /></>}
+      {msg && <ToldNote told={msg} />}
     </section>
   );
 }

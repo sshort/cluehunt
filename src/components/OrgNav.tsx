@@ -90,6 +90,7 @@ function AccountMenu({ who, active, onSignOut }: { who: Organiser; active: strin
         <div className={`org-menu ${side}`} role="menu" aria-label="Your account" onKeyDown={arrows}>
           <div className="org-menu-who">{who.name && <b>{who.name}</b>}<span>{who.email}</span></div>
           <Link role="menuitem" to="/account/security">Account</Link>
+          {(who.siteAdmin || who.orgs?.some((o) => o.role === 'admin')) && <Link role="menuitem" to="/account/organisation" title="Its people, their roles and invites">Organisation</Link>}
           {who.siteAdmin && <Link role="menuitem" to="/account/admin" title="Accounts, the password rule and the messages every game shares">Site settings</Link>}
           <hr />
           <button role="menuitem" type="button" title="Sign out on this device; your other devices stay signed in" onClick={onSignOut}>Sign out</button>

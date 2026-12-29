@@ -5,7 +5,7 @@ import { api, type ApiKeyInfo, type Organiser, type PasswordPolicy } from '../sh
 import { passwordProblem, ruleChecks } from '../shared/password';
 
 /** The password rule as a checklist that ticks off while someone types a new password. */
-function RuleChecklist({ policy, password }: { policy: PasswordPolicy; password: string }) {
+export function RuleChecklist({ policy, password }: { policy: PasswordPolicy; password: string }) {
   return <ul className="small" aria-label="Password rule" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 2 }}>
     {ruleChecks(password, policy).map((c) => (
       <li key={c.label} style={{ color: c.ok ? 'var(--green)' : 'var(--muted, #6b6b6b)' }}>{c.ok ? '✓' : '○'} {c.label}</li>

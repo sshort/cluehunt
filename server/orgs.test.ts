@@ -62,7 +62,7 @@ describe('migration 019 on existing data', () => {
     await pic('m_game', 'g_handed', null);
     await pic('m_dan', null, 'o_dan');
     await pic('m_fay', null, 'o_fay');
-    expect(await migrate(db)).toEqual(['019_organisations', '020_player_pictures', '021_default_organisation', '022_row_level_security', '023_org_required']);
+    expect(await migrate(db)).toEqual(['019_organisations', '020_player_pictures', '021_default_organisation', '022_row_level_security', '023_org_required', '024_invites']);
   });
   afterAll(() => db.close());
 
@@ -150,6 +150,9 @@ describe('new rows through the app', () => {
   it('keeps a demo copy in the original game’s organisation', async () => {
     await db.query("insert into orgs (id, name) values ('org_club', 'The club')");
     await db.query("update games set org_id = 'org_club' where slug = 'gwen-second'");
+    // Only for people in that organisation: a guest on the game can't make games in it.
+    expect((await call('POST', '/organiser/games/gwen-second/copy-as-demo', { slug: 'gwen-second-demo' })).status).toBe(403);
+    await db.query("insert into org_members (org_id, organiser_id, role) values ('org_club', $1, 'member')", [gwenId]);
     expect((await call('POST', '/organiser/games/gwen-second/copy-as-demo', { slug: 'gwen-second-demo' })).status).toBe(201);
     expect(await orgOf(db, 'games', (await one<{ id: string }>(db, "select id from games where slug = 'gwen-second-demo'"))!.id)).toBe('org_club');
   });
@@ -232,7 +235,7 @@ describe('migration 023: an organisation is required', () => {
       await pic('m_before', 'g_before');
       expect([await orgOf(db, 'games', 'g_before'), await orgOf(db, 'media', 'm_before')]).toEqual([null, null]);
 
-      expect(await migrate(db)).toEqual(['023_org_required']);
+      expect(await migrate(db)).toEqual(['023_org_required', '024_invites']);
       await game('g_after');
       await pic('m_after', 'g_after');
       for (const [t, id] of [['games', 'g_before'], ['media', 'm_before'], ['games', 'g_after'], ['media', 'm_after']]) {

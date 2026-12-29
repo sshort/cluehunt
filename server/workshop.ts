@@ -7,6 +7,7 @@ import { cleanPuzzle } from '../src/shared/io';
 import type { MadePuzzle } from '../src/shared/puzzles';
 import type { Queryable } from './db';
 import { ApiError, storeMedia } from './games';
+import { mustBeMember } from './orgs';
 
 export interface WorkshopPuzzle {
   id: string;
@@ -56,6 +57,7 @@ async function one(q: Queryable, me: string, id: string): Promise<WorkshopPuzzle
 }
 
 export async function createWorkshopPuzzle(q: Queryable, me: string, raw: unknown): Promise<WorkshopPuzzle> {
+  await mustBeMember(q, me);
   const n = Number((await q.query<{ n: string }>('select count(*) as n from workshop_puzzles where owner_id = $1', [me])).rows[0].n);
   if (n >= WORKSHOP_MAX) throw new ApiError(400, `The Workshop holds at most ${WORKSHOP_MAX} puzzles. Remove some you no longer need.`);
   const id = `lib_${randomUUID()}`;
@@ -81,6 +83,7 @@ export async function deleteWorkshopPuzzle(q: Queryable, me: string, id: string)
 }
 
 /** A picture for a Workshop puzzle: it belongs to you, not a game (hunts that copy the puzzle still show it). */
-export function saveWorkshopMedia(q: Queryable, me: string, type: unknown, data: unknown) {
+export async function saveWorkshopMedia(q: Queryable, me: string, type: unknown, data: unknown) {
+  await mustBeMember(q, me);
   return storeMedia(q, { gameId: null, organiserId: me }, type, data);
 }

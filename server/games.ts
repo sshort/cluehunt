@@ -16,7 +16,7 @@ export type { Who } from './access';
 import type { Db, Queryable } from './db';
 
 export class ApiError extends Error {
-  constructor(public status: 400 | 401 | 403 | 404 | 409, message: string) {
+  constructor(public status: 400 | 401 | 403 | 404 | 409 | 429, message: string) {
     super(message);
   }
 }
@@ -291,8 +291,13 @@ export async function removeMember(q: Queryable, game: GameRow, organiserId: str
 }
 
 export async function setMember(q: Queryable, game: GameRow, email: string, role: Role) {
-  const o = (await q.query<{ id: string }>('select id from organisers where lower(email) = lower($1)', [email.trim()])).rows[0];
-  if (!o) throw new ApiError(404, 'No organiser with that email. Add their account first.');
+  // Only people in the game's organisation or on it already; the same answer whether or not anyone
+  // else has an account. Others are invited (orgs.ts addToGame).
+  const o = (await q.query<{ id: string }>(
+    `select o.id from organisers o where lower(o.email) = lower($1)
+       and (exists (select 1 from game_members m where m.game_id = $2 and m.organiser_id = o.id)
+            or exists (select 1 from org_members m join games g on g.org_id = m.org_id where g.id = $2 and m.organiser_id = o.id))`, [email.trim(), game.id])).rows[0];
+  if (!o) throw new ApiError(404, 'Nobody in this organisation has that email. Send them an invite instead.');
   await q.query('insert into game_members (game_id, organiser_id, role) values ($1, $2, $3) on conflict (game_id, organiser_id) do update set role = excluded.role', [game.id, o.id, role]);
   const owners = (await q.query('select 1 from game_members where game_id = $1 and role = $2', [game.id, 'owner'])).rows.length;
   if (!owners) throw new ApiError(409, 'A game needs at least one owner.');

@@ -49,7 +49,7 @@ export function Home() {
             </p>
           ) : (
             <p className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-              Build a hunt, then set it up, run it and pack it up on the day. Both ask you to sign in; organiser accounts are set up by the site administrator.
+              Build a hunt, then set it up, run it and pack it up on the day. Both ask you to sign in; you need an invite, or an account from the site administrator.
             </p>
           )}
           <nav className="col" aria-label="Organiser tools" style={{ gap: 0 }}>

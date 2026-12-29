@@ -581,6 +581,54 @@ alter table api_keys alter column org_id set not null;
 alter table media alter column org_id set not null;
 `,
   },
+  {
+    // Organisations, phase 4a: email invites, to an organisation or (as a Guest) to one game.
+    // Only a token's hash is kept. Accepted and cancelled invites are deleted. Making something no
+    // longer joins you to the default organisation: a Guest is in none, so theirs is refused.
+    id: '024_invites',
+    sql: `
+alter table orgs add column guest_invites boolean not null default true;
+create table invites (
+  id text primary key,
+  token_hash text not null unique,
+  email text not null,
+  org_id text not null references orgs(id) on delete cascade,
+  game_id text references games(id) on delete cascade,
+  role text not null,
+  invited_by text references organisers(id) on delete set null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  check (case when game_id is null then role in ('admin', 'member') else role in ('owner', 'editor', 'gm', 'crew') end)
+);
+create index invites_org on invites (org_id);
+create index invites_game on invites (game_id);
+alter table invites enable row level security;
+create policy invites_open on invites for all using (game_id in (select cluehunt_open_games())) with check (game_id in (select cluehunt_open_games()));
+
+create or replace function org_for_organiser(who text) returns text language sql stable as $$
+  select m.org_id from org_members m where m.organiser_id = who order by (m.role = 'admin') desc, m.created_at, m.org_id limit 1
+$$;
+create or replace function fill_org_id() returns trigger language plpgsql as $$
+begin
+  if new.org_id is null then
+    if tg_table_name = 'games' then
+      new.org_id := org_for_organiser(new.created_by);
+      if new.created_by is null then -- imported with no owner
+        insert into orgs (id, name) values ('org_default', 'Cluehunt') on conflict (id) do nothing;
+        new.org_id := 'org_default';
+      end if;
+    elsif tg_table_name = 'workshop_puzzles' then new.org_id := org_for_organiser(new.owner_id);
+    elsif tg_table_name = 'api_keys' then new.org_id := org_for_organiser(new.organiser_id);
+    elsif tg_table_name = 'media' then
+      if new.game_id is not null then select g.org_id into new.org_id from games g where g.id = new.game_id;
+      else new.org_id := org_for_organiser(new.owner_id);
+      end if;
+    end if;
+  end if;
+  return new;
+end $$;
+`,
+  },
 ];
 
 /**
