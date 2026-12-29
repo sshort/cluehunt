@@ -1820,7 +1820,7 @@ them, apart from the few seconds of API restart in each deploy.
 | 0 | Every organiser query runs in `asOrganiser` (`server/scope.ts`); route sweep test (`server/scope.test.ts`) | Image tag |
 | 1 | Organisation tables; an optional `org_id` on games, Workshop puzzles, pictures and API keys, filled for existing rows and by triggers for new ones. Rows under a game belong through it. Nothing enforced | Image tag |
 | 2 | The app checks organisations: games by membership or Guest access, Workshop and API keys per organisation (2a); organiser-only pictures behind sign-in (2b). People lookup moves to phase 4 | Image tag |
-| 3 | Row-level security, narrow exceptions for players, sign-in and admin lists; the API moves to a login that can't bypass it | Point `DATABASE_URL` back at the owner login |
+| 3 | Row-level security. Organiser routes switch to a role that can't bypass it; players, sign-in and admin lists stay on the database login | Clear `CLUEHUNT_RLS` and restart, or image tag |
 | 3b | `org_id` becomes required | Image tag |
 | 4 | Invites, organisation roles and page, suspend, sign out everywhere, activity log | Image tag |
 | 5 | Admin oversight, support visits, bin, limits, export and deletion, second sign-in step, young people setting | Image tag |
@@ -1832,8 +1832,8 @@ Rules for every phase:
   new schema; a new column starts optional and is filled in automatically.
 - **Links don't change.** Game links, join codes, QR codes, NFC tags and player sign-ins stay as
   they are; players never need an account.
-- **Phase 3 ships at a quiet time,** never during a live hunt. After it, rolling back by image tag
-  no longer works (older code never names an organisation): switch the API to the owner login.
+- **Phase 3's lock is turned on at a quiet time,** never during a live hunt. The code ships with it off.
+  Rolling back by image tag still works: the login owns the tables, so older code isn't bound.
 - **Pictures players see stay public.** Anything a published version uses keeps its random link.
 
 ### Phase 0: scoped organiser queries (2026-12-29)
@@ -1924,3 +1924,25 @@ Rules for every phase:
 - **To revisit: Workshop puzzles.** Everyone in the default organisation sees every Workshop puzzle,
   answers included (agreed for now, 2026-12-29). Decide later whether puzzles should be private to
   their owner by default, shared per puzzle, or moved into new organisations as people join them.
+
+### Phase 3: the database lock (2026-12-29)
+
+- **What (migration `022_row_level_security`):** row-level security on games, everything under a game,
+  pictures and Workshop puzzles, by the same rules as the app's checks. With `CLUEHUNT_RLS=on`, each
+  organiser route's transaction switches to the role `cluehunt_organiser` (`server/scope.ts`), which the
+  policies bind. So a query the app forgets to check still can't reach another organisation's games.
+- **Not bound:** the `cluehunt` login owns the tables, so players' phones, sign-in, admin lists, migrations
+  and older images work as before. This replaces the plan's second login: `DATABASE_URL` doesn't change.
+- **Not covered:** the lock doesn't filter accounts, sessions, API keys or organisation membership;
+  the app's own checks still guard those.
+- **Off until set up.** Deploying changes nothing organisers see. To turn it on, at a quiet time:
+  1. As the Postgres superuser on the shared server, once (the `cluehunt` login may not make roles):
+     `create role cluehunt_organiser nologin; grant cluehunt_organiser to cluehunt;`
+  2. In Coolify, paste the new `compose.production.yaml` (it passes `CLUEHUNT_RLS` to `api`) and set
+     `CLUEHUNT_RLS=on`.
+  3. Redeploy. `migrate` gives the role its access to the tables, on this and every later deploy.
+  4. Open the Builder, then check the `api` log says `database lock on for organiser routes`. If it says
+     the login can't use the lock, step 1 or 3 is missing; the app carries on without it.
+- **Tests:** `server/rls.test.ts`, including a database laid out like production's (schema `cluehunt`, a
+  login that can't make roles). All API tests run with the lock on.
+- **Rollback:** clear `CLUEHUNT_RLS` and restart `api`. No data changes.

@@ -40,7 +40,8 @@ const isoOrNull = (d: unknown) => (d ? new Date(d as string).toISOString() : nul
 /* ---------------- slugs ---------------- */
 
 async function takenSlugs(q: Queryable, exceptId?: string): Promise<string[]> {
-  return (await q.query<{ slug: string }>('select slug from games where id <> $1', [exceptId ?? ''])).rows.map((r) => r.slug);
+  // Every game's link, whoever's it is (the database lock lets an organiser see only their games').
+  return (await q.query<{ slug: string }>('select slug from cluehunt_taken_slugs($1) as slug', [exceptId ?? ''])).rows.map((r) => r.slug);
 }
 
 export async function slugProblem(q: Queryable, slug: string, exceptId?: string): Promise<string | null> {

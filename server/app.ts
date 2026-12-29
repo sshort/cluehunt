@@ -62,7 +62,7 @@ import { HTTPException } from 'hono/http-exception';
 import { cleanDevice, note, runLog } from './runLog';
 import * as A from './auth';
 import type { Db, Queryable } from './db';
-import { asOrganiser } from './scope';
+import { asOrganiser, lockSwitch } from './scope';
 import { organiserMaySee } from './pictureAccess';
 import * as G from './games';
 import * as O from './organiser';
@@ -88,6 +88,8 @@ export interface AppOptions {
   sendPasswordResetEmail?: (to: string, link: string) => Promise<void>;
   /** Where the example hunt files are (default: CLUEHUNT_HUNTS_DIR, else ./hunts). */
   examplesDir?: string;
+  /** The database lock (row-level security) on organiser routes. Default: CLUEHUNT_RLS=on. */
+  rls?: boolean;
 }
 
 type Env = { Variables: { organiser: A.Organiser; keyOrg: string | null } };
@@ -465,8 +467,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   const me = (c: Context<Env>) => c.get('organiser');
   /** The organiser, and the one organisation their API key works for, if they came with one. */
   const who = (c: Context<Env>): G.Who => ({ id: me(c).id, keyOrg: c.get('keyOrg') });
+  // The database lock, when asked for and this login can use it (server/scope.ts).
+  const lock = lockSwitch(db, opts.rls ?? process.env.CLUEHUNT_RLS === 'on');
   /** Every organiser route's queries: one transaction that names who is asking (server/scope.ts). */
-  const org = <T>(c: Context<Env>, fn: (q: Queryable) => Promise<T>) => asOrganiser(db, me(c).id, fn);
+  const org = async <T>(c: Context<Env>, fn: (q: Queryable) => Promise<T>) => asOrganiser(db, who(c), fn, await lock());
   const EDIT: A.Role[] = ['owner', 'editor'];
 
   app.get('/organiser/games', async (c) => c.json({ games: await org(c, (q) => G.myGames(q, who(c))) }));
