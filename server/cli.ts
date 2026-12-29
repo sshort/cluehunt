@@ -5,6 +5,8 @@
 //                                          still carried inside hunts as uploads, and open to
 //                                          anyone only the pictures phones are sent
 //   organiser add <email> [name…]          bootstrap an organiser and email a one-use password setup link
+//   second-step reset <email>              an administrator lost every passkey and recovery code:
+//                                          remove them and sign the account out
 //   import <hunt-file> <slug> [owner-email] [--publish] [--demo]
 //                                          make game <slug> from a hunt file (e.g. hunts/*.hunt.json),
 //                                          skipped if it exists; --publish publishes it as version 1;
@@ -20,10 +22,12 @@ import { importDeviceGame, moveInlinePictures, setMember } from './games';
 import { migrate } from './migrations';
 import { refreshPictureAccess } from './pictureAccess';
 import { sendPasswordResetEmail } from './mail';
+import { resetSecondStep } from './secondStep';
 
 const USAGE = `usage:
   migrate
   organiser add <email> [name]
+  second-step reset <email>
   import <hunt-file> <slug> [owner-email] [--publish] [--demo]
   grant <slug> <email> <owner|editor|gm|setup>`;
 
@@ -46,6 +50,9 @@ export async function run(db: Db, args: string[], log: (m: string) => void = con
     const link = new URL(`/account/reset?token=${encodeURIComponent(created.reset.token)}`, base).toString();
     await sendPasswordResetEmail(created.organiser.email, link);
     log(`added organiser ${created.organiser.email}; password setup email sent`);
+  } else if (cmd === 'second-step' && sub === 'reset' && rest[0]) {
+    if (!(await db.tx((q) => resetSecondStep(q, rest[0])))) throw new Error(`no organiser ${rest[0]}`);
+    log(`${rest[0]} has no passkeys or recovery codes now, and is signed out. They can sign in with their password and add a passkey.`);
   } else if (cmd === 'import' && sub && rest[0] && !rest[0].startsWith('--')) {
     const slug = rest[0];
     const exists = (await db.query('select 1 from games where slug = $1', [slug])).rows.length > 0;

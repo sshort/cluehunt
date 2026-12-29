@@ -62,7 +62,7 @@ describe('migration 019 on existing data', () => {
     await pic('m_game', 'g_handed', null);
     await pic('m_dan', null, 'o_dan');
     await pic('m_fay', null, 'o_fay');
-    expect(await migrate(db)).toEqual(['019_organisations', '020_player_pictures', '021_default_organisation', '022_row_level_security', '023_org_required', '024_invites', '025_suspend_and_activity', '026_game_bin', '027_last_sign_in']);
+    expect(await migrate(db)).toEqual(['019_organisations', '020_player_pictures', '021_default_organisation', '022_row_level_security', '023_org_required', '024_invites', '025_suspend_and_activity', '026_game_bin', '027_last_sign_in', '028_support_visits', '029_second_step']);
   });
   afterAll(() => db.close());
 
@@ -235,7 +235,7 @@ describe('migration 023: an organisation is required', () => {
       await pic('m_before', 'g_before');
       expect([await orgOf(db, 'games', 'g_before'), await orgOf(db, 'media', 'm_before')]).toEqual([null, null]);
 
-      expect(await migrate(db)).toEqual(['023_org_required', '024_invites', '025_suspend_and_activity', '026_game_bin', '027_last_sign_in']);
+      expect(await migrate(db)).toEqual(['023_org_required', '024_invites', '025_suspend_and_activity', '026_game_bin', '027_last_sign_in', '028_support_visits', '029_second_step']);
       await game('g_after');
       await pic('m_after', 'g_after');
       for (const [t, id] of [['games', 'g_before'], ['media', 'm_before'], ['games', 'g_after'], ['media', 'm_after']]) {

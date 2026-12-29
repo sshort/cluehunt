@@ -1,8 +1,9 @@
 // The activity log's entries, and each one in words (Organisation page; Site settings → Activity).
 export type ActivityKind =
-  | 'invite' | 'invite_cancel' | 'join' | 'org_role' | 'org_remove' | 'org_change' | 'org_new' | 'share' | 'unshare'
+  | 'invite' | 'invite_cancel' | 'join' | 'org_role' | 'org_remove' | 'org_change' | 'org_new' | 'visit' | 'visit_end' | 'share' | 'unshare'
   | 'game_new' | 'game_link' | 'game_delete' | 'game_restore' | 'game_purge' | 'publish' | 'run_start' | 'run_end' | 'run_new' | 'run_clear'
-  | 'key_new' | 'key_revoke' | 'account_new' | 'account_role' | 'suspend' | 'unsuspend' | 'sign_out';
+  | 'key_new' | 'key_revoke' | 'account_new' | 'account_role' | 'suspend' | 'unsuspend' | 'sign_out'
+  | 'passkey_add' | 'passkey_remove' | 'recovery_new' | 'recovery_used';
 
 export interface ActivityEntry { id: number; at: string; org: string | null; game: string | null; by: string; kind: ActivityKind; detail: string }
 
@@ -16,6 +17,8 @@ export function activityText({ kind, detail: d, game }: ActivityEntry): string {
     case 'org_role': return `changed ${d}`;
     case 'org_remove': return `removed ${d} from the organisation`;
     case 'org_new': return `made the organisation “${d}”`;
+    case 'visit': return `opened ${g} on a support visit: ${d}`;
+    case 'visit_end': return `ended the support visit to ${g}`;
     case 'org_change': return d;
     case 'share': return `gave ${d} on ${g}`;
     case 'unshare': return `took ${d} off ${g}`;
@@ -36,5 +39,9 @@ export function activityText({ kind, detail: d, game }: ActivityEntry): string {
     case 'suspend': return `suspended ${d}`;
     case 'unsuspend': return `ended the suspension of ${d}`;
     case 'sign_out': return `signed ${d} out everywhere`;
+    case 'passkey_add': return `added the passkey “${d}”`;
+    case 'passkey_remove': return `removed the passkey “${d}”`;
+    case 'recovery_new': return 'made new recovery codes';
+    case 'recovery_used': return 'used a recovery code instead of a passkey';
   }
 }

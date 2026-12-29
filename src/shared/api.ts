@@ -1,5 +1,6 @@
 // The phone's side of the play API (server/play.ts). Same origin: Caddy proxies
 // /api/* to the API, and Vite does in development.
+import type { SupportVisit } from './supportVisit';
 import { deviceLabel } from './deviceLabel';
 import type { RunLogEntry } from './runLog';
 import type { DB, Hunt, HuntEvent, KitItem, Player, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from './types';
@@ -90,10 +91,16 @@ export interface Organiser {
   id: string;
   email: string;
   name: string;
+  /** May use administrator powers now: false while `secondStep` is 'needed'. */
   siteAdmin: boolean;
+  /** Site administrators: no passkey yet, one to confirm in this sign-in, or confirmed. */
+  secondStep?: SecondStepState;
   /** The organisations you're in (from the sign-in calls). Empty: a guest on the games you're on. */
   orgs?: MyOrg[];
 }
+export type SecondStepState = 'none' | 'needed' | 'done';
+export interface PasskeyInfo { id: string; name: string; createdAt: string; lastUsedAt: string | null }
+export interface SecondStepInfo { state: SecondStepState; passkeys: PasskeyInfo[]; codesLeft: number }
 export type OrgRole = 'admin' | 'member';
 /** An organisation, and your role in it (null: you manage it as a site administrator). */
 export interface MyOrg { id: string; name: string; role: OrgRole | null }
@@ -219,9 +226,20 @@ export const api = {
   remoteSignInInfo: (id: string) => call<{ displayCode: string; approved: boolean }>('GET', `/auth/remote/${s(id)}`),
   approveRemoteSignIn: (id: string) => call<{ ok: true }>('POST', `/auth/remote/${s(id)}/approve`, {}),
   claimRemoteSignIn: (id: string, verifier: string) => call<{ status: 'pending' | 'expired' | 'approved' }>('POST', `/auth/remote/${s(id)}/claim`, { verifier }),
+  secondStep: () => call<SecondStepInfo>('GET', '/auth/second-step'),
+  passkeyOptions: (password?: string) => call<PublicKeyCredentialCreationOptionsJSON>('POST', '/auth/second-step/passkeys/options', { password }),
+  addPasskey: (response: unknown, name: string) => call<{ codes?: string[] }>('POST', '/auth/second-step/passkeys', { response, name }),
+  removePasskey: (id: string) => call<{ ok: true }>('DELETE', `/auth/second-step/passkeys/${s(id)}`),
+  newRecoveryCodes: () => call<{ codes: string[] }>('POST', '/auth/second-step/codes', {}),
+  confirmOptions: () => call<PublicKeyCredentialRequestOptionsJSON>('POST', '/auth/second-step/options', {}),
+  confirmPasskey: (response: unknown) => call<{ ok: true }>('POST', '/auth/second-step/confirm', { response }),
+  confirmCode: (code: string) => call<{ ok: true }>('POST', '/auth/second-step/confirm', { code }),
   siteOrgs: () => call<{ orgs: SiteOrg[]; lock: boolean }>('GET', '/auth/orgs'),
   makeOrg: (name: string, email: string) => call<{ id: string } | ({ id: string } & Invited)>('POST', '/auth/orgs', { name, email }, undefined, 20_000),
-  siteGames: () => call<{ games: SiteGame[] }>('GET', '/auth/games'),
+  siteGames: () => call<{ games: SiteGame[]; visits: boolean }>('GET', '/auth/games'),
+  readVisit: (id: string) => call<SupportVisit>('GET', `/auth/games/${s(id)}/visit`),
+  startVisit: (id: string, reason: string) => call<{ until: string }>('POST', `/auth/games/${s(id)}/visit`, { reason }),
+  endVisit: (id: string) => call<{ ok: true }>('DELETE', `/auth/games/${s(id)}/visit`),
   siteRestoreGame: (id: string) => call<{ ok: true }>('POST', `/auth/games/${s(id)}/restore`, {}),
   giveOwner: (id: string, email: string) => call<{ ok: true }>('PUT', `/auth/games/${s(id)}/owner`, { email }),
   suspendAccount: (id: string, suspended: boolean) => call<{ accounts: Account[] }>('PUT', `/auth/accounts/${s(id)}`, { suspended }),

@@ -2027,3 +2027,34 @@ Rules for every phase:
 - **Accounts** shows when each last signed in (migration `027_last_sign_in`).
 - **Tests:** `server/oversight.test.ts`.
 - **Rollback:** image tag; additive.
+
+### Phase 5c: support visits (2026-12-29)
+
+- **Switched off** until switched on: once phase 5d is live and you've added a passkey, paste the new
+  `compose.production.yaml` into Coolify, set `CLUEHUNT_SUPPORT_VISITS=on` and redeploy.
+- **What it does:** Site settings → Games → **Support visit** asks for a reason, then shows one hunt for an
+  hour: checkpoints with clues and answers, the Builder's issues, every setting, the published version,
+  and the diagnostic log with players' names taken out. It only reads.
+- **The organisation sees it** in its Activity: who, which game, when, and the reason.
+- **How (migration `028_support_visits`, `server/visits.ts`):** its own read route. A visit gives no role on
+  the game, so no organiser route opens because of one. The hunt's organiser-only pictures load during
+  a visit, uncached.
+- **Tests:** `server/visits.test.ts`.
+- **Rollback:** clear the setting, or image tag; additive.
+
+### Phase 5d: site administrators' second sign-in step (2026-12-29)
+
+- **What changes:** a site administrator can add passkeys (fingerprint, face or device PIN) under Your
+  account. From then on Site settings and support visits ask for one as well as the password, once every
+  12 hours on each device. Signing in, their own games, TV sign-in, API keys and players are unchanged.
+- **Without a passkey** an administrator keeps their powers, with a reminder they can hide, so the update locks nobody
+  out. Support visits need one.
+- **Recovery:** ten one-use codes, shown once with the first passkey. If those are lost too, run
+  `node dist-server/cli.js second-step reset <email>` in the API container: it removes the account's
+  passkeys and codes and signs it out.
+- **How (migration `029_second_step`, `server/secondStep.ts`):** `sessionOrganiser` says `siteAdmin: false`
+  until the sign-in has confirmed, so every administrator check refuses by itself. WebAuthn is checked by
+  `@simplewebauthn/server`. Passkeys belong to the site's address (`CLUEHUNT_PUBLIC_URL`): if the domain
+  changes they stop working, so use a recovery code and add new ones.
+- **Tests:** `server/secondStep.test.ts`, with a software passkey.
+- **Rollback:** image tag; additive. An older image asks for the password only.
