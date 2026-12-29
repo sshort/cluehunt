@@ -137,7 +137,7 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
     </section>
     {d.org.role !== 'admin' && <section className="card r16 col" aria-label="Your data" style={{ gap: 12 }}>
       <h2>Your data</h2>
-      <span className="small muted" style={{ lineHeight: 1.5 }}>Only {d.org.name}’s own admins can download everything it has, because that holds every answer.{d.closing.permanent && ' It’s this site’s own organisation, so as site administrator you can make yourself one under People.'}</span>
+      <span className="small muted" style={{ lineHeight: 1.5 }}>Only {d.org.name}’s admins can download everything it has, because that holds every answer. As site administrator you can make yourself one: under People if you’re listed, or by inviting your own email. {d.org.name}’s activity will show it.</span>
     </section>}
     {d.org.role === 'admin' && <section className="card r16 col" aria-label="Your data" style={{ gap: 12 }}>
       <h2>Your data</h2>

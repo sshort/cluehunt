@@ -167,15 +167,25 @@ describe('an organisation’s people', () => {
     expect((await call('GET', D, cookies.ada)).json.people[0]).toMatchObject({ name: 'ada', role: 'admin' });
   });
 
-  it('a site administrator can’t quietly make themselves admin of someone else’s organisation', async () => {
+  it('can have several admins, and a site administrator can always put them right, in the open', async () => {
     await db.query("insert into orgs (id, name) values ('org_theirs', 'Theirs')");
+    const T = '/orgs/org_theirs';
+    const admins = async () => (await call('GET', T, cookies.site)).json.people.filter((p: { role: string }) => p.role === 'admin').map((p: { name: string }) => p.name).sort();
+    const role = (who: string, r: string, by: string) => call('PUT', `${T}/people/${ids[who]}`, cookies[by], { role: r });
     try {
-      await db.query("insert into org_members (org_id, organiser_id, role) values ('org_theirs', $1, 'admin'), ('org_theirs', $2, 'member')", [ids.ada, ids.site]);
-      const self = () => call('PUT', `/orgs/org_theirs/people/${ids.site}`, cookies.site, { role: 'admin' });
-      expect((await self()).status).toBe(403);
-      // With nobody running it, they can.
-      await db.query("update org_members set role = 'member' where org_id = 'org_theirs'");
-      expect((await self()).status).toBe(200);
+      await db.query("insert into org_members (org_id, organiser_id, role) values ('org_theirs', $1, 'admin'), ('org_theirs', $2, 'member')", [ids.ada, ids.mel]);
+      expect((await role('mel', 'admin', 'mel')).status).toBe(404); // a member can't
+      // Not in it yet: they invite themselves, as an admin, though it has one.
+      expect((await call('POST', `${T}/invites`, cookies.site, { email: 'site@example.com', role: 'member' })).status).toBe(201);
+      expect((await call('POST', '/invites/accept', cookies.site, { token: last().token })).status).toBe(200);
+      expect((await role('site', 'admin', 'site')).status).toBe(200);
+      expect(await admins()).toEqual(['ada', 'site']);
+      expect((await call('GET', `${T}/activity`, cookies.ada)).json.entries[0]).toMatchObject({ by: 'site', detail: 'made themselves an admin (member before), as site administrator' });
+      expect((await role('mel', 'admin', 'site')).status).toBe(200);
+      expect(await admins()).toEqual(['ada', 'mel', 'site']);
+      // Ada has left: out, and the others carry on.
+      expect((await call('DELETE', `${T}/people/${ids.ada}`, cookies.site)).status).toBe(200);
+      expect(await admins()).toEqual(['mel', 'site']);
     } finally { await db.query("delete from orgs where id = 'org_theirs'"); }
   });
 
