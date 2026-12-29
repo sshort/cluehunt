@@ -229,9 +229,10 @@ async function staleEnd(q: Queryable, game: Game, t: number, sentAt: unknown): P
 
 /**
  * Events from an organiser device (Games Master commands, dry runs, sample teams), stored once per id.
+ * `ran` hears of the live hunt being started or ended, once each.
  * `dropped`: End hunts that came too late to act on, for the device to take back.
  */
-export async function orgEvents(q: Queryable, game: Game, input: unknown, by?: string, sentAt?: unknown, device?: unknown) {
+export async function orgEvents(q: Queryable, game: Game, input: unknown, by?: string, sentAt?: unknown, device?: unknown, ran?: (kind: 'run_start' | 'run_end') => Promise<void>) {
   if (!Array.isArray(input) || input.length > 500) throw new ApiError(400, 'Send up to 500 events.');
   const teams = new Set((await q.query<{ id: string }>('select id from teams where game_id = $1', [game.id])).rows.map((r) => r.id));
   const resetAt = Number((await q.query<{ live_reset_at: string }>('select live_reset_at from games where id = $1', [game.id])).rows[0]?.live_reset_at ?? 0);
@@ -295,7 +296,10 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown, by?: s
       [game.id, e.id, Math.round(e.t), e.kind, e.session, e.teamId ?? null, e.playerId ?? null, str(e.stopId, 64) ? e.stopId : null, e.data === undefined ? null : JSON.stringify(e.data)],
     )).rows.length;
     stored += inserted;
-    if (command && inserted) await log('used');
+    if (command && inserted) {
+      await log('used');
+      if (e.kind === 'wave' || e.kind === 'end') await ran?.(e.kind === 'wave' ? 'run_start' : 'run_end');
+    }
   }
   return { stored, ...(dropped.length ? { dropped } : {}) };
 }
@@ -376,7 +380,7 @@ export async function copyAsDemo(q: Queryable, game: Game, organiserId: string, 
      select $1, id, t, kind, session, team_id, player_id, stop_id, data from events where game_id = $2 order by seq`,
     [id, game.id],
   );
-  return { slug, title };
+  return { id, slug, title };
 }
 
 export async function importGame(q: Queryable, ownerId: string, slug: string, input: unknown, demo = false) {

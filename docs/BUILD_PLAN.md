@@ -1973,6 +1973,21 @@ Rules for every phase:
   has none. The default organisation starts with none, so one can take it on there, on purpose.
 - **Accounts added in Site settings** still join the default organisation.
 - **Not yet:** choosing between organisations (what you make goes to one you're admin of, else the oldest
-  you're in), suspend, sign out everywhere, the activity log.
+  you're in). Suspend, sign out everywhere and the activity log are phase 4b.
 - **Tests:** `server/invites.test.ts`; the route sweep in `server/scope.test.ts` tries the invite routes too.
 - **Rollback:** image tag. Older images ignore invites. A Guest who tries to make a game there gets an error.
+
+### Phase 4b: suspend, sign out everywhere, activity log (2026-12-29)
+
+- **Suspend** (Site settings → Accounts, site administrators; never your own): signs the account out
+  everywhere and stops its sign-in, password resets and API keys. Its games carry on for players and for
+  everyone else on them. Ending it brings sign-in and keys back.
+- **Sign out everywhere:** your own other devices (Account), or any account's (Site settings → Accounts).
+  API keys are separate: revoke them, or suspend the account.
+- **Activity log (migration `025_suspend_and_activity`, `server/activity.ts`):** invites, roles, removals,
+  sharing, making, publishing, deleting and re-linking games, starting, ending and clearing runs, API keys
+  and account changes. An organisation's admins read theirs on the Organisation page; site administrators
+  read everything in Site settings → Activity. No answers, passwords, messages or players' names. Entries
+  go after 12 months. With the database lock on, organiser routes can only add entries, as themselves.
+- **Tests:** `server/activity.test.ts`.
+- **Rollback:** image tag, but an older image ignores suspension: a suspended account could sign in again.

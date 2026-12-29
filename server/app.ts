@@ -16,7 +16,11 @@
 //   GET/PUT /api/auth/password-policy {minLength, requireLower?, requireUpper?, requireNumber?, requireSymbol?}
 //   GET  /api/auth/accounts                  site administrators: every account
 //   POST /api/auth/accounts {email,name,siteAdmin}   site administrators: add one; emails a setup link
-//   PUT  /api/auth/accounts/:id {siteAdmin}  site administrators: change an account's role
+//   PUT  /api/auth/accounts/:id {siteAdmin?, suspended?}  site administrators: change an account's role, suspend it
+//   POST /api/auth/accounts/:id/sign-out     site administrators: sign it out everywhere
+//   POST /api/auth/sign-out-others           sign out my other devices
+//   GET  /api/auth/activity?before           site administrators: everything in the activity log
+//   GET  /api/orgs/:id/activity?before       an organisation's activity (its admins)
 //   GET  /api/orgs                           organisations I manage (site administrators: all)
 //   GET/PATCH /api/orgs/:id {name?, guestInvites?}   its people, guests and invites; change its settings
 //   PUT/DELETE /api/orgs/:id/people/:organiserId {role}   (admins) change a role, take someone out
@@ -68,6 +72,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { HTTPException } from 'hono/http-exception';
 import { cleanDevice, note, runLog } from './runLog';
+import { act, readActivity } from './activity';
 import * as A from './auth';
 import type { Db, Queryable } from './db';
 import { asOrganiser, lockSwitch } from './scope';
@@ -350,10 +355,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   // A new account has no password: its owner gets a one-use setup link by email. If the email
   // can't be sent, the administrator is given the link to pass on themselves.
   app.post('/auth/accounts', async (c) => {
-    await admin(c);
+    const by = await admin(c);
     const b = await body(c);
     const created = await db.tx(async (q) => {
       const o = await A.addOrganiser(q, text(b.email, 200), text(b.name, 100), randomBytes(32).toString('base64url'), b.siteAdmin === true, true);
+      await act(q, by, 'account_new', null, o.email);
       return { organiser: o, reset: (await A.createPasswordReset(q, o.email))! };
     });
     const link = new URL(`/account/reset?token=${encodeURIComponent(created.reset.token)}`, opts.publicUrl ?? new URL(c.req.url).origin).toString();
@@ -367,11 +373,47 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   app.put('/auth/accounts/:id', async (c) => {
-    await admin(c);
+    const by = await admin(c);
     const b = await body(c);
-    if (typeof b.siteAdmin !== 'boolean') throw new G.ApiError(400, 'Say whether the account is an administrator.');
-    await db.tx((q) => A.setSiteAdmin(q, c.req.param('id'), b.siteAdmin as boolean));
+    const id = c.req.param('id');
+    if (typeof b.siteAdmin !== 'boolean' && typeof b.suspended !== 'boolean') throw new G.ApiError(400, 'Say whether the account is an administrator, or suspended.');
+    await db.tx(async (q) => {
+      if (typeof b.siteAdmin === 'boolean') {
+        await A.setSiteAdmin(q, id, b.siteAdmin);
+        await act(q, by, 'account_role', null, `${await A.emailOf(q, id)} ${b.siteAdmin ? 'a site administrator' : 'an organiser'}`);
+      }
+      if (typeof b.suspended === 'boolean') {
+        const o = await A.setSuspended(q, id, by, b.suspended);
+        await act(q, by, b.suspended ? 'suspend' : 'unsuspend', null, o.email);
+      }
+    });
     return c.json({ accounts: await A.listAccounts(db) });
+  });
+  app.post('/auth/accounts/:id/sign-out', async (c) => {
+    const by = await admin(c);
+    const id = c.req.param('id');
+    const n = await db.tx(async (q) => {
+      const email = await A.emailOf(q, id);
+      if (!email) throw new G.ApiError(404, 'That account no longer exists.');
+      const n = await A.signOutEverywhere(q, id, id === by.id ? getCookie(c, A.SESSION_COOKIE) : undefined);
+      await act(q, by, 'sign_out', null, email);
+      return n;
+    });
+    return c.json({ signedOut: n });
+  });
+  app.post('/auth/sign-out-others', async (c) => {
+    const token = getCookie(c, A.SESSION_COOKIE);
+    const o = await A.sessionOrganiser(db, token);
+    if (!o) return c.json({ error: 'Sign in first.' }, 401);
+    return c.json({ signedOut: await db.tx((q) => A.signOutEverywhere(q, o.id, token)) });
+  });
+  const before = (c: Context<Env>) => {
+    const n = Number(c.req.query('before'));
+    return Number.isSafeInteger(n) && n > 0 ? n : undefined;
+  };
+  app.get('/auth/activity', async (c) => {
+    await admin(c);
+    return c.json(await db.tx((q) => readActivity(q, null, before(c))));
   });
 
   app.post('/auth/forgot-password', async (c) => {
@@ -436,13 +478,21 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const b = await body(c);
     return c.json(await db.tx(async (q) => {
       await Orgs.mustBeMember(q, o.id);
-      return A.createApiKey(q, o.id, text(b.name, 60), b.canEdit === true);
+      const made = await A.createApiKey(q, o.id, text(b.name, 60), b.canEdit === true);
+      const at = (await q.query<{ org_id: string }>('select org_id from api_keys where id = $1', [made.apiKey.id])).rows[0].org_id;
+      await act(q, o, 'key_new', { orgId: at }, made.apiKey.name);
+      return made;
     }), 201);
   });
   app.delete('/auth/api-keys/:id', async (c) => {
     const o = await signedIn(c);
     if (!o) return c.json({ error: 'Sign in first.' }, 401);
-    if (!(await A.revokeApiKey(db, o.id, c.req.param('id')))) return c.json({ error: 'No such key.' }, 404);
+    const gone = await db.tx(async (q) => {
+      const k = await A.revokeApiKey(q, o.id, c.req.param('id'));
+      if (k) await act(q, o, 'key_revoke', { orgId: k.org_id }, k.name);
+      return k;
+    });
+    if (!gone) return c.json({ error: 'No such key.' }, 404);
     return c.json({ ok: true });
   });
 
@@ -476,6 +526,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/orgs/:id', async (c) => {
     const o = await need(c);
     return c.json(await db.tx((q) => Orgs.orgDetail(q, c.req.param('id'), o)));
+  });
+  app.get('/orgs/:id/activity', async (c) => {
+    const o = await need(c);
+    return c.json(await db.tx(async (q) => {
+      await Orgs.manage(q, c.req.param('id'), o);
+      return readActivity(q, c.req.param('id'), before(c));
+    }));
   });
   app.patch('/orgs/:id', async (c) => {
     const o = await need(c);
@@ -588,7 +645,9 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const b = await body(c);
     const created = await org(c, async (q) => {
       await Orgs.mustBeMember(q, me(c).id);
-      return G.createGame(q, me(c).id, { title: text(b.title), slug: text(b.slug, 64) || undefined, hunt: b.hunt, orgId: c.get('keyOrg') });
+      const g = await G.createGame(q, me(c).id, { title: text(b.title), slug: text(b.slug, 64) || undefined, hunt: b.hunt, orgId: c.get('keyOrg') });
+      await act(q, me(c), 'game_new', { game: g }, c.get('keyOrg') ? 'with an API key' : '');
+      return g;
     });
     return c.json(created, 201);
   });
@@ -621,7 +680,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   app.post('/organiser/games/:slug/publish', async (c) => {
-    const out = await org(c, async (q) => G.publish(q, await G.gameFor(q, c.req.param('slug'), who(c), EDIT), me(c).id));
+    const out = await org(c, async (q) => {
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), EDIT);
+      const v = await G.publish(q, game, me(c).id);
+      await act(q, me(c), 'publish', { game }, `version ${v.version}`);
+      return v;
+    });
     return c.json(out, 201);
   });
 
@@ -667,7 +731,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.patch('/organiser/games/:slug', async (c) => {
     const b = await body(c);
     const slug = text(b.slug, 64);
-    await org(c, async (q) => G.changeSlug(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']), slug));
+    await org(c, async (q) => {
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
+      await G.changeSlug(q, game, slug);
+      await act(q, me(c), 'game_link', { game }, slug);
+    });
     return c.json({ slug });
   });
 
@@ -678,7 +746,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.delete('/organiser/games/:slug', async (c) => {
     const b = (c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json') ? await body(c) : {};
-    await org(c, async (q) => G.deleteGame(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']), text(b.confirm, 64)));
+    await org(c, async (q) => {
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
+      await act(q, me(c), 'game_delete', { game }); // first, while its organisation can be looked up; undone if refused
+      await G.deleteGame(q, game, text(b.confirm, 64));
+    });
     return c.json({ ok: true });
   });
 
@@ -696,8 +768,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const out = await org(c, async (q) => {
       const game = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
       const r = await Orgs.addToGame(q, game, me(c), text(b.email), role);
-      if ('added' in r) await G.setMember(q, game, text(b.email), role);
-      else mayInvite(me(c));
+      if ('added' in r) {
+        await G.setMember(q, game, text(b.email), role);
+        await act(q, me(c), 'share', { game }, `${text(b.email).trim()} the role ${Orgs.ROLE_NAME[role]}`);
+      } else mayInvite(me(c));
       return r;
     });
     return 'added' in out ? c.json({ added: true }) : c.json(await deliver(c, me(c), out.invite), 201);
@@ -716,7 +790,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   app.delete('/organiser/games/:slug/members/:organiserId', async (c) => {
-    await org(c, async (q) => G.removeMember(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']), c.req.param('organiserId')));
+    await org(c, async (q) => {
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
+      await G.removeMember(q, game, c.req.param('organiserId'));
+      await act(q, me(c), 'unshare', { game }, await A.emailOf(q, c.req.param('organiserId')));
+    });
     return c.json({ ok: true });
   });
 
@@ -724,7 +802,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const b = await body(c);
     const role = text(b.role) as A.Role;
     if (!A.ROLES.includes(role)) throw new G.ApiError(400, `Role must be one of ${A.ROLES.join(', ')}.`);
-    await org(c, async (q) => G.setMember(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']), text(b.email), role));
+    await org(c, async (q) => {
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
+      await G.setMember(q, game, text(b.email), role);
+      await act(q, me(c), 'share', { game }, `${text(b.email).trim()} the role ${Orgs.ROLE_NAME[role]}`);
+    });
     return c.json({ ok: true });
   });
 
@@ -805,7 +887,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/games/:slug/events', async (c) => {
     const b = await body(c);
-    return c.json(await org(c, async (q) => O.orgEvents(q, await G.gameFor(q, c.req.param('slug'), who(c), O.RUN), b.events, me(c).name || me(c).email, b.sentAt, b.device)));
+    return c.json(await org(c, async (q) => {
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), O.RUN);
+      return O.orgEvents(q, game, b.events, me(c).name || me(c).email, b.sentAt, b.device, (kind) => act(q, me(c), kind, { game }));
+    }));
   });
 
   app.post('/organiser/games/:slug/players/:playerId/revoke', async (c) => {
@@ -828,7 +913,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/games/:slug/copy-as-demo', async (c) => {
     const b = await body(c);
-    const out = await org(c, async (q) => O.copyAsDemo(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']), me(c).id, text(b.slug, 64)));
+    const out = await org(c, async (q) => {
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
+      const made = await O.copyAsDemo(q, game, me(c).id, text(b.slug, 64));
+      await act(q, me(c), 'game_new', { game: made }, `a demo copy of ${game.title}`);
+      return made;
+    });
     return c.json(out, 201);
   });
 
@@ -841,11 +931,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       if (b.results === undefined) {
         const own = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
         await noted(own);
+        await act(q, me(c), 'run_clear', { game: own });
         return O.resetLive(q, own, undefined, b.clearedAt);
       }
       const game = await G.gameFor(q, c.req.param('slug'), who(c), O.RUN);
       if (game.role !== 'owner' && !(await O.liveEnded(q, game))) throw new G.ApiError(403, 'End the hunt first, or ask the game’s owner.');
       await noted(game);
+      await act(q, me(c), 'run_new', { game });
       return O.resetLive(q, game, b.results, b.clearedAt);
     });
     return c.json(out);
@@ -865,7 +957,11 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/import', async (c) => {
     const b = await body(c);
-    const created = await org(c, (q) => O.importGame(q, me(c).id, text(b.slug, 64), b.game, b.demo === true));
+    const created = await org(c, async (q) => {
+      const g = await O.importGame(q, me(c).id, text(b.slug, 64), b.game, b.demo === true);
+      await act(q, me(c), 'game_new', { game: g }, 'moved from a device');
+      return g;
+    });
     return c.json(created, 201);
   });
 

@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiFailure, type Invite, type Invited, type InviteInfo, type MyOrg, type OrgDetail, type OrgRole } from '../shared/api';
 import { buildPath, gmPath } from '../shared/slug';
 import { passwordProblem } from '../shared/password';
+import { ActivityLog } from './Activity';
 import { Frame, RuleChecklist, usePolicy } from './Account';
 import { useOrganiser } from './organiser';
 
@@ -52,6 +53,7 @@ export function OrganisationPage() {
       : !id ? <section className="card r16">Only an organisation’s admins can manage it. <Link to="/account/security">Your account</Link></section> : <>
         {orgs.length > 1 && <label className="lbl">Organisation<select className="fld" value={id} onChange={(e) => setId(e.target.value)}>{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
         <Manage key={id} id={id} onRenamed={() => void load()} />
+        <ActivityLog orgId={id} />
       </>}
   </Frame>;
 }
@@ -91,7 +93,7 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
         {d.people.map((p) => (
           <div key={p.id} className="row wrap" style={{ gap: 10, padding: '10px 0', alignItems: 'center', borderTop: '1px solid var(--line)' }}>
             <span className="col grow" style={{ gap: 1, minWidth: 180 }}>
-              <b style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{p.name || p.email}{p.id === d.you && <span className="small muted"> (you)</span>}</b>
+              <b style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{p.name || p.email}{p.id === d.you && <span className="small muted"> (you)</span>}{p.suspended && <span className="small err"> suspended</span>}</b>
               <span className="small muted" style={{ overflowWrap: 'anywhere' }}>{p.name && `${p.email} · `}{p.games} game{p.games === 1 ? '' : 's'}</span>
             </span>
             {p.role === 'guest' ? <span className="small">Guest</span> : <select className="fld sm" style={{ width: 'auto' }} aria-label={`Role for ${p.name || p.email}`} value={p.role} disabled={busy} onChange={(e) => changeRole(p, e.target.value as OrgRole)}>

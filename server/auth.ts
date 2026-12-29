@@ -63,12 +63,14 @@ export { passwordProblem };
 let dummy: Promise<string> | null = null;
 
 export async function checkLogin(q: Queryable, email: string, password: string): Promise<Organiser | null> {
-  const row = (await q.query<Organiser & { password_hash: string }>('select id, email, name, is_site_admin as "siteAdmin", password_hash from organisers where lower(email) = lower($1)', [email.trim()])).rows[0];
+  const row = (await q.query<Organiser & { password_hash: string; suspended_at: string | null }>('select id, email, name, is_site_admin as "siteAdmin", password_hash, suspended_at from organisers where lower(email) = lower($1)', [email.trim()])).rows[0];
   if (!row) {
     await verifyPassword(password, await (dummy ??= hashPassword('not-a-real-password')));
     return null;
   }
   if (!(await verifyPassword(password, row.password_hash))) return null;
+  // Said only to someone who knows the password.
+  if (row.suspended_at) throw new AccountError('This account is suspended. Ask the site administrator.');
   return { id: row.id, email: row.email, name: row.name, siteAdmin: row.siteAdmin };
 }
 
@@ -92,20 +94,45 @@ export interface Account extends Organiser {
   createdAt: string;
   /** How many games the account belongs to. */
   games: number;
+  suspended: boolean;
 }
 
 /** Every organiser account, for the site administrators' Accounts list. */
 export async function listAccounts(q: Queryable): Promise<Account[]> {
   return (await q.query<Account>(
-    `select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", o.created_at as "createdAt",
+    `select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", o.created_at as "createdAt", o.suspended_at is not null as suspended,
             (select count(*)::int from game_members m where m.organiser_id = o.id) as games
      from organisers o order by o.created_at, o.email`,
   )).rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString() }));
 }
 
+/**
+ * Suspend an account, or end its suspension. Suspended, it is signed out everywhere, can't sign in
+ * and its API keys stop; its games, and anyone else on them, carry on. Never your own, so the site
+ * always keeps an administrator who can sign in.
+ */
+export async function setSuspended(q: Queryable, id: string, by: Organiser, suspended: boolean): Promise<Organiser> {
+  if (id === by.id) throw new AccountError('You can’t suspend your own account.');
+  // One at a time, and only by someone not suspended meanwhile (two administrators suspending each other).
+  const admins = (await q.query<{ id: string }>('select id from organisers where is_site_admin and suspended_at is null order by id for update')).rows;
+  if (!admins.some((a) => a.id === by.id)) throw new AccountError('Only site administrators can manage accounts.');
+  const o = (await q.query<Organiser>(`update organisers set suspended_at = case when $2 then coalesce(suspended_at, now()) end where id = $1 returning id, email, name, is_site_admin as "siteAdmin"`, [id, suspended])).rows[0];
+  if (!o) throw new AccountError('That account no longer exists.');
+  if (suspended) await signOutEverywhere(q, id);
+  return o;
+}
+
+export const emailOf = async (q: Queryable, id: string) => (await q.query<{ email: string }>('select email from organisers where id = $1', [id])).rows[0]?.email ?? '';
+
+/** End every sign-in of an account, except (for your own) the one you're using. API keys keep working. */
+export async function signOutEverywhere(q: Queryable, id: string, keepToken?: string): Promise<number> {
+  await q.query('update remote_sign_ins set consumed_at = now() where approved_by = $1 and consumed_at is null', [id]); // a TV about to sign in
+  return (await q.query('delete from sessions where organiser_id = $1 and token_hash is distinct from $2 returning token_hash', [id, keepToken ? tokenHash(keepToken) : null])).rows.length;
+}
+
 /** Make an account an administrator or an organiser. The site always keeps one administrator. */
 export async function setSiteAdmin(q: Queryable, id: string, siteAdmin: boolean): Promise<void> {
-  const admins = (await q.query<{ id: string }>('select id from organisers where is_site_admin for update')).rows.map((r) => r.id);
+  const admins = (await q.query<{ id: string }>('select id from organisers where is_site_admin and suspended_at is null for update')).rows.map((r) => r.id);
   if (!siteAdmin && admins.length === 1 && admins[0] === id) throw new AccountError('The site needs at least one administrator. Make someone else an administrator first.');
   const done = await q.query('update organisers set is_site_admin = $2 where id = $1 returning id', [id, siteAdmin]);
   if (!done.rows.length) throw new AccountError('That account no longer exists.');
@@ -149,7 +176,7 @@ export async function startSession(q: Queryable, organiserId: string): Promise<s
 
 export async function sessionOrganiser(q: Queryable, token: string | undefined): Promise<Organiser | null> {
   if (!token) return null;
-  const row = (await q.query<Organiser>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin" from sessions s join organisers o on o.id = s.organiser_id where s.token_hash = $1 and s.expires_at > now()', [tokenHash(token)])).rows[0];
+  const row = (await q.query<Organiser>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin" from sessions s join organisers o on o.id = s.organiser_id where s.token_hash = $1 and s.expires_at > now() and o.suspended_at is null', [tokenHash(token)])).rows[0];
   return row ?? null;
 }
 
@@ -159,7 +186,7 @@ export async function endSession(q: Queryable, token: string | undefined) {
 
 /** Create a single-use reset link for an existing account. Unknown addresses get no token. */
 export async function createPasswordReset(q: Queryable, email: string): Promise<{ email: string; token: string } | null> {
-  const account = (await q.query<{ id: string; email: string }>('select id, email from organisers where lower(email) = lower($1) for update', [email.trim()])).rows[0];
+  const account = (await q.query<{ id: string; email: string }>('select id, email from organisers where lower(email) = lower($1) and suspended_at is null for update', [email.trim()])).rows[0];
   if (!account) return null;
   const token = randomBytes(32).toString('base64url');
   await q.query("insert into password_resets (token_hash, organiser_id, expires_at) values ($1, $2, now() + interval '30 minutes')", [tokenHash(token), account.id]);
@@ -254,14 +281,14 @@ export async function listApiKeys(q: Queryable, organiserId: string): Promise<Ap
   return rows.map((r) => ({ id: r.id, name: r.name, prefix: r.prefix, createdAt: iso(r.created_at)!, lastUsedAt: iso(r.last_used_at), canEdit: r.can_edit }));
 }
 
-export async function revokeApiKey(q: Queryable, organiserId: string, id: string): Promise<boolean> {
-  return (await q.query('delete from api_keys where id = $1 and organiser_id = $2 returning id', [id, organiserId])).rows.length > 0;
+export async function revokeApiKey(q: Queryable, organiserId: string, id: string): Promise<{ name: string; org_id: string } | null> {
+  return (await q.query<{ name: string; org_id: string }>('delete from api_keys where id = $1 and organiser_id = $2 returning name, org_id', [id, organiserId])).rows[0] ?? null;
 }
 
 /** The organiser an API key belongs to, and whether it can save hunts (null: no such key). Notes when it was last used. */
 export async function apiKeyOrganiser(q: Queryable, key: string | undefined): Promise<{ organiser: Organiser; canEdit: boolean; orgId: string | null } | null> {
   if (!key?.startsWith(API_KEY_PREFIX)) return null;
-  const row = (await q.query<Organiser & { keyId: string; canEdit: boolean; orgId: string }>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", k.id as "keyId", k.can_edit as "canEdit", k.org_id as "orgId" from api_keys k join organisers o on o.id = k.organiser_id where k.token_hash = $1', [tokenHash(key)])).rows[0];
+  const row = (await q.query<Organiser & { keyId: string; canEdit: boolean; orgId: string }>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", k.id as "keyId", k.can_edit as "canEdit", k.org_id as "orgId" from api_keys k join organisers o on o.id = k.organiser_id where k.token_hash = $1 and o.suspended_at is null', [tokenHash(key)])).rows[0];
   if (!row) return null;
   await q.query('update api_keys set last_used_at = now() where id = $1', [row.keyId]);
   return { organiser: { id: row.id, email: row.email, name: row.name, siteAdmin: row.siteAdmin }, canEdit: row.canEdit, orgId: row.orgId };

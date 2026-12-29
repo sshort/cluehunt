@@ -126,6 +126,11 @@ export function AccountSecurity() {
           <button className="btn" disabled={busy}>Change password</button>
         </form>
       </section>
+      <section className="card r16" aria-label="Other devices">
+        <h2>Other devices</h2>
+        <span className="small muted">Lost a phone, or signed in on someone else’s computer? This keeps you signed in here only. API keys keep working: revoke those below.</span>
+        <button type="button" className="btn outline" disabled={busy} onClick={() => { setBusy(true); void api.signOutOthers().then((r) => setMessage(r.signedOut ? `Signed out ${r.signedOut} other sign-in${r.signedOut === 1 ? '' : 's'}.` : 'You weren’t signed in anywhere else.'), (e: Error) => setMessage(e.message)).finally(() => setBusy(false)); }}>Sign out everywhere else</button>
+      </section>
       <ApiKeys />
       {message && <div className="note" role="status">{message}</div>}
     </>}

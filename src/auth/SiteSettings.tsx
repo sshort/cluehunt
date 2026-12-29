@@ -1,6 +1,6 @@
 // Site settings, for site administrators: what applies to every game on this server. Accounts and
 // their roles, the password rule, and the messages every game shares (the Games Master's standard
-// messages and players' help choices). One page with a tab each: /account/admin[/password|/messages].
+// messages and players' help choices). One page with a tab each: /account/admin[/password|/messages|/activity].
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { api, type Account, type Organiser, type PasswordPolicy } from '../shared/api';
@@ -8,12 +8,14 @@ import { HELP_KINDS, SITE_MESSAGE_LIMITS, type HelpChoices, type SiteMessages } 
 import { setSiteMessages } from '../shared/siteMessages';
 import { sameJson } from '../shared/sameJson';
 import type { QuickMessage, QuickMessageFor } from '../shared/types';
+import { ActivityLog } from './Activity';
 import { Frame, usePolicy } from './Account';
 
 const TABS = [
   { path: '', label: 'Accounts' },
   { path: 'password', label: 'Password rule' },
   { path: 'messages', label: 'Messages' },
+  { path: 'activity', label: 'Activity' },
 ] as const;
 
 /** Site settings: accounts, the password rule and the shared messages, a tab each. */
@@ -26,7 +28,7 @@ export function SiteSettings() {
       <nav aria-label="Site settings" className="tabs">
         {TABS.map((t) => <NavLink key={t.path} end to={`/account/admin${t.path ? `/${t.path}` : ''}`}>{t.label}</NavLink>)}
       </nav>
-      {tab === 'password' ? <PasswordRuleTab /> : tab === 'messages' ? <MessagesTab /> : <Accounts me={who} />}
+      {tab === 'password' ? <PasswordRuleTab /> : tab === 'messages' ? <MessagesTab /> : tab === 'activity' ? <ActivityLog orgId={null} /> : <Accounts me={who} />}
     </>}
   </Frame>;
 }
@@ -164,6 +166,7 @@ function Accounts({ me }: { me: Organiser }) {
   const [role, setRole] = useState<SiteRole>('organiser');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string; link?: string } | null>(null);
+  const [told, setTold] = useState<{ ok: boolean; text: string } | null>(null); // about the list, beside it
   const load = () => api.accounts().then((r) => setAccounts(r.accounts), (err) => setMessage({ ok: false, text: (err as Error).message }));
   useEffect(() => { void load(); }, []);
 
@@ -191,6 +194,21 @@ function Accounts({ me }: { me: Organiser }) {
     finally { setBusy(false); }
   };
 
+  const act = async (fn: () => Promise<string>) => {
+    setBusy(true); setTold(null);
+    try { setTold({ ok: true, text: await fn() }); }
+    catch (err) { setTold({ ok: false, text: (err as Error).message }); }
+    finally { setBusy(false); }
+  };
+  const suspend = (a: Account) => {
+    if (!a.suspended && !confirm(`Suspend ${a.email}? They’re signed out everywhere, can’t sign in, and their API keys stop. Their games carry on for players and for anyone else on them.`)) return;
+    void act(async () => { setAccounts((await api.suspendAccount(a.id, !a.suspended)).accounts); return a.suspended ? `${a.email} can sign in again.` : `${a.email} is suspended.`; });
+  };
+  const signOut = (a: Account) => {
+    if (!confirm(a.id === me.id ? 'Sign out your other devices?' : `Sign ${a.email} out on every device? They can sign in again with their password.`)) return;
+    void act(async () => { await api.signOutAccount(a.id); return a.id === me.id ? 'Your other devices are signed out.' : `${a.email} is signed out everywhere.`; });
+  };
+
   return <>
     <section className="card r16" aria-label="Accounts">
       <h2>Accounts</h2>
@@ -199,15 +217,18 @@ function Accounts({ me }: { me: Organiser }) {
         {accounts.map((a) => (
           <div key={a.id} className="row" style={{ gap: 10, padding: '10px 0', borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
             <span className="col grow" style={{ gap: 1, minWidth: 180 }}>
-              <b style={{ fontWeight: 600 }}>{a.name || a.email}{a.id === me.id && <span className="small muted"> (you)</span>}</b>
+              <b style={{ fontWeight: 600 }}>{a.name || a.email}{a.id === me.id && <span className="small muted"> (you)</span>}{a.suspended && <span className="small err"> suspended</span>}</b>
               <span className="small muted">{a.name ? `${a.email} · ` : ''}{a.games} game{a.games === 1 ? '' : 's'} · added {new Date(a.createdAt).toLocaleDateString()}</span>
             </span>
             <select className="fld sm" aria-label={`Role for ${a.email}`} value={a.siteAdmin ? 'admin' : 'organiser'} disabled={busy} onChange={(e) => void changeRole(a, e.target.value as SiteRole)} style={{ width: 'auto' }}>
               {(Object.keys(ROLE_LABEL) as SiteRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
             </select>
+            <button type="button" className="mini" disabled={busy} aria-label={`Sign out ${a.email} everywhere`} onClick={() => signOut(a)}>Sign out</button>
+            {a.id !== me.id && <button type="button" className="mini" style={a.suspended ? undefined : { color: 'var(--error)' }} disabled={busy} aria-label={`${a.suspended ? 'End the suspension of' : 'Suspend'} ${a.email}`} onClick={() => suspend(a)}>{a.suspended ? 'End suspension' : 'Suspend'}</button>}
           </div>
         ))}
       </div>}
+      {told && <div className={told.ok ? 'note' : 'err'} role="status">{told.text}</div>}
     </section>
     <section className="card r16" aria-label="Add an account">
       <h2>Add an account</h2>
