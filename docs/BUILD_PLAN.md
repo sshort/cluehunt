@@ -1921,3 +1921,6 @@ Rules for every phase:
   bring people into their own organisations. What someone makes goes to the organisation they run,
   else the oldest they are in.
 - **Rollback:** an older image ignores organisations. Undoing the move itself isn't needed for that.
+- **To revisit: Workshop puzzles.** Everyone in the default organisation sees every Workshop puzzle,
+  answers included (agreed for now, 2026-12-29). Decide later whether puzzles should be private to
+  their owner by default, shared per puzzle, or moved into new organisations as people join them.
