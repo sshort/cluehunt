@@ -739,6 +739,12 @@ begin
 end $$;
 `,
   },
+  {
+    // Organisations, phase 5g: deleting one (orgClose.ts). Asked for by its admin; closing since a site
+    // administrator started it, for 30 days. An older image ignores both: its games are just in the bin.
+    id: '031_org_closing',
+    sql: `alter table orgs add column delete_asked_at timestamptz, add column delete_asked_by text, add column closing_at timestamptz;`,
+  },
 ];
 
 /**

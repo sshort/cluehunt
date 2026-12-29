@@ -46,6 +46,10 @@ export function SiteOrgs() {
   const [editing, setEditing] = useState('');
   const load = async () => setData(await api.siteOrgs());
   useEffect(() => { load().catch((e) => setTold({ ok: false, text: (e as Error).message })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const remove = (o: SiteOrg) => {
+    const typed = prompt(`${o.closing.askedAt ? '' : 'Its admins haven’t asked for this. '}Delete ${o.name}, with its ${plural(o.games, 'game')}, for everyone in it? Its games stop working now, and in 30 days it all goes for good. Type its name to confirm:`);
+    if (typed !== null) void ask(async () => { await api.closeOrg(o.id, typed); await load(); return { ok: true, text: `${o.name} is being deleted. You can keep it after all for 30 days.` }; });
+  };
   const make = async (e: FormEvent) => {
     e.preventDefault();
     if (data && !data.lock && !confirm('The database lock is off, so only the app’s own checks keep organisations apart. Make this organisation anyway?')) return;
@@ -65,9 +69,13 @@ export function SiteOrgs() {
             <b style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{o.name}</b>
             <span className="small muted"><UsageText usage={o.usage} limits={o.limits} />{o.invites > 0 && ` · ${plural(o.invites, 'invite')} waiting`}</span>
             <span className="small muted" style={{ overflowWrap: 'anywhere' }}>{o.admins.length ? `Run by ${o.admins.join(', ')}` : 'No admin yet'}</span>
+            {o.closing.goesAt ? <span className="small err">Being deleted: goes for good on {new Date(o.closing.goesAt).toLocaleDateString()}</span>
+              : o.closing.askedAt && <span className="small" style={{ color: 'var(--brass-text)', fontWeight: 600 }}>{o.closing.askedBy} asked for it to be deleted on {new Date(o.closing.askedAt).toLocaleDateString()}</span>}
           </span>
           <Link className="mini" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to={`/account/organisation?id=${encodeURIComponent(o.id)}`} aria-label={`People in ${o.name}`}>People</Link>
           <button type="button" className="mini" aria-label={`Limits for ${o.name}`} aria-expanded={editing === o.id} onClick={() => setEditing(editing === o.id ? '' : o.id)}>Limits</button>
+          {o.closing.goesAt ? <button type="button" className="mini" disabled={busy} aria-label={`Keep ${o.name}`} onClick={() => void ask(async () => { await api.keepOrg(o.id); await load(); return { ok: true, text: `${o.name} is back as it was.` }; })}>Keep it</button>
+            : !o.closing.permanent && <button type="button" className="mini" style={{ color: 'var(--error)' }} disabled={busy} aria-label={`Delete ${o.name}`} onClick={() => remove(o)}>Delete</button>}
           {editing === o.id && <LimitsForm org={o} busy={busy} onSave={(l) => void ask(async () => { await api.setOrgLimits(o.id, l); await load(); setEditing(''); return { ok: true, text: `Limits for ${o.name} saved.` }; })} />}
         </div>
       ))}

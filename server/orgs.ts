@@ -11,6 +11,7 @@ import { act } from './activity';
 import type { Queryable } from './db';
 import { ApiError, type GameRow } from './games';
 import { checkPeople, orgRoom } from './limits';
+import { closingOf } from './orgClose';
 
 export type OrgRole = 'admin' | 'member';
 export const INVITE_DAYS = 7;
@@ -77,7 +78,7 @@ export async function orgDetail(q: Queryable, id: string, by: Organiser) {
      order by case m.role when 'admin' then 0 when 'member' then 1 else 2 end, lower(coalesce(nullif(o.name, ''), o.email))`, [id])).rows;
   const room = (await orgRoom(q, id))!;
   const invites = toInvites((await q.query<Invite>(`${INVITE_SQL} where i.org_id = $1 order by i.created_at desc`, [id])).rows);
-  return { org: { id: o.id, name: o.name, guestInvites: o.guest_invites, role: o.role }, people, invites, you: by.id, limits: room.limits, usage: room.usage };
+  return { org: { id: o.id, name: o.name, guestInvites: o.guest_invites, role: o.role }, people, invites, you: by.id, limits: room.limits, usage: room.usage, closing: await closingOf(q, id) };
 }
 
 export async function changeOrg(q: Queryable, id: string, by: Organiser, change: { name?: unknown; guestInvites?: unknown }) {

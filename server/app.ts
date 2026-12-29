@@ -25,6 +25,7 @@
 //   POST /api/auth/sign-out-others           sign out my other devices
 //   GET/POST /api/auth/orgs {name, email}    site administrators: every organisation; make one, inviting its first admin
 //   PUT  /api/auth/orgs/:id/limits {people, games, bytes}   site administrators: its limits (null: none)
+//   POST /api/auth/orgs/:id/close {confirm}, POST …/keep   site administrators: delete one in 30 days; keep it after all
 //   GET  /api/auth/games?text&org&show&sort&page   site administrators: a page of every organisation's games: name, status
 //                                            and people, never contents; and how many run now, whatever is picked
 //   POST /api/auth/games/:id/restore, PUT /api/auth/games/:id/owner {email}   out of the bin; a new owner when it has none
@@ -33,6 +34,8 @@
 //   GET  /api/orgs/:id/activity?before       an organisation's activity (its admins)
 //   GET  /api/orgs                           organisations I manage (site administrators: all)
 //   GET/PATCH /api/orgs/:id {name?, guestInvites?}   its people, guests and invites; change its settings
+//   GET  /api/orgs/:id/export                (its admins) everything it has, as a ZIP
+//   POST /api/orgs/:id/delete-request {confirm}, DELETE …   (its admins) ask for it to be deleted; take that back
 //   PUT/DELETE /api/orgs/:id/people/:organiserId {role}   (admins) change a role, take someone out
 //   POST /api/orgs/:id/invites {email, role}   (admins) invite by email; …/:invite/resend, DELETE …/:invite
 //   POST /api/invites/look {token}           what an invite is for
@@ -94,6 +97,8 @@ import * as G from './games';
 import * as O from './organiser';
 import * as Orgs from './orgs';
 import { setLimits } from './limits';
+import { askToDelete, closeOrg, keepOrg } from './orgClose';
+import { exportOrg } from './orgExport';
 import * as Site from './oversight';
 import { pickSiteGames, siteQuery } from '../src/shared/siteGames';
 import * as S from './secondStep';
@@ -508,6 +513,17 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     await db.tx((q) => setLimits(q, by, c.req.param('id'), b));
     return c.json({ ok: true });
   });
+  app.post('/auth/orgs/:id/close', async (c) => {
+    const by = await admin(c);
+    const b = await body(c);
+    await db.tx((q) => closeOrg(q, c.req.param('id'), by, text(b.confirm)));
+    return c.json({ ok: true });
+  });
+  app.post('/auth/orgs/:id/keep', async (c) => {
+    const by = await admin(c);
+    await db.tx((q) => keepOrg(q, c.req.param('id'), by));
+    return c.json({ ok: true });
+  });
   app.get('/auth/games', async (c) => {
     await admin(c);
     const all = await Site.siteGames(db);
@@ -671,6 +687,25 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       await Orgs.manage(q, c.req.param('id'), o);
       return readActivity(q, c.req.param('id'), before(c));
     }));
+  });
+  app.get('/orgs/:id/export', async (c) => {
+    const o = await need(c);
+    const org = await db.tx((q) => Orgs.manage(q, c.req.param('id'), o));
+    if (org.role !== 'admin') throw new G.ApiError(403, 'Only the organisation’s own admins can download it: it holds every answer.');
+    const { filename, body } = await exportOrg(db, org);
+    await db.tx((q) => act(q, o, 'org_change', { orgId: org.id }, 'downloaded everything the organisation has'));
+    return c.body(body, 200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${filename}"`, 'cache-control': 'no-store' });
+  });
+  app.post('/orgs/:id/delete-request', async (c) => {
+    const o = await need(c);
+    const b = await body(c);
+    await db.tx((q) => askToDelete(q, c.req.param('id'), o, text(b.confirm)));
+    return c.json({ ok: true });
+  });
+  app.delete('/orgs/:id/delete-request', async (c) => {
+    const o = await need(c);
+    await db.tx((q) => askToDelete(q, c.req.param('id'), o, null));
+    return c.json({ ok: true });
   });
   app.patch('/orgs/:id', async (c) => {
     const o = await need(c);
