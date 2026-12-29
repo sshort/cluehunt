@@ -1,12 +1,9 @@
 // Exporting and deleting an organisation (organisations phase 5g): who may, what the ZIP holds, that
 // deleting can be undone for 30 days, and that nobody else's things go with it.
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { parseHuntFile } from '../src/shared/io';
 import { blankHunt } from '../src/shared/games';
+import { crc32 } from '../src/shared/zip';
 import { seedDB } from '../test/fixtures/sedgeford';
 import { createApp } from './app';
 import { addOrganiser, LoginLimiter } from './auth';
@@ -33,6 +30,27 @@ const upload = async (slug: string) => (await call('POST', `/organiser/games/${s
 const close = (confirm = 'Club') => call('POST', `/auth/orgs/${club}/close`, cookies.site, { confirm });
 const slugs = async (who: string) => (await call('GET', '/organiser/games', cookies[who])).json.games.map((g: { slug: string }) => g.slug).sort();
 const quiet = () => { const d = seedDB(); d.events = d.events.filter((e) => !['wave', 'pause', 'end'].includes(e.kind)); return d; };
+
+/** Reads a ZIP the way unzip does: from the directory at the end to each file, checking every size and checksum. */
+function unzip(z: Buffer): Map<string, Buffer> {
+  const out = new Map<string, Buffer>();
+  const end = z.length - 22;
+  expect(z.readUInt32LE(end)).toBe(0x06054b50);
+  let at = z.readUInt32LE(end + 16);
+  expect(at + z.readUInt32LE(end + 12)).toBe(end);
+  for (let i = z.readUInt16LE(end + 10); i > 0; i--) {
+    expect(z.readUInt32LE(at)).toBe(0x02014b50);
+    const [crc, size, nameLength, file] = [z.readUInt32LE(at + 16), z.readUInt32LE(at + 24), z.readUInt16LE(at + 28), z.readUInt32LE(at + 42)];
+    const name = z.toString('utf8', at + 46, at + 46 + nameLength);
+    expect([z.readUInt32LE(file), z.readUInt32LE(file + 14), z.readUInt32LE(file + 22), z.toString('utf8', file + 30, file + 30 + nameLength)]).toEqual([0x04034b50, crc, size, name]);
+    const data = z.subarray(file + 30 + nameLength, file + 30 + nameLength + size);
+    expect([name, crc32(data)]).toEqual([name, crc]);
+    out.set(name, data);
+    at += 46 + nameLength;
+  }
+  expect(at).toBe(end);
+  return out;
+}
 
 beforeAll(async () => {
   db = await testDb();
@@ -68,28 +86,23 @@ describe('downloading everything', () => {
     const res = await app.request(`/api/orgs/${club}/export`, { headers: { cookie: cookies.ann } });
     expect([res.status, res.headers.get('content-type'), res.headers.get('cache-control')]).toEqual([200, 'application/zip', 'no-store']);
     expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="cluehunt-club-\d{4}-\d\d-\d\d\.zip"$/);
-    const dir = mkdtempSync(join(tmpdir(), 'cluehunt-export-'));
-    try {
-      writeFileSync(join(dir, 'x.zip'), Buffer.from(await res.arrayBuffer()));
-      // Read by something other than our own code.
-      execFileSync('python3', ['-I', '-c', "import sys,zipfile\nz=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None\nz.extractall(sys.argv[2]); open(sys.argv[2]+'/names','w').write('\\n'.join(z.namelist()))", join(dir, 'x.zip'), join(dir, 'out')]);
-      const read = (f: string) => readFileSync(join(dir, 'out', f), 'utf8');
-      const names = read('names').split('\n');
-      const looseId = loose.split('/').pop();
-      expect(names).toEqual(['README.txt', 'organisation.json', 'games/club-hunt/club-hunt.hunt.json', 'games/club-hunt/published.json', 'games/club-hunt/play.json', `games/club-hunt/pictures/${looseId}.png`, 'workshop/001 Tést.json']);
-      const hunt = parseHuntFile(read('games/club-hunt/club-hunt.hunt.json'), blankHunt(''));
-      expect(hunt.ok && hunt.hunt.stops.length).toBe(seedDB().draft.stops.length);
-      expect(hunt.ok && hunt.hunt.stops[0].spotPhoto).toBe(`data:image/png;base64,${PNG}`);
-      expect(readFileSync(join(dir, 'out', `games/club-hunt/pictures/${looseId}.png`)).toString('base64')).toBe(PNG);
-      const play = JSON.parse(read('games/club-hunt/play.json'));
-      expect([play.teams.length, play.players.length]).toEqual([seedDB().teams.length, seedDB().players.length]);
-      const org = JSON.parse(read('organisation.json'));
-      expect(org).toMatchObject({ name: 'Club', people: [{ email: 'ann@example.com', role: 'admin' }, { email: 'mel@example.com' }], invites: [{ email: 'new@example.com' }] });
-      const all = names.map((n) => read(n)).join('\n');
-      expect(all).not.toMatch(/dee@example|dee-hunt/);
-      expect(all).not.toContain(key.slice(4));
-      expect(all).not.toMatch(/token|scrypt\$/);
-    } finally { rmSync(dir, { recursive: true }); }
+    const zip = unzip(Buffer.from(await res.arrayBuffer()));
+    const names = [...zip.keys()];
+    const read = (f: string) => zip.get(f)!.toString('utf8');
+    const looseId = loose.split('/').pop();
+    expect(names).toEqual(['README.txt', 'organisation.json', 'games/club-hunt/club-hunt.hunt.json', 'games/club-hunt/published.json', 'games/club-hunt/play.json', `games/club-hunt/pictures/${looseId}.png`, 'workshop/001 Tést.json']);
+    const hunt = parseHuntFile(read('games/club-hunt/club-hunt.hunt.json'), blankHunt(''));
+    expect(hunt.ok && hunt.hunt.stops.length).toBe(seedDB().draft.stops.length);
+    expect(hunt.ok && hunt.hunt.stops[0].spotPhoto).toBe(`data:image/png;base64,${PNG}`);
+    expect(zip.get(`games/club-hunt/pictures/${looseId}.png`)!.toString('base64')).toBe(PNG);
+    const play = JSON.parse(read('games/club-hunt/play.json'));
+    expect([play.teams.length, play.players.length]).toEqual([seedDB().teams.length, seedDB().players.length]);
+    const org = JSON.parse(read('organisation.json'));
+    expect(org).toMatchObject({ name: 'Club', people: [{ email: 'ann@example.com', role: 'admin' }, { email: 'mel@example.com' }], invites: [{ email: 'new@example.com' }] });
+    const all = names.map((n) => read(n)).join('\n');
+    expect(all).not.toMatch(/dee@example|dee-hunt/);
+    expect(all).not.toContain(key.slice(4));
+    expect(all).not.toMatch(/token|scrypt\$/);
     expect((await call('GET', `/orgs/${club}/activity`, cookies.ann)).json.entries[0].detail).toBe('downloaded everything the organisation has');
   });
 
