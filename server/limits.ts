@@ -6,6 +6,7 @@ import { act } from './activity';
 import type { Organiser } from './auth';
 import type { Queryable } from './db';
 import { ApiError, LimitError, runSummaries } from './games';
+import { mustBeOpen } from './orgClose';
 
 interface Row { name: string; max_people: number | null; max_games: number | null; max_bytes: string | number | null; people: number; games: number; bytes: number }
 
@@ -25,6 +26,7 @@ const ASK = 'or ask the site administrator for a higher limit';
 export async function roomForGame(q: Queryable, orgId: string | null, ownerId: string | null) {
   const org = orgId ?? (ownerId ? (await q.query<{ id: string | null }>('select org_for_organiser($1) as id', [ownerId])).rows[0].id : null);
   const r = org ? await orgRoom(q, org, true) : null;
+  if (org) await mustBeOpen(q, org);
   if (r && r.limits.games !== null && r.usage.games >= r.limits.games) throw new LimitError(`${r.name} has reached its limit of ${r.limits.games} game${r.limits.games === 1 ? '' : 's'}. Delete one you no longer need, ${ASK}.`);
 }
 
@@ -35,6 +37,7 @@ export async function roomForUpload(q: Queryable, to: { gameId: string | null; o
   const org = to.gameId ? (await q.query<{ org_id: string }>('select org_id from games where id = $1', [to.gameId])).rows[0]?.org_id
     : to.orgId ?? (to.organiserId ? (await q.query<{ id: string | null }>('select org_for_organiser($1) as id', [to.organiserId])).rows[0].id : null);
   const r = org ? await orgRoom(q, org, true) : null;
+  if (org) await mustBeOpen(q, org);
   if (!r || r.limits.bytes === null || r.usage.bytes + size <= r.limits.bytes) return;
   if (to.gameId && (await isRunning(q, to.gameId))) return;
   throw new LimitError(`${r.name} has used ${sizeText(r.usage.bytes)} of its ${sizeText(r.limits.bytes)} for pictures and PDFs, so this one doesn’t fit. Delete a game for good from the Bin (Builder → Games), ${ASK}.`);
@@ -43,6 +46,7 @@ export async function roomForUpload(q: Queryable, to: { gameId: string | null; o
 /** After adding someone, or an invite: is the organisation over its limit? Undoes it if so. */
 export async function checkPeople(q: Queryable, orgId: string, joining = false) {
   const r = (await orgRoom(q, orgId, true))!;
+  await mustBeOpen(q, orgId);
   const max = r.limits.people;
   if (max === null || r.usage.people <= max) return;
   throw new LimitError(joining ? `${r.name} is full (${max} ${max === 1 ? 'person' : 'people'}). Ask its admin to make room, then open this link again.`

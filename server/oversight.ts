@@ -10,9 +10,10 @@ import type { Queryable } from './db';
 import { ApiError, runSummaries, type RunSummary } from './games';
 import { NEW_ORG_LIMITS, type Limits, type Usage } from '../src/shared/limits';
 import { orgRoom } from './limits';
+import { closingOf, mustBeOpen, type Closing } from './orgClose';
 import { inviteToOrg, type SentInvite } from './orgs';
 
-export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number; limits: Limits; usage: Usage }
+export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number; limits: Limits; usage: Usage; closing: Closing }
 export interface SiteGame {
   id: string; slug: string; title: string; org: string; orgId: string; demo: boolean; version: number | null; createdAt: string; bytes: number;
   owners: string[];
@@ -39,7 +40,7 @@ export async function siteOrgs(q: Queryable): Promise<SiteOrg[]> {
   const out: SiteOrg[] = [];
   for (const r of rows) {
     const { limits, usage } = (await orgRoom(q, r.id))!;
-    out.push({ ...r, createdAt: new Date(r.createdAt).toISOString(), limits, usage });
+    out.push({ ...r, createdAt: new Date(r.createdAt).toISOString(), limits, usage, closing: await closingOf(q, r.id) });
   }
   return out;
 }
@@ -82,6 +83,7 @@ const game = async (q: Queryable, id: string) => {
 export async function siteRestore(q: Queryable, by: Organiser, id: string) {
   const g = await game(q, id);
   if (!g.deleted) throw new ApiError(404, 'That game isn’t in the bin any more.');
+  await mustBeOpen(q, g.org_id);
   await q.query('update games set deleted_at = null, deleted_by = null where id = $1', [id]);
   await act(q, by, 'game_restore', { game: g });
 }

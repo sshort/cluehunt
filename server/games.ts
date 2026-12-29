@@ -201,11 +201,11 @@ export async function gameDetail(q: Queryable, game: GameRow & { role: Role }) {
  * The game's design as a hunt file, like the Builder's Export whole game: the draft, its setup
  * plan and kit list (`withSetup`), and its uploaded pictures inside the file. Never teams or progress.
  */
-export async function exportGame(q: Queryable, game: GameRow, withSetup = true): Promise<string> {
+export async function exportGame(q: Queryable, game: GameRow, withSetup = true, withPictures = true): Promise<string> {
   const hunt = (await q.query<{ hunt: Hunt }>('select hunt from hunt_drafts where game_id = $1', [game.id])).rows[0].hunt;
   const st = withSetup ? (await q.query<{ setup: SetupItem[]; kit: KitItem[] }>('select setup, kit from game_state where game_id = $1', [game.id])).rows[0] : undefined;
   const pkg = st ? { hunt, setup: st.setup, kit: st.kit } : { hunt };
-  return exportPackage(pkg, async (url) => {
+  return exportPackage(pkg, !withPictures ? undefined : async (url) => {
     const id = url.match(/^\/api\/media\/([^/?#]+)/)?.[1];
     const m = id ? await media(q, id) : null;
     if (!m) throw new Error('missing');

@@ -93,6 +93,7 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
   };
   return <>
     {told && <ToldNote told={told} />}
+    {d.closing.goesAt && <div className="err" role="status">{d.org.name} is being deleted. It goes for good on {new Date(d.closing.goesAt).toLocaleDateString()}, with every game in it. To keep it, ask the site administrator before then.</div>}
     <section className="card r16 col" aria-label="People" style={{ gap: 10 }}>
       <h2>People in {d.org.name}</h2>
       <span className="small" aria-label="What the organisation uses"><UsageText usage={d.usage} limits={d.limits} /></span>
@@ -134,6 +135,21 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
         <span>Game owners can invite guests from outside {d.org.name}</span>
       </label>
     </section>
+    {d.org.role === 'admin' && <section className="card r16 col" aria-label="Your data" style={{ gap: 12 }}>
+      <h2>Your data</h2>
+      <span className="small muted" style={{ lineHeight: 1.5 }}>Download everything {d.org.name} has as a ZIP: its hunts with their answers and pictures, results, Workshop puzzles, people and activity. It holds players’ names and may hold where they were, so keep it safe.</span>
+      <a className="btn outline" style={{ alignSelf: 'flex-start' }} href={`/api/orgs/${encodeURIComponent(id)}/export`} download>Download everything</a>
+      {!d.closing.permanent && !d.closing.goesAt && (d.closing.askedAt ? <div className="note spread wrap" style={{ gap: 10 }}>
+        <span className="grow" style={{ minWidth: 200 }}>{d.closing.askedBy} asked for {d.org.name} to be deleted on {new Date(d.closing.askedAt).toLocaleDateString()}. The site administrator will do it. Nothing has changed yet.</span>
+        <button type="button" className="mini" disabled={busy} onClick={() => void run(async () => { await api.unaskOrgDelete(id); return { ok: true, text: 'Request taken back.' }; })}>Take it back</button>
+      </div> : <div className="col" style={{ gap: 6 }}>
+        <span className="small muted" style={{ lineHeight: 1.5 }}>Finished with Cluehunt? Ask the site administrator to delete {d.org.name} and everything in it. Download your data first.</span>
+        <button type="button" className="mini" style={{ alignSelf: 'flex-start', color: 'var(--error)' }} disabled={busy} onClick={() => {
+          const typed = prompt(`Ask for ${d.org.name} and every game in it to be deleted? Type its name to confirm:`);
+          if (typed !== null) void run(async () => { await api.askOrgDelete(id, typed); return { ok: true, text: 'Request sent. The site administrator will see it under Organisations.' }; });
+        }}>Ask to delete {d.org.name}</button>
+      </div>)}
+    </section>}
   </>;
 }
 

@@ -4,6 +4,7 @@ import { ANY_ROLE_SQL, type Who } from './access';
 import type { Db, Queryable } from './db';
 import { ApiError } from './games';
 import { isRunning, roomForGame } from './limits';
+import { mustBeOpen } from './orgClose';
 
 export const BIN_DAYS = 30;
 export interface BinnedGame { id: string; slug: string; title: string; org: string; deletedAt: string; deletedBy: string; goesAt: string }
@@ -30,7 +31,9 @@ export async function binnedGame(q: Queryable, id: string, who: Who): Promise<{ 
 /** Put it back as it was: same link, codes, teams and progress. */
 export async function restoreGame(q: Queryable, id: string, who: Who) {
   const g = await binnedGame(q, id, who);
-  if (!(await isRunning(q, g.id))) await roomForGame(q, (await q.query<{ org_id: string }>('select org_id from games where id = $1', [g.id])).rows[0].org_id, null);
+  const org = (await q.query<{ org_id: string }>('select org_id from games where id = $1', [g.id])).rows[0].org_id;
+  if (await isRunning(q, g.id)) await mustBeOpen(q, org);
+  else await roomForGame(q, org, null);
   await q.query('update games set deleted_at = null, deleted_by = null where id = $1', [g.id]);
   return g;
 }
@@ -43,7 +46,7 @@ export async function purgeGame(q: Queryable, id: string, who: Who, confirm: str
   return g;
 }
 
-/** Games whose 30 days are up. Run by the API when it starts and twice a day (main.ts). */
+/** Games whose 30 days are up; those of an organisation being deleted go with it (orgClose.ts). Run by the API when it starts and twice a day (main.ts). */
 export async function emptyBin(db: Db): Promise<number> {
-  return (await db.query(`delete from games where deleted_at <= now() - interval '${BIN_DAYS} days' returning id`)).rows.length;
+  return (await db.query(`delete from games where deleted_at <= now() - interval '${BIN_DAYS} days' and org_id not in (select id from orgs where closing_at is not null) returning id`)).rows.length;
 }

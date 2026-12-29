@@ -1823,7 +1823,7 @@ them, apart from the few seconds of API restart in each deploy.
 | 3 | Row-level security. Organiser routes switch to a role that can't bypass it; players, sign-in and admin lists stay on the database login | Clear `CLUEHUNT_RLS` and restart, or image tag |
 | 3b | `org_id` becomes required | Image tag |
 | 4 | Invites, organisation roles and page, suspend, sign out everywhere, activity log | Image tag |
-| 5 | Admin oversight, support visits, bin, second sign-in step games lists for many games, limits (5a–5f, done); export and deletion, young people setting | Image tag |
+| 5 | Admin oversight, support visits, bin, second sign-in step games lists for many games, limits, export and deletion (5a–5g, done); young people setting | Image tag |
 | 6 | Several live runs of one game (its own plan; never while a game is live) | Own plan |
 
 Rules for every phase:
@@ -2093,3 +2093,23 @@ Rules for every phase:
   database lock can't hide games from it, and makes others adding to the same organisation wait their turn.
 - **Tests:** `server/limits.test.ts`.
 - **Rollback:** image tag; additive. An older image ignores limits.
+
+### Phase 5g: export and deletion of an organisation (2026-12-29)
+
+- **Export:** an organisation's admins get **Download everything** on their Organisation page: a ZIP of every hunt
+  (as hunt files the Builder imports), published versions, teams, players, play and results, Workshop puzzles,
+  people, invites and activity. No passwords, API keys, invite links or phones' sign-ins. Site administrators
+  can't, since it holds every answer. Each download is in the organisation's activity.
+- **Kept small on the server:** the ZIP is written as it's sent, one at a time across the site. A game with over 20 MB
+  of pictures has them beside its hunt file, not inside it.
+- **Deleting:** the admin asks, typing the name, which changes nothing by itself. A site administrator sees that
+  under Site settings → Organisations and presses **Delete**, typing the name too (they can also do it unasked,
+  for an abandoned one). It's refused while a hunt in it is live or paused. Its games go to the bin at once.
+- **For 30 days** nothing can be added, and **Keep it** puts back exactly the games that went with it. Then the API
+  (at start-up and twice a day) removes it for good: games, players, pictures, puzzles, keys, invites, activity.
+- **Staying behind:** people's accounts, and pictures another organisation's hunt or Workshop uses, which pass to it.
+  Database backups hold deleted data until they expire. The default organisation can't be deleted.
+- **How (migration `031_org_closing`):** `server/orgExport.ts`, `server/zipStream.ts`, `server/orgClose.ts`.
+- **Tests:** `server/orgClose.test.ts`.
+- **Rollback:** image tag; additive. An older image shows the organisation as usual, with its games in the bin,
+  and would empty that bin after 30 days.
