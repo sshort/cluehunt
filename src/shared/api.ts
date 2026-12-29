@@ -263,6 +263,7 @@ export const api = {
   siteRestoreGame: (id: string) => call<{ ok: true }>('POST', `/auth/games/${s(id)}/restore`, {}),
   giveOwner: (id: string, email: string) => call<{ ok: true }>('PUT', `/auth/games/${s(id)}/owner`, { email }),
   suspendAccount: (id: string, suspended: boolean) => call<{ accounts: Account[] }>('PUT', `/auth/accounts/${s(id)}`, { suspended }),
+  changeAccountEmail: (id: string, email: string) => call<{ accounts: Account[]; emailed: boolean; setupLink?: string }>('PUT', `/auth/accounts/${s(id)}/email`, { email }, undefined, 20_000),
   signOutAccount: (id: string) => call<{ signedOut: number }>('POST', `/auth/accounts/${s(id)}/sign-out`, {}),
   signOutOthers: () => call<{ signedOut: number }>('POST', '/auth/sign-out-others', {}),
   /** Newest first; `orgId` null for the whole site (site administrators). `before`: the last id you have. */

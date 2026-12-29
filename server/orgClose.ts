@@ -27,20 +27,22 @@ const typed = (o: Row, confirm: string) => {
   if (confirm.trim() !== o.name) throw new ApiError(400, `Type the organisation’s name (${o.name}) to confirm.`);
 };
 
-/** Its admin asks, or takes it back. Asking changes nothing else. */
-export async function askToDelete(q: Queryable, id: string, by: Organiser, confirm: string | null): Promise<void> {
+/** Its admin asks, or takes it back. Asking changes nothing else. Gives the organisation's name when it's newly asked for. */
+export async function askToDelete(q: Queryable, id: string, by: Organiser, confirm: string | null): Promise<string | null> {
   if ((await manage(q, id, by)).role !== 'admin') throw new ApiError(403, 'Only the organisation’s own admins can ask for it to be deleted.');
   const o = await read(q, id);
   if (o.closing) throw new ApiError(409, 'It’s already being deleted. Ask the site administrator to keep it.');
   if (confirm === null) {
-    if (!o.asked) return;
+    if (!o.asked) return null;
     await q.query('update orgs set delete_asked_at = null, delete_asked_by = null where id = $1', [id]);
-    return act(q, by, 'org_change', { orgId: id }, 'took back the request to delete the organisation');
+    await act(q, by, 'org_change', { orgId: id }, 'took back the request to delete the organisation');
+    return null;
   }
   typed(o, confirm);
-  if (o.asked) return;
+  if (o.asked) return null;
   await q.query('update orgs set delete_asked_at = now(), delete_asked_by = $2 where id = $1', [id, by.name || by.email]);
   await act(q, by, 'org_change', { orgId: id }, 'asked for the organisation to be deleted');
+  return o.name;
 }
 
 /** A site administrator starts it. Not while one of its hunts is being played. */

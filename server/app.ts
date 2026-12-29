@@ -17,6 +17,7 @@
 //   GET  /api/auth/accounts                  site administrators: every account
 //   POST /api/auth/accounts {email,name,siteAdmin}   site administrators: add one; emails a setup link
 //   PUT  /api/auth/accounts/:id {siteAdmin?, suspended?}  site administrators: change an account's role, suspend it
+//   PUT  /api/auth/accounts/:id/email {email}   site administrators: give an account another email; its owner gets a password link there
 //   POST /api/auth/accounts/:id/sign-out     site administrators: sign it out everywhere
 //   GET  /api/auth/second-step               site administrators: my passkeys and recovery codes left
 //   POST /api/auth/second-step/passkeys/options {password?}, POST …/passkeys {response, name}   add a passkey
@@ -111,7 +112,7 @@ import * as W from './workshop';
 import * as L from './live';
 import { exampleFile, listExamples } from './examples';
 import { saveSiteMessages, siteMessages } from './site';
-import { sendInviteEmail, sendPasswordResetEmail } from './mail';
+import { sendInviteEmail, sendNotice, sendPasswordResetEmail } from './mail';
 
 /** Keep-alive comment on a quiet stream, and how long a stream lasts before the device reconnects. */
 const STREAM_PING_MS = 25_000;
@@ -127,6 +128,7 @@ export interface AppOptions {
   forgotLimiter?: A.LoginLimiter;
   sendPasswordResetEmail?: (to: string, link: string) => Promise<void>;
   sendInviteEmail?: (to: string, link: string, inviter: string, place: string) => Promise<void>;
+  sendNotice?: (to: string, subject: string, text: string) => Promise<void>;
   /** Where the example hunt files are (default: CLUEHUNT_HUNTS_DIR, else ./hunts). */
   examplesDir?: string;
   /** The database lock (row-level security) on organiser routes. Default: CLUEHUNT_RLS=on. */
@@ -478,6 +480,35 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     });
     return c.json({ accounts: await A.listAccounts(db) });
   });
+  /** Tell someone by email. What it's about has already happened, so a failure is only noted. */
+  const notify = async (to: string, subject: string, message: string) => {
+    try { await (opts.sendNotice ?? sendNotice)(to, subject, message); }
+    catch (err) { console.error('Could not deliver notice email', err); }
+  };
+  // Its owner gets a link to set a password at the new address (or the administrator does, to pass on),
+  // and a note goes to the old one in case nobody should have done this.
+  app.put('/auth/accounts/:id/email', async (c) => {
+    const by = await admin(c);
+    const id = c.req.param('id');
+    const mine = id === by.id;
+    const email = text((await body(c)).email, 200).trim();
+    const { was, reset } = await db.tx(async (q) => {
+      const was = await A.changeEmail(q, id, email, mine ? getCookie(c, A.SESSION_COOKIE) : undefined);
+      await act(q, by, 'account_email', null, `${was} to ${email}`);
+      return { was, reset: mine ? null : await A.createPasswordReset(q, email) };
+    });
+    await notify(was, 'Your Cluehunt email address was changed', 'A site administrator has changed the email address on your Cluehunt organiser account, so this one no longer signs in.\n\nIf you didn’t expect this, contact whoever runs your Cluehunt site.');
+    const accounts = await A.listAccounts(db);
+    if (!reset) return c.json({ accounts, emailed: false });
+    const link = new URL(`/account/reset?token=${encodeURIComponent(reset.token)}`, opts.publicUrl ?? new URL(c.req.url).origin).toString();
+    try {
+      await (opts.sendPasswordResetEmail ?? sendPasswordResetEmail)(email, link);
+      return c.json({ accounts, emailed: true });
+    } catch (err) {
+      console.error('Could not deliver password email', err);
+      return c.json({ accounts, emailed: false, setupLink: link });
+    }
+  });
   app.post('/auth/accounts/:id/sign-out', async (c) => {
     const by = await admin(c);
     const id = c.req.param('id');
@@ -702,7 +733,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post('/orgs/:id/delete-request', async (c) => {
     const o = await need(c);
     const b = await body(c);
-    await db.tx((q) => askToDelete(q, c.req.param('id'), o, text(b.confirm)));
+    const asked = await db.tx((q) => askToDelete(q, c.req.param('id'), o, text(b.confirm)));
+    if (asked) {
+      const page = new URL('/account/admin/organisations', opts.publicUrl ?? new URL(c.req.url).origin).toString();
+      const admins = (await db.query<{ email: string }>('select email from organisers where is_site_admin and suspended_at is null and id <> $1', [o.id])).rows;
+      await Promise.all(admins.map((a) => notify(a.email, `${asked}: asked to be deleted`, `${o.name || o.email} has asked for the organisation ${asked}, and everything in it, to be deleted from Cluehunt.\n\nNothing has changed yet. To delete it, or to see the request, open ${page}`)));
+    }
     return c.json({ ok: true });
   });
   app.delete('/orgs/:id/delete-request', async (c) => {

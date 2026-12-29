@@ -2088,8 +2088,7 @@ Rules for every phase:
 - **Only adding is refused:** making, importing, copying or restoring a game, uploading, inviting and joining.
   Nothing is ever removed, and a live or paused game can always store a picture and be put back.
 - **What counts:** members and people invited to join (not guests); games outside the bin; every stored
-  picture and PDF, including those of games in the bin and ones a hunt no longer uses, since unused pictures
-  aren't deleted yet. Accounts a site administrator adds join the default organisation whatever its limit.
+  picture and PDF, including those of games in the bin and, for 30 days, ones nothing uses any more. Accounts a site administrator adds join the default organisation whatever its limit.
 - **How (migration `030_org_limits`, `server/limits.ts`):** `cluehunt_org_room` counts as the owner, so the
   database lock can't hide games from it, and makes others adding to the same organisation wait their turn.
 - **Tests:** `server/limits.test.ts`.
@@ -2141,3 +2140,16 @@ Rules for every phase:
   Changed events get a new `seq`, so organisers' devices fetch them again.
 - **Tests:** `server/young.test.ts`.
 - **Rollback:** image tag; additive. An older image ignores the setting and erases nothing.
+
+### After phase 5: account emails, unused pictures, deletion requests (2026-12-29)
+
+- **Another email for an account** (Site settings → Accounts → **Email**, site administrators): for someone who has
+  lost theirs. Games, roles and password stay; the account is signed out, its owner gets a link at the new
+  address to set a password, and the old address gets a note. A passkey, if they had one, is still needed.
+- **Unused pictures:** a picture or PDF nothing has used for 30 days in a row is deleted, which frees storage. "Used"
+  is its id anywhere in the database: drafts, every published version, the Workshop, setup lists, and games in
+  the bin. The API checks when it starts and twice a day (`server/unusedPictures.ts`, migration
+  `033_unused_pictures`). Nothing goes in the first 30 days after this is deployed.
+- **A request to delete an organisation** is emailed to every other site administrator.
+- **Tests:** `server/accountFixes.test.ts`.
+- **Rollback:** image tag; additive. Deleted pictures come back only from a database backup.

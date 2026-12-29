@@ -130,6 +130,23 @@ export async function setSuspended(q: Queryable, id: string, by: Organiser, susp
 
 export const emailOf = async (q: Queryable, id: string) => (await q.query<{ email: string }>('select email from organisers where id = $1', [id])).rows[0]?.email ?? '';
 
+/**
+ * Give an account another email, say when its owner has lost the old one. Its games, roles and password
+ * stay. It's signed out, and links already sent to the old address stop working. Gives the old email.
+ */
+export async function changeEmail(q: Queryable, id: string, raw: string, keepToken?: string): Promise<string> {
+  const email = raw.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new AccountError('That isn’t an email address.');
+  const was = (await q.query<{ email: string }>('select email from organisers where id = $1 for update', [id])).rows[0]?.email;
+  if (!was) throw new AccountError('That account no longer exists.');
+  if (was === email) throw new AccountError('That’s already its email.');
+  if ((await q.query('select 1 from organisers where lower(email) = lower($1) and id <> $2', [email, id])).rows.length) throw new AccountError('There’s already an account with that email.');
+  await q.query('update organisers set email = $2 where id = $1', [id, email]);
+  await q.query('delete from password_resets where organiser_id = $1', [id]);
+  await signOutEverywhere(q, id, keepToken);
+  return was;
+}
+
 /** End every sign-in of an account, except (for your own) the one you're using. API keys keep working. */
 export async function signOutEverywhere(q: Queryable, id: string, keepToken?: string): Promise<number> {
   await q.query('update remote_sign_ins set consumed_at = now() where approved_by = $1 and consumed_at is null', [id]); // a TV about to sign in

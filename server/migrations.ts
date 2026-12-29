@@ -758,6 +758,11 @@ alter table teams add column erased_at timestamptz;
 alter table past_runs add column erased boolean not null default false;
 `,
   },
+  {
+    // Since when nothing has used a picture (unusedPictures.ts). Null: something does.
+    id: '033_unused_pictures',
+    sql: `alter table media add column unused_since timestamptz;`,
+  },
 ];
 
 /**
