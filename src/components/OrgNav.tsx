@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import { useOrganiser } from '../auth/organiser';
-import { api, type Organiser } from '../shared/api';
+import { api, pickedOrg, type MyOrg, type Organiser } from '../shared/api';
 import { buildPath, gmPath, joinPath } from '../shared/slug';
 import { useOpenGame } from '../shared/store';
 import { InstallButton } from './InstallButton';
@@ -45,11 +45,23 @@ export function OrgNav() {
       {/* The player app, in its own window so the organiser page stays put: this game's join page, or any game's. */}
       <a href={slug ? joinPath(slug) : '/play/join'} target="_blank" rel="noopener" title={slug ? 'Open this game’s player app in a new window' : 'Open the player app in a new window'}>Player ↗</a>
       <span className="grow" />
+      {signedIn && (who.orgs?.length ?? 0) > 1 && <OrgSwitcher orgs={who.orgs!} />}
       {/* Installing as an app: an icon, with its name as a tooltip. */}
       <InstallButton className="org-install" label="" />
       {signedIn ? <AccountMenu who={who} active={on('/account')} onSignOut={async () => { await api.logout().catch(() => {}); setWho(null); window.location.assign('/build/games'); }} />
         : who === null && <Link to="/build/games">Sign in</Link>}
     </nav>
+  );
+}
+
+/** For someone in several organisations: whose Workshop to show, and where new games, puzzles and keys go. */
+function OrgSwitcher({ orgs }: { orgs: MyOrg[] }) {
+  const picked = pickedOrg.get();
+  return (
+    <select className="org-switch" aria-label="Organisation" title="Whose Workshop you see, and where new games, puzzles and API keys go" value={orgs.some((o) => o.id === picked) ? picked : orgs[0].id}
+      onChange={(e) => { pickedOrg.set(e.target.value); window.location.reload(); }}>
+      {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+    </select>
   );
 }
 

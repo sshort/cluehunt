@@ -191,3 +191,32 @@ describe('an organisation’s people', () => {
     expect((await call('GET', '/orgs/org_zoo', cookies.zed)).status).toBe(200);
   });
 });
+
+describe('someone in two organisations', () => {
+  it('picks where what they make goes, and whose Workshop they see', async () => {
+    const pia = (await addOrganiser(db, 'pia@example.com', 'pia', PW)).id;
+    await db.query("insert into org_members (org_id, organiser_id, role) values ('org_zoo', $1, 'member')", [pia]);
+    const cookie = await login('pia@example.com');
+    const as = async (org: string, method: string, path: string, body?: unknown) => {
+      const res = await app.request(`/api${path}`, { method, headers: { cookie, 'x-cluehunt-org': org, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+      return { status: res.status, json: await res.json() };
+    };
+    const orgOf = async (slug: string) => (await db.query<{ org_id: string }>('select org_id from games where slug = $1', [slug])).rows[0].org_id;
+    const make = (org: string, slug: string) => as(org, 'POST', '/organiser/games', { title: slug, slug });
+    await make('', 'pia-none');
+    await make('org_zoo', 'pia-zoo');
+    // One they aren't in is ignored, not obeyed.
+    await db.query("insert into orgs (id, name) values ('org_far', 'Far')");
+    await make('org_far', 'pia-far');
+    expect([await orgOf('pia-none'), await orgOf('pia-zoo'), await orgOf('pia-far')]).toEqual(['org_default', 'org_zoo', 'org_default']);
+    expect((await as('', 'GET', '/organiser/games')).json.games.map((g: { slug: string; org: string }) => [g.slug, g.org])).toEqual([['pia-none', 'Cluehunt'], ['pia-zoo', 'Zoo'], ['pia-far', 'Cluehunt']]);
+
+    const puzzle = { kind: 'scytale', name: 'Zoo wrap', diameterMm: 8, object: 'a pencil', answer: 'stocks', seed: 'abc' };
+    expect((await as('org_zoo', 'POST', '/organiser/workshop', { puzzle })).status).toBe(201);
+    const names = async (org: string) => (await as(org, 'GET', '/organiser/workshop')).json.puzzles.map((p: { puzzle: { name: string } }) => p.puzzle.name);
+    expect(await names('org_zoo')).toEqual(['Zoo wrap']);
+    expect(await names('org_default')).not.toContain('Zoo wrap');
+    const id = (await as('org_zoo', 'POST', '/auth/api-keys', { name: 'zoo' })).json.apiKey.id;
+    expect((await db.query('select org_id from api_keys where id = $1', [id])).rows).toEqual([{ org_id: 'org_zoo' }]);
+  });
+});

@@ -264,14 +264,14 @@ export const MAX_API_KEYS = 10;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 
 /** Make a key for scripts. The key is returned once; only its hash is stored. */
-export async function createApiKey(q: Queryable, organiserId: string, name: string, canEdit = false): Promise<{ key: string; apiKey: ApiKey }> {
+export async function createApiKey(q: Queryable, organiserId: string, name: string, canEdit = false, orgId: string | null = null): Promise<{ key: string; apiKey: ApiKey }> {
   const n = (await q.query<{ n: number }>('select count(*)::int as n from api_keys where organiser_id = $1', [organiserId])).rows[0].n;
   if (n >= MAX_API_KEYS) throw new AccountError(`You already have ${MAX_API_KEYS} API keys. Revoke one first.`);
   const key = API_KEY_PREFIX + randomBytes(32).toString('base64url');
   const id = randomUUID();
   const label = name.trim().slice(0, 60) || 'API key';
-  const row = (await q.query<{ created_at: string }>('insert into api_keys (id, organiser_id, name, prefix, token_hash, can_edit) values ($1, $2, $3, $4, $5, $6) returning created_at',
-    [id, organiserId, label, key.slice(0, 10), tokenHash(key), canEdit])).rows[0];
+  const row = (await q.query<{ created_at: string }>('insert into api_keys (id, organiser_id, name, prefix, token_hash, can_edit, org_id) values ($1, $2, $3, $4, $5, $6, $7) returning created_at',
+    [id, organiserId, label, key.slice(0, 10), tokenHash(key), canEdit, orgId])).rows[0];
   return { key, apiKey: { id, name: label, prefix: key.slice(0, 10), createdAt: iso(row.created_at)!, lastUsedAt: null, canEdit } };
 }
 
