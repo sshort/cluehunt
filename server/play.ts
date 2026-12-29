@@ -29,15 +29,18 @@ export interface PlayGame {
 
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
 
+/** A hunt for young people, as its players get it: they're told so, and it shares positions only where an admin allowed it. */
+const youngHunt = ({ trackTeams, ...hunt }: Hunt, whereOk: string | null): Hunt => ({ ...hunt, young: true, ...(trackTeams && whereOk ? { trackTeams } : {}) });
+
 /** The latest published version of a game, or a 404. */
 export async function playGame(q: Queryable, slug: string): Promise<PlayGame> {
-  const r = (await q.query<{ id: string; slug: string; version: number; published_at: string; hunt: Hunt; live_epoch: number }>(
-    `select g.id, g.slug, v.version, v.published_at, v.hunt, g.live_epoch from games g
+  const r = (await q.query<{ id: string; slug: string; version: number; published_at: string; hunt: Hunt; live_epoch: number; young: boolean; where_ok: string | null }>(
+    `select g.id, g.slug, v.version, v.published_at, v.hunt, g.live_epoch, o.young, g.where_ok from games g join orgs o on o.id = g.org_id
      join hunt_versions v on v.game_id = g.id where g.slug = $1 and g.deleted_at is null order by v.version desc limit 1`,
     [slug],
   )).rows[0];
   if (!r) throw new ApiError(404, 'No published hunt with that link.');
-  return { id: r.id, slug: r.slug, version: r.version, publishedAt: new Date(r.published_at).toISOString(), hunt: r.hunt, run: r.live_epoch };
+  return { id: r.id, slug: r.slug, version: r.version, publishedAt: new Date(r.published_at).toISOString(), hunt: r.young ? youngHunt(r.hunt, r.where_ok) : r.hunt, run: r.live_epoch };
 }
 
 type EventRow = { id: string; t: string; kind: EventKind; session: SessionKind; team_id: string | null; player_id: string | null; stop_id: string | null; data: Record<string, unknown> | null; seq: string };
@@ -96,7 +99,7 @@ export async function playSync(q: Queryable, slug: string, after: number, token:
       if (letters.has(r.stop_id)) event.data = { ...(event.data ?? {}), letter: letters.get(r.stop_id)! };
     }
     // Which organiser started, paused or ended the hunt is for the Games Master's log only.
-    else if (!r.team_id && event.data && 'by' in event.data) {
+    else if (event.data && 'by' in event.data) {
       const { by: _by, ...rest } = event.data;
       event.data = rest;
     }
@@ -194,6 +197,8 @@ export async function join(q: Queryable, slug: string, input: Record<string, unk
       const team: Team = { id: own.team_id, name: own.team_name, code: own.code, wave: own.wave, session: 'live', ...(own.icon ? { icon: own.icon } : {}) };
       return { player: { id: own.id, name: own.name, teamId: own.team_id } satisfies Player, team, token, rejoined: true };
     }
+    if (g.hunt.young && !f.teams) throw new ApiError(400, 'This hunt is set up for playing alone, which this organisation doesn’t allow. Tell the Games Master.');
+    if (g.hunt.young && !g.hunt.clueSets?.length) throw new ApiError(400, 'Nobody plays this hunt alone. Ask the Games Master for a team code.');
     if (input.newPlayer !== true) {
       const same = (await q.query<{ id: string }>(
         `select p.id from players p join teams t on t.game_id = p.game_id and t.id = p.team_id

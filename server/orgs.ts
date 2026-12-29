@@ -12,6 +12,7 @@ import type { Queryable } from './db';
 import { ApiError, type GameRow } from './games';
 import { checkPeople, orgRoom } from './limits';
 import { closingOf } from './orgClose';
+import { youngSettings } from './young';
 
 export type OrgRole = 'admin' | 'member';
 export const INVITE_DAYS = 7;
@@ -78,7 +79,7 @@ export async function orgDetail(q: Queryable, id: string, by: Organiser) {
      order by case m.role when 'admin' then 0 when 'member' then 1 else 2 end, lower(coalesce(nullif(o.name, ''), o.email))`, [id])).rows;
   const room = (await orgRoom(q, id))!;
   const invites = toInvites((await q.query<Invite>(`${INVITE_SQL} where i.org_id = $1 order by i.created_at desc`, [id])).rows);
-  return { org: { id: o.id, name: o.name, guestInvites: o.guest_invites, role: o.role }, people, invites, you: by.id, limits: room.limits, usage: room.usage, closing: await closingOf(q, id) };
+  return { org: { id: o.id, name: o.name, guestInvites: o.guest_invites, role: o.role }, people, invites, you: by.id, limits: room.limits, usage: room.usage, closing: await closingOf(q, id), young: await youngSettings(q, id) };
 }
 
 export async function changeOrg(q: Queryable, id: string, by: Organiser, change: { name?: unknown; guestInvites?: unknown }) {
@@ -207,8 +208,8 @@ const GONE = 'This invite has expired, been cancelled or already been used. Ask 
 
 /** What an invite's link shows whoever opens it (they have the token, so the email was sent to them). */
 export async function inviteInfo(q: Queryable, token: string) {
-  const r = (await q.query<{ email: string; role: string; org: string; game: string | null; inviter: string | null; hasAccount: boolean }>(
-    `select i.email, i.role, g.name as org, x.title as game, coalesce(nullif(o.name, ''), o.email) as inviter,
+  const r = (await q.query<{ email: string; role: string; org: string; game: string | null; inviter: string | null; hasAccount: boolean; young: boolean }>(
+    `select i.email, i.role, g.name as org, g.young, x.title as game, coalesce(nullif(o.name, ''), o.email) as inviter,
             exists (select 1 from organisers p where lower(p.email) = lower(i.email)) as "hasAccount"
      from invites i join orgs g on g.id = i.org_id left join games x on x.id = i.game_id left join organisers o on o.id = i.invited_by
      where i.token_hash = $1 and i.expires_at > now() and x.deleted_at is null`, [tokenHash(token)])).rows[0];
@@ -220,10 +221,12 @@ export async function inviteInfo(q: Queryable, token: string) {
  * Accept: signed in as the invited email, or making that account now (name and password). Used once.
  * Gives a session token when it made the account, and the game to open for a game invite.
  */
-export async function acceptInvite(q: Queryable, token: string, me: Organiser | null, account: { name: string; password: string }): Promise<{ session: string | null; slug: string | null }> {
+export async function acceptInvite(q: Queryable, token: string, me: Organiser | null, account: { name: string; password: string; adult?: boolean }): Promise<{ session: string | null; slug: string | null }> {
   const inv = (await q.query<{ id: string; email: string; org_id: string; game_id: string | null; role: string }>(
     'select id, email, org_id, game_id, role from invites i where token_hash = $1 and expires_at > now() and not exists (select 1 from games g where g.id = i.game_id and g.deleted_at is not null) for update', [tokenHash(token)])).rows[0];
   if (!inv) throw new ApiError(404, GONE);
+  // Accounts are for the adults there: the young people are its players, who need none.
+  if (!account.adult && (await youngSettings(q, inv.org_id)).on) throw new ApiError(400, 'Confirm that you’re 18 or over.');
   let who = (await q.query<{ id: string }>('select id from organisers where lower(email) = lower($1)', [inv.email])).rows[0]?.id;
   let session: string | null = null;
   if (who) {

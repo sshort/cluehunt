@@ -1557,11 +1557,11 @@ export function eventText(d: DB, e: HuntEvent): string {
       return `${pts > 0 ? `+${pts}` : pts} pts for ${team}${reason}`;
     }
     case 'gm_message':
-      return `Message to ${team}: “${e.data?.text}”`;
+      return `Message to ${team}${by}: “${e.data?.text}”`;
     case 'gm_lock':
       return e.data?.lock === 'first' ? `${team} given the first lock` : e.data?.lock === 'second' ? `${team} given the second lock (the combination lock)` : `${team}’s lock set by who got there first`;
     case 'announce':
-      return `Announcement: “${e.data?.text}”`;
+      return `Announcement${by}: “${e.data?.text}”`;
     case 'wave':
       return `Wave ${e.data?.n} started${by} · ${e.data?.teams ?? '?'} teams`;
     case 'pause':
@@ -1681,6 +1681,9 @@ function noteCloudChanges(id: string, prev: DB, next: DB) {
   }
 }
 
+/** What a copy remembers about its game on the server. */
+const cloudMeta = (r: OrgSync): NonNullable<GameMeta['cloud']> => ({ role: r.game.role, ...(r.game.demo ? { demo: true } : {}), ...(r.game.young ? { young: r.game.young } : {}) });
+
 function dbFromOrgSync(r: OrgSync): DB {
   const latest = r.latest;
   return {
@@ -1752,7 +1755,7 @@ async function loadServerGameCopy(slug: string): Promise<string | null> {
   // the server). Player copies have their own links and stay as they are.
   const clash = index.games.find((g) => g.slug === slug && !g.server && !g.cloud);
   if (clash) saveIndex({ ...index, games: index.games.map((g) => (g.id === clash.id ? { ...g, slug: uniqueSlug(slug, takenSlugs(false)) } : g)) });
-  const meta = addGame(dbFromOrgSync(r), slug, true, { cloud: { role: r.game.role, ...(r.game.demo ? { demo: true } : {}) } });
+  const meta = addGame(dbFromOrgSync(r), slug, true, { cloud: cloudMeta(r) });
   saveCloud(meta.id, { ...blankCloud(), cursor: r.cursor, version: r.latest?.version ?? 0, savedAt: r.savedAt, stateAt: r.stateAt, lastSync: Date.now() });
   switchGame(meta.id);
   return null;
@@ -1920,6 +1923,18 @@ function takeBackLateEnds(ends: HuntEvent[]) {
   setTimeout(() => globalThis.alert?.(`End hunt was pressed on this device ${when}, but only reached the server now, so it wasn’t used. If the hunt should end, press End hunt again.`), 0);
 }
 
+/** Starts the server didn't allow (the young people setting): undo them on this device and say why. */
+function takeBackStarts({ ids, reason }: { ids: string[]; reason: string }) {
+  const was = applyingRemote;
+  applyingRemote = true;
+  try {
+    update((d) => { d.events = d.events.filter((e) => !ids.includes(e.id)); });
+  } finally {
+    applyingRemote = was;
+  }
+  setTimeout(() => globalThis.alert?.(`The hunt hasn’t started. ${reason}`), 0);
+}
+
 async function sendCloud(id: string, slug: string) {
   const take = (fn: (p: CloudPending) => CloudPending) => {
     const st = cloudState(id);
@@ -1954,7 +1969,11 @@ async function sendCloud(id: string, slug: string) {
     const drop = () => take((x) => ({ ...x, events: x.events?.filter((e) => !ids.has(e)) }));
     await attempt('Events', async () => {
       const late = new Set<string>();
-      for (let i = 0; i < events.length; i += 500) (await api.orgEvents(slug, events.slice(i, i + 500))).dropped?.forEach((x) => late.add(x));
+      for (let i = 0; i < events.length; i += 500) {
+        const r = await api.orgEvents(slug, events.slice(i, i + 500));
+        r.dropped?.forEach((x) => late.add(x));
+        if (r.refused) takeBackStarts(r.refused);
+      }
       drop();
       if (late.size) takeBackLateEnds(events.filter((e) => late.has(e.id)));
     }, drop);
@@ -2128,8 +2147,8 @@ async function pullCloud(id: string, slug: string) {
     applyingRemote = false;
   }
   const had = index.games.find((g) => g.id === id)?.cloud;
-  if (r.game.role !== had?.role || !!r.game.demo !== !!had?.demo) {
-    saveIndex({ ...index, games: index.games.map((g) => (g.id === id ? { ...g, cloud: { role: r.game.role, ...(r.game.demo ? { demo: true } : {}) }, title: r.game.title } : g)) });
+  if (!had || !same(had, cloudMeta(r))) {
+    saveIndex({ ...index, games: index.games.map((g) => (g.id === id ? { ...g, cloud: cloudMeta(r), title: r.game.title } : g)) });
     notify();
   }
   const cur = cloudState(id);

@@ -1,3 +1,4 @@
+import type { YoungGame } from './young';
 import type { MadePuzzle } from './puzzles';
 // Shared domain types. Mirrors the handoff's "Data model (starting point)".
 // Everything a team has done is an Event; score, digits and ranks are derived.
@@ -382,6 +383,8 @@ export interface Hunt {
   needs?: DeviceNeeds;
   /** Pre-join preview only: the hunt has Builder teams, so someone joining without a code waits for the Games Master to put them in a team. */
   assignsTeams?: boolean;
+  /** Players' copy only: the organisation has the young people setting on (nicknames, nobody alone). */
+  young?: boolean;
   /** Pre-join preview only: which live run this is (bumped by Start a new run), so a phone can tell an old sign-in from this run's. */
   liveRun?: number;
 }
@@ -532,7 +535,7 @@ export interface GameMeta {
   /** Loaded from the hunt server to play: its events sync with every other phone. */
   server?: boolean;
   /** A game on the hunt server that this organiser device edits or runs: changes sync both ways. */
-  cloud?: { role: 'owner' | 'editor' | 'gm' | 'crew'; demo?: boolean }; // demo: made-up teams and progress, for showing the app
+  cloud?: { role: 'owner' | 'editor' | 'gm' | 'crew'; demo?: boolean; young?: YoungGame }; // demo: made-up teams and progress, for showing the app
   /** An example game an older version of the app made on this device by itself. */
   sample?: boolean;
 }

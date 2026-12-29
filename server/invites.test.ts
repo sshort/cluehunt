@@ -56,7 +56,7 @@ describe('inviting a guest to one game', () => {
     expect(last()).toMatchObject({ to: 'Gil@example.com', place: 'Mel Hunt', inviter: 'mel' });
     const { token } = last();
     expect((await db.query('select 1 from invites where token_hash = $1', [token])).rows).toEqual([]); // hashed
-    expect((await call('POST', '/invites/look', '', { token })).json).toEqual({ email: 'Gil@example.com', role: 'gm', org: 'Cluehunt', game: 'Mel Hunt', inviter: 'mel', hasAccount: false });
+    expect((await call('POST', '/invites/look', '', { token })).json).toEqual({ email: 'Gil@example.com', role: 'gm', org: 'Cluehunt', game: 'Mel Hunt', inviter: 'mel', hasAccount: false, young: false });
     expect((await call('POST', '/invites/accept', '', { token, name: 'Gil', password: 'x' })).status).toBe(400); // the password rule holds
     const ok = await joinNew(token, 'Gil');
     expect([ok.status, ok.json]).toEqual([200, { slug: 'mel-hunt' }]);

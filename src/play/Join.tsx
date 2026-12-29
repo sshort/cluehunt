@@ -221,10 +221,11 @@ export function Join() {
         )}
 
         <section className="card r16">
-          <label className="lbl" style={{ color: 'var(--ink)' }}>Your name
-            <input className="fld" placeholder="e.g. Auntie Pat" value={name} onChange={(e) => setName(e.target.value)} style={{ fontWeight: 400 }} />
+          <label className="lbl" style={{ color: 'var(--ink)' }}>{hunt.young ? 'Your nickname' : 'Your name'}
+            <input className="fld" placeholder={hunt.young ? 'e.g. Captain Fox' : 'e.g. Auntie Pat'} value={name} onChange={(e) => setName(e.target.value)} style={{ fontWeight: 400 }} />
           </label>
-          {f.teams && mode !== 'rejoin' && <div role="group" aria-label="Play mode" className="segmented">
+          {hunt.young && <div className="small muted" style={{ lineHeight: 1.45 }}>Make one up. Don’t use your full name: other teams can see it.</div>}
+          {f.teams && mode !== 'rejoin' && (!hunt.young || hunt.assignsTeams) && <div role="group" aria-label="Play mode" className="segmented">
             <button aria-pressed={mode === 'solo'} onClick={() => setMode('solo')}>{hunt.assignsTeams ? 'No team code' : 'Play solo'}</button>
             <button aria-pressed={mode === 'team'} onClick={() => setMode('team')}>Join a team</button>
           </div>}
@@ -241,8 +242,8 @@ export function Join() {
 
         <PermissionsCheck {...perms} />
 
-        {(mode === 'rejoin' || f.teams) && <button className="mini" style={{ alignSelf: 'center' }} onClick={() => { setMode(mode === 'rejoin' ? 'solo' : 'rejoin'); setError(''); }}>
-          {mode === 'rejoin' ? 'New here, or playing solo? Join with the starter key' : 'Changed phone? Carry on with your team code'}
+        {(mode === 'rejoin' || f.teams) && <button className="mini" style={{ alignSelf: 'center' }} onClick={() => { setMode(mode === 'rejoin' ? (hunt.young && !hunt.assignsTeams ? 'team' : 'solo') : 'rejoin'); setError(''); }}>
+          {mode === 'rejoin' ? hunt.young ? 'New here? Join your team' : 'New here, or playing solo? Join with the starter key' : 'Changed phone? Carry on with your team code'}
         </button>}
         {error && <div className="err" role="alert">{error}</div>}
         {sameName && (

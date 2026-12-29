@@ -33,7 +33,9 @@
 //   GET  /api/auth/activity?before           site administrators: everything in the activity log
 //   GET  /api/orgs/:id/activity?before       an organisation's activity (its admins)
 //   GET  /api/orgs                           organisations I manage (site administrators: all)
-//   GET/PATCH /api/orgs/:id {name?, guestInvites?}   its people, guests and invites; change its settings
+//   POST /api/orgs/:id/players/find {name}, …/erase {gameId, playerId | run, name, team}   (its admins) one player's data
+//   PUT  /api/organiser/games/:slug/location {reason|null}   (organisation admins) allow location sharing, young people setting on
+//   GET/PATCH /api/orgs/:id {name?, guestInvites?, young?}   its people, guests and invites; change its settings
 //   GET  /api/orgs/:id/export                (its admins) everything it has, as a ZIP
 //   POST /api/orgs/:id/delete-request {confirm}, DELETE …   (its admins) ask for it to be deleted; take that back
 //   PUT/DELETE /api/orgs/:id/people/:organiserId {role}   (admins) change a role, take someone out
@@ -99,6 +101,7 @@ import * as Orgs from './orgs';
 import { setLimits } from './limits';
 import { askToDelete, closeOrg, keepOrg } from './orgClose';
 import { exportOrg } from './orgExport';
+import { allowWhere, erasePlayer, findPlayers, setYoung } from './young';
 import * as Site from './oversight';
 import { pickSiteGames, siteQuery } from '../src/shared/siteGames';
 import * as S from './secondStep';
@@ -504,7 +507,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post('/auth/orgs', async (c) => {
     const by = await admin(c);
     const b = await body(c);
-    const made = await db.tx((q) => Site.createOrg(q, by, text(b.name, 100), text(b.email)));
+    const made = await db.tx((q) => Site.createOrg(q, by, text(b.name, 100), text(b.email), b.young === true));
     return c.json({ id: made.id, ...(made.invite ? await deliver(c, by, made.invite) : {}) }, 201);
   });
   app.put('/auth/orgs/:id/limits', async (c) => {
@@ -710,7 +713,22 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.patch('/orgs/:id', async (c) => {
     const o = await need(c);
     const b = await body(c);
-    await db.tx((q) => Orgs.changeOrg(q, c.req.param('id'), o, { name: b.name, guestInvites: b.guestInvites }));
+    await db.tx(async (q) => {
+      await Orgs.changeOrg(q, c.req.param('id'), o, { name: b.name, guestInvites: b.guestInvites });
+      if (b.young && typeof b.young === 'object') await setYoung(q, c.req.param('id'), o, b.young as Record<string, unknown>);
+    });
+    return c.json({ ok: true });
+  });
+  // The name comes in the body, so it isn't in any server's request log.
+  app.post('/orgs/:id/players/find', async (c) => {
+    const o = await need(c);
+    const b = await body(c);
+    return c.json({ players: await db.tx((q) => findPlayers(q, c.req.param('id'), o, text(b.name, 100))) });
+  });
+  app.post('/orgs/:id/players/erase', async (c) => {
+    const o = await need(c);
+    const b = await body(c);
+    await db.tx((q) => erasePlayer(q, c.req.param('id'), o, { gameId: text(b.gameId), ...(typeof b.playerId === 'string' ? { playerId: b.playerId } : { run: Number(b.run), name: text(b.name, 200), team: text(b.team, 200) }) }));
     return c.json({ ok: true });
   });
   app.put('/orgs/:id/people/:organiserId', async (c) => {
@@ -758,7 +776,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post('/invites/accept', async (c) => {
     const { b, token, miss } = await inviteToken(c);
     const o = await signedIn(c);
-    const done = await db.tx((q) => Orgs.acceptInvite(q, token, o, { name: text(b.name, 100), password: typeof b.password === 'string' ? b.password : '' })).catch(miss);
+    const done = await db.tx((q) => Orgs.acceptInvite(q, token, o, { name: text(b.name, 100), password: typeof b.password === 'string' ? b.password : '', adult: b.adult === true })).catch(miss);
     if (done.session) setCookie(c, A.SESSION_COOKIE, done.session, { httpOnly: true, secure, sameSite: 'Lax', path: '/api', maxAge: A.SESSION_DAYS * 86_400 });
     return c.json({ slug: done.slug });
   });
@@ -1008,7 +1026,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const v = Number(c.req.query(k) ?? 0);
       return Number.isSafeInteger(v) && v > 0 ? v : 0;
     };
-    return c.json(await org(c, async (q) => O.orgSync(q, await G.gameFor(q, c.req.param('slug'), who(c), O.ANY), { after: n('after'), version: n('version'), savedAt: c.req.query('savedAt'), stateAt: c.req.query('stateAt') })));
+    return c.json(await org(c, async (q) => O.orgSync(q, await G.gameFor(q, c.req.param('slug'), who(c), O.ANY), { after: n('after'), version: n('version'), savedAt: c.req.query('savedAt'), stateAt: c.req.query('stateAt') }, me(c).id)));
   });
 
   // Change notices for this game, while the page is open. The device syncs on
@@ -1084,6 +1102,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const game = await G.gameFor(q, c.req.param('slug'), who(c), O.RUN);
       return O.orgEvents(q, game, b.events, me(c).name || me(c).email, b.sentAt, b.device, (kind) => act(q, me(c), kind, { game }));
     }));
+  });
+
+  app.put('/organiser/games/:slug/location', async (c) => {
+    const b = await body(c);
+    await org(c, async (q) => allowWhere(q, await G.gameFor(q, c.req.param('slug'), who(c), EDIT), me(c), b.reason === null ? null : text(b.reason, 300)));
+    return c.json({ ok: true });
   });
 
   app.post('/organiser/games/:slug/players/:playerId/revoke', async (c) => {

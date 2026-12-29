@@ -4,6 +4,8 @@
 // - stop locations from setup and route walks: one stop at a time
 // - setup, kit and rehearsal: merged item by item (last write wins per item)
 // - teams, and events from the Games Master: by id
+import { ALONE, ONE_ADULT } from '../src/shared/young';
+import { youngGame } from './young';
 import { randomUUID } from 'node:crypto';
 import { cleanDay, EVENT_KINDS, gmPointsData, normalizeCode, sessionState, STALE_END_MS } from '../src/shared/engine';
 import { roomForGame } from './limits';
@@ -29,7 +31,8 @@ const str = (v: unknown, max = 200) => typeof v === 'string' && v.length <= max;
  * What changed since the device's last sync. Large parts (the draft, the
  * published hunt, setup with its photos) come only when they changed.
  */
-export async function orgSync(q: Queryable, game: Game, since: { after: number; savedAt?: string; version: number; stateAt?: string }) {
+export async function orgSync(q: Queryable, game: Game, since: { after: number; savedAt?: string; version: number; stateAt?: string }, meId?: string) {
+  const young = await youngGame(q, game.id, meId);
   const d = (await q.query<{ hunt: unknown; saved_at: string }>('select hunt, saved_at from hunt_drafts where game_id = $1', [game.id])).rows[0];
   const savedAt = iso(d.saved_at);
   const versions = (await q.query<{ version: number; published_at: string }>('select version, published_at from hunt_versions where game_id = $1 order by version', [game.id])).rows;
@@ -64,7 +67,7 @@ export async function orgSync(q: Queryable, game: Game, since: { after: number; 
   // "Clear test data" on another device: this one keeps only the test events listed here.
   const testEventIds = (await q.query<{ id: string }>(`select id from events where game_id = $1 and session = 'test'`, [game.id])).rows.map((r) => r.id);
   return {
-    game: { slug: game.slug, title: game.title, role: game.role, demo: !!flags?.demo },
+    game: { slug: game.slug, title: game.title, role: game.role, demo: !!flags?.demo, ...(young ? { young } : {}) },
     savedAt,
     draft: since.savedAt === savedAt ? undefined : d.hunt,
     versions: versions.map((v) => ({ version: v.version, publishedAt: iso(v.published_at) })),
@@ -209,6 +212,8 @@ export async function putTeams(q: Queryable, game: Game, input: unknown) {
 
 /** Hunt-wide commands whose log entry says who pressed them. */
 const SIGNED_KINDS = new Set(['wave', 'pause', 'resume', 'end', 'unend', 'reveal']);
+/** …and what's written to players: the log says who wrote it. Never sent to phones (play.ts). */
+const WRITTEN_KINDS = new Set(['gm_message', 'announce']);
 
 /** How long an event waited on its device before being sent, by that device's clock. */
 const waitedMs = (t: number, sentAt: unknown) => Math.max(0, (typeof sentAt === 'number' && Number.isFinite(sentAt) ? sentAt : Date.now()) - t);
@@ -228,7 +233,18 @@ async function staleEnd(q: Queryable, game: Game, t: number, sentAt: unknown): P
   return started != null && now - waited < Number(started) ? 'before start' : null;
 }
 
+/** Why a wave can't start in an organisation with the young people setting: someone would play alone, or there's no second adult. */
+async function youngStop(q: Queryable, game: Game, id: string, wave: number): Promise<string | null> {
+  const young = await youngGame(q, game.id);
+  if (!young || (await q.query('select 1 from events where game_id = $1 and id = $2', [game.id, id])).rows.length) return null; // sent again: it started
+  if ((await q.query("select 1 from teams t where t.game_id = $1 and t.session = 'live' and t.wave = $2 and t.code like 'SOLO-%' and exists (select 1 from players p where p.game_id = t.game_id and p.team_id = t.id)", [game.id, wave])).rows.length) return ALONE;
+  // Only to begin: an adult called away doesn't hold up late teams.
+  if (young.second !== 'block' || young.adults >= 2) return null;
+  return (await q.query("select 1 from events where game_id = $1 and session = 'live' and kind = 'wave'", [game.id])).rows.length ? null : ONE_ADULT;
+}
+
 /**
+ * `refused`: a start the young people setting doesn't allow, for the device to take back and say why.
  * Events from an organiser device (Games Master commands, dry runs, sample teams), stored once per id.
  * `ran` hears of the live hunt being started or ended, once each.
  * `dropped`: End hunts that came too late to act on, for the device to take back.
@@ -239,6 +255,7 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown, by?: s
   const resetAt = Number((await q.query<{ live_reset_at: string }>('select live_reset_at from games where id = $1', [game.id])).rows[0]?.live_reset_at ?? 0);
   let stored = 0;
   const dropped: string[] = [];
+  let refused: { ids: string[]; reason: string } | undefined;
   for (const raw of input) {
     const e = (isObj(raw) ? { ...raw } : {}) as Partial<HuntEvent>;
     if (!str(e.id, 64) || typeof e.t !== 'number' || !e.kind || !EVENT_KINDS.has(e.kind) || !['live', 'test'].includes(e.session as string)) {
@@ -269,6 +286,13 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown, by?: s
         }
       }
     }
+    if (e.kind === 'wave' && e.session === 'live') {
+      const why = await youngStop(q, game, e.id!, Number(e.data?.n));
+      if (why) {
+        refused = { ids: [...(refused?.ids ?? []), e.id!], reason: why };
+        continue;
+      }
+    }
     // A hunt-wide event from before the live session was cleared (an End hunt that was still on
     // its way when Start a new run cleared the run) would end or pause the new run: drop it.
     const command = e.session === 'live' && SIGNED_KINDS.has(e.kind);
@@ -286,7 +310,7 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown, by?: s
         continue;
       }
     }
-    if (SIGNED_KINDS.has(e.kind) && (e.data === undefined || isObj(e.data))) {
+    if ((SIGNED_KINDS.has(e.kind) || WRITTEN_KINDS.has(e.kind)) && (e.data === undefined || isObj(e.data))) {
       const { by: _claimed, ...data } = (e.data ?? {}) as Record<string, unknown>; // the server says who, not the device
       e.data = by ? { ...data, by } : e.data === undefined ? undefined : data;
     }
@@ -302,7 +326,7 @@ export async function orgEvents(q: Queryable, game: Game, input: unknown, by?: s
       if (e.kind === 'wave' || e.kind === 'end') await ran?.(e.kind === 'wave' ? 'run_start' : 'run_end');
     }
   }
-  return { stored, ...(dropped.length ? { dropped } : {}) };
+  return { stored, ...(dropped.length ? { dropped } : {}), ...(refused ? { refused } : {}) };
 }
 
 /** Dry-run "Clear test data": test teams, their players and every test event. */

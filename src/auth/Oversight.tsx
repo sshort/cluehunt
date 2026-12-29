@@ -44,6 +44,7 @@ export function SiteOrgs() {
   const [email, setEmail] = useState('');
   const { busy, told, ask, setTold } = useAsk();
   const [editing, setEditing] = useState('');
+  const [young, setYoung] = useState(false);
   const load = async () => setData(await api.siteOrgs());
   useEffect(() => { load().catch((e) => setTold({ ok: false, text: (e as Error).message })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const remove = (o: SiteOrg) => {
@@ -54,10 +55,10 @@ export function SiteOrgs() {
     e.preventDefault();
     if (data && !data.lock && !confirm('The database lock is off, so only the app’s own checks keep organisations apart. Make this organisation anyway?')) return;
     if (await ask(async () => {
-      const r = await api.makeOrg(name.trim(), email.trim());
+      const r = await api.makeOrg(name.trim(), email.trim(), young);
       await load();
       return 'invited' in r ? invitedMessage(r) : { ok: true, text: `${name.trim()} is ready, with you as its admin.` };
-    })) { setName(''); setEmail(''); }
+    })) { setName(''); setEmail(''); setYoung(false); }
   };
   return <>
     <section className="card r16 col" aria-label="Organisations" style={{ gap: 8 }}>
@@ -66,7 +67,7 @@ export function SiteOrgs() {
       {!data ? !told && <span className="small muted">Loading…</span> : data.orgs.map((o) => (
         <div key={o.id} className="row wrap" style={{ gap: 10, padding: '10px 0', borderTop: '1px solid var(--line)' }}>
           <span className="col grow" style={{ gap: 1, minWidth: 200 }}>
-            <b style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{o.name}</b>
+            <b style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{o.name}{o.young && <span className="small muted"> · young people</span>}</b>
             <span className="small muted"><UsageText usage={o.usage} limits={o.limits} />{o.invites > 0 && ` · ${plural(o.invites, 'invite')} waiting`}</span>
             <span className="small muted" style={{ overflowWrap: 'anywhere' }}>{o.admins.length ? `Run by ${o.admins.join(', ')}` : 'No admin yet'}</span>
             {o.closing.goesAt ? <span className="small err">Being deleted: goes for good on {new Date(o.closing.goesAt).toLocaleDateString()}</span>
@@ -86,6 +87,7 @@ export function SiteOrgs() {
       <form className="col" onSubmit={(e) => void make(e)}>
         <label className="lbl">Name<input className="fld" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="lbl">First admin’s email<input className="fld" type="email" autoComplete="off" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="row small" style={{ gap: 8, alignItems: 'flex-start' }}><input type="checkbox" checked={young} onChange={(e) => setYoung(e.target.checked)} style={{ marginTop: 3 }} /><span>Its hunts are for young people <span className="muted">(Scouts, schools, youth groups): nicknames, nobody alone, two adults, and names erased after 30 days. Its admins can adjust it.</span></span></label>
         <button className="btn" disabled={busy || !data || !name.trim() || !email.trim()}>{busy ? 'Making…' : 'Make organisation'}</button>
       </form>
     </section>
