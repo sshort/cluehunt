@@ -5,6 +5,7 @@ import type { RunLogEntry } from './runLog';
 import type { DB, Hunt, HuntEvent, KitItem, Player, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from './types';
 import type { MadePuzzle } from './puzzles';
 import type { SiteMessages } from './messages';
+import type { ActivityEntry } from './activity';
 
 export class ApiFailure extends Error {
   /** status 0: no answer (no signal, or no API running). */
@@ -84,7 +85,7 @@ export interface Organiser {
 export type OrgRole = 'admin' | 'member';
 /** An organisation, and your role in it (null: you manage it as a site administrator). */
 export interface MyOrg { id: string; name: string; role: OrgRole | null }
-export interface OrgPerson { id: string; email: string; name: string; role: OrgRole | 'guest'; games: number }
+export interface OrgPerson { id: string; email: string; name: string; role: OrgRole | 'guest'; games: number; suspended: boolean }
 export interface Invite { id: string; email: string; role: string; gameTitle: string | null; invitedBy: string | null; expiresAt: string; expired: boolean }
 export interface OrgDetail { org: { id: string; name: string; guestInvites: boolean; role: OrgRole | null }; people: OrgPerson[]; invites: Invite[]; you: string }
 /** An invite was made: whether its email went, and (site administrators only) the link if it didn't. */
@@ -95,6 +96,7 @@ export interface InviteInfo { email: string; role: string; org: string; game: st
 export interface Account extends Organiser {
   createdAt: string;
   games: number;
+  suspended: boolean;
 }
 
 export type { PasswordRule as PasswordPolicy } from './password';
@@ -195,6 +197,11 @@ export const api = {
   remoteSignInInfo: (id: string) => call<{ displayCode: string; approved: boolean }>('GET', `/auth/remote/${s(id)}`),
   approveRemoteSignIn: (id: string) => call<{ ok: true }>('POST', `/auth/remote/${s(id)}/approve`, {}),
   claimRemoteSignIn: (id: string, verifier: string) => call<{ status: 'pending' | 'expired' | 'approved' }>('POST', `/auth/remote/${s(id)}/claim`, { verifier }),
+  suspendAccount: (id: string, suspended: boolean) => call<{ accounts: Account[] }>('PUT', `/auth/accounts/${s(id)}`, { suspended }),
+  signOutAccount: (id: string) => call<{ signedOut: number }>('POST', `/auth/accounts/${s(id)}/sign-out`, {}),
+  signOutOthers: () => call<{ signedOut: number }>('POST', '/auth/sign-out-others', {}),
+  /** Newest first; `orgId` null for the whole site (site administrators). `before`: the last id you have. */
+  activity: (orgId: string | null, before?: number) => call<{ entries: ActivityEntry[]; more: boolean }>('GET', `${orgId ? `/orgs/${s(orgId)}` : '/auth'}/activity${before ? `?before=${before}` : ''}`),
   accounts: () => call<{ accounts: Account[] }>('GET', '/auth/accounts'),
   addAccount: (email: string, name: string, siteAdmin: boolean) => call<{ organiser: Organiser; emailed: boolean; setupLink?: string }>('POST', '/auth/accounts', { email, name, siteAdmin }),
   setAccountRole: (id: string, siteAdmin: boolean) => call<{ accounts: Account[] }>('PUT', `/auth/accounts/${s(id)}`, { siteAdmin }),

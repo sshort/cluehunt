@@ -629,6 +629,28 @@ begin
 end $$;
 `,
   },
+  {
+    // Organisations, phase 4b: suspended accounts, and the activity log (server/activity.ts). Under
+    // the database lock organiser routes may only add entries, as themselves: never read or change
+    // them. Entries outlive the game and the account they name.
+    id: '025_suspend_and_activity',
+    sql: `
+alter table organisers add column suspended_at timestamptz;
+create table activity (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  org_id text references orgs(id) on delete cascade,
+  game_title text,
+  actor_id text references organisers(id) on delete set null,
+  actor_name text not null,
+  kind text not null,
+  detail text not null default ''
+);
+create index activity_org on activity (org_id, id desc);
+alter table activity enable row level security;
+create policy activity_add on activity for insert with check (actor_id = cluehunt_me());
+`,
+  },
 ];
 
 /**

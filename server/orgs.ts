@@ -7,6 +7,7 @@
 // an inviter whether an email already has an account.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { addOrganiser, ROLES, startSession, tokenHash, type Organiser, type Role } from './auth';
+import { act } from './activity';
 import type { Queryable } from './db';
 import { ApiError, type GameRow } from './games';
 
@@ -50,8 +51,10 @@ export async function mustBeMember(q: Queryable, organiserId: string, orgId?: st
 
 interface OrgRow { id: string; name: string; guest_invites: boolean }
 
+const personName = async (q: Queryable, id: string) => (await q.query<{ n: string }>("select coalesce(nullif(name, ''), email) as n from organisers where id = $1", [id])).rows[0]?.n ?? 'someone';
+
 /** The organisation, for someone who manages it; locked, so changes to its people happen one at a time. */
-async function manage(q: Queryable, id: string, by: Organiser): Promise<OrgRow & { role: OrgRole | null }> {
+export async function manage(q: Queryable, id: string, by: Organiser): Promise<OrgRow & { role: OrgRole | null }> {
   const row = (await q.query<OrgRow>('select id, name, guest_invites from orgs where id = $1 for update', [id])).rows[0];
   const role = row ? await roleIn(q, id, by.id) : null;
   if (!row || (role !== 'admin' && !by.siteAdmin)) throw new ApiError(404, 'No such organisation.');
@@ -65,8 +68,8 @@ const toInvites = (rows: Invite[]) => rows.map((r) => ({ ...r, expiresAt: new Da
 /** The organisation page: its people, the guests on its games, and the invites waiting. */
 export async function orgDetail(q: Queryable, id: string, by: Organiser) {
   const o = await manage(q, id, by);
-  const people = (await q.query<{ id: string; email: string; name: string; role: OrgRole | 'guest'; games: number }>(
-    `select o.id, o.email, o.name, coalesce(m.role, 'guest') as role,
+  const people = (await q.query<{ id: string; email: string; name: string; role: OrgRole | 'guest'; games: number; suspended: boolean }>(
+    `select o.id, o.email, o.name, o.suspended_at is not null as suspended, coalesce(m.role, 'guest') as role,
             (select count(*)::int from game_members gm join games g on g.id = gm.game_id where gm.organiser_id = o.id and g.org_id = $1) as games
      from organisers o left join org_members m on m.organiser_id = o.id and m.org_id = $1
      where m.role is not null or exists (select 1 from game_members gm join games g on g.id = gm.game_id where gm.organiser_id = o.id and g.org_id = $1)
@@ -81,10 +84,15 @@ export async function changeOrg(q: Queryable, id: string, by: Organiser, change:
   if (!name || name.length > 80) throw new ApiError(400, 'Give the organisation a name of up to 80 characters.');
   const guests = typeof change.guestInvites === 'boolean' ? change.guestInvites : o.guest_invites;
   await q.query('update orgs set name = $2, guest_invites = $3 where id = $1', [id, name, guests]);
+  if (name !== o.name) await act(q, by, 'org_change', { orgId: id }, `renamed the organisation from “${o.name}” to “${name}”`);
+  if (guests !== o.guest_invites) await act(q, by, 'org_change', { orgId: id }, guests ? 'let game owners invite guests' : 'kept inviting guests to admins');
 }
 
+/** Someone runs it: an admin who isn't suspended. */
+const runBy = async (q: Queryable, id: string) => (await q.query("select 1 from org_members m join organisers o on o.id = m.organiser_id where m.org_id = $1 and m.role = 'admin' and o.suspended_at is null", [id])).rows.length > 0;
+
 const needsAdmin = async (q: Queryable, id: string) => {
-  if (!(await q.query("select 1 from org_members where org_id = $1 and role = 'admin'", [id])).rows.length) throw new ApiError(409, 'The organisation needs at least one admin. Make someone else an admin first.');
+  if (!(await runBy(q, id))) throw new ApiError(409, 'The organisation needs at least one admin. Make someone else an admin first.');
 };
 
 export async function setOrgRole(q: Queryable, id: string, by: Organiser, organiserId: string, role: OrgRole) {
@@ -95,11 +103,12 @@ export async function setOrgRole(q: Queryable, id: string, by: Organiser, organi
   // An organisation's admin opens every game in it. A site administrator doesn't get that by helping
   // themselves, except where nobody runs the organisation yet.
   if (role === 'admin' && organiserId === by.id && o.role !== 'admin') {
-    const run = (await q.query("select 1 from org_members where org_id = $1 and role = 'admin'", [id])).rows.length;
+    const run = (await runBy(q, id));
     if (run) throw new ApiError(403, 'This organisation has its own admin. Ask them to make you one.');
   }
   await q.query('update org_members set role = $3 where org_id = $1 and organiser_id = $2', [id, organiserId, role]);
   if (was === 'admin') await needsAdmin(q, id);
+  await act(q, by, 'org_role', { orgId: id }, `${await personName(q, organiserId)} from ${was} to ${role}`);
 }
 
 /** Take someone out: off every game of the organisation, with their API keys for it and invites they sent. */
@@ -115,10 +124,12 @@ export async function removeFromOrg(q: Queryable, id: string, by: Organiser, org
   if (was === 'admin') await needsAdmin(q, id);
   await q.query('delete from api_keys where org_id = $1 and organiser_id = $2', [id, organiserId]);
   await q.query('delete from invites where org_id = $1 and invited_by = $2', [id, organiserId]);
+  await act(q, by, 'org_remove', { orgId: id }, await personName(q, organiserId));
 }
 
 /* ---------------- invites ---------------- */
 
+export const ROLE_NAME: Record<string, string> = { admin: 'organisation admin', member: 'member', owner: 'Owner', editor: 'Editor', gm: 'Games Master', crew: 'Setup' };
 const newToken = () => randomBytes(32).toString('base64url');
 const nameOf = (o: Organiser) => o.name || o.email;
 
@@ -131,6 +142,7 @@ async function makeInvite(q: Queryable, by: Organiser, to: { orgId: string; game
   const token = newToken();
   await q.query(`insert into invites (id, token_hash, email, org_id, game_id, role, invited_by, expires_at) values ($1, $2, $3, $4, $5, $6, $7, now() + interval '${INVITE_DAYS} days')`,
     [id, tokenHash(token), to.email, to.orgId, to.gameId, to.role, by.id]);
+  await act(q, by, 'invite', to.gameId ? { game: { id: to.gameId, title: to.place } } : { orgId: to.orgId }, `${to.email} as ${ROLE_NAME[to.role]}`);
   return { id, email: to.email, token, place: to.place, inviter: nameOf(by) };
 }
 
@@ -183,7 +195,10 @@ export async function renewInvite(q: Queryable, where: InviteIn, inviteId: strin
 export async function cancelInvite(q: Queryable, where: InviteIn, inviteId: string, by: Organiser) {
   if ('orgId' in where) await manage(q, where.orgId, by);
   const w = inside(where);
-  if (!(await q.query(`delete from invites where id = $1 and ${w.col} = $2 returning id`, [inviteId, w.id])).rows.length) throw new ApiError(404, 'That invite has gone: it was accepted or cancelled.');
+  const r = (await q.query<{ email: string; org_id: string; game_id: string | null; title: string | null }>(
+    `delete from invites i where id = $1 and ${w.col} = $2 returning email, org_id, game_id, (select title from games where id = i.game_id) as title`, [inviteId, w.id])).rows[0];
+  if (!r) throw new ApiError(404, 'That invite has gone: it was accepted or cancelled.');
+  await act(q, by, 'invite_cancel', r.game_id ? { game: { id: r.game_id, title: r.title ?? '' } } : { orgId: r.org_id }, r.email);
 }
 
 const GONE = 'This invite has expired, been cancelled or already been used. Ask whoever invited you to send it again.';
@@ -221,14 +236,16 @@ export async function acceptInvite(q: Queryable, token: string, me: Organiser | 
     session = await startSession(q, who);
   }
   let slug: string | null = null;
+  let title = '';
   if (inv.game_id) {
     // Someone added in the meantime keeps the role they were given.
     await q.query('insert into game_members (game_id, organiser_id, role) values ($1, $2, $3) on conflict (game_id, organiser_id) do nothing', [inv.game_id, who, inv.role]);
-    slug = (await q.query<{ slug: string }>('select slug from games where id = $1', [inv.game_id])).rows[0].slug;
+    ({ slug, title } = (await q.query<{ slug: string; title: string }>('select slug, title from games where id = $1', [inv.game_id])).rows[0]);
   } else {
     await q.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, $3) on conflict (org_id, organiser_id) do update set role = case when excluded.role = 'admin' then 'admin' else org_members.role end", [inv.org_id, who, inv.role]);
   }
   await q.query('delete from invites where id = $1', [inv.id]);
+  await act(q, { id: who, name: await personName(q, who), email: inv.email }, 'join', inv.game_id ? { game: { id: inv.game_id, title } } : { orgId: inv.org_id }, ROLE_NAME[inv.role]);
   return { session, slug };
 }
 
