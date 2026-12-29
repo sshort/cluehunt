@@ -62,7 +62,7 @@ describe('migration 019 on existing data', () => {
     await pic('m_game', 'g_handed', null);
     await pic('m_dan', null, 'o_dan');
     await pic('m_fay', null, 'o_fay');
-    expect(await migrate(db)).toEqual(['019_organisations', '020_player_pictures', '021_default_organisation', '022_row_level_security']);
+    expect(await migrate(db)).toEqual(['019_organisations', '020_player_pictures', '021_default_organisation', '022_row_level_security', '023_org_required']);
   });
   afterAll(() => db.close());
 
@@ -214,5 +214,37 @@ describe('phase 2: who can open what', () => {
     expect(await orgOf(db, 'games', (await one<{ id: string }>(db, "select id from games where slug = 'by-key'"))!.id)).toBe('org_default');
     // Signed in, Hana still has both.
     expect(await slugs({ cookie: cookies.hana })).toEqual(['hana-hunt:owner', 'club-hunt:gm', 'by-key:owner']);
+  });
+});
+
+describe('migration 023: an organisation is required', () => {
+  it('gives ownerless games made since 021 the default organisation, then refuses none at all', async () => {
+    const db = pgliteDb();
+    try {
+      await db.exec('create table schema_migrations (id text primary key, applied_at timestamptz not null default now())');
+      for (const m of MIGRATIONS.filter((x) => x.id < '023')) {
+        await db.exec(m.sql);
+        await db.query('insert into schema_migrations (id) values ($1)', [m.id]);
+      }
+      const game = (id: string) => db.query('insert into games (id, slug, title) values ($1, $1, $1)', [id]);
+      const pic = (id: string, g: string) => db.query("insert into media (id, game_id, content_type, bytes, size) values ($1, $2, 'image/png', '\\x00', 1)", [id, g]);
+      await game('g_before');
+      await pic('m_before', 'g_before');
+      expect([await orgOf(db, 'games', 'g_before'), await orgOf(db, 'media', 'm_before')]).toEqual([null, null]);
+
+      expect(await migrate(db)).toEqual(['023_org_required']);
+      await game('g_after');
+      await pic('m_after', 'g_after');
+      for (const [t, id] of [['games', 'g_before'], ['media', 'm_before'], ['games', 'g_after'], ['media', 'm_after']]) {
+        expect([id, await orgOf(db, t, id)]).toEqual([id, 'org_default']);
+      }
+      for (const t of ['games', 'media', 'workshop_puzzles', 'api_keys']) {
+        const c = await one<{ is_nullable: string }>(db, "select is_nullable from information_schema.columns where table_schema = current_schema() and table_name = $1 and column_name = 'org_id'", [t]);
+        expect([t, c.is_nullable]).toEqual([t, 'NO']);
+      }
+      await expect(db.query("update games set org_id = null where id = 'g_after'")).rejects.toThrow(/not-null/);
+    } finally {
+      await db.close();
+    }
   });
 });

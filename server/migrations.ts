@@ -543,6 +543,44 @@ begin
 end $$;
 `,
   },
+  {
+    // Organisations, phase 3b: everything belongs to an organisation. A game imported with no owner
+    // (cli import) has nobody to take one from: it goes to the default organisation, as 021 did
+    // with those already here. Older images still insert without saying; the triggers fill it in.
+    id: '023_org_required',
+    sql: `
+create or replace function fill_org_id() returns trigger language plpgsql as $$
+begin
+  if new.org_id is null then
+    if tg_table_name = 'games' then
+      new.org_id := org_for_organiser(new.created_by);
+      if new.org_id is null then
+        insert into orgs (id, name) values ('org_default', 'Cluehunt') on conflict (id) do nothing;
+        new.org_id := 'org_default';
+      end if;
+    elsif tg_table_name = 'workshop_puzzles' then new.org_id := org_for_organiser(new.owner_id);
+    elsif tg_table_name = 'api_keys' then new.org_id := org_for_organiser(new.organiser_id);
+    elsif tg_table_name = 'media' then
+      if new.game_id is not null then select g.org_id into new.org_id from games g where g.id = new.game_id;
+      else new.org_id := org_for_organiser(new.owner_id);
+      end if;
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- Any made since 021 without one: ownerless imports, and their pictures.
+update games set org_id = coalesce(org_for_organiser(created_by), 'org_default') where org_id is null;
+update workshop_puzzles set org_id = org_for_organiser(owner_id) where org_id is null;
+update api_keys set org_id = org_for_organiser(organiser_id) where org_id is null;
+update media p set org_id = coalesce((select g.org_id from games g where g.id = p.game_id), org_for_organiser(p.owner_id), 'org_default') where p.org_id is null;
+
+alter table games alter column org_id set not null;
+alter table workshop_puzzles alter column org_id set not null;
+alter table api_keys alter column org_id set not null;
+alter table media alter column org_id set not null;
+`,
+  },
 ];
 
 /**
