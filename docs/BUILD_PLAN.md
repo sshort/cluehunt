@@ -1946,3 +1946,12 @@ Rules for every phase:
 - **Tests:** `server/rls.test.ts`, including a database laid out like production's (schema `cluehunt`, a
   login that can't make roles). All API tests run with the lock on.
 - **Rollback:** clear `CLUEHUNT_RLS` and restart `api`. No data changes.
+
+### Phase 3b: an organisation is required (2026-12-29)
+
+- **Migration `023_org_required`:** `org_id` can no longer be empty on games, Workshop puzzles, pictures and
+  API keys. So a row can't slip past the checks by belonging to nobody, and every API key is held to one
+  organisation. A game imported with no owner goes to the default organisation, as do its pictures.
+- **Behaviour:** none changes for organisers or players.
+- **Tests:** `server/orgs.test.ts` (rows made without an organisation before and after the migration).
+- **Rollback:** image tag. Older images don't name an organisation; the triggers still fill it in.

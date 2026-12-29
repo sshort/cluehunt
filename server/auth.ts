@@ -261,7 +261,7 @@ export async function revokeApiKey(q: Queryable, organiserId: string, id: string
 /** The organiser an API key belongs to, and whether it can save hunts (null: no such key). Notes when it was last used. */
 export async function apiKeyOrganiser(q: Queryable, key: string | undefined): Promise<{ organiser: Organiser; canEdit: boolean; orgId: string | null } | null> {
   if (!key?.startsWith(API_KEY_PREFIX)) return null;
-  const row = (await q.query<Organiser & { keyId: string; canEdit: boolean; orgId: string | null }>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", k.id as "keyId", k.can_edit as "canEdit", k.org_id as "orgId" from api_keys k join organisers o on o.id = k.organiser_id where k.token_hash = $1', [tokenHash(key)])).rows[0];
+  const row = (await q.query<Organiser & { keyId: string; canEdit: boolean; orgId: string }>('select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", k.id as "keyId", k.can_edit as "canEdit", k.org_id as "orgId" from api_keys k join organisers o on o.id = k.organiser_id where k.token_hash = $1', [tokenHash(key)])).rows[0];
   if (!row) return null;
   await q.query('update api_keys set last_used_at = now() where id = $1', [row.keyId]);
   return { organiser: { id: row.id, email: row.email, name: row.name, siteAdmin: row.siteAdmin }, canEdit: row.canEdit, orgId: row.orgId };
