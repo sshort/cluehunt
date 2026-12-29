@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import { useOrganiser } from '../auth/organiser';
-import { api, pickedOrg, type MyOrg, type Organiser } from '../shared/api';
+import { api, currentOrg, pickedOrg, type MyOrg, type Organiser } from '../shared/api';
 import { buildPath, gmPath, joinPath } from '../shared/slug';
 import { useOpenGame } from '../shared/store';
 import { InstallButton } from './InstallButton';
@@ -54,11 +54,10 @@ export function OrgNav() {
   );
 }
 
-/** For someone in several organisations: whose Workshop to show, and where new games, puzzles and keys go. */
+/** For someone in several organisations: whose games and Workshop to show, and where new games, puzzles and keys go. */
 function OrgSwitcher({ orgs }: { orgs: MyOrg[] }) {
-  const picked = pickedOrg.get();
   return (
-    <select className="org-switch" aria-label="Organisation" title="Whose Workshop you see, and where new games, puzzles and API keys go" value={orgs.some((o) => o.id === picked) ? picked : orgs[0].id}
+    <select className="org-switch" aria-label="Organisation" title="Whose games and Workshop you see, and where new games, puzzles and API keys go" value={currentOrg(orgs)!.id}
       onChange={(e) => { pickedOrg.set(e.target.value); window.location.reload(); }}>
       {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
     </select>

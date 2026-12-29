@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CHALLENGE_KINDS } from '../shared/challenges';
 import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS, noTrigger } from '../shared/features';
-import { gameStatus, isFiltered, NO_FILTERS, STATUS_NAMES } from '../shared/gameList';
+import { gamesInOrg, gameStatus, isFiltered, NO_FILTERS, STATUS_NAMES } from '../shared/gameList';
 import type { NewGameFrom } from '../shared/games';
 import { GameListControls, useGameList } from './GameListControls';
 import { parseHuntFile, type ImportResult } from '../shared/io';
@@ -13,7 +13,7 @@ import { blankHunt } from '../shared/games';
 import { JoinQrActions } from '../components/JoinQr';
 import { doorKey, joinUrl, Qr } from '../components/Qr';
 import { buildPath, cleanSlugInput, gmPath } from '../shared/slug';
-import { api, type BinnedGame, type ExampleHunt, type ServerGame } from '../shared/api';
+import { api, currentOrg, type BinnedGame, type ExampleHunt, type ServerGame } from '../shared/api';
 import { RemoteSignInTv } from '../auth/RemoteSignIn';
 import { changeServerSlug, deleteGame, deleteServerGame, reconcileServerGames, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
@@ -232,6 +232,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
           <span className="lbl">Features <span className="small muted" style={{ fontWeight: 400 }}>You can change these later in Builder → Settings → Features</span></span>
           <FeatureChecklist value={features} onChange={setFeatures} compact />
         </div>
+        {signedIn && (who.orgs?.length ?? 0) > 1 && <span className="small muted">It will belong to <b>{currentOrg(who.orgs!)!.name}</b>. To put it in another organisation, pick that one in the top bar first.</span>}
         {who !== undefined && !signedIn && <div className="err small" role="alert">Sign in on <Link to="/build/games">Games</Link> first: games are created on the hunt server.</div>}
         {error && <div className="err small" role="alert">{error}</div>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -281,6 +282,8 @@ export const ROLE_NAMES: Record<string, string> = { owner: 'Owner', editor: 'Edi
 
 export { useOrganiser };
 
+const EVERY_ORG = 'cluehunt.games.everyOrg';
+
 /**
  * Where the Builder (/build/games) and the Games Master (/gm) start: your games
  * on the hunt server, to edit or run. Sign in first.
@@ -314,7 +317,14 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
   // Games made in this browser before games lived on the server (not the trial copy it makes by itself).
   const older = local.filter((g) => !g.cloud && !g.server && !g.sample);
   const canEdit = (g: ServerGame) => g.role === 'owner' || g.role === 'editor';
-  const shown = mine && (app === 'build' ? mine.filter(canEdit) : mine);
+  const usable = mine && (app === 'build' ? mine.filter(canEdit) : mine);
+  // In several organisations: the one picked in the top bar, or all of them.
+  const orgs = (signedIn && who.orgs) || [];
+  const org = orgs.length > 1 ? currentOrg(orgs) : undefined;
+  const [everyOrg, setEveryOrg] = useState(() => { try { return localStorage.getItem(EVERY_ORG) === '1'; } catch { return false; } });
+  const pickEveryOrg = (all: boolean) => { setEveryOrg(all); try { localStorage.setItem(EVERY_ORG, all ? '1' : ''); } catch { /* this visit only */ } };
+  const shown = usable && org && !everyOrg ? gamesInOrg(usable, org.id, orgs.map((o) => o.id)) : usable;
+  const elsewhere = (usable?.length ?? 0) - (shown?.length ?? 0);
   const list = useGameList(shown ?? [], app);
   const filtered = isFiltered(list.filters);
   return (
@@ -347,10 +357,19 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>Your games</h2>
               {app === 'build' && <button className="primary-sm" onClick={() => setCreating(true)}>+ New game</button>}
             </div>
+            {org && usable && (
+              <div className="row wrap" style={{ gap: 8, padding: '0 12px 8px' }}>
+                <select className="fld sm" style={{ width: 'auto', maxWidth: '100%' }} aria-label="Whose games" value={everyOrg ? 'all' : 'one'} onChange={(e) => pickEveryOrg(e.target.value === 'all')}>
+                  <option value="one">{org.name}</option>
+                  <option value="all">All organisations</option>
+                </select>
+                {elsewhere > 0 && <span className="small muted">{elsewhere} more in your other organisations. Live games always show.</span>}
+              </div>
+            )}
             {shown === null ? (
               <span className="muted" style={{ padding: '0 16px 16px' }}>Loading…</span>
             ) : shown.length === 0 ? (
-              <span className="muted" style={{ padding: '0 16px 16px' }}>No games yet. {app === 'build' ? 'Press + New game to make one.' : <Link to="/build/games">Make one in the Builder.</Link>}</span>
+              <span className="muted" style={{ padding: '0 16px 16px' }}>{elsewhere ? `No games in ${org!.name} yet.` : 'No games yet.'} {app === 'build' ? 'Press + New game to make one.' : <Link to="/build/games">Make one in the Builder.</Link>}</span>
             ) : (
               <>
                 {(shown.length > 1 || filtered) && <GameListControls list={list} roleNames={ROLE_NAMES} />}

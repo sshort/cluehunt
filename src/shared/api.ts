@@ -21,6 +21,8 @@ export const pickedOrg = {
   get: (): string => { try { return localStorage.getItem(ORG_KEY) ?? ''; } catch { return ''; } },
   set: (id: string) => { try { localStorage.setItem(ORG_KEY, id); } catch { /* private window: this page only */ } },
 };
+/** The organisation the switcher shows: the one picked, else the first (the server's choice too). */
+export const currentOrg = (orgs: MyOrg[]): MyOrg | undefined => orgs.find((o) => o.id === pickedOrg.get()) ?? orgs[0];
 /** Sent only where it matters: what an organiser makes or lists. */
 const orgHeader = (path: string): Record<string, string> => {
   const id = path.startsWith('/organiser/') || path === '/auth/api-keys' ? pickedOrg.get() : '';
@@ -121,6 +123,7 @@ export interface Account extends Organiser {
 
 export type { PasswordRule as PasswordPolicy } from './password';
 import type { PasswordRule as PasswordPolicy } from './password';
+import type { SiteGamesQuery } from './siteGames';
 
 export interface ServerGame {
   id: string;
@@ -134,6 +137,7 @@ export interface ServerGame {
   demo?: boolean;
   /** Its organisation's name. */
   org?: string;
+  orgId?: string;
   /** Organisers' labels for finding it in the games lists (gameList.ts). */
   tags?: string[];
   /** Where its live run is: not started (waiting), live, paused or ended; who has joined. */
@@ -142,7 +146,10 @@ export interface ServerGame {
 
 /** An organisation and a game as site administrators see them (server/oversight.ts). */
 export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number }
-export interface SiteGame { id: string; slug: string; title: string; org: string; demo: boolean; version: number | null; createdAt: string; bytes: number; owners: string[]; ownerless: boolean; deletedAt: string | null; run: NonNullable<ServerGame['run']> }
+export interface SiteGame { id: string; slug: string; title: string; org: string; orgId: string; lastActivityAt: string; demo: boolean; version: number | null; createdAt: string; bytes: number; owners: string[]; ownerless: boolean; deletedAt: string | null; run: NonNullable<ServerGame['run']> }
+
+/** A page of them; `running` counts every game, whatever is picked. */
+export interface SiteGamesPage { games: SiteGame[]; page: number; pages: number; matched: number; total: number; running: number; visits: boolean }
 
 /** A deleted game, kept 30 days. */
 export interface BinnedGame { id: string; slug: string; title: string; org: string; deletedAt: string; deletedBy: string; goesAt: string }
@@ -236,7 +243,7 @@ export const api = {
   confirmCode: (code: string) => call<{ ok: true }>('POST', '/auth/second-step/confirm', { code }),
   siteOrgs: () => call<{ orgs: SiteOrg[]; lock: boolean }>('GET', '/auth/orgs'),
   makeOrg: (name: string, email: string) => call<{ id: string } | ({ id: string } & Invited)>('POST', '/auth/orgs', { name, email }, undefined, 20_000),
-  siteGames: () => call<{ games: SiteGame[]; visits: boolean }>('GET', '/auth/games'),
+  siteGames: (q: SiteGamesQuery) => call<SiteGamesPage>('GET', `/auth/games?${new URLSearchParams({ text: q.text, org: q.org, show: q.show, sort: q.sort, page: String(q.page) })}`),
   readVisit: (id: string) => call<SupportVisit>('GET', `/auth/games/${s(id)}/visit`),
   startVisit: (id: string, reason: string) => call<{ until: string }>('POST', `/auth/games/${s(id)}/visit`, { reason }),
   endVisit: (id: string) => call<{ ok: true }>('DELETE', `/auth/games/${s(id)}/visit`),

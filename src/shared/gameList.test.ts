@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addTags, allTags, cleanTags, filterGames, isFiltered, MAX_TAGS, NO_FILTERS, sortGames, usableFilters, type ListedGame } from './gameList';
+import { addTags, allTags, cleanTags, filterGames, gamesInOrg, isFiltered, MAX_TAGS, NO_FILTERS, sortGames, usableFilters, type ListedGame } from './gameList';
 
 const game = (slug: string, o: Partial<ListedGame> = {}): ListedGame => ({ slug, title: slug, role: 'owner', version: 1, savedAt: null, tags: [], ...o });
 const games = [
@@ -50,4 +50,15 @@ it('sorts without changing the list it was given', () => {
   expect(slugs(sortGames(games, 'name'))).toEqual(['desk', 'table', 'garden']);
   expect(slugs(sortGames(games, 'status'))).toEqual(['table', 'garden', 'desk']);
   expect(slugs(games)).toEqual(['garden', 'table', 'desk']);
+});
+
+describe('the organisation picked', () => {
+  const mixed = [
+    game('ours', { orgId: 'a' }), game('theirs', { orgId: 'b' }), game('guest', { orgId: 'z' }), game('old-server'),
+    game('live', { orgId: 'b', run: { status: 'live' } }), game('paused', { orgId: 'b', run: { status: 'paused' } }), game('ended', { orgId: 'b', run: { status: 'ended' } }),
+  ];
+  it('hides other organisations’ games, but never a running one or one you’re a guest on', () => {
+    expect(slugs(gamesInOrg(mixed, 'a', ['a', 'b']))).toEqual(['ours', 'guest', 'old-server', 'live', 'paused']);
+    expect(slugs(gamesInOrg(mixed, 'b', ['a', 'b']))).toEqual(['theirs', 'guest', 'old-server', 'live', 'paused', 'ended']);
+  });
 });

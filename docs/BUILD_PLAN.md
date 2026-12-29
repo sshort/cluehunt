@@ -1823,7 +1823,7 @@ them, apart from the few seconds of API restart in each deploy.
 | 3 | Row-level security. Organiser routes switch to a role that can't bypass it; players, sign-in and admin lists stay on the database login | Clear `CLUEHUNT_RLS` and restart, or image tag |
 | 3b | `org_id` becomes required | Image tag |
 | 4 | Invites, organisation roles and page, suspend, sign out everywhere, activity log | Image tag |
-| 5 | Admin oversight, support visits, bin, second sign-in step (5a–5d, done); games lists by organisation and for many games (5e); limits, export and deletion, young people setting | Image tag |
+| 5 | Admin oversight, support visits, bin, second sign-in step and games lists for many games (5a–5e, done); limits, export and deletion, young people setting | Image tag |
 | 6 | Several live runs of one game (its own plan; never while a game is live) | Own plan |
 
 Rules for every phase:
@@ -2059,20 +2059,20 @@ Rules for every phase:
 - **Tests:** `server/secondStep.test.ts`, with a software passkey.
 - **Rollback:** image tag; additive. An older image asks for the password only.
 
-### Phase 5e: games lists by organisation, and for many games (planned)
+### Phase 5e: games lists by organisation, and for many games (2026-12-29)
 
-Not built. Agreed 2026-12-29 to come before limits, and before a second organisation joins.
-
-- **The switcher covers the games lists.** Builder → Games and the Games Master's list show the
-  organisation picked in the top bar, with an **All organisations** choice. New games, puzzles and API keys
-  still need one organisation, so with All picked, ask which.
-- **A live or paused game always shows,** whichever organisation is picked, with its organisation's name. So does
-  a game they're only a guest on.
-- **Site settings → Games** has only a search box, newest first. Add the filters and sorting that
-  **Your games** has (`src/shared/gameList.ts`): by organisation, status, in the bin and no owner; by newest,
-  name, status, last activity and picture storage. Running games stay at the top by default.
-- **Large lists.** Today the server sends every game and the browser filters them, and works out each
-  one's run status. For Site settings, move filtering, sorting and paging to the server. Your games can
-  stay in the browser until someone has hundreds. The **running now** count must cover every game, not one page.
-- **Tests:** a live game in another organisation still shows; filters and paging together; the
-  running count with the live game on a later page.
+- **Your games** (Builder and Games Master), for someone in several organisations: shows the one picked in the
+  top bar, or **All organisations**. A live or paused game always shows, whichever is picked, and so does a game
+  they're only a guest on.
+- **The All choice is on the list, not in the top bar.** The switcher always means one organisation, because it
+  also decides where new games, Workshop puzzles and API keys go; with All there, saving a puzzle from the
+  Builder could share it with the wrong organisation. New game says which organisation it will belong to.
+- **Site settings → Games:** search, organisation, status (also in the bin, and needs an owner), and sorting by
+  running first, newest, last activity, name, status or storage; 50 to a page. The count of running games
+  covers every game, whatever is picked. Each shows its last activity: a game left live overnight still
+  counts as running, so look at both before deploying.
+- **How:** `src/shared/siteGames.ts` picks the page on the server, `gamesInOrg` in `src/shared/gameList.ts` in the
+  browser. The server still reads every game's row and run status to count the running ones; only the page
+  is sent. Your games are still all sent and filtered in the browser.
+- **Tests:** `server/oversight.test.ts`, `src/shared/gameList.test.ts`.
+- **Rollback:** no schema change; image tag.

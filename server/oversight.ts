@@ -12,12 +12,14 @@ import { inviteToOrg, type SentInvite } from './orgs';
 
 export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number }
 export interface SiteGame {
-  id: string; slug: string; title: string; org: string; demo: boolean; version: number | null; createdAt: string; bytes: number;
+  id: string; slug: string; title: string; org: string; orgId: string; demo: boolean; version: number | null; createdAt: string; bytes: number;
   owners: string[];
   /** Nobody who owns it can sign in: it needs a new owner. */
   ownerless: boolean;
   /** In the bin since. */
   deletedAt: string | null;
+  /** When its draft was last saved or a phone or console last did something. */
+  lastActivityAt: string;
   run: RunSummary;
 }
 
@@ -36,7 +38,9 @@ export async function siteOrgs(q: Queryable): Promise<SiteOrg[]> {
 
 export async function siteGames(q: Queryable): Promise<SiteGame[]> {
   const rows = (await q.query<Omit<SiteGame, 'run'>>(
-    `select g.id, g.slug, g.title, o.name as org, g.demo, g.created_at as "createdAt", g.deleted_at as "deletedAt",
+    `select g.id, g.slug, g.title, o.name as org, o.id as "orgId", g.demo, g.created_at as "createdAt", g.deleted_at as "deletedAt",
+            greatest(g.created_at, (select d.saved_at from hunt_drafts d where d.game_id = g.id),
+              (select max(e.received_at) from events e where e.game_id = g.id)) as "lastActivityAt",
             (select max(v.version) from hunt_versions v where v.game_id = g.id) as version,
             (select coalesce(sum(p.size), 0)::float8 from media p where p.game_id = g.id) as bytes,
             coalesce((select array_agg(${NAME.replaceAll('o.', 'p.')} order by p.created_at) from game_members m join organisers p on p.id = m.organiser_id where m.game_id = g.id and m.role = 'owner'), '{}') as owners,
@@ -45,7 +49,7 @@ export async function siteGames(q: Queryable): Promise<SiteGame[]> {
      where g.deleted_at is null or g.deleted_at > now() - interval '${BIN_DAYS} days'
      order by g.created_at desc, g.id`)).rows;
   const runs = await runSummaries(q, rows.map((r) => r.id));
-  return rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString(), deletedAt: r.deletedAt ? new Date(r.deletedAt).toISOString() : null, run: runs.get(r.id)! }));
+  return rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString(), lastActivityAt: new Date(r.lastActivityAt).toISOString(), deletedAt: r.deletedAt ? new Date(r.deletedAt).toISOString() : null, run: runs.get(r.id)! }));
 }
 
 /** Make an organisation and invite its first admin; yourself, and you're its admin at once. */
