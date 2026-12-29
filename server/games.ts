@@ -59,7 +59,7 @@ export function cleanHunt(input: unknown, title = 'New hunt'): { hunt: Hunt; war
 
 /* ---------------- organiser side ---------------- */
 
-export async function createGame(q: Queryable, ownerId: string, opts: { title: string; slug?: string; hunt?: unknown }) {
+export async function createGame(q: Queryable, ownerId: string, opts: { title: string; slug?: string; hunt?: unknown; orgId?: string | null }) {
   const title = opts.title.trim() || 'New hunt';
   const { hunt, warnings } = opts.hunt === undefined ? { hunt: blankHunt(title), warnings: [] } : cleanHunt(opts.hunt, title);
   hunt.title = title;
@@ -67,7 +67,8 @@ export async function createGame(q: Queryable, ownerId: string, opts: { title: s
   const problem = await slugProblem(q, slug);
   if (problem) throw new ApiError(409, problem);
   const id = `g_${randomUUID()}`;
-  await q.query('insert into games (id, slug, title, created_by) values ($1, $2, $3, $4)', [id, slug, title, ownerId]);
+  // No organisation given: the maker's own (the database fills it in, migration 019).
+  await q.query('insert into games (id, slug, title, created_by, org_id) values ($1, $2, $3, $4, $5)', [id, slug, title, ownerId, opts.orgId ?? null]);
   await q.query('insert into game_members (game_id, organiser_id, role) values ($1, $2, $3)', [id, ownerId, 'owner']);
   // A hunt file or example carries its pictures inline: store them as this game's uploads.
   const stored = (await storeHuntPictures(q, { id, slug, title }, ownerId, hunt)).hunt;
@@ -111,14 +112,33 @@ export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerI
   return { id, slug, title };
 }
 
-export async function myGames(q: Queryable, organiserId: string) {
+/**
+ * Who is asking: an organiser, and when they came with an API key, the one organisation that key
+ * works for (a key never reaches another organisation's games, even its owner's).
+ */
+export type Who = { id: string; keyOrg?: string | null };
+
+/**
+ * Each game's role for this organiser, as SQL over `games g` ($1 = organiser id, $2 = key org or
+ * null): their role on the game, or owner when they run its organisation (an organisation's admins
+ * can open every game in it). Null: not theirs to open.
+ */
+const ROLE_SQL = `case
+    when ($2::text is null or g.org_id = $2) and exists (select 1 from org_members om where om.org_id = g.org_id and om.organiser_id = $1 and om.role = 'admin') then 'owner'
+    when ($2::text is null or g.org_id = $2) then (select m.role from game_members m where m.game_id = g.id and m.organiser_id = $1)
+  end`;
+
+export async function myGames(q: Queryable, who: Who) {
   const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string; created_at: string; demo: boolean; tags: string[] }>(
-    `select g.id, g.slug, g.title, m.role, l.version, l.published_at, d.saved_at, g.created_at, g.demo, g.tags
-     from game_members m join games g on g.id = m.game_id
-     join hunt_drafts d on d.game_id = g.id
-     left join (${LATEST}) l on l.game_id = g.id
-     where m.organiser_id = $1 order by g.created_at`,
-    [organiserId],
+    `select * from (
+       select g.id, g.slug, g.title, ${ROLE_SQL} as role, l.version, l.published_at, d.saved_at, g.created_at, g.demo, g.tags
+       from games g
+       join hunt_drafts d on d.game_id = g.id
+       left join (${LATEST}) l on l.game_id = g.id
+       where g.id in (select game_id from game_members where organiser_id = $1)
+          or g.org_id in (select org_id from org_members where organiser_id = $1 and role = 'admin')
+     ) x where x.role is not null order by x.created_at`,
+    [who.id, who.keyOrg ?? null],
   )).rows;
   const runs = await runSummaries(q, rows.map((r) => r.id));
   return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at), createdAt: isoOrNull(r.created_at), demo: r.demo, tags: r.tags, run: runs.get(r.id)! }));
@@ -161,11 +181,11 @@ async function runSummaries(q: Queryable, ids: string[]): Promise<Map<string, Ru
 }
 
 /** The game and this organiser's role in it, or a 404 (not 403, so slugs of others' games stay private). */
-export async function gameFor(q: Queryable, slug: string, organiserId: string, allowed: Role[]): Promise<GameRow & { role: Role }> {
-  const row = (await q.query<GameRow & { role: Role }>('select g.id, g.slug, g.title, m.role from games g join game_members m on m.game_id = g.id where g.slug = $1 and m.organiser_id = $2', [slug, organiserId])).rows[0];
-  if (!row) throw new ApiError(404, 'No such game.');
+export async function gameFor(q: Queryable, slug: string, who: Who, allowed: Role[]): Promise<GameRow & { role: Role }> {
+  const row = (await q.query<GameRow & { role: Role | null }>(`select g.id, g.slug, g.title, ${ROLE_SQL} as role from games g where g.slug = $3`, [who.id, who.keyOrg ?? null, slug])).rows[0];
+  if (!row?.role) throw new ApiError(404, 'No such game.');
   if (!allowed.includes(row.role)) throw new ApiError(403, `Your role (${row.role}) can’t do that in this game.`);
-  return row;
+  return { ...row, role: row.role };
 }
 
 export async function gameDetail(q: Queryable, game: GameRow & { role: Role }) {

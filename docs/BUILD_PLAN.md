@@ -1819,7 +1819,7 @@ them, apart from the few seconds of API restart in each deploy.
 | --- | --- | --- |
 | 0 | Every organiser query runs in `asOrganiser` (`server/scope.ts`); route sweep test (`server/scope.test.ts`) | Image tag |
 | 1 | Organisation tables; an optional `org_id` on games, Workshop puzzles, pictures and API keys, filled for existing rows and by triggers for new ones. Rows under a game belong through it. Nothing enforced | Image tag |
-| 2 | The app checks organisations: games by membership or Guest access, Workshop, people lookup and API keys per organisation, organiser-only pictures behind sign-in | Image tag |
+| 2 | The app checks organisations: games by membership or Guest access, Workshop and API keys per organisation (2a); organiser-only pictures behind sign-in (2b). People lookup moves to phase 4 | Image tag |
 | 3 | Row-level security, narrow exceptions for players, sign-in and admin lists; the API moves to a login that can't bypass it | Point `DATABASE_URL` back at the owner login |
 | 3b | `org_id` becomes required | Image tag |
 | 4 | Invites, organisation roles and page, suspend, sign out everywhere, activity log | Image tag |
@@ -1867,3 +1867,20 @@ Rules for every phase:
   handed to another owner, an ownerless import, a Games Master with nothing of their own, a leftover
   Workshop picture), migrates it and checks where each row went; then new rows through the app.
 - **Rollback:** additive. An older image ignores the new tables, columns and triggers.
+
+### Phase 2a: games, Workshop and API keys by organisation (2026-12-29)
+
+- **Games:** `gameFor` and `myGames` (`server/games.ts`) give an organiser their role on the game, or
+  owner on every game of an organisation they are admin of (the agreed decision). Members see only the
+  games they are on. After migration 019 each organisation holds only its admin's own games, so no
+  one's access changes yet.
+- **API keys:** a key carries its organisation (`api_keys.org_id`) and reaches only that organisation's
+  games and Workshop, even where its owner is on a game elsewhere. A game made with a key lands in
+  the key's organisation.
+- **Workshop (visible change):** you see your own puzzles and those of your organisations' members.
+  Sharing a game with someone no longer shows you their Workshop. Hunts that already copied a puzzle
+  in keep it. Tell organisers before this ships.
+- **Not yet:** organiser-only pictures behind sign-in (phase 2b), and looking up people only in your
+  own organisation (phase 4, with invites: until then owners add helpers by email as today).
+- **Tests:** `server/orgs.test.ts` (admin, member, Guest and API key cases); `server/workshop.test.ts`.
+- **Rollback:** no schema change; redeploy the image before it.

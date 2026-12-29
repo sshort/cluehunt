@@ -1,7 +1,7 @@
 // The Workshop: an organiser's puzzles to make (letter grids, jigsaws, cipher wheels, tangrams,
 // scytales), kept on the server and not tied to any game. A hunt uses one by copying it in (with
 // libraryId and libraryAt, so the Builder can offer updates). Your own puzzles you can change; the
-// puzzles of anyone you share a game with you can see and use, but not change.
+// puzzles of the organisations you belong to you can see and use, but not change.
 import { randomUUID } from 'node:crypto';
 import { cleanPuzzle } from '../src/shared/io';
 import type { MadePuzzle } from '../src/shared/puzzles';
@@ -33,15 +33,18 @@ function clean(raw: unknown, id: string): MadePuzzle {
 type Row = { id: string; owner_id: string; owner_name: string; puzzle: MadePuzzle; updated_at: unknown };
 const toItem = (r: Row, me: string): WorkshopPuzzle => ({ id: r.id, puzzle: { ...r.puzzle, id: r.id }, ownerId: r.owner_id, ownerName: r.owner_name, mine: r.owner_id === me, updatedAt: iso(r.updated_at) });
 
-/** Your puzzles, then those of everyone you share a game with, newest first. */
-export async function listWorkshop(q: Queryable, me: string): Promise<WorkshopPuzzle[]> {
+/**
+ * Your puzzles, then the rest of your organisations' puzzles, newest first. Sharing a game with
+ * someone doesn't show you their Workshop. An API key sees only its own organisation's.
+ */
+export async function listWorkshop(q: Queryable, me: string, keyOrg: string | null = null): Promise<WorkshopPuzzle[]> {
   const rows = (await q.query<Row>(
     `select w.id, w.owner_id, o.name as owner_name, w.puzzle, w.updated_at
      from workshop_puzzles w join organisers o on o.id = w.owner_id
-     where w.owner_id = $1
-        or w.owner_id in (select b.organiser_id from game_members a join game_members b on b.game_id = a.game_id where a.organiser_id = $1)
+     where ($2::text is null or w.org_id = $2)
+       and (w.owner_id = $1 or w.org_id in (select org_id from org_members where organiser_id = $1))
      order by (w.owner_id = $1) desc, w.updated_at desc`,
-    [me],
+    [me, keyOrg],
   )).rows;
   return rows.map((r) => toItem(r, me));
 }

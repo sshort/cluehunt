@@ -1,6 +1,6 @@
 // The Workshop (/workshop): make and test puzzles to print and cut before any hunt needs them, and
-// keep them for any hunt. Kept on the hunt server against your account; the puzzles of people you
-// share a game with are listed too (use or copy them; only their owner changes them). A hunt uses
+// keep them for any hunt. Kept on the hunt server against your account; the puzzles of others in
+// your organisation are listed too (use or copy them; only their owner changes them). A hunt uses
 // one by copying it in, from its checkpoint or its Puzzles tab.
 import { OrgNav } from '../components/OrgNav';
 import { useEffect, useMemo, useState } from 'react';
@@ -85,7 +85,7 @@ function WorkshopBody() {
         </div>
         {shared.length > 0 && <>
           <h2 style={{ fontSize: 18, fontWeight: 600, marginTop: 12 }}>Shared with you</h2>
-          <span className="small muted">Puzzles of people you share a game with. Use them in your hunts, or copy one to change it.</span>
+          <span className="small muted">Puzzles of others in your organisation. Use them in your hunts, or copy one to change it.</span>
           {shared.map((w) => (
             <PuzzleCard key={w.id} p={w.puzzle} hunt={hunt} workshop readOnly open={open === w.id} onToggle={() => setOpen(open === w.id ? '' : w.id)} edit={() => {}}
               actions={<>

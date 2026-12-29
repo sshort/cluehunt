@@ -43,7 +43,7 @@ export interface WorkshopPuzzle {
   puzzle: MadePuzzle;
   ownerId: string;
   ownerName: string;
-  mine: boolean; // else someone you share a game with: you can use it, not change it
+  mine: boolean; // else someone else in your organisation: you can use it, not change it
   updatedAt: string;
 }
 

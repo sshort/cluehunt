@@ -1,5 +1,5 @@
 // The Workshop: puzzles kept on the server, not tied to a game. Yours to change; visible (not
-// changeable) to the people you share a game with; pictures that belong to you, not a game.
+// changeable) to the rest of your organisation; pictures that belong to you, not a game.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { addOrganiser, LoginLimiter } from './auth';
@@ -46,12 +46,18 @@ describe('the Workshop', () => {
     expect((await call('POST', '/organiser/workshop', olive, { puzzle: { kind: 'nonsense' } })).status).toBe(400);
   });
 
-  it('only its owner can change or remove it; people you share a game with can see it', async () => {
+  it('only its owner can change or remove it; others in the organisation can see it, a Guest can’t', async () => {
     const changed = await call('PUT', `/organiser/workshop/${id}`, olive, { puzzle: { ...scytale, diameterMm: 25, object: 'a broom handle' } });
     expect(changed.status).toBe(200);
     expect(changed.json.puzzle).toMatchObject({ diameterMm: 25, object: 'a broom handle' });
     expect(Date.parse(changed.json.updatedAt)).toBeGreaterThan(0);
 
+    // Gemma is on Olive's game but not in her organisation (a Guest): sharing a game no longer shows her Olive's Workshop.
+    expect((await call('GET', '/organiser/workshop', gemma)).json.puzzles).toEqual([]);
+    // Once she's a member of Olive's organisation, she sees it, but still can't change it.
+    const gemmaId = (await db.query<{ id: string }>("select id from organisers where email = 'gemma@example.com'")).rows[0].id;
+    const oliveOrg = (await db.query<{ org_id: string }>('select org_id from workshop_puzzles where id = $1', [id])).rows[0].org_id;
+    await db.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, 'member')", [oliveOrg, gemmaId]);
     const seen = await call('GET', '/organiser/workshop', gemma);
     expect(seen.json.puzzles.map((x: { id: string; mine: boolean; ownerName: string }) => [x.id, x.mine, x.ownerName])).toEqual([[id, false, 'Olive']]);
     expect((await call('PUT', `/organiser/workshop/${id}`, gemma, { puzzle: scytale })).status).toBe(403);
