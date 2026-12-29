@@ -1823,7 +1823,7 @@ them, apart from the few seconds of API restart in each deploy.
 | 3 | Row-level security. Organiser routes switch to a role that can't bypass it; players, sign-in and admin lists stay on the database login | Clear `CLUEHUNT_RLS` and restart, or image tag |
 | 3b | `org_id` becomes required | Image tag |
 | 4 | Invites, organisation roles and page, suspend, sign out everywhere, activity log | Image tag |
-| 5 | Admin oversight, support visits, bin, limits, export and deletion, second sign-in step, young people setting | Image tag |
+| 5 | Admin oversight, support visits, bin, second sign-in step (5a–5d, done); games lists by organisation and for many games (5e); limits, export and deletion, young people setting | Image tag |
 | 6 | Several live runs of one game (its own plan; never while a game is live) | Own plan |
 
 Rules for every phase:
@@ -2058,3 +2058,21 @@ Rules for every phase:
   changes they stop working, so use a recovery code and add new ones.
 - **Tests:** `server/secondStep.test.ts`, with a software passkey.
 - **Rollback:** image tag; additive. An older image asks for the password only.
+
+### Phase 5e: games lists by organisation, and for many games (planned)
+
+Not built. Agreed 2026-12-29 to come before limits, and before a second organisation joins.
+
+- **The switcher covers the games lists.** Builder → Games and the Games Master's list show the
+  organisation picked in the top bar, with an **All organisations** choice. New games, puzzles and API keys
+  still need one organisation, so with All picked, ask which.
+- **A live or paused game always shows,** whichever organisation is picked, with its organisation's name. So does
+  a game they're only a guest on.
+- **Site settings → Games** has only a search box, newest first. Add the filters and sorting that
+  **Your games** has (`src/shared/gameList.ts`): by organisation, status, in the bin and no owner; by newest,
+  name, status, last activity and picture storage. Running games stay at the top by default.
+- **Large lists.** Today the server sends every game and the browser filters them, and works out each
+  one's run status. For Site settings, move filtering, sorting and paging to the server. Your games can
+  stay in the browser until someone has hundreds. The **running now** count must cover every game, not one page.
+- **Tests:** a live game in another organisation still shows; filters and paging together; the
+  running count with the live game on a later page.
