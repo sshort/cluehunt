@@ -1955,3 +1955,24 @@ Rules for every phase:
 - **Behaviour:** none changes for organisers or players.
 - **Tests:** `server/orgs.test.ts` (rows made without an organisation before and after the migration).
 - **Rollback:** image tag. Older images don't name an organisation; the triggers still fill it in.
+
+### Phase 4a: invites, organisation roles and the organisation page (2026-12-29)
+
+- **Roles:** an organisation's **admins** open every game in it and manage its people; **members** make games,
+  open the ones they're on and share its Workshop. A **Guest** is on a game but not in its organisation.
+  Guests can't make games, Workshop puzzles or API keys, copy a game, or invite anyone.
+- **Invites (migration `024_invites`, `server/orgs.ts`):** a one-use emailed link, for 7 days and one email
+  address; only its hash is stored. Admins invite to the organisation; game owners add people by email in
+  Builder → Settings → Sharing. Someone in the organisation is added at once, anyone else is invited
+  as a Guest (an organisation can keep that to its admins). Accepting makes the account, or needs a
+  sign-in as that email. No reply says whether an email has an account.
+- **Organisation page:** `/account/organisation`, for its admins and site administrators: people, roles,
+  removal, waiting invites, name. Removing someone takes them off its games and deletes their API keys for
+  it; not while they're the only owner of a game. An organisation always keeps an admin once it has one.
+- **Site administrators** manage an organisation's people but can't make themselves its admin, unless it
+  has none. The default organisation starts with none, so one can take it on there, on purpose.
+- **Accounts added in Site settings** still join the default organisation.
+- **Not yet:** choosing between organisations (what you make goes to one you're admin of, else the oldest
+  you're in), suspend, sign out everywhere, the activity log.
+- **Tests:** `server/invites.test.ts`; the route sweep in `server/scope.test.ts` tries the invite routes too.
+- **Rollback:** image tag. Older images ignore invites. A Guest who tries to make a game there gets an error.

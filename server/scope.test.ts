@@ -39,6 +39,7 @@ async function snapshot(gameId: string) {
   return {
     game: await one('select slug, title, tags, live_epoch from games where id = $1'),
     members: await one('select organiser_id, role from game_members where game_id = $1 order by organiser_id'),
+    invites: await one('select email, role from invites where game_id = $1'),
     draft: await one('select saved_at from hunt_drafts where game_id = $1'),
     versions: await one('select version from hunt_versions where game_id = $1 order by version'),
     teams: await one('select id, name from teams where game_id = $1 order by id'),
@@ -98,6 +99,7 @@ describe('an organiser who isn’t on a game', () => {
     // Bodies that would pass each route's own checks, so the refusal comes from the game check.
     const bodies: Record<string, unknown> = {
       'PUT /api/organiser/games/:slug/members': { email: 'outsider@example.com', role: 'owner' },
+      'POST /api/organiser/games/:slug/invites': { email: 'outsider@example.com', role: 'owner' },
       'PATCH /api/organiser/games/:slug': { slug: 'taken-over' },
       'DELETE /api/organiser/games/:slug': { confirm: 'private-hunt' },
       'PUT /api/organiser/games/:slug/tags': { tags: ['mine'] },

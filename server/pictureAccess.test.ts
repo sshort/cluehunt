@@ -77,7 +77,8 @@ describe('pictures', () => {
     await db.query("delete from org_members where organiser_id = (select id from organisers where email = 'max@example.com')");
     expect(await fetchPic(lib, { cookie: cookies.max })).toBe(404);
     // Max edits Lee's hunt, which copies in Kim's Workshop jigsaw picture by its link.
-    expect((await call('PUT', '/organiser/games/lee-hunt/members', cookies.lee, { email: 'max@example.com', role: 'editor' })).status).toBe(200);
+    // (As a guest: he's in no organisation, so he'd come by invite.)
+    await db.query("insert into game_members (game_id, organiser_id, role) select g.id, o.id, 'editor' from games g, organisers o where g.slug = 'lee-hunt' and o.email = 'max@example.com'");
     const d = (await call('GET', '/organiser/games/lee-hunt', cookies.lee)).json;
     expect((await call('PUT', '/organiser/games/lee-hunt/draft', cookies.lee, { hunt: { ...d.draft, sitePlan: lib }, baseSavedAt: d.savedAt })).status).toBe(200);
     expect(await fetchPic(lib, { cookie: cookies.max })).toBe(200);

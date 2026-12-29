@@ -10,6 +10,7 @@ import type { DB, Hunt, HuntEvent, KitItem, RehearsalCheck, ScheduledAnnouncemen
 import { cleanDevice, note } from './runLog';
 import { ROLES, type Role } from './auth';
 import type { Queryable } from './db';
+import { mustBeMember } from './orgs';
 import { ApiError, cleanHunt, importDeviceGame, slugProblem, type GameRow } from './games';
 
 export const EDIT: Role[] = ['owner', 'editor'];
@@ -351,6 +352,8 @@ export async function pastRuns(q: Queryable, game: Game) {
  * Phones aren't copied in: copied players have no token.
  */
 export async function copyAsDemo(q: Queryable, game: Game, organiserId: string, slug: string) {
+  const org = (await q.query<{ org_id: string }>('select org_id from games where id = $1', [game.id])).rows[0].org_id;
+  await mustBeMember(q, organiserId, org); // the copy joins the original's organisation
   const problem = await slugProblem(q, slug);
   if (problem) throw new ApiError(409, problem);
   const id = `g_${randomUUID()}`;
@@ -408,6 +411,7 @@ export async function importGame(q: Queryable, ownerId: string, slug: string, in
     rehearsal: arr<RehearsalCheck>(input.rehearsal),
     rehearsalNotes: list(input.rehearsalNotes).filter((n): n is string => str(n, 2000)),
   };
+  await mustBeMember(q, ownerId);
   const g = await importDeviceGame(q, db, slug, ownerId);
   if (demo) await q.query('update games set demo = true where id = $1', [g.id]);
   return g;

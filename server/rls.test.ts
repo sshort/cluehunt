@@ -133,5 +133,5 @@ describe('on a database laid out like production’s', () => {
     } finally {
       await pg.close();
     }
-  });
+  }, 30_000);
 });

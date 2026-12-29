@@ -78,7 +78,18 @@ export interface Organiser {
   email: string;
   name: string;
   siteAdmin: boolean;
+  /** The organisations you're in (from the sign-in calls). Empty: a guest on the games you're on. */
+  orgs?: MyOrg[];
 }
+export type OrgRole = 'admin' | 'member';
+/** An organisation, and your role in it (null: you manage it as a site administrator). */
+export interface MyOrg { id: string; name: string; role: OrgRole | null }
+export interface OrgPerson { id: string; email: string; name: string; role: OrgRole | 'guest'; games: number }
+export interface Invite { id: string; email: string; role: string; gameTitle: string | null; invitedBy: string | null; expiresAt: string; expired: boolean }
+export interface OrgDetail { org: { id: string; name: string; guestInvites: boolean; role: OrgRole | null }; people: OrgPerson[]; invites: Invite[]; you: string }
+/** An invite was made: whether its email went, and (site administrators only) the link if it didn't. */
+export interface Invited { invited: string; emailed: boolean; link?: string }
+export interface InviteInfo { email: string; role: string; org: string; game: string | null; inviter: string | null; hasAccount: boolean }
 
 /** An account as site administrators see it in the Accounts list. */
 export interface Account extends Organiser {
@@ -204,6 +215,21 @@ export const api = {
   saveDraft: (slug: string, hunt: Hunt, baseSavedAt?: string) => call<{ savedAt: string; warnings: string[]; picturesStored?: number }>('PUT', `${org(slug)}/draft`, { hunt, baseSavedAt }, undefined, 30_000),
   members: (slug: string) => call<{ members: Member[]; you: string }>('GET', `${org(slug)}/members`),
   setMember: (slug: string, email: string, role: Role) => call<{ ok: true }>('PUT', `${org(slug)}/members`, { email, role }),
+  gameInvites: (slug: string) => call<{ invites: Invite[] }>('GET', `${org(slug)}/invites`),
+  /** Add someone at once if they're in the game's organisation, else email them an invite. */
+  addToGame: (slug: string, email: string, role: Role) => call<{ added: true } | Invited>('POST', `${org(slug)}/invites`, { email, role }, undefined, 20_000),
+  resendGameInvite: (slug: string, id: string) => call<Invited>('POST', `${org(slug)}/invites/${s(id)}/resend`, {}, undefined, 20_000),
+  cancelGameInvite: (slug: string, id: string) => call<{ ok: true }>('DELETE', `${org(slug)}/invites/${s(id)}`),
+  orgs: () => call<{ orgs: MyOrg[] }>('GET', '/orgs'),
+  orgDetail: (id: string) => call<OrgDetail>('GET', `/orgs/${s(id)}`),
+  changeOrg: (id: string, change: { name?: string; guestInvites?: boolean }) => call<{ ok: true }>('PATCH', `/orgs/${s(id)}`, change),
+  setOrgRole: (id: string, person: string, role: OrgRole) => call<{ ok: true }>('PUT', `/orgs/${s(id)}/people/${s(person)}`, { role }),
+  removeFromOrg: (id: string, person: string) => call<{ ok: true }>('DELETE', `/orgs/${s(id)}/people/${s(person)}`),
+  inviteToOrg: (id: string, email: string, role: OrgRole) => call<Invited>('POST', `/orgs/${s(id)}/invites`, { email, role }, undefined, 20_000),
+  resendOrgInvite: (id: string, invite: string) => call<Invited>('POST', `/orgs/${s(id)}/invites/${s(invite)}/resend`, {}, undefined, 20_000),
+  cancelOrgInvite: (id: string, invite: string) => call<{ ok: true }>('DELETE', `/orgs/${s(id)}/invites/${s(invite)}`),
+  lookInvite: (token: string) => call<InviteInfo>('POST', '/invites/look', { token }),
+  acceptInvite: (token: string, account: { name?: string; password?: string } = {}) => call<{ slug: string | null }>('POST', '/invites/accept', { token, ...account }),
   removeMember: (slug: string, organiserId: string) => call<{ ok: true }>('DELETE', `${org(slug)}/members/${encodeURIComponent(organiserId)}`),
   deleteGame: (slug: string) => call<{ ok: true }>('DELETE', `${org(slug)}`, { confirm: slug }),
   changeSlug: (slug: string, to: string) => call<{ slug: string }>('PATCH', `${org(slug)}`, { slug: to }),

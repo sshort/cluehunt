@@ -17,6 +17,12 @@
 //   GET  /api/auth/accounts                  site administrators: every account
 //   POST /api/auth/accounts {email,name,siteAdmin}   site administrators: add one; emails a setup link
 //   PUT  /api/auth/accounts/:id {siteAdmin}  site administrators: change an account's role
+//   GET  /api/orgs                           organisations I manage (site administrators: all)
+//   GET/PATCH /api/orgs/:id {name?, guestInvites?}   its people, guests and invites; change its settings
+//   PUT/DELETE /api/orgs/:id/people/:organiserId {role}   (admins) change a role, take someone out
+//   POST /api/orgs/:id/invites {email, role}   (admins) invite by email; …/:invite/resend, DELETE …/:invite
+//   POST /api/invites/look {token}           what an invite is for
+//   POST /api/invites/accept {token, name?, password?}   take it up, signed in or making the account
 //   GET  /api/site/messages             the messages every game shares (standard GM messages, players' help choices); anyone
 //   PUT  /api/site/messages {standard,help} | {reset:true}   site administrators: change them, or go back to the built-in ones
 //   GET  /api/organiser/games                my games, with my role
@@ -36,6 +42,8 @@
 //   PUT  /api/organiser/games/:slug/tags {tags}      (owners, editors) replace its tags, for finding it in the games lists
 //   GET  /api/organiser/games/:slug/members          who can open the game, and their roles
 //   PUT  /api/organiser/games/:slug/members {email, role}   (owners) add someone or change their role
+//   GET/POST /api/organiser/games/:slug/invites {email, role}   (owners) add someone, by invite if they're
+//                                            outside the organisation; …/:invite/resend, DELETE …/:invite
 //   DELETE /api/organiser/games/:slug/members/:organiserId  (owners) take someone off
 //   GET  /api/organiser/games/:slug/sync?after&savedAt&version&stateAt   what changed (device copies)
 //   PUT  /api/organiser/games/:slug/state {setup?,kit?,rehearsal?,removed?,rehearsalNotes?,scheduled?}
@@ -66,12 +74,13 @@ import { asOrganiser, lockSwitch } from './scope';
 import { organiserMaySee } from './pictureAccess';
 import * as G from './games';
 import * as O from './organiser';
+import * as Orgs from './orgs';
 import * as P from './play';
 import * as W from './workshop';
 import * as L from './live';
 import { exampleFile, listExamples } from './examples';
 import { saveSiteMessages, siteMessages } from './site';
-import { sendPasswordResetEmail } from './mail';
+import { sendInviteEmail, sendPasswordResetEmail } from './mail';
 
 /** Keep-alive comment on a quiet stream, and how long a stream lasts before the device reconnects. */
 const STREAM_PING_MS = 25_000;
@@ -86,6 +95,7 @@ export interface AppOptions {
   lookupLimiter?: A.LoginLimiter;
   forgotLimiter?: A.LoginLimiter;
   sendPasswordResetEmail?: (to: string, link: string) => Promise<void>;
+  sendInviteEmail?: (to: string, link: string, inviter: string, place: string) => Promise<void>;
   /** Where the example hunt files are (default: CLUEHUNT_HUNTS_DIR, else ./hunts). */
   examplesDir?: string;
   /** The database lock (row-level security) on organiser routes. Default: CLUEHUNT_RLS=on. */
@@ -253,7 +263,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     }
     const token = await A.startSession(db, o.id);
     setCookie(c, A.SESSION_COOKIE, token, { httpOnly: true, secure, sameSite: 'Lax', path: '/api', maxAge: A.SESSION_DAYS * 86_400 });
-    return c.json({ organiser: o });
+    return c.json({ organiser: { ...o, orgs: await Orgs.myOrgs(db, o.id) } });
   });
 
   app.post('/auth/logout', async (c) => {
@@ -264,7 +274,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.get('/auth/me', async (c) => {
     const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
-    return o ? c.json({ organiser: o }) : c.json({ error: 'Not signed in.' }, 401);
+    return o ? c.json({ organiser: { ...o, orgs: await Orgs.myOrgs(db, o.id) } }) : c.json({ error: 'Not signed in.' }, 401);
   });
 
   app.post('/auth/remote', async (c) => {
@@ -424,13 +434,103 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const o = await signedIn(c);
     if (!o) return c.json({ error: 'Sign in first.' }, 401);
     const b = await body(c);
-    return c.json(await db.tx((q) => A.createApiKey(q, o.id, text(b.name, 60), b.canEdit === true)), 201);
+    return c.json(await db.tx(async (q) => {
+      await Orgs.mustBeMember(q, o.id);
+      return A.createApiKey(q, o.id, text(b.name, 60), b.canEdit === true);
+    }), 201);
   });
   app.delete('/auth/api-keys/:id', async (c) => {
     const o = await signedIn(c);
     if (!o) return c.json({ error: 'Sign in first.' }, 401);
     if (!(await A.revokeApiKey(db, o.id, c.req.param('id')))) return c.json({ error: 'No such key.' }, 404);
     return c.json({ ok: true });
+  });
+
+  /* ---------------- organisations and invites (signed in, never with a key) ---------------- */
+
+  const inviteLimiter = new A.LoginLimiter(40);
+  const lookInviteLimiter = new A.LoginLimiter(30);
+  const need = async (c: Context<Env>) => {
+    const o = await signedIn(c);
+    if (!o) throw new G.ApiError(401, 'Sign in first.');
+    return o;
+  };
+  const mayInvite = (o: A.Organiser) => {
+    const keys = [`invite:${o.id}`];
+    if (inviteLimiter.blocked(keys)) throw new G.ApiError(429, 'That’s a lot of invites. Wait 15 minutes and try again.');
+    inviteLimiter.fail(keys);
+  };
+  /** Email an invite, once its transaction is saved. A site administrator can pass the link on if the email fails. */
+  const deliver = async (c: Context<Env>, by: A.Organiser, inv: Orgs.SentInvite) => {
+    const link = new URL(`/account/invite?token=${encodeURIComponent(inv.token)}`, opts.publicUrl ?? new URL(c.req.url).origin).toString();
+    try {
+      await (opts.sendInviteEmail ?? sendInviteEmail)(inv.email, link, inv.inviter, inv.place);
+      return { invited: inv.email, emailed: true };
+    } catch (err) {
+      console.error('Could not deliver invite email', err);
+      return { invited: inv.email, emailed: false, ...(by.siteAdmin ? { link } : {}) };
+    }
+  };
+
+  app.get('/orgs', async (c) => c.json({ orgs: await Orgs.managedOrgs(db, await need(c)) }));
+  app.get('/orgs/:id', async (c) => {
+    const o = await need(c);
+    return c.json(await db.tx((q) => Orgs.orgDetail(q, c.req.param('id'), o)));
+  });
+  app.patch('/orgs/:id', async (c) => {
+    const o = await need(c);
+    const b = await body(c);
+    await db.tx((q) => Orgs.changeOrg(q, c.req.param('id'), o, { name: b.name, guestInvites: b.guestInvites }));
+    return c.json({ ok: true });
+  });
+  app.put('/orgs/:id/people/:organiserId', async (c) => {
+    const o = await need(c);
+    const role = text((await body(c)).role);
+    if (!Orgs.isOrgRole(role)) throw new G.ApiError(400, 'Role must be admin or member.');
+    await db.tx((q) => Orgs.setOrgRole(q, c.req.param('id'), o, c.req.param('organiserId'), role));
+    return c.json({ ok: true });
+  });
+  app.delete('/orgs/:id/people/:organiserId', async (c) => {
+    const o = await need(c);
+    await db.tx((q) => Orgs.removeFromOrg(q, c.req.param('id'), o, c.req.param('organiserId')));
+    return c.json({ ok: true });
+  });
+  app.post('/orgs/:id/invites', async (c) => {
+    const o = await need(c);
+    const b = await body(c);
+    const role = text(b.role);
+    if (!Orgs.isOrgRole(role)) throw new G.ApiError(400, 'Role must be admin or member.');
+    mayInvite(o);
+    return c.json(await deliver(c, o, await db.tx((q) => Orgs.inviteToOrg(q, c.req.param('id'), o, text(b.email), role))), 201);
+  });
+  app.post('/orgs/:id/invites/:invite/resend', async (c) => {
+    const o = await need(c);
+    mayInvite(o);
+    return c.json(await deliver(c, o, await db.tx((q) => Orgs.renewInvite(q, { orgId: c.req.param('id') }, c.req.param('invite'), o))));
+  });
+  app.delete('/orgs/:id/invites/:invite', async (c) => {
+    const o = await need(c);
+    await db.tx((q) => Orgs.cancelInvite(q, { orgId: c.req.param('id') }, c.req.param('invite'), o));
+    return c.json({ ok: true });
+  });
+
+  // The token comes in the body, so it isn't in any server's request log.
+  const inviteToken = async (c: Context<Env>) => {
+    const keys = [`invite-ip:${clientIp(c)}`];
+    if (lookInviteLimiter.blocked(keys)) throw new G.ApiError(429, 'Too many attempts. Wait 15 minutes and try again.');
+    const b = await body(c);
+    return { b, token: text(b.token, 100), miss: (err: unknown) => { if (err instanceof G.ApiError && err.status === 404) lookInviteLimiter.fail(keys); throw err; } };
+  };
+  app.post('/invites/look', async (c) => {
+    const { token, miss } = await inviteToken(c);
+    return c.json(await Orgs.inviteInfo(db, token).catch(miss));
+  });
+  app.post('/invites/accept', async (c) => {
+    const { b, token, miss } = await inviteToken(c);
+    const o = await signedIn(c);
+    const done = await db.tx((q) => Orgs.acceptInvite(q, token, o, { name: text(b.name, 100), password: typeof b.password === 'string' ? b.password : '' })).catch(miss);
+    if (done.session) setCookie(c, A.SESSION_COOKIE, done.session, { httpOnly: true, secure, sameSite: 'Lax', path: '/api', maxAge: A.SESSION_DAYS * 86_400 });
+    return c.json({ slug: done.slug });
   });
 
   /* ---------------- organiser: games ---------------- */
@@ -486,7 +586,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/games', async (c) => {
     const b = await body(c);
-    const created = await org(c, (q) => G.createGame(q, me(c).id, { title: text(b.title), slug: text(b.slug, 64) || undefined, hunt: b.hunt, orgId: c.get('keyOrg') }));
+    const created = await org(c, async (q) => {
+      await Orgs.mustBeMember(q, me(c).id);
+      return G.createGame(q, me(c).id, { title: text(b.title), slug: text(b.slug, 64) || undefined, hunt: b.hunt, orgId: c.get('keyOrg') });
+    });
     return c.json(created, 201);
   });
 
@@ -582,6 +685,34 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.get('/organiser/games/:slug/members', async (c) => {
     const members = await org(c, async (q) => G.listMembers(q, await G.gameFor(q, c.req.param('slug'), who(c), O.ANY)));
     return c.json({ members, you: me(c).id });
+  });
+
+  // Adding someone: at once if they're in the game's organisation, else an emailed invite as a Guest.
+  app.get('/organiser/games/:slug/invites', async (c) => c.json({ invites: await org(c, async (q) => Orgs.gameInvites(q, await G.gameFor(q, c.req.param('slug'), who(c), ['owner']))) }));
+  app.post('/organiser/games/:slug/invites', async (c) => {
+    const b = await body(c);
+    const role = text(b.role);
+    if (!Orgs.isGameRole(role)) throw new G.ApiError(400, `Role must be one of ${A.ROLES.join(', ')}.`);
+    const out = await org(c, async (q) => {
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
+      const r = await Orgs.addToGame(q, game, me(c), text(b.email), role);
+      if ('added' in r) await G.setMember(q, game, text(b.email), role);
+      else mayInvite(me(c));
+      return r;
+    });
+    return 'added' in out ? c.json({ added: true }) : c.json(await deliver(c, me(c), out.invite), 201);
+  });
+  app.post('/organiser/games/:slug/invites/:invite/resend', async (c) => {
+    const inv = await org(c, async (q) => {
+      const game = await G.gameFor(q, c.req.param('slug'), who(c), ['owner']);
+      mayInvite(me(c));
+      return Orgs.renewInvite(q, { gameId: game.id }, c.req.param('invite'), me(c));
+    });
+    return c.json(await deliver(c, me(c), inv));
+  });
+  app.delete('/organiser/games/:slug/invites/:invite', async (c) => {
+    await org(c, async (q) => Orgs.cancelInvite(q, { gameId: (await G.gameFor(q, c.req.param('slug'), who(c), ['owner'])).id }, c.req.param('invite'), me(c)));
+    return c.json({ ok: true });
   });
 
   app.delete('/organiser/games/:slug/members/:organiserId', async (c) => {
