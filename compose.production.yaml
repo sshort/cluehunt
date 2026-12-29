@@ -43,6 +43,8 @@ services:
       CLUEHUNT_PUBLIC_URL: ${CLUEHUNT_PUBLIC_URL:-https://hunt.shortcentral.com}
       RESEND_API_KEY: ${RESEND_API_KEY:?Set the Resend API key}
       MAIL_FROM: ${MAIL_FROM:?Set a verified Cluehunt sender}
+      # The database lock on organiser routes: "on" or empty (docs/BUILD_PLAN.md → Phase 3).
+      CLUEHUNT_RLS: ${CLUEHUNT_RLS:-}
     expose:
       - "3000"
     depends_on:

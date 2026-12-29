@@ -449,7 +449,124 @@ end $$;
 create trigger organisers_join_default after insert on organisers for each row execute function join_default_org();
 `,
   },
+  {
+    // Organisations, phase 3: the database lock. Row-level security on everything that belongs to
+    // a game or an organisation, keyed on what server/scope.ts sets for an organiser route
+    // (cluehunt.organiser_id, cluehunt.key_org). It binds only the cluehunt_organiser role, which
+    // organiser routes switch to inside their transaction when CLUEHUNT_RLS=on. The database login
+    // owns the tables and so is never bound (no FORCE): players' phones, sign-in, admin lists,
+    // migrations and older images run exactly as before. The functions below run as the owner
+    // (security definer), so policies can look at memberships without looking at themselves. They
+    // keep the search_path of this migration: production's tables are in schema cluehunt, not public.
+    id: '022_row_level_security',
+    sql: `
+create function cluehunt_me() returns text language sql stable as $$ select nullif(current_setting('cluehunt.organiser_id', true), '') $$;
+create function cluehunt_key_org() returns text language sql stable as $$ select nullif(current_setting('cluehunt.key_org', true), '') $$;
+
+-- The organisations this request may use (an API key: only its own).
+create function cluehunt_my_orgs() returns setof text language sql stable security definer set search_path from current as $$
+  select org_id from org_members where organiser_id = cluehunt_me() and (cluehunt_key_org() is null or org_id = cluehunt_key_org())
+$$;
+-- The games this request may open: as server/access.ts ROLE_SQL decides, in the database.
+create function cluehunt_open_games() returns setof text language sql stable security definer set search_path from current as $$
+  select g.id from games g
+  where (cluehunt_key_org() is null or g.org_id = cluehunt_key_org())
+    and (g.id in (select game_id from game_members where organiser_id = cluehunt_me())
+         or g.org_id in (select org_id from org_members where organiser_id = cluehunt_me() and role = 'admin'))
+$$;
+-- A game this organiser has just made, before they are on it (createGame adds them as owner next).
+create function cluehunt_made_by_me(game text) returns boolean language sql stable security definer set search_path from current as $$
+  select exists (select 1 from games where id = game and created_by = cluehunt_me())
+$$;
+-- Links are unique across the site: checking one needs every game's (it says only taken or free).
+create function cluehunt_taken_slugs(except_id text) returns setof text language sql stable security definer set search_path from current as $$
+  select slug from games where id <> except_id
+$$;
+
+alter table games enable row level security;
+create policy games_open on games for select using (id in (select cluehunt_open_games()));
+create policy games_change on games for update using (id in (select cluehunt_open_games())) with check (id in (select cluehunt_open_games()));
+create policy games_delete on games for delete using (id in (select cluehunt_open_games()));
+create policy games_make on games for insert with check (created_by = cluehunt_me() and (cluehunt_key_org() is null or org_id = cluehunt_key_org()));
+
+alter table game_members enable row level security;
+create policy game_members_open on game_members for all using (game_id in (select cluehunt_open_games()))
+  with check (game_id in (select cluehunt_open_games()) or (organiser_id = cluehunt_me() and cluehunt_made_by_me(game_id)));
+
+alter table hunt_drafts enable row level security;
+create policy hunt_drafts_open on hunt_drafts for all using (game_id in (select cluehunt_open_games())) with check (game_id in (select cluehunt_open_games()));
+alter table hunt_versions enable row level security;
+create policy hunt_versions_open on hunt_versions for all using (game_id in (select cluehunt_open_games())) with check (game_id in (select cluehunt_open_games()));
+alter table teams enable row level security;
+create policy teams_open on teams for all using (game_id in (select cluehunt_open_games())) with check (game_id in (select cluehunt_open_games()));
+alter table players enable row level security;
+create policy players_open on players for all using (game_id in (select cluehunt_open_games())) with check (game_id in (select cluehunt_open_games()));
+alter table events enable row level security;
+create policy events_open on events for all using (game_id in (select cluehunt_open_games())) with check (game_id in (select cluehunt_open_games()));
+alter table game_state enable row level security;
+create policy game_state_open on game_state for all using (game_id in (select cluehunt_open_games())) with check (game_id in (select cluehunt_open_games()));
+alter table past_runs enable row level security;
+create policy past_runs_open on past_runs for all using (game_id in (select cluehunt_open_games())) with check (game_id in (select cluehunt_open_games()));
+alter table run_log enable row level security;
+create policy run_log_open on run_log for all using (game_id in (select cluehunt_open_games())) with check (game_id in (select cluehunt_open_games()));
+
+-- Pictures: a game's, or a Workshop picture of yours or your organisation's.
+alter table media enable row level security;
+create policy media_open on media for select using (
+  game_id in (select cluehunt_open_games())
+  or (game_id is null and (cluehunt_key_org() is null or org_id = cluehunt_key_org()) and (owner_id = cluehunt_me() or org_id in (select cluehunt_my_orgs()))));
+create policy media_make on media for insert with check (game_id in (select cluehunt_open_games()) or (game_id is null and owner_id = cluehunt_me()));
+create policy media_change on media for update using (game_id in (select cluehunt_open_games()) or (game_id is null and owner_id = cluehunt_me()));
+create policy media_delete on media for delete using (game_id in (select cluehunt_open_games()) or (game_id is null and owner_id = cluehunt_me()));
+
+-- Workshop: see your organisations' puzzles; change only your own.
+alter table workshop_puzzles enable row level security;
+create policy workshop_open on workshop_puzzles for select using (
+  (cluehunt_key_org() is null or org_id = cluehunt_key_org()) and (owner_id = cluehunt_me() or org_id in (select cluehunt_my_orgs())));
+create policy workshop_change on workshop_puzzles for update using (
+  (cluehunt_key_org() is null or org_id = cluehunt_key_org()) and (owner_id = cluehunt_me() or org_id in (select cluehunt_my_orgs())))
+  with check (owner_id = cluehunt_me());
+create policy workshop_delete on workshop_puzzles for delete using (owner_id = cluehunt_me());
+create policy workshop_make on workshop_puzzles for insert with check (owner_id = cluehunt_me());
+
+-- The role organiser routes switch to. Made here when the database login may make roles; else a
+-- superuser makes it once (docs/BUILD_PLAN.md → Phase 3). migrate() grants it the tables each run.
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'cluehunt_organiser') then
+    begin
+      create role cluehunt_organiser nologin;
+    exception when insufficient_privilege then
+      raise notice 'cluehunt: could not create role cluehunt_organiser; a superuser must (see BUILD_PLAN Phase 3)';
+    end;
+  end if;
+end $$;
+`,
+  },
 ];
+
+/**
+ * Give the organiser role (phase 3) what organiser routes use: every table, sequence and function,
+ * including any a later migration adds, and let the database login switch to it. Run by migrate()
+ * each time. Does nothing, and says so, where the role doesn't exist or the login may not grant it.
+ */
+const GRANT_ORGANISER_ROLE = `
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'cluehunt_organiser') then
+    execute format('grant usage on schema %I to cluehunt_organiser', current_schema());
+    execute format('grant select, insert, update, delete on all tables in schema %I to cluehunt_organiser', current_schema());
+    execute format('grant usage, select on all sequences in schema %I to cluehunt_organiser', current_schema());
+    execute format('grant execute on all functions in schema %I to cluehunt_organiser', current_schema());
+    if not pg_has_role(current_user, 'cluehunt_organiser', 'SET') then
+      begin
+        execute format('grant cluehunt_organiser to %I', current_user);
+      exception when others then
+        raise notice 'cluehunt: could not grant cluehunt_organiser to %: %', current_user, sqlerrm;
+      end;
+    end if;
+  end if;
+end $$;`;
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */
 export async function migrate(db: Db, log: (m: string) => void = () => {}): Promise<string[]> {
@@ -465,6 +582,7 @@ export async function migrate(db: Db, log: (m: string) => void = () => {}): Prom
       await q.query('insert into schema_migrations (id) values ($1)', [m.id]);
       applied.push(m.id);
     }
+    await q.exec(GRANT_ORGANISER_ROLE);
     log(applied.length ? `applied ${applied.length} migration(s)` : 'schema up to date');
     return applied;
   });
