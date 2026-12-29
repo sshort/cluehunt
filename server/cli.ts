@@ -2,7 +2,8 @@
 // with `npm run cli -- …`. All need DATABASE_URL.
 //
 //   migrate                                apply schema migrations, then store any pictures
-//                                          still carried inside hunts as uploads
+//                                          still carried inside hunts as uploads, and open to
+//                                          anyone only the pictures phones are sent
 //   organiser add <email> [name…]          bootstrap an organiser and email a one-use password setup link
 //   import <hunt-file> <slug> [owner-email] [--publish] [--demo]
 //                                          make game <slug> from a hunt file (e.g. hunts/*.hunt.json),
@@ -17,6 +18,7 @@ import { addOrganiser, createPasswordReset, ROLES, type Role } from './auth';
 import { pgDb, type Db } from './db';
 import { importDeviceGame, moveInlinePictures, setMember } from './games';
 import { migrate } from './migrations';
+import { refreshPictureAccess } from './pictureAccess';
 import { sendPasswordResetEmail } from './mail';
 
 const USAGE = `usage:
@@ -32,6 +34,8 @@ export async function run(db: Db, args: string[], log: (m: string) => void = con
     // Data, not schema: pictures still carried inside hunts become uploads (a no-op once done).
     const n = await moveInlinePictures(db, log);
     if (n) log(`stored ${n} inline picture(s) as uploads`);
+    // Which pictures phones load without signing in, by what this image sends them (before it serves).
+    await refreshPictureAccess(db, log);
   } else if (cmd === 'organiser' && sub === 'add' && rest[0]) {
     const created = await db.tx(async (q) => {
       const o = await addOrganiser(q, rest[0], rest.slice(1).join(' '), randomBytes(32).toString('base64url'), false, true);

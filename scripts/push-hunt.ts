@@ -52,7 +52,8 @@ async function withMissingPictures(hunt: unknown, media: Record<string, string>)
   let inlined = 0;
   const missing = new Set<string>();
   for (const url of Object.keys(media)) {
-    const r = await fetch(`${base}${url}`, { method: 'HEAD' }).catch(() => null);
+    // With the key: pictures only organisers see answer only to them.
+    const r = await fetch(`${base}${url}`, { method: 'HEAD', headers: { authorization: `Bearer ${key}` } }).catch(() => null);
     if (!r?.ok) missing.add(url);
   }
   const walk = (v: unknown): unknown => {

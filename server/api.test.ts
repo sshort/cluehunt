@@ -83,8 +83,9 @@ describe('migrations and CLI', () => {
       const v1 = (await db.query<{ hunt: { sitePlan: string } }>('select hunt from hunt_versions where game_id = $1', [g.id])).rows[0].hunt;
       expect(draft.sitePlan).toMatch(/^\/api\/media\/m_/);
       expect(v1.sitePlan).toBe(draft.sitePlan); // one upload for the same picture
-      const pic = await app.request(draft.sitePlan);
-      expect([pic.status, pic.headers.get('content-type')]).toEqual([200, 'image/png']);
+      // Only organisers use this site plan (the hunt doesn't show players the plan): no one signed in sees it.
+      expect((await app.request(draft.sitePlan)).status).toBe(404);
+      expect((await db.query<{ content_type: string; players: boolean }>('select content_type, players from media where id = $1', [draft.sitePlan.split('/').pop()])).rows[0]).toEqual({ content_type: 'image/png', players: false });
     } finally {
       await db.query("delete from games where slug = 'pic-copy'");
     }
@@ -666,17 +667,20 @@ describe('play', () => {
     }
   });
 
-  it('stores pictures for editors and serves them to anyone, cached forever', async () => {
+  it('stores pictures for editors and serves them to organisers who can open the game, cached forever', async () => {
     const owner = await login('owner@example.com');
     // A 1×1 PNG.
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
     const up = await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'image/png', data: png } });
     expect(up.status).toBe(201);
     expect(up.json.url).toMatch(/^\/api\/media\/m_[0-9a-f-]{36}$/);
-    const res = await app.request(up.json.url);
+    // Not in a published version yet, so not for players: organisers who can open the game only.
+    expect((await app.request(up.json.url)).status).toBe(404);
+    expect((await app.request(up.json.url, { headers: { cookie: await login('other@example.com') } })).status).toBe(404);
+    const res = await app.request(up.json.url, { headers: { cookie: owner } });
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/png');
-    expect(res.headers.get('cache-control')).toContain('immutable');
+    expect(res.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect(Buffer.from(await res.arrayBuffer()).toString('base64')).toBe(png);
     // Wrong type, a lie about the type, too big, not signed in, not an editor, unknown id.
     expect((await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'image/gif', data: png } })).status).toBe(400);
@@ -694,7 +698,7 @@ describe('play', () => {
     const pdf = Buffer.from('%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n').toString('base64');
     const up = await call('POST', '/organiser/games/sedgeford/media', { cookie: owner, body: { type: 'application/pdf', data: pdf } });
     expect(up.status).toBe(201);
-    const res = await app.request(up.json.url);
+    const res = await app.request(up.json.url, { headers: { cookie: owner } });
     expect([res.status, res.headers.get('content-type')]).toEqual([200, 'application/pdf']);
     // A picture can't claim to be a PDF, nor a PDF a picture; a PDF over 5 MB is refused.
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -712,7 +716,7 @@ describe('play', () => {
     expect(after).toMatchObject({ label: 'How to play', fileName: 'how-to-play.pdf', pack: 'player', perTeam: true, pages: [{ w: 148, h: 210 }] });
     expect(after.path).toMatch(/^\/api\/media\/m_/);
     expect(after.pages[0].src).toMatch(/^\/api\/media\/m_/);
-    expect((await app.request(after.path)).headers.get('content-type')).toBe('application/pdf');
+    expect((await app.request(after.path, { headers: { cookie: owner } })).headers.get('content-type')).toBe('application/pdf');
   });
 
   it('streams a change notice to organiser devices when a phone writes', async () => {

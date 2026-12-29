@@ -10,6 +10,9 @@ import { exportPackage, parseHuntFile } from '../src/shared/io';
 import { slugError, slugify, uniqueSlug } from '../src/shared/slug';
 import type { DB, Hunt, KitItem, RehearsalCheck, SetupItem } from '../src/shared/types';
 import type { Role } from './auth';
+import { ROLE_SQL, type Who } from './access';
+import { markPlayerPictures } from './pictureAccess';
+export type { Who } from './access';
 import type { Db, Queryable } from './db';
 
 export class ApiError extends Error {
@@ -94,6 +97,7 @@ export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerI
   await q.query('insert into hunt_drafts (game_id, hunt, saved_at, saved_by) values ($1, $2, $3, $4)', [id, JSON.stringify(d.draft), new Date(d.draftSavedAt), ownerId]);
   for (const v of d.versions) {
     await q.query('insert into hunt_versions (game_id, version, hunt, published_at, published_by) values ($1, $2, $3, $4, $5)', [id, v.version, JSON.stringify(v.hunt), new Date(v.publishedAt), ownerId]);
+    await markPlayerPictures(q, id, v.hunt);
   }
   for (const t of d.teams) {
     await q.query('insert into teams (game_id, id, name, code, wave, session, bot, clue_set_id) values ($1, $2, $3, $4, $5, $6, $7, $8)', [id, t.id, t.name, t.code, t.wave, t.session, !!t.bot, t.clueSetId ?? null]);
@@ -111,22 +115,6 @@ export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerI
   ]);
   return { id, slug, title };
 }
-
-/**
- * Who is asking: an organiser, and when they came with an API key, the one organisation that key
- * works for (a key never reaches another organisation's games, even its owner's).
- */
-export type Who = { id: string; keyOrg?: string | null };
-
-/**
- * Each game's role for this organiser, as SQL over `games g` ($1 = organiser id, $2 = key org or
- * null): their role on the game, or owner when they run its organisation (an organisation's admins
- * can open every game in it). Null: not theirs to open.
- */
-const ROLE_SQL = `case
-    when ($2::text is null or g.org_id = $2) and exists (select 1 from org_members om where om.org_id = g.org_id and om.organiser_id = $1 and om.role = 'admin') then 'owner'
-    when ($2::text is null or g.org_id = $2) then (select m.role from game_members m where m.game_id = g.id and m.organiser_id = $1)
-  end`;
 
 export async function myGames(q: Queryable, who: Who) {
   const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string; created_at: string; demo: boolean; tags: string[] }>(
@@ -246,6 +234,8 @@ export async function publish(q: Queryable, game: GameRow, organiserId: string) 
      returning version, published_at`,
     [game.id, organiserId],
   )).rows[0];
+  // Phones fetch the new version's pictures without signing in.
+  if (draft) await markPlayerPictures(q, game.id, draft);
   // The crew's setup list and rehearsal checks follow the published checkpoints (and each
   // Builder team's own photos, props and landmarks), keeping what's been placed or tested.
   const st = (await q.query<{ setup: SetupItem[]; rehearsal: RehearsalCheck[] }>('select setup, rehearsal from game_state where game_id = $1 for update', [game.id])).rows[0];
@@ -404,14 +394,15 @@ export async function storeMedia(q: Queryable, to: { gameId: string | null; orga
   const sniffed = sniffImage(bytes);
   if (sniffed !== type) throw new ApiError(400, `That file isn’t the ${pdf ? 'PDF' : 'picture type'} it says it is.`);
   const id = `m_${randomUUID()}`;
-  await q.query('insert into media (id, game_id, owner_id, content_type, bytes, size, created_by) values ($1, $2, $3, $4, $5, $6, $7)', [id, to.gameId, to.gameId ? null : to.organiserId, type, bytes, bytes.length, to.organiserId]);
+  // Organisers only until a published version shows it to players (server/pictureAccess.ts).
+  await q.query('insert into media (id, game_id, owner_id, content_type, bytes, size, created_by, players) values ($1, $2, $3, $4, $5, $6, $7, false)', [id, to.gameId, to.gameId ? null : to.organiserId, type, bytes, bytes.length, to.organiserId]);
   return { url: `/api/media/${id}`, size: bytes.length };
 }
 
-export async function media(q: Queryable, id: string): Promise<{ contentType: string; bytes: Uint8Array } | null> {
+export async function media(q: Queryable, id: string): Promise<{ contentType: string; bytes: Uint8Array; players: boolean } | null> {
   if (!/^m_[0-9a-f-]{36}$/.test(id)) return null;
-  const r = (await q.query<{ content_type: string; bytes: Uint8Array }>('select content_type, bytes from media where id = $1', [id])).rows[0];
-  return r ? { contentType: r.content_type, bytes: r.bytes } : null;
+  const r = (await q.query<{ content_type: string; bytes: Uint8Array; players: boolean }>('select content_type, bytes, players from media where id = $1', [id])).rows[0];
+  return r ? { contentType: r.content_type, bytes: r.bytes, players: r.players } : null;
 }
 
 const INLINE_PICTURE = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/;
