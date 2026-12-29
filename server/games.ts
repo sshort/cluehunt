@@ -143,7 +143,7 @@ export interface RunSummary {
 }
 
 /** Where each game's live run is, for the games lists: from its teams, players and wave/pause/end events. */
-async function runSummaries(q: Queryable, ids: string[]): Promise<Map<string, RunSummary>> {
+export async function runSummaries(q: Queryable, ids: string[]): Promise<Map<string, RunSummary>> {
   const out = new Map<string, RunSummary>(ids.map((id) => [id, { status: 'waiting', teams: 0, players: 0, startedAt: null }]));
   if (!ids.length) return out;
   const counts = (await q.query<{ game_id: string; teams: number; players: number }>(

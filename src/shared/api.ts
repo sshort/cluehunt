@@ -109,6 +109,7 @@ export interface Account extends Organiser {
   createdAt: string;
   games: number;
   suspended: boolean;
+  lastSignInAt: string | null;
 }
 
 export type { PasswordRule as PasswordPolicy } from './password';
@@ -131,6 +132,10 @@ export interface ServerGame {
   /** Where its live run is: not started (waiting), live, paused or ended; who has joined. */
   run?: { status: 'waiting' | 'live' | 'paused' | 'ended'; teams: number; players: number; startedAt: number | null };
 }
+
+/** An organisation and a game as site administrators see them (server/oversight.ts). */
+export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number }
+export interface SiteGame { id: string; slug: string; title: string; org: string; demo: boolean; version: number | null; createdAt: string; bytes: number; owners: string[]; ownerless: boolean; deletedAt: string | null; run: NonNullable<ServerGame['run']> }
 
 /** A deleted game, kept 30 days. */
 export interface BinnedGame { id: string; slug: string; title: string; org: string; deletedAt: string; deletedBy: string; goesAt: string }
@@ -214,6 +219,11 @@ export const api = {
   remoteSignInInfo: (id: string) => call<{ displayCode: string; approved: boolean }>('GET', `/auth/remote/${s(id)}`),
   approveRemoteSignIn: (id: string) => call<{ ok: true }>('POST', `/auth/remote/${s(id)}/approve`, {}),
   claimRemoteSignIn: (id: string, verifier: string) => call<{ status: 'pending' | 'expired' | 'approved' }>('POST', `/auth/remote/${s(id)}/claim`, { verifier }),
+  siteOrgs: () => call<{ orgs: SiteOrg[]; lock: boolean }>('GET', '/auth/orgs'),
+  makeOrg: (name: string, email: string) => call<{ id: string } | ({ id: string } & Invited)>('POST', '/auth/orgs', { name, email }, undefined, 20_000),
+  siteGames: () => call<{ games: SiteGame[] }>('GET', '/auth/games'),
+  siteRestoreGame: (id: string) => call<{ ok: true }>('POST', `/auth/games/${s(id)}/restore`, {}),
+  giveOwner: (id: string, email: string) => call<{ ok: true }>('PUT', `/auth/games/${s(id)}/owner`, { email }),
   suspendAccount: (id: string, suspended: boolean) => call<{ accounts: Account[] }>('PUT', `/auth/accounts/${s(id)}`, { suspended }),
   signOutAccount: (id: string) => call<{ signedOut: number }>('POST', `/auth/accounts/${s(id)}/sign-out`, {}),
   signOutOthers: () => call<{ signedOut: number }>('POST', '/auth/sign-out-others', {}),

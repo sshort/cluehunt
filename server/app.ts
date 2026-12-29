@@ -19,6 +19,9 @@
 //   PUT  /api/auth/accounts/:id {siteAdmin?, suspended?}  site administrators: change an account's role, suspend it
 //   POST /api/auth/accounts/:id/sign-out     site administrators: sign it out everywhere
 //   POST /api/auth/sign-out-others           sign out my other devices
+//   GET/POST /api/auth/orgs {name, email}    site administrators: every organisation; make one, inviting its first admin
+//   GET  /api/auth/games                     site administrators: every game's name, status and people, never its contents
+//   POST /api/auth/games/:id/restore, PUT /api/auth/games/:id/owner {email}   out of the bin; a new owner when it has none
 //   GET  /api/auth/activity?before           site administrators: everything in the activity log
 //   GET  /api/orgs/:id/activity?before       an organisation's activity (its admins)
 //   GET  /api/orgs                           organisations I manage (site administrators: all)
@@ -83,6 +86,7 @@ import { organiserMaySee } from './pictureAccess';
 import * as G from './games';
 import * as O from './organiser';
 import * as Orgs from './orgs';
+import * as Site from './oversight';
 import * as P from './play';
 import * as W from './workshop';
 import * as L from './live';
@@ -415,6 +419,31 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const n = Number(c.req.query('before'));
     return Number.isSafeInteger(n) && n > 0 ? n : undefined;
   };
+  app.get('/auth/orgs', async (c) => {
+    await admin(c);
+    return c.json({ orgs: await Site.siteOrgs(db), lock: await lock() });
+  });
+  app.post('/auth/orgs', async (c) => {
+    const by = await admin(c);
+    const b = await body(c);
+    const made = await db.tx((q) => Site.createOrg(q, by, text(b.name, 100), text(b.email)));
+    return c.json({ id: made.id, ...(made.invite ? await deliver(c, by, made.invite) : {}) }, 201);
+  });
+  app.get('/auth/games', async (c) => {
+    await admin(c);
+    return c.json({ games: await Site.siteGames(db) });
+  });
+  app.post('/auth/games/:id/restore', async (c) => {
+    const by = await admin(c);
+    await db.tx((q) => Site.siteRestore(q, by, c.req.param('id')));
+    return c.json({ ok: true });
+  });
+  app.put('/auth/games/:id/owner', async (c) => {
+    const by = await admin(c);
+    const b = await body(c);
+    await db.tx((q) => Site.giveOwner(q, by, c.req.param('id'), text(b.email)));
+    return c.json({ ok: true });
+  });
   app.get('/auth/activity', async (c) => {
     await admin(c);
     return c.json(await db.tx((q) => readActivity(q, null, before(c))));
