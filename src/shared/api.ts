@@ -108,7 +108,7 @@ export type OrgRole = 'admin' | 'member';
 export interface MyOrg { id: string; name: string; role: OrgRole | null }
 export interface OrgPerson { id: string; email: string; name: string; role: OrgRole | 'guest'; games: number; suspended: boolean }
 export interface Invite { id: string; email: string; role: string; gameTitle: string | null; invitedBy: string | null; expiresAt: string; expired: boolean }
-export interface OrgDetail { org: { id: string; name: string; guestInvites: boolean; role: OrgRole | null }; people: OrgPerson[]; invites: Invite[]; you: string }
+export interface OrgDetail { org: { id: string; name: string; guestInvites: boolean; role: OrgRole | null }; people: OrgPerson[]; invites: Invite[]; you: string; limits: Limits; usage: Usage }
 /** An invite was made: whether its email went, and (site administrators only) the link if it didn't. */
 export interface Invited { invited: string; emailed: boolean; link?: string }
 export interface InviteInfo { email: string; role: string; org: string; game: string | null; inviter: string | null; hasAccount: boolean }
@@ -123,6 +123,7 @@ export interface Account extends Organiser {
 
 export type { PasswordRule as PasswordPolicy } from './password';
 import type { PasswordRule as PasswordPolicy } from './password';
+import type { Limits, Usage } from './limits';
 import type { SiteGamesQuery } from './siteGames';
 
 export interface ServerGame {
@@ -145,7 +146,7 @@ export interface ServerGame {
 }
 
 /** An organisation and a game as site administrators see them (server/oversight.ts). */
-export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number }
+export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number; limits: Limits; usage: Usage }
 export interface SiteGame { id: string; slug: string; title: string; org: string; orgId: string; lastActivityAt: string; demo: boolean; version: number | null; createdAt: string; bytes: number; owners: string[]; ownerless: boolean; deletedAt: string | null; run: NonNullable<ServerGame['run']> }
 
 /** A page of them; `running` counts every game, whatever is picked. */
@@ -243,6 +244,7 @@ export const api = {
   confirmCode: (code: string) => call<{ ok: true }>('POST', '/auth/second-step/confirm', { code }),
   siteOrgs: () => call<{ orgs: SiteOrg[]; lock: boolean }>('GET', '/auth/orgs'),
   makeOrg: (name: string, email: string) => call<{ id: string } | ({ id: string } & Invited)>('POST', '/auth/orgs', { name, email }, undefined, 20_000),
+  setOrgLimits: (id: string, limits: Limits) => call<{ ok: true }>('PUT', `/auth/orgs/${s(id)}/limits`, limits),
   siteGames: (q: SiteGamesQuery) => call<SiteGamesPage>('GET', `/auth/games?${new URLSearchParams({ text: q.text, org: q.org, show: q.show, sort: q.sort, page: String(q.page) })}`),
   readVisit: (id: string) => call<SupportVisit>('GET', `/auth/games/${s(id)}/visit`),
   startVisit: (id: string, reason: string) => call<{ until: string }>('POST', `/auth/games/${s(id)}/visit`, { reason }),

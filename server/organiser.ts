@@ -6,6 +6,7 @@
 // - teams, and events from the Games Master: by id
 import { randomUUID } from 'node:crypto';
 import { cleanDay, EVENT_KINDS, gmPointsData, normalizeCode, sessionState, STALE_END_MS } from '../src/shared/engine';
+import { roomForGame } from './limits';
 import type { DB, Hunt, HuntEvent, KitItem, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from '../src/shared/types';
 import { cleanDevice, note } from './runLog';
 import { ROLES, type Role } from './auth';
@@ -360,6 +361,7 @@ export async function copyAsDemo(q: Queryable, game: Game, organiserId: string, 
   await mustBeMember(q, organiserId, org); // the copy joins the original's organisation
   const problem = await slugProblem(q, slug);
   if (problem) throw new ApiError(409, problem);
+  await roomForGame(q, org, organiserId);
   const id = `g_${randomUUID()}`;
   const title = `${game.title.replace(/ \(demo\)$/, '')} (demo)`;
   await q.query('insert into games (id, slug, title, created_by, demo, tags, org_id) select $1, $2, $3, $4, true, tags, org_id from games where id = $5', [id, slug, title, organiserId, game.id]);

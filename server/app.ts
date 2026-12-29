@@ -24,6 +24,7 @@
 //   POST /api/auth/second-step/options, POST …/confirm {response} | {code}   confirm it's me, for this sign-in
 //   POST /api/auth/sign-out-others           sign out my other devices
 //   GET/POST /api/auth/orgs {name, email}    site administrators: every organisation; make one, inviting its first admin
+//   PUT  /api/auth/orgs/:id/limits {people, games, bytes}   site administrators: its limits (null: none)
 //   GET  /api/auth/games?text&org&show&sort&page   site administrators: a page of every organisation's games: name, status
 //                                            and people, never contents; and how many run now, whatever is picked
 //   POST /api/auth/games/:id/restore, PUT /api/auth/games/:id/owner {email}   out of the bin; a new owner when it has none
@@ -92,6 +93,7 @@ import { organiserMaySee } from './pictureAccess';
 import * as G from './games';
 import * as O from './organiser';
 import * as Orgs from './orgs';
+import { setLimits } from './limits';
 import * as Site from './oversight';
 import { pickSiteGames, siteQuery } from '../src/shared/siteGames';
 import * as S from './secondStep';
@@ -499,6 +501,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const b = await body(c);
     const made = await db.tx((q) => Site.createOrg(q, by, text(b.name, 100), text(b.email)));
     return c.json({ id: made.id, ...(made.invite ? await deliver(c, by, made.invite) : {}) }, 201);
+  });
+  app.put('/auth/orgs/:id/limits', async (c) => {
+    const by = await admin(c);
+    const b = await body(c);
+    await db.tx((q) => setLimits(q, by, c.req.param('id'), b));
+    return c.json({ ok: true });
   });
   app.get('/auth/games', async (c) => {
     await admin(c);

@@ -5,7 +5,8 @@ import { Link } from 'react-router-dom';
 import { api, type SiteGame, type SiteGamesPage, type SiteOrg } from '../shared/api';
 import { STATUS_NAMES } from '../shared/gameList';
 import { SITE_SHOW, SITE_SORTS, type SiteGamesQuery } from '../shared/siteGames';
-import { invitedMessage, ToldNote, type Told } from './Organisation';
+import { LIMIT_MAX, MB, NEW_ORG_LIMITS, sizeText, type Limits } from '../shared/limits';
+import { invitedMessage, ToldNote, UsageText, type Told } from './Organisation';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const size = (b: number) => (b < 100_000 ? `${Math.round(b / 1000)} KB` : `${(b / 1_000_000).toFixed(1)} MB`);
@@ -22,11 +23,27 @@ function useAsk() {
   return { busy, told, ask, setTold };
 }
 
+/** An organisation's limits; empty is none. Storage in MB. */
+function LimitsForm({ org, busy, onSave }: { org: SiteOrg; busy: boolean; onSave: (l: Limits) => void }) {
+  const show = (n: number | null) => (n === null ? '' : String(n));
+  const [people, setPeople] = useState(show(org.limits.people));
+  const [games, setGames] = useState(show(org.limits.games));
+  const [mb, setMb] = useState(show(org.limits.bytes === null ? null : Math.round(org.limits.bytes / MB)));
+  const read = (s: string, times = 1) => (s.trim() ? Number(s) * times : null);
+  const field = (label: string, value: string, set: (v: string) => void, max: number) => <label className="lbl" style={{ flex: '1 1 110px' }}>{label}<input className="fld sm" type="number" inputMode="numeric" min={1} max={max} step={1} placeholder="No limit" value={value} onChange={(e) => set(e.target.value)} /></label>;
+  return <form className="col" style={{ flex: '1 1 100%', gap: 8 }} aria-label={`Limits for ${org.name}`} onSubmit={(e) => { e.preventDefault(); onSave({ people: read(people), games: read(games), bytes: read(mb, MB) }); }}>
+    <div className="row wrap" style={{ gap: 8 }}>{field('People', people, setPeople, LIMIT_MAX.people)}{field('Games', games, setGames, LIMIT_MAX.games)}{field('Storage, MB', mb, setMb, LIMIT_MAX.bytes / MB)}</div>
+    <span className="small muted" style={{ lineHeight: 1.5 }}>Leave empty for no limit. Below what it has now, nothing is removed; nothing more can be added. A game being played is never held back.</span>
+    <button className="btn outline" style={{ alignSelf: 'flex-start' }} disabled={busy}>Save limits</button>
+  </form>;
+}
+
 export function SiteOrgs() {
   const [data, setData] = useState<{ orgs: SiteOrg[]; lock: boolean } | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const { busy, told, ask, setTold } = useAsk();
+  const [editing, setEditing] = useState('');
   const load = async () => setData(await api.siteOrgs());
   useEffect(() => { load().catch((e) => setTold({ ok: false, text: (e as Error).message })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const make = async (e: FormEvent) => {
@@ -46,16 +63,18 @@ export function SiteOrgs() {
         <div key={o.id} className="row wrap" style={{ gap: 10, padding: '10px 0', borderTop: '1px solid var(--line)' }}>
           <span className="col grow" style={{ gap: 1, minWidth: 200 }}>
             <b style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{o.name}</b>
-            <span className="small muted">{[plural(o.members, 'member'), plural(o.games, 'game'), `${size(o.bytes)} of pictures`, ...(o.invites ? [`${plural(o.invites, 'invite')} waiting`] : [])].join(' · ')}</span>
+            <span className="small muted"><UsageText usage={o.usage} limits={o.limits} />{o.invites > 0 && ` · ${plural(o.invites, 'invite')} waiting`}</span>
             <span className="small muted" style={{ overflowWrap: 'anywhere' }}>{o.admins.length ? `Run by ${o.admins.join(', ')}` : 'No admin yet'}</span>
           </span>
           <Link className="mini" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} to={`/account/organisation?id=${encodeURIComponent(o.id)}`} aria-label={`People in ${o.name}`}>People</Link>
+          <button type="button" className="mini" aria-label={`Limits for ${o.name}`} aria-expanded={editing === o.id} onClick={() => setEditing(editing === o.id ? '' : o.id)}>Limits</button>
+          {editing === o.id && <LimitsForm org={o} busy={busy} onSave={(l) => void ask(async () => { await api.setOrgLimits(o.id, l); await load(); setEditing(''); return { ok: true, text: `Limits for ${o.name} saved.` }; })} />}
         </div>
       ))}
     </section>
     <section className="card r16 col" aria-label="New organisation" style={{ gap: 10 }}>
       <h2>New organisation</h2>
-      <span className="small muted" style={{ lineHeight: 1.5 }}>Its first admin gets an invite by email, then invites everyone else. Use your own email to run it yourself.</span>
+      <span className="small muted" style={{ lineHeight: 1.5 }}>Its first admin gets an invite by email, then invites everyone else. Use your own email to run it yourself. It starts with room for {NEW_ORG_LIMITS.people} people, {NEW_ORG_LIMITS.games} games and {sizeText(NEW_ORG_LIMITS.bytes!)} of pictures; change that with <b>Limits</b> above.</span>
       <form className="col" onSubmit={(e) => void make(e)}>
         <label className="lbl">Name<input className="fld" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="lbl">First admin’s email<input className="fld" type="email" autoComplete="off" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>

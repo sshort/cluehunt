@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiFailure, type Invite, type Invited, type InviteInfo, type MyOrg, type OrgDetail, type OrgRole } from '../shared/api';
 import { buildPath, gmPath } from '../shared/slug';
+import { usageLines, type Limits, type Usage } from '../shared/limits';
 import { passwordProblem } from '../shared/password';
 import { ActivityLog } from './Activity';
 import { Frame, RuleChecklist, usePolicy } from './Account';
@@ -24,6 +25,11 @@ export function ToldNote({ told }: { told: Told }) {
     {told.link && <input className="fld sm" style={{ width: '100%', marginTop: 8 }} readOnly value={told.link} onFocus={(e) => e.target.select()} aria-label="Invite link" />}
   </div>;
 }
+
+/** What an organisation has, out of its limits; nearly full and full stand out. */
+export const UsageText = ({ usage, limits }: { usage: Usage; limits: Limits }) => <>{usageLines(usage, limits).map((l, i) => (
+  <span key={i}>{i > 0 && ' · '}<span style={l.near ? { color: l.full ? 'var(--error)' : 'var(--brass-text)', fontWeight: 600 } : undefined}>{l.text}{l.full && ' (full)'}</span></span>
+))}</>;
 
 /** Invites waiting to be accepted, to send again or cancel. */
 export function InviteList({ invites, busy, onResend, onCancel }: { invites: Invite[]; busy: boolean; onResend: (i: Invite) => void; onCancel: (i: Invite) => void }) {
@@ -89,6 +95,7 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
     {told && <ToldNote told={told} />}
     <section className="card r16 col" aria-label="People" style={{ gap: 10 }}>
       <h2>People in {d.org.name}</h2>
+      <span className="small" aria-label="What the organisation uses"><UsageText usage={d.usage} limits={d.limits} /></span>
       <span className="small muted" style={{ lineHeight: 1.5 }}>Admins open every game and manage people. Members make games, open the ones they’re on and share the Workshop. Guests only open the games they were invited to.</span>
       <div className="col" style={{ gap: 0 }}>
         {d.people.map((p) => (

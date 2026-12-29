@@ -3,6 +3,7 @@
 import { ANY_ROLE_SQL, type Who } from './access';
 import type { Db, Queryable } from './db';
 import { ApiError } from './games';
+import { isRunning, roomForGame } from './limits';
 
 export const BIN_DAYS = 30;
 export interface BinnedGame { id: string; slug: string; title: string; org: string; deletedAt: string; deletedBy: string; goesAt: string }
@@ -29,6 +30,7 @@ export async function binnedGame(q: Queryable, id: string, who: Who): Promise<{ 
 /** Put it back as it was: same link, codes, teams and progress. */
 export async function restoreGame(q: Queryable, id: string, who: Who) {
   const g = await binnedGame(q, id, who);
+  if (!(await isRunning(q, g.id))) await roomForGame(q, (await q.query<{ org_id: string }>('select org_id from games where id = $1', [g.id])).rows[0].org_id, null);
   await q.query('update games set deleted_at = null, deleted_by = null where id = $1', [g.id]);
   return g;
 }

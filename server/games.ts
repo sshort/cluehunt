@@ -13,12 +13,17 @@ import type { Role } from './auth';
 import { ROLE_SQL, type Who } from './access';
 import { markPlayerPictures } from './pictureAccess';
 export type { Who } from './access';
+import { roomForGame, roomForUpload } from './limits';
 import type { Db, Queryable } from './db';
 
 export class ApiError extends Error {
   constructor(public status: 400 | 401 | 403 | 404 | 409 | 429, message: string) {
     super(message);
   }
+}
+/** An organisation is full. Never swallowed, unlike a picture that can't be stored for another reason. */
+export class LimitError extends ApiError {
+  constructor(message: string) { super(409, message); }
 }
 
 export interface GameRow {
@@ -71,6 +76,7 @@ export async function createGame(q: Queryable, ownerId: string, opts: { title: s
   const slug = opts.slug || (await suggestSlug(q, title));
   const problem = await slugProblem(q, slug);
   if (problem) throw new ApiError(409, problem);
+  await roomForGame(q, opts.orgId ?? null, ownerId);
   const id = `g_${randomUUID()}`;
   // No organisation given: the maker's own (the database fills it in, migration 019).
   await q.query('insert into games (id, slug, title, created_by, org_id) values ($1, $2, $3, $4, $5)', [id, slug, title, ownerId, opts.orgId ?? null]);
@@ -91,6 +97,7 @@ export async function createGame(q: Queryable, ownerId: string, opts: { title: s
 export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerId: string | null, orgId: string | null = null): Promise<GameRow> {
   const problem = await slugProblem(q, slug);
   if (problem) throw new ApiError(409, problem);
+  await roomForGame(q, orgId, ownerId);
   const id = `g_${randomUUID()}`;
   const title = d.draft.title;
   await q.query('insert into games (id, slug, title, created_by, org_id) values ($1, $2, $3, $4, $5)', [id, slug, title, ownerId, orgId]);
@@ -384,12 +391,12 @@ export const MEDIA_MAX_BYTES = 1_500_000;
 export const PDF_MAX_BYTES = 5_000_000;
 
 /** Store a picture for a game; returns the URL the hunt refers to it by. */
-export async function saveMedia(q: Queryable, game: GameRow, organiserId: string | null, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
-  return storeMedia(q, { gameId: game.id, organiserId }, type, data);
+export async function saveMedia(q: Queryable, game: GameRow, organiserId: string | null, type: unknown, data: unknown, limits = true): Promise<{ url: string; size: number }> {
+  return storeMedia(q, { gameId: game.id, organiserId }, type, data, limits);
 }
 
 /** Store a picture for a game, or (no game) for an organiser's Workshop. */
-export async function storeMedia(q: Queryable, to: { gameId: string | null; organiserId: string | null; orgId?: string | null }, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
+export async function storeMedia(q: Queryable, to: { gameId: string | null; organiserId: string | null; orgId?: string | null }, type: unknown, data: unknown, limits = true): Promise<{ url: string; size: number }> {
   if (typeof type !== 'string' || !MEDIA_TYPES.has(type)) throw new ApiError(400, 'Upload a JPEG, PNG or WebP picture, or a PDF.');
   const pdf = type === 'application/pdf';
   const what = pdf ? 'PDF' : 'picture';
@@ -400,6 +407,7 @@ export async function storeMedia(q: Queryable, to: { gameId: string | null; orga
   if (bytes.length > max) throw new ApiError(400, `That ${what} is too big (${Math.round(bytes.length / 1000)} KB; the most is ${max / 1000} KB).`);
   const sniffed = sniffImage(bytes);
   if (sniffed !== type) throw new ApiError(400, `That file isn’t the ${pdf ? 'PDF' : 'picture type'} it says it is.`);
+  if (limits) await roomForUpload(q, to, bytes.length);
   const id = `m_${randomUUID()}`;
   // Organisers only until a published version shows it to players (server/pictureAccess.ts).
   await q.query('insert into media (id, game_id, owner_id, content_type, bytes, size, created_by, players, org_id) values ($1, $2, $3, $4, $5, $6, $7, false, $8)', [id, to.gameId, to.gameId ? null : to.organiserId, type, bytes, bytes.length, to.organiserId, to.orgId ?? null]);
@@ -418,9 +426,10 @@ const INLINE_PICTURE = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64
  * Pictures carried inside a hunt as data URLs, stored as the game's uploads instead and referred to
  * by /api/media/… URL, so the hunt stays small: phones and organisers' browsers fetch each picture
  * once rather than in every copy of the hunt (a few big pictures inline fill a browser's storage).
- * A picture that can't be stored (too big, an odd type) is left in place. Returns how many it stored.
+ * A picture that can't be stored (too big, an odd type) is left in place, but one the organisation has no
+ * room for stops the save. Returns how many it stored.
  */
-function pictureSwapper(q: Queryable, game: Pick<GameRow, 'id' | 'slug' | 'title'>, organiserId: string | null) {
+function pictureSwapper(q: Queryable, game: Pick<GameRow, 'id' | 'slug' | 'title'>, organiserId: string | null, limits = true) {
   const stored = new Map<string, string>();
   let count = 0;
   const swap = async (v: unknown): Promise<unknown> => {
@@ -429,9 +438,10 @@ function pictureSwapper(q: Queryable, game: Pick<GameRow, 'id' | 'slug' | 'title
       if (!m) return v;
       if (!stored.has(v)) {
         try {
-          stored.set(v, (await saveMedia(q, game as GameRow, organiserId, m[1], m[2])).url);
+          stored.set(v, (await saveMedia(q, game as GameRow, organiserId, m[1], m[2], limits)).url);
           count++;
-        } catch {
+        } catch (e) {
+          if (e instanceof LimitError) throw e;
           stored.set(v, v);
         }
       }
@@ -487,7 +497,7 @@ export async function moveInlinePictures(db: Db, log: (m: string) => void = () =
     const n = await db.tx(async (q) => {
       let stored = 0;
       const d = (await q.query<{ hunt: Hunt }>('select hunt from hunt_drafts where game_id = $1 for update', [g.id])).rows[0];
-      const s = pictureSwapper(q, g, g.created_by);
+      const s = pictureSwapper(q, g, g.created_by, false);
       if (d && JSON.stringify(d.hunt).includes('data:image/')) {
         const hunt = (await s.swap(d.hunt)) as Hunt;
         await q.query('update hunt_drafts set hunt = $2, saved_at = now() where game_id = $1', [g.id, JSON.stringify(hunt)]);

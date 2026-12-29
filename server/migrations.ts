@@ -713,6 +713,32 @@ alter table recovery_codes enable row level security;
 alter table sessions add column second_step_at timestamptz, add column challenge text, add column challenge_until timestamptz;
 `,
   },
+  {
+    // Organisations, phase 5f: limits (limits.ts). Null is no limit, so every organisation already here
+    // stays as it is. The count runs as the owner (security definer): with the lock on, an organiser
+    // sees only the games they can open.
+    id: '030_org_limits',
+    sql: `
+alter table orgs add column max_people int, add column max_games int, add column max_bytes bigint;
+create function cluehunt_org_room(org text, hold boolean)
+  returns table (name text, max_people int, max_games int, max_bytes bigint, people int, games int, bytes float8)
+  language plpgsql volatile security definer set search_path from current as $$
+begin
+  if hold then
+    -- The row first, as every insert that refers to it does, so nobody waits in a circle.
+    perform 1 from orgs o where o.id = org for key share;
+    perform pg_advisory_xact_lock(727101, hashtext(org));
+  end if;
+  return query select o.name, o.max_people, o.max_games, o.max_bytes,
+    (select count(*)::int from org_members m where m.org_id = o.id)
+      + (select count(*)::int from invites i where i.org_id = o.id and i.game_id is null and i.expires_at > now()
+           and not exists (select 1 from org_members m join organisers p on p.id = m.organiser_id where m.org_id = o.id and lower(p.email) = lower(i.email))),
+    (select count(*)::int from games g where g.org_id = o.id and g.deleted_at is null),
+    (select coalesce(sum(p.size), 0)::float8 from media p where p.org_id = o.id)
+    from orgs o where o.id = org;
+end $$;
+`,
+  },
 ];
 
 /**

@@ -8,9 +8,11 @@ import type { Organiser } from './auth';
 import { BIN_DAYS } from './bin';
 import type { Queryable } from './db';
 import { ApiError, runSummaries, type RunSummary } from './games';
+import { NEW_ORG_LIMITS, type Limits, type Usage } from '../src/shared/limits';
+import { orgRoom } from './limits';
 import { inviteToOrg, type SentInvite } from './orgs';
 
-export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number }
+export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number; limits: Limits; usage: Usage }
 export interface SiteGame {
   id: string; slug: string; title: string; org: string; orgId: string; demo: boolean; version: number | null; createdAt: string; bytes: number;
   owners: string[];
@@ -26,14 +28,20 @@ export interface SiteGame {
 const NAME = "coalesce(nullif(o.name, ''), o.email)";
 
 export async function siteOrgs(q: Queryable): Promise<SiteOrg[]> {
-  return (await q.query<SiteOrg>(
+  const rows = (await q.query<SiteOrg>(
     `select g.id, g.name, g.created_at as "createdAt",
             coalesce((select array_agg(${NAME} order by m.created_at) from org_members m join organisers o on o.id = m.organiser_id where m.org_id = g.id and m.role = 'admin'), '{}') as admins,
             (select count(*)::int from org_members m where m.org_id = g.id) as members,
             (select count(*)::int from games x where x.org_id = g.id and x.deleted_at is null) as games,
             (select coalesce(sum(p.size), 0)::float8 from media p where p.org_id = g.id) as bytes,
             (select count(*)::int from invites i where i.org_id = g.id and i.expires_at > now()) as invites
-     from orgs g order by g.created_at, g.id`)).rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString() }));
+     from orgs g order by g.created_at, g.id`)).rows;
+  const out: SiteOrg[] = [];
+  for (const r of rows) {
+    const { limits, usage } = (await orgRoom(q, r.id))!;
+    out.push({ ...r, createdAt: new Date(r.createdAt).toISOString(), limits, usage });
+  }
+  return out;
 }
 
 export async function siteGames(q: Queryable): Promise<SiteGame[]> {
@@ -58,7 +66,7 @@ export async function createOrg(q: Queryable, by: Organiser, rawName: string, ad
   if (!name || name.length > 80) throw new ApiError(400, 'Give the organisation a name of up to 80 characters.');
   if ((await q.query('select 1 from orgs where lower(name) = lower($1)', [name])).rows.length) throw new ApiError(409, 'There’s already an organisation with that name.');
   const id = `org_${randomUUID()}`;
-  await q.query('insert into orgs (id, name, created_by) values ($1, $2, $3)', [id, name, by.id]);
+  await q.query('insert into orgs (id, name, created_by, max_people, max_games, max_bytes) values ($1, $2, $3, $4, $5, $6)', [id, name, by.id, NEW_ORG_LIMITS.people, NEW_ORG_LIMITS.games, NEW_ORG_LIMITS.bytes]);
   await act(q, by, 'org_new', { orgId: id }, name);
   if (adminEmail.trim().toLowerCase() !== by.email.toLowerCase()) return { id, invite: await inviteToOrg(q, id, by, adminEmail, 'admin') };
   await q.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, 'admin')", [id, by.id]);
