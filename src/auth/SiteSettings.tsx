@@ -210,6 +210,15 @@ function Accounts({ me }: { me: Organiser }) {
     if (!a.suspended && !confirm(`Suspend ${a.email}? They’re signed out everywhere, can’t sign in, and their API keys stop. Their games carry on for players and for anyone else on them.`)) return;
     void act(async () => { setAccounts((await api.suspendAccount(a.id, !a.suspended)).accounts); return a.suspended ? `${a.email} can sign in again.` : `${a.email} is suspended.`; });
   };
+  const changeEmail = (a: Account) => {
+    const next = prompt(`New email for ${a.name || a.email}? Their games and roles stay. ${a.id === me.id ? 'You’ll sign in with it from now on.' : 'They’re signed out, and get a link at the new address to set a password. The old address gets a note.'}`, a.email)?.trim();
+    if (!next || next === a.email) return;
+    void act(async () => {
+      const r = await api.changeAccountEmail(a.id, next);
+      setAccounts(r.accounts);
+      return a.id === me.id ? `You now sign in as ${next}.` : r.emailed ? `Changed to ${next}. They’ve been emailed a link to set their password (it lasts 30 minutes).` : r.setupLink ? `Changed to ${next}, but the email couldn’t be sent. Give them this one-use link within 30 minutes: ${r.setupLink}` : `Changed to ${next}.`;
+    });
+  };
   const signOut = (a: Account) => {
     if (!confirm(a.id === me.id ? 'Sign out your other devices?' : `Sign ${a.email} out on every device? They can sign in again with their password.`)) return;
     void act(async () => { await api.signOutAccount(a.id); return a.id === me.id ? 'Your other devices are signed out.' : `${a.email} is signed out everywhere.`; });
@@ -229,12 +238,13 @@ function Accounts({ me }: { me: Organiser }) {
             <select className="fld sm" aria-label={`Role for ${a.email}`} value={a.siteAdmin ? 'admin' : 'organiser'} disabled={busy} onChange={(e) => void changeRole(a, e.target.value as SiteRole)} style={{ width: 'auto' }}>
               {(Object.keys(ROLE_LABEL) as SiteRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
             </select>
+            <button type="button" className="mini" disabled={busy} aria-label={`Change the email of ${a.email}`} onClick={() => changeEmail(a)}>Email</button>
             <button type="button" className="mini" disabled={busy} aria-label={`Sign out ${a.email} everywhere`} onClick={() => signOut(a)}>Sign out</button>
             {a.id !== me.id && <button type="button" className="mini" style={a.suspended ? undefined : { color: 'var(--error)' }} disabled={busy} aria-label={`${a.suspended ? 'End the suspension of' : 'Suspend'} ${a.email}`} onClick={() => suspend(a)}>{a.suspended ? 'End suspension' : 'Suspend'}</button>}
           </div>
         ))}
       </div>}
-      {told && <div className={told.ok ? 'note' : 'err'} role="status">{told.text}</div>}
+      {told && <div className={told.ok ? 'note' : 'err'} role="status" style={{ overflowWrap: 'anywhere' }}>{told.text}</div>}
     </section>
     <section className="card r16" aria-label="Add an account">
       <h2>Add an account</h2>

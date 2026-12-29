@@ -745,6 +745,24 @@ end $$;
     id: '031_org_closing',
     sql: `alter table orgs add column delete_asked_at timestamptz, add column delete_asked_by text, add column closing_at timestamptz;`,
   },
+  {
+    // Organisations, phase 5h: the young people setting (young.ts). Off for every organisation already
+    // here. where_ok: why an admin allowed location sharing in one hunt. An older image ignores it all.
+    id: '032_young_people',
+    sql: `
+alter table orgs add column young boolean not null default false,
+  add column young_second text not null default 'block' check (young_second in ('block', 'warn')),
+  add column young_days int not null default 30 check (young_days between 1 and 365);
+alter table games add column where_ok text;
+alter table teams add column erased_at timestamptz;
+alter table past_runs add column erased boolean not null default false;
+`,
+  },
+  {
+    // Since when nothing has used a picture (unusedPictures.ts). Null: something does.
+    id: '033_unused_pictures',
+    sql: `alter table media add column unused_since timestamptz;`,
+  },
 ];
 
 /**

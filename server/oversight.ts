@@ -11,9 +11,10 @@ import { ApiError, runSummaries, type RunSummary } from './games';
 import { NEW_ORG_LIMITS, type Limits, type Usage } from '../src/shared/limits';
 import { orgRoom } from './limits';
 import { closingOf, mustBeOpen, type Closing } from './orgClose';
+import { setYoung, youngSettings } from './young';
 import { inviteToOrg, type SentInvite } from './orgs';
 
-export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number; limits: Limits; usage: Usage; closing: Closing }
+export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number; limits: Limits; usage: Usage; closing: Closing; young: boolean }
 export interface SiteGame {
   id: string; slug: string; title: string; org: string; orgId: string; demo: boolean; version: number | null; createdAt: string; bytes: number;
   owners: string[];
@@ -40,7 +41,7 @@ export async function siteOrgs(q: Queryable): Promise<SiteOrg[]> {
   const out: SiteOrg[] = [];
   for (const r of rows) {
     const { limits, usage } = (await orgRoom(q, r.id))!;
-    out.push({ ...r, createdAt: new Date(r.createdAt).toISOString(), limits, usage, closing: await closingOf(q, r.id) });
+    out.push({ ...r, createdAt: new Date(r.createdAt).toISOString(), limits, usage, closing: await closingOf(q, r.id), young: (await youngSettings(q, r.id)).on });
   }
   return out;
 }
@@ -62,13 +63,14 @@ export async function siteGames(q: Queryable): Promise<SiteGame[]> {
 }
 
 /** Make an organisation and invite its first admin; yourself, and you're its admin at once. */
-export async function createOrg(q: Queryable, by: Organiser, rawName: string, adminEmail: string): Promise<{ id: string; invite: SentInvite | null }> {
+export async function createOrg(q: Queryable, by: Organiser, rawName: string, adminEmail: string, young = false): Promise<{ id: string; invite: SentInvite | null }> {
   const name = rawName.trim();
   if (!name || name.length > 80) throw new ApiError(400, 'Give the organisation a name of up to 80 characters.');
   if ((await q.query('select 1 from orgs where lower(name) = lower($1)', [name])).rows.length) throw new ApiError(409, 'There’s already an organisation with that name.');
   const id = `org_${randomUUID()}`;
   await q.query('insert into orgs (id, name, created_by, max_people, max_games, max_bytes) values ($1, $2, $3, $4, $5, $6)', [id, name, by.id, NEW_ORG_LIMITS.people, NEW_ORG_LIMITS.games, NEW_ORG_LIMITS.bytes]);
   await act(q, by, 'org_new', { orgId: id }, name);
+  if (young) await setYoung(q, id, by, { on: true });
   if (adminEmail.trim().toLowerCase() !== by.email.toLowerCase()) return { id, invite: await inviteToOrg(q, id, by, adminEmail, 'admin') };
   await q.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, 'admin')", [id, by.id]);
   return { id, invite: null };

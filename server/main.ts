@@ -4,6 +4,8 @@ import { createApp } from './app';
 import { emptyBin } from './bin';
 import { pgDb } from './db';
 import { removeClosedOrgs } from './orgClose';
+import { clearUnusedPictures } from './unusedPictures';
+import { eraseOld } from './young';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -16,7 +18,7 @@ const port = Number(process.env.PORT ?? 3000);
 const server = serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, () => console.log(`cluehunt api listening on :${port}`));
 
 // Organisations and games deleted over 30 days ago go for good.
-const tidy = () => removeClosedOrgs(db).then((names) => { if (names.length) console.log(`cluehunt: ${names.length} organisation(s) deleted for good`); }, (err) => console.error('cluehunt: could not delete closed organisations', err)).then(() => emptyBin(db)).then((n) => { if (n) console.log(`cluehunt: ${n} game(s) left the bin`); }, (err) => console.error('cluehunt: could not empty the bin', err));
+const tidy = () => removeClosedOrgs(db).then((names) => { if (names.length) console.log(`cluehunt: ${names.length} organisation(s) deleted for good`); }, (err) => console.error('cluehunt: could not delete closed organisations', err)).then(() => emptyBin(db)).then((n) => { if (n) console.log(`cluehunt: ${n} game(s) left the bin`); }, (err) => console.error('cluehunt: could not empty the bin', err)).then(() => eraseOld(db)).then((n) => { if (n) console.log(`cluehunt: ${n} team(s) and saved results without names now`); }, (err) => console.error('cluehunt: could not erase old names', err)).then(() => clearUnusedPictures(db)).then((n) => { if (n) console.log(`cluehunt: ${n} unused picture(s) deleted`); }, (err) => console.error('cluehunt: could not clear unused pictures', err));
 void tidy();
 setInterval(() => void tidy(), 12 * 60 * 60_000).unref();
 

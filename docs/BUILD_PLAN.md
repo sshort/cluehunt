@@ -1823,7 +1823,7 @@ them, apart from the few seconds of API restart in each deploy.
 | 3 | Row-level security. Organiser routes switch to a role that can't bypass it; players, sign-in and admin lists stay on the database login | Clear `CLUEHUNT_RLS` and restart, or image tag |
 | 3b | `org_id` becomes required | Image tag |
 | 4 | Invites, organisation roles and page, suspend, sign out everywhere, activity log | Image tag |
-| 5 | Admin oversight, support visits, bin, second sign-in step games lists for many games, limits, export and deletion (5a–5g, done); young people setting | Image tag |
+| 5 | Admin oversight, support visits, bin, second sign-in step games lists for many games, limits, export and deletion, young people setting (5a–5h, done) | Image tag |
 | 6 | Several live runs of one game (its own plan; never while a game is live) | Own plan |
 
 Rules for every phase:
@@ -2088,8 +2088,7 @@ Rules for every phase:
 - **Only adding is refused:** making, importing, copying or restoring a game, uploading, inviting and joining.
   Nothing is ever removed, and a live or paused game can always store a picture and be put back.
 - **What counts:** members and people invited to join (not guests); games outside the bin; every stored
-  picture and PDF, including those of games in the bin and ones a hunt no longer uses, since unused pictures
-  aren't deleted yet. Accounts a site administrator adds join the default organisation whatever its limit.
+  picture and PDF, including those of games in the bin and, for 30 days, ones nothing uses any more. Accounts a site administrator adds join the default organisation whatever its limit.
 - **How (migration `030_org_limits`, `server/limits.ts`):** `cluehunt_org_room` counts as the owner, so the
   database lock can't hide games from it, and makes others adding to the same organisation wait their turn.
 - **Tests:** `server/limits.test.ts`.
@@ -2115,3 +2114,42 @@ Rules for every phase:
 - **Tests:** `server/orgClose.test.ts`.
 - **Rollback:** image tag; additive. An older image shows the organisation as usual, with its games in the bin,
   and would empty that bin after 30 days.
+
+### Phase 5h: the young people setting (2026-12-29)
+
+- **What:** a setting on each organisation, for Scouts, schools and youth groups. Off for organisations already
+  here. A site administrator can turn it on when making one; its own admins can turn it on and adjust it on
+  the Organisation page, but only a site administrator turns it off.
+- **Adults and young people:** accounts are the adults, players are the young people. No ages are kept, and nothing
+  checks them: accepting an invite there asks the person to confirm they're 18 or over.
+- **When it's on:**
+  - The join page asks for a nickname. Nobody joins or starts alone.
+  - A hunt needs two active accounts that can run it (owner, editor, Games Master or organisation admin)
+    before its first start. The organisation can choose a warning instead.
+  - Phones share where they are only after an organisation admin allows it for that hunt, with a reason, which
+    its activity shows. The radar still works; the server keeps its distances and bearings until they're erased.
+  - Names, messages and locations are erased once a team has been quiet for the organisation's number of days
+    (30 unless changed), counted by team so a trail that never ends doesn't keep them for ever. Teams become
+    "Team 1", players "Player 1"; scores stay. Past results and the diagnostic log are covered. The API does this
+    when it starts and twice a day.
+- **For every organisation:** its admins can find a player by name and erase them. Announcements to everyone
+  aren't changed. The Games Master's log says who wrote each message.
+- **Not covered:** database backups and ZIPs already downloaded; a phone's or organiser's own copy until it next
+  connects; names typed as wrong answers.
+- **How (migration `032_young_people`):** `server/young.ts`, `src/shared/young.ts`. Rules are checked on the server.
+  Changed events get a new `seq`, so organisers' devices fetch them again.
+- **Tests:** `server/young.test.ts`.
+- **Rollback:** image tag; additive. An older image ignores the setting and erases nothing.
+
+### After phase 5: account emails, unused pictures, deletion requests (2026-12-29)
+
+- **Another email for an account** (Site settings → Accounts → **Email**, site administrators): for someone who has
+  lost theirs. Games, roles and password stay; the account is signed out, its owner gets a link at the new
+  address to set a password, and the old address gets a note. A passkey, if they had one, is still needed.
+- **Unused pictures:** a picture or PDF nothing has used for 30 days in a row is deleted, which frees storage. "Used"
+  is its id anywhere in the database: drafts, every published version, the Workshop, setup lists, and games in
+  the bin. The API checks when it starts and twice a day (`server/unusedPictures.ts`, migration
+  `033_unused_pictures`). Nothing goes in the first 30 days after this is deployed.
+- **A request to delete an organisation** is emailed to every other site administrator.
+- **Tests:** `server/accountFixes.test.ts`.
+- **Rollback:** image tag; additive. Deleted pictures come back only from a database backup.

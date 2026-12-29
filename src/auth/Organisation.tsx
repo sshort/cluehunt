@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiFailure, type Invite, type Invited, type InviteInfo, type MyOrg, type OrgDetail, type OrgRole } from '../shared/api';
 import { buildPath, gmPath } from '../shared/slug';
 import { usageLines, type Limits, type Usage } from '../shared/limits';
+import { YOUNG_DAYS_MAX, type FoundPlayer, type SecondAdult, type YoungSettings } from '../shared/young';
 import { passwordProblem } from '../shared/password';
 import { ActivityLog } from './Activity';
 import { Frame, RuleChecklist, usePolicy } from './Account';
@@ -24,6 +25,58 @@ export function ToldNote({ told }: { told: Told }) {
     <div>{told.text}</div>
     {told.link && <input className="fld sm" style={{ width: '100%', marginTop: 8 }} readOnly value={told.link} onFocus={(e) => e.target.select()} aria-label="Invite link" />}
   </div>;
+}
+
+/** The young people setting: on or off, and its two choices. */
+function Young({ d, busy, save }: { d: OrgDetail; busy: boolean; save: (y: Partial<YoungSettings>) => void }) {
+  const [on, setOn] = useState(d.young.on);
+  const [second, setSecond] = useState(d.young.second);
+  const [days, setDays] = useState(String(d.young.days));
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (on && (!d.young.on || Number(days) < d.young.days) && !confirm(`Players’ names, messages and locations will be erased from every team that’s been quiet for ${days} days, in every hunt ${d.org.name} has. That starts within 12 hours, includes past results, and can’t be undone. Carry on?`)) return;
+    save({ on, second, days: Number(days) });
+  };
+  return <section className="card r16 col" aria-label="Young people" style={{ gap: 12 }}>
+    <h2>Young people</h2>
+    <span className="small muted" style={{ lineHeight: 1.5 }}>For Scouts, schools and youth groups. Accounts are for adults; young people are the players, and never need one. When it’s on: players are asked for a nickname, nobody plays alone, and phones share where they are only if an admin allows it for that hunt.</span>
+    <form className="col" style={{ gap: 12 }} onSubmit={submit}>
+      <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={on} disabled={busy} onChange={(e) => setOn(e.target.checked)} /><span>{d.org.name}’s hunts are for young people</span></label>
+      {on && <>
+        <label className="lbl">If only one adult can run a hunt<select className="fld" value={second} onChange={(e) => setSecond(e.target.value as SecondAdult)}><option value="block">Don’t let it start</option><option value="warn">Warn, but let it start</option></select></label>
+        <label className="lbl">Erase names, messages and locations after a team has been quiet for (days)<input className="fld" type="number" inputMode="numeric" required min={1} max={YOUNG_DAYS_MAX} step={1} value={days} onChange={(e) => setDays(e.target.value)} /></label>
+      </>}
+      <button className="btn outline" style={{ alignSelf: 'flex-start' }} disabled={busy || (on === d.young.on && second === d.young.second && Number(days) === d.young.days)}>Save</button>
+    </form>
+  </section>;
+}
+
+/** Find one player by name and erase them, when they or a parent asks. */
+function FindPlayer({ orgId }: { orgId: string }) {
+  const [name, setName] = useState('');
+  const [found, setFound] = useState<FoundPlayer[] | null>(null);
+  const [told, setTold] = useState<Told | null>(null);
+  const [busy, setBusy] = useState(false);
+  const act = async (fn: () => Promise<Told | null>) => {
+    setBusy(true); setTold(null);
+    try { const t = await fn(); setFound((await api.findPlayers(orgId, name)).players); setTold(t); }
+    catch (e) { setTold({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+  return <section className="card r16 col" aria-label="Find a player" style={{ gap: 12 }}>
+    <h2>Find a player</h2>
+    <span className="small muted" style={{ lineHeight: 1.5 }}>If a player, or their parent, asks you to erase them. It removes their name, messages and location; their team’s score stays. Announcements sent to everyone aren’t changed.</span>
+    <form className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); void act(async () => null); }}>
+      <label className="lbl grow" style={{ minWidth: 180 }}>Player’s name<input className="fld" autoComplete="off" required minLength={2} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <button className="btn outline" disabled={busy}>Find</button>
+    </form>
+    {found?.length === 0 && <span className="small muted">Nobody by that name.</span>}
+    {found?.map((p, i) => <div key={`${p.gameId}${p.playerId ?? p.run}${i}`} className="spread wrap" style={{ gap: 10, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+      <span className="col grow" style={{ gap: 1, minWidth: 180 }}><b style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{p.name}</b><span className="small muted">{p.game} · {p.team}{p.run !== undefined && ' · past results'} · {new Date(p.at).toLocaleDateString()}</span></span>
+      <button type="button" className="mini" style={{ color: 'var(--error)' }} disabled={busy} aria-label={`Erase ${p.name} from ${p.game}`} onClick={() => confirm(`Erase ${p.name} from ${p.game}? This can’t be undone. If they’re playing now, their phone is signed out.`) && void act(async () => { await api.erasePlayer(orgId, p); return { ok: true, text: 'Erased.' }; })}>Erase</button>
+    </div>)}
+    {told && <ToldNote told={told} />}
+  </section>;
 }
 
 /** What an organisation has, out of its limits; nearly full and full stand out. */
@@ -135,6 +188,8 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
         <span>Game owners can invite guests from outside {d.org.name}</span>
       </label>
     </section>
+    <Young key={`${id}${JSON.stringify(d.young)}`} d={d} busy={busy} save={(y) => void run(async () => { await api.setYoung(id, y); return { ok: true, text: 'Young people setting saved.' }; })} />
+    {d.org.role === 'admin' && <FindPlayer orgId={id} />}
     {d.org.role !== 'admin' && <section className="card r16 col" aria-label="Your data" style={{ gap: 12 }}>
       <h2>Your data</h2>
       <span className="small muted" style={{ lineHeight: 1.5 }}>Only {d.org.name}’s admins can download everything it has, because that holds every answer. As site administrator you can make yourself one: under People if you’re listed, or by inviting your own email. {d.org.name}’s activity will show it.</span>
@@ -169,6 +224,7 @@ export function InvitePage() {
   const [info, setInfo] = useState<InviteInfo | null>(null);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [adult, setAdult] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { api.lookInvite(token).then(setInfo, (e) => setError(e instanceof ApiFailure ? e.message : 'Couldn’t open this invite.')); }, [token]);
@@ -182,7 +238,7 @@ export function InvitePage() {
     setBusy(true); setError('');
     try {
       if (info.hasAccount && !mine) await api.login(info.email, password);
-      const { slug } = await api.acceptInvite(token, info.hasAccount ? {} : { name: name.trim(), password });
+      const { slug } = await api.acceptInvite(token, { adult, ...(info.hasAccount ? {} : { name: name.trim(), password }) });
       go(!slug ? '/build/games' : info.role === 'owner' || info.role === 'editor' ? buildPath(slug) : gmPath(slug, info.role === 'crew' ? 'setup' : ''), { replace: true });
     } catch (err) { setError((err as Error).message); void check(); }
     finally { setBusy(false); }
@@ -200,6 +256,7 @@ export function InvitePage() {
           <label className="lbl">{info.hasAccount ? 'Your Cluehunt password' : 'Choose a password'}<input className="fld" type="password" required autoComplete={info.hasAccount ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           {!info.hasAccount && policy && <RuleChecklist policy={policy} password={password} />}
         </>}
+        {info.young && <label className="row small" style={{ gap: 8, alignItems: 'flex-start' }}><input type="checkbox" required checked={adult} onChange={(e) => setAdult(e.target.checked)} style={{ marginTop: 3 }} /><span>I’m 18 or over. {info.org} runs hunts for young people, so only adults have accounts there. Players don’t need one.</span></label>}
         <button className="btn" disabled={busy}>{busy ? 'Joining…' : mine ? 'Accept invite' : info.hasAccount ? 'Sign in and accept' : 'Make account and accept'}</button>
         {info.hasAccount && !mine && <Link to="/account/forgot" className="small">Forgot your password? Set a new one, then open the invite link again.</Link>}
       </form>}

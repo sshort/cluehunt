@@ -1,5 +1,6 @@
 // The phone's side of the play API (server/play.ts). Same origin: Caddy proxies
 // /api/* to the API, and Vite does in development.
+import type { FoundPlayer, YoungGame, YoungSettings } from './young';
 import type { SupportVisit } from './supportVisit';
 import { deviceLabel } from './deviceLabel';
 import type { RunLogEntry } from './runLog';
@@ -108,12 +109,12 @@ export type OrgRole = 'admin' | 'member';
 export interface MyOrg { id: string; name: string; role: OrgRole | null }
 export interface OrgPerson { id: string; email: string; name: string; role: OrgRole | 'guest'; games: number; suspended: boolean }
 export interface Invite { id: string; email: string; role: string; gameTitle: string | null; invitedBy: string | null; expiresAt: string; expired: boolean }
-export interface OrgDetail { org: { id: string; name: string; guestInvites: boolean; role: OrgRole | null }; people: OrgPerson[]; invites: Invite[]; you: string; limits: Limits; usage: Usage; closing: Closing }
+export interface OrgDetail { org: { id: string; name: string; guestInvites: boolean; role: OrgRole | null }; people: OrgPerson[]; invites: Invite[]; you: string; limits: Limits; usage: Usage; closing: Closing; young: YoungSettings }
 /** Deleting an organisation: asked for by its admin; `goesAt`, once started, is when it goes for good. `permanent`: it can't be deleted. */
 export interface Closing { askedAt: string | null; askedBy: string | null; goesAt: string | null; permanent: boolean }
 /** An invite was made: whether its email went, and (site administrators only) the link if it didn't. */
 export interface Invited { invited: string; emailed: boolean; link?: string }
-export interface InviteInfo { email: string; role: string; org: string; game: string | null; inviter: string | null; hasAccount: boolean }
+export interface InviteInfo { email: string; role: string; org: string; game: string | null; inviter: string | null; hasAccount: boolean; young?: boolean }
 
 /** An account as site administrators see it in the Accounts list. */
 export interface Account extends Organiser {
@@ -148,7 +149,7 @@ export interface ServerGame {
 }
 
 /** An organisation and a game as site administrators see them (server/oversight.ts). */
-export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number; limits: Limits; usage: Usage; closing: Closing }
+export interface SiteOrg { id: string; name: string; createdAt: string; admins: string[]; members: number; games: number; bytes: number; invites: number; limits: Limits; usage: Usage; closing: Closing; young: boolean }
 export interface SiteGame { id: string; slug: string; title: string; org: string; orgId: string; lastActivityAt: string; demo: boolean; version: number | null; createdAt: string; bytes: number; owners: string[]; ownerless: boolean; deletedAt: string | null; run: NonNullable<ServerGame['run']> }
 
 /** A page of them; `running` counts every game, whatever is picked. */
@@ -190,7 +191,7 @@ export interface GameState {
 }
 
 export interface OrgSync {
-  game: { slug: string; title: string; role: Role; demo?: boolean };
+  game: { slug: string; title: string; role: Role; demo?: boolean; young?: YoungGame };
   savedAt: string;
   draft?: Hunt;
   versions: { version: number; publishedAt: string }[];
@@ -245,7 +246,11 @@ export const api = {
   confirmPasskey: (response: unknown) => call<{ ok: true }>('POST', '/auth/second-step/confirm', { response }),
   confirmCode: (code: string) => call<{ ok: true }>('POST', '/auth/second-step/confirm', { code }),
   siteOrgs: () => call<{ orgs: SiteOrg[]; lock: boolean }>('GET', '/auth/orgs'),
-  makeOrg: (name: string, email: string) => call<{ id: string } | ({ id: string } & Invited)>('POST', '/auth/orgs', { name, email }, undefined, 20_000),
+  makeOrg: (name: string, email: string, young: boolean) => call<{ id: string } | ({ id: string } & Invited)>('POST', '/auth/orgs', { name, email, young }, undefined, 20_000),
+  setYoung: (id: string, young: Partial<YoungSettings>) => call<{ ok: true }>('PATCH', `/orgs/${s(id)}`, { young }),
+  findPlayers: (id: string, name: string) => call<{ players: FoundPlayer[] }>('POST', `/orgs/${s(id)}/players/find`, { name }),
+  erasePlayer: (id: string, p: FoundPlayer) => call<{ ok: true }>('POST', `/orgs/${s(id)}/players/erase`, p),
+  allowWhere: (slug: string, reason: string | null) => call<{ ok: true }>('PUT', `${org(slug)}/location`, { reason }),
   askOrgDelete: (id: string, confirm: string) => call<{ ok: true }>('POST', `/orgs/${s(id)}/delete-request`, { confirm }),
   unaskOrgDelete: (id: string) => call<{ ok: true }>('DELETE', `/orgs/${s(id)}/delete-request`),
   closeOrg: (id: string, confirm: string) => call<{ ok: true }>('POST', `/auth/orgs/${s(id)}/close`, { confirm }),
@@ -258,6 +263,7 @@ export const api = {
   siteRestoreGame: (id: string) => call<{ ok: true }>('POST', `/auth/games/${s(id)}/restore`, {}),
   giveOwner: (id: string, email: string) => call<{ ok: true }>('PUT', `/auth/games/${s(id)}/owner`, { email }),
   suspendAccount: (id: string, suspended: boolean) => call<{ accounts: Account[] }>('PUT', `/auth/accounts/${s(id)}`, { suspended }),
+  changeAccountEmail: (id: string, email: string) => call<{ accounts: Account[]; emailed: boolean; setupLink?: string }>('PUT', `/auth/accounts/${s(id)}/email`, { email }, undefined, 20_000),
   signOutAccount: (id: string) => call<{ signedOut: number }>('POST', `/auth/accounts/${s(id)}/sign-out`, {}),
   signOutOthers: () => call<{ signedOut: number }>('POST', '/auth/sign-out-others', {}),
   /** Newest first; `orgId` null for the whole site (site administrators). `before`: the last id you have. */
@@ -296,7 +302,7 @@ export const api = {
   resendOrgInvite: (id: string, invite: string) => call<Invited>('POST', `/orgs/${s(id)}/invites/${s(invite)}/resend`, {}, undefined, 20_000),
   cancelOrgInvite: (id: string, invite: string) => call<{ ok: true }>('DELETE', `/orgs/${s(id)}/invites/${s(invite)}`),
   lookInvite: (token: string) => call<InviteInfo>('POST', '/invites/look', { token }),
-  acceptInvite: (token: string, account: { name?: string; password?: string } = {}) => call<{ slug: string | null }>('POST', '/invites/accept', { token, ...account }),
+  acceptInvite: (token: string, account: { name?: string; password?: string; adult?: boolean } = {}) => call<{ slug: string | null }>('POST', '/invites/accept', { token, ...account }),
   removeMember: (slug: string, organiserId: string) => call<{ ok: true }>('DELETE', `${org(slug)}/members/${encodeURIComponent(organiserId)}`),
   bin: () => call<{ games: BinnedGame[] }>('GET', '/organiser/bin'),
   restoreGame: (id: string) => call<{ slug: string }>('POST', `/organiser/bin/${s(id)}/restore`, {}),
@@ -331,7 +337,7 @@ export const api = {
   putState: (slug: string, patch: StatePatch) => call<{ stateAt: string; before: string }>('PUT', `${org(slug)}/state`, patch, undefined, 30_000),
   setStopGps: (slug: string, stopId: string, gps: StopGps | null) => call<{ savedAt: string; before: string }>('PUT', `${org(slug)}/stops/${s(stopId)}/gps`, { gps }),
   putTeams: (slug: string, teams: Team[]) => call<{ ok: true }>('PUT', `${org(slug)}/teams`, { teams }),
-  orgEvents: (slug: string, events: HuntEvent[]) => call<{ stored: number; dropped?: string[] }>('POST', `${org(slug)}/events`, { events, sentAt: Date.now(), device: deviceLabel() }),
+  orgEvents: (slug: string, events: HuntEvent[]) => call<{ stored: number; dropped?: string[]; refused?: { ids: string[]; reason: string } }>('POST', `${org(slug)}/events`, { events, sentAt: Date.now(), device: deviceLabel() }),
   clearTest: (slug: string) => call<{ ok: true }>('POST', `${org(slug)}/clear-test`, {}),
   removePlayer: (slug: string, playerId: string) => call<{ ok: true; teamRemoved: boolean }>('POST', `${org(slug)}/players/${encodeURIComponent(playerId)}/remove`, {}),
   removeTeam: (slug: string, teamId: string) => call<{ ok: true; players: number }>('DELETE', `${org(slug)}/teams/${encodeURIComponent(teamId)}`),

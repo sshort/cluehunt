@@ -26,7 +26,8 @@ import { PeopleCard } from './People';
 import { PrintStudio } from './Print';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
-import { discardUnpublished, getDB, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, useCloudStatus, uid, useDB, useNow, useOpenGame } from '../shared/store';
+import { discardUnpublished, getDB, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, syncCloud, useCloudStatus, uid, useDB, useNow, useOpenGame } from '../shared/store';
+import { api } from '../shared/api';
 
 const LocationMap = lazy(() => import('./LocationMap'));
 import { gameMessages, standardMessagesFor } from '../shared/messages';
@@ -874,12 +875,33 @@ function MapSection() {
           <input type="checkbox" checked={!!hunt.trackTeams} onChange={(e) => set((h) => { if (e.target.checked) h.trackTeams = true; else delete h.trackTeams; })} style={{ marginTop: 3 }} />
           <span><b>Show where teams are on the Games Master’s map</b> <span className="muted">(off by default). For big outdoor trails: while a team plays, its phones share their location about once a minute, only with the Games Master. Players are told when they join and see a note while it’s on.</span></span>
         </label>
+        <WhereAllowed on={!!hunt.trackTeams} />
       </section>}
       {style === 'plan' && featuresOf(hunt).hotCold && hunt.stops.some((s) => s.hotCold.enabled) && <section className="card r16"><TargetCircles hunt={hunt} set={set} sel={sel} setSel={setSel} /></section>}
       {style === 'both' && <AlignCard hunt={hunt} set={set} />}
       {style !== 'gps' && <PlanCard hunt={hunt} set={set} sel={sel} setSel={setSel} picker={style === 'plan' ? picker : <span className="small muted">Placing {E.stopLabel(hunt, idx)} · {hunt.stops[idx]?.name}</span>} />}
     </Section>
   );
+}
+
+/** The young people setting: phones share where they are only once an organisation admin has said why. */
+function WhereAllowed({ on }: { on: boolean }) {
+  const game = useOpenGame();
+  const young = game.cloud?.young;
+  const [error, setError] = useState('');
+  if (!young || (!on && young.whereOk === null)) return null;
+  const set = (reason: string | null) => void api.allowWhere(game.slug, reason).then(() => { setError(''); return syncCloud(game.id); }, (e) => setError((e as Error).message));
+  const ask = () => {
+    const reason = prompt('Why does this hunt need to share where young people are? The organisation’s Activity will show it.');
+    if (reason !== null) set(reason);
+  };
+  return <div className="note small col" style={{ gap: 8, lineHeight: 1.45 }} role="note">
+    {young.whereOk === null
+      ? <span>Phones <b>won’t share</b> where they are yet. Your organisation has the young people setting on, so {young.admin ? 'allow it here and say why' : 'one of its admins must allow it here first'}.</span>
+      : <span>Allowed by an organisation admin: “{young.whereOk}”</span>}
+    {young.admin && <button type="button" className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => (young.whereOk === null ? ask() : set(null))}>{young.whereOk === null ? 'Allow location sharing' : 'Stop allowing it'}</button>}
+    {error && <span className="err" role="alert">{error}</span>}
+  </div>;
 }
 
 /** Optional rotated routes (routes.ts): each team starts at a different checkpoint on the same loop. */

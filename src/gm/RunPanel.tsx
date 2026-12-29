@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import * as E from '../shared/engine';
 import { unassignedTeams } from '../shared/clueSets';
 import { useOrgLinks } from '../play/GameRoutes';
-import { allTeamStates, gm, isSoloCode, useDB, useNow, waitingToStart } from '../shared/store';
+import { allTeamStates, gm, isSoloCode, useDB, useNow, useOpenGame, waitingToStart } from '../shared/store';
+import { ALONE, ONE_ADULT } from '../shared/young';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -22,6 +23,7 @@ export function RunPanel({ newRun, resetting }: { newRun: () => void; resetting:
   const now = useNow(1000);
   const { hunt, session, states } = allTeamStates(db, 'live');
   const day = E.eventDay(hunt, db.events);
+  const young = useOpenGame().cloud?.young;
   const started = session.wavesStarted.size > 0;
   const finished = states.filter((s) => s.finished).length;
   const players = db.players.filter((p) => states.some((s) => s.team.id === p.teamId)).length;
@@ -51,6 +53,12 @@ export function RunPanel({ newRun, resetting }: { newRun: () => void; resetting:
     }
   }
 
+  // The young people setting: nobody starts alone, and a second adult is needed (or asked for).
+  const oneAdult = !!young && young.adults < 2 && !started && !session.ended;
+  const alone = !!young && db.teams.some((t) => t.session === 'live' && isSoloCode(t.code) && !session.wavesStarted.has(t.wave) && db.players.some((p) => p.teamId === t.id));
+  const held = !start ? '' : oneAdult && young!.second === 'block' ? ONE_ADULT : alone ? ALONE : '';
+  if (start && held) start = { ...start, blocked: held };
+
   const status = session.ended ? 'ended' : session.paused ? 'paused' : started ? 'live' : 'waiting';
   const word = { ended: 'Ended', paused: 'Paused', live: 'Live', waiting: 'Not started' }[status];
   const clock = started
@@ -64,14 +72,15 @@ export function RunPanel({ newRun, resetting }: { newRun: () => void; resetting:
       ? session.revealed ? `Results revealed. ${plural(finished, 'team')} finished.` : `${plural(finished, 'team')} finished. Reveal results puts the winners on every phone.`
       : [status === 'paused' ? 'Every phone shows the hunt as paused' : '', finished ? `${plural(finished, 'team')} finished` : ''].filter(Boolean).join(' · ');
 
-  const startBtn = start && <button className="run-go brass" onClick={start.go} disabled={!!start.blocked} title={start.blocked ? 'Everyone starting needs a team first: put solo players in a team, and choose the version each team plays (Teams).' : start.title}>{start.label}</button>;
+  const startBtn = start && <button className="run-go brass" onClick={start.go} disabled={!!start.blocked} title={held ? held : start.blocked ? 'Everyone starting needs a team first: put solo players in a team, and choose the version each team plays (Teams).' : start.title}>{start.label}</button>;
   return (
     <section className={`run-panel ${status}`} aria-label="Hunt status">
       <div className="run-info">
         <div className="run-word" role="status"><span className="run-dot" aria-hidden />{word}</div>
         {clock && <div className="run-clock">{clock}{left !== null && <b className={left <= 15 * 60_000 ? 'run-late' : undefined}> · {left > 0 ? `${Math.ceil(left / 60_000)} min left` : 'time’s up'}</b>}</div>}
         {facts && <div className="run-facts">{facts}</div>}
-        {start?.blocked && <Link to={O.gm('teams')} className="run-blocked">{start.blocked} →</Link>}
+        {start?.blocked && <Link to={held === ONE_ADULT ? O.build('sharing') : O.gm('teams')} className="run-blocked">{start.blocked} →</Link>}
+        {oneAdult && young!.second === 'warn' && <Link to={O.build('sharing')} className="run-blocked">Only one adult can run this hunt. Add a second in Builder → Settings → Sharing →</Link>}
       </div>
       <div className="run-actions">
         {status === 'waiting' && startBtn}

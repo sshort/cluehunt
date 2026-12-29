@@ -17,6 +17,7 @@
 //   GET  /api/auth/accounts                  site administrators: every account
 //   POST /api/auth/accounts {email,name,siteAdmin}   site administrators: add one; emails a setup link
 //   PUT  /api/auth/accounts/:id {siteAdmin?, suspended?}  site administrators: change an account's role, suspend it
+//   PUT  /api/auth/accounts/:id/email {email}   site administrators: give an account another email; its owner gets a password link there
 //   POST /api/auth/accounts/:id/sign-out     site administrators: sign it out everywhere
 //   GET  /api/auth/second-step               site administrators: my passkeys and recovery codes left
 //   POST /api/auth/second-step/passkeys/options {password?}, POST …/passkeys {response, name}   add a passkey
@@ -33,7 +34,9 @@
 //   GET  /api/auth/activity?before           site administrators: everything in the activity log
 //   GET  /api/orgs/:id/activity?before       an organisation's activity (its admins)
 //   GET  /api/orgs                           organisations I manage (site administrators: all)
-//   GET/PATCH /api/orgs/:id {name?, guestInvites?}   its people, guests and invites; change its settings
+//   POST /api/orgs/:id/players/find {name}, …/erase {gameId, playerId | run, name, team}   (its admins) one player's data
+//   PUT  /api/organiser/games/:slug/location {reason|null}   (organisation admins) allow location sharing, young people setting on
+//   GET/PATCH /api/orgs/:id {name?, guestInvites?, young?}   its people, guests and invites; change its settings
 //   GET  /api/orgs/:id/export                (its admins) everything it has, as a ZIP
 //   POST /api/orgs/:id/delete-request {confirm}, DELETE …   (its admins) ask for it to be deleted; take that back
 //   PUT/DELETE /api/orgs/:id/people/:organiserId {role}   (admins) change a role, take someone out
@@ -99,6 +102,7 @@ import * as Orgs from './orgs';
 import { setLimits } from './limits';
 import { askToDelete, closeOrg, keepOrg } from './orgClose';
 import { exportOrg } from './orgExport';
+import { allowWhere, erasePlayer, findPlayers, setYoung } from './young';
 import * as Site from './oversight';
 import { pickSiteGames, siteQuery } from '../src/shared/siteGames';
 import * as S from './secondStep';
@@ -108,7 +112,7 @@ import * as W from './workshop';
 import * as L from './live';
 import { exampleFile, listExamples } from './examples';
 import { saveSiteMessages, siteMessages } from './site';
-import { sendInviteEmail, sendPasswordResetEmail } from './mail';
+import { sendInviteEmail, sendNotice, sendPasswordResetEmail } from './mail';
 
 /** Keep-alive comment on a quiet stream, and how long a stream lasts before the device reconnects. */
 const STREAM_PING_MS = 25_000;
@@ -124,6 +128,7 @@ export interface AppOptions {
   forgotLimiter?: A.LoginLimiter;
   sendPasswordResetEmail?: (to: string, link: string) => Promise<void>;
   sendInviteEmail?: (to: string, link: string, inviter: string, place: string) => Promise<void>;
+  sendNotice?: (to: string, subject: string, text: string) => Promise<void>;
   /** Where the example hunt files are (default: CLUEHUNT_HUNTS_DIR, else ./hunts). */
   examplesDir?: string;
   /** The database lock (row-level security) on organiser routes. Default: CLUEHUNT_RLS=on. */
@@ -475,6 +480,35 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     });
     return c.json({ accounts: await A.listAccounts(db) });
   });
+  /** Tell someone by email. What it's about has already happened, so a failure is only noted. */
+  const notify = async (to: string, subject: string, message: string) => {
+    try { await (opts.sendNotice ?? sendNotice)(to, subject, message); }
+    catch (err) { console.error('Could not deliver notice email', err); }
+  };
+  // Its owner gets a link to set a password at the new address (or the administrator does, to pass on),
+  // and a note goes to the old one in case nobody should have done this.
+  app.put('/auth/accounts/:id/email', async (c) => {
+    const by = await admin(c);
+    const id = c.req.param('id');
+    const mine = id === by.id;
+    const email = text((await body(c)).email, 200).trim();
+    const { was, reset } = await db.tx(async (q) => {
+      const was = await A.changeEmail(q, id, email, mine ? getCookie(c, A.SESSION_COOKIE) : undefined);
+      await act(q, by, 'account_email', null, `${was} to ${email}`);
+      return { was, reset: mine ? null : await A.createPasswordReset(q, email) };
+    });
+    await notify(was, 'Your Cluehunt email address was changed', 'A site administrator has changed the email address on your Cluehunt organiser account, so this one no longer signs in.\n\nIf you didn’t expect this, contact whoever runs your Cluehunt site.');
+    const accounts = await A.listAccounts(db);
+    if (!reset) return c.json({ accounts, emailed: false });
+    const link = new URL(`/account/reset?token=${encodeURIComponent(reset.token)}`, opts.publicUrl ?? new URL(c.req.url).origin).toString();
+    try {
+      await (opts.sendPasswordResetEmail ?? sendPasswordResetEmail)(email, link);
+      return c.json({ accounts, emailed: true });
+    } catch (err) {
+      console.error('Could not deliver password email', err);
+      return c.json({ accounts, emailed: false, setupLink: link });
+    }
+  });
   app.post('/auth/accounts/:id/sign-out', async (c) => {
     const by = await admin(c);
     const id = c.req.param('id');
@@ -504,7 +538,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post('/auth/orgs', async (c) => {
     const by = await admin(c);
     const b = await body(c);
-    const made = await db.tx((q) => Site.createOrg(q, by, text(b.name, 100), text(b.email)));
+    const made = await db.tx((q) => Site.createOrg(q, by, text(b.name, 100), text(b.email), b.young === true));
     return c.json({ id: made.id, ...(made.invite ? await deliver(c, by, made.invite) : {}) }, 201);
   });
   app.put('/auth/orgs/:id/limits', async (c) => {
@@ -699,7 +733,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post('/orgs/:id/delete-request', async (c) => {
     const o = await need(c);
     const b = await body(c);
-    await db.tx((q) => askToDelete(q, c.req.param('id'), o, text(b.confirm)));
+    const asked = await db.tx((q) => askToDelete(q, c.req.param('id'), o, text(b.confirm)));
+    if (asked) {
+      const page = new URL('/account/admin/organisations', opts.publicUrl ?? new URL(c.req.url).origin).toString();
+      const admins = (await db.query<{ email: string }>('select email from organisers where is_site_admin and suspended_at is null and id <> $1', [o.id])).rows;
+      await Promise.all(admins.map((a) => notify(a.email, `${asked}: asked to be deleted`, `${o.name || o.email} has asked for the organisation ${asked}, and everything in it, to be deleted from Cluehunt.\n\nNothing has changed yet. To delete it, or to see the request, open ${page}`)));
+    }
     return c.json({ ok: true });
   });
   app.delete('/orgs/:id/delete-request', async (c) => {
@@ -710,7 +749,22 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.patch('/orgs/:id', async (c) => {
     const o = await need(c);
     const b = await body(c);
-    await db.tx((q) => Orgs.changeOrg(q, c.req.param('id'), o, { name: b.name, guestInvites: b.guestInvites }));
+    await db.tx(async (q) => {
+      await Orgs.changeOrg(q, c.req.param('id'), o, { name: b.name, guestInvites: b.guestInvites });
+      if (b.young && typeof b.young === 'object') await setYoung(q, c.req.param('id'), o, b.young as Record<string, unknown>);
+    });
+    return c.json({ ok: true });
+  });
+  // The name comes in the body, so it isn't in any server's request log.
+  app.post('/orgs/:id/players/find', async (c) => {
+    const o = await need(c);
+    const b = await body(c);
+    return c.json({ players: await db.tx((q) => findPlayers(q, c.req.param('id'), o, text(b.name, 100))) });
+  });
+  app.post('/orgs/:id/players/erase', async (c) => {
+    const o = await need(c);
+    const b = await body(c);
+    await db.tx((q) => erasePlayer(q, c.req.param('id'), o, { gameId: text(b.gameId), ...(typeof b.playerId === 'string' ? { playerId: b.playerId } : { run: Number(b.run), name: text(b.name, 200), team: text(b.team, 200) }) }));
     return c.json({ ok: true });
   });
   app.put('/orgs/:id/people/:organiserId', async (c) => {
@@ -758,7 +812,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post('/invites/accept', async (c) => {
     const { b, token, miss } = await inviteToken(c);
     const o = await signedIn(c);
-    const done = await db.tx((q) => Orgs.acceptInvite(q, token, o, { name: text(b.name, 100), password: typeof b.password === 'string' ? b.password : '' })).catch(miss);
+    const done = await db.tx((q) => Orgs.acceptInvite(q, token, o, { name: text(b.name, 100), password: typeof b.password === 'string' ? b.password : '', adult: b.adult === true })).catch(miss);
     if (done.session) setCookie(c, A.SESSION_COOKIE, done.session, { httpOnly: true, secure, sameSite: 'Lax', path: '/api', maxAge: A.SESSION_DAYS * 86_400 });
     return c.json({ slug: done.slug });
   });
@@ -1008,7 +1062,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const v = Number(c.req.query(k) ?? 0);
       return Number.isSafeInteger(v) && v > 0 ? v : 0;
     };
-    return c.json(await org(c, async (q) => O.orgSync(q, await G.gameFor(q, c.req.param('slug'), who(c), O.ANY), { after: n('after'), version: n('version'), savedAt: c.req.query('savedAt'), stateAt: c.req.query('stateAt') })));
+    return c.json(await org(c, async (q) => O.orgSync(q, await G.gameFor(q, c.req.param('slug'), who(c), O.ANY), { after: n('after'), version: n('version'), savedAt: c.req.query('savedAt'), stateAt: c.req.query('stateAt') }, me(c).id)));
   });
 
   // Change notices for this game, while the page is open. The device syncs on
@@ -1084,6 +1138,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       const game = await G.gameFor(q, c.req.param('slug'), who(c), O.RUN);
       return O.orgEvents(q, game, b.events, me(c).name || me(c).email, b.sentAt, b.device, (kind) => act(q, me(c), kind, { game }));
     }));
+  });
+
+  app.put('/organiser/games/:slug/location', async (c) => {
+    const b = await body(c);
+    await org(c, async (q) => allowWhere(q, await G.gameFor(q, c.req.param('slug'), who(c), EDIT), me(c), b.reason === null ? null : text(b.reason, 300)));
+    return c.json({ ok: true });
   });
 
   app.post('/organiser/games/:slug/players/:playerId/revoke', async (c) => {
