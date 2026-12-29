@@ -65,10 +65,11 @@ describe('the Workshop', () => {
     expect((await call('GET', '/organiser/workshop', stranger)).json.puzzles).toEqual([]);
   });
 
-  it('stores pictures for you, not a game, and serves them like any upload', async () => {
+  it('stores pictures for you, not a game, and serves them to you', async () => {
     const r = await call('POST', '/organiser/workshop/media', olive, { type: 'image/png', data: PNG });
     expect(r.status).toBe(201);
-    const pic = await app.request(r.json.url);
+    const pic = await app.request(r.json.url, { headers: { cookie: olive } });
+    expect((await app.request(r.json.url)).status).toBe(404); // a Workshop picture: organisers only
     expect(pic.status).toBe(200);
     expect(pic.headers.get('content-type')).toBe('image/png');
     const row = (await db.query<{ game_id: string | null; owner_id: string | null }>('select game_id, owner_id from media where id = $1', [r.json.url.split('/').pop()])).rows[0];

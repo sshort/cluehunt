@@ -397,6 +397,16 @@ create trigger api_keys_fill_org before insert on api_keys for each row execute 
 create trigger media_fill_org before insert on media for each row execute function fill_org_id();
 `,
   },
+  {
+    // Organisations, phase 2b: which pictures players' phones load. Those open to anyone with their
+    // link; the rest (hiding-spot photos, Sight references, draft and Workshop pictures) only to
+    // signed-in organisers who can open them (server/pictureAccess.ts). Every existing picture
+    // starts open, and so does anything the API from before this inserts: `cli migrate` then
+    // closes those no published version shows players. New uploads start closed, and publishing
+    // opens the ones the new version shows.
+    id: '020_player_pictures',
+    sql: `alter table media add column players boolean not null default true;`,
+  },
 ];
 
 /** Apply pending migrations. Safe to run from several processes at once (advisory lock). */

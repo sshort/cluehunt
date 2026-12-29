@@ -361,7 +361,7 @@ describe('Letter grid and mask puzzles', () => {
     expect(puzzleProblem({ ...p, widthMm: 100 }, h)).toMatch(/too long/);
     const back = parseHuntFile(JSON.stringify({ ...h, puzzles: [{ ...p, cardMm: 9, strips: 3, marked: true }] }), seedHunt());
     expect(back.ok && back.hunt.puzzles?.[0]).toMatchObject({ kind: 'sliceform', widthMm: 130, strips: 4, cardMm: 1, marked: true });
-  });
+  }, 30_000); // heavy geometry: about 1 s alone, far longer while the whole suite runs at once
 
   it('sliceform: a frame of its own squares the strips up: each slit is its strip’s length, so the strip can’t slide across', () => {
     const h = seedHunt();

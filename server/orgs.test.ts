@@ -62,7 +62,7 @@ describe('migration 019 on existing data', () => {
     await pic('m_game', 'g_handed', null);
     await pic('m_dan', null, 'o_dan');
     await pic('m_fay', null, 'o_fay');
-    expect(await migrate(db)).toEqual(['019_organisations']);
+    expect(await migrate(db)).toEqual(['019_organisations', '020_player_pictures']);
   });
   afterAll(() => db.close());
 

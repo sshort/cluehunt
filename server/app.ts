@@ -5,7 +5,7 @@
 //   GET  /api/games/:slug                    a published game's public details
 //   POST /api/lookup        {code}           team code / starter key → game slug
 //   GET  /api/tags/:code                     old /t/<CODE> link → game slug
-//   GET  /api/media/:id                      an uploaded picture (immutable)
+//   GET  /api/media/:id                      an uploaded picture (immutable; organisers only unless players' phones load it)
 //   GET  /api/play/:slug                     published hunt + live teams, players, events
 //   GET  /api/play/:slug/events?after=<seq>  what's new since a cursor
 //   POST /api/play/:slug/join {name,mode,teamCode?,starterKey?} → player + token (mode 'rejoin': carry on with a team code / SOLO code)
@@ -63,6 +63,7 @@ import { cleanDevice, note, runLog } from './runLog';
 import * as A from './auth';
 import type { Db, Queryable } from './db';
 import { asOrganiser } from './scope';
+import { organiserMaySee } from './pictureAccess';
 import * as G from './games';
 import * as O from './organiser';
 import * as P from './play';
@@ -186,9 +187,19 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   // Uploaded pictures. Ids are random and a picture never changes, so phones may cache it forever.
+  // Those players' phones load are open to anyone with the link; the rest only to organisers who
+  // can open them, by session or API key (server/pictureAccess.ts). Refused looks like missing.
   app.get('/media/:id', async (c) => {
-    const m = await G.media(db, c.req.param('id'));
+    const id = c.req.param('id');
+    const m = await G.media(db, id);
     if (!m) return c.json({ error: 'No such picture.' }, 404);
+    if (!m.players) {
+      const key = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
+      const viaKey = key ? await A.apiKeyOrganiser(db, key) : null;
+      const o = viaKey?.organiser ?? (await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE)));
+      if (!o || !(await organiserMaySee(db, id, { id: o.id, keyOrg: viaKey?.orgId ?? null }))) return c.json({ error: 'No such picture.' }, 404);
+      return c.body(new Uint8Array(m.bytes), 200, { 'content-type': m.contentType, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
+    }
     return c.body(new Uint8Array(m.bytes), 200, { 'content-type': m.contentType, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
   });
 

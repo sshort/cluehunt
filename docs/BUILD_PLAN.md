@@ -1884,3 +1884,24 @@ Rules for every phase:
   own organisation (phase 4, with invites: until then owners add helpers by email as today).
 - **Tests:** `server/orgs.test.ts` (admin, member, Guest and API key cases); `server/workshop.test.ts`.
 - **Rollback:** no schema change; redeploy the image before it.
+
+### Phase 2b: organiser-only pictures (2026-12-29)
+
+- **Rule:** a picture players' phones load stays open to anyone with its random link. "Players load
+  it" means its link is in the hunt a phone receives: `sealHunt` over each Builder team's version of
+  a published hunt (`server/pictureAccess.ts`). Everything else (hiding-spot photos, Sight reference
+  photos, a site plan players aren't shown, printables, puzzle files, drafts, the Workshop) loads only
+  for an organiser who can open its game, is in its Workshop puzzle's organisation, or can open a game
+  whose draft uses it (a copied Workshop puzzle keeps its picture's link). Refused looks like missing.
+  Closed pictures are sent `Cache-Control: private`.
+- **Schema (migration `020_player_pictures`):** `media.players`, default true, so every existing picture
+  and anything the old API inserts during a deploy stays open. New uploads start closed.
+- **Opening:** publishing (and importing published versions) opens what the new version shows players.
+  `cli migrate` then runs `refreshPictureAccess` on every deploy, before the new API serves: it opens
+  and closes every picture by what this image sends phones, over every published version. So the first
+  deploy closes the organiser-only pictures, and a later change to `sealHunt` can't leave phones
+  without a picture they now get.
+- **Scripts:** `push-hunt` sends its key when it checks which pictures the server already has.
+- **Tests:** `server/pictureAccess.test.ts`; picture tests in `server/api.test.ts` and
+  `server/workshop.test.ts` now sign in.
+- **Rollback:** additive. An older image ignores `media.players` and serves every picture openly again.
