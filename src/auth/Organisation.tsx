@@ -135,6 +135,10 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
         <span>Game owners can invite guests from outside {d.org.name}</span>
       </label>
     </section>
+    {d.org.role !== 'admin' && <section className="card r16 col" aria-label="Your data" style={{ gap: 12 }}>
+      <h2>Your data</h2>
+      <span className="small muted" style={{ lineHeight: 1.5 }}>Only {d.org.name}’s own admins can download everything it has, because that holds every answer.{d.closing.permanent && ' It’s this site’s own organisation, so as site administrator you can make yourself one under People.'}</span>
+    </section>}
     {d.org.role === 'admin' && <section className="card r16 col" aria-label="Your data" style={{ gap: 12 }}>
       <h2>Your data</h2>
       <span className="small muted" style={{ lineHeight: 1.5 }}>Download everything {d.org.name} has as a ZIP: its hunts with their answers and pictures, results, Workshop puzzles, people and activity. It holds players’ names and may hold where they were, so keep it safe.</span>

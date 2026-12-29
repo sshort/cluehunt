@@ -161,15 +161,22 @@ describe('an organisation’s people', () => {
     expect((await call('POST', '/organiser/games', cookie, { title: 'May Hunt', slug: 'may-hunt' })).status).toBe(201);
   });
 
-  it('a site administrator can’t quietly make themselves its admin, and it always keeps one', async () => {
-    expect((await call('PUT', `${D}/people/${ids.site}`, cookies.site, { role: 'admin' })).status).toBe(403);
+  it('always keeps an admin', async () => {
     expect((await call('PUT', `${D}/people/${ids.ada}`, cookies.ada, { role: 'member' })).status).toBe(409);
     expect((await call('DELETE', `${D}/people/${ids.ada}`, cookies.site)).status).toBe(409);
     expect((await call('GET', D, cookies.ada)).json.people[0]).toMatchObject({ name: 'ada', role: 'admin' });
-    // With nobody running it, a site administrator can.
-    await db.query("update org_members set role = 'member' where org_id = 'org_default'");
-    expect((await call('PUT', `${D}/people/${ids.site}`, cookies.site, { role: 'admin' })).status).toBe(200);
-    await db.query("update org_members set role = 'admin' where organiser_id = $1", [ids.ada]);
+  });
+
+  it('a site administrator can’t quietly make themselves admin of someone else’s organisation', async () => {
+    await db.query("insert into orgs (id, name) values ('org_theirs', 'Theirs')");
+    try {
+      await db.query("insert into org_members (org_id, organiser_id, role) values ('org_theirs', $1, 'admin'), ('org_theirs', $2, 'member')", [ids.ada, ids.site]);
+      const self = () => call('PUT', `/orgs/org_theirs/people/${ids.site}`, cookies.site, { role: 'admin' });
+      expect((await self()).status).toBe(403);
+      // With nobody running it, they can.
+      await db.query("update org_members set role = 'member' where org_id = 'org_theirs'");
+      expect((await self()).status).toBe(200);
+    } finally { await db.query("delete from orgs where id = 'org_theirs'"); }
   });
 
   it('lose its games, keys and sent invites when removed, but not a game only they own', async () => {

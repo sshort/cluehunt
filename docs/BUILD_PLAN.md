@@ -2099,7 +2099,8 @@ Rules for every phase:
 - **Export:** an organisation's admins get **Download everything** on their Organisation page: a ZIP of every hunt
   (as hunt files the Builder imports), published versions, teams, players, play and results, Workshop puzzles,
   people, invites and activity. No passwords, API keys, invite links or phones' sign-ins. Site administrators
-  can't, since it holds every answer. Each download is in the organisation's activity.
+  can't, since it holds every answer. Each download is in the organisation's activity. In the default organisation,
+  the site's own, a site administrator who is a member can make themselves an admin even if it already has one.
 - **Kept small on the server:** the ZIP is written as it's sent, one at a time across the site. A game with over 20 MB
   of pictures has them beside its hunt file, not inside it.
 - **Deleting:** the admin asks, typing the name, which changes nothing by itself. A site administrator sees that

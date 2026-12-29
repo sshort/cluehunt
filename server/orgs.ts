@@ -11,7 +11,7 @@ import { act } from './activity';
 import type { Queryable } from './db';
 import { ApiError, type GameRow } from './games';
 import { checkPeople, orgRoom } from './limits';
-import { closingOf } from './orgClose';
+import { closingOf, DEFAULT_ORG } from './orgClose';
 
 export type OrgRole = 'admin' | 'member';
 export const INVITE_DAYS = 7;
@@ -104,8 +104,8 @@ export async function setOrgRole(q: Queryable, id: string, by: Organiser, organi
   if (!was) throw new ApiError(404, 'They aren’t in this organisation. Invite them first.');
   if (was === role) return;
   // An organisation's admin opens every game in it. A site administrator doesn't get that by helping
-  // themselves, except where nobody runs the organisation yet.
-  if (role === 'admin' && organiserId === by.id && o.role !== 'admin') {
+  // themselves, except where nobody runs the organisation yet, or in the site's own (the default one).
+  if (role === 'admin' && organiserId === by.id && o.role !== 'admin' && id !== DEFAULT_ORG) {
     const run = (await runBy(q, id));
     if (run) throw new ApiError(403, 'This organisation has its own admin. Ask them to make you one.');
   }

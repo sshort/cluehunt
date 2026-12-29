@@ -118,6 +118,24 @@ describe('downloading everything', () => {
   });
 });
 
+describe('a site administrator who isn’t an organisation’s admin', () => {
+  const role = (org: string, who: string, by = who) => call('PUT', `/orgs/${org}/people/${ids[who]}`, cookies[by], { role: 'admin' });
+  it('can make themselves one in the site’s own organisation, which its activity shows, but not in another', async () => {
+    await db.query("update org_members set role = 'admin' where org_id = 'org_default' and organiser_id = $1", [ids.dee]);
+    try {
+      expect((await role('org_default', 'mel')).status).toBe(404); // not a site administrator
+      expect((await role('org_default', 'site')).status).toBe(200);
+      expect((await call('GET', '/orgs/org_default/activity', cookies.dee)).json.entries[0]).toMatchObject({ by: 'site', detail: 'site from member to admin' });
+      expect((await call('GET', '/orgs/org_default', cookies.dee)).json.people.filter((p: { role: string }) => p.role === 'admin')).toHaveLength(2); // Dee still is
+      const zip = await app.request('/api/orgs/org_default/export', { headers: { cookie: cookies.site } });
+      expect(zip.status).toBe(200);
+      await zip.arrayBuffer();
+      await db.query("insert into org_members (org_id, organiser_id, role) values ($1, $2, 'member')", [club, ids.site]);
+      expect((await role(club, 'site')).status).toBe(403);
+    } finally { await db.query("update org_members set role = 'member' where org_id = 'org_default'"); }
+  });
+});
+
 describe('deleting an organisation', () => {
   it('starts with its admin asking, which changes nothing', async () => {
     const ask = (who: string, confirm: string) => call('POST', `/orgs/${club}/delete-request`, cookies[who], { confirm });
