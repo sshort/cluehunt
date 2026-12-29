@@ -568,7 +568,8 @@ describe('play', () => {
       expect(s.digit).toBeUndefined();
       if (s.answer) expect(s.answer).toMatchObject({ value: '', hashes: [expect.stringMatching(/^[0-9a-f]{64}$/)] });
     }
-    expect(JSON.stringify(hunt)).not.toContain('7319');
+    // Hashes, ids and the salt are random and may hold any four digits: look outside them.
+    expect(JSON.stringify(hunt).replaceAll(hunt.seal.salt, '').replace(/[0-9a-f-]{16,}/g, '')).not.toContain('7319');
     // The organiser still sees the real hunt.
     const owner = await login('owner@example.com');
     const full = (await call('GET', '/organiser/games/sedgeford', { cookie: owner })).json;
