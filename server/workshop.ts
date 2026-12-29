@@ -38,14 +38,14 @@ const toItem = (r: Row, me: string): WorkshopPuzzle => ({ id: r.id, puzzle: { ..
  * Your puzzles, then the rest of your organisations' puzzles, newest first. Sharing a game with
  * someone doesn't show you their Workshop. An API key sees only its own organisation's.
  */
-export async function listWorkshop(q: Queryable, me: string, keyOrg: string | null = null): Promise<WorkshopPuzzle[]> {
+export async function listWorkshop(q: Queryable, me: string, orgId: string | null = null): Promise<WorkshopPuzzle[]> {
   const rows = (await q.query<Row>(
     `select w.id, w.owner_id, o.name as owner_name, w.puzzle, w.updated_at
      from workshop_puzzles w join organisers o on o.id = w.owner_id
      where ($2::text is null or w.org_id = $2)
        and (w.owner_id = $1 or w.org_id in (select org_id from org_members where organiser_id = $1))
      order by (w.owner_id = $1) desc, w.updated_at desc`,
-    [me, keyOrg],
+    [me, orgId],
   )).rows;
   return rows.map((r) => toItem(r, me));
 }
@@ -56,12 +56,12 @@ async function one(q: Queryable, me: string, id: string): Promise<WorkshopPuzzle
   return toItem(r, me);
 }
 
-export async function createWorkshopPuzzle(q: Queryable, me: string, raw: unknown): Promise<WorkshopPuzzle> {
+export async function createWorkshopPuzzle(q: Queryable, me: string, raw: unknown, orgId: string | null = null): Promise<WorkshopPuzzle> {
   await mustBeMember(q, me);
   const n = Number((await q.query<{ n: string }>('select count(*) as n from workshop_puzzles where owner_id = $1', [me])).rows[0].n);
   if (n >= WORKSHOP_MAX) throw new ApiError(400, `The Workshop holds at most ${WORKSHOP_MAX} puzzles. Remove some you no longer need.`);
   const id = `lib_${randomUUID()}`;
-  await q.query('insert into workshop_puzzles (id, owner_id, puzzle) values ($1, $2, $3)', [id, me, JSON.stringify(clean(raw, id))]);
+  await q.query('insert into workshop_puzzles (id, owner_id, puzzle, org_id) values ($1, $2, $3, $4)', [id, me, JSON.stringify(clean(raw, id)), orgId]);
   return one(q, me, id);
 }
 
@@ -83,7 +83,7 @@ export async function deleteWorkshopPuzzle(q: Queryable, me: string, id: string)
 }
 
 /** A picture for a Workshop puzzle: it belongs to you, not a game (hunts that copy the puzzle still show it). */
-export async function saveWorkshopMedia(q: Queryable, me: string, type: unknown, data: unknown) {
+export async function saveWorkshopMedia(q: Queryable, me: string, type: unknown, data: unknown, orgId: string | null = null) {
   await mustBeMember(q, me);
-  return storeMedia(q, { gameId: null, organiserId: me }, type, data);
+  return storeMedia(q, { gameId: null, organiserId: me, orgId }, type, data);
 }

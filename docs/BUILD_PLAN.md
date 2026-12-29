@@ -1991,3 +1991,13 @@ Rules for every phase:
   go after 12 months. With the database lock on, organiser routes can only add entries, as themselves.
 - **Tests:** `server/activity.test.ts`.
 - **Rollback:** image tag, but an older image ignores suspension: a suspended account could sign in again.
+
+### Phase 4c: the organisation switcher (2026-12-29)
+
+- **Who sees it:** only people in more than one organisation, in the top bar of every organiser page.
+- **What it does:** sets whose Workshop shows, and where new games, Workshop puzzles and API keys go. The
+  games lists still show every game they can open, with its organisation's name when there are several.
+  The choice is kept on the device and sent as `X-Cluehunt-Org`; the server ignores an organisation they
+  aren't in. With none picked: one they run, else the oldest they're in.
+- **Tests:** `server/invites.test.ts`.
+- **Rollback:** no schema change; image tag.

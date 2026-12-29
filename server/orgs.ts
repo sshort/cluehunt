@@ -28,9 +28,9 @@ function cleanEmail(raw: string): string {
   return e;
 }
 
-/** The organisations this organiser is in. */
+/** The organisations this organiser is in; first, the one what they make goes to unless they pick (as org_for_organiser, migration 024). */
 export async function myOrgs(q: Queryable, organiserId: string): Promise<MyOrg[]> {
-  return (await q.query<MyOrg>('select g.id, g.name, m.role from org_members m join orgs g on g.id = m.org_id where m.organiser_id = $1 order by m.created_at, g.id', [organiserId])).rows;
+  return (await q.query<MyOrg>('select g.id, g.name, m.role from org_members m join orgs g on g.id = m.org_id where m.organiser_id = $1 order by (m.role = \'admin\') desc, m.created_at, g.id', [organiserId])).rows;
 }
 
 /** The organisations they may manage: those they're admin of, and for a site administrator every one. */

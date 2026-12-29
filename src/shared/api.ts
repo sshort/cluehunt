@@ -14,6 +14,18 @@ export class ApiFailure extends Error {
   }
 }
 
+const ORG_KEY = 'cluehunt.org';
+/** The organisation picked in the top bar, for someone in several (this device). The server ignores one you've left. */
+export const pickedOrg = {
+  get: (): string => { try { return localStorage.getItem(ORG_KEY) ?? ''; } catch { return ''; } },
+  set: (id: string) => { try { localStorage.setItem(ORG_KEY, id); } catch { /* private window: this page only */ } },
+};
+/** Sent only where it matters: what an organiser makes or lists. */
+const orgHeader = (path: string): Record<string, string> => {
+  const id = path.startsWith('/organiser/') || path === '/auth/api-keys' ? pickedOrg.get() : '';
+  return id ? { 'x-cluehunt-org': id } : {};
+};
+
 async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, token?: string, timeoutMs = 10_000): Promise<T> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
@@ -23,7 +35,7 @@ async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path
       method,
       cache: 'no-store',
       signal: ctl.signal,
-      headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { ...orgHeader(path), ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -112,6 +124,8 @@ export interface ServerGame {
   savedAt: string | null;
   createdAt?: string | null;
   demo?: boolean;
+  /** Its organisation's name. */
+  org?: string;
   /** Organisers' labels for finding it in the games lists (gameList.ts). */
   tags?: string[];
   /** Where its live run is: not started (waiting), live, paused or ended; who has joined. */

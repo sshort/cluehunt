@@ -107,7 +107,8 @@ export interface AppOptions {
   rls?: boolean;
 }
 
-type Env = { Variables: { organiser: A.Organiser; keyOrg: string | null } };
+/** `org`: where what they make goes, and whose Workshop they see: an API key's organisation, or the one picked in the app. Null: not said. */
+type Env = { Variables: { organiser: A.Organiser; keyOrg: string | null; org: string | null } };
 
 export function createApp(db: Db, opts: AppOptions = {}) {
   const app = new Hono<Env>().basePath('/api');
@@ -464,6 +465,12 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return c.json({ ok: true });
   });
 
+  /** The organisation picked in the app's switcher, if they're (still) in it. */
+  const pickedOrg = async (c: Context<Env>, o: A.Organiser) => {
+    const id = c.req.header('x-cluehunt-org');
+    return id && (await Orgs.myOrgs(db, o.id)).some((x) => x.id === id) ? id : null;
+  };
+
   /* ---------------- API keys (managed when signed in, never with a key) ---------------- */
 
   const signedIn = async (c: Context<Env>) => A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
@@ -476,9 +483,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const o = await signedIn(c);
     if (!o) return c.json({ error: 'Sign in first.' }, 401);
     const b = await body(c);
+    const picked = await pickedOrg(c, o);
     return c.json(await db.tx(async (q) => {
       await Orgs.mustBeMember(q, o.id);
-      const made = await A.createApiKey(q, o.id, text(b.name, 60), b.canEdit === true);
+      const made = await A.createApiKey(q, o.id, text(b.name, 60), b.canEdit === true, picked);
       const at = (await q.query<{ org_id: string }>('select org_id from api_keys where id = $1', [made.apiKey.id])).rows[0].org_id;
       await act(q, o, 'key_new', { orgId: at }, made.apiKey.name);
       return made;
@@ -613,12 +621,14 @@ export function createApp(db: Db, opts: AppOptions = {}) {
       }
       c.set('organiser', k.organiser);
       c.set('keyOrg', k.orgId);
+      c.set('org', k.orgId);
       return next();
     }
     const o = await A.sessionOrganiser(db, getCookie(c, A.SESSION_COOKIE));
     if (!o) return c.json({ error: 'Sign in first.' }, 401);
     c.set('organiser', o);
     c.set('keyOrg', null);
+    c.set('org', await pickedOrg(c, o));
     await next();
   });
   const me = (c: Context<Env>) => c.get('organiser');
@@ -645,7 +655,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     const b = await body(c);
     const created = await org(c, async (q) => {
       await Orgs.mustBeMember(q, me(c).id);
-      const g = await G.createGame(q, me(c).id, { title: text(b.title), slug: text(b.slug, 64) || undefined, hunt: b.hunt, orgId: c.get('keyOrg') });
+      const g = await G.createGame(q, me(c).id, { title: text(b.title), slug: text(b.slug, 64) || undefined, hunt: b.hunt, orgId: c.get('org') });
       await act(q, me(c), 'game_new', { game: g }, c.get('keyOrg') ? 'with an API key' : '');
       return g;
     });
@@ -690,10 +700,10 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
 
   // A picture for this game (compressed on the organiser's device): base64 in JSON.
-  app.get('/organiser/workshop', async (c) => c.json({ puzzles: await org(c, (q) => W.listWorkshop(q, me(c).id, c.get('keyOrg'))) }));
+  app.get('/organiser/workshop', async (c) => c.json({ puzzles: await org(c, (q) => W.listWorkshop(q, me(c).id, c.get('org'))) }));
   app.post('/organiser/workshop', async (c) => {
     const b = await body(c);
-    return c.json(await org(c, (q) => W.createWorkshopPuzzle(q, me(c).id, b.puzzle)), 201);
+    return c.json(await org(c, (q) => W.createWorkshopPuzzle(q, me(c).id, b.puzzle, c.get('org'))), 201);
   });
   app.put('/organiser/workshop/:id', async (c) => {
     const b = await body(c);
@@ -705,7 +715,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   });
   app.post('/organiser/workshop/media', async (c) => {
     const b = await body(c);
-    return c.json(await org(c, (q) => W.saveWorkshopMedia(q, me(c).id, b.type, b.data)), 201);
+    return c.json(await org(c, (q) => W.saveWorkshopMedia(q, me(c).id, b.type, b.data, c.get('org'))), 201);
   });
 
   app.post('/organiser/games/:slug/media', async (c) => {
@@ -958,7 +968,7 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.post('/organiser/import', async (c) => {
     const b = await body(c);
     const created = await org(c, async (q) => {
-      const g = await O.importGame(q, me(c).id, text(b.slug, 64), b.game, b.demo === true);
+      const g = await O.importGame(q, me(c).id, text(b.slug, 64), b.game, b.demo === true, c.get('org'));
       await act(q, me(c), 'game_new', { game: g }, 'moved from a device');
       return g;
     });

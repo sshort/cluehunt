@@ -358,7 +358,7 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
                   <span className="muted" style={{ padding: '0 16px 16px' }}>No games match. <button className="mini" onClick={() => list.setFilters(NO_FILTERS)}>Show all games</button></span>
                 ) : (
                   <ul className="game-cards">
-                    {list.shown.map((g) => <GameCard key={g.id} game={g} app={app} />)}
+                    {list.shown.map((g) => <GameCard key={g.id} game={g} app={app} showOrg={new Set(shown.map((x) => x.org)).size > 1} />)}
                   </ul>
                 )}
               </>
@@ -411,13 +411,13 @@ export function mainAction(game: ServerGame, app: 'build' | 'gm' | 'page'): { la
 }
 
 /** One game in a games list: the card opens the game's page; its button does the usual thing. */
-function GameCard({ game: g, app }: { game: ServerGame; app: 'build' | 'gm' }) {
+function GameCard({ game: g, app, showOrg }: { game: ServerGame; app: 'build' | 'gm'; showOrg?: boolean }) {
   const main = mainAction(g, app);
   return (
     <li className="game-card">
       <Link to={`/games/${encodeURIComponent(g.slug)}`} state={{ from: app }} className="game-card-main" aria-label={`${g.title} (${g.slug}): details${g.tags?.length ? `. Tags: ${g.tags.join(', ')}` : ''}`}>
         <span className="game-card-title">{g.title}</span>
-        <span className="game-card-meta">/g/{g.slug} · {ROLE_NAMES[g.role] ?? g.role}{g.version ? ` · v${g.version}` : ''}</span>
+        <span className="game-card-meta">/g/{g.slug} · {ROLE_NAMES[g.role] ?? g.role}{g.version ? ` · v${g.version}` : ''}{showOrg && g.org ? ` · ${g.org}` : ''}</span>
         <span className="game-tags">
           <RunChip game={g} />
           {g.tags?.map((t) => <span key={t} className="game-tag">{t}</span>)}

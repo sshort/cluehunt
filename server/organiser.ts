@@ -383,7 +383,7 @@ export async function copyAsDemo(q: Queryable, game: Game, organiserId: string, 
   return { id, slug, title };
 }
 
-export async function importGame(q: Queryable, ownerId: string, slug: string, input: unknown, demo = false) {
+export async function importGame(q: Queryable, ownerId: string, slug: string, input: unknown, demo = false, orgId: string | null = null) {
   if (!isObj(input)) throw new ApiError(400, 'Send the game.');
   const problem = await slugProblem(q, slug);
   if (problem) throw new ApiError(409, problem);
@@ -416,7 +416,7 @@ export async function importGame(q: Queryable, ownerId: string, slug: string, in
     rehearsalNotes: list(input.rehearsalNotes).filter((n): n is string => str(n, 2000)),
   };
   await mustBeMember(q, ownerId);
-  const g = await importDeviceGame(q, db, slug, ownerId);
+  const g = await importDeviceGame(q, db, slug, ownerId, orgId);
   if (demo) await q.query('update games set demo = true where id = $1', [g.id]);
   return g;
 }

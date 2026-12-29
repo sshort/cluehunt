@@ -87,12 +87,12 @@ export async function createGame(q: Queryable, ownerId: string, opts: { title: s
  * device's games to the server and by the CLI's `import`. Pictures carried
  * inside the game (data URLs, e.g. from a hunt file) become the game's uploads.
  */
-export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerId: string | null): Promise<GameRow> {
+export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerId: string | null, orgId: string | null = null): Promise<GameRow> {
   const problem = await slugProblem(q, slug);
   if (problem) throw new ApiError(409, problem);
   const id = `g_${randomUUID()}`;
   const title = d.draft.title;
-  await q.query('insert into games (id, slug, title, created_by) values ($1, $2, $3, $4)', [id, slug, title, ownerId]);
+  await q.query('insert into games (id, slug, title, created_by, org_id) values ($1, $2, $3, $4, $5)', [id, slug, title, ownerId, orgId]);
   if (ownerId) await q.query('insert into game_members (game_id, organiser_id, role) values ($1, $2, $3)', [id, ownerId, 'owner']);
   d = await storeInlinePictures(q, { id, slug, title }, ownerId, d);
   await q.query('insert into hunt_drafts (game_id, hunt, saved_at, saved_by) values ($1, $2, $3, $4)', [id, JSON.stringify(d.draft), new Date(d.draftSavedAt), ownerId]);
@@ -118,10 +118,11 @@ export async function importDeviceGame(q: Queryable, d: DB, slug: string, ownerI
 }
 
 export async function myGames(q: Queryable, who: Who) {
-  const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string; created_at: string; demo: boolean; tags: string[] }>(
+  const rows = (await q.query<{ id: string; slug: string; title: string; role: Role; version: number | null; published_at: string | null; saved_at: string; created_at: string; demo: boolean; tags: string[]; org: string }>(
     `select * from (
-       select g.id, g.slug, g.title, ${ROLE_SQL} as role, l.version, l.published_at, d.saved_at, g.created_at, g.demo, g.tags
+       select g.id, g.slug, g.title, ${ROLE_SQL} as role, l.version, l.published_at, d.saved_at, g.created_at, g.demo, g.tags, o.name as org
        from games g
+       join orgs o on o.id = g.org_id
        join hunt_drafts d on d.game_id = g.id
        left join (${LATEST}) l on l.game_id = g.id
        where g.id in (select game_id from game_members where organiser_id = $1)
@@ -130,7 +131,7 @@ export async function myGames(q: Queryable, who: Who) {
     [who.id, who.keyOrg ?? null],
   )).rows;
   const runs = await runSummaries(q, rows.map((r) => r.id));
-  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at), createdAt: isoOrNull(r.created_at), demo: r.demo, tags: r.tags, run: runs.get(r.id)! }));
+  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, role: r.role, version: r.version, publishedAt: isoOrNull(r.published_at), savedAt: isoOrNull(r.saved_at), createdAt: isoOrNull(r.created_at), demo: r.demo, tags: r.tags, org: r.org, run: runs.get(r.id)! }));
 }
 
 export interface RunSummary {
@@ -388,7 +389,7 @@ export async function saveMedia(q: Queryable, game: GameRow, organiserId: string
 }
 
 /** Store a picture for a game, or (no game) for an organiser's Workshop. */
-export async function storeMedia(q: Queryable, to: { gameId: string | null; organiserId: string | null }, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
+export async function storeMedia(q: Queryable, to: { gameId: string | null; organiserId: string | null; orgId?: string | null }, type: unknown, data: unknown): Promise<{ url: string; size: number }> {
   if (typeof type !== 'string' || !MEDIA_TYPES.has(type)) throw new ApiError(400, 'Upload a JPEG, PNG or WebP picture, or a PDF.');
   const pdf = type === 'application/pdf';
   const what = pdf ? 'PDF' : 'picture';
@@ -401,7 +402,7 @@ export async function storeMedia(q: Queryable, to: { gameId: string | null; orga
   if (sniffed !== type) throw new ApiError(400, `That file isn’t the ${pdf ? 'PDF' : 'picture type'} it says it is.`);
   const id = `m_${randomUUID()}`;
   // Organisers only until a published version shows it to players (server/pictureAccess.ts).
-  await q.query('insert into media (id, game_id, owner_id, content_type, bytes, size, created_by, players) values ($1, $2, $3, $4, $5, $6, $7, false)', [id, to.gameId, to.gameId ? null : to.organiserId, type, bytes, bytes.length, to.organiserId]);
+  await q.query('insert into media (id, game_id, owner_id, content_type, bytes, size, created_by, players, org_id) values ($1, $2, $3, $4, $5, $6, $7, false, $8)', [id, to.gameId, to.gameId ? null : to.organiserId, type, bytes, bytes.length, to.organiserId, to.orgId ?? null]);
   return { url: `/api/media/${id}`, size: bytes.length };
 }
 
