@@ -1,6 +1,6 @@
 // Site settings, for site administrators: what applies to every game on this server. Accounts and
 // their roles, the password rule, and the messages every game shares (the Games Master's standard
-// messages and players' help choices). One page with a tab each: /account/admin[/password|/messages|/activity].
+// messages and players' help choices). One page with a tab each: /account/admin[/organisations|/games|/password|/messages|/activity].
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { api, type Account, type Organiser, type PasswordPolicy } from '../shared/api';
@@ -9,10 +9,13 @@ import { setSiteMessages } from '../shared/siteMessages';
 import { sameJson } from '../shared/sameJson';
 import type { QuickMessage, QuickMessageFor } from '../shared/types';
 import { ActivityLog } from './Activity';
+import { SiteGames, SiteOrgs } from './Oversight';
 import { Frame, usePolicy } from './Account';
 
 const TABS = [
   { path: '', label: 'Accounts' },
+  { path: 'organisations', label: 'Organisations' },
+  { path: 'games', label: 'Games' },
   { path: 'password', label: 'Password rule' },
   { path: 'messages', label: 'Messages' },
   { path: 'activity', label: 'Activity' },
@@ -23,12 +26,12 @@ export function SiteSettings() {
   const { tab = '' } = useParams();
   const [who, setWho] = useState<Organiser | null | undefined>(undefined);
   useEffect(() => { void api.me().then((r) => setWho(r.organiser), () => setWho(null)); }, []);
-  return <Frame title="Site settings" width={tab === 'messages' ? 860 : 600}>
+  return <Frame title="Site settings" width={tab === 'messages' ? 860 : 680}>
     {who === undefined ? null : !who?.siteAdmin ? <section className="card r16">Only site administrators can change site settings. <Link to="/account/security">Your account</Link></section> : <>
       <nav aria-label="Site settings" className="tabs">
         {TABS.map((t) => <NavLink key={t.path} end to={`/account/admin${t.path ? `/${t.path}` : ''}`}>{t.label}</NavLink>)}
       </nav>
-      {tab === 'password' ? <PasswordRuleTab /> : tab === 'messages' ? <MessagesTab /> : tab === 'activity' ? <ActivityLog orgId={null} /> : <Accounts me={who} />}
+      {tab === 'password' ? <PasswordRuleTab /> : tab === 'messages' ? <MessagesTab /> : tab === 'organisations' ? <SiteOrgs /> : tab === 'games' ? <SiteGames /> : tab === 'activity' ? <ActivityLog orgId={null} /> : <Accounts me={who} />}
     </>}
   </Frame>;
 }
@@ -218,7 +221,7 @@ function Accounts({ me }: { me: Organiser }) {
           <div key={a.id} className="row" style={{ gap: 10, padding: '10px 0', borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
             <span className="col grow" style={{ gap: 1, minWidth: 180 }}>
               <b style={{ fontWeight: 600 }}>{a.name || a.email}{a.id === me.id && <span className="small muted"> (you)</span>}{a.suspended && <span className="small err"> suspended</span>}</b>
-              <span className="small muted">{a.name ? `${a.email} · ` : ''}{a.games} game{a.games === 1 ? '' : 's'} · added {new Date(a.createdAt).toLocaleDateString()}</span>
+              <span className="small muted">{a.name ? `${a.email} · ` : ''}{a.games} game{a.games === 1 ? '' : 's'} · {a.lastSignInAt ? `last signed in ${new Date(a.lastSignInAt).toLocaleDateString()}` : 'never signed in'}</span>
             </span>
             <select className="fld sm" aria-label={`Role for ${a.email}`} value={a.siteAdmin ? 'admin' : 'organiser'} disabled={busy} onChange={(e) => void changeRole(a, e.target.value as SiteRole)} style={{ width: 'auto' }}>
               {(Object.keys(ROLE_LABEL) as SiteRole[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}

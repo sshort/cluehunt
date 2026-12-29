@@ -95,15 +95,16 @@ export interface Account extends Organiser {
   /** How many games the account belongs to. */
   games: number;
   suspended: boolean;
+  lastSignInAt: string | null;
 }
 
 /** Every organiser account, for the site administrators' Accounts list. */
 export async function listAccounts(q: Queryable): Promise<Account[]> {
   return (await q.query<Account>(
-    `select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", o.created_at as "createdAt", o.suspended_at is not null as suspended,
+    `select o.id, o.email, o.name, o.is_site_admin as "siteAdmin", o.created_at as "createdAt", o.suspended_at is not null as suspended, o.last_sign_in_at as "lastSignInAt",
             (select count(*)::int from game_members m where m.organiser_id = o.id) as games
      from organisers o order by o.created_at, o.email`,
-  )).rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString() }));
+  )).rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString(), lastSignInAt: r.lastSignInAt ? new Date(r.lastSignInAt).toISOString() : null }));
 }
 
 /**
@@ -169,6 +170,7 @@ export async function claimRemoteSignIn(q: Queryable, id: string, verifier: stri
 export async function startSession(q: Queryable, organiserId: string): Promise<string> {
   const token = randomBytes(32).toString('base64url');
   await q.query(`insert into sessions (token_hash, organiser_id, expires_at) values ($1, $2, now() + interval '${SESSION_DAYS} days')`, [tokenHash(token), organiserId]);
+  await q.query('update organisers set last_sign_in_at = now() where id = $1', [organiserId]);
   // Housekeeping: expired sessions go when someone signs in.
   await q.query('delete from sessions where expires_at < now()');
   return token;

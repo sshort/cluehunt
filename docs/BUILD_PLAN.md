@@ -2014,3 +2014,16 @@ Rules for every phase:
   reads games another way must check it too.
 - **Tests:** `server/bin.test.ts` tries every way in before, during and after.
 - **Rollback:** image tag, but an older image shows games in the bin as if they weren't deleted.
+
+### Phase 5b: site administrators' lists (2026-12-29)
+
+- **Site settings → Organisations:** each one's admins, members, games, picture storage and waiting invites, and
+  whether the database lock is on. Making one invites its first admin by email (your own email makes you
+  its admin). Don't bring in a second organisation until the lock is on and phase 5 is done.
+- **Site settings → Games:** every game's name, link, organisation, status, teams, players, storage and owners,
+  and whether any is running (look here before deploying). Never its contents. From here a deleted
+  game can be put back, and a game whose owners are all gone or suspended given a new owner from
+  its organisation, never the administrator themselves.
+- **Accounts** shows when each last signed in (migration `027_last_sign_in`).
+- **Tests:** `server/oversight.test.ts`.
+- **Rollback:** image tag; additive.

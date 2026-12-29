@@ -660,6 +660,14 @@ alter table games add column deleted_at timestamptz, add column deleted_by text;
 create index games_deleted on games (deleted_at) where deleted_at is not null;
 `,
   },
+  {
+    // Organisations, phase 5b: when each account last signed in, for site administrators.
+    id: '027_last_sign_in',
+    sql: `
+alter table organisers add column last_sign_in_at timestamptz;
+update organisers o set last_sign_in_at = (select max(s.created_at) from sessions s where s.organiser_id = o.id);
+`,
+  },
 ];
 
 /**

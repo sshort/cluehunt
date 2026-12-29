@@ -43,7 +43,8 @@ export function InviteList({ invites, busy, onResend, onCancel }: { invites: Inv
 
 export function OrganisationPage() {
   const [orgs, setOrgs] = useState<MyOrg[] | null>(null);
-  const [id, setId] = useState('');
+  const [params] = useSearchParams();
+  const [id, setId] = useState(() => params.get('id') ?? ''); // from Site settings → Organisations
   const [error, setError] = useState('');
   const load = () => api.orgs().then((r) => { setOrgs(r.orgs); setId((was) => was || (r.orgs.find((o) => o.role === 'admin') ?? r.orgs[0])?.id || ''); }, (e) => setError((e as Error).message));
   useEffect(() => { void load(); }, []);
