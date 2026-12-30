@@ -290,7 +290,8 @@ export interface QuickMessage {
 }
 
 // What a game uses. Switched off, a feature disappears from the Builder's options
-// and from the player app, and the engine ignores it (see shared/features.ts).
+// and from the player app, and the engine ignores it. The ways of finding checkpoints
+// and the mini-games are worked out from the checkpoints (see shared/features.ts).
 export interface Features {
   qr: boolean;
   nfc: boolean;
@@ -307,7 +308,6 @@ export interface Features {
   phases: boolean;
   starterKey: boolean;
   cryptex: boolean; // off: no digits; the last stop is an ordinary stop
-  ar: boolean; // AR toast link at the finale
 }
 
 /** One page of an uploaded printable, as a picture, and the size it prints at. */

@@ -33,12 +33,11 @@ describe('huntIssues', () => {
     expect(featuresOf(fix(h, /hot or cold/)).hotCold).toBe(true);
   });
 
-  it('switches on what a checkpoint’s type needs', () => {
+  it('switches the lock back on for a Lockbox', () => {
     const h = seedHunt(0);
-    const i = h.stops.findIndex((s) => s.type === 'QR');
-    h.features = { ...featuresOf(h), qr: false };
-    expect(huntIssues(h).find((x) => /type that’s/.test(x.text))?.fix).toEqual({ stopId: h.stops[i].id, tab: 'arrival' });
-    expect(featuresOf(fix(h, /type that’s switched off/)).qr).toBe(true);
+    h.features = { ...featuresOf(h), cryptex: false };
+    expect(huntIssues(h).find((x) => /no lock at the end/.test(x.text))?.fix).toEqual({ stopId: h.stops.at(-1)!.id, tab: 'arrival' });
+    expect(featuresOf(fix(h, /no lock at the end/)).cryptex).toBe(true);
   });
 
   it('points at the checkpoint with no clue, and the second of two with one code', () => {

@@ -2,7 +2,7 @@
 // hunt file. Pure functions; store.ts saves the result. Nothing here knows any
 // venue: example hunts are hunt files (hunts/), imported like any other.
 import { sameJson } from './sameJson';
-import { ALL_ON, featuresOf } from './features';
+import { ALL_ON, featuresOf, savedFeatures } from './features';
 import type { HuntPackage } from './io';
 import type { DB, Features, Hunt, RehearsalCheck, SetupItem, Stop } from './types';
 
@@ -209,7 +209,7 @@ export function isUntouchedBlank(d: DB): boolean {
  * features) and kit list. No teams, players, events or
  * published versions; the setup plan and rehearsal start again.
  */
-export function copyDB(src: DB, title: string, features: Features = featuresOf(src.draft), now = Date.now()): DB {
+export function copyDB(src: DB, title: string, features: Features = savedFeatures(src.draft), now = Date.now()): DB {
   const hunt: Hunt = { ...structuredClone(src.draft), title: title.trim() || `${src.draft.title} (copy)`, features: structuredClone(features) };
   hunt.stops.forEach((s) => { s.notes = []; });
   const db = emptyDB(hunt, now);

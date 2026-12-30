@@ -9,7 +9,7 @@ import { ChallengeWidget } from '../play/Challenge';
 import { useOrgLinks } from '../play/GameRoutes';
 import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
 import * as E from '../shared/engine';
-import { challengeKinds, featuresOf } from '../shared/features';
+import { featuresOf } from '../shared/features';
 import { mapsPointUrl } from '../shared/gmaps';
 import { parseLocation } from '../shared/locate';
 import { lockType } from '../shared/locks';
@@ -136,7 +136,6 @@ export function TagsHere({ stop }: { stop: Stop }) {
 export function ChallengeEditor({ stop, edit, locked, whose }: { stop: Stop; edit: Edit; locked?: boolean; whose?: ReactNode }) {
   const O = useOrgLinks();
   const c = stop.challenge;
-  const f = featuresOf(useDB().draft);
   const url = tagUrl(useOpenGame().slug, stop.code);
   const [preview, setPreview] = useState(0);
   const [solved, setSolved] = useState(false);
@@ -147,7 +146,7 @@ export function ChallengeEditor({ stop, edit, locked, whose }: { stop: Stop; edi
       <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{stop.type === 'Mini-game' || stop.type === 'Clue' ? 'Players open it from their clue. Solving it completes the checkpoint' + (stop.answer ? ', then they answer.' : '.') : <>Once they’ve arrived, the checkpoint’s link (<b style={{ color: 'var(--ink)' }}>{url}</b>) opens this game: they solve it before the checkpoint counts{stop.answer ? ' and they can answer' : ''}.</>}</span>
       <div className="row wrap" style={{ gap: 8 }}>
         {!locked && <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>No mini-game</button>}
-        {CHALLENGE_KINDS.filter((k) => challengeKinds(f).includes(k.kind as ChallengeKind) || c?.kind === k.kind).map((k) => (
+        {CHALLENGE_KINDS.map((k) => (
           <button key={k.kind} className={`chip ${c?.kind === k.kind ? 'on' : ''}`} aria-pressed={c?.kind === k.kind} title={k.blurb} onClick={() => { setSolved(false); edit((s) => { s.challenge = defaultChallenge(k.kind as ChallengeKind); }); }}>{k.name}</button>
         ))}
       </div>

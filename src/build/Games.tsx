@@ -1,10 +1,9 @@
 // Builder: several games per device (switch, create, delete) and each game's
 // features (which triggers, mini-games and mechanics it uses).
 import { OrgNav } from '../components/OrgNav';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CHALLENGE_KINDS } from '../shared/challenges';
-import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS, noTrigger } from '../shared/features';
+import { ALL_ON, featureWarnings, FEATURE_GROUPS, savedFeatures } from '../shared/features';
 import { gamesInOrg, gameStatus, isFiltered, NO_FILTERS, STATUS_NAMES } from '../shared/gameList';
 import type { NewGameFrom } from '../shared/games';
 import { GameListControls, useGameList } from './GameListControls';
@@ -18,40 +17,30 @@ import { api, currentOrg, type BinnedGame, type ExampleHunt, type ServerGame } f
 import { RemoteSignInTv } from '../auth/RemoteSignIn';
 import { changeServerSlug, deleteGame, deleteServerGame, reconcileServerGames, liveHunt, moveGameToServer, newGame, peekGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
-import type { ChallengeKind, Features } from '../shared/types';
+import type { Features } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 import { useOrganiser } from '../auth/organiser';
 
 /** Defaults for a blank game: the core mechanics on; the extras that need more setup off. */
-export const BLANK_FEATURES: Features = { ...ALL_ON, phases: false, starterKey: false, ar: false, challenges: { ...ALL_ON.challenges } };
+export const BLANK_FEATURES: Features = { ...ALL_ON, phases: false, starterKey: false, challenges: { ...ALL_ON.challenges } };
 
 /** On/off switches for every feature, grouped. */
 /** `goalTab`: the Builder's settings, where how the game ends (the cryptex finale) is set on the Goal tab instead. */
-export function FeatureChecklist({ value, onChange, compact = false, goalTab }: { value: Features; onChange: (f: Features) => void; compact?: boolean; goalTab?: ReactNode }) {
-  const box = (checked: boolean, toggle: () => void, label: string, blurb: string, key: string) => (
-    <label key={key} className="row" style={{ gap: 10, alignItems: 'flex-start', padding: compact ? '4px 0' : '6px 0', cursor: 'pointer' }}>
-      <input type="checkbox" checked={checked} onChange={toggle} style={{ width: 18, height: 18, marginTop: 1, accentColor: 'var(--green)', flex: 'none' }} />
-      <span className="col" style={{ gap: 1 }}>
-        <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
-        {!compact && <span className="small muted">{blurb}</span>}
-      </span>
-    </label>
-  );
-  const groups = [...FEATURE_GROUPS];
+export function FeatureChecklist({ value, onChange, compact = false }: { value: Features; onChange: (f: Features) => void; compact?: boolean }) {
   return (
     <div className="feature-grid">
-      {groups.map((g, gi) => (
+      {FEATURE_GROUPS.map((g) => (
         <div key={g.title} className="col" style={{ gap: 0 }}>
           <div className="eyebrow" style={{ marginBottom: 4 }}>{g.title.toUpperCase()}</div>
-          {g.items.filter((it) => !(goalTab && it.key === 'cryptex')).map((it) => box(value[it.key], () => onChange({ ...value, [it.key]: !value[it.key] }), it.label, it.blurb, it.key))}
-          {goalTab && g.items.some((it) => it.key === 'cryptex') && goalTab}
-          {gi === 0 && noTrigger(value) && <span className="err small">Pick at least one way to find checkpoints.</span>}
-          {g.title === 'Puzzles' && (
-            <>
-              <div className="small" style={{ fontWeight: 600, margin: '8px 0 2px' }}>Link mini-games</div>
-              {CHALLENGE_KINDS.map((c) => box(value.challenges[c.kind as ChallengeKind], () => onChange({ ...value, challenges: { ...value.challenges, [c.kind]: !value.challenges[c.kind as ChallengeKind] } }), c.name, c.blurb, c.kind))}
-            </>
-          )}
+          {g.items.map((it) => (
+            <label key={it.key} className="row" style={{ gap: 10, alignItems: 'flex-start', padding: compact ? '4px 0' : '6px 0', cursor: 'pointer' }}>
+              <input type="checkbox" checked={value[it.key]} onChange={() => onChange({ ...value, [it.key]: !value[it.key] })} style={{ width: 18, height: 18, marginTop: 1, accentColor: 'var(--green)', flex: 'none' }} />
+              <span className="col" style={{ gap: 1 }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>{it.label}</span>
+                {!compact && <span className="small muted">{it.blurb}</span>}
+              </span>
+            </label>
+          ))}
         </div>
       ))}
     </div>
@@ -88,7 +77,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
     try {
       const r = parseHuntFile(await api.exampleFile(name), blankHunt(''));
       setFile(r);
-      if (r.ok) setFeatures(featuresOf(r.hunt));
+      if (r.ok) setFeatures(savedFeatures(r.hunt));
     } catch (err) {
       setFile({ ok: false, error: err instanceof Error ? err.message : 'That example couldn’t be loaded.' });
     }
@@ -97,7 +86,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
     if (!f) return;
     const r = parseHuntFile(await f.text(), blankHunt(''));
     setFile(r);
-    if (r.ok) setFeatures(featuresOf(r.hunt));
+    if (r.ok) setFeatures(savedFeatures(r.hunt));
     if (fileInput.current) fileInput.current.value = '';
   };
   const pickFrom = (f: NewGameFrom) => {
@@ -106,7 +95,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
       setExample('');
     }
     setFrom(f);
-    setFeatures(f === 'blank' ? BLANK_FEATURES : f === 'copy' ? featuresOf(db.draft) : ALL_ON);
+    setFeatures(f === 'blank' ? BLANK_FEATURES : f === 'copy' ? savedFeatures(db.draft) : ALL_ON);
     if (f === 'file' && (from !== 'file' || !pkg)) fileInput.current?.click();
   };
   const fileTitle = pkg?.hunt.title || 'Imported hunt';
@@ -116,7 +105,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const finalSlug = slug || suggestSlug(finalTitle);
   const slugErr = slugProblem(finalSlug);
   const create = async () => {
-    if (noTrigger(features) || slugErr || !signedIn || needsFile) return;
+    if (slugErr || !signedIn || needsFile) return;
     setError('');
     // Games live on the hunt server: check the link there, then create it there.
     setBusy(true);
@@ -190,7 +179,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <div className="col" style={{ gap: 6 }}>
-          <span className="lbl">Features <span className="small muted" style={{ fontWeight: 400 }}>You can change these later in Builder → Settings → Features</span></span>
+          <span className="lbl">How it plays <span className="small muted" style={{ fontWeight: 400 }}>You can change these later in Builder → Settings</span></span>
           <FeatureChecklist value={features} onChange={setFeatures} compact />
         </div>
         {signedIn && (who.orgs?.length ?? 0) > 1 && <span className="small muted">It will belong to <b>{currentOrg(who.orgs!)!.name}</b>. To put it in another organisation, pick that one in the top bar first (on a phone, in the ☰ menu).</span>}
@@ -198,35 +187,25 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
         {error && <div className="err small" role="alert">{error}</div>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button className="ghost" onClick={() => ref.current?.close()}>Cancel</button>
-          <button className="primary-sm" disabled={noTrigger(features) || !!slugErr || busy || !signedIn || needsFile} onClick={() => void create()}>{busy ? 'Creating…' : 'Create game'}</button>
+          <button className="primary-sm" disabled={!!slugErr || busy || !signedIn || needsFile} onClick={() => void create()}>{busy ? 'Creating…' : 'Create game'}</button>
         </div>
       </div>
     </dialog>
   );
 }
 
-/** Builder → Settings → Features: what this game uses. */
+/** Builder → Settings → How it plays: the choices about how this game plays. */
 export function FeaturesSection() {
   const O = useOrgLinks();
-  const db = useDB();
-  const hunt = db.draft;
-  const f = featuresOf(hunt);
+  const hunt = useDB().draft;
   const warnings = featureWarnings(hunt);
-  const set = (next: Features) => {
-    if (noTrigger(next)) return;
-    saveDraft({ ...structuredClone(hunt), features: next });
-  };
   return (
     <div className="col" style={{ padding: '24px 28px', maxWidth: 960, margin: '0 auto', gap: 16 }}>
       <section className="card r16">
-        <div className="spread wrap">
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>Features in this game</h2>
-          <span className="row" style={{ gap: 8 }}>
-            <button className="mini" onClick={() => set(ALL_ON)}>Turn everything on</button>
-          </span>
-        </div>
-        <span className="small muted" style={{ lineHeight: 1.45 }}>Anything switched off disappears from the Builder’s options and from the player app, and the game ignores it. Checkpoints keep their settings, so switching a feature back on restores them. Changes reach players after you publish.</span>
-        <FeatureChecklist value={f} onChange={set} goalTab={<span className="small muted" style={{ padding: '6px 0' }}>A lock at the end is set on the <Link to={O.build('goal')}>Goal</Link> tab.</span>} />
+        <h2 style={{ fontSize: 16, fontWeight: 600 }}>How it plays</h2>
+        <span className="small muted" style={{ lineHeight: 1.45 }}>Anything switched off disappears from the Builder and from players’ phones. Checkpoints keep their settings, so switching it back on restores them.</span>
+        <FeatureChecklist value={savedFeatures(hunt)} onChange={(features) => saveDraft({ ...structuredClone(hunt), features })} />
+        <span className="small muted" style={{ lineHeight: 1.45 }}>How players find a checkpoint, and its mini-game, are set on each <Link to={O.build()}>checkpoint</Link>. The lock at the end is set on <Link to={O.build('goal')}>Goal</Link>.</span>
       </section>
       {warnings.length > 0 && (
         <section className="card r16" style={{ borderColor: '#C9A867', background: '#FBF5E8' }}>

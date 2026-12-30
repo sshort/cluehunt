@@ -1,7 +1,7 @@
-// Per-game features: which triggers, mini-games and mechanics a game uses.
-// effectiveHunt() strips whatever is switched off, so the engine and the player
-// app see one consistent hunt; the Builder keeps the raw draft (switching a
-// feature back on restores what was there).
+// Per-game features. Seven are choices (FEATURE_GROUPS) and the Goal sets the lock at the end. How players
+// find checkpoints comes from the checkpoints' own types, and every mini-game is always there to pick.
+// effectiveHunt() strips whatever is switched off, so the engine and the player app see one consistent
+// hunt; the Builder keeps the raw draft (switching a feature back on restores what was there).
 import { SIGHT_FP } from './sight';
 import { CHALLENGE_KINDS } from './challenges';
 import type { ChallengeKind, Features, Hunt, Stop, StopType } from './types';
@@ -10,68 +10,48 @@ const ALL_CHALLENGES = Object.fromEntries(CHALLENGE_KINDS.map((c) => [c.kind, tr
 
 export const ALL_ON: Features = {
   qr: true, nfc: true, staff: true, cache: true, photo: true, sight: true, challenges: ALL_CHALLENGES, answers: true, hints: true,
-  hotCold: true, leaderboard: true, teams: true, phases: true, starterKey: true, cryptex: true, ar: true,
+  hotCold: true, leaderboard: true, teams: true, phases: true, starterKey: true, cryptex: true,
 };
 
-const FINDING_METHODS = ['qr', 'nfc', 'staff', 'cache', 'photo', 'sight'] as const;
-
-/** Whether a game has no enabled checkpoint finding method. */
-export function noTrigger(f: Features): boolean {
-  return !FINDING_METHODS.some((key) => f[key]);
-}
-
-/** The hunt's features with anything unset treated as on. */
-export function featuresOf(h: Pick<Hunt, 'features'>): Features {
+/** The hunt's switches as saved, with anything unset on. For changing them; featuresOf says what applies. */
+export function savedFeatures(h: Pick<Hunt, 'features'>): Features {
   const f = h.features ?? {};
   return { ...ALL_ON, ...f, challenges: { ...ALL_CHALLENGES, ...(f.challenges ?? {}) } };
 }
 
-type Flag = Exclude<keyof Features, 'challenges'>;
+/** What the hunt uses: its choices, the ways of finding its checkpoints need, and every mini-game. */
+export function featuresOf(h: Pick<Hunt, 'features'> & Partial<Pick<Hunt, 'stops' | 'clueSets'>>): Features {
+  const f = { ...savedFeatures(h), challenges: ALL_CHALLENGES };
+  const { stops } = h;
+  if (!stops?.length) return f; // not known here: a phone gets no checkpoints until it joins
+  const has = (...types: StopType[]) => stops.some((s) => types.includes(s.type));
+  // The scanner also reads spare QR cards at Photo and Sight checkpoints, and answers in QR codes (a QR
+  // tangram). Nothing on the checkpoint says so: a hunt with any of those keeps the QR setting it was saved with.
+  const maybeQr = () => has('Photo', 'Sight') || stops.some((s) => s.answer || h.clueSets?.some((c) => c.overrides[s.id]?.answer));
+  return {
+    ...f,
+    qr: has('QR', 'QR + NFC', 'Hidden cache') || (f.qr && maybeQr()),
+    nfc: has('NFC', 'QR + NFC'), staff: has('Live staff'), cache: has('Hidden cache'), photo: has('Photo'), sight: has('Sight'),
+  };
+}
+
+type Flag = 'answers' | 'hints' | 'hotCold' | 'teams' | 'leaderboard' | 'starterKey' | 'phases';
 
 export const FEATURE_GROUPS: { title: string; items: { key: Flag; label: string; blurb: string }[] }[] = [
-  { title: 'How players find checkpoints', items: [
-    { key: 'qr', label: 'QR codes', blurb: 'Printed codes scanned with the camera' },
-    { key: 'nfc', label: 'NFC tags', blurb: 'Tap a phone on a tag hidden in the decor' },
-    { key: 'staff', label: 'Live staff', blurb: 'A password given out by briefed staff' },
-    { key: 'cache', label: 'Hidden caches', blurb: 'Containers with a code inside' },
-    { key: 'photo', label: 'Photo checkpoints', blurb: 'Point the camera at the correct photo, e.g. one framed photo among several' },
-    { key: 'sight', label: 'Sight checkpoints', blurb: 'Point the camera at a real thing (a sculpture, building, tree or sign) to find the checkpoint' },
-  ] },
-  { title: 'Puzzles', items: [
+  { title: 'At each checkpoint', items: [
     { key: 'answers', label: 'Answers', blurb: 'A question to answer after finding a checkpoint' },
-    { key: 'cryptex', label: 'Lock at the end', blurb: 'Teams open a lock at the last checkpoint (on the phone, or a real cryptex or padlock) with digits or a word they collect' },
-  ] },
-  { title: 'Help and competition', items: [
     { key: 'hints', label: 'Hints', blurb: 'Three tiered hints per checkpoint, with point costs' },
     { key: 'hotCold', label: 'Hot or cold', blurb: 'GPS meter on outdoor checkpoints' },
+  ] },
+  { title: 'Teams and scores', items: [
+    { key: 'teams', label: 'Teams', blurb: 'Join a team with a code (off: everyone plays solo)' },
     { key: 'leaderboard', label: 'Leaderboard', blurb: 'Team and player rankings' },
   ] },
   { title: 'Joining and timing', items: [
-    { key: 'teams', label: 'Teams', blurb: 'Join a team with a code (off: everyone plays solo)' },
-    { key: 'starterKey', label: 'Starter key', blurb: '4-letter key from the online prelude, needed to join' },
+    { key: 'starterKey', label: 'Starter key', blurb: 'A 4-letter key players need to join' },
     { key: 'phases', label: 'Phases', blurb: 'Open and close checkpoints by date and time' },
-    { key: 'ar', label: 'AR toast', blurb: 'Link to the AR photo filter when the hunt is finished' },
   ] },
 ];
-
-/** Stop types a game can use, given its features. */
-export function stopTypes(f: Features): StopType[] {
-  const t: StopType[] = ['Clue'];
-  if (CHALLENGE_KINDS.some((c) => f.challenges[c.kind])) t.push('Mini-game');
-  if (f.qr) t.push('QR');
-  if (f.nfc) t.push('NFC');
-  if (f.qr && f.nfc) t.push('QR + NFC');
-  if (f.staff) t.push('Live staff');
-  if (f.cache) t.push('Hidden cache');
-  if (f.photo) t.push('Photo');
-  if (f.sight) t.push('Sight');
-  if (f.cryptex) t.push('Lockbox');
-  return t;
-}
-
-export function typeAllowed(type: StopType, f: Features): boolean {
-  return stopTypes(f).includes(type);
-}
 
 /** Selecting a checkpoint type makes its required game feature available. */
 export function featuresForStopType(f: Features, type: StopType): Features {
@@ -85,12 +65,8 @@ export function featuresForStopType(f: Features, type: StopType): Features {
     case 'Sight': return { ...f, sight: true };
     case 'Lockbox': return { ...f, cryptex: true };
     case 'Clue': return { ...f, answers: true };
-    case 'Mini-game': return Object.values(f.challenges).some(Boolean) ? f : { ...f, challenges: { ...f.challenges, button: true } };
+    case 'Mini-game': return f;
   }
-}
-
-export function challengeKinds(f: Features): ChallengeKind[] {
-  return CHALLENGE_KINDS.map((c) => c.kind).filter((k) => f.challenges[k]);
 }
 
 /** The player's "I found it" button text, by the triggers in use (and the current stop). */
@@ -109,8 +85,7 @@ export function effectiveHunt(h: Hunt): Hunt {
   const f = featuresOf(h);
   const strip = (s: Stop): Stop => {
     const out: Stop = { ...s };
-    if (out.challenge && !f.challenges[out.challenge.kind]) delete out.challenge;
-    if (out.type === 'Mini-game' && !out.challenge) out.type = 'QR'; // keep a manual-code path if its game was switched off
+    if (out.type === 'Mini-game' && !out.challenge) out.type = 'QR'; // no game picked: keep a way in by typing its code
     if (!f.answers) delete out.answer;
     if (!f.cryptex) delete out.digit;
     if (!f.phases) delete out.phaseId;
@@ -151,10 +126,8 @@ export function gameWarnings(h: Hunt): GameWarning[] {
     const n = typeof stops === 'number' ? stops : stops.length;
     if (n) w.push({ text: `${n} checkpoint${n > 1 ? 's' : ''} ${what.replace(/\{([^|}]*)\|([^}]*)\}/g, n > 1 ? '$2' : '$1')}: ${then}`, fix });
   };
-  const offType = h.stops.filter((s) => !typeAllowed(s.type, f));
-  count(offType, '{has|have} a type that’s switched off', 'they still work by typing their code, but change their type', at(offType, 'arrival'));
-  const offGame = h.stops.filter((s) => s.challenge && !f.challenges[s.challenge.kind]);
-  count(offGame, '{uses|use} a switched-off mini-game', 'their links open straight to the clue', at(offGame, 'activity'));
+  const offLock = f.cryptex ? [] : h.stops.filter((s) => s.type === 'Lockbox');
+  count(offLock, '{is a Lockbox|are Lockboxes} with no lock at the end', 'set one on Goal, or change how players arrive', at(offLock, 'arrival'));
   const noGame = h.stops.filter((s) => s.type === 'Mini-game' && !s.challenge);
   count(noGame, '{is|are} a Mini-game checkpoint with no game', 'choose one on the checkpoint’s At the checkpoint tab', at(noGame, 'activity'));
   if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the checkpoint solves it', 'features');

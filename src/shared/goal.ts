@@ -3,7 +3,7 @@
 // word), and which checkpoints give the pieces. The Builder, the checkpoint list and players'
 // screens all describe the goal in these same words.
 import { combination, finaleIndex, finaleOpensWithWord, hasDigit, hasLetter, digitSlots, mysteryTitle, physicalLock, SECOND_LOCK_CODE, secondLockCodeText } from './engine';
-import { featuresOf } from './features';
+import { featuresOf, savedFeatures } from './features';
 import { lockType, type LockKind, type LockType } from './locks';
 import { mysteryWordProblem, unscrambleStops } from './mysteryWord';
 import type { Hunt, PhysicalLock } from './types';
@@ -44,7 +44,7 @@ export function goalEnding(hunt: Hunt): Ending {
  * onto the wheels, or off them to the last checkpoint that can ask for it.
  */
 export function setEnding(h: Hunt, next: Ending): void {
-  h.features = { ...featuresOf(h), cryptex: next !== 'finish' };
+  h.features = { ...savedFeatures(h), cryptex: next !== 'finish' };
   const end = h.stops.at(-1);
   if (!end) return;
   if (next !== 'finish') end.type = 'Lockbox';

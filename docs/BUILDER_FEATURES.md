@@ -38,7 +38,7 @@ The Builder edits a **draft**. Players keep playing the last published version u
   - **Blank** — one ordinary stop and a finale, ready to fill in.
   - **Copy of "…"** — copies the stops, settings, messages, team codes and kit list. It does not copy players, progress or published versions.
   - **Sedgeford sample** — the full 12-stop demo hunt with sample teams and progress.
-- **Features** — tick the features this game uses. You can change them later in **Builder → Features**.
+- **How it plays** — answers, hints, hot or cold, teams, leaderboard, starter key and phases. You can change them later in **Builder → Settings → How it plays**.
 - **Where**
   - **On the hunt server** — every organiser's laptop and phone sees it; publish it for players.
   - **Only this device** — good for trying ideas; you can **Move to server** later.
@@ -122,7 +122,7 @@ You can:
 
 ## 3. Ways players find a stop
 
-Choose any combination in **Builder → Features → How players find stops**.
+Choose one on each stop's **Arrival** tab; there's nothing to switch on first.
 
 ### QR codes
 
@@ -229,7 +229,7 @@ Turn on **Cryptex finale** to make the last stop a combination lock.
 - The combination is the digits **in stop order** (Digit #1, #2, …), even when teams find them in another order on rotated routes.
 - The last stop becomes a **Lockbox** where players enter the combination.
 - The Lockbox itself does not give a digit.
-- The digital cryptex opens the prize message and, if enabled, the AR toast link.
+- The digital cryptex opens the prize message.
 - If the last stop is not a Lockbox, the Builder warns you that the combination will still be asked there.
 - Turning the feature off removes digits and makes the last stop an ordinary stop.
 
@@ -277,7 +277,7 @@ New games start on the radar; older games keep the meter until you switch. Pings
 
 ### Teams
 
-**Builder → Features → Teams** decides whether players join teams or everyone plays solo.
+**Builder → Settings → How it plays → Teams** decides whether players join teams or everyone plays solo.
 
 When teams are on, **Builder → Teams** lets you:
 
@@ -517,7 +517,6 @@ This is the player experience your game settings control:
 - See the leaderboard, with the top three optionally hidden later.
 - Enter the cryptex combination at the finale.
 - Receive messages from the Games Master.
-- Open AR toast link at the end, when enabled.
 - Install **Player**, **Builder** or **Games Master** as separate apps where the device supports it.
 - Keep playing offline once the hunt has been opened with signal: tag/QR links and puzzles open from the phone's copy, and progress syncs when signal returns.
 
@@ -547,7 +546,6 @@ Camera QR scanning, NFC writing and GPS need a secure context. `localhost` works
 
 ### Not wired yet
 
-- The **AR toast** link is a placeholder until a WebAR platform is chosen.
 - In-browser NFC writing needs Web NFC, typically Android Chrome. Otherwise use an app such as NFC Tools.
 
 ---

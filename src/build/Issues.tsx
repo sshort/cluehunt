@@ -12,7 +12,7 @@ import { moveToWorkshop } from './Puzzles';
 import { stalePuzzleRefs } from '../shared/sightPuzzle';
 
 const TAB_NAMES = { clue: 'Overview', arrival: 'Arrival', activity: 'At the checkpoint', place: 'Placement' } as const;
-const PAGE_NAMES: Record<string, string> = { features: 'Features', goal: 'Goal', puzzles: 'Puzzles', teams: 'Teams', print: 'Print', tags: 'Print → Tags' };
+const PAGE_NAMES: Record<string, string> = { features: 'How it plays', goal: 'Goal', puzzles: 'Puzzles', teams: 'Teams', print: 'Print', tags: 'Print → Tags' };
 
 /** Open a checkpoint in the Builder at one of its tabs (in a team's version), as Puzzles does. */
 export function openCheckpointAt(stopId: string, tab: string, teamId = '') {

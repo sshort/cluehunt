@@ -2163,3 +2163,14 @@ Rules for every phase:
 - **Kept:** the `rehearsal` checks and `rehearsal_notes` in `game_state`, and the API that carries them, so nothing
   recorded is lost and an older image still works. The notes are the tester comments on Test run.
 - **Rollback:** image tag; no migration. An older image ignores `signal`.
+
+### Seven choices instead of about 35 switches (2026-12-30)
+
+- **Settings → How it plays** (was Features, same address) keeps answers, hints, hot or cold, teams, leaderboard, starter
+  key and phases. The lock at the end is on Goal.
+- **Worked out** (`featuresOf`): NFC, staff, cache, photo and sight from the checkpoints' types; every mini-game is always
+  on. QR is on when a checkpoint needs it. A hunt that may use the scanner another way (spare cards at Photo and Sight
+  checkpoints, a QR tangram's answer) keeps the QR setting it was saved with.
+- **AR toast is gone:** it opened a "still to be picked" message.
+- **Rollback:** image tag; no migration. The old switches stay in saved hunts (`savedFeatures`) and are still turned on
+  as checkpoints are given a type, so an older image works. A mini-game someone had switched off is skipped there.
