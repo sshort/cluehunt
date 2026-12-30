@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import * as E from '../shared/engine';
 import { gm, liveHunt, useDB } from '../shared/store';
+import { useUnsaved } from '../components/Unsaved';
 import { GmPage } from './GmShell';
 
 const LENGTHS = [45, 60, 90, 120];
@@ -29,6 +30,7 @@ export function EventDayPage() {
     if (JSON.stringify(day) === base) setDay(saved);
   }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = JSON.stringify(E.cleanDay(day)) !== savedKey;
+  useUnsaved(dirty);
   const set = (p: Partial<E.EventDay>) => { setDay((d) => ({ ...d, ...p })); setNote(''); };
   const save = () => {
     gm.setDay(day);

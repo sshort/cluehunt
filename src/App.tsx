@@ -1,6 +1,6 @@
 import { EventDayPage } from './gm/EventDay';
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Route, RouterProvider, Routes, useLocation, useParams, useRouteError } from 'react-router-dom';
 import { Builder } from './build/Builder';
 import { Playtest } from './build/Playtest';
 import { RouteWalk } from './build/RouteWalk';
@@ -21,7 +21,10 @@ import { Join } from './play/Join';
 import { About } from './play/About';
 import { Ranks } from './play/Ranks';
 import { Scan, TagLanding } from './play/Scan';
+import { UnsavedGuard } from './components/Unsaved';
 import { appFor, setApp } from './shared/install';
+import { pageTitle } from './shared/pageTitle';
+import { useGames } from './shared/store';
 import { Rehearsal } from './tools/Rehearsal';
 import { Home } from './Home';
 import { Workshop } from './workshop/Workshop';
@@ -38,10 +41,34 @@ function KeepQuery({ to }: { to: string }) {
   return <Navigate to={{ pathname: to, search }} relative="path" replace />;
 }
 
+// A data router, for its blocker (UnsavedGuard); the routes themselves are the plain <Routes> below.
+const router = createBrowserRouter([{ path: '*', element: <Pages />, errorElement: <Broken /> }]);
+
 export function App() {
+  return <RouterProvider router={router} />;
+}
+
+/** A page that crashed: say so, rather than the router's own developer screen. */
+function Broken() {
+  const error = useRouteError();
   return (
-    <BrowserRouter>
+    <div className="desk-main" style={{ maxWidth: 560, paddingTop: 48 }}>
+      <section className="card r16" role="alert" style={{ gap: 12 }}>
+        <h1 className="display" style={{ fontSize: 26 }}>Something went wrong</h1>
+        <span className="muted" style={{ lineHeight: 1.45 }}>This page stopped working. Reloading usually puts it right.</span>
+        <button className="btn" onClick={() => window.location.reload()}>Reload</button>
+        <span className="small muted">{error instanceof Error ? error.message : String(error)}</span>
+      </section>
+    </div>
+  );
+}
+
+function Pages() {
+  return (
+    <>
       <AppManifest />
+      <PageTitle />
+      <UnsavedGuard />
       <Routes>
         {/* Player pages name their game, so any phone knows which hunt a link belongs to. */}
         <Route path="/g/:slug" element={<GameScope />}>
@@ -110,7 +137,7 @@ export function App() {
         <Route path="/setup/walk" element={<ToLastGm sub="setup/walk" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+    </>
   );
 }
 
@@ -118,6 +145,15 @@ export function App() {
 function AppManifest() {
   const { pathname } = useLocation();
   useEffect(() => setApp(appFor(pathname)), [pathname]);
+  return null;
+}
+
+/** The browser tab's title follows the page and its game. */
+function PageTitle() {
+  const { pathname } = useLocation();
+  const { games } = useGames();
+  const title = pageTitle(pathname, (slug) => games.find((g) => g.slug === slug && (g.cloud || g.server))?.title);
+  useEffect(() => { document.title = title; }, [title]);
   return null;
 }
 

@@ -1,0 +1,20 @@
+// What the browser tab says: the page, its game, then the app, so several open tabs can be told apart.
+const BUILD: Record<string, string> = {
+  '': 'Checkpoints', goal: 'Goal', teams: 'Teams', puzzles: 'Puzzles', phases: 'Phases', messages: 'Messages', map: 'Venue map', print: 'Print', issues: 'Issues',
+  minigames: 'Mini-games', settings: 'Settings', features: 'Features', scoring: 'Scoring', sharing: 'Sharing', files: 'Files & versions', playtest: 'Playtest', walk: 'Route walk',
+};
+const GM: Record<string, string> = { '': 'Console', teams: 'Teams', day: 'Event day', setup: 'Setup', rehearsal: 'Rehearsal', test: 'Test mode', print: 'Print', 'pack-up': 'Pack up' };
+const ACCOUNT: Record<string, string> = { security: 'Your account', organisation: 'Organisation', admin: 'Site settings', support: 'Support visit', invite: 'Invite', forgot: 'Forgot your password?', reset: 'New password', remote: 'Sign in' };
+
+/** `gameTitle`: the name of the game with this link, if this device knows it. */
+export function pageTitle(pathname: string, gameTitle: (slug: string) => string | undefined): string {
+  const [app = '', slug = '', sub = ''] = pathname.split('/').filter(Boolean);
+  const game = slug && (gameTitle(slug) || slug);
+  const say = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
+  if (app === 'build') return !slug || slug === 'games' ? say('Builder', 'Cluehunt') : say(BUILD[sub], game, 'Builder');
+  if (app === 'gm') return !slug ? say('Games Master', 'Cluehunt') : say(GM[sub], game, 'Games Master');
+  if (app === 'games' || app === 'g') return say(game, 'Cluehunt');
+  if (app === 'workshop') return say('Workshop', 'Cluehunt');
+  if (app === 'account') return say(ACCOUNT[slug], 'Cluehunt');
+  return 'Cluehunt';
+}

@@ -13,12 +13,15 @@ import { useOrganiser } from '../auth/organiser';
 import { api, currentOrg, pickedOrg, type MyOrg, type Organiser } from '../shared/api';
 import { buildPath, gmPath, joinPath } from '../shared/slug';
 import { useOpenGame } from '../shared/store';
+import { signInPath } from '../shared/signIn';
 import { InstallButton } from './InstallButton';
+import { okToLeave } from './Unsaved';
 
 export function OrgNav() {
   const { who, setWho } = useOrganiser();
   const { slug: routeSlug } = useParams();
-  const { pathname } = useLocation();
+  const here = useLocation();
+  const { pathname } = here;
   const game = useOpenGame();
   // On a page whose address names no game (the Workshop, the games lists, Account), the game open in
   // the Builder or the Games Master is still the one their links open.
@@ -48,8 +51,8 @@ export function OrgNav() {
       {signedIn && (who.orgs?.length ?? 0) > 1 && <OrgSwitcher orgs={who.orgs!} />}
       {/* Installing as an app: an icon, with its name as a tooltip. */}
       <InstallButton className="org-install" label="" />
-      {signedIn ? <AccountMenu who={who} active={on('/account')} onSignOut={async () => { await api.logout().catch(() => {}); setWho(null); window.location.assign('/build/games'); }} />
-        : who === null && <Link to="/build/games">Sign in</Link>}
+      {signedIn ? <AccountMenu who={who} active={on('/account')} onSignOut={async () => { if (!okToLeave()) return; await api.logout().catch(() => {}); setWho(null); window.location.assign('/build/games'); }} />
+        : who === null && <Link to={signInPath(here)}>Sign in</Link>}
     </nav>
   );
 }
@@ -58,7 +61,13 @@ export function OrgNav() {
 function OrgSwitcher({ orgs }: { orgs: MyOrg[] }) {
   return (
     <select className="org-switch" aria-label="Organisation" title="Whose games and Workshop you see, and where new games, puzzles and API keys go" value={currentOrg(orgs)!.id}
-      onChange={(e) => { pickedOrg.set(e.target.value); window.location.reload(); }}>
+      onChange={(e) => {
+        if (!okToLeave()) return;
+        pickedOrg.set(e.target.value);
+        // The Organisation page shows the one picked here, not the one its address was opened with.
+        if (window.location.pathname === '/account/organisation') window.location.assign('/account/organisation');
+        else window.location.reload();
+      }}>
       {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
     </select>
   );

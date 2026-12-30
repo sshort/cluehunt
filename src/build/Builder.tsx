@@ -90,7 +90,8 @@ export function BuildHeader() {
         </div>
       </div>
       <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
-        <NavLink end to={O.build()} className={({ isActive }) => (isActive ? 'active' : '')}>Checkpoints</NavLink>
+        {/* Mini-games opens from a checkpoint, and goes back there. */}
+        <NavLink end to={O.build()} className={({ isActive }) => (isActive || section === 'minigames' ? 'active' : '')}>Checkpoints</NavLink>
         <NavLink to={O.build('goal')}>Goal</NavLink>
         <NavLink to={O.build('teams')}>Teams</NavLink>
         <NavLink to={O.build('puzzles')}>Puzzles</NavLink>

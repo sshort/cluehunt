@@ -23,6 +23,7 @@ export function GmNav() {
       <NavLink to={O.gm('setup')} className={tab}>Setup</NavLink>
       {!setupOnly && <NavLink to={O.gm('rehearsal')} className={tab}>Rehearsal</NavLink>}
       {!setupOnly && <NavLink to={O.gm('test')} className={tab}>Test mode</NavLink>}
+      {!setupOnly && <NavLink to={O.gm('print')} className={tab}>Print</NavLink>}
       <NavLink to={O.gm('pack-up')} className={tab}>Pack up</NavLink>
     </nav>
     <StorageFullNote />

@@ -2,20 +2,21 @@
 // features (which triggers, mini-games and mechanics it uses).
 import { OrgNav } from '../components/OrgNav';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CHALLENGE_KINDS } from '../shared/challenges';
 import { ALL_ON, featureWarnings, featuresOf, FEATURE_GROUPS, noTrigger } from '../shared/features';
 import { gamesInOrg, gameStatus, isFiltered, NO_FILTERS, STATUS_NAMES } from '../shared/gameList';
 import type { NewGameFrom } from '../shared/games';
 import { GameListControls, useGameList } from './GameListControls';
 import { parseHuntFile, type ImportResult } from '../shared/io';
-import { blankHunt } from '../shared/games';
+import { blankHunt, isUntouchedBlank } from '../shared/games';
+import { safeNext } from '../shared/signIn';
 import { JoinQrActions } from '../components/JoinQr';
 import { doorKey, joinUrl, Qr } from '../components/Qr';
 import { buildPath, cleanSlugInput, gmPath } from '../shared/slug';
 import { api, currentOrg, type BinnedGame, type ExampleHunt, type ServerGame } from '../shared/api';
 import { RemoteSignInTv } from '../auth/RemoteSignIn';
-import { changeServerSlug, deleteGame, deleteServerGame, reconcileServerGames, liveHunt, moveGameToServer, newGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
+import { changeServerSlug, deleteGame, deleteServerGame, reconcileServerGames, liveHunt, moveGameToServer, newGame, peekGame, saveDraft, setGameSlug, slugProblem, suggestSlug, useDB, useGames, useOpenGame } from '../shared/store';
 import type { GameMeta } from '../shared/types';
 import type { ChallengeKind, Features } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
@@ -298,6 +299,10 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const signedIn = !!who && who !== 'offline';
+  // Sent here to sign in from another page: back to it once that's done.
+  const nav = useNavigate();
+  const next = safeNext(useSearchParams()[0].get('next'));
+  useEffect(() => { if (signedIn && next) nav(next, { replace: true }); }, [signedIn, next]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!signedIn) return setMine(null);
     api.myGames().then((r) => { setMine(r.games); reconcileServerGames(r.games.map((g) => g.slug)); }, (err) => setError(err.message));
@@ -314,8 +319,12 @@ export function GamesHome({ app }: { app: 'build' | 'gm' }) {
       setBusy(false);
     }
   };
-  // Games made in this browser before games lived on the server (not the trial copy it makes by itself).
-  const older = local.filter((g) => !g.cloud && !g.server && !g.sample);
+  // Games made in this browser before games lived on the server (not the trial copy or blank game it makes by itself).
+  const older = local.filter((g) => {
+    if (g.cloud || g.server || g.sample) return false;
+    const d = peekGame(g.id);
+    return !d || !isUntouchedBlank(d);
+  });
   const canEdit = (g: ServerGame) => g.role === 'owner' || g.role === 'editor';
   const usable = mine && (app === 'build' ? mine.filter(canEdit) : mine);
   // In several organisations: the one picked in the top bar, or all of them.
