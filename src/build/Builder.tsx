@@ -80,7 +80,7 @@ export function BuildHeader() {
       statusTitle={saveTitle(cloud)}
       tools={<>
         {canEdit && <DraftUndo live={!!live} dirty={dirty} cloud={cloud.cloud} />}
-        <Link to={O.build('playtest')} className="ghost">Playtest</Link>
+        <Link to={O.build('playtest')} className="ghost">Preview</Link>
       </>}
       primary={canEdit && <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>}
       tabs={<SideTabs label="Hunt sections" className="tabs">
@@ -398,7 +398,7 @@ function PhasesSection() {
       <div className="col" style={{ gap: 4 }}>
         <h1 className="display" style={{ fontSize: 24 }}>Phases</h1>
         <span className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
-          A phase opens and closes a group of checkpoints by time. While it’s closed, its checkpoints show a message instead. Checkpoints in no phase are always open; dry runs and playtests ignore phase times.
+          A phase opens and closes a group of checkpoints by time. While it’s closed, its checkpoints show a message instead. Checkpoints in no phase are always open; Preview and test runs ignore phase times.
         </span>
       </div>
       {phases.map((p) => {

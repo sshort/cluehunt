@@ -6,7 +6,7 @@
 //   than no signal) and serve the cached shell.
 // - Built assets (/assets/*, hashed): cache first.
 // - Pictures for jigsaws (any origin): cache first once seen or precached.
-// - /__ping: never cached (the rehearsal's signal check).
+// - /__ping: never cached (Setup's signal check).
 const SHELL = 'cluehunt-shell-v1';
 const ASSETS = 'cluehunt-assets-v1';
 const NAV_TIMEOUT_MS = 2500;

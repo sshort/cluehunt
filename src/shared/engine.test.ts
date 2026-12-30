@@ -488,6 +488,10 @@ describe('hot or cold bands', () => {
       expect(E.gpsDone({ ...item, gpsCheck: { outcome: 'mismatch', distM: 50 } })).toBe(false);
       expect(E.gpsDone({ ...item, gpsCheck: { outcome: 'updated', distM: 50 } })).toBe(true);
       expect(E.gpsDone({ ...item, gps: undefined, gpsSkipped: true })).toBe(true);
+      expect(E.signalAt(item)).toBeNull();
+      expect(E.signalAt({ ...item, signal: { ms: 120, at: 1 } })).toEqual({ level: 'good', text: 'Good signal (120 ms)' });
+      expect(E.signalAt({ ...item, signal: { ms: 2300, at: 1 } })).toEqual({ level: 'weak', text: 'Weak signal (2.3 s)' });
+      expect(E.signalAt({ ...item, signal: { ms: null, at: 1 } })?.level).toBe('none');
     });
 
     it('imports stop locations, including old files that kept them on hot or cold', () => {

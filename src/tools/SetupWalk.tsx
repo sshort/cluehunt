@@ -10,6 +10,7 @@ import { challengeName } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { mapsPointUrl } from '../shared/gmaps';
 import { haversineM, sampleGps } from '../shared/hotcold';
+import { measureSignal } from '../shared/offline';
 import { liveHunt, setStopGps, update, useDB, useOpenGame } from '../shared/store';
 import type { DB, Hunt, SetupItem, Stop } from '../shared/types';
 import { FloorPlan } from '../components/FloorPlan';
@@ -184,6 +185,15 @@ export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
     setMsg({ ok: true, text: 'Photo saved for the “find me” hint and pack up.' });
   };
 
+  // Optional, and not a step: no signal is fine once players have joined (clues open from the copy on their phone).
+  const signal = E.signalAt(item);
+  const checkSignal = async () => {
+    setBusy(true);
+    const r = await measureSignal();
+    patch({ signal: { ms: r.ok ? r.ms : null, at: Date.now() } });
+    setBusy(false);
+  };
+
   const steps = [
     { label: 'Place it', todo: 'Put it in the spot shown above', done: item.placedAt ? `Placed ${E.fmtClock(item.placedAt)}` : 'Placed', action: 'Done', go: () => patch({ placedAt: Date.now(), status: item.status === 'Not placed' || item.status === 'Problem' ? 'Placed' : item.status, problem: undefined }) },
     { label: scannable ? 'Scan to register' : 'Confirm in place', todo: scannable ? `Links this item to ${stop ? `Checkpoint ${E.stopLabel(hunt, hunt.stops.indexOf(stop))}` : 'its checkpoint'}` : 'Confirms the item is in its spot', done: scannable ? `${item.code} linked` : `${item.code} confirmed`, action: scannable ? 'Scan' : 'Confirm', go: () => (scannable ? setScanning(true) : register()) },
@@ -247,7 +257,7 @@ export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
           </div>
           <h1 className="display" style={{ fontSize: 22 }}>{stop?.name ?? item.item}</h1>
           {stop && <span className="muted" style={{ fontSize: 14 }}>{stop ? `Checkpoint ${E.stopLabel(hunt, hunt.stops.indexOf(stop))}` : ''}{draftStop?.location ? ` · ${draftStop.location}` : ''}</span>}
-          <p style={{ fontSize: 14, lineHeight: 1.45 }}><b style={{ fontWeight: 600 }}>{packup ? 'Where it is:' : 'Hiding spot:'}</b> {item.spot}{stop?.backupSpot ? <span className="muted"> · Backup: {stop.backupSpot}</span> : null}</p>
+          <p style={{ fontSize: 14, lineHeight: 1.45, overflowWrap: 'anywhere' }}><b style={{ fontWeight: 600 }}>{packup ? 'Where it is:' : 'Hiding spot:'}</b> {item.spot}{stop?.backupSpot ? <span className="muted"> · Backup: {stop.backupSpot}</span> : null}</p>
           {picture ? (
             <figure className="col" style={{ gap: 4, margin: 0 }}>
               <img src={picture.src} alt={`The spot for ${item.item}`} style={{ width: '100%', maxHeight: 260, objectFit: 'cover', borderRadius: 12 }} />
@@ -317,6 +327,18 @@ export function SetupWalk({ mode = 'setup' }: { mode?: WalkMode }) {
                   </div>
                 );
               })}
+            </section>
+            <section className="row" aria-label="Signal check" style={{ gap: 12, background: '#fff', border: '1px solid var(--border)', borderRadius: 12, padding: '10px 12px' }}>
+              <span className={`dot ${signal?.level === 'good' ? 'on' : ''}`} style={{ fontSize: 13 }}>{!signal ? '?' : signal.level === 'good' ? '✓' : '!'}</span>
+              <span className="grow col" style={{ gap: 1, minWidth: 0 }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>Check signal <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></span>
+                <span className="small" role="status" style={{ color: signal && signal.level !== 'good' ? 'var(--brass-text)' : 'var(--muted)' }}>
+                  {!signal ? 'Turn off Wi-Fi first, to test the phone signal'
+                    : signal.level === 'good' ? signal.text
+                    : `${signal.text}. Clues open from the copy on players’ phones, if they joined first. Keep the printed code as a backup`}
+                </span>
+              </span>
+              <button className="mini" style={{ height: 36, fontSize: 12 }} disabled={busy} onClick={checkSignal}>{signal ? 'Check again' : 'Check'}</button>
             </section>
             {mismatch && item.gps && plan && (
               <div className="card" role="alert" style={{ gap: 8, background: 'var(--warn-bg)', borderColor: '#C9A867' }}>

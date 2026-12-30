@@ -637,6 +637,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         ...(str(it.problem) ? { problem: str(it.problem) } : {}),
         ...(typeof g.lat === 'number' && typeof g.lng === 'number' ? { gps: { lat: g.lat, lng: g.lng, acc: num(g.acc, 50), ...(typeof g.at === 'number' ? { at: g.at } : {}) } } : {}),
         ...(it.gpsSkipped ? { gpsSkipped: true } : {}),
+        ...(typeof obj(it.signal).at === 'number' ? { signal: { ms: typeof obj(it.signal).ms === 'number' ? obj(it.signal).ms : null, at: obj(it.signal).at } } : {}),
         ...(cleanPicture(it.photo) ? { photo: cleanPicture(it.photo) } : {}),
         ...(typeof it.placedAt === 'number' ? { placedAt: it.placedAt } : {}),
         ...(['confirmed', 'set', 'updated', 'mismatch'].includes(obj(it.gpsCheck).outcome) ? { gpsCheck: { outcome: obj(it.gpsCheck).outcome, ...(typeof obj(it.gpsCheck).distM === 'number' ? { distM: obj(it.gpsCheck).distM } : {}) } } : {}),

@@ -1,4 +1,4 @@
-// Tabletop playtest: runs the real engine against the draft, in memory only.
+// Preview (once called Playtest): runs the real engine against the draft, in memory only.
 import { OrgNav } from '../components/OrgNav';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -9,7 +9,7 @@ import { saveDraft, useDB } from '../shared/store';
 import type { HuntEvent, Team } from '../shared/types';
 import { useOrgLinks } from '../play/GameRoutes';
 
-const TEAM: Team = { id: 'playtest', name: 'Playtest', code: 'PLAY', wave: 1, session: 'test' };
+const TEAM: Team = { id: 'playtest', name: 'Preview', code: 'PLAY', wave: 1, session: 'test' };
 const NOTE_CHIPS = ['Clue unclear', 'Two possible answers', 'Too easy', 'Too hard', 'Hint gives too much', 'Handoff confusing'];
 
 export function Playtest() {
@@ -97,7 +97,7 @@ export function Playtest() {
       <OrgNav />
       <header className="desk-header">
         <Link to={O.build()} className="desk-title" title="Back to the Builder">{hunt.title || 'Untitled hunt'}</Link>
-        <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', background: 'var(--warn-bg)', color: 'var(--brass-text)', padding: '5px 10px', borderRadius: 999 }}>PLAYTEST · NOTHING IS SAVED TO THE LIVE HUNT</span>
+        <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', background: 'var(--warn-bg)', color: 'var(--brass-text)', padding: '5px 10px', borderRadius: 999 }}>PREVIEW · NOTHING IS SAVED TO THE LIVE HUNT</span>
         <div className="row" style={{ marginLeft: 'auto' }}>
           <button className="ghost" onClick={restart}>Restart</button>
           <Link to={O.build()} className="primary-sm" style={{ background: 'var(--ink)' }}>Back to editor</Link>

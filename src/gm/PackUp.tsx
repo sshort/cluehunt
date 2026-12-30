@@ -28,7 +28,7 @@ export function PackUp() {
     downloadText('pack-up-list.md', `# ${hunt.title}: pack-up list\n\n${lines.join('\n')}`, 'text/markdown');
   };
   const clearLive = async () => {
-    if (!confirm(`Remove all ${live} live team${live === 1 ? '' : 's'}, their players and every live event (scores, hints, messages, waves)? Phones that joined are signed out. The hunt, setup plan and test mode are kept.`)) return;
+    if (!confirm(`Remove all ${live} live team${live === 1 ? '' : 's'}, their players and every live event (scores, hints, messages, waves)? Phones that joined are signed out. The hunt, setup plan and test runs are kept.`)) return;
     setResetting(true);
     const err = await gm.resetLive(!!game.cloud);
     setResetting(false);
