@@ -150,6 +150,8 @@ function PhoneMenu({ app, home, tools, issues, onClose, onSwitch }: { app: App; 
       {a.signedIn && <Link className="gh-item" to="/workshop">Workshop</Link>}
       <Link className="gh-item" to="/">Home page</Link>
       <InstallButton className="gh-item gh-install" />
+      <Link className="gh-item" to="/help">Help</Link>
+      <Link className="gh-item" to="/about">About Cluehunt</Link>
       {a.who ? <>
         <h2>{a.who.name || a.who.email}</h2>
         {(a.who.orgs?.length ?? 0) > 1 && <div className="gh-tools"><OrgSwitcher orgs={a.who.orgs!} /></div>}

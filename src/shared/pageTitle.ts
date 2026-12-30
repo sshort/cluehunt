@@ -14,6 +14,8 @@ export function pageTitle(pathname: string, gameTitle: (slug: string) => string 
   if (app === 'build') return !slug || slug === 'games' ? say('Builder', 'Cluehunt') : say(BUILD[sub], game, 'Builder');
   if (app === 'gm') return !slug ? say('Games Master', 'Cluehunt') : say(GM[sub], game, 'Games Master');
   if (app === 'games' || app === 'g') return say(game, 'Cluehunt');
+  if (app === 'help' || app === 'privacy') return say(app === 'help' ? 'Help' : 'Privacy', 'Cluehunt');
+  if (app === 'about') return 'About Cluehunt';
   if (app === 'workshop') return say('Workshop', 'Cluehunt');
   if (app === 'account') return say(ACCOUNT[slug], 'Cluehunt');
   return 'Cluehunt';

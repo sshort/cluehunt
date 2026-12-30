@@ -1,6 +1,6 @@
 // Site settings, for site administrators: what applies to every game on this server. Accounts and
 // their roles, the password rule, and the messages every game shares (the Games Master's standard
-// messages and players' help choices). One page with a tab each: /account/admin[/organisations|/games|/password|/messages|/activity].
+// messages and players' help choices). One page with a tab each: /account/admin[/organisations|/games|/password|/messages|/privacy|/activity].
 import { SideTabs } from '../components/SideTabs';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { useUnsaved } from '../components/Unsaved';
 import { api, type Account, type Organiser, type PasswordPolicy } from '../shared/api';
 import { HELP_KINDS, SITE_MESSAGE_LIMITS, type HelpChoices, type SiteMessages } from '../shared/messages';
 import { setSiteMessages } from '../shared/siteMessages';
+import { cleanPrivacy, PRIVACY_LIMITS, privacyProblem, type PrivacySettings } from '../shared/privacy';
 import { sameJson } from '../shared/sameJson';
 import { signInPath } from '../shared/signIn';
 import type { QuickMessage, QuickMessageFor } from '../shared/types';
@@ -22,6 +23,7 @@ const TABS = [
   { path: 'games', label: 'Games' },
   { path: 'password', label: 'Password rule' },
   { path: 'messages', label: 'Messages' },
+  { path: 'privacy', label: 'Privacy' },
   { path: 'activity', label: 'Activity' },
 ] as const;
 
@@ -38,9 +40,43 @@ export function SiteSettings() {
         {TABS.map((t) => <NavLink key={t.path} end to={`/account/admin${t.path ? `/${t.path}` : ''}`}>{t.label}</NavLink>)}
       </SideTabs>
       {who.secondStep === 'none' && <PasskeyReminder />}
-      {tab === 'password' ? <PasswordRuleTab /> : tab === 'messages' ? <MessagesTab /> : tab === 'organisations' ? <SiteOrgs /> : tab === 'games' ? <SiteGames /> : tab === 'activity' ? <ActivityLog orgId={null} /> : <Accounts me={who} />}
+      {tab === 'password' ? <PasswordRuleTab /> : tab === 'messages' ? <MessagesTab /> : tab === 'privacy' ? <PrivacyTab /> : tab === 'organisations' ? <SiteOrgs /> : tab === 'games' ? <SiteGames /> : tab === 'activity' ? <ActivityLog orgId={null} /> : <Accounts me={who} />}
     </>}
   </Frame>;
+}
+
+/** Who runs the site, as the privacy notice, Help and About show it. */
+function PrivacyTab() {
+  const [saved, setSaved] = useState<PrivacySettings | null>(null);
+  const [p, setP] = useState<PrivacySettings | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => { api.sitePrivacy().then((r) => { setSaved(r); setP(r); }, (e) => setNote({ ok: false, text: (e as Error).message })); }, []);
+  const changed = !!p && !!saved && !sameJson(cleanPrivacy(p), saved);
+  useUnsaved(changed);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!p) return;
+    const clean = cleanPrivacy(p);
+    const wrong = privacyProblem(clean);
+    if (wrong) return setNote({ ok: false, text: wrong });
+    setBusy(true); setNote(null);
+    try { const r = await api.saveSitePrivacy(clean); setSaved(r); setP(r); setNote({ ok: true, text: 'Saved. The privacy notice shows it now.' }); }
+    catch (err) { setNote({ ok: false, text: (err as Error).message }); }
+    finally { setBusy(false); }
+  };
+  return <section className="card r16 col" aria-label="Privacy" style={{ gap: 12 }}>
+    <h2 style={{ fontSize: 16, fontWeight: 600 }}>Who runs this site</h2>
+    <span className="small muted" style={{ lineHeight: 1.5 }}>Anyone can see these, signed in or not: they’re in the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a>, Help and About. The rest of the notice says what the app does, so it isn’t edited here.</span>
+    {p && saved && !saved.contactEmail && <div className="note small" style={{ display: 'block' }}>Not filled in yet, so the notice tells people to ask whoever invited them.</div>}
+    {p && <form className="col" style={{ gap: 12 }} onSubmit={(e) => void save(e)}>
+      <label className="lbl">Name of the person or group<input className="fld" required maxLength={PRIVACY_LIMITS.operatorName} value={p.operatorName} onChange={(e) => setP({ ...p, operatorName: e.target.value })} /></label>
+      <label className="lbl">Contact email<input className="fld" type="email" required maxLength={PRIVACY_LIMITS.contactEmail} value={p.contactEmail} onChange={(e) => setP({ ...p, contactEmail: e.target.value })} /></label>
+      <label className="lbl">When details are removed<textarea className="fld" required rows={4} maxLength={PRIVACY_LIMITS.deletionNote} value={p.deletionNote} style={{ fontSize: 14 }} onChange={(e) => setP({ ...p, deletionNote: e.target.value })} /></label>
+      <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={busy || !changed}>{busy ? 'Saving…' : 'Save'}</button>
+    </form>}
+    {note && <div className={note.ok ? 'note' : 'err'} role="status" style={{ display: 'block' }}>{note.text}</div>}
+  </section>;
 }
 
 /** The password rule for new and reset passwords. */

@@ -4,6 +4,7 @@
 // organiser's game on their phone.
 import { Link } from 'react-router-dom';
 import { useOrganiser } from './build/Games';
+import { InfoLinks } from './Info';
 import { IconQr } from './components/Icons';
 import { InstallButton } from './components/InstallButton';
 import { managesOrg, runsSite } from './components/OrgNav';
@@ -66,6 +67,7 @@ export function Home() {
           {who === 'offline' && <span className="small muted">Can’t reach the hunt server right now.</span>}
         </section>
       </div>
+      <InfoLinks />
     </div>
   );
 }

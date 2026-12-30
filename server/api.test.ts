@@ -287,6 +287,22 @@ describe('site settings: shared messages', () => {
   });
 });
 
+describe('site settings: who runs the site', () => {
+  it('starts blank, is public, and only site administrators change it', async () => {
+    const first = await call('GET', '/site/privacy');
+    expect(first.json).toMatchObject({ operatorName: '', contactEmail: '' });
+    const owner = await login('owner@example.com');
+    const other = await login('other@example.com');
+    const mine = { operatorName: ' The Hunt Club ', contactEmail: 'hunts@example.com', deletionNote: 'We remove everything a month after each hunt.' };
+    expect((await call('PUT', '/site/privacy', { body: mine })).status).toBe(401);
+    expect((await call('PUT', '/site/privacy', { cookie: other, body: mine })).status).toBe(403);
+    expect((await call('PUT', '/site/privacy', { cookie: owner, body: { ...mine, contactEmail: 'nope' } })).status).toBe(400);
+    expect((await call('PUT', '/site/privacy', { cookie: owner, body: { ...mine, operatorName: ' ' } })).status).toBe(400);
+    expect((await call('PUT', '/site/privacy', { cookie: owner, body: mine })).json).toEqual({ ...mine, operatorName: 'The Hunt Club' });
+    expect((await call('GET', '/site/privacy')).json.contactEmail).toBe('hunts@example.com');
+  });
+});
+
 describe('organiser password self-service', () => {
   it('lets only the site administrator edit the password rule', async () => {
     const owner = await login('owner@example.com');

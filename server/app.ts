@@ -111,7 +111,7 @@ import * as P from './play';
 import * as W from './workshop';
 import * as L from './live';
 import { exampleFile, listExamples } from './examples';
-import { saveSiteMessages, siteMessages } from './site';
+import { saveSiteMessages, saveSitePrivacy, siteMessages, sitePrivacy } from './site';
 import { sendInviteEmail, sendNotice, sendPasswordResetEmail } from './mail';
 
 /** Keep-alive comment on a quiet stream, and how long a stream lasts before the device reconnects. */
@@ -385,6 +385,15 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     if (!o.siteAdmin) throw new G.ApiError(403, 'Only site administrators can manage accounts.');
     return o;
   };
+
+  /* ---------------- site settings: who runs the site (the privacy notice) ---------------- */
+
+  app.get('/site/privacy', async (c) => c.json(await sitePrivacy(db)));
+
+  app.put('/site/privacy', async (c) => {
+    await admin(c);
+    return c.json(await saveSitePrivacy(db, await body(c)));
+  });
 
   /* ---------------- site administrators: second sign-in step ---------------- */
 

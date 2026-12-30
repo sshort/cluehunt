@@ -8,6 +8,8 @@ describe('pageTitle', () => {
     expect(t('/gm/sedgeford/day')).toBe('Event day · The Sedgeford Hunt · Games Master');
     expect(t('/g/sedgeford/play/clue')).toBe('The Sedgeford Hunt · Cluehunt');
     expect(t('/account/admin/games')).toBe('Site settings · Cluehunt');
+    expect(t('/privacy')).toBe('Privacy · Cluehunt');
+    expect(t('/about')).toBe('About Cluehunt');
   });
   it('uses the link for a game this device doesn’t know, and copes with pages it doesn’t', () => {
     expect(t('/gm/other/nope')).toBe('other · Games Master');

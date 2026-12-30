@@ -142,6 +142,9 @@ function AccountMenu({ who, active, onSignOut }: { who: Organiser; active: strin
           {managesOrg(who) && <Link role="menuitem" to="/account/organisation" title="Its people, their roles and invites">Organisation</Link>}
           {runsSite(who) && <Link role="menuitem" to="/account/admin" title="Accounts, the password rule and the messages every game shares">Site settings</Link>}
           <hr />
+          <Link role="menuitem" to="/help">Help</Link>
+          <Link role="menuitem" to="/about" title="Version, who runs this site, and privacy">About Cluehunt</Link>
+          <hr />
           <button role="menuitem" type="button" title="Sign out on this device; your other devices stay signed in" onClick={onSignOut}>Sign out</button>
         </div>
       )}

@@ -7,6 +7,7 @@ import type { RunLogEntry } from './runLog';
 import type { DB, Hunt, HuntEvent, KitItem, Player, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from './types';
 import type { MadePuzzle } from './puzzles';
 import type { SiteMessages } from './messages';
+import type { PrivacySettings } from './privacy';
 import type { ActivityEntry } from './activity';
 
 export class ApiFailure extends Error {
@@ -274,6 +275,8 @@ export const api = {
   passwordPolicy: () => call<PasswordPolicy>('GET', '/auth/password-policy'),
   savePasswordPolicy: (rule: Omit<PasswordPolicy, 'maxLength'>) => call<PasswordPolicy>('PUT', '/auth/password-policy', rule),
   siteMessages: () => call<SiteMessages & { builtIn: boolean }>('GET', '/site/messages'),
+  sitePrivacy: () => call<PrivacySettings>('GET', '/site/privacy'),
+  saveSitePrivacy: (p: PrivacySettings) => call<PrivacySettings>('PUT', '/site/privacy', p),
   saveSiteMessages: (m: SiteMessages | null) => call<SiteMessages & { builtIn: boolean }>('PUT', '/site/messages', m ?? { reset: true }),
   forgotPassword: (email: string) => call<{ ok: true; message: string }>('POST', '/auth/forgot-password', { email }),
   resetPassword: (token: string, password: string) => call<{ ok: true }>('POST', '/auth/reset-password', { token, password }),
