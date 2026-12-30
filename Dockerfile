@@ -7,6 +7,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# The version on the About page (vite.config.ts). Both images must be given the same values to share this stage.
+ARG APP_BUILD=
+ARG APP_COMMIT=
 # tsc + vite build → dist/ (includes public/sw.js, manifests, icons); esbuild → dist-server/
 RUN npm test && npm run build && npm run build:server
 

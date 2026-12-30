@@ -13,6 +13,7 @@ import { isSoloCode, leave, teamState, useDB, useMe } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { RejoinCode } from './Join';
 import { PlayShell } from './PlayShell';
+import { InfoLinks } from '../Info';
 import { SiteMap } from '../components/SiteMap';
 import { FloorTabs } from '../components/FloorPlan';
 import { useThemeChoice, type ThemeChoice } from './theme';
@@ -137,6 +138,7 @@ function AboutBody() {
         )}
         {error && <div className="err" role="alert">{error}</div>}
       </section>
+      <InfoLinks />
     </div>
   );
 }

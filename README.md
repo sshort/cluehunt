@@ -121,6 +121,8 @@ The **Install** button is also on the player's **About** tab and the *Which hunt
 
 ## Deploy
 
+**Help, About and Privacy** are public pages at `/help`, `/about` and `/privacy`, linked from the home page, the organisers' account menu and the player's About tab. About shows the version: `1.0.<deploy number>`, which goes up by itself with every deploy (change the first two numbers in `package.json`). A site administrator fills in who runs the site and the contact email under **Site settings → Privacy**. When a change affects what's stored, shared or deleted, update the notice in `src/Info.tsx`.
+
 Production runs on the Hetzner server in Coolify, next to Selecta, at **https://hunt.shortcentral.com**. GitHub Actions (`publish-image.yml`) tests and builds the image on every push to `main`, publishes it to `ghcr.io/sshort/cluehunt-web` (`:production` and `:sha-<commit>`), then has Coolify checkpoint and start the service and waits for `/healthz`. The container is Caddy serving `dist/` (`docker/Caddyfile`), on the `coolify` network. A second image, `ghcr.io/sshort/cluehunt-api`, runs the API (`migrate` then `api` in `compose.production.yaml`) on the `cluehunt` database; Caddy proxies `/api/*` to it. Player links (`/g/<slug>/…`, "Which hunt?", old `/t/` links) use it, and so do the Builder, Games Master and setup screens once an organiser signs in (Builder → Games) and opens a server game. Rollback, setup steps and checks: `docs/BUILD_PLAN.md` → Phase 1, and Phase 2 for turning the API on in Coolify.
 
 ## API

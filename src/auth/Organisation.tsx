@@ -1,6 +1,7 @@
 // Your organisation (/account/organisation[/settings|/data|/activity], a tab each): its people and their
 // roles, the guests on its games, and email invites; its name and rules; players and its data. For its admins, and site administrators. And the page an invite's link opens
 // (/account/invite), which signs in or makes the account and joins.
+import { PrivacyLink } from '../Info';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { SideTabs } from '../components/SideTabs';
@@ -285,6 +286,7 @@ export function InvitePage() {
         </>}
         {info.young && <label className="row small" style={{ gap: 8, alignItems: 'flex-start' }}><input type="checkbox" required checked={adult} onChange={(e) => setAdult(e.target.checked)} style={{ marginTop: 3 }} /><span>I’m 18 or over. {info.org} runs hunts for young people, so only adults have accounts there. Players don’t need one.</span></label>}
         <button className="btn" disabled={busy}>{busy ? 'Joining…' : mine ? 'Accept invite' : info.hasAccount ? 'Sign in and accept' : 'Make account and accept'}</button>
+        <PrivacyLink />
         {info.hasAccount && !mine && <Link to="/account/forgot" className="small">Forgot your password? Set a new one, then open the invite link again.</Link>}
       </form>}
     </section>}

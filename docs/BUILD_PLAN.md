@@ -2174,3 +2174,14 @@ Rules for every phase:
 - **AR toast is gone:** it opened a "still to be picked" message.
 - **Rollback:** image tag; no migration. The old switches stay in saved hunts (`savedFeatures`) and are still turned on
   as checkpoints are given a type, so an older image works. A mini-game someone had switched off is skipped there.
+
+### Help, About, version and privacy notice (2026-12-30)
+
+- **Pages** (`src/Info.tsx`): `/help`, `/about` and `/privacy`, public and without the organisers' bar. The notice is
+  modelled on Selecta's and lists what this app stores, shares and deletes; keep it true when those change.
+- **Version:** `package.json`'s first two numbers, then the publish workflow's run number, passed to the Dockerfile as
+  `APP_BUILD` with `APP_COMMIT`. Both images get the same values, so they still share one build. Without them: `1.0-dev`.
+- **Who runs the site:** `site_settings.privacy` (migration 034), set in Site settings → Privacy. Blank at first, and not
+  in the code because the repository is public.
+- **After the first deploy:** fill in Site settings → Privacy. Until then the notice says to ask whoever invited you.
+- **Rollback:** image tag; the migration only adds a column, which an older image ignores.

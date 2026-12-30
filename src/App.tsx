@@ -25,6 +25,7 @@ import { appFor, setApp } from './shared/install';
 import { pageTitle } from './shared/pageTitle';
 import { useGames } from './shared/store';
 import { Home } from './Home';
+import { AboutPage, HelpPage, PrivacyPage } from './Info';
 import { Workshop } from './workshop/Workshop';
 import { AccountSecurity, ForgotPassword, ResetPassword } from './auth/Account';
 import { SiteSettings } from './auth/SiteSettings';
@@ -100,6 +101,9 @@ function Pages() {
         <Route path="/account/admin" element={<SiteSettings />} />
         <Route path="/account/admin/:tab" element={<SiteSettings />} />
         <Route path="/" element={<Home />} />
+        <Route path="/help" element={<HelpPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         {/* Organiser pages name their game, like player pages: /build/<slug>/…, /gm/<slug>/…. */}
         <Route path="/build/:slug" element={<OrgGameScope app="build" />}>
           <Route index element={<Builder />} />

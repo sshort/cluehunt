@@ -763,6 +763,11 @@ alter table past_runs add column erased boolean not null default false;
     id: '033_unused_pictures',
     sql: `alter table media add column unused_since timestamptz;`,
   },
+  {
+    // Who runs the site, for the privacy notice (site.ts). Null: not filled in yet.
+    id: '034_privacy',
+    sql: `alter table site_settings add column privacy jsonb;`,
+  },
 ];
 
 /**

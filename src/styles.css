@@ -608,3 +608,19 @@ textarea.fld:disabled { resize: none; }
   .cp-tab { padding: 18px 20px 26px; }
   .cp-phone .cp-link { min-height: 40px; }
 }
+
+/* Help, About and Privacy (src/Info.tsx), and the links to them */
+.info-page { max-width: 720px; padding-top: 28px; padding-bottom: 48px; gap: 20px; }
+.info-page h2 { font-size: 18px; font-weight: 600; }
+.info-page h3 { font-size: 15px; font-weight: 600; margin-top: 4px; }
+.info-page p, .info-page li, .info-page dl { font-size: 15px; line-height: 1.55; margin: 0; overflow-wrap: break-word; }
+.info-page h2:not(:first-child) { margin-top: 8px; }
+.info-page ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.info-page p a, .info-page li a, .info-page dd a { color: var(--green); text-decoration: underline; }
+.info-page a.mini { display: inline-flex; align-items: center; text-decoration: none; }
+.info-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 18px; }
+.info-facts dt { color: var(--muted); }
+.info-facts dd { margin: 0; overflow-wrap: anywhere; }
+.info-links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.info-links a { color: var(--green); padding: 6px 0; }
+.info-links a.active { font-weight: 600; text-decoration: none; color: var(--ink); }
