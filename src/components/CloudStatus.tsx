@@ -42,28 +42,6 @@ export function CloudStatusPill() {
   );
 }
 
-/** For organiser headers: the game is on the hunt server, and when it last synced (or that it's a demo). */
-export function CopyBadge({ dark = false }: { dark?: boolean }) {
-  const meta = useOpenGame();
-  const s = useCloudStatus();
-  if (meta.cloud?.demo) {
-    return (
-      <span className="tag" title="Made-up teams and progress, for showing how the hunt works" style={{ background: 'var(--brass)', color: '#2A1E06', fontWeight: 700, letterSpacing: '.06em' }}>
-        DEMO GAME
-      </span>
-    );
-  }
-  if (meta.cloud) {
-    const when = s.lastSync ? new Date(s.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-    return (
-      <span className="tag" title="Phones that join this hunt show up here" style={{ background: dark ? '#2F6B4F' : 'var(--tint)', color: dark ? '#fff' : 'var(--green-hover)', fontWeight: 600 }}>
-        Hunt server{s.error ? ' · not syncing' : when ? ` · synced ${when}` : ''}
-      </span>
-    );
-  }
-  return null;
-}
-
 /** Under an organiser header: a note when the open game is a demo game. */
 export function DeviceOnlyNote() {
   const meta = useOpenGame();

@@ -58,46 +58,6 @@ export function FeatureChecklist({ value, onChange, compact = false, goalTab }: 
   );
 }
 
-/** Pick a game to edit (and play on this device), or start a new one. */
-/**
- * Which game: the same picker in the Builder and the Games Master. The hunt server's games this
- * device has opened (the full list is on each app's games page): in the Builder those you can edit,
- * in the Games Master every one you have a role in. The Builder can also make a new game.
- */
-export function GameSwitcher({ app = 'build' }: { app?: 'build' | 'gm' }) {
-  const { games } = useGames();
-  const open = useOpenGame();
-  const nav = useNavigate();
-  const [creating, setCreating] = useState(false);
-  const mine = games.filter((g) => g.cloud && (app === 'gm' || g.cloud.role === 'owner' || g.cloud.role === 'editor'));
-  const shown = mine.some((g) => g.id === open.id) ? open.id : '';
-  return (
-    <span className="row" style={{ gap: 8 }}>
-      <select className="fld sm game-select" aria-label="Open game" value={shown} onChange={(e) => {
-        if (e.target.value === '*') return nav(app === 'gm' ? '/gm' : '/build/games');
-        const g = games.find((x) => x.id === e.target.value);
-        // The setup role's Games Master is Setup.
-        if (g) nav(app === 'gm' ? gmPath(g.slug, g.cloud?.role === 'crew' ? 'setup' : '') : buildPath(g.slug));
-      }}>
-        {!shown && <option value="">Pick a game…</option>}
-        {mine.map((g) => <option key={g.id} value={g.id}>{g.title} · {g.slug}</option>)}
-        <option value="*">All your games…</option>
-      </select>
-      {app === 'build' && <button className="ghost" onClick={() => setCreating(true)}>+ New game</button>}
-      {creating && <NewGameDialog onClose={() => setCreating(false)} />}
-    </span>
-  );
-}
-
-/** The row under the organiser bar in the Builder and the Games Master: which game. */
-export function GameBar({ app }: { app: 'build' | 'gm' }) {
-  return (
-    <div className="row wrap game-bar">
-      <GameSwitcher app={app} />
-    </div>
-  );
-}
-
 export function NewGameDialog({ onClose }: { onClose: () => void }) {
   const db = useDB();
   const nav = useNavigate();
@@ -233,7 +193,7 @@ export function NewGameDialog({ onClose }: { onClose: () => void }) {
           <span className="lbl">Features <span className="small muted" style={{ fontWeight: 400 }}>You can change these later in Builder → Settings → Features</span></span>
           <FeatureChecklist value={features} onChange={setFeatures} compact />
         </div>
-        {signedIn && (who.orgs?.length ?? 0) > 1 && <span className="small muted">It will belong to <b>{currentOrg(who.orgs!)!.name}</b>. To put it in another organisation, pick that one in the top bar first.</span>}
+        {signedIn && (who.orgs?.length ?? 0) > 1 && <span className="small muted">It will belong to <b>{currentOrg(who.orgs!)!.name}</b>. To put it in another organisation, pick that one in the top bar first (on a phone, in the ☰ menu).</span>}
         {who !== undefined && !signedIn && <div className="err small" role="alert">Sign in on <Link to="/build/games">Games</Link> first: games are created on the hunt server.</div>}
         {error && <div className="err small" role="alert">{error}</div>}
         <div className="row" style={{ justifyContent: 'flex-end' }}>

@@ -1,10 +1,8 @@
-import { GameBar } from '../build/Games';
-import { OrgNav } from '../components/OrgNav';
 import { useState } from 'react';
-import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
+import { DeviceOnlyNote } from '../components/CloudStatus';
 import { Link } from 'react-router-dom';
 import { downloadText } from '../components/Qr';
-import { GmNav } from './GmShell';
+import { GmHeader } from './GmShell';
 import * as E from '../shared/engine';
 import { joinPath } from '../shared/slug';
 import { allTeamStates, gm, uid, update, useDB, useNow, useOpenGame } from '../shared/store';
@@ -69,20 +67,14 @@ export function DryRun() {
 
   return (
     <div className="desk">
-      <OrgNav />
-      <GameBar app="gm" />
-      <header className="desk-header">
-        <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
-        <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.08em', background: 'var(--brass)', color: '#2A1E06', padding: '5px 10px', borderRadius: 999 }}>TEST MODE</span>
-        <CopyBadge />
-        <span style={{ fontSize: 14, color: 'var(--muted)' }}>Dry run · {states.length} test team{states.length === 1 ? '' : 's'}{lastSolve ? ` · last activity ${E.fmtClock(lastSolve)}` : ''}</span>
-        <div className="row wrap" style={{ marginLeft: 'auto' }}>
+      <GmHeader
+        status={[{ text: 'Test mode', tone: 'warn' }, { text: `${states.length} test team${states.length === 1 ? '' : 's'}${lastSolve ? ` · last activity ${E.fmtClock(lastSolve)}` : ''}`, tone: 'plain' }]}
+        actions={<>
           <button className="ghost" onClick={addTestTeam}>Add test team</button>
           <button className="ghost" onClick={exportReport}>Export report</button>
           <button onClick={() => confirm('Delete all test teams, scores and hints?') && gm.clearTestData()} style={{ height: 38, padding: '0 14px', borderRadius: 9, border: 0, background: '#F4C7B8', color: '#4A1B0C', fontWeight: 600 }}>Clear test data</button>
-        </div>
-      </header>
-      <GmNav />
+        </>}
+      />
       <DeviceOnlyNote />
       <div style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '10px 24px', textAlign: 'center' }}>Test teams, scores and hints here never reach the real leaderboard. Clear test data before the event.</div>
 
