@@ -96,7 +96,7 @@ function Pages() {
         <Route path="/account/reset" element={<ResetPassword />} />
         <Route path="/account/remote/:id" element={<RemoteSignInPhone />} />
         <Route path="/account/security" element={<AccountSecurity />} />
-        <Route path="/account/organisation" element={<OrganisationPage />} />
+        <Route path="/account/organisation/:tab?" element={<OrganisationPage />} />
         <Route path="/account/invite" element={<InvitePage />} />
         <Route path="/account/support/:id" element={<SupportVisitPage />} />
         <Route path="/account/admin" element={<SiteSettings />} />

@@ -17,6 +17,10 @@ import { signInPath } from '../shared/signIn';
 import { InstallButton } from './InstallButton';
 import { okToLeave } from './Unsaved';
 
+/** Whether they manage an organisation, and whether they run the site: which of those pages to link to. */
+export const managesOrg = (who: Organiser) => !!who.siteAdmin || !!who.orgs?.some((o) => o.role === 'admin');
+export const runsSite = (who: Organiser) => !!(who.siteAdmin || who.secondStep);
+
 /** Where the organiser apps' links go from here, and which you may use: for the bar, and a phone's menu (GameHeader.tsx). */
 export function useAppLinks() {
   const { who, setWho } = useOrganiser();
@@ -45,8 +49,8 @@ export function useAppLinks() {
     /** The player app: this game's join page, or any game's. */
     player: slug ? joinPath(slug) : '/play/join',
     inGame: !!slug,
-    organisation: !!me && (me.siteAdmin || !!me.orgs?.some((o) => o.role === 'admin')),
-    siteSettings: !!me && !!(me.siteAdmin || me.secondStep),
+    organisation: !!me && managesOrg(me),
+    siteSettings: !!me && runsSite(me),
     /** Set once we know you're signed out. */
     signIn: who === null ? signInPath(here) : '',
     signOut: async () => {
@@ -90,7 +94,7 @@ export function OrgSwitcher({ orgs }: { orgs: MyOrg[] }) {
         if (!okToLeave()) return;
         pickedOrg.set(e.target.value);
         // The Organisation page shows the one picked here, not the one its address was opened with.
-        if (window.location.pathname === '/account/organisation') window.location.assign('/account/organisation');
+        if (window.location.pathname.startsWith('/account/organisation')) window.location.assign('/account/organisation');
         else window.location.reload();
       }}>
       {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -135,8 +139,8 @@ function AccountMenu({ who, active, onSignOut }: { who: Organiser; active: strin
         <div className={`org-menu ${side}`} role="menu" aria-label="Your account" onKeyDown={arrows}>
           <div className="org-menu-who">{who.name && <b>{who.name}</b>}<span>{who.email}</span></div>
           <Link role="menuitem" to="/account/security">Account</Link>
-          {(who.siteAdmin || who.orgs?.some((o) => o.role === 'admin')) && <Link role="menuitem" to="/account/organisation" title="Its people, their roles and invites">Organisation</Link>}
-          {(who.siteAdmin || who.secondStep) && <Link role="menuitem" to="/account/admin" title="Accounts, the password rule and the messages every game shares">Site settings</Link>}
+          {managesOrg(who) && <Link role="menuitem" to="/account/organisation" title="Its people, their roles and invites">Organisation</Link>}
+          {runsSite(who) && <Link role="menuitem" to="/account/admin" title="Accounts, the password rule and the messages every game shares">Site settings</Link>}
           <hr />
           <button role="menuitem" type="button" title="Sign out on this device; your other devices stay signed in" onClick={onSignOut}>Sign out</button>
         </div>
