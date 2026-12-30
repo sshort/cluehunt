@@ -28,7 +28,7 @@ export function Workshop() {
       <div className="desk-main" style={{ maxWidth: 1100 }}>
         {who === undefined ? <span className="muted">Loading…</span>
           : who === 'offline' ? <section className="card r16"><span>The hunt server can’t be reached from here. Check the connection and reload.</span></section>
-          : !signedIn ? <section className="card r16 col" style={{ gap: 8, maxWidth: 480 }}><b>Sign in first</b><span className="small muted">The Workshop keeps your puzzles on the hunt server.</span><Link to="/build" className="btn" style={{ alignSelf: 'flex-start' }}>Sign in on the Builder</Link></section>
+          : !signedIn ? <section className="card r16 col" style={{ gap: 8, maxWidth: 480 }}><b>Sign in first</b><span className="small muted">The Workshop keeps your puzzles on the hunt server.</span><Link to="/build/games?next=/workshop" className="btn" style={{ alignSelf: 'flex-start' }}>Sign in</Link></section>
           : <PictureUploadTo.Provider value={upload}><WorkshopBody /></PictureUploadTo.Provider>}
       </div>
     </div>

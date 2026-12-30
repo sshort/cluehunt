@@ -1,8 +1,9 @@
 import { OrgNav } from '../components/OrgNav';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { api, type ApiKeyInfo, type Organiser, type PasswordPolicy } from '../shared/api';
 import { passwordProblem, ruleChecks } from '../shared/password';
+import { signInPath } from '../shared/signIn';
 import { SecondStep } from './SecondStep';
 
 /** The password rule as a checklist that ticks off while someone types a new password. */
@@ -94,6 +95,7 @@ export function ResetPassword() {
 
 export function AccountSecurity() {
   const [who, setWho] = useState<Organiser | null>(null);
+  const here = useLocation();
   const policy = usePolicy();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -115,7 +117,7 @@ export function AccountSecurity() {
     finally { setBusy(false); }
   };
   return <Frame title="Your account">
-    {!who ? <section className="card r16">Sign in under <Link to="/build/games">Builder → Games</Link> to manage your account.</section> : <>
+    {!who ? <section className="card r16"><span><Link to={signInPath(here)}>Sign in</Link> to manage your account.</span></section> : <>
       <section className="card r16">
         <h2>Change your password</h2>
         <span className="small muted">Signed in as {who.email}. Changing your password signs out your other devices.</span>

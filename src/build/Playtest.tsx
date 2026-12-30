@@ -96,7 +96,7 @@ export function Playtest() {
     <div className="desk">
       <OrgNav />
       <header className="desk-header">
-        <Link to={O.build()} className="desk-title">Hunt Builder</Link>
+        <Link to={O.build()} className="desk-title" title="Back to the Builder">{hunt.title || 'Untitled hunt'}</Link>
         <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '.06em', background: 'var(--warn-bg)', color: 'var(--brass-text)', padding: '5px 10px', borderRadius: 999 }}>PLAYTEST · NOTHING IS SAVED TO THE LIVE HUNT</span>
         <div className="row" style={{ marginLeft: 'auto' }}>
           <button className="ghost" onClick={restart}>Restart</button>

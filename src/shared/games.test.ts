@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import * as E from './engine';
-import { blankHunt, freeStopCode, insertStop, moveStop, nextStopName, refreshRehearsal, refreshSetup, rehearsalFor, setupFor } from './games';
+import { blankDB, blankHunt, freeStopCode, insertStop, isUntouchedBlank, moveStop, nextStopName, refreshRehearsal, refreshSetup, rehearsalFor, setupFor } from './games';
 import { parseHuntFile } from './io';
 import { sealHunt } from './seal';
+
+describe('isUntouchedBlank', () => {
+  it('is the blank game a browser starts with, as stored', () => {
+    expect(isUntouchedBlank(JSON.parse(JSON.stringify(blankDB('New hunt'))))).toBe(true);
+  });
+  it('is not one with any work in it', () => {
+    const changed = (fn: (d: ReturnType<typeof blankDB>) => void) => { const d = blankDB('New hunt'); fn(d); return isUntouchedBlank(d); };
+    expect(changed((d) => { d.draft.title = 'My hunt'; })).toBe(false);
+    expect(changed((d) => { d.draft.stops[0].clue = 'Look up'; })).toBe(false);
+    expect(changed((d) => { insertStop(d.draft); })).toBe(false);
+    expect(changed((d) => { d.versions.push({ version: 1, publishedAt: 1, hunt: d.draft }); })).toBe(false);
+    expect(changed((d) => { d.teams.push({ id: 't', name: 'Reds', code: 'REDS', wave: 1, session: 'live' }); })).toBe(false);
+  });
+});
 
 describe('quick add', () => {
   it('adds named checkpoints before the finale, with codes nothing else uses', () => {

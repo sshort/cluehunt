@@ -9,6 +9,7 @@ import { api, type ServerGame } from '../shared/api';
 import { fmtClock } from '../shared/engine';
 import { buildPath, gmPath, joinPath } from '../shared/slug';
 import { allTags } from '../shared/gameList';
+import { signInPath } from '../shared/signIn';
 import { GameTags } from './GameTags';
 import { DeleteGameDialog, mainAction, ROLE_NAMES, RunChip } from './Games';
 
@@ -17,7 +18,8 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function GamePage() {
   const { slug = '' } = useParams();
-  const from = (useLocation().state as { from?: string } | null)?.from;
+  const here = useLocation();
+  const from = (here.state as { from?: string } | null)?.from;
   const nav = useNavigate();
   const { who } = useOrganiser();
   const signedIn = !!who && who !== 'offline';
@@ -42,7 +44,7 @@ export function GamePage() {
     </div>
   );
   if (who === undefined || (signedIn && game === undefined && !error)) return page(<span className="muted">Loading…</span>);
-  if (!signedIn) return page(<section className="card r16"><span>Sign in on <Link to={back}>your games</Link> first.</span></section>);
+  if (!signedIn) return page(<section className="card r16"><span><Link to={signInPath(here)}>Sign in</Link> to open this game.</span></section>);
   if (error) return page(<div className="err" role="alert">{error}</div>);
   if (!game) return page(<section className="card r16"><span>There’s no game at <b>{slug}</b> that you have a role in.</span></section>);
 

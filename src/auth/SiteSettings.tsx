@@ -2,11 +2,13 @@
 // their roles, the password rule, and the messages every game shares (the Games Master's standard
 // messages and players' help choices). One page with a tab each: /account/admin[/organisations|/games|/password|/messages|/activity].
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, NavLink, useParams } from 'react-router-dom';
+import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
+import { useUnsaved } from '../components/Unsaved';
 import { api, type Account, type Organiser, type PasswordPolicy } from '../shared/api';
 import { HELP_KINDS, SITE_MESSAGE_LIMITS, type HelpChoices, type SiteMessages } from '../shared/messages';
 import { setSiteMessages } from '../shared/siteMessages';
 import { sameJson } from '../shared/sameJson';
+import { signInPath } from '../shared/signIn';
 import type { QuickMessage, QuickMessageFor } from '../shared/types';
 import { ActivityLog } from './Activity';
 import { SiteGames, SiteOrgs } from './Oversight';
@@ -25,11 +27,12 @@ const TABS = [
 /** Site settings: accounts, the password rule and the shared messages, a tab each. */
 export function SiteSettings() {
   const { tab = '' } = useParams();
+  const here = useLocation();
   const [who, setWho] = useState<Organiser | null | undefined>(undefined);
   const check = () => api.me().then((r) => setWho(r.organiser), () => setWho(null));
   useEffect(() => { void check(); }, []);
   return <Frame title="Site settings" width={tab === 'messages' ? 860 : 680}>
-    {who === undefined ? null : who?.secondStep === 'needed' ? <ConfirmStep onDone={check} /> : !who?.siteAdmin ? <section className="card r16">Only site administrators can change site settings. <Link to="/account/security">Your account</Link></section> : <>
+    {who === undefined ? null : who === null ? <section className="card r16"><span>Sign in to open site settings. <Link to={signInPath(here)}>Sign in</Link></span></section> : who.secondStep === 'needed' ? <ConfirmStep onDone={check} /> : !who.siteAdmin ? <section className="card r16">Only site administrators can change site settings. <Link to="/account/security">Your account</Link></section> : <>
       <nav aria-label="Site settings" className="tabs">
         {TABS.map((t) => <NavLink key={t.path} end to={`/account/admin${t.path ? `/${t.path}` : ''}`}>{t.label}</NavLink>)}
       </nav>
@@ -45,14 +48,17 @@ function PasswordRuleTab() {
   const [rule, setRule] = useState<PasswordPolicy | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (policy) setRule(policy); }, [policy]);
+  const [saved, setSaved] = useState<PasswordPolicy | null>(null);
+  useEffect(() => { if (policy) { setRule(policy); setSaved(policy); } }, [policy]);
+  useUnsaved(!!rule && !!saved && !sameJson(rule, saved));
   const savePolicy = async (event: FormEvent) => {
     event.preventDefault();
     if (!rule) return;
     setBusy(true); setMessage('');
     try {
       const { maxLength: _max, ...wanted } = rule;
-      setRule(await api.savePasswordPolicy(wanted));
+      const now = await api.savePasswordPolicy(wanted);
+      setRule(now); setSaved(now);
       setMessage('Password rule saved. It applies when someone next sets a password.');
     } catch (err) { setMessage((err as Error).message); }
     finally { setBusy(false); }
@@ -103,11 +109,12 @@ function MessagesTab() {
     setHelp(Object.fromEntries(HELP_KINDS.map(({ key }) => [key, lines(m.help[key])])) as Record<keyof HelpChoices, string>);
     setSiteMessages(m);
   };
+  const wanted: SiteMessages | null = draft && help && { standard: draft.standard, help: Object.fromEntries(HELP_KINDS.map(({ key }) => [key, unlines(help[key])])) as unknown as HelpChoices };
+  const changed = !!wanted && !!saved && !sameJson(wanted, { standard: saved.standard, help: saved.help });
+  useUnsaved(changed);
   useEffect(() => { void api.siteMessages().then(take, (err) => setNote({ ok: false, text: (err as Error).message })); }, []);
-  if (!draft || !help || !saved) return note ? <div className="err" role="status">{note.text}</div> : <span className="small muted">Loading…</span>;
+  if (!draft || !help || !saved || !wanted) return note ? <div className="err" role="status">{note.text}</div> : <span className="small muted">Loading…</span>;
 
-  const wanted: SiteMessages = { standard: draft.standard, help: Object.fromEntries(HELP_KINDS.map(({ key }) => [key, unlines(help[key])])) as unknown as HelpChoices };
-  const changed = !sameJson(wanted, { standard: saved.standard, help: saved.help });
   const edit = (id: string, fn: (m: QuickMessage) => QuickMessage) => setDraft({ ...draft, standard: draft.standard.map((m) => (m.id === id ? fn(m) : m)) });
   const save = async (m: SiteMessages | null) => {
     setBusy(true); setNote(null);

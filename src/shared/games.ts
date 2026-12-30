@@ -1,6 +1,7 @@
 // Making new games: a blank hunt, a copy of an existing game, or one from a
 // hunt file. Pure functions; store.ts saves the result. Nothing here knows any
 // venue: example hunts are hunt files (hunts/), imported like any other.
+import { sameJson } from './sameJson';
 import { ALL_ON, featuresOf } from './features';
 import type { HuntPackage } from './io';
 import type { DB, Features, Hunt, RehearsalCheck, SetupItem, Stop } from './types';
@@ -192,6 +193,15 @@ function emptyDB(hunt: Hunt, now: number): DB {
 
 export function blankDB(title: string, features: Features = ALL_ON, now = Date.now()): DB {
   return emptyDB(blankHunt(title, features), now);
+}
+
+/**
+ * The blank "New hunt" every browser starts with (the store always keeps one game open), never worked
+ * on. Anything changed at all, even its title, makes it someone's work.
+ */
+export function isUntouchedBlank(d: DB): boolean {
+  const plain = (h: Hunt) => ({ ...h, stops: h.stops.map((s) => ({ ...s, id: '' })) });
+  return !d.versions.length && !d.teams.length && !d.players.length && !d.events.length && sameJson(plain(d.draft), plain(blankHunt('New hunt')));
 }
 
 /**

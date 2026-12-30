@@ -2,8 +2,10 @@
 // email invites. For its admins, and site administrators. And the page an invite's link opens
 // (/account/invite), which signs in or makes the account and joins.
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, ApiFailure, type Invite, type Invited, type InviteInfo, type MyOrg, type OrgDetail, type OrgRole } from '../shared/api';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { okToLeave, useUnsaved } from '../components/Unsaved';
+import { signInPath } from '../shared/signIn';
+import { api, ApiFailure, pickedOrg, type Invite, type Invited, type InviteInfo, type MyOrg, type OrgDetail, type OrgRole } from '../shared/api';
 import { buildPath, gmPath } from '../shared/slug';
 import { usageLines, type Limits, type Usage } from '../shared/limits';
 import { YOUNG_DAYS_MAX, type FoundPlayer, type SecondAdult, type YoungSettings } from '../shared/young';
@@ -32,6 +34,8 @@ function Young({ d, busy, save }: { d: OrgDetail; busy: boolean; save: (y: Parti
   const [on, setOn] = useState(d.young.on);
   const [second, setSecond] = useState(d.young.second);
   const [days, setDays] = useState(String(d.young.days));
+  const changed = on !== d.young.on || second !== d.young.second || Number(days) !== d.young.days;
+  useUnsaved(changed);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (on && (!d.young.on || Number(days) < d.young.days) && !confirm(`Players’ names, messages and locations will be erased from every team that’s been quiet for ${days} days, in every hunt ${d.org.name} has. That starts within 12 hours, includes past results, and can’t be undone. Carry on?`)) return;
@@ -46,7 +50,7 @@ function Young({ d, busy, save }: { d: OrgDetail; busy: boolean; save: (y: Parti
         <label className="lbl">If only one adult can run a hunt<select className="fld" value={second} onChange={(e) => setSecond(e.target.value as SecondAdult)}><option value="block">Don’t let it start</option><option value="warn">Warn, but let it start</option></select></label>
         <label className="lbl">Erase names, messages and locations after a team has been quiet for (days)<input className="fld" type="number" inputMode="numeric" required min={1} max={YOUNG_DAYS_MAX} step={1} value={days} onChange={(e) => setDays(e.target.value)} /></label>
       </>}
-      <button className="btn outline" style={{ alignSelf: 'flex-start' }} disabled={busy || (on === d.young.on && second === d.young.second && Number(days) === d.young.days)}>Save</button>
+      <button className="btn outline" style={{ alignSelf: 'flex-start' }} disabled={busy || !changed}>Save</button>
     </form>
   </section>;
 }
@@ -103,15 +107,16 @@ export function InviteList({ invites, busy, onResend, onCancel }: { invites: Inv
 export function OrganisationPage() {
   const [orgs, setOrgs] = useState<MyOrg[] | null>(null);
   const [params] = useSearchParams();
+  const here = useLocation();
   const [id, setId] = useState(() => params.get('id') ?? ''); // from Site settings → Organisations
   const [error, setError] = useState('');
-  const load = () => api.orgs().then((r) => { setOrgs(r.orgs); setId((was) => was || (r.orgs.find((o) => o.role === 'admin') ?? r.orgs[0])?.id || ''); }, (e) => setError((e as Error).message));
+  const load = () => api.orgs().then((r) => { setOrgs(r.orgs); setId((was) => was || (r.orgs.find((o) => o.id === pickedOrg.get()) ?? r.orgs.find((o) => o.role === 'admin') ?? r.orgs[0])?.id || ''); }, (e) => setError((e as Error).message));
   useEffect(() => { void load(); }, []);
   return <Frame title="Organisation">
-    {error ? <div className="err" role="status">{error} <Link to="/build/games">Sign in</Link></div>
+    {error ? <div className="err" role="status">{error} <Link to={signInPath(here)}>Sign in</Link></div>
       : !orgs ? <span className="small muted">Loading…</span>
       : !id ? <section className="card r16">Only an organisation’s admins can manage it. <Link to="/account/security">Your account</Link></section> : <>
-        {orgs.length > 1 && <label className="lbl">Organisation<select className="fld" value={id} onChange={(e) => setId(e.target.value)}>{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
+        {orgs.length > 1 && <label className="lbl">Organisation<select className="fld" value={id} onChange={(e) => { if (okToLeave()) setId(e.target.value); }}>{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
         <Manage key={id} id={id} onRenamed={() => void load()} />
         <ActivityLog orgId={id} />
       </>}
@@ -125,6 +130,7 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
   const [role, setRole] = useState<OrgRole>('member');
   const [busy, setBusy] = useState(false);
   const [told, setTold] = useState<Told | null>(null);
+  useUnsaved(!!d && name.trim() !== d.org.name);
   const load = async () => { const r = await api.orgDetail(id); setD(r); setName(r.org.name); };
   useEffect(() => { load().catch((e) => setTold({ ok: false, text: (e as Error).message })); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (fn: () => Promise<Told>) => {
