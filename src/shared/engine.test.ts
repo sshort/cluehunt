@@ -932,3 +932,11 @@ describe('Games Master points', () => {
     expect(h.state().st.score).toBe(before.score - 100);
   });
 });
+
+describe('the day in one line', () => {
+  it('says only what is set', () => {
+    expect(E.daySummary(E.cleanDay({}))).toBe('no time limit · everyone starts together');
+    expect(E.daySummary(E.cleanDay({ hosts: 'Sam & Alex', date: 'Sat 19 December', windowStart: '14:00', windowEnd: '16:00', timeLimitMin: 90, waves: true })))
+      .toBe('Sam & Alex · Sat 19 December · 14:00–16:00 · 90 minutes · starts in waves');
+  });
+});

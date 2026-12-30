@@ -5,6 +5,9 @@ import { useEffect, useState } from 'react';
 import * as E from '../shared/engine';
 import { gm, liveHunt, useDB } from '../shared/store';
 import { useUnsaved } from '../components/Unsaved';
+import { Link } from 'react-router-dom';
+import { useAppLinks } from '../components/OrgNav';
+import { useOrgLinks } from '../play/GameRoutes';
 import { GmPage } from './GmShell';
 
 const LENGTHS = [45, 60, 90, 120];
@@ -16,6 +19,8 @@ function today(now = new Date()) {
 
 export function EventDayPage() {
   const db = useDB();
+  const O = useOrgLinks();
+  const { canBuild } = useAppLinks();
   const hunt = liveHunt(db);
   const saved = E.eventDay(hunt, db.events);
   const setByGm = db.events.some((e) => e.kind === 'day' && e.session === 'live');
@@ -132,6 +137,7 @@ export function EventDayPage() {
             <span className="small muted" style={{ marginLeft: 'auto' }}>Kept when you start a new run.</span>
           </div>
         </section>
+        {canBuild && <span className="small muted" style={{ lineHeight: 1.5 }}>Looking for the title, venue, prize, starter key, scoring or hints? They’re part of the hunt design, in <Link to={O.build('settings')}>Builder → Settings</Link>, and need publishing.</span>}
       </div>
     </GmPage>
   );

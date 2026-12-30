@@ -28,7 +28,7 @@ import { PeopleCard } from './People';
 import { PrintStudio } from './Print';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
-import { discardUnpublished, getDB, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, syncCloud, useCloudStatus, uid, useDB, useNow, useOpenGame } from '../shared/store';
+import { discardUnpublished, getDB, liveHunt, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, syncCloud, useCloudStatus, uid, useDB, useNow, useOpenGame } from '../shared/store';
 import { api } from '../shared/api';
 
 const LocationMap = lazy(() => import('./LocationMap'));
@@ -994,7 +994,7 @@ function useSettingField() {
 
 /** The hunt itself: what it's called, where, how players get in, the prize, and routes. */
 function GeneralSettings() {
-  const { hunt, set, txt } = useSettingField();
+  const { db, hunt, set, txt } = useSettingField();
   const O = useOrgLinks();
   return (
     <Section>
@@ -1005,7 +1005,7 @@ function GeneralSettings() {
           {txt('Venue', hunt.venue, (h, s) => { h.venue = s; })}
         </div>
         {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; }, undefined, 'Shown when a team opens the cryptex')}
-        <span className="small muted">Hosts, date, the hunt window and length are set on the day, in <Link to={O.gm('day')}>Games Master → Event day</Link>: no publish needed.</span>
+        <span className="small muted" style={{ lineHeight: 1.5 }}>Hosts, date, times and hunt length are set in <Link to={O.gm('day')}>Games Master → Event day</Link>, no publish needed. Now: {E.daySummary(E.eventDay(liveHunt(db), db.events))}.</span>
         {featuresOf(hunt).starterKey && <div className="row wrap" style={{ gap: 16 }}>{txt('Starter key (4 letters)', hunt.starterKey, (h, s) => { h.starterKey = s.toUpperCase().slice(0, 4); }, '0 1 220px')}</div>}
         {featuresOf(hunt).starterKey && <StarterCard hunt={hunt} />}
       </section>
