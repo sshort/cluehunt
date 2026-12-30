@@ -1,6 +1,7 @@
 // Site settings, for site administrators: what applies to every game on this server. Accounts and
 // their roles, the password rule, and the messages every game shares (the Games Master's standard
 // messages and players' help choices). One page with a tab each: /account/admin[/organisations|/games|/password|/messages|/activity].
+import { SideTabs } from '../components/SideTabs';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import { useUnsaved } from '../components/Unsaved';
@@ -33,9 +34,9 @@ export function SiteSettings() {
   useEffect(() => { void check(); }, []);
   return <Frame title="Site settings" width={tab === 'messages' ? 860 : 680}>
     {who === undefined ? null : who === null ? <section className="card r16"><span>Sign in to open site settings. <Link to={signInPath(here)}>Sign in</Link></span></section> : who.secondStep === 'needed' ? <ConfirmStep onDone={check} /> : !who.siteAdmin ? <section className="card r16">Only site administrators can change site settings. <Link to="/account/security">Your account</Link></section> : <>
-      <nav aria-label="Site settings" className="tabs">
+      <SideTabs label="Site settings" className="tabs">
         {TABS.map((t) => <NavLink key={t.path} end to={`/account/admin${t.path ? `/${t.path}` : ''}`}>{t.label}</NavLink>)}
-      </nav>
+      </SideTabs>
       {who.secondStep === 'none' && <PasskeyReminder />}
       {tab === 'password' ? <PasswordRuleTab /> : tab === 'messages' ? <MessagesTab /> : tab === 'organisations' ? <SiteOrgs /> : tab === 'games' ? <SiteGames /> : tab === 'activity' ? <ActivityLog orgId={null} /> : <Accounts me={who} />}
     </>}

@@ -212,16 +212,19 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .gh-tools .draft-reset { left: 0; right: auto; }
 .gh-page-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; background: var(--bg); }
 /* Tabs that slide sideways when there isn't room (SideTabs). */
-.narrow .side-tabs { flex-wrap: nowrap; gap: 22px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.narrow .side-tabs { padding: 0 16px; }
 .side-tabs::-webkit-scrollbar { display: none; }
-.narrow .side-tabs > a { flex: none; white-space: nowrap; padding: 12px 0; line-height: 18px; }
 .settings-layout { max-width: 1240px; margin: 0 auto; display: flex; align-items: flex-start; }
 .settings-nav { flex: 0 0 210px; display: flex; flex-direction: column; gap: 2px; padding: 28px 0 0 28px; }
 .settings-nav .eyebrow { margin-bottom: 6px; }
 .settings-nav a { padding: 8px 12px; border-radius: 9px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--body); }
 .settings-nav a.active { font-weight: 600; color: var(--ink); background: var(--tint); }
 .settings-page { flex: 1 1 600px; min-width: 0; }
+.settings-when { max-width: 960px; margin: 0 auto -8px; padding: 28px 28px 0; font-size: 13px; color: var(--body); }
 @media (max-width: 899px) {
+  .settings-when { margin-bottom: -10px; padding-top: 14px; }
+  .side-tabs.tabs { flex-wrap: nowrap; gap: 22px; overflow-x: auto; scrollbar-width: none; }
+  .side-tabs.tabs > a { flex: none; white-space: nowrap; padding: 12px 0; line-height: 18px; }
   .settings-layout { display: block; }
   .settings-nav { flex-direction: row; gap: 8px; padding: 12px 14px 0; overflow-x: auto; scrollbar-width: none; }
   .settings-nav .eyebrow { display: none; }

@@ -1,8 +1,9 @@
-// Your organisation (/account/organisation): its people and their roles, the guests on its games, and
-// email invites. For its admins, and site administrators. And the page an invite's link opens
+// Your organisation (/account/organisation[/settings|/data|/activity], a tab each): its people and their
+// roles, the guests on its games, and email invites; its name and rules; players and its data. For its admins, and site administrators. And the page an invite's link opens
 // (/account/invite), which signs in or makes the account and joins.
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { SideTabs } from '../components/SideTabs';
 import { okToLeave, useUnsaved } from '../components/Unsaved';
 import { signInPath } from '../shared/signIn';
 import { api, ApiFailure, pickedOrg, type Invite, type Invited, type InviteInfo, type MyOrg, type OrgDetail, type OrgRole } from '../shared/api';
@@ -104,7 +105,10 @@ export function InviteList({ invites, busy, onResend, onCancel }: { invites: Inv
   </div>;
 }
 
+const TABS = [['', 'People'], ['settings', 'Settings'], ['data', 'Players and data'], ['activity', 'Activity']] as const;
+
 export function OrganisationPage() {
+  const { tab = '' } = useParams();
   const [orgs, setOrgs] = useState<MyOrg[] | null>(null);
   const [params] = useSearchParams();
   const here = useLocation();
@@ -117,21 +121,35 @@ export function OrganisationPage() {
       : !orgs ? <span className="small muted">Loading…</span>
       : !id ? <section className="card r16">Only an organisation’s admins can manage it. <Link to="/account/security">Your account</Link></section> : <>
         {orgs.length > 1 && <label className="lbl">Organisation<select className="fld" value={id} onChange={(e) => { if (okToLeave()) setId(e.target.value); }}>{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
-        <Manage key={id} id={id} onRenamed={() => void load()} />
-        <ActivityLog orgId={id} />
+        {/* The address keeps which organisation, so a tab reloads or opens in a new window on the same one. */}
+        <SideTabs label="Organisation" className="tabs">
+          {TABS.map(([k, label]) => <NavLink key={k} end to={{ pathname: `/account/organisation${k && `/${k}`}`, search: orgs.length > 1 || params.has('id') ? `?id=${encodeURIComponent(id)}` : '' }}>{label}</NavLink>)}
+        </SideTabs>
+        <Manage key={id} id={id} tab={tab} onRenamed={() => void load()} />
+        {tab === 'activity' && <ActivityLog orgId={id} />}
       </>}
   </Frame>;
 }
 
-function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
+/** The organisation's name, with its own Save. */
+function OrgName({ name: saved, busy, save }: { name: string; busy: boolean; save: (name: string) => void }) {
+  const [name, setName] = useState(saved);
+  const changed = name.trim() !== saved;
+  useUnsaved(changed);
+  return <form className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); save(name.trim()); }}>
+    <label className="lbl" style={{ flex: '1 1 220px' }}>Name<input className="fld" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
+    <button className="ghost" disabled={busy || !name.trim() || !changed}>Save name</button>
+  </form>;
+}
+
+function Manage({ id, tab, onRenamed }: { id: string; tab: string; onRenamed: () => void }) {
   const [d, setD] = useState<OrgDetail | null>(null);
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<OrgRole>('member');
   const [busy, setBusy] = useState(false);
   const [told, setTold] = useState<Told | null>(null);
-  useUnsaved(!!d && name.trim() !== d.org.name);
-  const load = async () => { const r = await api.orgDetail(id); setD(r); setName(r.org.name); };
+  useEffect(() => { setTold((t) => (d ? null : t)); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = async () => { const r = await api.orgDetail(id); setD(r); };
   useEffect(() => { load().catch((e) => setTold({ ok: false, text: (e as Error).message })); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (fn: () => Promise<Told>) => {
     setBusy(true); setTold(null);
@@ -153,6 +171,7 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
   return <>
     {told && <ToldNote told={told} />}
     {d.closing.goesAt && <div className="err" role="status">{d.org.name} is being deleted. It goes for good on {new Date(d.closing.goesAt).toLocaleDateString()}, with every game in it. To keep it, ask the site administrator before then.</div>}
+    {tab === '' && <>
     <section className="card r16 col" aria-label="People" style={{ gap: 10 }}>
       <h2>People in {d.org.name}</h2>
       <span className="small" aria-label="What the organisation uses"><UsageText usage={d.usage} limits={d.limits} /></span>
@@ -183,18 +202,19 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
       {d.invites.length > 0 && <><b className="small">Waiting to be accepted</b>
         <InviteList invites={d.invites} busy={busy} onResend={(i) => void run(async () => invitedMessage(await api.resendOrgInvite(id, i.id)))} onCancel={(i) => void run(async () => { await api.cancelOrgInvite(id, i.id); return { ok: true, text: `Invite for ${i.email} cancelled.` }; })} /></>}
     </section>
+    </>}
+    {tab === 'settings' && <>
     <section className="card r16 col" aria-label="Settings" style={{ gap: 12 }}>
       <h2>Settings</h2>
-      <form className="row wrap" style={{ gap: 8, alignItems: 'flex-end' }} onSubmit={(e) => { e.preventDefault(); void run(async () => { await api.changeOrg(id, { name: name.trim() }); onRenamed(); return { ok: true, text: 'Name saved.' }; }); }}>
-        <label className="lbl" style={{ flex: '1 1 220px' }}>Name<input className="fld" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <button className="ghost" disabled={busy || !name.trim() || name.trim() === d.org.name}>Save name</button>
-      </form>
+      <OrgName key={d.org.name} name={d.org.name} busy={busy} save={(name) => void run(async () => { await api.changeOrg(id, { name }); onRenamed(); return { ok: true, text: 'Name saved.' }; })} />
       <label className="row" style={{ gap: 8, fontSize: 14, alignItems: 'flex-start' }}>
         <input type="checkbox" checked={d.org.guestInvites} disabled={busy} onChange={(e) => { const on = e.target.checked; void run(async () => { await api.changeOrg(id, { guestInvites: on }); return { ok: true, text: on ? 'Game owners can invite guests.' : 'Only admins can invite guests now.' }; }); }} />
         <span>Game owners can invite guests from outside {d.org.name}</span>
       </label>
     </section>
     <Young key={`${id}${JSON.stringify(d.young)}`} d={d} busy={busy} save={(y) => void run(async () => { await api.setYoung(id, y); return { ok: true, text: 'Young people setting saved.' }; })} />
+    </>}
+    {tab === 'data' && <>
     {d.org.role === 'admin' && <FindPlayer orgId={id} />}
     {d.org.role !== 'admin' && <section className="card r16 col" aria-label="Your data" style={{ gap: 12 }}>
       <h2>Your data</h2>
@@ -215,6 +235,7 @@ function Manage({ id, onRenamed }: { id: string; onRenamed: () => void }) {
         }}>Ask to delete {d.org.name}</button>
       </div>)}
     </section>}
+    </>}
   </>;
 }
 

@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { useOrganiser } from './build/Games';
 import { IconQr } from './components/Icons';
 import { InstallButton } from './components/InstallButton';
+import { managesOrg, runsSite } from './components/OrgNav';
 import { api } from './shared/api';
 import { playPath } from './shared/slug';
 import { useContinuable } from './shared/store';
@@ -55,7 +56,12 @@ export function Home() {
           <nav className="col" aria-label="Organiser tools" style={{ gap: 0 }}>
             <ToolLink to="/build" name="Builder" note="Write and publish the hunt" />
             <ToolLink to="/gm" name="Games Master" note="Set up, run and pack up on the day" />
-            {signedIn && <ToolLink to="/account/security" name="Account" note="Change your password" />}
+            {signedIn && <>
+              <ToolLink to="/workshop" name="Workshop" note="Puzzles to keep and use in any hunt" />
+              <ToolLink to="/account/security" name="Account" note="Your password and sign-in" />
+              {managesOrg(who) && <ToolLink to="/account/organisation" name="Organisation" note="People, invites and data" />}
+              {runsSite(who) && <ToolLink to="/account/admin" name="Site settings" note="Accounts and shared messages" />}
+            </>}
           </nav>
           {who === 'offline' && <span className="small muted">Can’t reach the hunt server right now.</span>}
         </section>

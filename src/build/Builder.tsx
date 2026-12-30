@@ -120,7 +120,7 @@ export function Builder({ section: forced }: { section?: string } = {}) {
       {section === 'messages' && <MessagesSection />}
       {section === 'map' && <MapSection />}
       {section === 'event' && <Navigate to={O.gm('day')} replace />}
-      {SETTINGS.some(([k]) => k === section) && <SettingsLayout>
+      {SETTINGS.some(([k]) => k === section) && <SettingsLayout section={section}>
         {section === 'settings' && <GeneralSettings />}
         {section === 'features' && <FeaturesSection />}
         {section === 'scoring' && <ScoringSection />}
@@ -954,7 +954,16 @@ function RoutesCard({ hunt, set }: { hunt: Hunt; set: (fn: (h: Hunt) => void) =>
 /** This game's settings pages (Builder → Settings), with the side menu's labels. */
 const SETTINGS = [['settings', 'General'], ['features', 'Features'], ['scoring', 'Scoring & hints'], ['sharing', 'Sharing'], ['files', 'Files & versions']] as const;
 
-function SettingsLayout({ children }: { children: ReactNode }) {
+/** When a settings page's changes reach players (Files & versions says so itself). */
+const SETTINGS_WHEN: Record<string, string> = {
+  settings: 'Players get changes on this page when you publish.',
+  features: 'Players get changes on this page when you publish.',
+  scoring: 'Players get changes on this page when you publish.',
+  sharing: 'Changes on this page happen straight away, without publishing.',
+};
+
+function SettingsLayout({ section, children }: { section: string; children: ReactNode }) {
+  const when = SETTINGS_WHEN[section];
   const O = useOrgLinks();
   const hints = featuresOf(useDB().draft).hints;
   return (
@@ -967,7 +976,10 @@ function SettingsLayout({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </SideTabs>
-      <div className="settings-page">{children}</div>
+      <div className="settings-page">
+        {when && <p className="settings-when">{when}</p>}
+        {children}
+      </div>
     </div>
   );
 }
