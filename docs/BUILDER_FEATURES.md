@@ -23,7 +23,7 @@ The Builder edits a **draft**. Players keep playing the last published version u
 | Live running | Games Master console with messages, announcements, pauses and overrides |
 | Venue | Upload a site plan, place pins, set GPS by walking the route |
 | Setup | Placement plan, kit list, crew routes, printable sheets, setup walkthrough |
-| Testing | Tabletop playtest, tech rehearsal checklist and dry-run reports |
+| Testing | Preview at a desk, and test runs with a report |
 | Reuse | Import/export hunt files, export stops as CSV, copy a game |
 
 ---
@@ -63,7 +63,7 @@ On a server game, each person can have a role:
 | **Owner** | The whole Builder, plus managing the game |
 | **Editor** | The whole Builder |
 | **Games Master** | Read-only Builder, plus the live Games Master console |
-| **Crew** | Setup plan, Route walk, Setup walk and Rehearsal |
+| **Crew** | Setup plan, Route walk, Setup walk |
 
 ### Publishing
 
@@ -97,7 +97,7 @@ For every stop you can set:
 - **Location** — where in the venue it is
 - **Type** — Clue, QR, NFC, QR + NFC, Live staff, Hidden cache, Lockbox, Photo, Sight or Mini-game. The picker shows every type and a short comparison; choosing a switched-off type enables its feature.
 - **Zone** — Main Hall, West Wing or Grounds
-- **Estimated minutes** — used for timing estimates and playtests
+- **Estimated minutes** — used for timing estimates and Preview
 - **Phase** — when the stop is active, if phases are on
 - **Clue shown to players**
 - **Instruction after finding** — optional, e.g. "Shine your UV torch on the napkin"
@@ -109,7 +109,7 @@ For every stop you can set:
 - **Pin on the site plan**
 - **GPS location** — latitude and longitude, or set it by walking the route
 - **Hot or cold** — on/off, unlock delay and target circle, if the feature is on
-- **Playtest notes** — collected from playtesting
+- **Preview notes** — added while using Preview
 
 You can:
 
@@ -339,7 +339,7 @@ Then assign stops to phases in the phase table.
 - Outside the schedule, a stop's QR/NFC link, clue, answers and hints show the phase message instead.
 - The opening time is added to each message automatically.
 - A phase that ends before it starts never opens; the Builder flags it.
-- Dry runs and playtests ignore phase times.
+- Preview and test runs ignore phase times.
 - Publish phase changes to make them live.
 
 ---
@@ -451,43 +451,28 @@ For each item, crew can:
 3. **Confirm or set its GPS location**
 4. **Take a photo in place** — used for the "find me" hint and pack-down
 
-Crew can skip GPS for indoor items. If the reading differs from the planned spot, crew choose whether to keep the new position or move the item.
-
-### Rehearsal
-
-**`/test/rehearsal`**
-
-A phone checklist for the tech rehearsal:
-
-- Scan each item to prove its QR/NFC works.
-- Run GPS checks and signal checks.
-- Tick manual checks.
-- Add notes for the dry-run report.
+Crew can also check the phone signal at the spot (optional), and can skip GPS for indoor items. If the reading differs from the planned spot, crew choose whether to keep the new position or move the item.
 
 ---
 
 ## 12. Testing before the day
 
-**Builder → Playtest**
+**Builder → Preview**
 
-A playtest never changes the live hunt.
+Preview never changes the live hunt.
 
-### 1. Tabletop playtest
+### 1. Preview
 
 - Walk through the stops using a script.
 - Simulate **Scanned the QR**, **Tapped the NFC tag**, **Scanned the photo**, **Typed the code**, **Solved the challenge**, **Been given the napkin** or **Opened the AR scene**.
 - Check answers, combinations and hints.
 - Add notes with quick chips such as **Clue unclear**, **Two possible answers**, **Too easy**, **Too hard**, **Hint gives too much** or **Handoff confusing**.
 - See **Timing**, **Score so far** and a **Phone preview**.
-- Playtest notes are saved to the stop's draft.
+- Preview notes are saved to the stop's draft.
 
-### 2. Tech rehearsal
+### 2. Test run
 
-The phone checklist above, reached from the playtest stages.
-
-### 3. Dry run
-
-**`/gm/<slug>/dry-run`**
+**`/gm/<slug>/test`**
 
 - Add **test teams** and play with real phones using test team codes.
 - Test teams, scores and hints never reach the real leaderboard.
@@ -554,7 +539,7 @@ Camera QR scanning, NFC writing and GPS need a secure context. `localhost` works
 - **Live staff** and **Hidden caches** use the stop code as the trigger. Put staff passwords and cache instructions in the clue, instruction or hints.
 - Challenge ranges: hold 1–15 seconds; 3–8 switches; jigsaw 2–5 tiles a side; sequence 2–8 rounds; marble 4–7 squares a side and five speeds; cipher shift 1–25 and word up to 24 letters; safe dial 2–5 numbers from 0–39.
 - **Setup plan** uses the published hunt, not the draft.
-- **Phases** are ignored by dry runs and playtests.
+- **Phases** are ignored by Preview and test runs.
 - **Hot or cold** needs a real GPS reading; a site-plan estimate is not enough.
 - **Setup photos** are not included in exports.
 - **Local games** live in the browser that made them. Use **Export** to back them up, or **Move to server** to share them.
@@ -598,8 +583,8 @@ Use **Live staff** stops for password handovers, plus **QR codes** on menus or t
 - [ ] Upload the site plan and place pins.
 - [ ] Walk the route to set GPS; enable hot or cold where needed.
 - [ ] Add phases and their closed messages.
-- [ ] Test with a tabletop playtest.
+- [ ] Go through it in Preview.
 - [ ] Print placement sheets and QR/NFC tag sheets.
-- [ ] Run the tech rehearsal on site.
-- [ ] Do a dry run with test teams, export the report, then clear test data.
+- [ ] Walk Setup on site, with the signal check at each spot.
+- [ ] Do a test run with test teams, export the report, then clear test data.
 - [ ] Publish and open the Games Master console.

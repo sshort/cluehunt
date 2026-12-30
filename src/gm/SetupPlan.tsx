@@ -43,6 +43,7 @@ export function SetupPlan() {
     const r = hunt.stops.find((s) => s.id === i.stopId)?.hotCold.radiusM ?? 30;
     return i.gps && i.gps.acc > r;
   });
+  const poorSignal = db.setup.filter((i) => ['weak', 'none'].includes(E.signalAt(i)?.level ?? ''));
   // The link an item's QR / NFC tag carries: only items that are a stop's trigger.
   const linkFor = (i: SetupItem): { stop: Stop; url: string; nfc: boolean; qr: boolean } | null => {
     const stop = hunt.stops.find((s) => s.id === i.stopId);
@@ -90,6 +91,11 @@ export function SetupPlan() {
             <span>{moved.length} checkpoint location{moved.length > 1 ? 's have' : ' has'} changed since the last publish ({moved.map((s) => s.name).join(', ')}). Hot or cold uses {moved.length > 1 ? 'them' : 'it'} once the hunt is published again in the Builder.</span>
           </div>
         )}
+        {poorSignal.length > 0 && (
+          <div className="note" role="status">
+            <span>Weak or no signal at {[...new Set(poorSignal.map((i) => stopName(i.stopId)))].join(', ')}. Clues open from the copy on players’ phones, if they joined first. Keep the printed codes as a backup.</span>
+          </div>
+        )}
         {!wide ? (
           <section className="card r16" aria-label="Progress" style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '10px 14px', padding: 14 }}>
             {([['Verified', `${count('Verified')} of ${db.setup.length}`, ''], ['Placed, not scanned', count('Placed'), ''], ['Not placed', count('Not placed'), ''], ['Problems', count('Problem'), count('Problem') ? 'var(--error)' : ''], ['Hot-or-cold GPS', `${gpsConfirmed.length} of ${gpsNeeded.length}`, gpsMissing.length || gpsFuzzy.length || gpsMismatch.length ? 'var(--brass-text)' : '']] as const).map(([l, n, c]) => (
@@ -115,7 +121,7 @@ export function SetupPlan() {
             </div>
             <div className="scroll-x">
               <table>
-                <thead><tr><th>Item</th><th>Checkpoint</th><th>Exact spot</th><th>Link · QR · NFC</th><th>GPS</th><th>Route</th><th>Status</th></tr></thead>
+                <thead><tr><th>Item</th><th>Checkpoint</th><th>Exact spot</th><th>Link · QR · NFC</th><th>GPS and signal</th><th>Route</th><th>Status</th></tr></thead>
                 <tbody>
                   {db.setup.map((r) => {
                     const [bg, fg] = STATUS_LOOK[r.status];
@@ -157,6 +163,7 @@ export function SetupPlan() {
                           ) : (
                             <span className="muted">{r.gpsSkipped ? 'Skipped' : 'Optional'}</span>
                           )}
+                          {E.signalAt(r) && <div className="muted">{E.signalAt(r)!.text}</div>}
                         </td>
                         <td className="nowrap">{r.route}</td>
                         <td>

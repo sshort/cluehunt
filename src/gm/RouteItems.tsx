@@ -44,6 +44,7 @@ export function RouteItems({ mode }: { mode: WalkMode }) {
                 const stop = hunt.stops.find((s) => s.id === i.stopId);
                 const pic = itemPicture(db, i);
                 const [bg, fg] = STATUS_LOOK[i.status];
+                const signal = E.signalAt(i);
                 return (
                   <div key={i.id} className="row" style={{ gap: 10, padding: '10px 14px', borderTop: '1px solid var(--line)', alignItems: 'center' }}>
                     <Link to={`${walk}?route=${encodeURIComponent(r)}&item=${i.id}`} className="row grow" style={{ gap: 10, minWidth: 0, textDecoration: 'none', color: 'var(--ink)' }}>
@@ -62,6 +63,7 @@ export function RouteItems({ mode }: { mode: WalkMode }) {
                       <span className="col" style={{ gap: 3, alignItems: 'flex-end', flex: 'none' }}>
                         <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 7px', borderRadius: 6, background: bg, color: fg }}>{i.status}</span>
                         {E.gpsRequired(hunt, i) && !E.gpsDone(i) && <span className="small" style={{ color: 'var(--brass-text)' }}>GPS needed</span>}
+                        {signal && signal.level !== 'good' && <span className="small" style={{ color: 'var(--brass-text)' }}>{signal.level === 'none' ? 'No signal' : 'Weak signal'}</span>}
                         {itemDone(i, mode) && <span className="small" style={{ color: 'var(--green-hover)' }}>✓ done</span>}
                       </span>
                     )}

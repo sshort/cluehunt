@@ -124,7 +124,7 @@ function ClueRow({ c }: { c: Ctx }) {
         onBlur={() => { if (mine && !value.trim()) c.set((h) => clearTeamPart(h, c.stop.id, c.team!.id, 'clue')); }} />
       {!c.team && c.stop.notes.length > 0 && (
         <div className="col" style={{ gap: 6 }}>
-          <div className="spread"><b style={{ fontSize: 13 }}>Playtest notes</b><button className="mini" onClick={() => c.edit((s) => { s.notes = []; })}>Clear</button></div>
+          <div className="spread"><b style={{ fontSize: 13 }}>Preview notes</b><button className="mini" onClick={() => c.edit((s) => { s.notes = []; })}>Clear</button></div>
           {c.stop.notes.map((n, i) => <div key={i} className="note" style={{ background: 'var(--error-bg)', color: 'var(--error)', overflowWrap: 'anywhere' }}>{n}</div>)}
         </div>
       )}

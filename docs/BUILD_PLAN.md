@@ -277,7 +277,7 @@ HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1/healthz |
 	encode zstd gzip
 
 	respond /healthz 200
-	# Rehearsal signal check (src/shared/offline.ts): tiny and never cached
+	# Setup signal check (src/shared/offline.ts): tiny and never cached
 	@ping path /__ping
 	header @ping Cache-Control "no-store"
 	respond @ping 204
@@ -758,7 +758,7 @@ Start in parallel with Phases 2–5.
 - API auto-restarts on crash; health endpoint monitored.
 - Database backup taken before the event; restore tested once.
 - Load test with ~150 simulated phones during the dry run.
-- Tech rehearsal (Games Master → **Rehearsal**, `/gm/<slug>/rehearsal`) on the deployed site, including the per-stop signal check.
+- Walk Setup on the deployed site, with the signal check at each stop, then a test run on phones.
 
 ### Wedding-week rules
 - Freeze deploys and server maintenance in the final week. Pin `CLUEHUNT_IMAGE_TAG` (and the
@@ -2153,3 +2153,13 @@ Rules for every phase:
 - **A request to delete an organisation** is emailed to every other site administrator.
 - **Tests:** `server/accountFixes.test.ts`.
 - **Rollback:** image tag; additive. Deleted pictures come back only from a database backup.
+
+### Fewer ways to test: Preview and Test run (2026-12-30)
+
+- **Preview** was Playtest. **Test run** was Test mode (or Dry run). Their addresses are unchanged.
+- **Rehearsal is gone:** Setup already scans each code and reads GPS, and a test run plays the rest. Its signal check
+  moved to the Setup walk: optional, saved on the setup item (`signal`), shown in the setup list. `/gm/<slug>/rehearsal`
+  opens Setup.
+- **Kept:** the `rehearsal` checks and `rehearsal_notes` in `game_state`, and the API that carries them, so nothing
+  recorded is lost and an older image still works. The notes are the tester comments on Test run.
+- **Rollback:** image tag; no migration. An older image ignores `signal`.

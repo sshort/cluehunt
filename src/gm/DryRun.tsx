@@ -46,7 +46,7 @@ export function DryRun() {
 
   const exportReport = () => {
     const md = [
-      `# Dry-run report: ${hunt.title}`,
+      `# Test run report: ${hunt.title}`,
       '',
       `- Teams: ${states.length} (${finished.length} finished)`,
       `- Average hunt time: ${avgHunt.toFixed(0)} min vs ${est} estimated`,
@@ -62,13 +62,13 @@ export function DryRun() {
       '## Tester comments',
       ...db.rehearsalNotes.map((c) => `- ${c}`),
     ].join('\n');
-    downloadText('dry-run-report.md', md, 'text/markdown');
+    downloadText('test-run-report.md', md, 'text/markdown');
   };
 
   return (
     <div className="desk">
       <GmHeader
-        status={[{ text: 'Test mode', tone: 'warn' }, { text: `${states.length} test team${states.length === 1 ? '' : 's'}${lastSolve ? ` · last activity ${E.fmtClock(lastSolve)}` : ''}`, tone: 'plain' }]}
+        status={[{ text: 'Test run', tone: 'warn' }, { text: `${states.length} test team${states.length === 1 ? '' : 's'}${lastSolve ? ` · last activity ${E.fmtClock(lastSolve)}` : ''}`, tone: 'plain' }]}
         actions={<>
           <button className="ghost" onClick={addTestTeam}>Add test team</button>
           <button className="ghost" onClick={exportReport}>Export report</button>
@@ -83,7 +83,7 @@ export function DryRun() {
           <div className="card" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: 13 }}>
             <b>Test team codes</b>
             {states.map((s) => <span key={s.team.id} className="tag">{s.team.name}{hunt.clueSets?.length ? ` · ${hunt.clueSets.find((set) => set.id === s.team.clueSetId)?.name ?? 'Default'}` : ''}: {s.team.code}</span>)}
-            <span className="muted">Join on a phone at <Link to={joinPath(game.slug)}>{joinPath(game.slug)}</Link> with a code to play in test mode.</span>
+            <span className="muted">Join on a phone at <Link to={joinPath(game.slug)}>{joinPath(game.slug)}</Link> with a code to join the test run.</span>
           </div>
         )}
         <div className="stats">

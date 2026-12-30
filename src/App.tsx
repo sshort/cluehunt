@@ -5,7 +5,6 @@ import { Builder } from './build/Builder';
 import { Playtest } from './build/Playtest';
 import { RouteWalk } from './build/RouteWalk';
 import { CrewDay, GmPrint } from './gm/CrewDay';
-import { GmPhonePage } from './gm/GmShell';
 import { DryRun } from './gm/DryRun';
 import { GamesMaster } from './gm/GamesMaster';
 import { Teams } from './gm/Teams';
@@ -25,7 +24,6 @@ import { UnsavedGuard } from './components/Unsaved';
 import { appFor, setApp } from './shared/install';
 import { pageTitle } from './shared/pageTitle';
 import { useGames } from './shared/store';
-import { Rehearsal } from './tools/Rehearsal';
 import { Home } from './Home';
 import { Workshop } from './workshop/Workshop';
 import { AccountSecurity, ForgotPassword, ResetPassword } from './auth/Account';
@@ -116,7 +114,7 @@ function Pages() {
           <Route path="day" element={<EventDayPage />} />
           <Route path="setup" element={<CrewDay mode="setup" />} />
           <Route path="setup/walk" element={<KeepQuery to=".." />} />
-          <Route path="rehearsal" element={<GmPhonePage title="Rehearsal"><Rehearsal /></GmPhonePage>} />
+          <Route path="rehearsal" element={<ToGm sub="setup" />} />
           <Route path="test" element={<DryRun />} />
           <Route path="dry-run" element={<ToGm sub="test" />} />
           <Route path="pack-up" element={<CrewDay mode="packup" />} />
@@ -133,7 +131,7 @@ function Pages() {
         <Route path="/games" element={<Navigate to="/gm" replace />} />
         <Route path="/workshop" element={<Workshop />} />
         {/* Older links that didn't name a game: the same page in this device's last server game. */}
-        <Route path="/test/rehearsal" element={<ToLastGm sub="rehearsal" />} />
+        <Route path="/test/rehearsal" element={<ToLastGm sub="setup" />} />
         <Route path="/setup/walk" element={<ToLastGm sub="setup/walk" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

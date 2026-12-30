@@ -39,7 +39,7 @@ export function useOnline(): boolean {
   return useSyncExternalStore(subscribe, () => navigator.onLine);
 }
 
-/** Time a tiny request to the server: the rehearsal's signal check. */
+/** Time a tiny request to the server: Setup's signal check. */
 export async function measureSignal(timeoutMs = 5000): Promise<{ ok: boolean; ms: number | null }> {
   if (!navigator.onLine) return { ok: false, ms: null };
   const ctl = new AbortController();

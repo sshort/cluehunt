@@ -497,6 +497,8 @@ export interface SetupItem {
   // confirmed (close enough) · set (no plan existed) · updated (moved; plan replaced) · mismatch (far off; crew to decide)
   gpsCheck?: { outcome: 'confirmed' | 'set' | 'updated' | 'mismatch'; distM?: number };
   photo?: string; // compressed data URL
+  /** Signal at the spot, measured on the crew's phone: how long a tiny request took (null: no connection). */
+  signal?: { ms: number | null; at: number };
   /** The checkpoint's printed QR card and written NFC tag: the link each was made with, and when (tags.ts). */
   tags?: { qr?: { link: string; at: number }; nfc?: { link: string; at: number } };
 }

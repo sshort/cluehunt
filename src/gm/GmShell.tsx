@@ -28,8 +28,7 @@ export function GmHeader({ status, primary, actions }: { status?: StatusPart[]; 
       {!setupOnly && <NavLink to={O.gm('teams')} className={tab}>Teams</NavLink>}
       {!setupOnly && <NavLink to={O.gm('day')} className={tab}>Event day</NavLink>}
       <NavLink to={O.gm('setup')} className={tab}>Setup</NavLink>
-      {!setupOnly && <NavLink to={O.gm('rehearsal')} className={tab}>Rehearsal</NavLink>}
-      {!setupOnly && <NavLink to={O.gm('test')} className={tab}>Test mode</NavLink>}
+      {!setupOnly && <NavLink to={O.gm('test')} className={tab}>Test run</NavLink>}
       {!setupOnly && <NavLink to={O.gm('print')} className={tab}>Print</NavLink>}
       <NavLink to={O.gm('pack-up')} className={tab}>Pack up</NavLink>
     </SideTabs>} />
@@ -47,7 +46,7 @@ export function GmPage({ title, children, actions }: { title: string; children: 
   );
 }
 
-/** A phone-sized Games Master page (rehearsal, setup walk): the header and tabs stay on top. */
+/** A phone-sized Games Master page (the setup and pack-up walks): the header and tabs stay on top. */
 export function GmPhonePage({ title, children }: { title: string; children: ReactNode }) {
   useLocation(); // re-render (and redraw the QR) when the page's query changes
   return (

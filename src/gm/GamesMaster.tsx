@@ -283,7 +283,7 @@ export function GamesMaster() {
   };
   const resetLive = async () => {
     const n = db.teams.filter((t) => t.session === 'live').length;
-    if (!confirm(`Remove all ${n} live team${n === 1 ? '' : 's'}, their players and every live event (scores, hints, messages, waves)? Phones that joined are signed out and join again. The hunt itself, setup and test mode are kept. Do this before your event, not during it.`)) return;
+    if (!confirm(`Remove all ${n} live team${n === 1 ? '' : 's'}, their players and every live event (scores, hints, messages, waves)? Phones that joined are signed out and join again. The hunt itself, setup and test runs are kept. Do this before your event, not during it.`)) return;
     setResetting(true);
     const err = await gm.resetLive();
     setResetting(false);

@@ -152,7 +152,7 @@ export function PlayShell({ children, dark = false, tabs = true }: { children: R
   ) : stage && left !== null ? (
     <div className="mode-banner" role="timer" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>{Math.ceil(left / 60000)} MIN LEFT</div>
   ) : me.team.session === 'test' ? (
-    <div className="mode-banner" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>TEST MODE</div>
+    <div className="mode-banner" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)' }}>TEST RUN</div>
   ) : null;
 
   return (

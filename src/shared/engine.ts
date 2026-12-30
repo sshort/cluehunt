@@ -965,6 +965,14 @@ export function gpsDone(item: SetupItem): boolean {
   return !!item.gpsSkipped || (!!item.gps && item.gpsCheck?.outcome !== 'mismatch');
 }
 
+/** What the signal check at an item's spot found, or null if it hasn't been done. */
+export function signalAt(item: SetupItem): { level: 'good' | 'weak' | 'none'; text: string } | null {
+  if (!item.signal) return null;
+  const { ms } = item.signal;
+  if (ms === null) return { level: 'none', text: 'No signal' };
+  return ms > 1500 ? { level: 'weak', text: `Weak signal (${(ms / 1000).toFixed(1)} s)` } : { level: 'good', text: `Good signal (${ms} ms)` };
+}
+
 /** The stop's location (falls back to the legacy hot-or-cold target). */
 export function stopGps(stop: Stop | null | undefined): StopGps | undefined {
   if (!stop) return undefined;
