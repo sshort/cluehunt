@@ -20,7 +20,7 @@ export function checkpointSummary(hunt: Hunt, stop: Stop): string {
   const parts = [
     ARRIVAL[stop.type],
     ['', ...(hunt.clueSets ?? []).map((t) => t.id)].some((key) => puzzleFor(hunt, stop.id, key)) && 'puzzle',
-    stop.challenge && f.challenges[stop.challenge.kind] && 'mini-game',
+    stop.challenge && 'mini-game',
     f.answers && (stop.answer || overrides.some((o) => o?.answer)) && 'question',
   ].filter(Boolean).join(', ');
   return parts ? parts[0].toUpperCase() + parts.slice(1) : 'Nothing to do yet';

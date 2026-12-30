@@ -32,7 +32,7 @@ export function TagsForm({ hunt, live, setup, slug, options, onOptions }: {
     qr: hunt.stops.filter((s) => needsTag(hunt, s, 'qr')).map((s) => s.id),
     nfc: hunt.stops.filter((s) => needsTag(hunt, s, 'nfc')).map((s) => s.id),
   }));
-  if (!kind) return <p className="muted">This hunt doesn’t use QR codes or NFC tags, so players type each code. Turn either on in Settings → Features.</p>;
+  if (!kind) return <p className="muted">No checkpoint in this hunt uses a QR code or NFC tag. To add one, set how players arrive on a checkpoint’s Arrival tab.</p>;
 
   const verb = kind === 'qr' ? 'Printed' : 'Written';
   const rows = hunt.stops.filter((s) => canTag(hunt, s, kind)).map((stop) => {

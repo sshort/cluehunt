@@ -4,7 +4,7 @@
 // (`fingerprints`), since that needs the recognition model in the browser.
 import { clueSetPublishProblem } from './clueSets';
 import { normalizeCode, plannedGps } from './engine';
-import { featuresForStopType, featuresOf, gameWarnings, type WarningFix } from './features';
+import { featuresOf, gameWarnings, savedFeatures, type WarningFix } from './features';
 import { goalIssues } from './goal';
 import { puzzlePlaced, puzzleProblem, puzzlesAt } from './puzzles';
 import { stalePuzzleRefs } from './sightPuzzle';
@@ -39,12 +39,11 @@ const isFinale = (h: Hunt, s: Stop) => s === h.stops.at(-1) && s.type === 'Lockb
 export function huntIssues(h: Hunt, made?: { setup: SetupItem[]; slug: string }): Issue[] {
   const f = featuresOf(h);
   const out: Issue[] = [];
-  const turnOn = (label: string, change: (f: ReturnType<typeof featuresOf>) => void) => ({ label, apply: (x: Hunt) => { const next = structuredClone(featuresOf(x)); change(next); x.features = next; } });
+  const turnOn = (label: string, change: (f: ReturnType<typeof featuresOf>) => void) => ({ label, apply: (x: Hunt) => { const next = structuredClone(savedFeatures(x)); change(next); x.features = next; } });
 
   for (const w of gameWarnings(h)) {
     const issue: Issue = { text: w.text, fix: w.fix };
-    if (/type that’s switched off/.test(w.text)) issue.quickFix = { label: 'Switch on what they need', apply: (x) => { x.features = x.stops.reduce((ff, s) => featuresForStopType(ff, s.type), featuresOf(x)); } };
-    else if (/switched-off mini-game/.test(w.text)) issue.quickFix = turnOn('Switch on those mini-games', (ff) => { for (const s of h.stops) if (s.challenge) ff.challenges[s.challenge.kind] = true; });
+    if (/no lock at the end/.test(w.text)) issue.quickFix = turnOn('Switch on the lock', (ff) => { ff.cryptex = true; });
     else if (/an answer: |need Answers switched on/.test(w.text)) issue.quickFix = turnOn('Switch on Answers', (ff) => { ff.answers = true; });
     else if (/need Teams switched on/.test(w.text)) issue.quickFix = turnOn('Switch on Teams', (ff) => { ff.teams = true; });
     else if (/hot or cold: /.test(w.text)) issue.quickFix = turnOn('Switch on Hot or cold', (ff) => { ff.hotCold = true; });

@@ -1,7 +1,7 @@
 // What a Builder team can have of its own at a checkpoint, one part at a time: its clue, hints,
 // physical puzzle (with its team card), mini-game, question, photo or picture. Anything else follows
 // the default. The checkpoint editor gives and clears parts with these; how a part is stored is ClueSetOverride.
-import { featuresOf } from './features';
+import { savedFeatures } from './features';
 import { placePuzzle, puzzleFor, puzzleVariants, tidyPuzzleChoices } from './puzzles';
 import { SIGHT_DEFAULTS } from './sight';
 import type { ClueSet, ClueSetOverride, Hunt, Stop } from './types';
@@ -56,7 +56,7 @@ export function giveTeamPart(h: Hunt, stopId: string, teamId: string, part: Excl
   else if (part === 'sight') o.sight = { refs: [], showGhost: stop.sight?.showGhost ?? true, threshold: stop.sight?.threshold ?? SIGHT_DEFAULTS.threshold, radiusM: stop.sight?.radiusM ?? SIGHT_DEFAULTS.radiusM };
   else {
     o.answer = { value: stop.answer?.value ?? '', match: stop.answer?.match ?? 'exact', prompt: stop.answer?.prompt ?? 'What did you find?' };
-    h.features = { ...featuresOf(h), answers: true };
+    h.features = { ...savedFeatures(h), answers: true };
   }
 }
 

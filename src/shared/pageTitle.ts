@@ -1,7 +1,7 @@
 // What the browser tab says: the page, its game, then the app, so several open tabs can be told apart.
 const BUILD: Record<string, string> = {
   '': 'Checkpoints', goal: 'Goal', teams: 'Teams', puzzles: 'Puzzles', phases: 'Phases', messages: 'Messages', map: 'Venue map', print: 'Print', issues: 'Issues',
-  minigames: 'Mini-games', settings: 'Settings', features: 'Features', scoring: 'Scoring', sharing: 'Sharing', files: 'Files & versions', playtest: 'Preview', walk: 'Route walk',
+  minigames: 'Mini-games', settings: 'Settings', features: 'How it plays', scoring: 'Scoring', sharing: 'Sharing', files: 'Files & versions', playtest: 'Preview', walk: 'Route walk',
 };
 const GM: Record<string, string> = { '': 'Console', teams: 'Teams', day: 'Event day', setup: 'Setup', test: 'Test run', print: 'Print', 'pack-up': 'Pack up' };
 const ACCOUNT: Record<string, string> = { security: 'Your account', organisation: 'Organisation', admin: 'Site settings', support: 'Support visit', invite: 'Invite', forgot: 'Forgot your password?', reset: 'New password', remote: 'Sign in' };

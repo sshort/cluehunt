@@ -11,7 +11,7 @@ import { CHALLENGE_KINDS } from '../shared/challenges';
 import { checkpointNeeds, type CheckpointTab } from '../shared/checkpointInfo';
 import { stopVersion } from '../shared/clueSets';
 import * as E from '../shared/engine';
-import { challengeKinds, featuresForStopType, featuresOf } from '../shared/features';
+import { featuresForStopType, featuresOf, savedFeatures } from '../shared/features';
 import { moveStop } from '../shared/games';
 import { goalSummary } from '../shared/goal';
 import { mysteryTitle } from '../shared/mysteryWord';
@@ -165,7 +165,7 @@ const setArrival = (c: Ctx, v: Arrival) => c.set((h) => {
   const s = h.stops.find((x) => x.id === c.stop.id);
   if (!s) return;
   const type: StopType = v === 'none' ? (s.challenge ? 'Mini-game' : 'Clue') : v;
-  h.features = featuresForStopType(featuresOf(h), type);
+  h.features = featuresForStopType(savedFeatures(h), type);
   s.type = type;
   if (type === 'Clue' && !teamsWithPart(h, s, 'answer').length) s.answer ??= { value: '', match: 'exact', prompt: 'What did you find?' };
 });
@@ -292,10 +292,8 @@ function gameLine(c: Ctx): string {
 }
 
 function GamePart({ c, onOpen }: { c: Ctx; onOpen?: () => void }) {
-  const { stop, team, hunt } = c;
-  const f = featuresOf(hunt);
+  const { stop, team } = c;
   const g = c.shown.challenge;
-  if (!g && !challengeKinds(f).length) return null;
   const ignored = own(c, 'challenge') && !stop.challenge;
   return (
     <Part title="Mini-game" side={<Whose c={c} part="challenge" missing={!stop.challenge} canGive={!!stop.challenge} />}>
@@ -395,7 +393,7 @@ function ActivityTab({ c }: { c: Ctx }) {
     const s = h.stops.find((x) => x.id === stop.id);
     if (!s) return;
     fn(s);
-    if (s.type === 'Clue' && s.challenge) { s.type = 'Mini-game'; h.features = featuresForStopType(featuresOf(h), 'Mini-game'); }
+    if (s.type === 'Clue' && s.challenge) { s.type = 'Mini-game'; h.features = featuresForStopType(savedFeatures(h), 'Mini-game'); }
     if (s.type === 'Mini-game' && !s.challenge) s.type = 'Clue';
   });
   if (finale) return <><FinaleGoal c={c} /><InstructionPart c={c} /></>;
@@ -403,7 +401,7 @@ function ActivityTab({ c }: { c: Ctx }) {
     <>
       <Needs c={c} tab="activity" />
       <PuzzlePart key={`puzzle:${team?.id}:${stop.id}`} c={c} full />
-      {!team && (challengeKinds(f).length > 0 || stop.challenge) ? <ChallengeEditor key={`game:${stop.id}`} stop={stop} edit={editGame} whose={<Whose c={c} part="challenge" missing={!stop.challenge} />} />
+      {!team ? <ChallengeEditor key={`game:${stop.id}`} stop={stop} edit={editGame} whose={<Whose c={c} part="challenge" missing={!stop.challenge} />} />
         : team && own(c, 'challenge') && stop.challenge ? <ChallengeEditor key={`game:${team.id}:${stop.id}`} stop={c.shown} edit={editMedia(c, 'challenge')} locked whose={<Whose c={c} part="challenge" />} />
         : <div className="cp-sub"><GamePart c={c} /></div>}
       {f.answers && <div className="cp-sub"><QuestionPart c={c} /></div>}

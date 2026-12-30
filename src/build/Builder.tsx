@@ -539,7 +539,7 @@ function FeatureOff({ what, note }: { what: string; note?: string }) {
   return (
     <section className="card r16">
       <h2 style={{ fontSize: 16, fontWeight: 600 }}>{what} {what.endsWith('s') ? 'are' : 'is'} switched off for this game</h2>
-      <span className="small muted">{note ?? 'Turn it on in Features to use it.'} <Link to={O.build('features')}>Open Features</Link></span>
+      <span className="small muted">{note ?? 'Turn it on in How it plays to use it.'} <Link to={O.build('features')}>Open How it plays</Link></span>
     </section>
   );
 }
@@ -952,7 +952,7 @@ function RoutesCard({ hunt, set }: { hunt: Hunt; set: (fn: (h: Hunt) => void) =>
 }
 
 /** This game's settings pages (Builder → Settings), with the side menu's labels. */
-const SETTINGS = [['settings', 'General'], ['features', 'Features'], ['scoring', 'Scoring & hints'], ['sharing', 'Sharing'], ['files', 'Files & versions']] as const;
+const SETTINGS = [['settings', 'General'], ['features', 'How it plays'], ['scoring', 'Scoring & hints'], ['sharing', 'Sharing'], ['files', 'Files & versions']] as const;
 
 /** When a settings page's changes reach players (Files & versions says so itself). */
 const SETTINGS_WHEN: Record<string, string> = {

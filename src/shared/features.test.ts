@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import * as E from './engine';
-import { ALL_ON, effectiveHunt, featuresForStopType, featuresOf, featureWarnings, findItText, noTrigger, stopTypes } from './features';
+import { ALL_ON, effectiveHunt, featuresForStopType, featuresOf, featureWarnings, findItText, savedFeatures } from './features';
 import { blankDB, blankHunt, copyDB } from './games';
 import { exportHunt, parseHuntFile } from './io';
 import { describe as fingerprint } from './photomatch';
 import { seedDB, seedHunt } from '../../test/fixtures/sedgeford';
-import type { Features, HuntEvent, PhotoRef, Team } from './types';
+import type { Features, HuntEvent, PhotoRef, Stop, StopType, Team } from './types';
 
 const team: Team = { id: 't1', name: 'Team Test', code: 'TT-1', wave: 1, session: 'live' };
 const off = (over: Partial<Features>): Features => ({ ...ALL_ON, challenges: { ...ALL_ON.challenges }, ...over });
@@ -22,11 +22,6 @@ function play(hunt: ReturnType<typeof seedHunt>) {
 }
 
 describe('features', () => {
-  it('accepts Sight as the only finding method', () => {
-    const none = off({ qr: false, nfc: false, staff: false, cache: false, photo: false, sight: false });
-    expect(noTrigger(none)).toBe(true);
-    expect(noTrigger({ ...none, sight: true })).toBe(false);
-  });
   it('enables a selected checkpoint type without changing unrelated features', () => {
     const base = off({ qr: false, staff: false, photo: false, sight: false, answers: false });
     expect(featuresForStopType(base, 'Photo')).toMatchObject({ photo: true, staff: false, qr: false });
@@ -37,17 +32,33 @@ describe('features', () => {
     expect(base.photo).toBe(false);
   });
   it('treats anything unset as on', () => {
-    expect(featuresOf({})).toEqual(ALL_ON);
-    const f = featuresOf({ features: { nfc: false, challenges: { jigsaw: false } } });
-    expect(f.nfc).toBe(false);
-    expect(f.qr).toBe(true);
-    expect(f.challenges.jigsaw).toBe(false);
-    expect(f.challenges.button).toBe(true);
+    expect(savedFeatures({})).toEqual(ALL_ON);
+    expect(savedFeatures({ features: { nfc: false, hints: false, challenges: { jigsaw: false } } })).toMatchObject({ nfc: false, hints: false, qr: true, challenges: { jigsaw: false, button: true } });
   });
 
-  it('offers only the stop types whose triggers are on', () => {
-    expect(stopTypes(ALL_ON)).toEqual(['Clue', 'Mini-game', 'QR', 'NFC', 'QR + NFC', 'Live staff', 'Hidden cache', 'Photo', 'Sight', 'Lockbox']);
-    expect(stopTypes(off({ nfc: false, staff: false, photo: false, sight: false, cryptex: false }))).toEqual(['Clue', 'Mini-game', 'QR', 'Hidden cache']);
+  it('works out how checkpoints are found from their types, whatever was switched', () => {
+    const hunt = seedHunt(0);
+    const only = (type: StopType, features = {}, answer?: Stop['answer']) => featuresOf({ features, stops: [{ ...hunt.stops[0], type, answer }] });
+    const none = { qr: false, nfc: false, staff: false, cache: false, photo: false, sight: false };
+    expect(only('QR + NFC', none)).toMatchObject({ ...none, qr: true, nfc: true });
+    expect(only('Hidden cache', none)).toMatchObject({ ...none, qr: true, cache: true }); // its code can be a QR card
+    expect(featuresOf({ features: { nfc: false }, stops: [] })).toMatchObject({ qr: true, nfc: false }); // a phone that hasn’t joined
+    expect(only('Live staff')).toMatchObject({ ...none, staff: true });
+    expect(only('Clue')).toMatchObject(none);
+    // The scanner also reads spare cards, and answers in a QR code: the saved setting decides.
+    expect(only('Sight')).toMatchObject({ ...none, qr: true, sight: true });
+    expect(only('Sight', none)).toMatchObject({ ...none, sight: true });
+    expect(only('Clue', {}, hunt.stops[0].answer ?? { value: 'x', match: 'exact', prompt: '' }).qr).toBe(true);
+    expect(only('Clue', { hints: false, teams: false })).toMatchObject({ hints: false, teams: false, answers: true });
+  });
+
+  it('never strips a mini-game', () => {
+    const hunt = seedHunt(0);
+    hunt.features = { challenges: { jigsaw: false } };
+    expect(effectiveHunt(hunt).stops.some((s) => s.challenge?.kind === 'jigsaw')).toBe(true);
+  });
+
+  it('words the find button by what’s in use', () => {
     expect(findItText(off({ nfc: false }))).toBe('Found it? Scan the code');
     expect(findItText(off({ qr: false, nfc: false }))).toBe('Found it? Enter the code');
     expect(findItText(ALL_ON, { type: 'Mini-game' } as never)).toBe('Play the mini-game');
@@ -55,11 +66,9 @@ describe('features', () => {
 
   it('strips switched-off features from the hunt players see, leaving the draft alone', () => {
     const hunt = seedHunt(0);
-    hunt.features = off({ answers: false, cryptex: false, hotCold: false, phases: false, challenges: { ...ALL_ON.challenges, jigsaw: false } });
+    hunt.features = off({ answers: false, cryptex: false, hotCold: false, phases: false });
     const eff = effectiveHunt(hunt);
     expect(eff.stops.some((s) => s.answer || s.digit !== undefined || s.phaseId || s.hotCold.enabled)).toBe(false);
-    expect(eff.stops.some((s) => s.challenge?.kind === 'jigsaw')).toBe(false);
-    expect(eff.stops.some((s) => s.challenge?.kind === 'switches')).toBe(true);
     expect(eff.phases).toBeUndefined();
     expect(hunt.stops.some((s) => s.answer)).toBe(true); // the draft keeps them for when it's switched back on
     expect(featureWarnings(hunt).length).toBeGreaterThan(3);
@@ -67,7 +76,9 @@ describe('features', () => {
   });
 
   it('without a cryptex, the last stop is an ordinary stop and finishes the hunt', () => {
-    const hunt = effectiveHunt({ ...seedHunt(0), phases: [], features: off({ cryptex: false, answers: false, challenges: { button: false, switches: false, jigsaw: false, sequence: false, marble: false, cipher: false, dial: false, cryptex: false, rhythm: false, scratch: false, compass: false, steady: false, shake: false, activity: false, cracker: false, lights: false, sleigh: false, chimes: false, wrapping: false } }) });
+    const seed = seedHunt(0);
+    seed.stops.forEach((s) => { delete s.challenge; });
+    const hunt = effectiveHunt({ ...seed, phases: [], features: off({ cryptex: false, answers: false }) });
     expect(E.finaleIndex(hunt)).toBe(-1);
     expect(E.stopLabel(hunt, hunt.stops.length - 1)).toBe(String(hunt.stops.length));
     const g = play(hunt);
@@ -90,12 +101,12 @@ describe('features', () => {
 
   it('keeps feature switches through export and import, dropping unknown ones', () => {
     const hunt = seedHunt(0);
-    hunt.features = { nfc: false, ar: false, challenges: { sequence: false } };
+    hunt.features = { nfc: false, hints: false, challenges: { sequence: false } };
     const file = JSON.parse(exportHunt(hunt));
-    file.hunt.features.bogus = true;
+    file.hunt.features.ar = true; // an old hunt's switch for something since removed
     file.hunt.features.qr = 'yes';
     const r = parseHuntFile(JSON.stringify(file), hunt);
-    expect(r.ok && r.hunt.features).toEqual({ nfc: false, ar: false, challenges: { sequence: false } });
+    expect(r.ok && r.hunt.features).toEqual({ nfc: false, hints: false, challenges: { sequence: false } });
   });
 });
 
@@ -127,10 +138,10 @@ describe('new games', () => {
   it('a copy keeps the hunt and kit, but no live run data or versions', () => {
     const src = seedDB(0);
     src.teams.push({ id: 'real', name: 'Team Real', code: 'REAL-01', wave: 1, session: 'live' });
-    const db = copyDB(src, 'Second venue', off({ ar: false }), 0);
+    const db = copyDB(src, 'Second venue', off({ hints: false }), 0);
     expect(db.draft.title).toBe('Second venue');
     expect(db.draft.stops).toHaveLength(src.draft.stops.length);
-    expect(db.draft.features?.ar).toBe(false);
+    expect(db.draft.features?.hints).toBe(false);
     expect(db.teams).toEqual([]);
     expect(db.players).toEqual([]);
     expect(db.events).toEqual([]);
@@ -169,12 +180,9 @@ describe('photo stops', () => {
     expect(E.submitPhotoDecoy(hunt, st, ss, 0, 'p1', null).kind).toBe('ignored'); // not a Photo stop any more
   });
 
-  it('switched off, photo stops lose their photos for players and are flagged in the Builder', () => {
+  it('are flagged in the Builder until they have a photo', () => {
     const hunt = photoHunt();
     expect(findItText(ALL_ON, hunt.stops[0])).toBe('Found it? Scan the photo');
-    hunt.features = { photo: false };
-    expect(effectiveHunt(hunt).stops[0].photo).toBeUndefined();
-    expect(featureWarnings(hunt)[0]).toMatch(/type that’s switched off/);
     const noPhoto = photoHunt();
     delete noPhoto.stops[0].photo!.target;
     expect(featureWarnings(noPhoto)[0]).toMatch(/no photo yet/);
