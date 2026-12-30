@@ -220,6 +220,10 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .settings-nav a { padding: 8px 12px; border-radius: 9px; font-size: 14px; font-weight: 500; text-decoration: none; color: var(--body); }
 .settings-nav a.active { font-weight: 600; color: var(--ink); background: var(--tint); }
 .settings-page { flex: 1 1 600px; min-width: 0; }
+.set-elsewhere { display: flex; align-items: center; gap: 14px; padding: 10px 0; font-size: 14px; line-height: 1.4; color: var(--body); text-decoration: none; }
+.set-elsewhere b { flex: 0 0 96px; font-weight: 600; color: var(--green-hover); }
+.set-elsewhere:hover b { text-decoration: underline; }
+@media (max-width: 600px) { .set-elsewhere { flex-wrap: wrap; gap: 2px 14px; } .set-elsewhere b { flex-basis: 100%; } }
 .settings-when { max-width: 960px; margin: 0 auto -8px; padding: 28px 28px 0; font-size: 13px; color: var(--body); }
 @media (max-width: 899px) {
   .settings-when { margin-bottom: -10px; padding-top: 14px; }

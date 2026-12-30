@@ -296,6 +296,16 @@ export function eventDay(hunt: Hunt, events: HuntEvent[]): EventDay {
   return set ? cleanDay(set.data) : dayFromHunt(hunt);
 }
 
+/** The day in one line, for pages that link to Event day: only what's set, then how teams start. */
+export function daySummary(day: EventDay): string {
+  return [
+    day.hosts, day.date,
+    day.windowStart && day.windowEnd ? `${day.windowStart}–${day.windowEnd}` : '',
+    day.timeLimitMin ? `${day.timeLimitMin} minutes` : 'no time limit',
+    day.waves ? 'starts in waves' : 'everyone starts together',
+  ].filter(Boolean).join(' · ');
+}
+
 /** When the leaderboard hides the top three: the set time, else 15 minutes before the window ends, else never (''). */
 export function hideTopAt(day: EventDay): string {
   if (day.hideTopAfter) return day.hideTopAfter;

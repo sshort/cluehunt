@@ -28,7 +28,7 @@ import { PeopleCard } from './People';
 import { PrintStudio } from './Print';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
-import { discardUnpublished, getDB, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, syncCloud, useCloudStatus, uid, useDB, useNow, useOpenGame } from '../shared/store';
+import { discardUnpublished, getDB, liveHunt, redoDraft, reloadFromServer, undoDraft, useDraftHistory, publish, syncCloud, useCloudStatus, uid, useDB, useNow, useOpenGame } from '../shared/store';
 import { api } from '../shared/api';
 
 const LocationMap = lazy(() => import('./LocationMap'));
@@ -995,7 +995,6 @@ function useSettingField() {
 /** The hunt itself: what it's called, where, how players get in, the prize, and routes. */
 function GeneralSettings() {
   const { hunt, set, txt } = useSettingField();
-  const O = useOrgLinks();
   return (
     <Section>
       <section className="card r16">
@@ -1005,12 +1004,46 @@ function GeneralSettings() {
           {txt('Venue', hunt.venue, (h, s) => { h.venue = s; })}
         </div>
         {txt('Prize message', hunt.prize, (h, s) => { h.prize = s; }, undefined, 'Shown when a team opens the cryptex')}
-        <span className="small muted">Hosts, date, the hunt window and length are set on the day, in <Link to={O.gm('day')}>Games Master → Event day</Link>: no publish needed.</span>
         {featuresOf(hunt).starterKey && <div className="row wrap" style={{ gap: 16 }}>{txt('Starter key (4 letters)', hunt.starterKey, (h, s) => { h.starterKey = s.toUpperCase().slice(0, 4); }, '0 1 220px')}</div>}
         {featuresOf(hunt).starterKey && <StarterCard hunt={hunt} />}
       </section>
+      <SetElsewhere />
       <RoutesCard hunt={hunt} set={set} />
     </Section>
+  );
+}
+
+/** This game's settings that live on other pages, so Settings is the one place to start looking. */
+function SetElsewhere() {
+  const O = useOrgLinks();
+  const db = useDB();
+  const game = useOpenGame();
+  const f = featuresOf(db.draft);
+  const rows: { to: string; label: string; what: string; now?: string }[] = [
+    { to: O.gm('day'), label: 'Event day', what: 'Hosts, date, start and end times, hunt length, waves, and when the top three are hidden. Players get these straight away, without publishing.', now: E.daySummary(E.eventDay(liveHunt(db), db.events)) },
+    { to: O.build('goal'), label: 'Goal', what: 'How the game ends: the lock, its digits, or a word to collect.' },
+    { to: O.build('teams'), label: 'Teams', what: 'Team names, symbols and join codes.' },
+    ...(f.phases ? [{ to: O.build('phases'), label: 'Phases', what: 'When groups of checkpoints open and close.' }] : []),
+    { to: O.build('messages'), label: 'Messages', what: 'Ready-made messages for the Games Master to send.' },
+    ...(f.hotCold ? [{ to: O.build('map'), label: 'Venue map', what: 'The size of each hot-or-cold circle.' }] : []),
+    ...(game.cloud ? [{ to: `/games/${encodeURIComponent(game.slug)}`, label: 'Game page', what: 'Tags for finding this game in your list. Owners can delete it there.' }] : []),
+  ];
+  return (
+    <section className="card r16" aria-label="Set on other pages">
+      <h2 style={{ fontSize: 16, fontWeight: 600 }}>Set on other pages</h2>
+      <div className="col" style={{ gap: 0 }}>
+        {rows.map((r, i) => (
+          <Link key={r.label} to={r.to} className="set-elsewhere" style={{ borderTop: i ? '1px solid var(--line)' : 0 }}>
+            <b>{r.label}</b>
+            <span className="grow col" style={{ gap: 2, minWidth: 0 }}>
+              <span>{r.what}</span>
+              {r.now && <span className="small muted">Now: {r.now}</span>}
+            </span>
+            <span aria-hidden>→</span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 
