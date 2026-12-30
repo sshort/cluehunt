@@ -1,9 +1,7 @@
-import { GameBar } from '../build/Games';
-import { OrgNav } from '../components/OrgNav';
 import { api } from '../shared/api';
 import { cleanSlugInput, gmPath } from '../shared/slug';
-import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
-import { GmNav } from './GmShell';
+import { DeviceOnlyNote } from '../components/CloudStatus';
+import { GmHeader } from './GmShell';
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { JoinQrDialog } from '../components/JoinQr';
@@ -320,17 +318,7 @@ export function GamesMaster() {
           onClose={() => setMsgTo(null)}
         />
       )}
-      <OrgNav />
-      <GameBar app="gm" />
-      <header className="desk-header">
-        <Link to="/gm" className="desk-title" title="Your games">Games Master</Link>
-        <CopyBadge />
-        <span style={{ fontSize: 14, color: 'var(--muted)' }}>{hunt.title}</span>
-        <div className="row wrap" style={{ marginLeft: 'auto' }}>
-          <button className="ghost" onClick={() => setJoinQr(true)}>Join QR</button>
-        </div>
-      </header>
-      <GmNav />
+      <GmHeader primary={<button className="ghost" onClick={() => setJoinQr(true)}>Join QR</button>} />
       {!db.versions.length && (
         <div role="note" style={{ background: 'var(--warn-bg)', color: 'var(--brass-text)', fontSize: 13, padding: '8px 24px', textAlign: 'center' }}>
           <b style={{ fontWeight: 600 }}>Not published yet:</b> players’ phones can’t join until it’s published in the Builder.

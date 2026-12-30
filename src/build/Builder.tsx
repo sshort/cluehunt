@@ -1,6 +1,8 @@
 import { sameJson } from '../shared/sameJson';
-import { OrgNav } from '../components/OrgNav';
-import { CopyBadge, DeviceOnlyNote } from '../components/CloudStatus';
+import { GameHeader } from '../components/GameHeader';
+import { SideTabs } from '../components/SideTabs';
+import { buildStatus, saveState } from '../shared/headerStatus';
+import { DeviceOnlyNote } from '../components/CloudStatus';
 import { Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
 import { downloadDataUrl, printQrCard, qrPngDataUrl } from '../components/Qr';
@@ -16,7 +18,7 @@ import { StorageFullNote } from '../components/StorageFull';
 import { PinSizePicker, usePinSize, type PlanFit } from '../components/SiteMap';
 
 import { useHuntFiles } from './ImportExport';
-import { FeaturesSection, GameBar, GameLinkCard } from './Games';
+import { FeaturesSection, GameLinkCard } from './Games';
 import { MiniGamesSection } from './MiniGames';
 import { PuzzlesSection } from './Puzzles';
 import { GoalSection } from './Goal';
@@ -57,8 +59,10 @@ export function BuildHeader() {
   const issueCount = useMemo(() => huntIssues(db.draft, { setup: db.setup, slug: O.slug }).length, [db.draft, db.setup, O.slug]);
   const [publishing, setPublishing] = useState(false);
   const cloud = useCloudStatus();
+  const demo = !!useOpenGame().cloud?.demo;
   // Only owners and editors open the Builder; the server refuses changes from anyone else.
   const canEdit = !cloud.cloud || cloud.role === 'owner' || cloud.role === 'editor';
+  useUndoKeys(canEdit);
   const doPublish = async () => {
     setPublishing(true);
     const err = await publish();
@@ -69,27 +73,17 @@ export function BuildHeader() {
   };
   return (
     <>
-    <header style={{ background: '#fff', borderBottom: '1px solid var(--border)' }}>
-      <OrgNav />
-      <GameBar app="build" />
-      {/* This game: its draft, playtest and publish. */}
-      <div className="row wrap" style={{ gap: '12px 20px', padding: '12px 28px 6px' }}>
-        <b style={{ fontSize: 16 }}>{db.draft.title || 'Untitled hunt'}</b>
-        <CopyBadge />
-        <span className="muted" style={{ fontSize: 13 }}>
-          Draft · saved {E.fmtClock(db.draftSavedAt)} · {live ? `live v${live.version}` : 'not published'}
-          {dirty && <b style={{ color: 'var(--brass-text)', fontWeight: 600 }}> · unpublished changes</b>}
-          {flash && <b className="ok"> · {flash}</b>}
-          {cloud.cloud && <span title={cloud.lastSync ? `Last synced ${new Date(cloud.lastSync).toLocaleTimeString()}` : undefined}> · {cloud.waiting ? 'saving to the server…' : 'on the server'}</span>}
-        </span>
-        <div className="row wrap" style={{ marginLeft: 'auto', gap: 8 }}>
-          {canEdit && <SaveStatus savedAt={db.draftSavedAt} cloud={cloud} />}
-          {canEdit && <DraftUndo live={!!live} dirty={dirty} cloud={cloud.cloud} />}
-          <Link to={O.build('playtest')} className="ghost">Playtest</Link>
-          {canEdit && <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>}
-        </div>
-      </div>
-      <nav aria-label="Hunt sections" className="tabs" style={{ padding: '0 28px' }}>
+    <GameHeader
+      app="build"
+      issues={issueCount}
+      status={flash ? [{ text: flash, tone: 'ok' }] : buildStatus(cloud, live?.version, dirty, demo)}
+      statusTitle={saveTitle(cloud)}
+      tools={<>
+        {canEdit && <DraftUndo live={!!live} dirty={dirty} cloud={cloud.cloud} />}
+        <Link to={O.build('playtest')} className="ghost">Playtest</Link>
+      </>}
+      primary={canEdit && <button className="primary-sm" onClick={doPublish} disabled={!dirty || publishing} title={dirty ? 'Publish an immutable version for live play' : 'Nothing new to publish'}>Publish</button>}
+      tabs={<SideTabs label="Hunt sections" className="tabs">
         {/* Mini-games opens from a checkpoint, and goes back there. */}
         <NavLink end to={O.build()} className={({ isActive }) => (isActive || section === 'minigames' ? 'active' : '')}>Checkpoints</NavLink>
         <NavLink to={O.build('goal')}>Goal</NavLink>
@@ -101,9 +95,9 @@ export function BuildHeader() {
         <NavLink to={O.build('print')}>Print</NavLink>
         {issueCount > 0 && <NavLink to={O.build('issues')} className={({ isActive }) => `issues-tab${isActive ? ' active' : ''}`}>Issues · {issueCount}</NavLink>}
         <NavLink to={O.build('settings')} className={() => (SETTINGS.some(([k]) => k === section) ? 'active' : '')}>Settings</NavLink>
-      </nav>
-      <StorageFullNote />
-    </header>
+      </SideTabs>}
+    />
+    <StorageFullNote />
     <DeviceOnlyNote />
     </>
   );
@@ -964,16 +958,16 @@ function SettingsLayout({ children }: { children: ReactNode }) {
   const O = useOrgLinks();
   const hints = featuresOf(useDB().draft).hints;
   return (
-    <div className="row" style={{ maxWidth: 1240, margin: '0 auto', alignItems: 'flex-start', gap: 0, flexWrap: 'wrap' }}>
-      <nav aria-label="This game’s settings" className="col" style={{ flex: '0 0 210px', padding: '28px 0 0 28px', gap: 2 }}>
-        <span className="eyebrow" style={{ marginBottom: 6 }}>This game’s settings</span>
+    <div className="settings-layout">
+      <SideTabs label="This game’s settings" className="settings-nav">
+        <span className="eyebrow">This game’s settings</span>
         {SETTINGS.map(([k, label]) => (
-          <NavLink key={k} to={O.build(k)} style={({ isActive }) => ({ padding: '8px 12px', borderRadius: 9, fontSize: 14, fontWeight: isActive ? 600 : 500, textDecoration: 'none', color: isActive ? 'var(--ink)' : 'var(--body)', background: isActive ? 'var(--tint)' : 'transparent' })}>
+          <NavLink key={k} to={O.build(k)}>
             {k === 'scoring' && !hints ? 'Scoring' : label}
           </NavLink>
         ))}
-      </nav>
-      <div style={{ flex: '1 1 600px', minWidth: 0 }}>{children}</div>
+      </SideTabs>
+      <div className="settings-page">{children}</div>
     </div>
   );
 }
@@ -1075,6 +1069,9 @@ function StarterCard({ hunt }: { hunt: Hunt }) {
  * Edits save as you go: this says so, beside Publish. "Saving…" while the draft is on its way to the
  * server, "Saved" (bold for a moment after each edit), or why it isn't.
  */
+const saveTitle = (cloud: ReturnType<typeof useCloudStatus>) =>
+  cloud.error ?? `${cloud.lastSync ? `Saved to the server at ${new Date(cloud.lastSync).toLocaleTimeString()}. ` : ''}Edits save as you go; Publish makes them live.`;
+
 function SaveStatus({ savedAt, cloud }: { savedAt: number; cloud: ReturnType<typeof useCloudStatus> }) {
   const [fresh, setFresh] = useState(false);
   const first = useRef(true);
@@ -1084,28 +1081,23 @@ function SaveStatus({ savedAt, cloud }: { savedAt: number; cloud: ReturnType<typ
     const t = setTimeout(() => setFresh(false), 2000);
     return () => clearTimeout(t);
   }, [savedAt]);
-  const [text, tone] = !cloud.cloud ? ['Saved on this device', 'ok']
-    : cloud.signedOut ? ['Not saved: sign in again', 'warn']
-    : cloud.conflict ? ['Not saved: someone else changed the draft', 'warn']
-    : cloud.waiting && cloud.error ? ['Not saved yet: retrying', 'warn']
-    : cloud.waiting ? ['Saving…', 'busy']
-    : ['Saved', 'ok'];
+  const { text, tone } = saveState(cloud);
+  const trouble = tone === 'warn' || tone === 'bad';
   return (
-    <span role="status" aria-live="polite" className="small" title={cloud.error ?? (cloud.lastSync ? `Saved to the server at ${new Date(cloud.lastSync).toLocaleTimeString()}. Edits save as you go; Publish makes them live.` : 'Edits save as you go; Publish makes them live.')}
-      style={{ alignSelf: 'center', fontWeight: fresh || tone === 'warn' ? 650 : 500, color: tone === 'warn' ? 'var(--brass-text)' : tone === 'ok' ? 'var(--green)' : 'var(--muted)' }}>
+    <span role="status" aria-live="polite" className="small" title={saveTitle(cloud)}
+      style={{ alignSelf: 'center', fontWeight: fresh || trouble ? 650 : 500, color: trouble ? 'var(--brass-text)' : tone === 'ok' ? 'var(--green)' : 'var(--muted)' }}>
       {tone === 'ok' ? '✓ ' : ''}{text}
     </span>
   );
 }
 
-function DraftUndo({ live, dirty, cloud }: { live: boolean; dirty: boolean; cloud: boolean }) {
-  const h = useDraftHistory();
-  const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
+/** Ctrl/⌘+Z and Ctrl+Y / ⇧⌘Z step through edits to the draft, outside text boxes (which have their own undo). */
+function useUndoKeys(on: boolean) {
   useEffect(() => {
+    if (!on) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return; // their own undo
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoDraft(); }
@@ -1113,7 +1105,13 @@ function DraftUndo({ live, dirty, cloud }: { live: boolean; dirty: boolean; clou
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [on]);
+}
+
+function DraftUndo({ live, dirty, cloud }: { live: boolean; dirty: boolean; cloud: boolean }) {
+  const h = useDraftHistory();
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -1137,7 +1135,7 @@ function DraftUndo({ live, dirty, cloud }: { live: boolean; dirty: boolean; clou
       <button className="mini" onClick={redoDraft} disabled={!h.redo} title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
       {(live || cloud) && <button className="mini" aria-expanded={open} aria-haspopup="menu" disabled={busy} onClick={() => setOpen(!open)}>{busy ? 'Reloading…' : 'Reset ▾'}</button>}
       {open && (
-        <div role="menu" className="card r12 col" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, zIndex: 20, padding: 8, gap: 4, width: 300, boxShadow: '0 8px 24px rgba(0,0,0,.12)' }}>
+        <div role="menu" className="card r12 col draft-reset" style={{ position: 'absolute', top: '100%', marginTop: 6, zIndex: 20, padding: 8, gap: 4, width: 300, boxShadow: '0 8px 24px rgba(0,0,0,.12)' }}>
           {live && <button role="menuitem" className="menu-item" disabled={!dirty} onClick={() => { if (confirm('Throw away every change since the last publish? You can undo this.')) { discardUnpublished(); setOpen(false); } }}>
             <b>Discard unpublished changes</b><span className="small muted">Back to the live version{dirty ? '' : ' (no changes)'}. Undo brings them back.</span>
           </button>}

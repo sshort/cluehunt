@@ -17,11 +17,11 @@ import { signInPath } from '../shared/signIn';
 import { InstallButton } from './InstallButton';
 import { okToLeave } from './Unsaved';
 
-export function OrgNav() {
+/** Where the organiser apps' links go from here, and which you may use: for the bar, and a phone's menu (GameHeader.tsx). */
+export function useAppLinks() {
   const { who, setWho } = useOrganiser();
   const { slug: routeSlug } = useParams();
   const here = useLocation();
-  const { pathname } = here;
   const game = useOpenGame();
   // On a page whose address names no game (the Workshop, the games lists, Account), the game open in
   // the Builder or the Games Master is still the one their links open.
@@ -36,6 +36,31 @@ export function OrgNav() {
   const builderHere = !routeSlug || canBuild;
   const builder = slug && canBuild ? buildPath(slug) : '/build/games';
   const gm = slug ? gmPath(slug, role === 'crew' ? 'setup' : '') : '/gm';
+  const me = signedIn ? who : null;
+  return {
+    apps, signedIn, builderHere, builder, gm,
+    who: me,
+    canBuild: !!slug && canBuild,
+    gmName: role === 'crew' ? 'Setup' : 'Games Master',
+    /** The player app: this game's join page, or any game's. */
+    player: slug ? joinPath(slug) : '/play/join',
+    inGame: !!slug,
+    organisation: !!me && (me.siteAdmin || !!me.orgs?.some((o) => o.role === 'admin')),
+    siteSettings: !!me && !!(me.siteAdmin || me.secondStep),
+    /** Set once we know you're signed out. */
+    signIn: who === null ? signInPath(here) : '',
+    signOut: async () => {
+      if (!okToLeave()) return;
+      await api.logout().catch(() => {});
+      setWho(null);
+      window.location.assign('/build/games');
+    },
+  };
+}
+
+export function OrgNav() {
+  const { apps, signedIn, builderHere, builder, gm, who, gmName, player, inGame, signIn, signOut } = useAppLinks();
+  const { pathname } = useLocation();
   const on = (prefix: string) => (pathname === prefix || pathname.startsWith(`${prefix}/`) ? 'active' : '');
   return (
     <nav aria-label="Organiser apps" className="org-nav">
@@ -43,22 +68,22 @@ export function OrgNav() {
       {apps && <>
         {builderHere && <NavLink to={builder} className={() => on('/build')}>Builder</NavLink>}
         {signedIn && <NavLink to="/workshop" className={() => on('/workshop')}>Workshop</NavLink>}
-        <NavLink to={gm} className={() => on('/gm')}>{role === 'crew' ? 'Setup' : 'Games Master'}</NavLink>
+        <NavLink to={gm} className={() => on('/gm')}>{gmName}</NavLink>
       </>}
       {/* The player app, in its own window so the organiser page stays put: this game's join page, or any game's. */}
-      <a href={slug ? joinPath(slug) : '/play/join'} target="_blank" rel="noopener" title={slug ? 'Open this game’s player app in a new window' : 'Open the player app in a new window'}>Player ↗</a>
+      <a href={player} target="_blank" rel="noopener" title={inGame ? 'Open this game’s player app in a new window' : 'Open the player app in a new window'}>Player ↗</a>
       <span className="grow" />
-      {signedIn && (who.orgs?.length ?? 0) > 1 && <OrgSwitcher orgs={who.orgs!} />}
+      {who && (who.orgs?.length ?? 0) > 1 && <OrgSwitcher orgs={who.orgs!} />}
       {/* Installing as an app: an icon, with its name as a tooltip. */}
       <InstallButton className="org-install" label="" />
-      {signedIn ? <AccountMenu who={who} active={on('/account')} onSignOut={async () => { if (!okToLeave()) return; await api.logout().catch(() => {}); setWho(null); window.location.assign('/build/games'); }} />
-        : who === null && <Link to={signInPath(here)}>Sign in</Link>}
+      {who ? <AccountMenu who={who} active={on('/account')} onSignOut={() => void signOut()} />
+        : signIn && <Link to={signIn}>Sign in</Link>}
     </nav>
   );
 }
 
 /** For someone in several organisations: whose games and Workshop to show, and where new games, puzzles and keys go. */
-function OrgSwitcher({ orgs }: { orgs: MyOrg[] }) {
+export function OrgSwitcher({ orgs }: { orgs: MyOrg[] }) {
   return (
     <select className="org-switch" aria-label="Organisation" title="Whose games and Workshop you see, and where new games, puzzles and API keys go" value={currentOrg(orgs)!.id}
       onChange={(e) => {
