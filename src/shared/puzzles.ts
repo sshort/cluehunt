@@ -332,6 +332,18 @@ export function tidyPuzzleChoices(h: Hunt): void {
   }
 }
 
+/** Change the default's puzzle at a checkpoint (or '' for none), and with it every team that follows the default. */
+export function chooseDefaultPuzzle(h: Hunt, stopId: string, puzzleId: string): void {
+  const before = puzzleFor(h, stopId, '');
+  const follows = (h.clueSets ?? []).filter((t) => t.overrides[stopId]?.puzzleId === undefined);
+  const first = !puzzlesAt(h, stopId).length && h.puzzles?.find((p) => p.id === puzzleId);
+  if (first) return placePuzzle(h, first, stopId);
+  choosePuzzleFor(h, stopId, '', puzzleId);
+  for (const t of follows) delete t.overrides[stopId]?.puzzleId;
+  tidyPuzzleChoices(h);
+  if (before && before.id !== puzzleId && !puzzleVariants(before, h).length) placePuzzle(h, before, '');
+}
+
 /**
  * Give one version of the hunt (key: '' the default clues, else a Builder team's id) the puzzle
  * `puzzleId` at a checkpoint, or none (''). A puzzle not at a checkpoint yet comes here; the other
@@ -341,6 +353,7 @@ export function choosePuzzleFor(h: Hunt, stopId: string, key: string, puzzleId: 
   const stop = h.stops.find((s) => s.id === stopId);
   if (!stop) return;
   const before = puzzleFor(h, stopId, key);
+  const none = !puzzlesAt(h, stopId).length, unasked = !stop.answer;
   const pick = puzzleId ? h.puzzles?.find((p) => p.id === puzzleId) : undefined;
   if (pick && pick.stopId !== stopId) placePuzzle(h, pick, stopId);
   const value = pick?.id ?? NO_PUZZLE;
@@ -355,6 +368,11 @@ export function choosePuzzleFor(h: Hunt, stopId: string, key: string, puzzleId: 
   } else {
     const set = h.clueSets?.find((s) => s.id === key);
     if (set) (set.overrides[stopId] ??= {}).puzzleId = value;
+    // The first puzzle here is this team's alone, and so is the question that came with it.
+    if (set && pick && none) {
+      stop.puzzleId = NO_PUZZLE;
+      if (unasked && stop.answer) { set.overrides[stopId].answer ??= stop.answer; delete stop.answer; }
+    }
   }
   tidyPuzzleChoices(h);
   // The puzzle it played, if nobody plays it now, goes back to the hunt's Puzzles (kept for later).

@@ -1,13 +1,13 @@
 // The checkpoint editor's own fields: name and place, code, tags, mini-game, GPS and hot or cold. The
 // page that lays them out as steps, and each team's version, are in CheckpointEditor.tsx.
-import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { FloorPlan } from '../components/FloorPlan';
 import { Qr, tagUrl } from '../components/Qr';
 import { usePinSize } from '../components/SiteMap';
 import { ChallengeWidget } from '../play/Challenge';
 import { useOrgLinks } from '../play/GameRoutes';
-import { CHALLENGE_KINDS, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
+import { CHALLENGE_KINDS, challengeName, defaultChallenge, marbleSpeed, marbleSpeedLabel } from '../shared/challenges';
 import * as E from '../shared/engine';
 import { featuresOf } from '../shared/features';
 import { mapsPointUrl } from '../shared/gmaps';
@@ -15,8 +15,9 @@ import { parseLocation } from '../shared/locate';
 import { lockType } from '../shared/locks';
 import { getDB, setStopGps, syncCloud, useDB, useOpenGame } from '../shared/store';
 import { canTag, madeTag, needsTag, sameCode, tagKinds } from '../shared/tags';
-import type { ChallengeKind, Hunt, Stop, StopType } from '../shared/types';
+import type { Hunt, Stop, StopType } from '../shared/types';
 import { CipherDialFields } from './ChallengeFields';
+import { GamePicker } from './GamePicker';
 import { notePhotoPlace, PhotoPlaceOffer } from './photoPlace';
 import { PictureField } from './PictureField';
 
@@ -133,22 +134,23 @@ export function TagsHere({ stop }: { stop: Stop }) {
 }
 
 /** A checkpoint's mini-game: which one, its settings, and a copy to try. */
-export function ChallengeEditor({ stop, edit, locked, whose }: { stop: Stop; edit: Edit; locked?: boolean; whose?: ReactNode }) {
-  const O = useOrgLinks();
+/** `onNone`: it was removed, or none was chosen. `locked`: a team's own, which it can change but not remove. */
+export function ChallengeEditor({ stop, edit, locked, whose, onNone }: { stop: Stop; edit: Edit; locked?: boolean; whose?: ReactNode; onNone?: () => void }) {
   const c = stop.challenge;
+  const [picking, setPicking] = useState(!c);
+  const picked = useRef(!!c);
   const [preview, setPreview] = useState(0);
   const [solved, setSolved] = useState(false);
   const num = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(+v || lo)));
   return (
     <div className="col" style={{ gap: 14 }}>
-      <div className="cp-part-head"><h3>Mini-game</h3><span className="row wrap" style={{ gap: '4px 12px' }}>{whose}<Link to={O.build('minigames')} className="small">Try every mini-game</Link></span></div>
+      <div className="cp-part-head"><h3>{c ? challengeName(c.kind) : 'Mini-game'}</h3><span className="cp-whose">{whose}
+        <button type="button" className="linklike cp-link" onClick={() => setPicking(true)}>{c ? 'Change game' : 'Choose a mini-game'}</button>
+        {c && !locked && <button type="button" className="linklike cp-link" onClick={() => { edit((s) => { s.challenge = undefined; }); onNone?.(); }}>Remove</button>}
+      </span></div>
+      {picking && <GamePicker now={c?.kind} seedKey={stop.code} title={stop.name} onClose={() => { setPicking(false); if (!picked.current) onNone?.(); }}
+        onPick={(kind) => { picked.current = true; setSolved(false); edit((s) => { s.challenge = defaultChallenge(kind); }); }} />}
       <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{stop.type === 'Mini-game' || stop.type === 'Clue' ? 'Players open it from their clue. Solving it completes the checkpoint' + (stop.answer ? ', then they answer.' : '.') : `It opens once they’ve arrived. They solve it before the checkpoint counts${stop.answer ? ' and they can answer' : ''}.`}</span>
-      <div className="row wrap" style={{ gap: 8 }}>
-        {!locked && <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>No mini-game</button>}
-        {CHALLENGE_KINDS.map((k) => (
-          <button key={k.kind} className={`chip ${c?.kind === k.kind ? 'on' : ''}`} aria-pressed={c?.kind === k.kind} title={k.blurb} onClick={() => { setSolved(false); edit((s) => { s.challenge = defaultChallenge(k.kind as ChallengeKind); }); }}>{k.name}</button>
-        ))}
-      </div>
       {c && (
         <div className="row wrap" style={{ gap: 24, alignItems: 'flex-start' }}>
           <div className="col" style={{ flex: '1 1 280px', gap: 12 }}>
@@ -160,7 +162,7 @@ export function ChallengeEditor({ stop, edit, locked, whose }: { stop: Stop; edi
             {c.kind === 'jigsaw' && (
               <>
                 <Field label="Grid (2–5 tiles a side)"><input className="fld sm" type="number" min={2} max={5} value={c.size ?? 3} onChange={(e) => edit((s) => { s.challenge!.size = num(e.target.value, 2, 5); })} /></Field>
-                <PictureField flex="1 1 260px" label="Picture (blank for a generated one)" value={c.image} maxSide={1200} onChange={(url) => edit((s) => { s.challenge!.image = url; })} />
+                <PictureField label="Picture (blank for a generated one)" value={c.image} maxSide={1200} onChange={(url) => edit((s) => { s.challenge!.image = url; })} />
               </>
             )}
             {c.kind === 'sequence' && <Field label="Rounds (2–8)"><input className="fld sm" type="number" min={2} max={8} value={c.rounds ?? 4} onChange={(e) => edit((s) => { s.challenge!.rounds = num(e.target.value, 2, 8); })} /></Field>}

@@ -16,7 +16,7 @@ import { featuresForStopType, featuresOf, savedFeatures } from '../shared/featur
 import { moveStop } from '../shared/games';
 import { goalSummary } from '../shared/goal';
 import { mysteryTitle } from '../shared/mysteryWord';
-import { checkpointWord, puzzleAnswerOptional, puzzleFor, puzzleName, puzzlesAt } from '../shared/puzzles';
+import { puzzleAnswerOptional, puzzleFor, puzzleName, puzzlesAt } from '../shared/puzzles';
 import { useCloudStatus } from '../shared/store';
 import { sameCode } from '../shared/tags';
 import { clearTeamAt, clearTeamPart, giveTeamPart, hasTeamPart, listOf, possessive, TEAM_PARTS, teamName, teamPartsAt, teamsWithPart, type TeamPart } from '../shared/teamParts';
@@ -250,23 +250,8 @@ function ArrivalStep({ c }: { c: Ctx }) {
 
 const kindName = (kind: string) => CHALLENGE_KINDS.find((k) => k.kind === kind)?.name ?? kind;
 
-/** The physical puzzle the version showing plays, and the answer it shows. */
-function PuzzlePart({ c }: { c: Ctx }) {
-  const [giving, setGiving] = useState(() => !!c.team && !puzzleFor(c.hunt, c.stop.id, c.team.id)); // chosen "their own", before a puzzle is picked
-  const { hunt, stop, team } = c;
-  const mine = own(c, 'puzzle');
-  const puzzle = puzzleFor(hunt, stop.id, team?.id ?? '');
-  const word = puzzle && !puzzleAnswerOptional(puzzle) ? checkpointWord(hunt, stop.id, team?.id ?? '') : '';
-  const off = locked(c, 'puzzle') && !giving;
-  return (
-    <Part title="Physical puzzle" side={giving && !mine
-      ? <button type="button" className="linklike cp-link" onClick={() => setGiving(false)}>Keep the default</button>
-      : <Whose c={c} part="puzzle" missing={!puzzleFor(hunt, stop.id, '') && !mine} onGive={() => setGiving(true)} />}>
-      {!off ? <CheckpointPuzzles stop={stop} team={team} /> : <span style={{ fontSize: 14 }}>{puzzle ? puzzleName(puzzle) : 'None here.'}</span>}
-      {puzzle && word && off && <span className="small muted">{puzzle.name || 'It'} shows {team && own(c, 'answer') ? `${possessive(teamName(team))} own` : team ? 'the default' : 'the'} answer: <b>{word}</b></span>}
-    </Part>
-  );
-}
+/** The physical puzzle each version plays: a line for the default and for each team, or just the team showing. */
+const PuzzlePart = ({ c }: { c: Ctx }) => <Part title="Physical puzzle"><CheckpointPuzzles stop={c.stop} team={c.team} /></Part>;
 
 /** What's set for the mini-game, in a line. */
 function gameLine(c: Ctx): string {
@@ -363,7 +348,7 @@ function GameStep({ c }: { c: Ctx }) {
     if (s.type === 'Clue' && s.challenge) { s.type = 'Mini-game'; h.features = featuresForStopType(savedFeatures(h), 'Mini-game'); }
     if (s.type === 'Mini-game' && !s.challenge) s.type = 'Clue';
   });
-  if (!team) return <ChallengeEditor key={`game:${stop.id}`} stop={stop} edit={editGame} whose={<Whose c={c} part="challenge" missing={!stop.challenge} />} />;
+  if (!team) return <ChallengeEditor key={`game:${stop.id}`} stop={stop} edit={editGame} whose={<Whose c={c} part="challenge" missing={!stop.challenge} />} onNone={c.close} />;
   if (own(c, 'challenge') && stop.challenge) return <ChallengeEditor key={`game:${team.id}:${stop.id}`} stop={c.shown} edit={editMedia(c, 'challenge')} locked whose={<Whose c={c} part="challenge" />} />;
   return <GamePart c={c} />;
 }

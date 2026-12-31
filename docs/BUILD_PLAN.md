@@ -1804,7 +1804,8 @@ hunt design, so they now live in **Games Master → Event day** (`/gm/:slug/day`
   A phone shows both as one list. All in `src/build/CheckpointEditor.tsx`.
 - **Links** from Issues, Puzzles and Teams still say `arrival`, `activity` or `place`; `stepFor` turns
   each into the step it's about.
-- **Next:** a mini-game picker in place of the row of games, and simpler puzzles for teams.
+- **Mini-games** are chosen from a list (`src/build/GamePicker.tsx`). **Puzzles** have a line for the default and
+  each team; changing the default's changes the teams that follow it (`chooseDefaultPuzzle`).
 - **Rollback:** no data or schema change, so redeploy the image before it, or revert the PR.
 
 ### Tags, filters and sorting in Your games (2026-12-24)
