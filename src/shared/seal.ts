@@ -89,17 +89,25 @@ export function normalizeAnswer(s: string): string {
 
 type Answer = NonNullable<Stop['answer']>;
 
+/** What every typed answer counts as when any text will do: no normalised answer can be this. */
+const ANY = '*';
+
 /** What a typed answer is compared as, for this answer's match rule. */
 export function answerForm(match: Answer['match'], input: string): string {
+  if (match === 'any') return input.trim() && ANY; // "!", an emoji and other alphabets count too
   const got = normalizeAnswer(input);
   return match === 'number' ? got.replace(/\D/g, '') : got;
 }
 
 /** Every accepted form of an answer, normalised (a list answer has several). */
 export function answerForms(answer: Answer): string[] {
+  if (answer.match === 'any') return [ANY];
   const forms = answer.match === 'list' ? answer.value.split(/[,|]/).map(normalizeAnswer) : [answerForm(answer.match, answer.value)];
   return [...new Set(forms.filter(Boolean))];
 }
+
+/** The accepted answer in words, for organisers. */
+export const acceptedText = (answer: Answer) => (answer.match === 'any' ? 'any text' : answer.value);
 
 const hashOf = (salt: string, purpose: string, value: string) => sha256Hex(`cluehunt:${purpose}:${salt}:${value}`);
 /** 0–9 from the hash, to shift a digit by. */

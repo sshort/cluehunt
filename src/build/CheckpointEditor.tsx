@@ -332,12 +332,13 @@ function QuestionPart({ c }: { c: Ctx }) {
       {a ? <>
         <textarea className="fld" aria-label="Question" rows={rowsFor(a.prompt, 90)} disabled={off} value={a.prompt} onChange={(e) => change({ prompt: e.target.value })} />
         <div className="row wrap" style={{ gap: 12, alignItems: 'flex-start' }}>
-          <Field label={`${a.match === 'list' ? 'Accepted answers' : 'Correct answer'}${shows}`} flex="2 1 240px"><input className="fld sm" disabled={off} value={a.value} onChange={(e) => change({ value: e.target.value })} /></Field>
+          <Field label={a.match === 'any' ? 'Accepted answer' : `${a.match === 'list' ? 'Accepted answers' : 'Correct answer'}${shows}`} flex="2 1 240px"><input className="fld sm" disabled={off || a.match === 'any'} value={a.value} placeholder={a.match === 'any' ? 'Anything they type, unless it’s blank' : undefined} onChange={(e) => change({ value: e.target.value })} /></Field>
           <Field label="How to match it" flex="1 1 200px">
-            <select className="fld sm" disabled={off} value={a.match} onChange={(e) => change({ match: e.target.value as MatchRule })}>
+            <select className="fld sm" disabled={off} value={a.match} onChange={(e) => { const match = e.target.value as MatchRule; change(match === 'any' ? { match, value: '' } : { match }); }}>
               <option value="exact">Exact, ignore capitals</option>
               <option value="list">Any from a list (comma-separated)</option>
               <option value="number">Number only</option>
+              <option value="any">Any text</option>
             </select>
           </Field>
         </div>

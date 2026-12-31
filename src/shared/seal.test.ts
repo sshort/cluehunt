@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as C from './challenges';
 import * as E from './engine';
-import { sealHunt, sha256Hex } from './seal';
+import { clueSetPublishProblem } from './clueSets';
+import { exportHunt, parseHuntFile } from './io';
+import { sealHunt, sha256Hex, unsealDigit } from './seal';
 import { seedHunt } from '../../test/fixtures/sedgeford';
 import type { Hunt, HuntEvent, Team } from './types';
 
@@ -139,5 +141,32 @@ describe('a sealed checkpoint the Games Master checks', () => {
     expect(E.deriveTeam(copy, team, evs, E.sessionState(evs, 'live')).digits.find((d) => d.stop.id === stop.id)).toBeUndefined();
     evs.push({ id: 'a', t: 3, kind: 'gm_approve', session: 'live', teamId: team.id, stopId: stop.id });
     expect(E.deriveTeam(copy, team, evs, E.sessionState(evs, 'live')).digits.find((d) => d.stop.id === stop.id)?.digit).toBe(4);
+  });
+});
+
+describe('any text', () => {
+  const answer = { value: '', match: 'any' as const, prompt: 'What did you like best?' };
+  const hunt = (() => { const h = seedHunt(0); h.stops[0].answer = answer; h.stops[0].digit = 7; return h; })();
+  it('accepts anything typed but a blank, on the server and from a phone’s sealed copy', () => {
+    const phone = sealHunt(hunt, 'g1', '123').stops[0].answer!;
+    for (const [typed, ok] of [['The roses', true], ['42', true], ['!', true], ['🎄', true], ['日本', true], ['', false], ['   ', false]] as const) {
+      expect(E.checkAnswer(answer, typed), typed).toBe(ok);
+      expect(E.checkAnswer(phone, typed, 'g1'), typed).toBe(ok);
+    }
+  });
+  it('still gives the checkpoint’s digit', () => {
+    const phone = sealHunt(hunt, 'g1', '123').stops[0];
+    expect(phone.digit).toBeUndefined();
+    expect(unsealDigit(phone, 'g1', 'whatever we like')).toBe(7);
+    expect(unsealDigit(phone, 'g1', ' ')).toBeNull();
+  });
+  it('is kept in a hunt file, for the default and a team', () => {
+    const h = structuredClone(hunt);
+    h.clueSets = [{ id: 'holly', name: 'Holly', overrides: { [h.stops[1].id]: { answer } } }];
+    const back = parseHuntFile(exportHunt(h), h);
+    if (!back.ok) throw new Error('not read');
+    expect(back.hunt.stops[0].answer).toEqual(answer);
+    expect(back.hunt.clueSets![0].overrides[h.stops[1].id].answer).toEqual(answer);
+    expect(clueSetPublishProblem(h) ?? '').not.toMatch(/accepted answer/);
   });
 });

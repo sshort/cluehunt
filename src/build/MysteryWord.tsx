@@ -1,5 +1,6 @@
 // Builder → Goal: the mystery word, a word whose letters some checkpoints give, one each,
 // the rest none; a later checkpoint asks for the word they make, which becomes its answer.
+import { acceptedText } from '../shared/seal';
 import { Link } from 'react-router-dom';
 import * as E from '../shared/engine';
 import { dealLetters, letterStops, letterTally, MYSTERY_LIMITS, mysteryLetters, mysteryTitle, mysteryWordProblem, spreadStops, syncMysteryWord, unscrambleStops, wordOpensFinale } from '../shared/mysteryWord';
@@ -62,7 +63,7 @@ export function MysteryWordCard() {
         {!wordOpensFinale(hunt) && <label className="lbl" style={{ flex: '1 1 260px' }}>Asked for at
           <select className="fld sm" value={m.stopId} onChange={(e) => {
             const to = hunt.stops.find((s) => s.id === e.target.value);
-            if (to?.answer?.value && !(word && mysteryLetters(to.answer.value) === word) && !confirm(`${to.name} already asks “${to.answer.prompt}” (answer: ${to.answer.value}). Replace that with the mystery word?`)) return;
+            if (to?.answer && (to.answer.value || to.answer.match === 'any') && !(word && mysteryLetters(to.answer.value) === word) && !confirm(`${to.name} already asks “${to.answer.prompt}” (answer: ${acceptedText(to.answer)}). Replace that with the mystery word?`)) return;
             set((h) => {
             // The checkpoint that asked before stops asking (it keeps any other answer).
             const was = h.stops.find((s) => s.id === h.mysteryWord!.stopId);

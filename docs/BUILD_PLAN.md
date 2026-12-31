@@ -2185,3 +2185,10 @@ Rules for every phase:
   in the code because the repository is public.
 - **After the first deploy:** fill in Site settings → Privacy. Until then the notice says to ask whoever invited you.
 - **Rollback:** image tag; the migration only adds a column, which an older image ignores.
+
+### Any text answers (2026-12-31)
+
+- A question's **How to match it** has **Any text** (`match: 'any'`, `value: ''`): anything but a blank is right. A digit or
+  letter there is sealed with a fixed key, as there's no answer to seal it with. A scanned code never answers it.
+- **Rollback:** no migration, but an older image treats it as an exact match with a blank answer, which nobody can get
+  right. Change those checkpoints and publish before going back.

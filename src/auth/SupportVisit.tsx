@@ -1,5 +1,6 @@
 // /account/support/:id: a support visit (server/visits.ts). A site administrator says why, then reads
 // one hunt for an hour. Nothing here is saved on the device or can change the game.
+import { acceptedText } from '../shared/seal';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiFailure } from '../shared/api';
@@ -104,7 +105,7 @@ function Raw({ label, value }: { label: string; value: unknown }) {
 
 function Checkpoint({ n, stop: s }: { n: number; stop: Stop }) {
   const rows: [string, ReactNode][] = [
-    ['Clue', s.clue], ['Answer', s.answer && `${s.answer.value}${s.answer.prompt ? ` (${s.answer.prompt})` : ''}`], ['Code', s.code],
+    ['Clue', s.clue], ['Answer', s.answer && `${acceptedText(s.answer)}${s.answer.prompt ? ` (${s.answer.prompt})` : ''}`], ['Code', s.code],
     ['Instruction', s.instruction], ['Hints', s.hints.filter(Boolean).join(' · ')], ['Hidden', s.findMe], ['Backup spot', s.backupSpot],
     ['Digit', s.digit], ['Letter', s.letter],
   ];
