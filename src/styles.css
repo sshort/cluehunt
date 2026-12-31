@@ -565,14 +565,26 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-size: 14px; 
 .game-way-label { font-size: 17px; font-weight: 600; }
 .game-way-about { font-size: 13px; opacity: .8; }
 
-/* The checkpoint editor: the Overview's rows, whose each part is, and a phone's screens. */
+/* The checkpoint editor: its steps, whose each part is, and a phone's screens. */
 .fld:disabled { background: var(--paper); border-color: var(--line); color: var(--body); opacity: 1; cursor: default; }
 textarea.fld:disabled { resize: none; }
-.cp-row { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 10px 24px; padding: 20px 24px; border-top: 1px solid var(--line); }
-.cp-row:first-child { border-top: 0; }
-.cp-row-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.cp-row-head h2 { font-size: 15px; font-weight: 600; }
-.cp-row-head .cp-whose { flex-direction: column; align-items: flex-start; }
+.cp-step { border-top: 1px solid var(--line); }
+.cp-step:first-child { border-top: 0; }
+.cp-step-head { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 24px; text-align: left; background: transparent; border: 0; color: var(--ink); }
+button.cp-step-head:hover { background: var(--paper); }
+.cp-step-head.still { border-top: 1px solid var(--line); }
+.cp-step > .cp-step-head.still { border-top: 0; }
+.cp-step-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--tint); color: var(--green-hover); }
+.cp-step-n.plain { background: var(--sand); color: var(--muted); }
+.cp-step-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cp-step-title { font-size: 15px; font-weight: 600; line-height: 1.4; }
+.cp-step-about { font-size: 14px; font-weight: 400; line-height: 1.45; color: var(--body); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cp-step-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.cp-step-tags:not(:empty) { margin-top: 4px; }
+.cp-step-do { flex: none; font-size: 13px; font-weight: 600; border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; background: #fff; }
+.cp-step-body { display: flex; flex-direction: column; gap: 18px; padding: 4px 24px 22px 66px; }
+.cp-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
+.cp-add .needs-tag { align-self: center; }
 .cp-part-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 12px; min-height: 28px; }
 .cp-part-head h3 { font-size: 13px; font-weight: 600; color: var(--body); }
 .cp-whose { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
@@ -596,15 +608,14 @@ textarea.fld:disabled { resize: none; }
 .cp-phone { background: #fff; min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: calc(130px + env(safe-area-inset-bottom)); } /* room to scroll clear of the no-connection notice */
 .cp-phone-head { background: #fff; padding: 10px 20px 12px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border); }
 .cp-phone-head .cp-versions { align-self: flex-start; }
-.cp-phone-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid var(--line); padding: 14px 20px; }
 .cp-phone-title { font-size: 13px; font-weight: 600; color: var(--muted); }
-.cp-phone-body { font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.cp-phone-group { padding: 16px 20px 4px; }
 .cp-chev { color: var(--muted); font-size: 24px; line-height: 1; }
 .cp-phone-foot { display: flex; gap: 10px; padding: 16px 20px; }
 .cp-phone-foot button { flex: 1; justify-content: center; min-height: 44px; }
 @media (max-width: 899px) {
-  .cp-row { grid-template-columns: minmax(0, 1fr); padding: 18px 20px; }
-  .cp-row-head .cp-whose { flex-direction: row; align-items: center; }
+  .cp-step-head, .cp-add { padding-left: 20px; padding-right: 20px; }
+  .cp-step-body { padding: 4px 20px 18px; }
   .cp-tab { padding: 18px 20px 26px; }
   .cp-phone .cp-link { min-height: 40px; }
 }

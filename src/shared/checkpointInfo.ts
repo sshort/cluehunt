@@ -1,5 +1,5 @@
-// A checkpoint in a few words, for the Builder's list and its Overview: what players do there, and
-// what it still needs before it works (each with the tab where that's set).
+// A checkpoint in a few words, for the Builder's list and its page: what players do there, and
+// what it still needs before it works (each with the part of the page where that's set).
 import { plannedGps } from './engine';
 import { featuresOf, photoCovered, sightCovered } from './features';
 import { lockType } from './locks';

@@ -1,5 +1,5 @@
 // The checkpoint editor's own fields: name and place, code, tags, mini-game, GPS and hot or cold. The
-// page that lays them out, the Overview and each team's version are in CheckpointEditor.tsx.
+// page that lays them out as steps, and each team's version, are in CheckpointEditor.tsx.
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { FloorPlan } from '../components/FloorPlan';
@@ -132,18 +132,17 @@ export function TagsHere({ stop }: { stop: Stop }) {
   );
 }
 
-/** What the QR / NFC link opens: straight to the clue, or a challenge to solve first. */
+/** A checkpoint's mini-game: which one, its settings, and a copy to try. */
 export function ChallengeEditor({ stop, edit, locked, whose }: { stop: Stop; edit: Edit; locked?: boolean; whose?: ReactNode }) {
   const O = useOrgLinks();
   const c = stop.challenge;
-  const url = tagUrl(useOpenGame().slug, stop.code);
   const [preview, setPreview] = useState(0);
   const [solved, setSolved] = useState(false);
   const num = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(+v || lo)));
   return (
-    <div className="col" style={{ gap: 14, borderTop: '1px solid var(--line)', paddingTop: 18 }}>
-      <div className="spread wrap"><h2 style={{ fontSize: 15, fontWeight: 600 }}>Mini-game</h2><span className="row wrap" style={{ gap: '4px 12px' }}>{whose}<Link to={O.build('minigames')} className="small">Try every mini-game</Link></span></div>
-      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{stop.type === 'Mini-game' || stop.type === 'Clue' ? 'Players open it from their clue. Solving it completes the checkpoint' + (stop.answer ? ', then they answer.' : '.') : <>Once they’ve arrived, the checkpoint’s link (<b style={{ color: 'var(--ink)' }}>{url}</b>) opens this game: they solve it before the checkpoint counts{stop.answer ? ' and they can answer' : ''}.</>}</span>
+    <div className="col" style={{ gap: 14 }}>
+      <div className="cp-part-head"><h3>Mini-game</h3><span className="row wrap" style={{ gap: '4px 12px' }}>{whose}<Link to={O.build('minigames')} className="small">Try every mini-game</Link></span></div>
+      <span className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{stop.type === 'Mini-game' || stop.type === 'Clue' ? 'Players open it from their clue. Solving it completes the checkpoint' + (stop.answer ? ', then they answer.' : '.') : `It opens once they’ve arrived. They solve it before the checkpoint counts${stop.answer ? ' and they can answer' : ''}.`}</span>
       <div className="row wrap" style={{ gap: 8 }}>
         {!locked && <button className={`chip ${!c ? 'on' : ''}`} aria-pressed={!c} onClick={() => edit((s) => { s.challenge = undefined; })}>No mini-game</button>}
         {CHALLENGE_KINDS.map((k) => (
@@ -347,7 +346,19 @@ function HotColdHere({ stop, hunt, edit }: { stop: Stop; hunt: Hunt; edit: Edit 
 
 const unlockText = (stop: Stop) => { const s = Math.round(stop.hotCold.unlockMin * 60); return s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s} s`; };
 
-export function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
+/** Where it's hidden, for whoever sets it up and the Games Master. */
+export function SpotFields({ stop, edit }: { stop: Stop; edit: Edit }) {
+  return (
+    <>
+      <Field label="“Find me” description"><input className="fld sm" value={stop.findMe} onChange={(e) => edit((s) => { s.findMe = e.target.value; })} /></Field>
+      <PictureField label="Photo of the spot (organisers only: players never see it)" value={stop.spotPhoto} allowUrl={false} maxSide={1280} onFile={(f) => void notePhotoPlace(stop.id, f, 'spot photo')} onChange={(url) => edit((s) => { if (url) s.spotPhoto = url; else delete s.spotPhoto; })} />
+      <Field label="Backup spot"><input className="fld sm" value={stop.backupSpot} placeholder="If this spot is unavailable" onChange={(e) => edit((s) => { s.backupSpot = e.target.value; })} /></Field>
+    </>
+  );
+}
+
+/** Where it is: its pin on the site plan, its GPS location, and hot or cold. */
+export function MapFields({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: Hunt }) {
   const [builderPins] = usePinSize('builder');
   const mapStyle = E.venueMapStyle(hunt);
   const [floor, setFloor] = useState(() => E.floorOf(hunt, stop));
@@ -355,9 +366,6 @@ export function PlaceTab({ stop, edit, hunt }: { stop: Stop; edit: Edit; hunt: H
   if (floorFor !== stop.id) { setFloorFor(stop.id); setFloor(E.floorOf(hunt, stop)); }
   return (
     <>
-      <Field label="“Find me” description"><input className="fld sm" value={stop.findMe} onChange={(e) => edit((s) => { s.findMe = e.target.value; })} /></Field>
-      <PictureField label="Photo of the spot (organisers only: players never see it)" value={stop.spotPhoto} allowUrl={false} maxSide={1280} onFile={(f) => void notePhotoPlace(stop.id, f, 'spot photo')} onChange={(url) => edit((s) => { if (url) s.spotPhoto = url; else delete s.spotPhoto; })} />
-      <Field label="Backup spot"><input className="fld sm" value={stop.backupSpot} placeholder="If this spot is unavailable" onChange={(e) => edit((s) => { s.backupSpot = e.target.value; })} /></Field>
       {mapStyle !== 'gps' && <div className="col" style={{ gap: 8 }}>
         <span className="lbl">Pin on the site plan <span className="small muted" style={{ fontWeight: 400 }}>{!E.onPlan(stop) ? 'Not on the plan yet: click where it goes' : 'Click to move it'}</span></span>
         <FloorPlan hunt={hunt} floor={floor} onFloor={setFloor} selected={stop.id} pins={builderPins} height={220} onPick={(x, y) => edit((s) => { E.pinStop(hunt, s, floor, x, y); })} onMovePin={(_, x, y) => edit((s) => { E.pinStop(hunt, s, floor, x, y); })} draggable={[stop.id]} />

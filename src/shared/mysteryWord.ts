@@ -103,7 +103,7 @@ export function mysteryWordProblem(hunt: Hunt): string | null {
     if (!t.letters) return `The ${t.name} has number wheels, so it can’t open with a word: use a real letter cryptex, or open it with digits (Goal tab).`;
     if (!m || m.stopId !== fin.id) return `The ${t.name} has letter wheels, so it opens with the mystery word: set the word up on the Goal tab.`;
     const digits = hunt.stops.filter((s) => s.digit !== undefined).length;
-    if (digits) return `The ${t.name} has letter wheels, so the checkpoints’ digits aren’t used: clear the ${digits} digit${digits === 1 ? '' : 's'} (At the checkpoint → Cryptex digit), or switch the wheels back to numbers.`;
+    if (digits) return `The ${t.name} has letter wheels, so the checkpoints’ digits aren’t used: clear the ${digits} digit${digits === 1 ? '' : 's'} (on Goal), or switch the wheels back to numbers.`;
   }
   if (!m) return hunt.stops.some((s) => s.letter) ? 'Some checkpoints give a letter but the hunt has no mystery word. Set one up on the Goal tab, or clear the letters.' : null;
   const name = mysteryTitle(hunt);

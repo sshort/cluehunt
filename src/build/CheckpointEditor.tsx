@@ -1,8 +1,9 @@
-// Builder → Checkpoints: the list, and one checkpoint's editor. The Overview is the editor: the whole
-// checkpoint in the order players meet it (clue, arrival, what they do, what they get), words edited
-// in place, with tabs for what needs more room. Each Builder team's version is the same page, part by
-// part: its own, or the default's (teamParts.ts). On a phone the overview is a list to read, and each
-// row opens full screen (?cp=…&part=…, so the phone's Back button works).
+// Builder → Checkpoints: the list, and one checkpoint's editor, on two tabs. "What players do" is the
+// checkpoint as numbered steps in the order players meet them (clue, arrival, puzzle, mini-game,
+// message, question, what they get): only the ones it uses, each opening to edit, one at a time, with
+// Add for the rest. "Hiding and printing" is for whoever sets it up. Each Builder team's version is the
+// same page, part by part: its own, or the default's (teamParts.ts). On a phone both are one list, and
+// each step opens full screen (?cp=…&part=…, so the phone's Back button works).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useWide } from '../components/useWide';
@@ -15,23 +16,27 @@ import { featuresForStopType, featuresOf, savedFeatures } from '../shared/featur
 import { moveStop } from '../shared/games';
 import { goalSummary } from '../shared/goal';
 import { mysteryTitle } from '../shared/mysteryWord';
-import { checkpointWord, puzzleAnswerOptional, puzzleFor } from '../shared/puzzles';
+import { checkpointWord, puzzleAnswerOptional, puzzleFor, puzzleName, puzzlesAt } from '../shared/puzzles';
 import { useCloudStatus } from '../shared/store';
 import { sameCode } from '../shared/tags';
 import { clearTeamAt, clearTeamPart, giveTeamPart, hasTeamPart, listOf, possessive, TEAM_PARTS, teamName, teamPartsAt, teamsWithPart, type TeamPart } from '../shared/teamParts';
 import type { ClueSet, ClueSetOverride, Hunt, MatchRule, Stop, StopType } from '../shared/types';
 import { chimesLength, chimesMelodyName } from '../shared/xmas';
-import { ARRIVALS, arrivalOf, BasicsStrip, ChallengeEditor, CodeField, type Arrival, type Edit, Field, instructionWhen, isFinale, ordinal, PlaceTab, TagsHere } from './CheckpointFields';
+import { ARRIVALS, arrivalOf, BasicsStrip, ChallengeEditor, CodeField, type Arrival, type Edit, Field, instructionWhen, isFinale, MapFields, ordinal, SpotFields, TagsHere } from './CheckpointFields';
 import { CheckpointList, SpotSummary } from './CheckpointList';
 import { GoalCard, GoalLine } from './GoalCard';
 import { PhotoTab } from './PhotoTab';
-import { CheckpointPuzzles, PuzzleChoice } from './Puzzles';
+import { CheckpointPuzzles } from './Puzzles';
 import { SightTab } from './SightTab';
 import { useDraft } from './useDraft';
 
-const TABS: [CheckpointTab, string][] = [['overview', 'Overview'], ['arrival', 'Arrival'], ['activity', 'At the checkpoint'], ['place', 'Placement']];
-/** A phone's screens: the sections of the overview, each opened on its own. */
-const SCREENS: Record<string, string> = { clue: 'Clue and hints', arrival: 'Arrival', activity: 'At the checkpoint', place: 'Hiding spot' };
+type Tab = 'do' | 'place';
+const TABS: [Tab, string][] = [['do', 'What players do'], ['place', 'Hiding and printing']];
+/** Everything that opens to edit, and its name as a phone's screen. */
+const STEPS = { clue: 'Clue and hints', arrival: 'How they arrive', puzzle: 'Physical puzzle', challenge: 'Mini-game', message: 'Message', answer: 'Question', gm: 'Games Master check', lock: 'The lock', spot: 'Hiding spot', map: 'Map and GPS' };
+type StepId = keyof typeof STEPS;
+const isStep = (x: string | null): x is StepId => !!x && Object.hasOwn(STEPS, x);
+const tabOf = (id: StepId | ''): Tab => (id === 'spot' || id === 'map' ? 'place' : 'do');
 
 /** What every part of the editor needs: the checkpoint, and whose version of it is showing. */
 interface Ctx {
@@ -45,7 +50,10 @@ interface Ctx {
   /** Change the default version. */
   edit: Edit;
   toDefault: () => void;
-  open: (tab: CheckpointTab) => void;
+  /** The step that's open to edit, and opening or closing one. */
+  at: StepId | '';
+  open: (step: StepId) => void;
+  close: () => void;
 }
 
 const own = (c: Ctx, part: TeamPart) => !!c.team && hasTeamPart(c.team.overrides[c.stop.id], part);
@@ -103,13 +111,10 @@ function Shared({ c }: { c: Ctx }) {
   return <span className="cp-whose"><span className="small muted">Shared by every team</span><button type="button" className="linklike cp-link" onClick={c.toDefault}>Edit for everyone</button></span>;
 }
 
-function Row({ title, side, children }: { title: string; side?: ReactNode; children: ReactNode }) {
-  return <section className="cp-row" aria-label={title}><div className="cp-row-head"><h2>{title}</h2>{side}</div><div className="col" style={{ gap: 14, minWidth: 0 }}>{children}</div></section>;
-}
 function Part({ title, side, children }: { title: string; side?: ReactNode; children: ReactNode }) {
   return <div role="group" aria-label={title} className="col" style={{ gap: 6 }}><div className="cp-part-head"><h3>{title}</h3>{side}</div>{children}</div>;
 }
-const Needs = ({ c, tab, only }: { c: Ctx; tab: CheckpointTab; only?: string }) => <>{checkpointNeeds(c.hunt, c.stop, c.team?.id).filter((n) => n.tab === tab && (!only || n.text === only)).map((n) => <span key={n.text} className="needs-tag">{n.text}</span>)}</>;
+const Needs = ({ c, tab }: { c: Ctx; tab: CheckpointTab }) => <>{checkpointNeeds(c.hunt, c.stop, c.team?.id).filter((n) => n.tab === tab).map((n) => <span key={n.text} className="needs-tag">{n.text}</span>)}</>;
 
 /* ---------------- The clue and hints ---------------- */
 
@@ -118,7 +123,7 @@ function ClueRow({ c }: { c: Ctx }) {
   const value = mine ? c.team!.overrides[c.stop.id].clue ?? '' : c.stop.clue;
   const change = (v: string) => (c.team ? editOwn(c, (o) => { o.clue = v; }) : c.edit((s) => { s.clue = v; }));
   return (
-    <Row title="Clue" side={<><Needs c={c} tab="overview" /><Whose c={c} part="clue" /></>}>
+    <Part title="Clue" side={<Whose c={c} part="clue" />}>
       <textarea className="fld" aria-label={c.team ? `Clue for ${teamName(c.team)}` : 'Clue shown to players'} rows={rowsFor(value, 90, 4)} disabled={locked(c, 'clue')} value={value} placeholder={mine ? `Blank uses the default: ${c.stop.clue}` : 'The clue that leads players here'}
         onChange={(e) => change(e.target.value)}
         onBlur={() => { if (mine && !value.trim()) c.set((h) => clearTeamPart(h, c.stop.id, c.team!.id, 'clue')); }} />
@@ -128,7 +133,7 @@ function ClueRow({ c }: { c: Ctx }) {
           {c.stop.notes.map((n, i) => <div key={i} className="note" style={{ background: 'var(--error-bg)', color: 'var(--error)', overflowWrap: 'anywhere' }}>{n}</div>)}
         </div>
       )}
-    </Row>
+    </Part>
   );
 }
 
@@ -140,7 +145,7 @@ function HintsRow({ c, narrow }: { c: Ctx; narrow?: boolean }) {
     ? editOwn(c, (o) => { const h = [...(o.hints ?? ['', '', ''])]; h[i] = v; o.hints = h; })
     : c.edit((s) => { s.hints[i] = v; }));
   return (
-    <Row title="Hints" side={<Whose c={c} part="hints" />}>
+    <Part title="Hints" side={<Whose c={c} part="hints" />}>
       <div className="col" style={{ gap: 6 }}>
         {c.stop.hints.map((h, i) => {
           const value = mine ? mine[i] ?? '' : h;
@@ -154,7 +159,7 @@ function HintsRow({ c, narrow }: { c: Ctx; narrow?: boolean }) {
         })}
       </div>
       {!c.team && <span className="small muted">Costs are set once for the whole hunt in <Link to={O.build('scoring')}>Scoring &amp; hints</Link>.</span>}
-    </Row>
+    </Part>
   );
 }
 
@@ -173,7 +178,7 @@ const setArrival = (c: Ctx, v: Arrival) => c.set((h) => {
 const mediaPart = (stop: Stop): 'photo' | 'sight' | undefined => (stop.type === 'Photo' ? 'photo' : stop.type === 'Sight' ? 'sight' : undefined);
 
 /** The photo to find, or what the camera must recognise, for the version showing. */
-function MediaSummary({ c, onOpen, children }: { c: Ctx; onOpen?: () => void; children?: ReactNode }) {
+function MediaSummary({ c, children }: { c: Ctx; children?: ReactNode }) {
   const part = mediaPart(c.stop);
   const f = featuresOf(c.hunt);
   if (!part || !f[part]) return null;
@@ -193,7 +198,6 @@ function MediaSummary({ c, onOpen, children }: { c: Ctx; onOpen?: () => void; ch
           ? <>{c.team ? (own(c, part) ? `${possessive(teamName(c.team))} ${noun}` : `The default ${noun}`) : pictures.length > 1 ? `${pictures.length} ${noun}s` : `The ${noun}`}{ofPuzzle ? `: the finished ${puzzle.name || 'puzzle'}` : ''}.</>
           : c.team ? (own(c, part) ? `No ${noun} for ${teamName(c.team)} yet.` : `There’s no default ${noun}, so ${teamName(c.team)} need their own.`)
           : everyTeam ? `No default ${noun}. Every team has its own, so none is needed.` : `No ${noun} yet.`}</span>
-        {onOpen && !locked(c, part) && <button className="ghost sm" onClick={onOpen}>{pictures.length ? `Open ${noun}` : `Add a ${noun}`}</button>}
       </div>}
     </Part>
   );
@@ -212,30 +216,11 @@ function CodeLine({ c }: { c: Ctx }) {
   );
 }
 
-function ArrivalRow({ c }: { c: Ctx }) {
-  const a = arrivalOf(c.stop);
-  return (
-    <Row title="Arrival" side={<><Needs c={c} tab="arrival" /><Shared c={c} /></>}>
-      <div className="row wrap" style={{ gap: 16, alignItems: 'flex-start' }}>
-        {a !== 'finale' && <Field label="How players prove they’re here" flex="1 1 240px">
-          <select className="fld sm" value={a} disabled={!!c.team} onChange={(e) => setArrival(c, e.target.value as Arrival)}>
-            {ARRIVALS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
-          </select>
-          <span className="small muted" style={{ fontWeight: 400 }}>{ARRIVALS.find((x) => x.value === a)?.about}</span>
-        </Field>}
-        <div style={{ flex: '1 1 220px', minWidth: 0 }}><CodeLine key={c.stop.id} c={c} /></div>
-      </div>
-      {!c.team && a !== 'none' && <TagsHere stop={c.stop} />}
-      <MediaSummary c={c} onOpen={() => c.open('arrival')} />
-    </Row>
-  );
-}
-
-function ArrivalTab({ c }: { c: Ctx }) {
+function ArrivalStep({ c }: { c: Ctx }) {
   const { stop, hunt, team } = c;
   const a = arrivalOf(stop);
   const part = mediaPart(stop);
-  if (a === 'finale') return <>{team && <Shared c={c} />}<TagsHere stop={stop} /><CodeLine key={stop.id} c={c} /></>;
+  if (a === 'finale') return <>{team && <Shared c={c} />}<span className="small muted">Players open the lock from the final clue, so there’s nothing to scan here.</span><CodeLine key={stop.id} c={c} /></>;
   return (
     <>
       {team && <Shared c={c} />}
@@ -256,20 +241,18 @@ function ArrivalTab({ c }: { c: Ctx }) {
             : <SightTab key={`${team?.id ?? ''}:${stop.id}`} stop={c.shown} hunt={hunt} teamId={team?.id} />}
         </div>}</MediaSummary>
       </div>}
-      {!team && (a === 'none'
-        ? <div className="note"><span>Nothing to place or scan: players do this checkpoint on their phone, from the clue. Give them a question or a mini-game on <b>At the checkpoint</b>.</span></div>
-        : <TagsHere stop={stop} />)}
+      {!team && a === 'none' && <span className="small muted">There’s nothing to scan: players go straight from the clue to the question or mini-game.</span>}
     </>
   );
 }
 
-/* ---------------- At the checkpoint ---------------- */
+/* ---------------- What they do there ---------------- */
 
 const kindName = (kind: string) => CHALLENGE_KINDS.find((k) => k.kind === kind)?.name ?? kind;
 
 /** The physical puzzle the version showing plays, and the answer it shows. */
-function PuzzlePart({ c, full }: { c: Ctx; full?: boolean }) {
-  const [giving, setGiving] = useState(false); // chosen "their own", before a puzzle is picked
+function PuzzlePart({ c }: { c: Ctx }) {
+  const [giving, setGiving] = useState(() => !!c.team && !puzzleFor(c.hunt, c.stop.id, c.team.id)); // chosen "their own", before a puzzle is picked
   const { hunt, stop, team } = c;
   const mine = own(c, 'puzzle');
   const puzzle = puzzleFor(hunt, stop.id, team?.id ?? '');
@@ -279,8 +262,8 @@ function PuzzlePart({ c, full }: { c: Ctx; full?: boolean }) {
     <Part title="Physical puzzle" side={giving && !mine
       ? <button type="button" className="linklike cp-link" onClick={() => setGiving(false)}>Keep the default</button>
       : <Whose c={c} part="puzzle" missing={!puzzleFor(hunt, stop.id, '') && !mine} onGive={() => setGiving(true)} />}>
-      {full && !off ? <CheckpointPuzzles stop={stop} team={team} /> : <PuzzleChoice stop={stop} team={team} disabled={off} onMore={() => c.open('activity')} />}
-      {puzzle && word && (!full || off) && <span className="small muted">{puzzle.name || 'It'} shows {team && own(c, 'answer') ? `${possessive(teamName(team))} own` : team ? 'the default' : 'the'} answer: <b>{word}</b></span>}
+      {!off ? <CheckpointPuzzles stop={stop} team={team} /> : <span style={{ fontSize: 14 }}>{puzzle ? puzzleName(puzzle) : 'None here.'}</span>}
+      {puzzle && word && off && <span className="small muted">{puzzle.name || 'It'} shows {team && own(c, 'answer') ? `${possessive(teamName(team))} own` : team ? 'the default' : 'the'} answer: <b>{word}</b></span>}
     </Part>
   );
 }
@@ -291,7 +274,7 @@ function gameLine(c: Ctx): string {
   return [kindName(g.kind) !== g.title && kindName(g.kind), g.kind === 'chimes' && `${chimesMelodyName(g)}, ${chimesLength(g)} notes`].filter(Boolean).join(': ');
 }
 
-function GamePart({ c, onOpen }: { c: Ctx; onOpen?: () => void }) {
+function GamePart({ c }: { c: Ctx }) {
   const { stop, team } = c;
   const g = c.shown.challenge;
   const ignored = own(c, 'challenge') && !stop.challenge;
@@ -300,15 +283,16 @@ function GamePart({ c, onOpen }: { c: Ctx; onOpen?: () => void }) {
       {g ? (
         <div className="cp-box">
           <span className="grow" style={{ fontSize: 14, lineHeight: 1.45 }}><b>{g.title}</b>{gameLine(c) && <><br /><span className="muted">{gameLine(c)}</span></>}</span>
-          {onOpen && !locked(c, 'challenge') && <button className="ghost sm" onClick={onOpen}>Open mini-game</button>}
         </div>
       ) : <span className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
         {ignored ? `The default has no mini-game, so ${possessive(teamName(team!))} own isn’t used. Add one to the default, or remove it.`
-          : team ? `None here. Add one to the default first, then ${teamName(team)} can have their own.` : <>None here. {onOpen && <button type="button" className="linklike cp-link" onClick={onOpen}>Add a mini-game</button>}</>}
+          : team ? `None here. Add one to the default first, then ${teamName(team)} can have their own.` : 'None here.'}
       </span>}
     </Part>
   );
 }
+
+const askQuestion = (s: Stop) => { s.answer = { value: '', match: 'exact', prompt: 'What did you find?' }; };
 
 function QuestionPart({ c }: { c: Ctx }) {
   const { hunt, stop, team } = c;
@@ -321,13 +305,12 @@ function QuestionPart({ c }: { c: Ctx }) {
     : c.edit((s) => { s.answer = { ...s.answer!, ...patch }; }));
   const puzzle = puzzleFor(hunt, stop.id, team?.id ?? '');
   const shows = puzzle && !puzzleAnswerOptional(puzzle) ? ` (${puzzle.name || 'the puzzle'} shows it)` : '';
-  const ask = () => c.edit((s) => { s.answer = { value: '', match: 'exact', prompt: 'What did you find?' }; });
   return (
     <Part title={a && stop.challenge ? 'Question, after the mini-game' : 'Question'} side={<span className="cp-whose">
       <Whose c={c} part="answer" missing={!stop.answer} give={stop.answer ? undefined : team && `Ask ${teamName(team)} a question`} />
       {!team && (stop.answer
-        ? <button type="button" className="linklike cp-link" onClick={() => c.edit((s) => { s.answer = undefined; })}>Remove</button>
-        : <button type="button" className="linklike cp-link" onClick={ask}>{with_.length ? 'Add a default question' : 'Ask a question'}</button>)}
+        ? <button type="button" className="linklike cp-link" onClick={() => { c.edit((s) => { s.answer = undefined; }); if (!with_.length) c.close(); }}>Remove</button>
+        : <button type="button" className="linklike cp-link" onClick={() => c.edit(askQuestion)}>{with_.length ? 'Add a default question' : 'Ask a question'}</button>)}
     </span>}>
       {a ? <>
         <textarea className="fld" aria-label="Question" rows={rowsFor(a.prompt, 90)} disabled={off} value={a.prompt} onChange={(e) => change({ prompt: e.target.value })} />
@@ -347,11 +330,11 @@ function QuestionPart({ c }: { c: Ctx }) {
   );
 }
 
-function InstructionPart({ c }: { c: Ctx }) {
+function MessagePart({ c }: { c: Ctx }) {
   return (
-    <Part title="Instruction for players (optional)" side={c.team && <span className="small muted">Shared by every team</span>}>
-      <textarea className="fld" aria-label="Instruction for players" rows={rowsFor(c.stop.instruction ?? '', 90)} disabled={!!c.team} value={c.stop.instruction ?? ''} placeholder={c.team ? 'None' : 'e.g. Shine your UV torch on the card'} onChange={(e) => c.edit((s) => { s.instruction = e.target.value || undefined; })} />
-      {!c.team && <span className="small muted">{instructionWhen(c.shown)}</span>}
+    <Part title="Message for players" side={c.team ? <Shared c={c} /> : c.stop.instruction && <button type="button" className="linklike cp-link" onClick={() => { c.edit((s) => { s.instruction = undefined; }); c.close(); }}>Remove</button>}>
+      <textarea className="fld" aria-label="Message for players" rows={rowsFor(c.stop.instruction ?? '', 90, 2)} disabled={!!c.team} value={c.stop.instruction ?? ''} placeholder={c.team ? 'None' : 'e.g. Shine your UV torch on the card'} onChange={(e) => c.edit((s) => { s.instruction = e.target.value || undefined; })} />
+      <span className="small muted">{instructionWhen(c.shown)}</span>
     </Part>
   );
 }
@@ -370,25 +353,8 @@ function FinaleGoal({ c }: { c: Ctx }) {
   );
 }
 
-function ActivityRow({ c }: { c: Ctx }) {
-  const finale = isFinale(c.hunt, c.stop);
-  return (
-    <Row title="At the checkpoint" side={<Needs c={c} tab="activity" />}>
-      {finale ? <FinaleGoal c={c} /> : <>
-        <PuzzlePart key={`${c.team?.id}:${c.stop.id}`} c={c} />
-        <GamePart c={c} onOpen={() => c.open('activity')} />
-        <QuestionPart c={c} />
-      </>}
-      <InstructionPart c={c} />
-      {c.stop.gmCheck && !finale && <span className="small muted">The Games Master checks their work before they move on.</span>}
-    </Row>
-  );
-}
-
-function ActivityTab({ c }: { c: Ctx }) {
-  const { stop, team, hunt } = c;
-  const f = featuresOf(hunt);
-  const finale = isFinale(hunt, stop);
+function GameStep({ c }: { c: Ctx }) {
+  const { stop, team } = c;
   // No arrival check: a mini-game makes it a Mini-game checkpoint, none a Clue one (answered from the clue).
   const editGame: Edit = (fn) => c.set((h) => {
     const s = h.stops.find((x) => x.id === stop.id);
@@ -397,26 +363,16 @@ function ActivityTab({ c }: { c: Ctx }) {
     if (s.type === 'Clue' && s.challenge) { s.type = 'Mini-game'; h.features = featuresForStopType(savedFeatures(h), 'Mini-game'); }
     if (s.type === 'Mini-game' && !s.challenge) s.type = 'Clue';
   });
-  if (finale) return <><FinaleGoal c={c} /><InstructionPart c={c} /></>;
+  if (!team) return <ChallengeEditor key={`game:${stop.id}`} stop={stop} edit={editGame} whose={<Whose c={c} part="challenge" missing={!stop.challenge} />} />;
+  if (own(c, 'challenge') && stop.challenge) return <ChallengeEditor key={`game:${team.id}:${stop.id}`} stop={c.shown} edit={editMedia(c, 'challenge')} locked whose={<Whose c={c} part="challenge" />} />;
+  return <GamePart c={c} />;
+}
+
+function GmPart({ c }: { c: Ctx }) {
   return (
-    <>
-      <Needs c={c} tab="activity" />
-      <PuzzlePart key={`puzzle:${team?.id}:${stop.id}`} c={c} full />
-      {!team ? <ChallengeEditor key={`game:${stop.id}`} stop={stop} edit={editGame} whose={<Whose c={c} part="challenge" missing={!stop.challenge} />} />
-        : team && own(c, 'challenge') && stop.challenge ? <ChallengeEditor key={`game:${team.id}:${stop.id}`} stop={c.shown} edit={editMedia(c, 'challenge')} locked whose={<Whose c={c} part="challenge" />} />
-        : <div className="cp-sub"><GamePart c={c} /></div>}
-      {f.answers && <div className="cp-sub"><QuestionPart c={c} /></div>}
-      <div className="cp-sub"><InstructionPart c={c} /></div>
-      <div className="col" style={{ gap: 6 }}>
-        <label className="row" style={{ fontSize: 14, fontWeight: 600 }}>
-          <input type="checkbox" disabled={!!team} checked={!!stop.gmCheck} onChange={(e) => c.edit((s) => { s.gmCheck = e.target.checked || undefined; })} style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
-          The Games Master checks before the team moves on
-        </label>
-        <span className="small muted">{team ? 'Shared by every team.' : stop.gmCheck
-          ? 'Once the team solves it, their phones wait. The Games Master sees “Waiting for you” and can Approve (the points and the next clue follow) or Send back (they finish it and solve it again). Use it where a team could guess the answer without doing the puzzle.'
-          : 'For a puzzle that has to be finished properly, not guessed: the team shows the Games Master before getting the next clue.'}</span>
-      </div>
-    </>
+    <Part title="Games Master check" side={c.team ? <Shared c={c} /> : <button type="button" className="linklike cp-link" onClick={() => { c.edit((s) => { s.gmCheck = undefined; }); c.close(); }}>Remove</button>}>
+      <span className="small muted" style={{ lineHeight: 1.5 }}>Once the team solves it, their phones wait. The Games Master sees “Waiting for you” and can Approve (the points and the next clue follow) or Send back (they finish it and solve it again). Use it where a team could guess the answer without doing the puzzle.</span>
+    </Part>
   );
 }
 
@@ -439,32 +395,164 @@ function givesText(c: Ctx): ReactNode {
   return <>{gives.map((g, i) => <span key={i}>{i ? ', ' : ''}{g}</span>)}{gives.length ? ', then ' : ''}{then}</>;
 }
 
-function GetsRow({ c }: { c: Ctx }) {
+function SpotStep({ c }: { c: Ctx }) {
+  if (!c.team) return <SpotFields stop={c.stop} edit={c.edit} />;
+  return <><Shared c={c} /><SpotSummary stop={c.stop} />{c.stop.backupSpot && <span className="small muted">Backup: {c.stop.backupSpot}</span>}</>;
+}
+
+/* ---------------- The steps ---------------- */
+
+function StepBody({ c, id }: { c: Ctx; id: StepId }) {
+  switch (id) {
+    case 'clue': return <><ClueRow c={c} /><HintsRow c={c} /></>;
+    case 'arrival': return <ArrivalStep c={c} />;
+    case 'puzzle': return <PuzzlePart key={`${c.team?.id}:${c.stop.id}`} c={c} />;
+    case 'challenge': return <GameStep c={c} />;
+    case 'message': return <MessagePart c={c} />;
+    case 'answer': return <QuestionPart c={c} />;
+    case 'gm': return <GmPart c={c} />;
+    case 'lock': return <FinaleGoal c={c} />;
+    case 'spot': return <SpotStep c={c} />;
+    case 'map': return c.team ? <SpotStep c={c} /> : <MapFields stop={c.stop} edit={c.edit} hunt={c.hunt} />;
+  }
+}
+
+/** One step: what happens, in a line or two; pressed, it opens to edit (on a phone, as its own screen). */
+function Step({ c, id, mark, title, about, tags, phone }: { c: Ctx; id: StepId; mark?: ReactNode; title: ReactNode; about?: ReactNode; tags?: ReactNode; phone?: boolean }) {
+  const open = !phone && c.at === id;
+  return (
+    <section className="cp-step">
+      <h2>
+        <button type="button" id={`step-${id}`} className="cp-step-head" aria-expanded={phone ? undefined : open} onClick={() => (open ? c.close() : c.open(id))}>
+          <span aria-hidden className={`cp-step-n ${mark ? '' : 'plain'}`}>{mark ?? '•'}</span>
+          <span className="cp-step-text"><span className="cp-step-title">{title}</span>{about && !open && <span className="cp-step-about">{about}</span>}{tags && <span className="cp-step-tags">{tags}</span>}</span>
+          {phone ? <span aria-hidden className="cp-chev">›</span> : <span className="cp-step-do">{open ? 'Done' : c.team ? 'Open' : 'Edit'}</span>}
+        </button>
+      </h2>
+      {open && <div className="cp-step-body"><StepBody c={c} id={id} /></div>}
+    </section>
+  );
+}
+
+const ARRIVE: Record<Arrival | 'finale', string> = {
+  QR: 'They scan the QR code', NFC: 'They tap the NFC tag', 'QR + NFC': 'They scan the QR code or tap the NFC tag',
+  'Live staff': 'They get a password from staff', 'Hidden cache': 'They find the code in a hidden cache',
+  Photo: 'They find the photo with the camera', Sight: 'They point the camera at the real thing',
+  none: 'No arrival check', finale: 'They open it from the final clue',
+};
+
+/** Whose the parts of a step are, when that isn't simply everyone's. */
+function OwnTag({ c, parts }: { c: Ctx; parts: TeamPart[] }) {
+  if (c.team) return parts.some((p) => own(c, p)) ? <span className="own-tag">{possessive(teamName(c.team))} own</span> : null;
+  const with_ = (c.hunt.clueSets ?? []).filter((t) => teamPartsAt(c.stop, t).some((p) => parts.includes(p)));
+  return with_.length ? <span className="own-tag">{listOf(with_.map(teamName))} {with_.length > 1 ? 'have their own' : 'has its own'}</span> : null;
+}
+
+/** The checkpoint as players meet it: the steps it uses, then buttons to add the others. */
+function WhatPlayersDo({ c, phone }: { c: Ctx; phone?: boolean }) {
   const O = useOrgLinks();
-  if (isFinale(c.hunt, c.stop)) return null;
-  const goal = featuresOf(c.hunt).cryptex || c.hunt.mysteryWord;
+  const { hunt, stop, shown, team } = c;
+  const f = featuresOf(hunt);
+  const finale = isFinale(hunt, stop);
+  const a = arrivalOf(stop);
+  const needsArrival = checkpointNeeds(hunt, stop, team?.id).some((n) => n.tab === 'arrival');
+  const here = finale ? [] : puzzlesAt(hunt, stop.id);
+  const puzzle = finale ? undefined : puzzleFor(hunt, stop.id, team?.id ?? '');
+  // The camera looks for the finished puzzle (a jigsaw, or one its picture came from): they do it before they arrive, not after.
+  const sights = [shown.sight, ...(team ? [] : (hunt.clueSets ?? []).map((t) => t.overrides[stop.id]?.sight))];
+  const scanPuzzle = a === 'Sight' && (here.some((p) => p.kind === 'jigsaw') || sights.some((x) => x?.refs.some((r) => here.some((p) => p.id === r.fromPuzzle?.id))));
+  const hints = f.hints ? shown.hints.filter((h) => h.trim()).length : 0;
+  const answer = shown.answer;
+  const used: Partial<Record<StepId, boolean>> = {
+    clue: true,
+    arrival: (a !== 'none' && !(a === 'finale' && finale)) || needsArrival,
+    puzzle: !!puzzle || here.length > 0,
+    challenge: !finale && (!!shown.challenge || own(c, 'challenge')),
+    message: !!stop.instruction,
+    answer: !finale && f.answers && (!!answer || (!team && teamsWithPart(hunt, stop, 'answer').length > 0)),
+    gm: !finale && !!stop.gmCheck,
+    lock: finale,
+  };
+  // One just added has nothing in it yet: it shows while it's open.
+  const showing = (id: StepId) => used[id] || (!phone && c.at === id && (!team || id === 'puzzle'));
+  const about: Partial<Record<StepId, ReactNode>> = {
+    clue: <>{shown.clue || 'No clue yet'}{hints > 0 && <span className="muted"> · {hints} hint{hints === 1 ? '' : 's'}</span>}</>,
+    arrival: a === 'none' || a === 'finale' ? '' : `${a === 'Live staff' ? 'Password' : 'Code'}: ${stop.code || 'none yet'}`,
+    puzzle: puzzle ? puzzleName(puzzle) : here.length ? here.map(puzzleName).join(', ') : '',
+    challenge: shown.challenge ? gameLine(c) : `Not used: the default has no mini-game`,
+    message: stop.instruction,
+    answer: answer ? <>{answer.prompt}<span className="muted"> · {answer.match === 'any' ? 'Any text' : answer.value.trim() ? `Answer: ${answer.value}` : 'No answer set yet'}</span></> : 'No default question',
+    lock: goalSummary(hunt)[0],
+  };
+  const title: Record<string, ReactNode> = {
+    clue: 'They read the clue', arrival: scanPuzzle ? 'They point the camera at the finished puzzle' : ARRIVE[a], puzzle: 'They do a physical puzzle',
+    challenge: shown.challenge ? `They play ${shown.challenge.title || kindName(shown.challenge.kind)}` : 'Mini-game',
+    message: 'They see your message', answer: 'They answer a question', gm: 'The Games Master checks their work', lock: 'They open the lock',
+  };
+  const parts: Partial<Record<StepId, TeamPart[]>> = { clue: ['clue', 'hints'], arrival: mediaPart(stop) ? [mediaPart(stop)!] : [], puzzle: ['puzzle'], challenge: ['challenge'], answer: ['answer'] };
+  const order = (['clue', ...(scanPuzzle ? ['puzzle', 'arrival'] : ['arrival', 'puzzle']), 'challenge', 'message', 'answer', 'gm', 'lock'] as StepId[]).filter(showing);
+  const adds: [StepId, string, (() => void)?][] = finale ? [['message', 'Message']] : [
+    ...(f.answers ? [['answer', 'Question', () => (team ? c.set((h) => giveTeamPart(h, stop.id, team.id, 'answer')) : c.edit(askQuestion))] as [StepId, string, () => void]] : []),
+    ['challenge', 'Mini-game'], ['puzzle', 'Physical puzzle'], ['message', 'Message'],
+    ['gm', 'Games Master check', () => c.edit((s) => { s.gmCheck = true; })], ['arrival', 'Arrival check'],
+  ];
+  // A team can have its own puzzle or question; the rest is added for everyone.
+  const can = adds.filter(([id]) => !showing(id) && (!team || id === 'puzzle' || id === 'answer'));
+  const goal = f.cryptex || hunt.mysteryWord;
   return (
-    <Row title="Then they get">
-      <span className="cp-sentence">{givesText(c)}. {goal && <Link to={O.build('goal')}>Change on Goal</Link>}</span>
-      {c.hunt.mysteryWord?.stopId === c.stop.id && <span className="small muted">{mysteryTitle(c.hunt)}: players unscramble their letters here, so its answer is the word.</span>}
-    </Row>
+    <>
+      {order.map((id, i) => <Step key={id} c={c} id={id} phone={phone} mark={i + 1} title={title[id]} about={about[id]}
+        tags={<>{id === 'clue' && <Needs c={c} tab="overview" />}{id === 'arrival' && <Needs c={c} tab="arrival" />}{parts[id] && <OwnTag c={c} parts={parts[id]} />}</>} />)}
+      {!finale && <section className="cp-step cp-step-head still">
+        <span aria-hidden className="cp-step-n plain">→</span>
+        <span className="cp-step-text"><h2 className="cp-step-title">Then they get</h2>
+          <span className="cp-step-about cp-sentence">{givesText(c)}</span>
+          {hunt.mysteryWord?.stopId === stop.id && <span className="small muted">{mysteryTitle(hunt)}: players unscramble their letters here, so its answer is the word.</span>}</span>
+        {goal && <Link className="cp-link" to={O.build('goal')}>Change on Goal</Link>}
+      </section>}
+      {(can.length > 0 || !finale) && <div className="cp-add">
+        <Needs c={c} tab="activity" />
+        {can.length > 0 && <span className="small muted">Add{team ? ` for ${teamName(team)}` : ''}</span>}
+        {can.map(([id, label, make]) => <button key={id} type="button" className="ghost sm" onClick={() => { make?.(); c.open(id); }}>+ {label}</button>)}
+      </div>}
+    </>
   );
 }
 
-function SpotRow({ c }: { c: Ctx }) {
-  const { stop } = c;
-  const known = stop.spotPhoto || (stop.findMe && !/^\[.*\]$/.test(stop.findMe)) || E.plannedGps(stop);
+/** For whoever sets the checkpoint up: its code and tags, the hiding spot, and where it is on the map. */
+function HidingAndPrinting({ c, phone }: { c: Ctx; phone?: boolean }) {
+  const { hunt, stop, team } = c;
+  const desc = stop.findMe && !/^\[.*\]$/.test(stop.findMe) ? stop.findMe : '';
+  const g = E.plannedGps(stop);
+  const map = [
+    E.venueMapStyle(hunt) !== 'gps' && (E.onPlan(stop) ? 'On the site plan' : 'Not on the site plan yet'),
+    g ? E.GPS_SOURCE[g.by] : 'No GPS location',
+    featuresOf(hunt).hotCold && stop.hotCold.enabled && 'hot or cold is on',
+  ].filter(Boolean).join(' · ');
   return (
-    <Row title="Hiding spot" side={<><Needs c={c} tab="place" /><Shared c={c} /></>}>
-      {known ? <SpotSummary stop={stop} onPlace={() => c.open('place')} /> : <div className="cp-box"><span className="grow muted" style={{ fontSize: 14 }}>Not described yet.</span>{!c.team && <button className="ghost sm" onClick={() => c.open('place')}>Add the spot</button>}</div>}
-      {stop.backupSpot && <span className="small muted">Backup: {stop.backupSpot}</span>}
-    </Row>
+    <>
+      <section className="cp-step">
+        <div className="cp-step-head still">
+          <span aria-hidden className="cp-step-n plain">#</span>
+          <span className="cp-step-text"><h2 className="cp-step-title">Code {stop.code || '(none yet)'}</h2></span>
+          {!team && <button type="button" className="linklike cp-link" onClick={() => c.open('arrival')}>Change</button>}
+        </div>
+        <div className="cp-step-body"><TagsHere stop={stop} /></div>
+      </section>
+      <Step c={c} id="spot" phone={phone} title="Hiding spot" about={[desc || 'Not described yet', stop.backupSpot && `Backup: ${stop.backupSpot}`].filter(Boolean).join(' · ')} tags={team && <Needs c={c} tab="place" />} />
+      {!team && <Step c={c} id="map" phone={phone} title="Map and GPS" about={map} tags={<Needs c={c} tab="place" />} />}
+    </>
   );
 }
 
-function PlacementTab({ c }: { c: Ctx }) {
-  if (!c.team) return <PlaceTab stop={c.stop} edit={c.edit} hunt={c.hunt} />;
-  return <><Shared c={c} /><SpotSummary stop={c.stop} /><span className="small muted">{c.stop.backupSpot ? `Backup: ${c.stop.backupSpot}. ` : ''}Where it’s hidden, its pin and its GPS are the same for every team.</span></>;
+/** Where a link from another page (Issues, Puzzles, Teams) lands: the step it's about. */
+function stepFor(asked: string | null, hunt: Hunt, stop: Stop, teamId: string): StepId | '' {
+  if (isStep(asked)) return asked;
+  if (asked === 'place') return teamId ? 'spot' : 'map';
+  if (asked !== 'activity' || isFinale(hunt, stop)) return '';
+  const v = stopVersion(hunt, stop, teamId);
+  if (puzzlesAt(hunt, stop.id).length) return 'puzzle';
+  return v.challenge || stop.type === 'Mini-game' ? 'challenge' : v.answer ? 'answer' : '';
 }
 
 /* ---------------- The page ---------------- */
@@ -511,42 +599,6 @@ function MoreMenu({ items }: { items: { label: string; onClick: () => void; disa
   );
 }
 
-/** A phone's overview: what's set, to read; each row opens its own screen. */
-function PhoneRows({ c, onOpen }: { c: Ctx; onOpen: (screen: string) => void }) {
-  const { shown, stop, hunt, team } = c;
-  const f = featuresOf(hunt);
-  const finale = isFinale(hunt, stop);
-  const mark = (parts: TeamPart[]) => {
-    if (team) {
-      const mine = teamPartsAt(stop, team).filter((p) => parts.includes(p)).map((p) => TEAM_PARTS.find((x) => x.part === p)!.name);
-      return mine.length ? `${possessive(teamName(team))} own ${listOf(mine)}` : '';
-    }
-    return parts.some((p) => teamsWithPart(hunt, stop, p).length) ? 'Teams have their own' : '';
-  };
-  const puzzle = !finale && puzzleFor(hunt, stop.id, team?.id ?? '');
-  const doing = finale ? goalSummary(hunt).slice(0, 1) : [puzzle && (puzzle.name || 'A physical puzzle'), shown.challenge?.title, f.answers && shown.answer?.prompt].filter((x): x is string => !!x);
-  const hints = shown.hints.filter((h) => h.trim()).length;
-  const row = (screen: string, title: string, body: ReactNode, extra: ReactNode, needs: ReactNode) => (
-    <button type="button" className="cp-phone-row" onClick={() => onOpen(screen)}>
-      <span className="grow col" style={{ gap: 4, alignItems: 'flex-start' }}><span className="cp-phone-title">{title}</span><span className="cp-phone-body">{body}</span>{extra}{needs}</span>
-      <span aria-hidden className="cp-chev">›</span>
-    </button>
-  );
-  const small = (t: string) => t && <span className="small muted">{t}</span>;
-  const mine = (t: string) => t && <span className="small" style={{ fontWeight: 600, color: 'var(--green-hover)' }}>{t}</span>;
-  return (
-    <>
-      {row('clue', 'Clue', shown.clue || 'No clue yet', <>{f.hints && small(`${hints} hint${hints === 1 ? '' : 's'}`)}{mine(mark(['clue', 'hints']))}</>, <Needs c={c} tab="overview" />)}
-      {row('arrival', 'Arrival', finale ? 'From the final clue' : ARRIVALS.find((x) => x.value === arrivalOf(stop))?.label, mine(mark(['photo', 'sight'])), <Needs c={c} tab="arrival" />)}
-      {row('activity', 'At the checkpoint', doing.length ? doing.map((x) => <span key={x} style={{ display: 'block' }}>{x}</span>) : teamsWithPart(hunt, stop, 'answer').length ? 'No default question' : 'Nothing to do: finding it is enough', <>{!finale && f.answers && shown.answer?.value && small(`Answer: ${shown.answer.value.split(/[,|]/)[0]}`)}{mine(mark(['puzzle', 'challenge', 'answer']))}</>, <Needs c={c} tab="activity" />)}
-      {!finale && <div className="cp-phone-row"><span className="grow col" style={{ gap: 4 }}><span className="cp-phone-title">Then they get</span><span className="cp-phone-body cp-sentence">{givesText(c)}</span></span></div>}
-      {row('place', 'Hiding spot', stop.findMe && !/^\[.*\]$/.test(stop.findMe) ? stop.findMe : 'Not described yet', small(stop.backupSpot && `Backup: ${stop.backupSpot}`), <Needs c={c} tab="place" />)}
-    </>
-  );
-}
-
-const asTab = (t: string | null): CheckpointTab => (t === 'activity' || t === 'arrival' || t === 'place' ? t : 'overview');
-
 /** Whether a phone is on one checkpoint's screens, which take the whole page (the Builder leaves its header out). */
 export function usePhoneCheckpoint(): boolean {
   const wide = useWide();
@@ -563,18 +615,25 @@ export function StopsSection({ status }: { status?: ReactNode }) {
   // Opened at one of its tabs (Puzzles → its checkpoint, Issues → Open, a team's cell on Teams), once.
   const [asked] = useState(() => { const t = sessionStorage.getItem('cluehunt.build.tab'); sessionStorage.removeItem('cluehunt.build.tab'); return t; });
   const [selId, setSelId] = useState(() => sessionStorage.getItem('cluehunt.build.sel') ?? hunt.stops[2]?.id ?? hunt.stops[0].id);
-  const [tab, setTab] = useState<CheckpointTab>(() => asTab(asked));
   // Whose version is showing: the default's, or one Builder team's (kept while moving between checkpoints).
   const [teamId, setTeamId] = useState(() => sessionStorage.getItem('cluehunt.build.team') ?? '');
+  const [at, setAt] = useState<StepId | ''>(() => stepFor(asked, hunt, hunt.stops.find((x) => x.id === selId) ?? hunt.stops[0], hunt.clueSets?.some((t) => t.id === teamId) ? teamId : ''));
+  const [tab, setTab] = useState<Tab>(() => tabOf(at));
   const [listSel, setListSel] = useState<string | null>(null);
   const pickTeam = (id: string) => { setTeamId(id); sessionStorage.setItem('cluehunt.build.team', id); };
-  const pick = (id: string) => { setSelId(id); sessionStorage.setItem('cluehunt.build.sel', id); };
-  /** A phone's screen for a checkpoint, or one of its sections ('' the overview). */
+  const pick = (id: string) => { setSelId(id); setAt(''); sessionStorage.setItem('cluehunt.build.sel', id); };
+  /** A phone's screen for a checkpoint, or one of its steps ('' the list of them). */
   const show = (id: string, part = '', replace = false) => { setParams(part ? { cp: id, part } : { cp: id }, { replace }); window.scrollTo(0, 0); };
   useEffect(() => {
     if (!asked || wide) return;
-    show(selId, SCREENS[asked] ? asked : '', true);
+    show(selId, at, true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Opening one step closes another, so bring the one that opened back into view.
+  useEffect(() => {
+    const head = wide && at ? document.getElementById(`step-${at}`) : null;
+    head?.focus({ preventScroll: true });
+    head?.scrollIntoView({ block: 'nearest' });
+  }, [at, wide]);
 
   const phoneId = !wide ? params.get('cp') : null;
   const idx = Math.max(0, hunt.stops.findIndex((s) => s.id === (phoneId ?? selId)));
@@ -585,7 +644,9 @@ export function StopsSection({ status }: { status?: ReactNode }) {
     hunt, stop, team, set, edit,
     shown: stopVersion(hunt, stop, team?.id ?? ''),
     toDefault: () => pickTeam(''),
-    open: (t) => (wide ? setTab(t) : show(stop.id, t === 'overview' ? 'clue' : t)),
+    at,
+    open: (step) => { if (wide) { setTab(tabOf(step)); setAt(step); } else show(stop.id, step); },
+    close: () => (wide ? setAt('') : show(stop.id, '', true)),
   };
 
   const remove = () => {
@@ -611,7 +672,7 @@ export function StopsSection({ status }: { status?: ReactNode }) {
     <CheckpointList
       hunt={hunt} wide={wide} canEdit={canEdit} team={wide ? team : undefined}
       selectedId={wide ? stop.id : listSel}
-      onSelect={(id) => { if (wide) { if (id) { pick(id); setTab('overview'); } } else setListSel(id); }}
+      onSelect={(id) => { if (wide) { if (id) { pick(id); setTab('do'); } } else setListSel(id); }}
       onEditAll={(id) => { pick(id); show(id); }}
     />
   );
@@ -620,8 +681,9 @@ export function StopsSection({ status }: { status?: ReactNode }) {
   if (!wide && !phoneId) return <div className="col" style={{ padding: '14px 14px 0', gap: 12 }}><GoalCard hunt={hunt} onOpenStop={setListSel} />{list}</div>;
 
   if (!wide) {
-    const screen = params.get('part') ?? '';
-    const inside = SCREENS[screen];
+    const part = params.get('part');
+    const screen = isStep(part) ? part : undefined;
+    const inside = screen && STEPS[screen];
     const versions = <Versions hunt={hunt} stop={stop} teamId={team?.id ?? ''} onPick={pickTeam} />;
     return (
       <div className="cp-phone">
@@ -634,9 +696,8 @@ export function StopsSection({ status }: { status?: ReactNode }) {
           {!inside && <BasicsStrip key={stop.id} stop={stop} hunt={hunt} edit={edit} />}
           {versions}
         </header>
-        {!inside ? <PhoneRows c={c} onOpen={(s) => show(stop.id, s)} />
-          : screen === 'clue' ? <><ClueRow c={c} /><HintsRow c={c} narrow /></>
-          : <div className="cp-tab">{screen === 'arrival' ? <ArrivalTab c={c} /> : screen === 'activity' ? <ActivityTab c={c} /> : <PlacementTab c={c} />}</div>}
+        {screen ? <div className="cp-tab"><StepBody c={c} id={screen} /></div>
+          : TABS.map(([k, label]) => <section key={k} aria-label={label}><p className="cp-phone-title cp-phone-group">{label}</p>{k === 'do' ? <WhatPlayersDo c={c} phone /> : <HidingAndPrinting c={c} phone />}</section>)}
         {!inside && <nav className="cp-phone-foot" aria-label="Other checkpoints">
           <button type="button" className="ghost" disabled={idx === 0} onClick={() => { const id = hunt.stops[idx - 1].id; pick(id); show(id, '', true); }}>Previous</button>
           <button type="button" className="ghost" disabled={idx >= hunt.stops.length - 1} onClick={() => { const id = hunt.stops[idx + 1].id; pick(id); show(id, '', true); }}>Next checkpoint</button>
@@ -662,12 +723,11 @@ export function StopsSection({ status }: { status?: ReactNode }) {
           </div>
           <div role="tablist" aria-label="Checkpoint settings" className="tabs" style={{ padding: '4px 24px 0', borderBottom: '1px solid var(--line)', gap: '4px 24px' }}>
             {TABS.map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{label}{k !== 'overview' && needs.some((n) => n.tab === k) ? ' ⚠' : ''}</button>
+              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => { setTab(k); setAt(''); }}>{label}{tab !== k && needs.some((n) => (n.tab === 'place' ? 'place' : 'do') === k) ? ' ⚠' : ''}</button>
             ))}
           </div>
           <TeamBand c={c} />
-          {tab === 'overview' ? <div role="tabpanel" aria-label="Overview"><ClueRow c={c} /><HintsRow c={c} /><ArrivalRow c={c} /><ActivityRow c={c} /><GetsRow c={c} /><SpotRow c={c} /></div>
-            : <div role="tabpanel" aria-label={TABS.find(([k]) => k === tab)![1]} className="cp-tab">{tab === 'arrival' ? <ArrivalTab c={c} /> : tab === 'activity' ? <ActivityTab c={c} /> : <PlacementTab c={c} />}</div>}
+          <div role="tabpanel" aria-label={TABS.find(([k]) => k === tab)![1]}>{tab === 'do' ? <WhatPlayersDo c={c} /> : <HidingAndPrinting c={c} />}</div>
         </main>
       </div>
     </div>

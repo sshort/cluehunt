@@ -495,11 +495,11 @@ export function useLiftedDraft(draft: Hunt): Hunt {
   return useMemo(() => (hasPuzzleTeams(draft) ? liftPuzzleTeams(structuredClone(draft)) : draft), [draft]);
 }
 
-/** Open a checkpoint in the Builder (its Activity tab, or a Builder team's version of it). */
+/** Open a checkpoint in the Builder at its physical puzzle (or a Builder team's version of it). */
 export function openCheckpoint(stopId: string, teamId = '') {
   sessionStorage.setItem('cluehunt.build.sel', stopId);
   sessionStorage.setItem('cluehunt.build.team', teamId);
-  sessionStorage.setItem('cluehunt.build.tab', 'activity');
+  sessionStorage.setItem('cluehunt.build.tab', 'puzzle');
 }
 
 /** Who plays a puzzle at its checkpoint: "Team Elves, Default clues"; '' for nobody. */
@@ -508,27 +508,7 @@ export function playedByNames(p: MadePuzzle, hunt: Hunt): string {
 }
 
 /**
- * The physical puzzle one version of a checkpoint plays, as a plain choice (the Overview, and a team
- * following the default): none, one that's here, or one of the hunt's not at a checkpoint. `onMore`
- * goes to the At the checkpoint tab, for the Workshop and team cards.
- */
-export function PuzzleChoice({ stop, team, disabled, onMore }: { stop: Stop; team?: ClueSet; disabled?: boolean; onMore: () => void }) {
-  const { hunt, set } = useDraftPuzzles();
-  const here = puzzlesAt(hunt, stop.id);
-  const waiting = (hunt.puzzles ?? []).filter((p) => !puzzlePlaced(p, hunt));
-  const mine = puzzleFor(hunt, stop.id, team?.id ?? '');
-  if (!here.length && !waiting.length) return <span className="muted" style={{ fontSize: 14 }}>None here. {!disabled && <button type="button" className="linklike cp-link" onClick={onMore}>Add a puzzle</button>}</span>;
-  return (
-    <select className="fld sm" aria-label="Physical puzzle" disabled={disabled} value={mine?.id ?? ''} onChange={(e) => set((h) => choosePuzzleFor(h, stop.id, team?.id ?? '', e.target.value))}>
-      <option value="">None</option>
-      {here.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}</option>)}
-      {waiting.length > 0 && <optgroup label="This hunt’s puzzles not at a checkpoint">{waiting.map((p) => <option key={p.id} value={p.id}>{nameAndKind(p)}</option>)}</optgroup>}
-    </select>
-  );
-}
-
-/**
- * A checkpoint's physical puzzles (its At the checkpoint tab): what's here and who plays each, and
+ * A checkpoint's physical puzzles (its Physical puzzle step): what's here and who plays each, and
  * adding one, from this hunt's puzzles not at a checkpoint yet or from the Workshop (copied into the
  * hunt). In a Builder team's version (`team`), which puzzle that team plays, and what its team
  * card says. The answers are the checkpoint's own (and each team's, in its version).

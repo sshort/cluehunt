@@ -81,15 +81,14 @@ On a server game, each person can have a role:
 
 Each stop (the app calls it a **checkpoint**) is one place players go. The list groups them by zone, numbers them, marks the finale with a star, and says what each one still needs (a clue, a picture, GPS, something to do).
 
-The editor opens on **Overview**: the whole checkpoint in the order players meet it (clue, hints, arrival, at the checkpoint, what they get, hiding spot), with words edited in place. Three tabs hold what needs more room:
+The editor has two tabs:
 
-- **Arrival** — how players prove they're there, the code, and the photo or picture to recognise
-- **At the checkpoint** — physical puzzle, mini-game settings, question, and the Games Master's check
-- **Placement** — hiding spot, backup, pin, GPS, and hot or cold
+- **What players do** — numbered steps in the order players meet them: the clue and hints, how they arrive, a physical puzzle, a mini-game, your message, a question, the Games Master's check, then what they get. Only the steps this checkpoint uses are listed. Press one to edit it (one opens at a time), or use the **+** buttons to add another.
+- **Hiding and printing** — for whoever sets it up: the code and whether its QR card or tag is made, the hiding spot and backup, and the map, GPS and hot or cold
 
-If the hunt has Builder teams, pick **Default** or a team beside the checkpoint's name. A team can have its own clue, hints, photo or picture, puzzle (and team card), mini-game, and question, each on its own: anything else follows the default. A team's own mini-game needs a default one to differ from. The name, code, arrival method, instruction and hiding spot are shared by every team.
+If the hunt has Builder teams, pick **Default** or a team beside the checkpoint's name. A team can have its own clue, hints, photo or picture, puzzle (and team card), mini-game, and question, each on its own: anything else follows the default. A team's own mini-game needs a default one to differ from. The name, code, arrival method, message, Games Master check and hiding spot are shared by every team.
 
-On a phone, tap a checkpoint, then **Edit all details**: the overview is a list to read, and each row opens full screen.
+On a phone, tap a checkpoint, then **Edit all details**: both tabs are one list, and each step opens full screen.
 
 For every stop you can set:
 
@@ -410,7 +409,7 @@ Messages and announcements can be sent as ready-made or typed by the Games Maste
 
 ### Hot or cold
 
-**Stop → Placement → Hot or cold**
+**Checkpoint → Hiding and printing → Map and GPS → Hot or cold**
 
 - Turn it on for outdoor stops.
 - Set **Unlocks after (seconds at this checkpoint)** (30 by default; **Scoring → Hot or cold → Unlocks after** sets every checkpoint at once) and **Target circle (m)**.

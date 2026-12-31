@@ -76,7 +76,7 @@ export function huntIssues(h: Hunt, made?: { setup: SetupItem[]; slug: string })
 
   if (f.hotCold) {
     const noGps = h.stops.filter((s) => s.hotCold.enabled && !plannedGps(s));
-    if (noGps.length) out.push({ text: `${plural(noGps.length, 'uses', 'use')} hot or cold with no real GPS location: set one in Placement or on the route walk, or the meter has no target`, fix: at(noGps, 'place') });
+    if (noGps.length) out.push({ text: `${plural(noGps.length, 'uses', 'use')} hot or cold with no real GPS location: set one under Map and GPS or on the route walk, or the meter has no target`, fix: at(noGps, 'place') });
   }
 
   // Reference photos made from a puzzle's picture, which has changed since (or the version plays another puzzle now).

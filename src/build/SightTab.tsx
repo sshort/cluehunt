@@ -231,7 +231,7 @@ export function SightTab({ stop, hunt, teamId }: { stop: Stop; hunt: Hunt; teamI
         </label>
       </div>
       {sight.refs.length > 0 && <PictureTest kind="sight" hunt={hunt} stop={baseStop} teamId={teamId ?? ''} />}
-      {!plannedGps(stop) && <span className="small muted">This checkpoint has no GPS location, so the camera opens anywhere. Set one in Placement (or with Set GPS here on a phone) to open it only nearby.</span>}
+      {!plannedGps(stop) && <span className="small muted">This checkpoint has no GPS location, so the camera opens anywhere. Set one on Hiding and printing (or with Set GPS here on a phone) to open it only nearby.</span>}
     </>
   );
 }
