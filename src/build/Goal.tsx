@@ -39,7 +39,7 @@ export function GoalSection() {
     if (next === ending) return;
     const m = hunt.mysteryWord;
     const elsewhere = next === 'word' && m && last && m.stopId !== last.id ? hunt.stops.find((s) => s.id === m.stopId) : undefined;
-    if (elsewhere && !confirm(`${mysteryTitle(hunt)} is asked for at ${elsewhere.name}. Ask for it on the lock’s letter wheels at the end instead? ${elsewhere.name} keeps its current answer; change it on its At the checkpoint tab.`)) return;
+    if (elsewhere && !confirm(`${mysteryTitle(hunt)} is asked for at ${elsewhere.name}. Ask for it on the lock’s letter wheels at the end instead? ${elsewhere.name} keeps its current answer; change it on its What players do tab.`)) return;
     set((h) => setEnding(h, next));
   };
 

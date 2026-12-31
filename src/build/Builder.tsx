@@ -835,7 +835,7 @@ function MapSection() {
             </label>
           ))}
         </div>
-        <span className="small muted">The Games Master’s map and each checkpoint’s Placement tab follow this.{hunt.venueMap ? '' : ' (Chosen from what this hunt has: pick one to keep it.)'}</span>
+        <span className="small muted">The Games Master’s map and each checkpoint’s Hiding and printing tab follow this.{hunt.venueMap ? '' : ' (Chosen from what this hunt has: pick one to keep it.)'}</span>
       </section>
       <section className="card r16">
         <h2 style={{ fontSize: 16, fontWeight: 600 }}>Players’ screens</h2>
@@ -865,7 +865,7 @@ function MapSection() {
         </div>
         <TargetCircles hunt={hunt} set={set} sel={sel} setSel={setSel} />
         <GoogleMapsPanel hunt={hunt} />
-        <span className="small muted">Each checkpoint’s Placement tab can also take a pasted map link, the place its photo was taken, or a reading from your phone at the spot.</span>
+        <span className="small muted">Each checkpoint’s Hiding and printing tab can also take a pasted map link, the place its photo was taken, or a reading from your phone at the spot.</span>
         <label className="row small" style={{ gap: 8, alignItems: 'flex-start', borderTop: '1px solid var(--line)', paddingTop: 12 }}>
           <input type="checkbox" checked={!!hunt.trackTeams} onChange={(e) => set((h) => { if (e.target.checked) h.trackTeams = true; else delete h.trackTeams; })} style={{ marginTop: 3 }} />
           <span><b>Show where teams are on the Games Master’s map</b> <span className="muted">(off by default). For big outdoor trails: while a team plays, its phones share their location about once a minute, only with the Games Master. Players are told when they join and see a note while it’s on.</span></span>

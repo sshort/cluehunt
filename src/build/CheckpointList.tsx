@@ -209,8 +209,8 @@ export function CheckpointList({ hunt, selectedId, onSelect, wide, onEditAll, ca
   );
 }
 
-/** The spot at a glance, on the Overview: photo, description and GPS (edited on Placement). */
-export function SpotSummary({ stop, onPlace }: { stop: Stop; onPlace?: () => void }) {
+/** The spot at a glance, to read: photo, description and GPS. */
+export function SpotSummary({ stop }: { stop: Stop }) {
   const g = E.plannedGps(stop);
   const desc = stop.findMe && !PLACEHOLDER.test(stop.findMe) ? stop.findMe : '';
   if (!stop.spotPhoto && !desc && !g) return null;
@@ -221,7 +221,6 @@ export function SpotSummary({ stop, onPlace }: { stop: Stop; onPlace?: () => voi
         {desc && <span>{desc}</span>}
         <span className="muted">{g ? <>📍 {E.GPS_SOURCE[g.by]}{g.acc !== undefined ? ` (±${Math.round(g.acc)} m)` : ''} · <a href={mapsPointUrl(g)} target="_blank" rel="noreferrer">Google Maps</a></> : 'No GPS location'}</span>
       </span>
-      {onPlace && <button className="ghost sm" onClick={onPlace}>Open placement</button>}
     </div>
   );
 }

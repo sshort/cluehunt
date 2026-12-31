@@ -1797,6 +1797,16 @@ hunt design, so they now live in **Games Master → Event day** (`/gm/:slug/day`
 - **Rollback:** no data or schema change, so redeploy the image before it, or revert the PR. `main` before
   it was commit `2317ddd` (tag `before-checkpoint-editor-redesign`).
 
+### The checkpoint editor as steps (2026-12-31)
+
+- **Two tabs** replace Overview, Arrival, At the checkpoint and Placement: **What players do** (numbered
+  steps, only the ones in use, one open at a time) and **Hiding and printing** (code and tags, spot, map).
+  A phone shows both as one list. All in `src/build/CheckpointEditor.tsx`.
+- **Links** from Issues, Puzzles and Teams still say `arrival`, `activity` or `place`; `stepFor` turns
+  each into the step it's about.
+- **Next:** a mini-game picker in place of the row of games, and simpler puzzles for teams.
+- **Rollback:** no data or schema change, so redeploy the image before it, or revert the PR.
+
 ### Tags, filters and sorting in Your games (2026-12-24)
 
 - **Storage:** `games.tags`, a JSON list of strings (migration `018_game_tags`). They belong to the game,

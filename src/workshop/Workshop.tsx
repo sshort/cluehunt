@@ -65,7 +65,7 @@ function WorkshopBody() {
         <span className="small muted" role="status">{saving ? 'Saving…' : puzzles ? 'All changes saved' : ''}</span>
       </div>
       <p className="muted" style={{ lineHeight: 1.5, margin: 0 }}>
-        Make and test physical puzzles here before any hunt needs them: preview them, download the print and Cricut files, and try them out. To use one in a hunt, pick it on a checkpoint’s <b>At the checkpoint</b> tab (or the hunt’s Puzzles tab): the hunt gets its own copy, so changing it here later doesn’t change a hunt you’ve already printed for. The hunt offers to update instead.
+        Make and test physical puzzles here before any hunt needs them: preview them, download the print and Cricut files, and try them out. To use one in a hunt, pick it on a checkpoint’s <b>What players do</b> tab (or the hunt’s Puzzles tab): the hunt gets its own copy, so changing it here later doesn’t change a hunt you’ve already printed for. The hunt offers to update instead.
       </p>
       {error && <div className="err small" role="alert">{error}</div>}
       {puzzles === null ? <span className="muted">Loading…</span> : <>

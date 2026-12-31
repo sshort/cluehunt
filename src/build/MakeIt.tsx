@@ -138,7 +138,7 @@ function Check({ p, hunt, variants, these, kind, workshop, onArrival, arrivalHre
   if (kind === 'sight' && stop && !workshop) {
     if (these.length > 1) return <p className="small muted">Pick a team under Making for, to test its puzzle with the camera.</p>;
     const v = these[0];
-    if (!stopVersion(hunt, stop, v.key).sight?.refs.length) return <p className="small" style={{ color: 'var(--brass-text)' }}>No reference photo yet: add one on <Link to={arrivalHref} onClick={() => onArrival(v.key)}>the checkpoint’s Arrival tab</Link> (Use {p.name}’s picture).</p>;
+    if (!stopVersion(hunt, stop, v.key).sight?.refs.length) return <p className="small" style={{ color: 'var(--brass-text)' }}>No reference photo yet: add one on <Link to={arrivalHref} onClick={() => onArrival(v.key)}>the checkpoint’s arrival step</Link> (Use {p.name}’s picture).</p>;
     return <PictureTest kind="sight" hunt={hunt} stop={stop} teamId={v.key} />;
   }
   const shows = (p.kind === 'jigsaw' || (p.kind === 'tangram' && p.face === 'picture')) ? p.answerOnPicture : true;

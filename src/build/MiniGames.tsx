@@ -70,7 +70,7 @@ export function MiniGamesSection() {
       </div>
       <p className="muted" style={{ fontSize: 14, lineHeight: 1.5, maxWidth: 820 }}>
         Play each mini-game as players will, and try its settings. Nothing here changes the hunt: to use one,
-        open a checkpoint and choose it on its <b>At the checkpoint</b> tab. Load a checkpoint’s game below to
+        open a checkpoint and choose it on its <b>What players do</b> tab. Load a checkpoint’s game below to
         play exactly what its players get.
       </p>
 
@@ -146,7 +146,7 @@ export function MiniGamesSection() {
 
           <div className="note" style={{ marginTop: 2 }}>
             <span className="grow">{challenge.kind === 'activity'
-              ? 'The app can’t see an activity done away from the phone, so it takes the team’s word for it. To check it yourself, tick “The Games Master checks before the team moves on” on the checkpoint’s At the checkpoint tab.'
+              ? 'The app can’t see an activity done away from the phone, so it takes the team’s word for it. To check it yourself, add a Games Master check on the checkpoint’s What players do tab.'
               : 'The server replays the player’s moves, so a preview here can’t skip a checkpoint. Leave the picture blank for a generated one.'}</span>
           </div>
 

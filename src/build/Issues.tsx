@@ -11,10 +11,10 @@ import { freshFingerprints, viewFromPicture } from './SightTab';
 import { moveToWorkshop } from './Puzzles';
 import { stalePuzzleRefs } from '../shared/sightPuzzle';
 
-const TAB_NAMES = { clue: 'Overview', arrival: 'Arrival', activity: 'At the checkpoint', place: 'Placement' } as const;
+const TAB_NAMES = { clue: 'Clue', arrival: 'How they arrive', activity: 'What players do', place: 'Map and GPS' } as const;
 const PAGE_NAMES: Record<string, string> = { features: 'How it plays', goal: 'Goal', puzzles: 'Puzzles', teams: 'Teams', print: 'Print', tags: 'Print → Tags' };
 
-/** Open a checkpoint in the Builder at one of its tabs (in a team's version), as Puzzles does. */
+/** Open a checkpoint in the Builder at one of its steps (in a team's version), as Puzzles does. */
 export function openCheckpointAt(stopId: string, tab: string, teamId = '') {
   sessionStorage.setItem('cluehunt.build.sel', stopId);
   sessionStorage.setItem('cluehunt.build.tab', tab);

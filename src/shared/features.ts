@@ -129,7 +129,7 @@ export function gameWarnings(h: Hunt): GameWarning[] {
   const offLock = f.cryptex ? [] : h.stops.filter((s) => s.type === 'Lockbox');
   count(offLock, '{is a Lockbox|are Lockboxes} with no lock at the end', 'set one on Goal, or change how players arrive', at(offLock, 'arrival'));
   const noGame = h.stops.filter((s) => s.type === 'Mini-game' && !s.challenge);
-  count(noGame, '{is|are} a Mini-game checkpoint with no game', 'choose one on the checkpoint’s At the checkpoint tab', at(noGame, 'activity'));
+  count(noGame, '{is|are} a Mini-game checkpoint with no game', 'choose one on the checkpoint’s What players do tab', at(noGame, 'activity'));
   if (!f.answers) count(h.stops.filter((s) => s.answer).length, '{has|have} an answer', 'it’s skipped, so finding the checkpoint solves it', 'features');
   if (h.clueSets?.length && !f.teams) w.push({ text: 'Builder teams need Teams switched on.', fix: 'features' });
   if (h.clueSets?.length && !f.answers && h.clueSets.some((set) => Object.values(set.overrides).some((o) => o.answer))) w.push({ text: 'Team answer overrides need Answers switched on.', fix: 'features' });
@@ -138,11 +138,11 @@ export function gameWarnings(h: Hunt): GameWarning[] {
   if (!f.phases) count(h.stops.filter((s) => s.phaseId).length, '{belongs|belong} to a phase', 'they’re open all the time', 'features');
   if (f.photo) {
     const none = h.stops.filter((s) => s.type === 'Photo' && !photoCovered(h, s));
-    count(none, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo on the checkpoint’s Arrival tab (or one in every team’s version); until then players type the code', at(none, 'arrival'));
+    count(none, '{is a Photo checkpoint|are Photo checkpoints} with no photo yet', 'add the photo in the checkpoint’s arrival step (or one in every team’s version); until then players type the code', at(none, 'arrival'));
   }
   if (f.sight) {
     const none = h.stops.filter((s) => s.type === 'Sight' && !sightCovered(h, s));
-    count(none, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one on the checkpoint’s Arrival tab (or one in every team’s version); until then players type its code', at(none, 'arrival'));
+    count(none, '{is a Sight checkpoint|are Sight checkpoints} with no reference photo yet', 'take one in the checkpoint’s arrival step (or one in every team’s version); until then players type its code', at(none, 'arrival'));
     // Reference photos fingerprinted before the square views (SightRef.fp) match tilted or distant views less well.
     const stale = (x?: { refs: { photo?: string; fp?: number }[] }) => !!x?.refs.some((r) => !!r.photo && r.fp !== SIGHT_FP);
     const old = h.stops.filter((s) => s.type === 'Sight' && (stale(s.sight) || (h.clueSets ?? []).some((c) => stale(c.overrides[s.id]?.sight))));

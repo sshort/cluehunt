@@ -1,5 +1,5 @@
 // The venue's plan pictures with their checkpoints: tabs for each floor when there's more than one, and
-// on each only the checkpoints (and team pieces) on it. Builder, Placement and the Games Master use it.
+// on each only the checkpoints (and team pieces) on it. The Builder (and its Map and GPS) and the Games Master use it.
 import type { ComponentProps } from 'react';
 import * as E from '../shared/engine';
 import type { Hunt } from '../shared/types';

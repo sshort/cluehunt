@@ -1,6 +1,6 @@
 // "This photo was taken here": a phone photo uploaded for a checkpoint (its spot photo, a Sight or Photo
 // reference) usually records where it was taken. That's offered as the checkpoint's location, beside
-// the upload and on Placement, without changing anything until the organiser says so.
+// the upload and on Map and GPS, without changing anything until the organiser says so.
 import { useSyncExternalStore } from 'react';
 import * as E from '../shared/engine';
 import type { Stop } from '../shared/types';
