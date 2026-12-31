@@ -583,6 +583,12 @@ button.cp-step-head:hover { background: var(--paper); }
 .cp-step-tags:not(:empty) { margin-top: 4px; }
 .cp-step-do { flex: none; font-size: 13px; font-weight: 600; border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; background: #fff; }
 .cp-step-body { display: flex; flex-direction: column; gap: 18px; padding: 4px 24px 22px 66px; }
+.puzzle-pick { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 14px; }
+.puzzle-pick-who { flex: 0 0 120px; min-height: 42px; display: flex; align-items: center; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.puzzle-pick .grow { flex: 1 1 260px; max-width: 520px; }
+.game-picker { width: min(640px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 48px); overflow-y: auto; }
+.game-pick { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.4; }
+.game-pick button { flex: none; min-height: 40px; }
 .cp-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
 .cp-add .needs-tag { align-self: center; }
 .cp-part-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 12px; min-height: 28px; }

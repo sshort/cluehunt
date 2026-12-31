@@ -84,6 +84,7 @@ Each stop (the app calls it a **checkpoint**) is one place players go. The list 
 The editor has two tabs:
 
 - **What players do** — numbered steps in the order players meet them: the clue and hints, how they arrive, a physical puzzle, a mini-game, your message, a question, the Games Master's check, then what they get. Only the steps this checkpoint uses are listed. Press one to edit it (one opens at a time), or use the **+** buttons to add another.
+  **+ Mini-game** lists every game, with **Try it** for each. A physical puzzle has a line for the default and one for each team.
 - **Hiding and printing** — for whoever sets it up: the code and whether its QR card or tag is made, the hiding spot and backup, and the map, GPS and hot or cold
 
 If the hunt has Builder teams, pick **Default** or a team beside the checkpoint's name. A team can have its own clue, hints, photo or picture, puzzle (and team card), mini-game, and question, each on its own: anything else follows the default. A team's own mini-game needs a default one to differ from. The name, code, arrival method, message, Games Master check and hiding spot are shared by every team.
