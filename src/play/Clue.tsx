@@ -106,7 +106,7 @@ function ClueBody() {
     if (!d.ok) {
       fx.fail();
       // The riddle's answer typed into the password box: keep it, it goes in next.
-      const isAnswer = r.kind === 'unknown' && !!stop?.answer && E.checkAnswer(stop.answer, code, hunt.seal?.salt);
+      const isAnswer = r.kind === 'unknown' && !!stop?.answer && stop.answer.match !== 'any' && E.checkAnswer(stop.answer, code, hunt.seal?.salt);
       const who = stop?.type === 'Live staff' ? 'the password the staff member whispers' : 'the code from inside';
       setMsg({ ok: false, text: isAnswer ? `That’s the answer, so hold on to it! This box comes first: type ${who}, then the answer box opens.` : r.kind === 'unknown' ? (stop?.type === 'Live staff' ? 'That isn’t the password. Ask the staff member for it, or message the Games Master.' : 'That isn’t it. Check the code inside the cache.') : d.text });
       return;
@@ -215,8 +215,8 @@ function ClueBody() {
               {stop.instruction && <div className="note"><IconBulb size={18} style={{ flex: 'none', marginTop: 1 }} />{stop.instruction}</div>}
               <label className="lbl" style={{ color: 'var(--ink)', ...(midway && { fontSize: 17, lineHeight: 1.4 }) }}>{stop.answer.prompt}
                 <div className="row">
-                  <input className="fld grow" placeholder="Digit or word" value={input} inputMode={stop.answer.match === 'number' ? 'numeric' : 'text'} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && check()} style={{ fontWeight: 400 }} />
-                  <button className="btn" onClick={check} disabled={!input.trim() || !!blocked}>Check</button>
+                  <input className="fld grow" placeholder={stop.answer.match === 'any' ? 'Your answer' : 'Digit or word'} maxLength={stop.answer.match === 'any' ? 500 : undefined} value={input} inputMode={stop.answer.match === 'number' ? 'numeric' : 'text'} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && check()} style={{ fontWeight: 400 }} />
+                  <button className="btn" onClick={check} disabled={!input.trim() || !!blocked}>{stop.answer.match === 'any' ? 'Send' : 'Check'}</button>
                 </div>
               </label>
             </>

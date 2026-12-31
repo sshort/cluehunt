@@ -53,7 +53,9 @@ export interface PhotoStop {
    */
   rivals?: PhotoRef[];
 }
-export type MatchRule = 'exact' | 'list' | 'number';
+export const MATCH_RULES = ['exact', 'list', 'number', 'any'] as const;
+/** How a typed answer is matched. 'any': whatever they type, as long as it isn't blank (`value` stays ''). */
+export type MatchRule = (typeof MATCH_RULES)[number];
 
 export interface HotColdConfig {
   enabled: boolean;

@@ -5,6 +5,7 @@
 //   crew:      setup checklist, kit and item labels
 // Checkpoint stickers and QR cards are documents of their own (Print → Stickers and Tags).
 // Pure: the caller passes the links and a QR drawer, so this runs in tests too.
+import { acceptedText } from './seal';
 import { stopVersion, teamMark } from './clueSets';
 import { combination, dayFromHunt, dayLine, finaleIndex, lockName, physicalLock, secondLockCodeText, stopLabel, type EventDay } from './engine';
 import { effectiveHunt, featuresOf } from './features';
@@ -220,7 +221,7 @@ function hostScript(p: PackInput): string {
   const versionRows = (s: Stop): string[] => [
     `<tr><th>Clue</th><td>${nl(s.clue)}</td></tr>`,
     s.challenge ? `<tr><th>Mini-game</th><td>${esc(s.challenge.title)}</td></tr>` : '',
-    s.answer ? `<tr><th>Answer</th><td><b>${esc(s.answer.match === 'list' ? s.answer.value.split(/[,|]/).map((x) => x.trim()).filter(Boolean).join(' / ') : s.answer.value)}</b>${s.answer.match === 'list' ? ' <span class="muted">(any of these)</span>' : ''}${s.answer.prompt ? ` <span class="muted">(asks: ${esc(s.answer.prompt)})</span>` : ''}</td></tr>` : '',
+    s.answer ? `<tr><th>Answer</th><td><b>${esc(s.answer.match === 'list' ? s.answer.value.split(/[,|]/).map((x) => x.trim()).filter(Boolean).join(' / ') : acceptedText(s.answer))}</b>${s.answer.match === 'list' ? ' <span class="muted">(any of these)</span>' : ''}${s.answer.prompt ? ` <span class="muted">(asks: ${esc(s.answer.prompt)})</span>` : ''}</td></tr>` : '',
     f.hints && s.hints.some(Boolean) ? `<tr><th>Hints</th><td><ol>${s.hints.filter(Boolean).map((h) => `<li>${esc(h)}</li>`).join('')}</ol></td></tr>` : '',
   ];
   // Printing for every team (no one team picked): each Builder team's own versions, so the host can

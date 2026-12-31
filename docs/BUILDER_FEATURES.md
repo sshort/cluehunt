@@ -218,6 +218,7 @@ Turn on **Answers** to make players answer a question after finding a stop.
   - **Exact, ignore capitals**
   - **Any from a list (comma-separated)**
   - **Number only**
+  - **Any text** — whatever players type is right, as long as it isn't blank. The accepted answer stays empty. Only typing counts: scanning a code doesn't answer it.
 
 Wrong answers can cost points (set in **Hints & scoring**).
 

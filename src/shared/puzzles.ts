@@ -376,7 +376,7 @@ export function placePuzzle(h: Hunt, p: MadePuzzle, stopId: string): void {
   }
   p.stopId = to ? to.id : '';
   if (to && !puzzlesAt(h, to.id).some((x) => x.id !== p.id)) delete to.puzzleId; // the only one: everyone's
-  if (to && !to.answer?.value?.trim() && puzzleWord(p.answer) && !puzzleAnswerOptional(p)) {
+  if (to && to.answer?.match !== 'any' && !to.answer?.value?.trim() && puzzleWord(p.answer) && !puzzleAnswerOptional(p)) {
     to.answer = { prompt: to.answer?.prompt || 'What word does the puzzle show?', value: puzzleWord(p.answer).toLowerCase(), match: 'exact' };
     h.features = { ...h.features, answers: true };
   }

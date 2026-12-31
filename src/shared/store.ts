@@ -1191,7 +1191,8 @@ export function scanAnswer(me: { player: Player; team: Team }, text: string): (E
   if (!/^[A-Za-z][A-Za-z '-]{0,59}$/.test(word)) return null; // links and checkpoint codes go to scanCode
   const { hunt, session, st, team } = ctx(me.team.id);
   const stop = st.stop;
-  if (!stop?.answer || !E.checkAnswer(stop.answer, word, hunt.seal?.salt)) return null;
+  // Any text will do: that's for typing, or a stray QR code would solve it.
+  if (!stop?.answer || stop.answer.match === 'any' || !E.checkAnswer(stop.answer, word, hunt.seal?.salt)) return null;
   const r = E.submitAnswer(hunt, st, session, word, me.player.id, clock(team));
   if (r.kind !== 'solved') return null;
   append(team.session, r.events);

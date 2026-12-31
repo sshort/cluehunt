@@ -60,6 +60,7 @@ export function normalizeCode(s: string): string {
 
 export function checkAnswer(answer: NonNullable<Stop['answer']>, input: string, salt?: string): boolean {
   if (answer.hashes) return salt !== undefined && sealedAnswerMatches(answer, salt, input);
+  if (answer.match === 'any') return !!input.trim();
   const got = normalize(input);
   if (!got) return false;
   switch (answer.match) {

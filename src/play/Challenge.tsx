@@ -105,8 +105,8 @@ export function StopChallenge({ stop }: { stop: Stop }) {
       {asking && stop.answer && (
         <label className="lbl" style={{ color: 'var(--ink)', fontSize: 17, lineHeight: 1.4 }}>{stop.answer.prompt}
           <div className="row">
-            <input className="fld grow" placeholder="Digit or word" value={input} inputMode={stop.answer.match === 'number' ? 'numeric' : 'text'} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && input.trim() && check()} />
-            <button className="btn" onClick={check} disabled={!input.trim()}>Check</button>
+            <input className="fld grow" placeholder={stop.answer.match === 'any' ? 'Your answer' : 'Digit or word'} maxLength={stop.answer.match === 'any' ? 500 : undefined} value={input} inputMode={stop.answer.match === 'number' ? 'numeric' : 'text'} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && input.trim() && check()} />
+            <button className="btn" onClick={check} disabled={!input.trim()}>{stop.answer.match === 'any' ? 'Send' : 'Check'}</button>
           </div>
         </label>
       )}

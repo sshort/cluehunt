@@ -132,7 +132,7 @@ export function clueSetPublishProblem(hunt: Hunt): string | null {
     if (names.has(name.toLowerCase())) return `Team name “${name}” is used twice.`;
     names.add(name.toLowerCase());
     for (const [stopId, override] of Object.entries(set.overrides)) {
-      if (override.answer && !override.answer.value.trim()) {
+      if (override.answer && override.answer.match !== 'any' && !override.answer.value.trim()) {
         return `${name}: add an accepted answer for ${hunt.stops.find((stop) => stop.id === stopId)?.name ?? 'a checkpoint'}.`;
       }
       const stop = hunt.stops.find((x) => x.id === stopId);

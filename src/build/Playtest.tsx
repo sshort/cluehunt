@@ -1,4 +1,5 @@
 // Preview (once called Playtest): runs the real engine against the draft, in memory only.
+import { acceptedText } from '../shared/seal';
 import { OrgNav } from '../components/OrgNav';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -146,7 +147,7 @@ export function Playtest() {
                   </div>
                 </div>
                 <div className="row wrap" style={{ alignItems: 'flex-end' }}>
-                  <label className="lbl small" style={{ flex: '1 1 200px' }}>{isFinale ? `Try a combination (correct: ${E.combination(hunt)})` : `Try an answer${cur.answer ? ` (correct: ${cur.answer.value})` : ''}`}
+                  <label className="lbl small" style={{ flex: '1 1 200px' }}>{isFinale ? `Try a combination (correct: ${E.combination(hunt)})` : `Try an answer${cur.answer ? ` (correct: ${acceptedText(cur.answer)})` : ''}`}
                     <input className="fld sm" placeholder="Type what a guest might enter" value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && check()} />
                   </label>
                   <button className="ghost" style={{ height: 42 }} onClick={check}>Check</button>

@@ -5,6 +5,8 @@
 // file, so it opens on any server). Never live data: no teams, players, events,
 // scheduled announcements, or setup and packing progress, going out or coming in.
 // Imports are checked and filled with defaults so a hand-edited file can't break play.
+import { acceptedText } from './seal';
+import { MATCH_RULES, type MatchRule } from './types';
 import { isLockKind, maxWheels, WHEELS } from './locks';
 import { isChimesMelody } from './xmas';
 import { JIGSAW_LIMITS } from './puzzleJigsaw';
@@ -123,11 +125,13 @@ function csvCell(v: unknown): string {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+const cleanMatch = (x: unknown): MatchRule => MATCH_RULES.find((m) => m === x) ?? 'exact';
+
 /** One row per stop, for a spreadsheet or a printed run sheet. */
 export function stopsCsv(hunt: Hunt, tagUrl: (code: string) => string): string {
   const head = ['#', 'Name', 'Phase', 'Location', 'Zone', 'Type', 'Code', 'Link (QR / NFC)', 'Challenge', 'Clue', 'Answer', 'Digit', 'Hint 1', 'Hint 2', 'Hint 3', 'Find me', 'Backup spot', 'Est. min', 'Hot or cold', 'Lat', 'Lng', 'GPS set by'];
   const rows = hunt.stops.map((s, i) => [
-    i + 1, s.name, hunt.phases?.find((p) => p.id === s.phaseId)?.name ?? '', s.location, s.zone, s.type, s.code, tagUrl(s.code), s.challenge ? `${s.challenge.kind}: ${s.challenge.title}` : '', s.clue, s.answer?.value ?? '', s.digit ?? '',
+    i + 1, s.name, hunt.phases?.find((p) => p.id === s.phaseId)?.name ?? '', s.location, s.zone, s.type, s.code, tagUrl(s.code), s.challenge ? `${s.challenge.kind}: ${s.challenge.title}` : '', s.clue, s.answer ? acceptedText(s.answer) : '', s.digit ?? '',
     ...s.hints, s.findMe, s.backupSpot, s.estMin, s.hotCold.enabled ? `on, ${s.hotCold.radiusM} m` : 'off', stopGps(s)?.lat ?? '', stopGps(s)?.lng ?? '', stopGps(s) ? GPS_SOURCE[stopGps(s)!.by] : '',
   ]);
   return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
@@ -455,7 +459,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
       type,
       clue: str(s.clue),
       code,
-      ...(ans && str(ans.value) ? { answer: { value: str(ans.value), match: ['exact', 'list', 'number'].includes(ans.match) ? ans.match : 'exact', prompt: str(ans.prompt, 'What did you find?') } } : {}),
+      ...(ans && (str(ans.value) || ans.match === 'any') ? { answer: { value: ans.match === 'any' ? '' : str(ans.value), match: cleanMatch(ans.match), prompt: str(ans.prompt, 'What did you find?') } } : {}),
       ...(str(s.instruction) ? { instruction: str(s.instruction) } : {}),
       ...(s.gmCheck === true ? { gmCheck: true } : {}),
       ...(Number.isInteger(s.digit) && s.digit >= 0 && s.digit <= 9 ? { digit: s.digit } : {}),
@@ -532,7 +536,7 @@ export function parseHuntFile(text: string, base: Hunt): ImportResult {
         ...(cardText ? { cardText } : {}),
         ...(clue ? { clue } : {}),
         ...(hints ? { hints } : {}),
-        ...(override.answer ? { answer: { value: str(answer.value), prompt: str(answer.prompt, stop.answer?.prompt ?? 'What did you find?'), match: ['exact', 'list', 'number'].includes(answer.match) ? answer.match : 'exact' } } : {}),
+        ...(override.answer ? { answer: { value: answer.match === 'any' ? '' : str(answer.value), prompt: str(answer.prompt, stop.answer?.prompt ?? 'What did you find?'), match: cleanMatch(answer.match) } } : {}),
         ...(challenge ? { challenge } : {}),
         ...(photo ? { photo } : {}),
         ...(sight ? { sight } : {}),
