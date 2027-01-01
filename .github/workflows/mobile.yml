@@ -55,7 +55,10 @@ jobs:
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install
       # Signed with the throwaway debug key only: it compiles, but can't go to a store.
-      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
+      - name: Compile
+        run: |
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain > /tmp/gradle.log 2>&1 \
+            || { grep -nE "error:|went wrong|Execution failed|#error" -A4 /tmp/gradle.log | head -60; exit 1; }
         working-directory: mobile/android
 
   ios:
