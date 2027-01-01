@@ -8,6 +8,7 @@ export { playerHelpChoices } from '../../src/shared/messages';
 export { readJoinScan } from '../../src/shared/joinScan';
 export { parseGameLink } from '../../src/shared/slug';
 export { BAND_INFO, bandFor, bandSub, compare, haversineM, smooth, type Band, type Fix } from '../../src/shared/hotcold';
+export * as X from '../../src/shared/xmas';
 export { layoutKey, nextLayout } from '../../src/shared/xmas';
 export { lockType } from '../../src/shared/locks';
 export type { Challenge, Hunt, HuntEvent, Stop } from '../../src/shared/types';

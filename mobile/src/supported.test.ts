@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultChallenge } from '../../src/shared/challenges';
+import { CHALLENGE_KINDS, defaultChallenge } from '../../src/shared/challenges';
 import { sampleHuntDB } from '../../test/fixtures/sedgeford';
 import { needsWebsite, websiteOnly } from './supported';
 
@@ -13,15 +13,19 @@ const hunt = () => {
 };
 
 describe('what the app can’t play yet', () => {
-  it('says nothing about a hunt it can play, the switches included', () => {
-    const h = hunt();
-    h.stops[0].challenge = defaultChallenge('switches');
-    expect(websiteOnly(h)).toEqual([]);
+  it('says nothing about a hunt it can play, whichever mini-game it has', () => {
+    for (const { kind } of CHALLENGE_KINDS) {
+      const h = hunt();
+      h.stops[0].challenge = defaultChallenge(kind);
+      expect(websiteOnly(h), kind).toEqual([]);
+    }
   });
   it('names each missing thing once', () => {
     const h = hunt();
-    h.stops[0].challenge = defaultChallenge('jigsaw');
-    h.stops[1].challenge = defaultChallenge('jigsaw');
+    // Mini-games added to the website after this copy of the app.
+    const later = { ...defaultChallenge('jigsaw'), kind: 'juggling' } as unknown as ReturnType<typeof defaultChallenge>;
+    h.stops[0].challenge = later;
+    h.stops[1].challenge = later;
     h.stops[2].type = 'Photo';
     h.stops[3].type = 'Sight';
     expect(websiteOnly(h)).toHaveLength(3);

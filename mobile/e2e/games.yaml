@@ -1,0 +1,116 @@
+# Every mini-game in turn: each one is opened and pictured. Those that need a finger held, dragged or landed
+# exactly are tried here too, as that part is native.
+appId: com.shortcentral.cluehunt
+---
+- launchApp:
+    clearState: true
+    permissions: { all: allow }
+- repeat:
+    times: 3
+    while: { notVisible: { id: "Starter key or team code", text: "GAME" } }
+    commands:
+      - tapOn: { id: "Starter key or team code" }
+      - eraseText
+      - inputText: GAME
+- pressKey: Enter
+- extendedWaitUntil: { visible: Every mini-game, timeout: 60000 }
+- repeat:
+    times: 3
+    while: { notVisible: { id: "Your name", text: "Pat" } }
+    commands:
+      - tapOn: { id: "Your name" }
+      - eraseText
+      - inputText: Pat
+- pressKey: Enter
+- tapOn: Play solo
+- scrollUntilVisible: { element: Begin the hunt }
+- tapOn: Begin the hunt
+
+- runFlow: { file: game-open.yaml, env: { N: "1", STOP: button } }
+- longPressOn: Hold
+- extendedWaitUntil: { visible: Next clue, timeout: 15000 }
+- tapOn: Next clue
+
+- runFlow: { file: game-open.yaml, env: { N: "2", STOP: switches } }
+- runFlow: { file: game-pass.yaml, env: { STOP: switches } }
+
+- runFlow: { file: game-open.yaml, env: { N: "3", STOP: jigsaw } }
+- runFlow: { file: game-pass.yaml, env: { STOP: jigsaw } }
+
+- runFlow: { file: game-open.yaml, env: { N: "4", STOP: sequence } }
+- runFlow: { file: game-pass.yaml, env: { STOP: sequence } }
+
+- runFlow: { file: game-open.yaml, env: { N: "5", STOP: marble } }
+- runFlow: { file: game-pass.yaml, env: { STOP: marble } }
+
+- runFlow: { file: game-open.yaml, env: { N: "6", STOP: cipher } }
+- runFlow: { file: game-pass.yaml, env: { STOP: cipher } }
+
+- runFlow: { file: game-open.yaml, env: { N: "7", STOP: dial } }
+- runFlow: { file: game-pass.yaml, env: { STOP: dial } }
+
+- runFlow: { file: game-open.yaml, env: { N: "8", STOP: cryptex } }
+- runFlow: { file: game-pass.yaml, env: { STOP: cryptex } }
+
+- runFlow: { file: game-open.yaml, env: { N: "9", STOP: rhythm } }
+- runFlow: { file: game-pass.yaml, env: { STOP: rhythm } }
+
+- runFlow: { file: game-open.yaml, env: { N: "10", STOP: scratch } }
+# Rubbing up and down must clear the frost, not scroll the page.
+- swipe: { from: { id: Scratch card }, direction: UP, duration: 1500 }
+- extendedWaitUntil: { visible: "Rub the frost away.*: [1-9].*", timeout: 10000 }
+- takeScreenshot: rubbed-scratch
+- runFlow: { file: game-pass.yaml, env: { STOP: scratch } }
+
+- runFlow: { file: game-open.yaml, env: { N: "11", STOP: compass } }
+- tapOn: Use the slider instead
+- tapOn: { id: Bearing }
+- extendedWaitUntil: { visible: "Bearing: 1[0-9][0-9]°", timeout: 10000 }
+- takeScreenshot: slid-compass
+- runFlow: { file: game-pass.yaml, env: { STOP: compass } }
+
+- runFlow: { file: game-open.yaml, env: { N: "12", STOP: steady } }
+- tapOn: Start
+- extendedWaitUntil: { visible: Use sliders instead, timeout: 10000 }
+- tapOn: Use sliders instead
+- extendedWaitUntil: { visible: "Tilt left or right: 0°", timeout: 10000 }
+- takeScreenshot: slid-steady
+- runFlow: { file: game-pass.yaml, env: { STOP: steady } }
+
+- runFlow: { file: game-open.yaml, env: { N: "13", STOP: shake } }
+- repeat:
+    times: 12
+    while: { notVisible: Next clue }
+    commands:
+      - tapOn: { text: Charge, optional: true, retryTapIfNoChange: false }
+- extendedWaitUntil: { visible: Next clue, timeout: 15000 }
+- tapOn: Next clue
+
+- runFlow: { file: game-open.yaml, env: { N: "14", STOP: activity } }
+- tapOn: We’ve done it
+- tapOn: Yes, we’re done
+- extendedWaitUntil: { visible: Next clue, timeout: 15000 }
+- tapOn: Next clue
+
+- runFlow: { file: game-open.yaml, env: { N: "15", STOP: cracker } }
+- runFlow: { file: game-pass.yaml, env: { STOP: cracker } }
+
+- runFlow: { file: game-open.yaml, env: { N: "16", STOP: lights } }
+- runFlow: { file: game-pass.yaml, env: { STOP: lights } }
+
+- runFlow: { file: game-open.yaml, env: { N: "17", STOP: sleigh } }
+- runFlow: { file: game-pass.yaml, env: { STOP: sleigh } }
+
+- runFlow: { file: game-open.yaml, env: { N: "18", STOP: chimes } }
+- tapOn: Listen
+- extendedWaitUntil: { visible: "Your turn: 0 of 6", timeout: 30000 }
+- tapOn: Bell G
+- extendedWaitUntil: { visible: "Your turn: 1 of 6|That bell was out of tune.*", timeout: 10000 }
+- takeScreenshot: rung-chimes
+- runFlow: { file: game-pass.yaml, env: { STOP: chimes } }
+
+- runFlow: { file: game-open.yaml, env: { N: "19", STOP: wrapping } }
+- runFlow: { file: game-pass.yaml, env: { STOP: wrapping } }
+
+# The cryptex at the end is numbered with a star, not 20.
+- extendedWaitUntil: { visible: The final clue, timeout: 60000 }
