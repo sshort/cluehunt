@@ -27,7 +27,7 @@ export function HoldButton({ challenge, onDone }: GameProps) {
   const round = 2 * Math.PI * 70;
   return (
     <View style={[k.game, { alignItems: 'center' }]}>
-      <Drag disabled={done} accessible accessibilityRole="button" accessibilityLabel="Hold" accessibilityHint={`Press and hold for ${sec} seconds`} style={[k.middle, { width: 180, height: 180 }]}
+      <Drag disabled={done} accessible accessibilityRole="button" accessibilityLabel="Hold" accessibilityHint={`Press and hold for ${sec} ${sec === 1 ? 'second' : 'seconds'}`} style={[k.middle, { width: 180, height: 180 }]}
         onDown={() => { from.current = performance.now(); setHeld(true); fx('toggle'); }} onUp={() => { if (!held) return; setHeld(false); setPart(0); }}>
         <Svg width={180} height={180} viewBox="0 0 170 170" style={k.fill}>
           <Circle cx={85} cy={85} r={70} fill="none" stroke="#D5D2C8" strokeWidth={10} />
@@ -37,7 +37,7 @@ export function HoldButton({ challenge, onDone }: GameProps) {
           <Text style={{ color: '#fff', fontSize: 18, fontWeight: '600', textAlign: 'center' }}>{done ? 'Open!' : held ? 'Keep holding…' : 'Hold'}</Text>
         </View>
       </Drag>
-      <Foot>Hold for {sec} seconds. Let go and it starts again.</Foot>
+      <Foot>Hold for {sec} {sec === 1 ? 'second' : 'seconds'}. Let go and it starts again.</Foot>
     </View>
   );
 }

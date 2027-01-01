@@ -2,5 +2,10 @@
 appId: com.shortcentral.cluehunt
 ---
 - runScript: unlock.js
-- scrollUntilVisible: { element: "Back to my clue" }
+# Scrolled along the edge: a swipe up the middle would turn the wheel or rub the card instead.
+- repeat:
+    times: 5
+    while: { notVisible: "Back to my clue" }
+    commands:
+      - swipe: { start: "3%,80%", end: "3%,30%", duration: 400 }
 - tapOn: "Back to my clue"
