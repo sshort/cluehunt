@@ -1,0 +1,6 @@
+# The Games Master lets the team past this mini-game.
+appId: com.shortcentral.cluehunt
+---
+- runScript: unlock.js
+- scrollUntilVisible: { element: "Back to my clue" }
+- tapOn: "Back to my clue"

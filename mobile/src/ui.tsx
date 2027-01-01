@@ -1,6 +1,6 @@
 // The app's look: the website player's colours, with native controls. Follows the hunt's
 // Outdoor, Indoor or Automatic choice.
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { E, type Hunt } from './shared';
@@ -18,12 +18,18 @@ export function ThemeProvider({ hunt, children }: { hunt?: Hunt | null; children
   return <Theme.Provider value={(want === 'auto' ? phone === 'dark' : want === 'indoor') ? dark : light}>{children}</Theme.Provider>;
 }
 
+const ToEnd = createContext<() => void>(() => undefined);
+/** Brings the bottom of the page into view, for something that has just appeared there. */
+export const useToEnd = () => useContext(ToEnd);
+
 /** A scrolling page that keeps clear of the notch and the keyboard. `tabs`: there's a tab bar below. */
 export function Page({ children, tabs }: { children: ReactNode; tabs?: boolean }) {
   const c = useColours();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const toEnd = useRef(() => void setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 150)).current;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={tabs ? ['top', 'left', 'right'] : undefined}>
-      <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView>
+      <ScrollView ref={scroll} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets><ToEnd.Provider value={toEnd}>{children}</ToEnd.Provider></ScrollView>
     </SafeAreaView>
   );
 }

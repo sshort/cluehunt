@@ -1,0 +1,9 @@
+# From the clue to mini-game N, and a picture of it.
+appId: com.shortcentral.cluehunt
+---
+- extendedWaitUntil: { visible: "Checkpoint ${N} of .*", timeout: 60000 }
+- scrollUntilVisible: { element: "Play: .*" }
+- tapOn: "Play: .*"
+- extendedWaitUntil: { visible: "Back to my clue|Sound on|.*Sound on", timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: "game-${N}-${STOP}"

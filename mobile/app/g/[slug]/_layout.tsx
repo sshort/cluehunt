@@ -1,7 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { ActivityIndicator } from 'react-native';
 import type { Play } from '../../../src/core/play';
 import { GameProvider, playFor, useGame, useOpenGame } from '../../../src/game';
+import { keepPictures } from '../../../src/pictures';
 import { Button, H1, P, Page, ThemeProvider } from '../../../src/ui';
 
 /** Everything under /g/<slug>: one hunt, opened once and kept in step. */
@@ -14,6 +16,8 @@ export default function GameLayout() {
 function Opened({ play }: { play: Play }) {
   const result = useOpenGame(play);
   useGame(); // draw again when the hunt arrives
+  const { hunt } = play;
+  useEffect(() => { if (hunt) void keepPictures(hunt); }, [hunt]);
   // Someone already playing never waits for signal, and a saved preview will do meanwhile.
   const ready = !!play.view.live.me || (!!play.hunt && result !== 'missing');
   return (

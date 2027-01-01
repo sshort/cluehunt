@@ -37,7 +37,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: mobile
@@ -57,13 +57,38 @@ jobs:
       # Signed with the throwaway debug key only: it compiles, but can't go to a store.
       - name: Compile
         run: |
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain > /tmp/gradle.log 2>&1 \
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --console=plain > /tmp/gradle.log 2>&1 \
             || { grep -nE "error:|went wrong|Execution failed|#error" -A4 /tmp/gradle.log | head -60; exit 1; }
         working-directory: mobile/android
+      - name: Let the emulator use this computer's processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Open it on an Android phone (emulated)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          working-directory: mobile
+          script: bash e2e/android.sh android/app/build/outputs/apk/release/app-release.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screen
+          path: /tmp/android
+          retention-days: 7
+      # For trying on a phone: mobile/README.md says how. Not zipped, so the phone can open it as it is.
+      - run: cp android/app/build/outputs/apk/release/app-release.apk /tmp/cluehunt-android.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          path: /tmp/cluehunt-android.apk
+          archive: false
+          retention-days: 30
 
   ios:
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       EXPO_PUBLIC_SITE: http://localhost:3000
       MAESTRO_CLI_NO_ANALYTICS: 1
@@ -114,7 +139,7 @@ jobs:
           curl -fsSLo /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
           unzip -q /tmp/maestro.zip -d "$HOME"
           echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
-      - name: Play it in the simulator, and check it asks for the camera and location once only
+      - name: Play it in the simulator, mini-games included, and check it asks for the camera and location once only
         env:
           E2E_OUT: ${{ runner.temp }}/e2e
         run: bash mobile/e2e/run.sh "$PWD/$APP"

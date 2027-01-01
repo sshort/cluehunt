@@ -10,4 +10,4 @@ appId: com.shortcentral.cluehunt
 - extendedWaitUntil: { visible: "Switch 1", timeout: 10000 }
 - takeScreenshot: 7-switches
 - tapOn: Switch 1
-- assertVisible: ".* · 1 moves"
+- assertVisible: ".* · 1 move"
