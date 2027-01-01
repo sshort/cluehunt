@@ -109,7 +109,7 @@ function CurrentClue({ play, state: { hunt, session, st }, now }: PlayingProps &
       );
     }
     const game = stop.challenge && !st.challengeDone && (st.found || stop.type === 'Mini-game');
-    if (website && (game || isFinale)) return <OnWebsite play={play} what={website} />;
+    if (website && game) return <OnWebsite play={play} what={website} />;
     if (game) return <Button kind="brass" title={`${stop.type === 'Mini-game' ? 'Play' : 'Solve'}: ${stop.challenge!.title}`} disabled={!!blocked} onPress={() => open('challenge')} />;
     if (isFinale && !(stop.challenge && !st.found)) {
       return (

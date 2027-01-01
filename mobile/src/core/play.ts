@@ -62,9 +62,12 @@ export class Play {
   private listeners = new Set<() => void>();
   private syncing: Promise<void> | null = null;
   private again = false;
+  /** This phone has solved something and not yet heard back how every team stands since: see race. */
+  private unsettled: boolean;
 
   constructor(readonly slug: string, private store: Store, private api: PlayApi, private now: () => number = Date.now) {
     this.v = { slug, published: this.read<Published>('hunt'), live: { ...BLANK, ...this.read<Live>('live') } };
+    this.unsettled = this.solvesWaiting;
   }
 
   /* ---------------- state ---------------- */
@@ -124,6 +127,29 @@ export class Play {
     const hunt = huntForTeam(all, me.team, events);
     const session = E.sessionState(events, me.team.session);
     return { ...me, hunt, session, st: E.deriveTeam(hunt, me.team, events, session) };
+  }
+
+  private get solvesWaiting(): boolean {
+    const ids = new Set(this.v.live.outbox);
+    return this.v.live.events.some((e) => e.kind === 'solved' && ids.has(e.id));
+  }
+
+  /**
+   * At a finale with a second lock on the box: which lock this team opens, and who has the first. Null without one, or
+   * before the team gets there. `checking` until the server has this team's arrival and has said who else was there
+   * before it, so a phone never says "you're first" and then changes its mind.
+   */
+  get race(): { lock: 'first' | 'second'; first: string | null; chosen: boolean; checking: boolean } | null {
+    const s = this.state;
+    const all = this.hunt;
+    if (!s || !all || !E.physicalLock(s.hunt)?.second) return null;
+    const { events, teams } = this.v.live;
+    const states = teams.filter((t) => t.session === s.team.session).map((t) => E.deriveTeam(huntForTeam(all, t, events), t, events, s.session));
+    const lock = E.finaleLock(s.hunt, s.st, states);
+    if (!lock) return null;
+    const first = states.find((o) => o.team.id !== s.team.id && E.finaleLock(s.hunt, o, states) === 'first')?.team.name ?? null;
+    // chosen: the Games Master gave out a lock, so "got here first" may not be true.
+    return { lock, first, chosen: states.some((o) => o.lockChoice), checking: this.unsettled };
   }
 
   /** Updates waiting for signal. */
@@ -228,6 +254,11 @@ export class Play {
         try {
           await this.send();
           await this.fetchNew();
+          if (this.unsettled && !this.solvesWaiting) {
+            this.unsettled = false;
+            this.v = { ...this.v };
+            this.listeners.forEach((l) => l());
+          }
         } catch (err) {
           // Asked to sync again meanwhile (signal may be back): the loop has another go, else it waits for the next one.
           if (!(err instanceof ApiFailure)) console.warn('Sync failed', err);
@@ -322,6 +353,7 @@ export class Play {
   private record(events: E.NewEvent[]) {
     const me = this.me;
     if (!me || !events.length) return;
+    if (events.some((e) => e.kind === 'solved')) this.unsettled = true;
     let t = this.now();
     const added = events.map((e): HuntEvent => ({ ...e, id: this.uid(), t: t++, session: me.team.session }));
     const { live } = this.v;
@@ -393,6 +425,14 @@ export class Play {
     const r = E.tryFinale(s.hunt, s.st, s.session, combo, s.player.id, this.clock);
     this.record(r.events);
     return r;
+  }
+
+  /** The second lock's code, for the finale's combination. Null if that's wrong, which counts as a wrong try. */
+  secondLockCode(combo: string): string | null {
+    const s = this.playing();
+    const code = E.secondLockCode(s.hunt, combo);
+    if (code === null && s.st.stop && s.st.index === E.finaleIndex(s.hunt)) this.record([{ kind: 'finale_wrong', teamId: s.team.id, playerId: s.player.id, stopId: s.st.stop.id, data: { combo } }]);
+    return code;
   }
 
   ping(stopId: string, band: string, acc: number | null) {

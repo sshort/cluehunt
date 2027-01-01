@@ -12,7 +12,7 @@ It exists because iPhones don't reliably keep a web app's camera and location pe
 - All 19 mini-games, with sounds and vibration. Those played by moving the phone (marble run, compass lock, steady hand, shake to charge) also have buttons or sliders. Jigsaw pictures are kept on the phone when the hunt arrives.
 - Playing without signal: everything is kept on the phone and sent later.
 
-Not yet: a finale with two locks, the radar, the leaderboard, and reading NFC tags inside the app (a tapped tag opens the website; its printed code can be typed in). A hunt that needs a two-lock finale says so at the start, and points players to the website.
+Not yet: the radar, the leaderboard, and reading NFC tags inside the app (a tapped tag opens the website; its printed code can be typed in). A hunt with a mini-game newer than the app says so at the start, and points players to the website.
 
 ## How it's laid out
 

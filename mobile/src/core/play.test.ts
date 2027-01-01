@@ -190,3 +190,69 @@ describe('the native player', () => {
     expect(await stored(slug, 'where')).toBe(1);
   });
 });
+
+describe('a finale with a second lock on the box', () => {
+  const boxed = (finish: 'code' | 'host') => {
+    const d = hunt();
+    for (const h of [d.draft, ...d.versions.map((v) => v.hunt)]) h.stops[E.finaleIndex(h)].lock = { kind: 'cryptex', finish, second: { code: '347' } };
+    return d;
+  };
+  const toFinale = (play: Play) => {
+    while (play.state!.st.index < E.finaleIndex(play.state!.hunt)) solveCurrent(play);
+  };
+  const twoTeams = async (finish: 'code' | 'host') => {
+    slug = `mobile-${++n}`;
+    await db.tx((q) => importDeviceGame(q, boxed(finish), slug, owner));
+    const a = await joined('Ann'), b = await joined('Bob');
+    await gmEvent(slug, 'wave', { n: 1 });
+    await a.play.sync();
+    await b.play.sync();
+    return { a, b };
+  };
+
+  it('gives the first team the lock, and the next the other lock’s code for its combination', async () => {
+    const { a, b } = await twoTeams('code');
+    expect(a.play.race).toBeNull();
+    toFinale(a.play);
+    await a.play.sync();
+    expect(a.play.race).toMatchObject({ lock: 'first', checking: false });
+    toFinale(b.play);
+    await b.play.sync();
+    expect(b.play.race).toMatchObject({ lock: 'second', first: a.play.me!.team.name, chosen: false, checking: false });
+    const combo = E.combination(hunt().draft);
+    expect(b.play.secondLockCode(combo.replace(/./g, '0'))).toBeNull();
+    expect(b.play.race!.checking).toBe(false); // a wrong try doesn't send the screen back to checking
+    expect(b.play.secondLockCode(combo)).toBe('347');
+    expect(b.play.finale(combo).ok).toBe(true);
+    await b.play.sync();
+    expect(await stored(slug, 'finale_wrong')).toBe(1);
+    expect(await stored(slug, 'finale_open')).toBe(1);
+  });
+
+  it('never says first until the server has answered, even after a restart without signal', async () => {
+    const { a, b } = await twoTeams('host');
+    toFinale(a.play);
+    await a.play.sync();
+    b.net.up = false;
+    toFinale(b.play);
+    await b.play.sync();
+    expect(b.play.race!.checking).toBe(true);
+    const again = phone(slug, b.kept);
+    expect(again.play.race!.checking).toBe(true);
+    const seen: string[] = [];
+    again.play.subscribe(() => { const r = again.play.race; if (r && !r.checking) seen.push(r.lock); });
+    await again.play.sync();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(new Set(seen)).toEqual(new Set(['second']));
+  });
+
+  it('follows the Games Master’s choice', async () => {
+    const { a, b } = await twoTeams('host');
+    for (const p of [a, b]) { toFinale(p.play); await p.play.sync(); }
+    await gmEvent(slug, 'gm_lock', { lock: 'first' }, b.play.me!.team.id);
+    await a.play.sync();
+    await b.play.sync();
+    expect(b.play.race).toMatchObject({ lock: 'first', chosen: true });
+    expect(a.play.race).toMatchObject({ lock: 'second', first: b.play.me!.team.name });
+  });
+});

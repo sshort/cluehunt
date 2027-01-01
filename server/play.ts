@@ -82,16 +82,19 @@ export async function playSync(q: Queryable, slug: string, after: number, token:
   )).rows;
   const cursor = rows.length ? Number(rows[rows.length - 1].seq) : after;
   // Every phone works out every team's score for the leaderboard, so it sees what changes one: an
-  // approved checkpoint, and a Games Master's points (the number only, not the reason).
-  const publicKinds = new Set(['wave', 'pause', 'resume', 'end', 'unend', 'reveal', 'announce', 'join', 'solved', 'finale_open', 'hint', 'wrong', 'ping', 'gm_unlock', 'gm_approve', 'gm_points', 'day']);
+  // approved checkpoint, and a Games Master's points (the number only, not the reason). It also works out which lock on
+  // the box is its team's, so it sees when the Games Master gives one to another team.
+  const publicKinds = new Set(['wave', 'pause', 'resume', 'end', 'unend', 'reveal', 'announce', 'join', 'solved', 'finale_open', 'hint', 'wrong', 'ping', 'gm_unlock', 'gm_approve', 'gm_points', 'gm_lock', 'day']);
   const digits = new Map(g.hunt.stops.filter((s) => s.digit !== undefined).map((s) => [s.id, s.digit!]));
   const letters = new Map(g.hunt.stops.filter((s) => s.letter).map((s) => [s.id, s.letter!]));
   const events = rows.filter((r) => r.team_id === player.team_id || publicKinds.has(r.kind)).map((r) => {
     const event = toEvent(r);
     if (r.team_id && r.team_id !== player.team_id) {
       const pts = r.kind === 'gm_points' ? r.data?.pts : undefined;
+      const lock = r.kind === 'gm_lock' ? r.data?.lock : undefined;
       delete event.data;
       if (typeof pts === 'number') event.data = { pts };
+      if (lock === 'first' || lock === 'second') event.data = { lock };
     }
     // The phone's copy has sealed digits and letters; a GM unlock of its own stop tells it them.
     else if (r.kind === 'gm_unlock' && r.stop_id) {

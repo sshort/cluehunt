@@ -26,6 +26,11 @@ describe('what the app can’t play yet', () => {
     h.stops[1].type = 'Sight';
     expect(websiteOnly(h)).toEqual([]);
   });
+  it('plays a finale with two locks', () => {
+    const h = hunt();
+    h.stops.at(-1)!.lock = { kind: 'cryptex', finish: 'host', second: { code: '347' } };
+    expect(websiteOnly(h)).toEqual([]);
+  });
   it('names each missing thing once', () => {
     const h = hunt();
     // Mini-games added to the website after this copy of the app.
