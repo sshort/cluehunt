@@ -1,6 +1,6 @@
 // What every playing screen shares: a joined player, the Games Master's messages, and the hunt's state.
-import { Redirect, router } from 'expo-router';
-import { useMemo, useState, type ComponentType } from 'react';
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState, type ComponentType } from 'react';
 import type { Play } from './core/play';
 import { store, useGame, useNow } from './game';
 import { E, type HuntEvent } from './shared';
@@ -19,6 +19,12 @@ export const pathTo = (slug: string, screen: Screen) => `/g/${slug}/play/${scree
 export function goTo(slug: string, screen: Screen) {
   if (screen === 'clue' || screen === 'scan' || screen === 'hot-cold') router.dismissTo(pathTo(slug, screen));
   else router.replace(pathTo(slug, screen));
+}
+
+/** Nothing to do on this screen: back to the clue already underneath, rather than another copy of it. */
+export function ToClue({ slug }: { slug: string }) {
+  useFocusEffect(useCallback(() => goTo(slug, 'clue'), [slug]));
+  return null;
 }
 
 /** A screen for someone playing. Anyone else is sent to join. */

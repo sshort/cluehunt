@@ -1,9 +1,8 @@
 import * as Haptics from 'expo-haptics';
-import { Redirect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GAMES } from '../../../../src/games';
 import { AnswerBox, OnWebsite, Steps } from '../../../../src/parts';
-import { goTo, pathTo, playing, type PlayingProps } from '../../../../src/playing';
+import { goTo, playing, ToClue, type PlayingProps } from '../../../../src/playing';
 import { C, clueSteps } from '../../../../src/shared';
 import { needsWebsite } from '../../../../src/supported';
 import { Button, Card, H1, Notice, P, Small } from '../../../../src/ui';
@@ -36,7 +35,7 @@ function Challenge({ play, state: { hunt, st } }: PlayingProps) {
     }
   }, [play, stop]);
 
-  if (!stop) return <Redirect href={pathTo(play.slug, 'clue')} />;
+  if (!stop) return <ToClue slug={play.slug} />;
   const c = stop.challenge!;
   const Game = GAMES[c.kind];
   const website = needsWebsite(hunt, stop);

@@ -1,5 +1,4 @@
-import { Redirect } from 'expo-router';
-import { goTo, pathTo, playing, type PlayingProps } from '../../../../src/playing';
+import { goTo, playing, ToClue, type PlayingProps } from '../../../../src/playing';
 import { E } from '../../../../src/shared';
 import { Button, Card, H1, Notice, P, Row, Small } from '../../../../src/ui';
 
@@ -9,7 +8,7 @@ export default playing(Done);
 function Done({ play, state: { hunt, st, team } }: PlayingProps) {
   const last = st.solved.at(-1);
   const stop = last && hunt.stops.find((s) => s.id === last.stopId);
-  if (!last || !stop || st.awaiting) return <Redirect href={pathTo(play.slug, 'clue')} />;
+  if (!last || !stop || st.awaiting) return <ToClue slug={play.slug} />;
   const lines = st.breakdown.filter((b) => b.stopId === stop.id);
   const digit = st.digits.find((d) => d.stop.id === stop.id);
   const letter = st.letters.find((l) => l.stop.id === stop.id);
