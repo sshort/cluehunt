@@ -112,4 +112,5 @@ appId: com.shortcentral.cluehunt
 - runFlow: { file: game-open.yaml, env: { N: "19", STOP: wrapping } }
 - runFlow: { file: game-pass.yaml, env: { STOP: wrapping } }
 
-- extendedWaitUntil: { visible: "Checkpoint 20 of 20.*", timeout: 60000 }
+# The cryptex at the end is numbered with a star, not 20.
+- extendedWaitUntil: { visible: The final clue, timeout: 60000 }
