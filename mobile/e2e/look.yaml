@@ -16,5 +16,5 @@ appId: com.shortcentral.cluehunt
 - extendedWaitUntil: { visible: "Not that one", timeout: 60000 }
 - takeScreenshot: look-3-wrong-photo
 - runScript: { file: point.js, env: { AT: "held:boat" } }
-- extendedWaitUntil: { visible: Next clue, timeout: 60000 }
+- extendedWaitUntil: { visible: On to the final clue, timeout: 60000 }
 - takeScreenshot: look-4-photo-found
