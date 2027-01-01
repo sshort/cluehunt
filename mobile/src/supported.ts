@@ -1,6 +1,6 @@
 // What the native app can't play yet, so it says so up front instead of leaving a team stuck.
 import { CHALLENGE_KINDS } from '../../src/shared/challenges';
-import { linkChallenge, physicalLock } from '../../src/shared/engine';
+import { linkChallenge } from '../../src/shared/engine';
 import type { Hunt, Stop } from '../../src/shared/types';
 
 /** Why this checkpoint needs the website for now, or null if the app plays it. */
@@ -9,7 +9,6 @@ export function needsWebsite(hunt: Hunt, stop: Stop): string | null {
   const game = linkChallenge(hunt, i);
   // One added to the website after this copy of the app was made.
   if (game && !CHALLENGE_KINDS.some((k) => k.kind === game.kind)) return 'a newer mini-game';
-  if (i === hunt.stops.length - 1 && physicalLock(hunt)?.second) return 'a finale with two locks';
   return null;
 }
 
