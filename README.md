@@ -119,6 +119,10 @@ Each part installs as its own app (PWA) with its own icon: **Player** (`/play.we
 
 The **Install** button is also on the player's **About** tab and the *Which hunt?* page. On iPhone/iPad (Safari, or Chrome on iOS 16.4+) the player app is offered too, with a warning: a home-screen app keeps its own storage, separate from the browser, and codes scanned with the Camera app or tapped NFC tags open in the browser, where the player hasn't joined. So iPhone players who install join in the app and scan from its Scan tab. On Android, tag links open in the installed app. Builder and Games Master are offered everywhere.
 
+## Phone app (iPhone and Android)
+
+The native player app is in [`mobile/`](mobile/README.md): React Native with Expo, using this repo's hunt rules from `src/shared`. It is a trial and isn't in the App Store or Google Play yet; players use the website. A merge that only changes `mobile/` doesn't redeploy the site.
+
 ## Deploy
 
 **Help, About and Privacy** are public pages at `/help`, `/about` and `/privacy`, linked from the home page, the organisers' account menu and the player's About tab. About shows the version: `1.0.<deploy number>`, which goes up by itself with every deploy (change the first two numbers in `package.json`). A site administrator fills in who runs the site and the contact email under **Site settings → Privacy**. When a change affects what's stored, shared or deleted, update the notice in `src/Info.tsx`.

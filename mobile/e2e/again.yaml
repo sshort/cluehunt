@@ -1,0 +1,19 @@
+# The app was closed and opened again (run.sh does that, as Maestro's own launch would grant permissions):
+# still the same player, and neither the phone nor the app asks for the camera or location.
+appId: com.shortcentral.cluehunt
+---
+- extendedWaitUntil: { visible: Continue the hunt, timeout: 30000 }
+- tapOn: Continue the hunt
+- extendedWaitUntil: { visible: "Checkpoint 1 of 4.*", timeout: 15000 }
+- tapOn: "Hot / Cold.*"
+- extendedWaitUntil: { visible: "Ping|Ping again in.*", timeout: 10000 }
+- assertNotVisible: Continue
+- assertNotVisible: "Allow.*"
+- extendedWaitUntil: { visible: Ping, timeout: 45000 }
+- tapOn: Ping
+- extendedWaitUntil: { visible: "In the area", timeout: 25000 }
+- assertNotVisible: "Allow.*"
+- tapOn: "Scan, tab.*|Scan"
+- extendedWaitUntil: { visible: Turn the light on, timeout: 10000 }
+- assertNotVisible: Continue
+- assertNotVisible: "Allow.*"

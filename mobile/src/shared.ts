@@ -1,0 +1,13 @@
+// The website's own rules and types, for the screens.
+export * as E from '../../src/shared/engine';
+export * as C from '../../src/shared/challenges';
+export { featuresOf, findItText } from '../../src/shared/features';
+export { missionLine, piecesTitle } from '../../src/shared/goal';
+export { clueSteps } from '../../src/shared/clueSteps';
+export { playerHelpChoices } from '../../src/shared/messages';
+export { readJoinScan } from '../../src/shared/joinScan';
+export { parseGameLink } from '../../src/shared/slug';
+export { BAND_INFO, bandFor, bandSub, compare, haversineM, smooth, type Band, type Fix } from '../../src/shared/hotcold';
+export { layoutKey, nextLayout } from '../../src/shared/xmas';
+export { lockType } from '../../src/shared/locks';
+export type { Challenge, Hunt, HuntEvent, Stop } from '../../src/shared/types';

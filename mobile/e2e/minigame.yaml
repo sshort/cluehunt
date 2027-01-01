@@ -1,0 +1,14 @@
+# Opened again, still without the server: the solved checkpoint is remembered, and the mini-game opens from its code.
+appId: com.shortcentral.cluehunt
+---
+- extendedWaitUntil: { visible: Continue the hunt, timeout: 30000 }
+- tapOn: Continue the hunt
+- extendedWaitUntil: { visible: "Checkpoint 2 of 4.*", timeout: 15000 }
+- tapOn: "Scan, tab.*|Scan"
+- tapOn: { id: "Code won’t scan\\? Type the one printed beside it" }
+- inputText: SNK-02
+- pressKey: Enter
+- extendedWaitUntil: { visible: "Switch 1", timeout: 10000 }
+- takeScreenshot: 7-switches
+- tapOn: Switch 1
+- assertVisible: ".* · 1 moves"

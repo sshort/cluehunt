@@ -1,0 +1,50 @@
+{
+  "expo": {
+    "name": "Cluehunt",
+    "slug": "cluehunt",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "cluehunt",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.shortcentral.cluehunt",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "associatedDomains": ["applinks:hunt.shortcentral.com"],
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false, "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": false, "NSAllowsLocalNetworking": true } }
+    },
+    "android": {
+      "package": "com.shortcentral.cluehunt",
+      "versionCode": 1,
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#2F6B4F" },
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "hunt.shortcentral.com", "pathPrefix": "/g/" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-status-bar",
+      ["expo-splash-screen", { "image": "./assets/splash.png", "backgroundColor": "#2F6B4F", "imageWidth": 160 }],
+      ["expo-camera", { "cameraPermission": "Cluehunt uses the camera to scan the codes at each checkpoint.", "microphonePermission": false, "recordAudioAndroid": false }],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Cluehunt uses your location to tell you when you’re getting warmer. Some hunts also show your team’s position to the Games Master while the app is open.",
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": "Hot or cold needs your exact location to tell you how close you are.",
+          "locationAlwaysAndWhenInUsePermission": false
+        }
+      ]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}

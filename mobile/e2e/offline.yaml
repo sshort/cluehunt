@@ -1,0 +1,13 @@
+# The server can't be reached (run.sh froze it): a checkpoint is still solved, and the next clue opens.
+appId: com.shortcentral.cluehunt
+---
+- tapOn: "Scan, tab.*|Scan"
+- tapOn: { id: "Code won’t scan\\? Type the one printed beside it" }
+- inputText: POL-08
+- pressKey: Enter
+- extendedWaitUntil: { visible: Next clue, timeout: 10000 }
+- takeScreenshot: 5-done
+- tapOn: Next clue
+- extendedWaitUntil: { visible: "Checkpoint 2 of 4.*", timeout: 10000 }
+- extendedWaitUntil: { visible: "No signal\\. Keep playing.*", timeout: 20000 }
+- takeScreenshot: 6-no-signal

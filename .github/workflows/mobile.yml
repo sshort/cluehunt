@@ -1,0 +1,106 @@
+name: Phone app
+
+# Checks the iPhone and Android app (mobile/). Nothing is signed or sent to a store.
+on:
+  pull_request:
+    paths: ['mobile/**', 'src/shared/**', '.github/workflows/mobile.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: mobile
+      - run: npx vitest run mobile
+      - run: npm run typecheck
+        working-directory: mobile
+      - run: npx --yes expo-doctor
+        working-directory: mobile
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      # Signed with the throwaway debug key only: it compiles, but can't go to a store.
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
+        working-directory: mobile/android
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_SITE: http://localhost:3000
+      MAESTRO_CLI_NO_ANALYTICS: 1
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm ci
+        working-directory: mobile
+      - run: npx expo prebuild --platform ios
+        working-directory: mobile
+      - name: Compile for the simulator
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Cluehunt.xcworkspace -scheme Cluehunt -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > /tmp/xcodebuild.log 2>&1 \
+            || { grep -nE "error:|BUILD FAILED" /tmp/xcodebuild.log | head -40; tail -60 /tmp/xcodebuild.log; exit 1; }
+      - name: Install Maestro
+        run: |
+          curl -fsSLo /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+          unzip -q /tmp/maestro.zip -d "$HOME"
+          echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+      - name: Play it in the simulator, and check it asks for the camera and location once only
+        env:
+          E2E_OUT: ${{ runner.temp }}/e2e
+        run: bash mobile/e2e/run.sh "$PWD/mobile/ios/build/Build/Products/Release-iphonesimulator/Cluehunt.app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator
+          path: ${{ runner.temp }}/e2e
+          retention-days: 7

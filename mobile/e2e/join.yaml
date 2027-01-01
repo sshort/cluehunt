@@ -1,0 +1,34 @@
+# A new player joins, and answers the phone's two questions once each.
+appId: com.shortcentral.cluehunt
+---
+- launchApp:
+    clearState: true
+    permissions: { all: unset }
+- tapOn: { id: "Starter key or team code" }
+- inputText: LOVE
+- pressKey: Enter
+- extendedWaitUntil: { visible: "The Sedgeford Hunt", timeout: 20000 }
+- tapOn: { id: "Your name" }
+- inputText: Pat
+- pressKey: Enter
+- tapOn: Play solo
+- scrollUntilVisible: { element: "Before you join" }
+- scrollUntilVisible: { element: "The hunt uses your location.*" }
+- tapOn: { text: Continue, index: 0 }
+- tapOn: { text: "Allow|OK" }
+- extendedWaitUntil: { visible: "Camera ready.*", timeout: 10000 }
+- tapOn: Continue
+- tapOn: Allow While Using App
+- extendedWaitUntil: { visible: "Location ready.*", timeout: 10000 }
+- scrollUntilVisible: { element: "Begin the hunt" }
+- takeScreenshot: 1-join
+- tapOn: Begin the hunt
+- extendedWaitUntil: { visible: "Checkpoint 1 of 4.*", timeout: 20000 }
+- takeScreenshot: 2-clue
+- tapOn: "Hot / Cold.*"
+- tapOn: Ping
+- extendedWaitUntil: { visible: "In the area", timeout: 25000 }
+- takeScreenshot: 3-hot-cold
+- tapOn: "Scan, tab.*|Scan"
+- assertVisible: Turn the light on
+- takeScreenshot: 4-scan

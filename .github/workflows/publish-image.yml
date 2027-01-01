@@ -3,6 +3,8 @@ name: Publish production image
 on:
   push:
     branches: [main]
+    # The phone app isn't part of the site: a change to it alone doesn't redeploy or restart anything.
+    paths-ignore: ['mobile/**', '.github/workflows/mobile.yml']
   workflow_dispatch:
 
 permissions:
