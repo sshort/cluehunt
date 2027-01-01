@@ -15,7 +15,7 @@ npx_pid=$!
 until grep -q ready "$out/server.log"; do kill -0 $npx_pid; sleep 1; done
 server=$(lsof -ti tcp:3000 -s tcp:listen)
 phone=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"] == "iPhone 17"))')
-trap 'kill -CONT $server; kill $server; xcrun simctl shutdown $phone || true' EXIT
+trap 'xcrun simctl io $phone screenshot "$out/last.png" || true; kill -CONT $server; kill $server; xcrun simctl shutdown $phone || true' EXIT
 
 start_phone() { xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" > /dev/null; xcrun simctl location "$phone" set 52.909853,0.553637; }
 reopen() { xcrun simctl terminate "$phone" $id || true; xcrun simctl launch "$phone" $id > /dev/null; }

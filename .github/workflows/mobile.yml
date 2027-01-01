@@ -67,6 +67,8 @@ jobs:
     env:
       EXPO_PUBLIC_SITE: http://localhost:3000
       MAESTRO_CLI_NO_ANALYTICS: 1
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000 # milliseconds: GitHub's Macs are slow to start it
+      APP: mobile/ios/build/Build/Products/Release-iphonesimulator/Cluehunt.app
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v5
@@ -81,17 +83,31 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm ci
+      # The same app code isn't compiled twice: a change to the test alone goes straight to the simulator.
+      - id: built
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.APP }}
+          key: simulator-app-${{ hashFiles('mobile/app/**', 'mobile/src/**', 'mobile/assets/**', 'mobile/*.json', 'mobile/metro.config.js', 'src/shared/**') }}
       - run: npm ci
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: mobile
       - run: npx expo prebuild --platform ios
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: mobile
       - name: Compile for the simulator
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: mobile/ios
         run: |
           set -o pipefail
           xcodebuild -workspace Cluehunt.xcworkspace -scheme Cluehunt -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > /tmp/xcodebuild.log 2>&1 \
             || { grep -nE "error:|BUILD FAILED" /tmp/xcodebuild.log | head -40; tail -60 /tmp/xcodebuild.log; exit 1; }
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.APP }}
+          key: ${{ steps.built.outputs.cache-primary-key }}
       - name: Install Maestro
         run: |
           curl -fsSLo /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
@@ -100,7 +116,7 @@ jobs:
       - name: Play it in the simulator, and check it asks for the camera and location once only
         env:
           E2E_OUT: ${{ runner.temp }}/e2e
-        run: bash mobile/e2e/run.sh "$PWD/mobile/ios/build/Build/Products/Release-iphonesimulator/Cluehunt.app"
+        run: bash mobile/e2e/run.sh "$PWD/$APP"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
