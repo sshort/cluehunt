@@ -1,0 +1,12 @@
+# Home to the hunt. If the first tap does nothing, that's recorded (run.sh counts them) and it's tapped once more:
+# a second tap that works means a lost tap, and one that doesn't means the app was stuck, which fails.
+appId: com.shortcentral.cluehunt
+---
+- extendedWaitUntil: { visible: Continue the hunt, timeout: 30000 }
+- tapOn: Continue the hunt
+- extendedWaitUntil: { visible: "Checkpoint . of 4.*", timeout: 10000, optional: true }
+- runFlow:
+    when: { visible: Continue the hunt }
+    commands:
+      - takeScreenshot: tap-lost
+      - tapOn: Continue the hunt

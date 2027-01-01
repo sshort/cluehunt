@@ -22,7 +22,7 @@ reopen() { xcrun simctl terminate "$phone" $id || true; xcrun simctl launch "$ph
 # A real phone sends a fresh position every second or so; one fixed position goes stale, and the app ignores old ones.
 # So creep along at 1 cm a second, starting from the same spot each time.
 stand() { xcrun simctl location "$phone" start --speed=0.01 --interval=1 52.909853,0.553637 52.910053,0.553637; }
-flow() { stand; echo "== $1${2:+ ($2)}"; (cd "$out" && maestro --device "$phone" test --debug-output "$out/$1${2:+-$2}" "$OLDPWD/mobile/e2e/$1.yaml"); }
+flow() { stand; echo "== $1${2:+ ($2)} $(sysctl -n vm.loadavg)"; (cd "$out" && maestro --device "$phone" test --debug-output "$out/$1${2:+-$2}" "$OLDPWD/mobile/e2e/$1.yaml"); }
 
 # GitHub's Macs crawl for the first minutes after starting a simulator: taps get lost, and a server's first
 # answer can take longer than the app waits. So answer one of each request first, and wait for the load to drop.
@@ -41,9 +41,11 @@ curl -sf -o /dev/null localhost:3000/api/play/simulator
 curl -s -o /dev/null -H 'content-type: application/json' -d '{"name":"","mode":"solo"}' localhost:3000/api/play/simulator/join
 settle
 flow join
-for n in 1 2 3; do reopen; flow again "closed-$n"; done
+for n in 1 2 3 4 5 6; do reopen; flow again "closed-$n"; done
 xcrun simctl shutdown "$phone"; start_phone; settle; reopen; flow again restarted
 xcrun simctl install "$phone" "$app"; reopen; flow again updated
+
+echo "Opened the hunt again 8 times. First taps that did nothing: $(find "$out" -name 'tap-lost*.png' | wc -l)"
 
 kill -STOP "$server"
 flow offline

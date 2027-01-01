@@ -1,8 +1,7 @@
 # Opened again, still without the server: the solved checkpoint is remembered, and the mini-game opens from its code.
 appId: com.shortcentral.cluehunt
 ---
-- extendedWaitUntil: { visible: Continue the hunt, timeout: 30000 }
-- tapOn: Continue the hunt
+- runFlow: open.yaml
 - extendedWaitUntil: { visible: "Checkpoint 2 of 4.*", timeout: 15000 }
 - tapOn: "Scan, tab.*|Scan"
 - tapOn: { id: "Code won’t scan\\? Type the one printed beside it" }

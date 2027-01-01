@@ -4,8 +4,7 @@
 # permission is used, and then something is tapped that only answers if nothing is in the way.
 appId: com.shortcentral.cluehunt
 ---
-- extendedWaitUntil: { visible: Continue the hunt, timeout: 30000 }
-- tapOn: Continue the hunt
+- runFlow: open.yaml
 - extendedWaitUntil: { visible: "Checkpoint 1 of 4.*", timeout: 15000 }
 - tapOn: "Hot / Cold.*"
 - extendedWaitUntil: { visible: "Ping|Ping again in.*", timeout: 10000 }
