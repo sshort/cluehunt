@@ -38,8 +38,7 @@ export function Look({ height, onFrame, restMs, paused, children }: Props) {
   // Plenty of errors pass by themselves. One only matters if no picture follows it.
   const onError = useCallback((e: Error) => {
     console.warn(`Camera: ${e.message}`);
-    clearTimeout(doubt.current);
-    doubt.current = setTimeout(() => setError(true), GIVE_UP_MS);
+    doubt.current ??= setTimeout(() => setError(true), GIVE_UP_MS); // from the first of a run of errors
   }, []);
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -50,6 +49,7 @@ export function Look({ height, onFrame, restMs, paused, children }: Props) {
   now.current = { onFrame, paused, box: { w, h: height } };
   const look = useCallback(async (frame: Frame) => {
     clearTimeout(doubt.current);
+    doubt.current = undefined;
     setError(false);
     if (!now.current.paused && now.current.box.w) await now.current.onFrame(frame, now.current.box).catch(() => {}); // the next may do better
   }, []);
@@ -65,7 +65,7 @@ export function Look({ height, onFrame, restMs, paused, children }: Props) {
       {error ? (
         <Notice kind="error">
           <P>The camera didn’t start. Try again, or type the code instead.</P>
-          <Button small kind="outline" title="Try again" onPress={() => { setError(false); setAttempt(attempt + 1); onError(new Error('trying again')); }} />
+          <Button small kind="outline" title="Try again" onPress={() => { setError(false); clearTimeout(doubt.current); doubt.current = undefined; setAttempt(attempt + 1); onError(new Error('trying again')); }} />
         </Notice>
       ) : hasTorch && <Button kind="plain" small title={torch ? 'Turn the light off' : 'Turn the light on'} onPress={() => setTorch(!torch)} />}
     </View>
@@ -92,16 +92,28 @@ function Lens({ look, restMs, torch, onError }: Looking & { torch?: boolean; onE
       if (!gone.current) timer.current = setTimeout(() => wanted.setBlocking(true), restMs);
     });
   }, [look, restMs, wanted]);
+  // One frame that can't be read is no matter: say so, and have another.
+  const unread = useCallback((why: string) => {
+    if (gone.current) return;
+    onError(new Error(why));
+    timer.current = setTimeout(() => wanted.setBlocking(true), restMs);
+  }, [onError, restMs, wanted]);
   const onFrame = useCallback((frame: CameraFrame) => {
     'worklet';
     try {
       if (!wanted.getBlocking()) return;
       wanted.setBlocking(false);
-      scheduleOnRN(take, frame.getPixelBuffer(), frame.width, frame.height, frame.bytesPerRow, frame.pixelFormat === 'rgb-bgra-8-bit');
+      // Android gives the pixels as one plane. Its whole-frame buffer locks the phone's graphics memory, which some refuse
+      // as the camera already has it locked. An iPhone has no planes for a plain colour picture, only the whole frame.
+      const planes = frame.getPlanes();
+      const from = planes.length === 1 ? planes[0] : frame;
+      scheduleOnRN(take, from.getPixelBuffer(), frame.width, frame.height, from.bytesPerRow, frame.pixelFormat === 'rgb-bgra-8-bit');
+    } catch (e) {
+      scheduleOnRN(unread, String(e));
     } finally {
       frame.dispose();
     }
-  }, [take, wanted]);
+  }, [take, unread, wanted]);
   // Small, upright and in plain colour. 4:3 is the whole sensor, which is also what the view on screen shows.
   const frames = useFrameOutput({ targetResolution: CommonResolutions.VGA_4_3, pixelFormat: 'rgb', enablePhysicalBufferRotation: true, onFrame, onFrameDropped: ignore });
   const outputs = useMemo(() => [frames], [frames]);
