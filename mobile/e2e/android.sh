@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Installs the Android app on the running emulator and checks that it opens.
-#   mobile/e2e/android.sh <path to the .apk>
+# Installs the Android app on the running emulator and checks that it opens. Then, with a copy of it that plays hunts on
+# this computer, joins one and opens a Sight: the emulator's camera, through the recognition model.
+#   mobile/e2e/android.sh <path to the .apk> <path to the copy, built with EXPO_PUBLIC_SITE=http://localhost:3000>
 set -euo pipefail
 id=com.shortcentral.cluehunt
 out=/tmp/android
@@ -21,3 +22,11 @@ shows "Join a hunt"
 adb exec-out screencap -p > $out/home.png
 adb shell pidof $id > /dev/null || { echo "The app closed by itself"; exit 1; }
 echo "The Android app opens"
+
+npx tsx e2e/server.mts > $out/server.log 2>&1 &
+server=$!
+until grep -q ready $out/server.log; do kill -0 $server; sleep 1; done
+adb reverse tcp:3000 tcp:3000
+adb install -r "$2"
+maestro test --debug-output $out/maestro e2e/look-join.yaml
+echo "The camera's frames reach the recognition model"

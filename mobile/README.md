@@ -8,11 +8,11 @@ It exists because iPhones don't reliably keep a web app's camera and location pe
 
 - Find a hunt by starter key, team code or QR; join solo or with a team; carry on from another phone.
 - Clues, hints, questions, passwords, points, the Games Master's messages and checks, asking for help, sharing the team's position.
-- QR scanning and typed codes, hot or cold by GPS, the finale's code.
+- QR scanning and typed codes, finding a photo or recognising a place with the camera, hot or cold by GPS, the finale's code.
 - All 19 mini-games, with sounds and vibration. Those played by moving the phone (marble run, compass lock, steady hand, shake to charge) also have buttons or sliders. Jigsaw pictures are kept on the phone when the hunt arrives.
 - Playing without signal: everything is kept on the phone and sent later.
 
-Not yet: finding a photo, recognising a place, a finale with two locks, the radar, the leaderboard, and reading NFC tags inside the app (a tapped tag opens the website; its printed code can be typed in). A hunt that needs one of the first three says so at the start, and points players to the website.
+Not yet: a finale with two locks, the radar, the leaderboard, and reading NFC tags inside the app (a tapped tag opens the website; its printed code can be typed in). A hunt that needs a two-lock finale says so at the start, and points players to the website.
 
 ## How it's laid out
 
@@ -22,6 +22,7 @@ Not yet: finding a photo, recognising a place, a finale with two locks, the rada
 | `src/core/` | The hunt on this phone: storage, syncing, playing. No React, so its tests run against the real server code |
 | `src/shared.ts` | The website's own rules, from `../src/shared`. Never copy them here |
 | `src/games/` | The mini-games' screens. The puzzles and their checking are the website's. A kind added to the website doesn't compile here until it has a screen |
+| `src/camera/` | The camera for Photo and Sight checkpoints. Matching is the website's. The recognition model is the website's own file, put inside the app, so an organiser's pictures have the same fingerprints in both |
 | `src/supported.ts` | What still needs the website |
 | `src/sound.ts`, `scripts/sounds.mjs` | Sounds, and the script that makes them into `assets/sounds/` |
 | `e2e/` | The app in an iPhone simulator, and opening it in an Android one |
@@ -38,7 +39,7 @@ npx vitest run mobile
 npm run typecheck --prefix mobile
 ```
 
-`.github/workflows/mobile.yml` also compiles both apps for every pull request that touches the app or the shared rules, and plays the iPhone one in a simulator (`e2e/run.sh`). It allows the camera and location once, then closes the app, restarts the phone and installs the app again, and fails if it is asked a second time. It then opens every mini-game. The Android app is only checked to open. A simulator has no camera, compass or movement, so those need a real phone.
+`.github/workflows/mobile.yml` also compiles both apps for every pull request that touches the app or the shared rules, and plays the iPhone one in a simulator (`e2e/run.sh`). It allows the camera and location once, then closes the app, restarts the phone and installs the app again, and fails if it is asked a second time. It then finds a photo and a place, shown made-up scenes as a simulator has no camera (`e2e/scenes.ts`), and opens every mini-game. The Android app is opened in an emulator, where its camera is checked to reach the recognition model. Scanning a real code, the compass and movement need a real phone.
 
 `EXPO_PUBLIC_SITE` points a test build at another server; without it the app uses https://hunt.shortcentral.com.
 

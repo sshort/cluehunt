@@ -3,7 +3,11 @@
 // Key LOVE:
 //   1 QR checkpoint outdoors with hot or cold (POL-08) · 2 switches mini-game (SNK-02) · 3 question (DRW-03, answer 7) · 4 cryptex
 // Key GAME: every mini-game, one after another. /e2e/unlock?stop=<kind> moves past one as the Games Master would.
+// Key LOOK: 1 a Sight (the tower) · 2 a Photo (the boat, with the maze as a wrong one) · 3 cryptex. /e2e/frame is what the
+//   simulator's pretend camera sees, and /e2e/look?at=tower (or held:boat) points it at something.
 import { readFileSync } from 'node:fs';
+import { describe } from '../../src/shared/photomatch';
+import { draw, FRAME, held, type SceneName } from './scenes';
 import { serve } from '@hono/node-server';
 import { createApp } from '../../server/app';
 import { addOrganiser } from '../../server/auth';
@@ -39,6 +43,22 @@ for (const h of [g.draft, ...g.versions.map((v) => v.hunt)]) {
     },
   })), last];
 }
+// The Sights' fingerprints were made by the website's own engine in a browser, from the pixels scenes.ts draws:
+// the app recognising them shows that the two agree.
+const prints = JSON.parse(readFileSync(new URL('./scenes.json', import.meta.url), 'utf8')) as Record<SceneName, string[]>;
+const photo = (name: SceneName) => ({ sig: describe({ data: draw(name, 400, 400), width: 400, height: 400 }), aspect: 1, thumb: '', label: name });
+const l = sampleHuntDB();
+for (const h of [l.draft, ...l.versions.map((v) => v.hunt)]) {
+  delete h.phases;
+  h.title = 'Look around';
+  h.starterKey = 'LOOK';
+  const plain = { ...h.stops.find((s) => s.id === 'snooker')!, challenge: undefined, answer: undefined, gps: undefined };
+  h.stops = [
+    { ...plain, id: 'sight', name: 'The tower', code: 'TWR-10', type: 'Sight', clue: 'Find the tower', sight: { refs: [{ emb: prints.tower[0], zoom: prints.tower.slice(1) }], showGhost: false, threshold: 0.6, radiusM: 25 } },
+    { ...plain, id: 'photo', name: 'The boat', code: 'BOT-11', type: 'Photo', clue: 'Find the boat', photo: { target: photo('boat'), decoys: [photo('maze')], strictness: 'normal' } },
+    h.stops.find((s) => s.id === 'cryptex')!,
+  ];
+}
 const start = async (from: typeof d, slug: string) => {
   const game = await db.tx((q) => importDeviceGame(q, from, slug, owner.id));
   await db.query(`insert into events (game_id, id, t, kind, session, data) values ($1, $3, $2, 'wave', 'live', '{"n":1}')`, [game.id, Date.now(), `e2e_wave_${slug}`]);
@@ -46,6 +66,8 @@ const start = async (from: typeof d, slug: string) => {
 };
 await start(d, 'simulator');
 const games = await start(g, 'every-game');
+await start(l, 'look-around');
+let frame = draw('maze', FRAME.width, FRAME.height);
 
 const app = createApp(db, { publicUrl: 'http://localhost:3000' });
 serve({
@@ -57,6 +79,12 @@ serve({
       return Response.json((await db.query<{ kind: string; stop_id: string | null }>('select kind, stop_id from events order by seq')).rows.map((e) => `${e.kind}:${e.stop_id ?? ''}`));
     }
     const url = new URL(req.url);
+    if (url.pathname === '/e2e/frame') return new Response(Buffer.from(frame));
+    if (url.pathname === '/e2e/look') {
+      const [name, how] = url.searchParams.get('at')!.split(':').reverse() as [SceneName, string?];
+      frame = how === 'held' ? held(name) : draw(name, FRAME.width, FRAME.height);
+      return new Response('ok');
+    }
     if (url.pathname === '/e2e/unlock') {
       const team = (await db.query<{ team_id: string }>(`select team_id from events where game_id = $1 and kind = 'join' order by seq desc limit 1`, [games.id])).rows[0].team_id;
       const stop = url.searchParams.get('stop');

@@ -359,6 +359,14 @@ export class Play {
     return this.answer(word).kind === 'solved';
   }
 
+  /** The camera recognised a wrong photo (a decoy). */
+  photoDecoy(decoy: number): E.PhotoResult {
+    const s = this.playing();
+    const r = E.submitPhotoDecoy(s.hunt, s.st, s.session, decoy, s.player.id, this.clock);
+    this.record(r.events);
+    return r;
+  }
+
   answer(input: string): E.AnswerResult {
     const s = this.playing();
     const r = E.submitAnswer(s.hunt, s.st, s.session, input, s.player.id, this.clock);

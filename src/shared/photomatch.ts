@@ -9,6 +9,8 @@
 // A match needs a high score, a clear lead over the runner-up, and the same
 // winner for a few frames in a row (see PhotoMatcher).
 
+import type { PhotoRef } from './types';
+
 export interface Img {
   data: Uint8ClampedArray | Uint8Array; // RGBA
   width: number;
@@ -48,40 +50,44 @@ function dot(a: number[], b: number[]): number {
   return s;
 }
 
-/** Bilinear RGB at (x, y), clamped to the image. */
-function px(img: Img, x: number, y: number, out: number[]) {
-  const { width: w, height: h, data } = img;
-  const fx = Math.min(Math.max(x - 0.5, 0), w - 1);
-  const fy = Math.min(Math.max(y - 0.5, 0), h - 1);
-  const x0 = Math.floor(fx), y0 = Math.floor(fy);
-  const x1 = Math.min(x0 + 1, w - 1), y1 = Math.min(y0 + 1, h - 1);
-  const ax = fx - x0, ay = fy - y0;
-  for (let k = 0; k < 3; k++) {
-    const p00 = data[(y0 * w + x0) * 4 + k], p10 = data[(y0 * w + x1) * 4 + k];
-    const p01 = data[(y1 * w + x0) * 4 + k], p11 = data[(y1 * w + x1) * 4 + k];
-    out[k] = (p00 * (1 - ax) + p10 * ax) * (1 - ay) + (p01 * (1 - ax) + p11 * ax) * ay;
-  }
+/** A picture as luma and two chroma planes. Made once for all the regions tried in a frame: that's most of the work. */
+interface Planes {
+  width: number;
+  height: number;
+  L: Float64Array;
+  A: Float64Array;
+  B: Float64Array;
 }
 
-/** Resample a region to N×N luma and two chroma planes (2×2 sub-samples per cell, so less aliasing). */
-function sample(img: Img, r: Rect) {
+function planesOf({ data, width, height }: Img): Planes {
+  const n = width * height;
+  const L = new Float64Array(n), A = new Float64Array(n), B = new Float64Array(n);
+  for (let i = 0, p = 0; i < n; i++, p += 4) {
+    const R = data[p], G = data[p + 1], Bl = data[p + 2];
+    L[i] = 0.299 * R + 0.587 * G + 0.114 * Bl;
+    A[i] = R - G;
+    B[i] = (R + G) / 2 - Bl;
+  }
+  return { width, height, L, A, B };
+}
+
+/** Resample a region to N×N (2×2 blended sub-samples per cell, so less aliasing; clamped to the picture). */
+function sample(img: Planes, r: Rect) {
+  const { width: w, height: h } = img;
   const L = new Float64Array(N * N), A = new Float64Array(N * N), B = new Float64Array(N * N);
-  const rgb = [0, 0, 0];
-  for (let j = 0; j < N; j++) {
-    for (let i = 0; i < N; i++) {
-      let l = 0, a = 0, b = 0;
-      for (const sy of [0.25, 0.75]) {
-        for (const sx of [0.25, 0.75]) {
-          px(img, r.x + ((i + sx) / N) * r.w, r.y + ((j + sy) / N) * r.h, rgb);
-          const [R, G, Bl] = rgb;
-          l += 0.299 * R + 0.587 * G + 0.114 * Bl;
-          a += R - G;
-          b += (R + G) / 2 - Bl;
-        }
-      }
-      L[j * N + i] = l / 4;
-      A[j * N + i] = a / 4;
-      B[j * N + i] = b / 4;
+  for (let sj = 0; sj < 2 * N; sj++) {
+    const fy = Math.min(Math.max(r.y + ((sj + 0.5) / (2 * N)) * r.h - 0.5, 0), h - 1);
+    const y0 = Math.floor(fy), ay = fy - y0;
+    const row0 = y0 * w, row1 = Math.min(y0 + 1, h - 1) * w;
+    for (let si = 0; si < 2 * N; si++) {
+      const fx = Math.min(Math.max(r.x + ((si + 0.5) / (2 * N)) * r.w - 0.5, 0), w - 1);
+      const x0 = Math.floor(fx), ax = fx - x0, x1 = Math.min(x0 + 1, w - 1);
+      const k00 = (1 - ax) * (1 - ay), k10 = ax * (1 - ay), k01 = (1 - ax) * ay, k11 = ax * ay;
+      const a = row0 + x0, b = row0 + x1, c = row1 + x0, d = row1 + x1;
+      const o = (sj >> 1) * N + (si >> 1);
+      L[o] += (img.L[a] * k00 + img.L[b] * k10 + img.L[c] * k01 + img.L[d] * k11) / 4;
+      A[o] += (img.A[a] * k00 + img.A[b] * k10 + img.A[c] * k01 + img.A[d] * k11) / 4;
+      B[o] += (img.B[a] * k00 + img.B[b] * k10 + img.B[c] * k01 + img.B[d] * k11) / 4;
     }
   }
   return { L, A, B };
@@ -89,6 +95,10 @@ function sample(img: Img, r: Rect) {
 
 /** The fingerprint of one region of an image (default: the whole image). */
 export function describe(img: Img, r: Rect = { x: 0, y: 0, w: img.width, h: img.height }): PhotoSig {
+  return describePlanes(planesOf(img), r);
+}
+
+function describePlanes(img: Planes, r: Rect): PhotoSig {
   const { L, A, B } = sample(img, r);
   // grey 16×16
   const g = new Float64Array(256);
@@ -155,9 +165,19 @@ export function guideRect(frameW: number, frameH: number, aspect: number, fill =
 const SCALES = [0.82, 0.91, 1, 1.1, 1.21];
 const SHIFTS = [-0.07, 0, 0.07];
 
-/** Best similarity of each candidate photo to the region around the guide, trying a few scales and offsets. */
-export function scoreFrame(frame: Img, guide: Rect, candidates: { id: string; sig: PhotoSig; aspect: number }[]): Map<string, number> {
+export interface PhotoCandidate {
+  id: string;
+  sig: PhotoSig;
+  aspect: number;
+}
+
+/**
+ * Best similarity of each candidate photo to the region around the guide, trying a few scales and offsets.
+ * Stops after each region: the phone app carries on a little at a time, to stay quick to the touch.
+ */
+export function* scoreSteps(frame: Img, guide: Rect, candidates: PhotoCandidate[]): Generator<void, Map<string, number>> {
   const out = new Map<string, number>();
+  const planes = planesOf(frame);
   const cx = guide.x + guide.w / 2, cy = guide.y + guide.h / 2;
   for (const c of candidates) {
     // the candidate's own shape, the size of the guide
@@ -166,12 +186,31 @@ export function scoreFrame(frame: Img, guide: Rect, candidates: { id: string; si
     let best = -1;
     for (const s of SCALES) for (const dx of SHIFTS) for (const dy of SHIFTS) {
       const rw = w * s, rh = h * s;
-      const sig = describe(frame, { x: cx - rw / 2 + dx * w, y: cy - rh / 2 + dy * h, w: rw, h: rh });
+      const sig = describePlanes(planes, { x: cx - rw / 2 + dx * w, y: cy - rh / 2 + dy * h, w: rw, h: rh });
       best = Math.max(best, similarity(sig, c.sig));
+      yield;
     }
     out.set(c.id, best);
   }
   return out;
+}
+
+/** scoreSteps, all at once. */
+export function scoreFrame(frame: Img, guide: Rect, candidates: PhotoCandidate[]): Map<string, number> {
+  const steps = scoreSteps(frame, guide, candidates);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** The candidates for a Photo stop: the target ('t'), each decoy ('d0', 'd1', …) and each other version's photo ('r0', …). */
+export function photoCandidates(p: { target?: PhotoRef; decoys: PhotoRef[]; rivals?: PhotoRef[] }): PhotoCandidate[] {
+  return [
+    ...(p.target ? [{ id: 't', sig: p.target.sig, aspect: p.target.aspect }] : []),
+    ...p.decoys.map((d, i) => ({ id: `d${i}`, sig: d.sig, aspect: d.aspect })),
+    ...(p.rivals ?? []).map((d, i) => ({ id: `r${i}`, sig: d.sig, aspect: d.aspect })),
+  ];
 }
 
 export const THRESHOLDS: Record<Strictness, { score: number; margin: number; frames: number }> = {

@@ -1,0 +1,20 @@
+# A Sight and a Photo, found with the camera. The simulator has none, so it is shown made-up scenes (server.mts).
+appId: com.shortcentral.cluehunt
+---
+- runScript: { file: point.js, env: { AT: maze } }
+- runFlow: look-join.yaml
+# The wrong thing for a while: nothing happens.
+- assertNotVisible: "Found: .*"
+- runScript: { file: point.js, env: { AT: tower } }
+- extendedWaitUntil: { visible: Next clue, timeout: 30000 }
+- takeScreenshot: look-2-found
+- runScript: { file: point.js, env: { AT: "held:maze" } }
+- tapOn: Next clue
+- extendedWaitUntil: { visible: "Checkpoint 2 of 3.*", timeout: 15000 }
+- scrollUntilVisible: { element: "Found it\\? .*" }
+- tapOn: "Found it\\? .*"
+- extendedWaitUntil: { visible: "Not that one", timeout: 60000 }
+- takeScreenshot: look-3-wrong-photo
+- runScript: { file: point.js, env: { AT: "held:boat" } }
+- extendedWaitUntil: { visible: Next clue, timeout: 60000 }
+- takeScreenshot: look-4-photo-found

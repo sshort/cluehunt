@@ -7,7 +7,7 @@ const hunt = () => {
   const h = sampleHuntDB().draft;
   for (const s of h.stops) {
     delete s.challenge;
-    if (s.type === 'Photo' || s.type === 'Sight' || s.type === 'Mini-game') s.type = 'QR';
+    if (s.type === 'Mini-game') s.type = 'QR';
   }
   return h;
 };
@@ -20,15 +20,19 @@ describe('what the app can’t play yet', () => {
       expect(websiteOnly(h), kind).toEqual([]);
     }
   });
+  it('plays Photo and Sight checkpoints', () => {
+    const h = hunt();
+    h.stops[0].type = 'Photo';
+    h.stops[1].type = 'Sight';
+    expect(websiteOnly(h)).toEqual([]);
+  });
   it('names each missing thing once', () => {
     const h = hunt();
     // Mini-games added to the website after this copy of the app.
     const later = { ...defaultChallenge('jigsaw'), kind: 'juggling' } as unknown as ReturnType<typeof defaultChallenge>;
     h.stops[0].challenge = later;
     h.stops[1].challenge = later;
-    h.stops[2].type = 'Photo';
-    h.stops[3].type = 'Sight';
-    expect(websiteOnly(h)).toHaveLength(3);
+    expect(websiteOnly(h)).toHaveLength(1);
     expect(needsWebsite(h, h.stops[0])).toMatch(/mini-game/);
     expect(needsWebsite(h, h.stops[4])).toBeNull();
   });

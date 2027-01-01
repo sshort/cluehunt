@@ -3,7 +3,7 @@
 #   mobile/e2e/run.sh <path to Cluehunt.app, built for the simulator with EXPO_PUBLIC_SITE=http://localhost:3000>
 # Shows that iOS asks for the camera and location once only: not after closing the app, restarting
 # the phone or installing an update. Then plays on without the server, and checks it all arrives later.
-# Last, opens every mini-game, and holds, drags and taps in the ones that depend on it.
+# Last, finds a Sight and a Photo with the camera, and opens every mini-game, and holds, drags and taps in the ones that depend on it.
 set -euo pipefail
 app=$1
 cd "$(dirname "$0")/../.."
@@ -62,7 +62,11 @@ for _ in $(seq 30); do
 done
 [ -n "${arrived:-}" ] || { echo "The server never got what was done without it:"; cat "$out/events.json"; exit 1; }
 
-flow games
+# One that fails doesn't stop the other from being tried.
+failed=
+flow look || failed="$failed look"
+flow games || failed="$failed games"
+[ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
 kept=$(xcrun simctl get_app_container "$phone" $id data)/Documents/pictures
 [ -n "$(find "$kept" -type f ! -name '*.part' -size +1k)" ] || { echo "The jigsaw picture was not kept on the phone:"; ls -la "$kept"; exit 1; }
-echo "All 19 mini-games open, and the jigsaw picture is kept on the phone"
+echo "A Sight and a Photo are recognised, all 19 mini-games open, and the jigsaw picture is kept on the phone"

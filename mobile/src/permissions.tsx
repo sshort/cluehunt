@@ -45,7 +45,7 @@ export function useLocation(): Permission {
 }
 
 const WHY = {
-  camera: 'The hunt uses the camera to scan the code at each checkpoint.',
+  camera: 'The hunt uses the camera to recognise what’s at each checkpoint: a code, a photo or a place. Pictures stay on this phone.',
   location: 'The hunt uses your location to tell you when you’re getting warmer.',
 };
 const NAME = { camera: 'Camera', location: 'Location' };

@@ -1,22 +1,18 @@
 // Photo stops: the camera with a frame to fit the photo in, matching on the phone
 // (src/shared/photomatch.ts). Also used by the Builder's "Try it with the camera" meter.
 import { useEffect, useRef, useState } from 'react';
-import { describe, guideRect, PhotoMatcher, scoreFrame, type MatchEvent, type PhotoSig, type Strictness } from '../shared/photomatch';
+import { describe, guideRect, PhotoMatcher, scoreFrame, type MatchEvent, type PhotoCandidate, type Strictness } from '../shared/photomatch';
 import type { PhotoRef } from '../shared/types';
 import { cameraFixText } from '../shared/permissionHelp';
 import { GhostOutline } from './ghost';
 
-export interface Candidate {
-  id: string;
-  sig: PhotoSig;
-  aspect: number;
-}
+export { photoCandidates, type PhotoCandidate as Candidate } from '../shared/photomatch';
 
 const FRAME_W = 240; // analysis width in pixels: enough detail, quick on a phone
 const TICK_MS = 220;
 
 export function PhotoScanner({ candidates, aspect, strictness, onMatch, onScores, paused = false, hint, height = 330, ghost }: {
-  candidates: Candidate[];
+  candidates: PhotoCandidate[];
   aspect: number; // the target's width / height, for the frame
   strictness: Strictness;
   onMatch?: (m: MatchEvent) => void;
@@ -145,13 +141,4 @@ export async function photoFromFile(file: File): Promise<PhotoRef> {
   } finally {
     bmp.close();
   }
-}
-
-/** The candidates for a Photo stop: the target ('t'), each decoy ('d0', 'd1', …) and each other version's photo ('r0', …). */
-export function photoCandidates(p: { target?: PhotoRef; decoys: PhotoRef[]; rivals?: PhotoRef[] }): Candidate[] {
-  return [
-    ...(p.target ? [{ id: 't', sig: p.target.sig, aspect: p.target.aspect }] : []),
-    ...p.decoys.map((d, i) => ({ id: `d${i}`, sig: d.sig, aspect: d.aspect })),
-    ...(p.rivals ?? []).map((d, i) => ({ id: `r${i}`, sig: d.sig, aspect: d.aspect })),
-  ];
 }
