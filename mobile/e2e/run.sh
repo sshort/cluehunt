@@ -21,11 +21,18 @@ start_phone() { xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" > /
 reopen() { xcrun simctl terminate "$phone" $id || true; xcrun simctl launch "$phone" $id > /dev/null; }
 flow() { echo "== $1${2:+ ($2)}"; (cd "$out" && maestro --device "$phone" test --debug-output "$out/$1${2:+-$2}" "$OLDPWD/mobile/e2e/$1.yaml"); }
 
+# GitHub's Macs crawl for the first minutes after starting a simulator, when a server's first answer can take
+# longer than the app waits. So answer one of each request first, and let the machine settle (5 minutes at most).
+settle() { for _ in $(seq 30); do [ "$(sysctl -n vm.loadavg | awk '{print int($2)}')" -lt 6 ] && break; sleep 10; done; uptime; }
 start_phone
 xcrun simctl install "$phone" "$app"
+curl -sf -o /dev/null -H 'content-type: application/json' -d '{"code":"LOVE"}' localhost:3000/api/lookup
+curl -sf -o /dev/null localhost:3000/api/play/simulator
+curl -s -o /dev/null -H 'content-type: application/json' -d '{"name":"","mode":"solo"}' localhost:3000/api/play/simulator/join
+settle
 flow join
 for n in 1 2 3; do reopen; flow again "closed-$n"; done
-xcrun simctl shutdown "$phone"; start_phone; reopen; flow again restarted
+xcrun simctl shutdown "$phone"; start_phone; settle; reopen; flow again restarted
 xcrun simctl install "$phone" "$app"; reopen; flow again updated
 
 kill -STOP "$server"
