@@ -4,6 +4,7 @@ import { Linking, Text, View } from 'react-native';
 import type { Play } from './core/play';
 import { SITE } from './game';
 import { clueSteps, E, type Stop } from './shared';
+import { fx } from './sound';
 import { Button, Field, H2, Notice, P, Row, Small, useColours } from './ui';
 
 /** "Step 2 of 2: Answer the question", with the finished steps ticked. */
@@ -42,6 +43,7 @@ export function AnswerBox({ play, stop, blocked, onSolved }: { play: Play; stop:
   const check = () => {
     if (!input.trim()) return;
     const r = play.answer(input);
+    fx(r.kind === 'solved' ? 'fanfare' : 'fail');
     if (r.kind === 'solved') return onSolved();
     const cost = play.hunt?.scoring.wrongPenalty;
     setError(r.kind === 'wrong' ? `Not quite${cost ? ` (−${cost} pts)` : ''}. Try again.` : r.reason ?? 'Find the spot first: scan its code.');

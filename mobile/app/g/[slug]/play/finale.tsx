@@ -7,7 +7,7 @@ import { E, lockType } from '../../../../src/shared';
 import { fx } from '../../../../src/sound';
 import { Button, Card, Field, H1, H2, Notice, P, Row, useColours } from '../../../../src/ui';
 
-export default playing(Finale);
+export default playing(Finale, { celebrate: ({ st, team }) => (st.finished ? { id: `${team.id}:${team.session}:finish`, big: true } : null) });
 
 function Finale({ play, state: { hunt, st } }: PlayingProps) {
   const now = useNow(5000);
