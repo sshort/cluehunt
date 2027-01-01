@@ -4,12 +4,22 @@ appId: com.shortcentral.cluehunt
 - launchApp:
     clearState: true
     permissions: { all: unset }
-- tapOn: { id: "Starter key or team code" }
-- inputText: LOVE
+- repeat:
+    times: 3
+    while: { notVisible: { id: "Starter key or team code", text: "LOVE" } }
+    commands:
+      - tapOn: { id: "Starter key or team code" }
+      - eraseText
+      - inputText: LOVE
 - pressKey: Enter
-- extendedWaitUntil: { visible: "The Sedgeford Hunt", timeout: 20000 }
-- tapOn: { id: "Your name" }
-- inputText: Pat
+- extendedWaitUntil: { visible: "The Sedgeford Hunt", timeout: 60000 }
+- repeat:
+    times: 3
+    while: { notVisible: { id: "Your name", text: "Pat" } }
+    commands:
+      - tapOn: { id: "Your name" }
+      - eraseText
+      - inputText: Pat
 - pressKey: Enter
 - tapOn: Play solo
 - scrollUntilVisible: { element: "Before you join" }

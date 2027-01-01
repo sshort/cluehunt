@@ -70,6 +70,7 @@ jobs:
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000 # milliseconds: GitHub's Macs are slow to start it
       APP: mobile/ios/build/Build/Products/Release-iphonesimulator/Cluehunt.app
     steps:
+      - run: sudo mdutil -a -i off # no disk indexing on this throwaway Mac: it slows the simulator to a crawl
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v5
         with:
