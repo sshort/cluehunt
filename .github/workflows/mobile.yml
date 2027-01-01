@@ -37,7 +37,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: mobile
@@ -60,6 +60,28 @@ jobs:
           ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --console=plain > /tmp/gradle.log 2>&1 \
             || { grep -nE "error:|went wrong|Execution failed|#error" -A4 /tmp/gradle.log | head -60; exit 1; }
         working-directory: mobile/android
+      - run: cp app/build/outputs/apk/release/app-release.apk /tmp/cluehunt-android.apk
+        working-directory: mobile/android
+      # The same app again, but playing hunts on this computer: only its JavaScript differs.
+      - name: Compile a copy for the test
+        run: |
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' app/src/main/AndroidManifest.xml
+          rm -rf app/build/generated/assets /tmp/metro-*
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --console=plain > /tmp/gradle.log 2>&1 \
+            || { grep -nE "error:|went wrong|Execution failed|#error" -A4 /tmp/gradle.log | head -60; exit 1; }
+          cp app/build/outputs/apk/release/app-release.apk /tmp/test.apk
+          unzip -p /tmp/test.apk assets/index.android.bundle | grep -q localhost:3000
+          ! unzip -p /tmp/cluehunt-android.apk assets/index.android.bundle | grep -q localhost:3000
+        working-directory: mobile/android
+        env:
+          EXPO_PUBLIC_SITE: http://localhost:3000
+      - name: Install Maestro
+        run: |
+          curl -fsSLo /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+          unzip -q /tmp/maestro.zip -d "$HOME"
+          echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+      - run: npm ci
+        working-directory: .
       - name: Let the emulator use this computer's processor
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -71,7 +93,8 @@ jobs:
           arch: x86_64
           target: google_apis
           working-directory: mobile
-          script: bash e2e/android.sh android/app/build/outputs/apk/release/app-release.apk
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          script: bash e2e/android.sh /tmp/cluehunt-android.apk /tmp/test.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -79,7 +102,6 @@ jobs:
           path: /tmp/android
           retention-days: 7
       # For trying on a phone: mobile/README.md says how. Not zipped, so the phone can open it as it is.
-      - run: cp android/app/build/outputs/apk/release/app-release.apk /tmp/cluehunt-android.apk
       - uses: actions/upload-artifact@v7
         with:
           path: /tmp/cluehunt-android.apk
@@ -91,6 +113,7 @@ jobs:
     timeout-minutes: 100
     env:
       EXPO_PUBLIC_SITE: http://localhost:3000
+      EXPO_PUBLIC_TEST_FRAMES: http://localhost:3000/e2e/frame # a simulator has no camera
       MAESTRO_CLI_NO_ANALYTICS: 1
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000 # milliseconds: GitHub's Macs are slow to start it
       APP: mobile/ios/build/Build/Products/Release-iphonesimulator/Cluehunt.app
@@ -114,7 +137,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.APP }}
-          key: simulator-app-${{ hashFiles('mobile/app/**', 'mobile/src/**', 'mobile/assets/**', 'mobile/*.json', 'mobile/metro.config.js', 'src/shared/**') }}
+          key: simulator-app-${{ hashFiles('mobile/app/**', 'mobile/src/**', 'mobile/assets/**', 'mobile/*.json', 'mobile/metro.config.js', 'src/shared/**', 'src/assets/models/**') }}
       - run: npm ci
         if: steps.built.outputs.cache-hit != 'true'
         working-directory: mobile
@@ -139,7 +162,7 @@ jobs:
           curl -fsSLo /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
           unzip -q /tmp/maestro.zip -d "$HOME"
           echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
-      - name: Play it in the simulator, mini-games included, and check it asks for the camera and location once only
+      - name: Play it in the simulator, camera checkpoints and mini-games included, and check it asks for the camera and location once only
         env:
           E2E_OUT: ${{ runner.temp }}/e2e
         run: bash mobile/e2e/run.sh "$PWD/$APP"

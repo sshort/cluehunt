@@ -1,0 +1,35 @@
+# Joins the hunt with a Sight and a Photo, and opens the camera at the first. Used on both kinds of phone.
+appId: com.shortcentral.cluehunt
+---
+- launchApp:
+    clearState: true
+    permissions: { all: allow }
+- repeat:
+    times: 3
+    while: { notVisible: { id: "Starter key or team code", text: "LOOK" } }
+    commands:
+      - tapOn: { id: "Starter key or team code" }
+      - eraseText
+      - inputText: LOOK
+- pressKey: Enter
+- extendedWaitUntil: { visible: Look around, timeout: 90000 }
+- repeat:
+    times: 3
+    while: { notVisible: { id: "Your name", text: "Pat" } }
+    commands:
+      - tapOn: { id: "Your name" }
+      - eraseText
+      - inputText: Pat
+# It covers the button below. Each kind of phone has its own way to put it away.
+- runFlow: { when: { platform: iOS }, commands: [{ pressKey: Enter }] }
+- runFlow: { when: { platform: Android }, commands: [hideKeyboard] }
+- scrollUntilVisible: { element: Play solo, direction: UP }
+- tapOn: Play solo
+- scrollUntilVisible: { element: Begin the hunt }
+- tapOn: Begin the hunt
+- extendedWaitUntil: { visible: "Checkpoint 1 of 3.*", timeout: 90000 }
+- scrollUntilVisible: { element: "Found it\\? .*" }
+- tapOn: "Found it\\? .*"
+# These words only come once a frame has been through the recognition model.
+- extendedWaitUntil: { visible: "Point at it, from where you’re standing", timeout: 90000 }
+- takeScreenshot: look-1-sight

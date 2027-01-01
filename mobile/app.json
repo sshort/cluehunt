@@ -30,10 +30,11 @@
     },
     "plugins": [
       "expo-router",
+      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
       "expo-sqlite",
       "expo-status-bar",
       ["expo-splash-screen", { "image": "./assets/splash.png", "backgroundColor": "#2F6B4F", "imageWidth": 160 }],
-      ["expo-camera", { "cameraPermission": "Cluehunt uses the camera to scan the codes at each checkpoint.", "microphonePermission": false, "recordAudioAndroid": false }],
+      ["expo-camera", { "cameraPermission": "Cluehunt uses the camera to scan codes, and to recognise photos and places you find on a hunt. Pictures stay on your phone.", "microphonePermission": false, "recordAudioAndroid": false }],
       ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
       ["expo-sensors", { "motionPermission": false }],
       [

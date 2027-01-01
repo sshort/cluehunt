@@ -28,6 +28,16 @@ export async function sampleGps(ms = 3000, firstWithin = 10_000): Promise<Fix> {
   return fix;
 }
 
+/** Where the phone is, as it moves, until the returned function is called. */
+export function watchFix(onFix: (f: Fix) => void, onError: () => void): () => void {
+  let sub: Location.LocationSubscription | null = null;
+  let stopped = false;
+  Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, (p) => {
+    if (!stopped && p.timestamp > Date.now() - 10_000) onFix(toFix(p)); // not an old position from somewhere else
+  }).then((s) => { if (stopped) s.remove(); else sub = s; }, () => { if (!stopped) onError(); });
+  return () => { stopped = true; sub?.remove(); };
+}
+
 /** Hunts that share positions: while the hunt is open, tell the Games Master where the team is, about once a minute. Never asks: joining did. */
 export function useShareWhere(play: Play, on: boolean) {
   useEffect(() => {

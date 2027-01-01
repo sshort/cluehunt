@@ -9,8 +9,6 @@ export function needsWebsite(hunt: Hunt, stop: Stop): string | null {
   const game = linkChallenge(hunt, i);
   // One added to the website after this copy of the app was made.
   if (game && !CHALLENGE_KINDS.some((k) => k.kind === game.kind)) return 'a newer mini-game';
-  if (stop.type === 'Photo') return 'finding a photo with the camera';
-  if (stop.type === 'Sight') return 'recognising a place with the camera';
   if (i === hunt.stops.length - 1 && physicalLock(hunt)?.second) return 'a finale with two locks';
   return null;
 }

@@ -8,6 +8,8 @@ export { playerHelpChoices } from '../../src/shared/messages';
 export { readJoinScan } from '../../src/shared/joinScan';
 export { parseGameLink } from '../../src/shared/slug';
 export { BAND_INFO, bandFor, bandSub, compare, haversineM, smooth, type Band, type Fix } from '../../src/shared/hotcold';
+export * as S from '../../src/shared/sight';
+export * as M from '../../src/shared/photomatch';
 export * as X from '../../src/shared/xmas';
 export { layoutKey, nextLayout } from '../../src/shared/xmas';
 export { lockType } from '../../src/shared/locks';

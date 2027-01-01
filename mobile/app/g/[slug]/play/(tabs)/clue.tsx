@@ -109,11 +109,7 @@ function CurrentClue({ play, state: { hunt, session, st }, now }: PlayingProps &
       );
     }
     const game = stop.challenge && !st.challengeDone && (st.found || stop.type === 'Mini-game');
-    // Photo and Sight checkpoints can still be reached with their printed or backup code.
-    if (website && (game || isFinale || stop.type === 'Photo' || stop.type === 'Sight') && !(st.found && st.challengeDone && !isFinale)) {
-      const typed = !game && !isFinale && !st.found;
-      return <><OnWebsite play={play} what={website} />{typed && <Button kind="outline" title="I have its code" onPress={() => open('scan')} />}</>;
-    }
+    if (website && (game || isFinale)) return <OnWebsite play={play} what={website} />;
     if (game) return <Button kind="brass" title={`${stop.type === 'Mini-game' ? 'Play' : 'Solve'}: ${stop.challenge!.title}`} disabled={!!blocked} onPress={() => open('challenge')} />;
     if (isFinale && !(stop.challenge && !st.found)) {
       return (
