@@ -26,7 +26,7 @@ flow() { echo "== $1${2:+ ($2)}"; (cd "$out" && maestro --device "$phone" test -
 settle() {
   for i in $(seq 90); do
     [ "$(sysctl -n vm.loadavg | awk '{print int($2)}')" -lt 8 ] && break
-    [ $((i % 12)) = 1 ] && { uptime; ps -Aceo pcpu,comm -r | head -6; }
+    [ $((i % 12)) = 1 ] && uptime
     sleep 10
   done
   echo "settled: $(uptime)"
