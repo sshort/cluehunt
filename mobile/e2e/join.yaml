@@ -15,9 +15,16 @@ appId: com.shortcentral.cluehunt
 - scrollUntilVisible: { element: "Before you join" }
 - scrollUntilVisible: { element: "The hunt uses your location.*" }
 - tapOn: { text: Continue, index: 0 }
-- tapOn: { text: "Allow|OK" }
+# Maestro may not see the phone's own question, so fall back to where its Allow button is.
+- takeScreenshot: 0-camera-question
+- tapOn: { text: Allow, optional: true }
+- runFlow:
+    when: { notVisible: "Camera ready.*" }
+    commands:
+      - tapOn: { point: "68%,63%" }
 - extendedWaitUntil: { visible: "Camera ready.*", timeout: 10000 }
 - tapOn: Continue
+- takeScreenshot: 0-location-question
 - tapOn: Allow While Using App
 - extendedWaitUntil: { visible: "Location ready.*", timeout: 10000 }
 - scrollUntilVisible: { element: "Begin the hunt" }
@@ -30,5 +37,7 @@ appId: com.shortcentral.cluehunt
 - extendedWaitUntil: { visible: "In the area", timeout: 25000 }
 - takeScreenshot: 3-hot-cold
 - tapOn: "Scan, tab.*|Scan"
-- assertVisible: Turn the light on
+- tapOn: Turn the light on
+- extendedWaitUntil: { visible: Turn the light off, timeout: 10000 }
+- tapOn: Turn the light off
 - takeScreenshot: 4-scan

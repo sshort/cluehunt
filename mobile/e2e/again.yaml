@@ -1,5 +1,7 @@
 # The app was closed and opened again (run.sh does that, as Maestro's own launch would grant permissions):
 # still the same player, and neither the phone nor the app asks for the camera or location.
+# Maestro can't be relied on to see the phone's own questions, but one of those blocks every tap: so each
+# permission is used, and then something is tapped that only answers if nothing is in the way.
 appId: com.shortcentral.cluehunt
 ---
 - extendedWaitUntil: { visible: Continue the hunt, timeout: 30000 }
@@ -8,12 +10,12 @@ appId: com.shortcentral.cluehunt
 - tapOn: "Hot / Cold.*"
 - extendedWaitUntil: { visible: "Ping|Ping again in.*", timeout: 10000 }
 - assertNotVisible: Continue
-- assertNotVisible: "Allow.*"
 - extendedWaitUntil: { visible: Ping, timeout: 45000 }
 - tapOn: Ping
 - extendedWaitUntil: { visible: "In the area", timeout: 25000 }
-- assertNotVisible: "Allow.*"
 - tapOn: "Scan, tab.*|Scan"
 - extendedWaitUntil: { visible: Turn the light on, timeout: 10000 }
+- tapOn: Turn the light on
+- extendedWaitUntil: { visible: Turn the light off, timeout: 10000 }
+- tapOn: Turn the light off
 - assertNotVisible: Continue
-- assertNotVisible: "Allow.*"
