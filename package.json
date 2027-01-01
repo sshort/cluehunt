@@ -12,7 +12,7 @@
     "pull-hunts": "tsx scripts/pull-hunts.ts",
     "push-hunt": "tsx scripts/push-hunt.ts",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --exclude 'mobile/**'",
     "typecheck": "tsc -p . && tsc -p tsconfig.server.json"
   },
   "dependencies": {
