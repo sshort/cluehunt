@@ -17,9 +17,12 @@ server=$(lsof -ti tcp:3000 -s tcp:listen)
 phone=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"] == "iPhone 17"))')
 trap 'xcrun simctl io $phone screenshot "$out/last.png" || true; maestro --device $phone hierarchy > "$out/last-hierarchy.json" 2>&1 || true; kill -CONT $server; kill $server; xcrun simctl shutdown $phone || true' EXIT
 
-start_phone() { xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" > /dev/null; xcrun simctl location "$phone" set 52.909853,0.553637; }
+start_phone() { xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" > /dev/null; }
 reopen() { xcrun simctl terminate "$phone" $id || true; xcrun simctl launch "$phone" $id > /dev/null; }
-flow() { echo "== $1${2:+ ($2)}"; (cd "$out" && maestro --device "$phone" test --debug-output "$out/$1${2:+-$2}" "$OLDPWD/mobile/e2e/$1.yaml"); }
+# A real phone sends a fresh position every second or so; one fixed position goes stale, and the app ignores old ones.
+# So creep along at 1 cm a second, starting from the same spot each time.
+stand() { xcrun simctl location "$phone" start --speed=0.01 --interval=1 52.909853,0.553637 52.910053,0.553637; }
+flow() { stand; echo "== $1${2:+ ($2)}"; (cd "$out" && maestro --device "$phone" test --debug-output "$out/$1${2:+-$2}" "$OLDPWD/mobile/e2e/$1.yaml"); }
 
 # GitHub's Macs crawl for the first minutes after starting a simulator: taps get lost, and a server's first
 # answer can take longer than the app waits. So answer one of each request first, and wait for the load to drop.
