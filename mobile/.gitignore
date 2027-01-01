@@ -1,0 +1,18 @@
+node_modules/
+.expo/
+dist/
+expo-env.d.ts
+# Made from app.json by `expo prebuild`: change app.json, not these.
+/ios
+/android
+# Signing keys never go in this repo (it is public).
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+google-services.json
+GoogleService-Info.plist
+.env*

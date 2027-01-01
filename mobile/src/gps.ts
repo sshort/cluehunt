@@ -1,0 +1,48 @@
+import * as Location from 'expo-location';
+import { useEffect } from 'react';
+import type { Play } from './core/play';
+import { smooth, type Fix } from './shared';
+
+const toFix = (p: Location.LocationObject): Fix => ({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy ?? 50 });
+
+/** A few seconds of readings, smoothed into one. Waits longer for the first if the phone is slow to find itself. */
+export async function sampleGps(ms = 3000, firstWithin = 10_000): Promise<Fix> {
+  if (!(await Location.hasServicesEnabledAsync())) throw new Error('Location is switched off on this phone. Turn it on in Settings, then try again.');
+  const fixes: Fix[] = [];
+  let first = () => {};
+  const got = new Promise<void>((r) => { first = r; });
+  const started = Date.now();
+  const sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 500, distanceInterval: 0 }, (p) => {
+    if (p.timestamp < started - 5000) return; // an old position from before
+    fixes.push(toFix(p));
+    first();
+  });
+  try {
+    await Promise.race([got, new Promise((r) => setTimeout(r, firstWithin))]);
+    if (fixes.length) await new Promise((r) => setTimeout(r, ms));
+  } finally {
+    sub.remove();
+  }
+  const fix = smooth(fixes);
+  if (!fix) throw new Error('Couldn’t get a GPS reading. Try again in the open.');
+  return fix;
+}
+
+/** Hunts that share positions: while the hunt is open, tell the Games Master where the team is, about once a minute. Never asks: joining did. */
+export function useShareWhere(play: Play, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    let sub: Location.LocationSubscription | null = null;
+    let stopped = false;
+    void (async () => {
+      if (!(await Location.getForegroundPermissionsAsync()).granted) return;
+      const s = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 20_000, distanceInterval: 0 }, (p) => play.where(toFix(p)));
+      if (stopped) s.remove();
+      else sub = s;
+    })().catch(() => {});
+    return () => {
+      stopped = true;
+      sub?.remove();
+    };
+  }, [play, on]);
+}

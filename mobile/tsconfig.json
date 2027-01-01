@@ -1,0 +1,6 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": { "strict": true, "noUnusedLocals": true, "noUnusedParameters": true },
+  "include": ["app", "src"],
+  "exclude": ["node_modules", "**/*.test.ts"]
+}

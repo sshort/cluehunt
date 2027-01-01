@@ -1,0 +1,53 @@
+# A new player joins, and answers the phone's two questions once each.
+appId: com.shortcentral.cluehunt
+---
+- launchApp:
+    clearState: true
+    permissions: { all: unset }
+- repeat:
+    times: 3
+    while: { notVisible: { id: "Starter key or team code", text: "LOVE" } }
+    commands:
+      - tapOn: { id: "Starter key or team code" }
+      - eraseText
+      - inputText: LOVE
+- pressKey: Enter
+- extendedWaitUntil: { visible: "The Sedgeford Hunt", timeout: 60000 }
+- repeat:
+    times: 3
+    while: { notVisible: { id: "Your name", text: "Pat" } }
+    commands:
+      - tapOn: { id: "Your name" }
+      - eraseText
+      - inputText: Pat
+- pressKey: Enter
+- tapOn: Play solo
+- scrollUntilVisible: { element: "Before you join" }
+- scrollUntilVisible: { element: "The hunt uses your location.*" }
+- tapOn: { text: Continue, index: 0 }
+# Maestro may not see the phone's own question, so fall back to where its Allow button is.
+- takeScreenshot: 0-camera-question
+- tapOn: { text: Allow, optional: true }
+- runFlow:
+    when: { notVisible: "Camera ready.*" }
+    commands:
+      - tapOn: { point: "68%,63%" }
+- extendedWaitUntil: { visible: "Camera ready.*", timeout: 10000 }
+- tapOn: Continue
+- takeScreenshot: 0-location-question
+- tapOn: Allow While Using App
+- extendedWaitUntil: { visible: "Location ready.*", timeout: 10000 }
+- scrollUntilVisible: { element: "Begin the hunt" }
+- takeScreenshot: 1-join
+- tapOn: Begin the hunt
+- extendedWaitUntil: { visible: "Checkpoint 1 of 4.*", timeout: 20000 }
+- takeScreenshot: 2-clue
+- tapOn: "Hot / Cold.*"
+- tapOn: Ping
+- extendedWaitUntil: { visible: "In the area", timeout: 25000 }
+- takeScreenshot: 3-hot-cold
+- tapOn: "Scan, tab.*|Scan"
+- tapOn: Turn the light on
+- extendedWaitUntil: { visible: Turn the light off, timeout: 10000 }
+- tapOn: Turn the light off
+- takeScreenshot: 4-scan

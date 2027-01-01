@@ -1,0 +1,192 @@
+// The native app's player against the real server code: joining, playing with and without signal.
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../../server/app';
+import { addOrganiser } from '../../../server/auth';
+import type { Db } from '../../../server/db';
+import { importDeviceGame } from '../../../server/games';
+import { testDb } from '../../../server/testdb';
+import { solve } from '../../../src/shared/challenges';
+import * as E from '../../../src/shared/engine';
+import type { Stop } from '../../../src/shared/types';
+import { sampleHuntDB } from '../../../test/fixtures/sedgeford';
+import { playApi } from './api';
+import { Play, type Store } from './play';
+
+const SITE = 'https://hunt.example';
+let db: Db;
+let app: ReturnType<typeof createApp>;
+let owner: string;
+let n = 0;
+
+function phone(slug: string, kept = new Map<string, string>()) {
+  const net = { up: true, status: 0 };
+  const store: Store = { get: (k) => kept.get(k) ?? null, set: (k, v) => void kept.set(k, v), remove: (k) => void kept.delete(k) };
+  const fetcher = (async (url: string, init?: RequestInit) => {
+    if (!net.up) throw new TypeError('Network request failed');
+    if (net.status) return new Response('<html>restarting</html>', { status: net.status });
+    return app.request(url, init);
+  }) as typeof fetch;
+  return { net, kept, play: new Play(slug, store, playApi(SITE, fetcher)) };
+}
+
+const hunt = () => {
+  const d = sampleHuntDB();
+  for (const h of [d.draft, ...d.versions.map((v) => v.hunt)]) delete h.phases;
+  return d;
+};
+const game = async (slug: string) => (await db.query<{ id: string }>('select id from games where slug = $1', [slug])).rows[0].id;
+const gmEvent = async (slug: string, kind: string, data: unknown = null, teamId: string | null = null) =>
+  db.query(`insert into events (game_id, id, t, kind, session, team_id, data) values ($1, $2, $3, $4, 'live', $5, $6)`, [await game(slug), `gm_${++n}_xx`, Date.now(), kind, teamId, data === null ? null : JSON.stringify(data)]);
+const stored = async (slug: string, kind: string) => (await db.query<{ n: number }>('select count(*)::int as n from events where game_id = $1 and kind = $2', [await game(slug), kind])).rows[0].n;
+
+let slug = '';
+beforeAll(async () => {
+  db = await testDb();
+  app = createApp(db, { publicUrl: SITE });
+  await addOrganiser(db, 'owner@example.com', 'Owner', 'correct horse battery');
+  owner = (await db.query<{ id: string }>('select id from organisers')).rows[0].id;
+}, 30_000);
+afterAll(() => db.close());
+beforeEach(async () => {
+  slug = `mobile-${++n}`;
+  await db.tx((q) => importDeviceGame(q, hunt(), slug, owner));
+});
+
+async function joined(name = 'Pat') {
+  const p = phone(slug);
+  expect(await p.play.open()).toBe('ok');
+  expect(await p.play.join({ name, mode: 'solo', starterKey: 'LOVE' })).toEqual({ ok: true });
+  return p;
+}
+
+/** Play the current checkpoint as a player would, with the organiser's answers. */
+function solveCurrent(play: Play) {
+  const s = play.state!;
+  const real = hunt().draft.stops.find((x) => x.id === s.st.stop!.id)! as Stop;
+  if (s.st.index === E.finaleIndex(s.hunt)) {
+    if (!s.st.challengeDone) play.scan(real.code);
+    return void expect(play.finale(E.combination(hunt().draft)).ok).toBe(true);
+  }
+  if (real.type !== 'Clue' && real.type !== 'Mini-game') play.scan(real.code);
+  if (real.challenge && !play.state!.st.challengeDone && play.state!.st.stop?.id === real.id) expect(play.challenge(solve(real.challenge, real.code)).kind).not.toBe('wrong');
+  if (real.answer && play.state!.st.stop?.id === real.id) expect(play.answer(real.answer.value.split(/[,|]/)[0]).kind).toBe('solved');
+}
+
+describe('the native player', () => {
+  it('shows a hunt before joining, without its checkpoints, and turns down a wrong key', async () => {
+    const { play } = phone(slug);
+    expect(await play.open()).toBe('ok');
+    expect(play.hunt!.title).toBe('The Sedgeford Hunt');
+    expect(play.hunt!.stops).toEqual([]);
+    expect(await play.join({ name: 'Pat', mode: 'solo', starterKey: 'NOPE' })).toMatchObject({ ok: false, error: expect.stringMatching(/starter key/) });
+    expect(await phone('no-such-hunt').play.open()).toBe('missing');
+    const off = phone(slug);
+    off.net.up = false;
+    expect(await off.play.open()).toBe('offline');
+  });
+
+  it('plays the whole hunt, and the server agrees on every checkpoint', async () => {
+    const { play } = await joined();
+    await gmEvent(slug, 'wave', { n: 1 });
+    await play.sync();
+    const total = play.state!.hunt.stops.length;
+    for (let i = 0; i < total; i++) {
+      solveCurrent(play);
+      expect(play.state!.st.index).toBe(i + 1);
+    }
+    expect(play.state!.st.finished).toBe(true);
+    await play.sync();
+    expect(play.waiting).toBe(0);
+    expect(play.refusedSolves).toEqual([]);
+    expect((await stored(slug, 'solved')) + (await stored(slug, 'finale_open'))).toBe(total);
+  });
+
+  it('keeps playing without signal, survives being closed, and sends it all later, once', async () => {
+    const a = await joined();
+    await gmEvent(slug, 'wave', { n: 1 });
+    await a.play.sync();
+    a.net.up = false;
+    solveCurrent(a.play);
+    solveCurrent(a.play);
+    await a.play.sync();
+    expect(a.play.state!.st.index).toBe(2);
+    expect(a.play.waiting).toBeGreaterThan(0);
+    expect(await stored(slug, 'solved')).toBe(0);
+    expect(await a.play.leave()).toMatch(/hasn’t received yet/);
+
+    // The app is closed and opened again, still with no signal.
+    const b = phone(slug, a.kept);
+    b.net.up = false;
+    expect(await b.play.open()).toBe('ok');
+    expect(b.play.state!.st.index).toBe(2);
+    // The site restarting isn't a "no".
+    b.net.up = true;
+    b.net.status = 502;
+    const held = b.play.waiting;
+    await b.play.sync();
+    expect(b.play.waiting).toBe(held);
+    b.net.status = 0;
+    await Promise.all([b.play.sync(), b.play.sync()]);
+    expect(b.play.waiting).toBe(0);
+    expect(await stored(slug, 'solved')).toBe(2);
+    expect(b.play.state!.st.index).toBe(2);
+    expect(await b.play.leave()).toBeNull();
+    expect(b.play.me).toBeNull();
+    expect(b.play.hunt!.stops).toEqual([]);
+  });
+
+  it('something recorded while a sync is running goes too', async () => {
+    const { play } = await joined();
+    await gmEvent(slug, 'wave', { n: 1 });
+    await play.sync();
+    const running = play.sync();
+    play.help('Where do we start?');
+    await running;
+    expect(play.waiting).toBe(0);
+    expect(await stored(slug, 'help')).toBe(1);
+  });
+
+  it('says so when a solve is refused: the hunt had been paused', async () => {
+    const { play, net } = await joined();
+    await gmEvent(slug, 'wave', { n: 1 });
+    await play.sync();
+    net.up = false;
+    await gmEvent(slug, 'pause');
+    await new Promise((r) => setTimeout(r, 5));
+    solveCurrent(play);
+    net.up = true;
+    await play.sync();
+    expect(play.state!.st.index).toBe(0);
+    expect(play.refusedSolves).toHaveLength(1);
+    play.dismissRefused();
+    expect(play.refusedSolves).toEqual([]);
+  });
+
+  it('carrying on from another phone signs this one out, with its name and code kept', async () => {
+    const a = await joined('Sam');
+    const b = phone(slug);
+    await b.play.open();
+    expect(await b.play.join({ name: 'sam', mode: 'solo', starterKey: 'LOVE' })).toMatchObject({ ok: false, sameName: true });
+    expect(await b.play.join({ name: 'sam', mode: 'solo', starterKey: 'LOVE', carryOn: true })).toEqual({ ok: true });
+    await a.play.sync();
+    expect(a.play.me).toBeNull();
+    expect(a.play.view.live.signedOut).toMatchObject({ name: 'Sam', code: expect.stringMatching(/^SOLO-/) });
+    expect(b.play.state!.player.name).toBe('Sam');
+  });
+
+  it('shares where the team is only if the hunt does, and about once a minute', async () => {
+    const { play } = await joined();
+    await gmEvent(slug, 'wave', { n: 1 });
+    await play.sync();
+    play.where({ lat: 51.3, lng: -0.9, acc: 8 });
+    expect(play.waiting).toBe(0);
+    await db.query(`update hunt_versions set hunt = jsonb_set(hunt::jsonb, '{trackTeams}', 'true') where game_id = $1`, [await game(slug)]);
+    const again = phone(slug);
+    await again.play.open();
+    await again.play.join({ name: 'Kim', mode: 'solo', starterKey: 'LOVE' });
+    again.play.where({ lat: 51.3, lng: -0.9, acc: 8 });
+    again.play.where({ lat: 51.4, lng: -0.9, acc: 8 });
+    await again.play.sync();
+    expect(await stored(slug, 'where')).toBe(1);
+  });
+});
