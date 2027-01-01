@@ -6,7 +6,7 @@ set -euo pipefail
 id=com.shortcentral.cluehunt
 out=/tmp/android
 mkdir -p $out
-trap 'adb exec-out screencap -p > $out/last.png || true; adb logcat -d -t 800 > $out/log.txt || true' EXIT
+trap 'adb exec-out screencap -p > $out/last.png || true; adb logcat -d -t 800 > $out/log.txt || true; adb logcat -d | grep -E "ReactNativeJS|VisionCamera|CameraX|Camera2|CameraSession|CameraState|tflite|AndroidRuntime" | tail -300 > $out/camera.txt || true; grep -F "Camera: " $out/camera.txt | tail -5 || true' EXIT
 
 shows() {
   for _ in $(seq 30); do

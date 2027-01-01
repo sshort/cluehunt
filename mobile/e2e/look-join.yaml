@@ -20,7 +20,9 @@ appId: com.shortcentral.cluehunt
       - tapOn: { id: "Your name" }
       - eraseText
       - inputText: Pat
-- hideKeyboard: { optional: true }
+# It covers the button below. Each kind of phone has its own way to put it away.
+- runFlow: { when: { platform: iOS }, commands: [{ pressKey: Enter }] }
+- runFlow: { when: { platform: Android }, commands: [hideKeyboard] }
 - scrollUntilVisible: { element: Play solo, direction: UP }
 - tapOn: Play solo
 - scrollUntilVisible: { element: Begin the hunt }
