@@ -9,10 +9,11 @@ import { IconCheck } from '../components/Icons';
 import { InstallButton } from '../components/InstallButton';
 import { SoundToggle } from '../components/SoundToggle';
 import { platform, useInstall } from '../shared/install';
-import { isSoloCode, leave, teamState, useDB, useMe } from '../shared/store';
+import { isSoloCode, leave, openGame, teamState, useDB, useMe } from '../shared/store';
 import { useGameLinks } from './GameRoutes';
 import { RejoinCode } from './Join';
 import { PlayShell } from './PlayShell';
+import { DeleteMeCard, ReportCard } from './ReportCard';
 import { InfoLinks } from '../Info';
 import { SiteMap } from '../components/SiteMap';
 import { FloorTabs } from '../components/FloorPlan';
@@ -118,6 +119,8 @@ function AboutBody() {
         </div>
       </section>
 
+      {openGame().server && <ReportCard />}
+
       <section className="card r16" style={{ gap: 8 }}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>Leave this hunt</span>
         {!confirming ? (
@@ -138,6 +141,7 @@ function AboutBody() {
         )}
         {error && <div className="err" role="alert">{error}</div>}
       </section>
+      {openGame().server && <DeleteMeCard />}
       <InfoLinks />
     </div>
   );

@@ -129,6 +129,16 @@ export class Play {
     return { ...me, hunt, session, st: E.deriveTeam(hunt, me.team, events, session) };
   }
 
+  /** How every team in this player's session stands, as far as this phone has heard. */
+  get teamStates(): E.TeamState[] {
+    const me = this.me;
+    const all = this.hunt;
+    if (!me || !all) return [];
+    const { events, teams } = this.v.live;
+    const session = E.sessionState(events, me.team.session);
+    return teams.filter((t) => t.session === me.team.session).map((t) => E.deriveTeam(huntForTeam(all, t, events), t, events, session));
+  }
+
   private get solvesWaiting(): boolean {
     const ids = new Set(this.v.live.outbox);
     return this.v.live.events.some((e) => e.kind === 'solved' && ids.has(e.id));
@@ -143,8 +153,7 @@ export class Play {
     const s = this.state;
     const all = this.hunt;
     if (!s || !all || !E.physicalLock(s.hunt)?.second) return null;
-    const { events, teams } = this.v.live;
-    const states = teams.filter((t) => t.session === s.team.session).map((t) => E.deriveTeam(huntForTeam(all, t, events), t, events, s.session));
+    const states = this.teamStates;
     const lock = E.finaleLock(s.hunt, s.st, states);
     if (!lock) return null;
     const first = states.find((o) => o.team.id !== s.team.id && E.finaleLock(s.hunt, o, states) === 'first')?.team.name ?? null;
@@ -217,6 +226,31 @@ export class Play {
     if (token) void this.api.leave(this.slug, token).catch(() => {});
     this.forgetPlayer(null);
     return null;
+  }
+
+  /** Tell the Games Master and whoever runs the site about a problem. Returns what went wrong, or null. */
+  report(text: string, playerId?: string): Promise<string | null> {
+    return this.ask((token) => this.api.report(this.slug, token, { text, ...(playerId ? { playerId } : {}) }));
+  }
+
+  /** Delete this player's own details from the server, and stop playing here. Progress still to send is sent first, as the team's. */
+  async erase(): Promise<string | null> {
+    const stuck = await this.sendFirst();
+    if (stuck) return stuck;
+    const wrong = await this.ask((token) => this.api.erase(this.slug, token));
+    if (!wrong) this.forgetPlayer(null);
+    return wrong;
+  }
+
+  private async ask(call: (token: string) => Promise<unknown>): Promise<string | null> {
+    const token = this.v.live.me?.token;
+    if (!token) return 'This phone isn’t playing now.';
+    try {
+      await call(token);
+      return null;
+    } catch (err) {
+      return err instanceof ApiFailure && err.status ? err.message : 'No signal right now. Find signal or Wi-Fi, then try again.';
+    }
   }
 
   private async sendFirst(): Promise<string | null> {
@@ -435,9 +469,11 @@ export class Play {
     return code;
   }
 
-  ping(stopId: string, band: string, acc: number | null) {
+  /** `radar`: how far and which way, which only the radar shows. */
+  ping(stopId: string, band: string, acc: number | null, radar?: { dist: number; bearing: number | null }) {
     const s = this.playing();
-    this.record([{ kind: 'ping', teamId: s.team.id, playerId: s.player.id, stopId, data: { band, acc } }]);
+    const where = radar ? { dist: Math.round(radar.dist), ...(radar.bearing === null ? {} : { bearing: Math.round(radar.bearing) }) } : {};
+    this.record([{ kind: 'ping', teamId: s.team.id, playerId: s.player.id, stopId, data: { band, acc, ...where } }]);
   }
 
   help(text: string) {

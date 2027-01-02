@@ -1,6 +1,10 @@
 import { goTo, playing, ToClue, type PlayingProps } from '../../../../src/playing';
-import { E } from '../../../../src/shared';
-import { Button, Card, H1, Notice, P, Row, Small } from '../../../../src/ui';
+import { standings } from '../../../../src/core/standings';
+import { useNow } from '../../../../src/game';
+import { hiddenNames } from '../../../../src/hidden';
+import { E, featuresOf } from '../../../../src/shared';
+import { StandingsList } from '../../../../src/Standings';
+import { Button, Card, H1, H2, Notice, P, Row, Small } from '../../../../src/ui';
 
 export default playing(Done, {
   celebrate: ({ st, team }) => {
@@ -30,6 +34,19 @@ function Done({ play, state: { hunt, st, team } }: PlayingProps) {
       {digit && <Notice kind="ok"><Line strong label={`Digit ${E.digitSlots(hunt).findIndex((s) => s.s.id === stop.id) + 1} for the ${E.lockName(hunt)}`} value={String(digit.digit)} /></Notice>}
       {!!stop.instruction && <Notice>{stop.instruction}</Notice>}
       <Button title={st.finished ? 'See how you did' : st.index === E.finaleIndex(hunt) ? 'On to the final clue' : 'Next clue'} onPress={() => goTo(play.slug, 'clue')} />
+      {featuresOf(hunt).leaderboard && <TopThree play={play} />}
+    </>
+  );
+}
+
+/** How the teams stand so far, once there's more than one. */
+function TopThree({ play }: Pick<PlayingProps, 'play'>) {
+  const rows = standings(play, 'teams', useNow(5000), hiddenNames(play.slug))?.rows ?? [];
+  if (rows.length < 2) return null;
+  return (
+    <>
+      <Row style={{ justifyContent: 'space-between' }}><H2>Leaderboard</H2><Button kind="plain" small title="See it all" onPress={() => goTo(play.slug, 'ranks')} /></Row>
+      <StandingsList rows={rows} limit={3} />
     </>
   );
 }

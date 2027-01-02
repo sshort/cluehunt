@@ -28,6 +28,14 @@ appId: com.shortcentral.cluehunt
 - scrollUntilVisible: { element: Begin the hunt }
 - tapOn: Begin the hunt
 - extendedWaitUntil: { visible: "Checkpoint 1 of 3.*", timeout: 90000 }
+# The hunt's time limit has run out: said once, over whatever is open.
+- extendedWaitUntil: { visible: Time check, timeout: 20000 }
+- takeScreenshot: look-0-time
+- tapOn: "OK, got it"
+- assertNotVisible: Time check
+- runFlow: tabs.yaml
+- tapOn: "Clue|Clue, tab.*"
+- extendedWaitUntil: { visible: "Checkpoint 1 of 3.*", timeout: 15000 }
 - scrollUntilVisible: { element: "Found it\\? .*" }
 - tapOn: "Found it\\? .*"
 # These words only come once a frame has been through the recognition model.

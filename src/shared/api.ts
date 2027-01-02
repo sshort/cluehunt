@@ -3,6 +3,7 @@
 import type { FoundPlayer, YoungGame, YoungSettings } from './young';
 import type { SupportVisit } from './supportVisit';
 import { deviceLabel } from './deviceLabel';
+import type { PlayerReport } from './reports';
 import type { RunLogEntry } from './runLog';
 import type { DB, Hunt, HuntEvent, KitItem, Player, RehearsalCheck, ScheduledAnnouncement, SetupItem, StopGps, Team } from './types';
 import type { MadePuzzle } from './puzzles';
@@ -226,6 +227,8 @@ export const api = {
   events: (slug: string, after: number, token: string) => call<PlaySync>('GET', `/play/${s(slug)}/events?after=${after}`, undefined, token),
   join: (slug: string, body: { name: string; mode: 'solo' | 'team' | 'rejoin'; teamCode?: string; starterKey?: string; newPlayer?: boolean; carryOn?: boolean }) => call<Joined>('POST', `/play/${s(slug)}/join`, body),
   send: (slug: string, token: string, events: HuntEvent[]) => call<{ stored: number; rejected?: string[] }>('POST', `/play/${s(slug)}/events`, { events }, token),
+  report: (slug: string, token: string, r: { playerId?: string; text: string }) => call<{ ok: true }>('POST', `/play/${s(slug)}/report`, r, token),
+  eraseMe: (slug: string, token: string) => call<{ ok: true }>('POST', `/play/${s(slug)}/erase`, {}, token),
   leave: (slug: string, token: string) => call<{ ok: true }>('POST', `/play/${s(slug)}/leave`, {}, token),
   lookup: (code: string) => call<{ slug: string; teamCode?: string; starterKey?: string }>('POST', '/lookup', { code }),
   tag: (code: string) => call<{ slug: string }>('GET', `/tags/${s(code)}`),
@@ -275,6 +278,10 @@ export const api = {
   passwordPolicy: () => call<PasswordPolicy>('GET', '/auth/password-policy'),
   savePasswordPolicy: (rule: Omit<PasswordPolicy, 'maxLength'>) => call<PasswordPolicy>('PUT', '/auth/password-policy', rule),
   siteMessages: () => call<SiteMessages & { builtIn: boolean }>('GET', '/site/messages'),
+  siteReports: () => call<{ reports: PlayerReport[] }>('GET', '/site/reports'),
+  siteReportDone: (id: number) => call<{ ok: true }>('POST', `/site/reports/${id}/done`, {}),
+  reports: (slug: string) => call<{ reports: PlayerReport[] }>('GET', `${org(slug)}/reports`),
+  reportDone: (slug: string, id: number) => call<{ ok: true }>('POST', `${org(slug)}/reports/${id}/done`, {}),
   sitePrivacy: () => call<PrivacySettings>('GET', '/site/privacy'),
   saveSitePrivacy: (p: PrivacySettings) => call<PrivacySettings>('PUT', '/site/privacy', p),
   saveSiteMessages: (m: SiteMessages | null) => call<SiteMessages & { builtIn: boolean }>('PUT', '/site/messages', m ?? { reset: true }),

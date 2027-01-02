@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking } from 'react-native';
+import { View } from 'react-native';
 import type { JoinBody } from '../../../src/core/api';
 import { isSoloCode } from '../../../src/core/play';
-import { pendingTag, rememberLast, SITE, useGame } from '../../../src/game';
+import { pendingTag, rememberLast, useGame } from '../../../src/game';
+import { openPage } from '../../../src/InfoLinks';
 import { PermissionsCard, useCamera, useLocation } from '../../../src/permissions';
 import { Scanner } from '../../../src/Scanner';
 import { E, featuresOf, readJoinScan } from '../../../src/shared';
@@ -106,7 +107,7 @@ export default function Join() {
         <Button kind="outline" title={scanning ? 'Close the camera' : 'Scan your starter card'} onPress={() => setScanning(!scanning)} />
         {!!note && <Small>{note}</Small>}
       </Card>
-      <PermissionsCard camera={needs.camera ? camera : undefined} location={needs.location || hunt.trackTeams ? location : undefined} />
+      <PermissionsCard camera={needs.camera ? camera : undefined} location={needs.location || hunt.trackTeams ? location : undefined} shared={hunt.trackTeams} />
       {hunt.trackTeams && <Notice>For safety, this hunt shares where each team is with the Games Master while you play: about once a minute, only while the app is open, and never with other teams.</Notice>}
       {!!error && <Notice kind="error">{error}</Notice>}
       {!!sameName && (
@@ -117,12 +118,16 @@ export default function Join() {
           <Button kind="outline" title={`No, I’m a different ${sameName}`} disabled={busy} onPress={() => void begin({ newPlayer: true })} />
         </Card>
       )}
+      <Small style={{ textAlign: 'center' }}>By joining you agree to the terms of use: be kind, and keep names and messages clean.</Small>
       <Button title={busy ? 'Joining…' : mode === 'rejoin' ? 'Carry on' : 'Begin the hunt'} disabled={busy} onPress={() => void begin()} />
       {(mode === 'rejoin' || f.teams) && (
         <Button kind="plain" title={mode === 'rejoin' ? 'New here? Join the hunt' : 'Changed phone? Carry on with your team code'} onPress={() => { setMode(mode === 'rejoin' ? (f.teams ? 'team' : 'solo') : 'rejoin'); setError(''); }} />
       )}
       <Small>Join while you have signal or Wi-Fi. The hunt is then saved on this phone, so it works in spots with no signal.</Small>
-      <Button kind="plain" small title="Privacy: how we use your details" onPress={() => void Linking.openURL(`${SITE}/privacy`)} />
+      <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap' }}>
+        <Button kind="plain" small title="Terms of use" onPress={() => openPage('terms')} />
+        <Button kind="plain" small title="How we use your details" onPress={() => openPage('privacy')} />
+      </View>
     </Page>
   );
 }

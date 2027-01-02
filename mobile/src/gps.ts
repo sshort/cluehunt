@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Play } from './core/play';
+import type { Heading } from './core/radar';
 import { smooth, type Fix } from './shared';
 
 const toFix = (p: Location.LocationObject): Fix => ({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy ?? 50 });
@@ -36,6 +37,30 @@ export function watchFix(onFix: (f: Fix) => void, onError: () => void): () => vo
     if (!stopped && p.timestamp > Date.now() - 10_000) onFix(toFix(p)); // not an old position from somewhere else
   }).then((s) => { if (stopped) s.remove(); else sub = s; }, () => { if (!stopped) onError(); });
   return () => { stopped = true; sub?.remove(); };
+}
+
+/** Which way the phone faces while `on`, from true north, as a bearing between two places is. `none`: it has no compass. Never asks. */
+export function useHeading(on: boolean): { heading: Heading | null; none: boolean } {
+  const [heading, setHeading] = useState<Heading | null>(null);
+  const [none, setNone] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let sub: Location.LocationSubscription | null = null;
+    let over = false;
+    let last: Heading | null = null;
+    setNone(false);
+    const missing = setTimeout(() => { if (!last) setNone(true); }, 3000);
+    Location.watchHeadingAsync((h) => {
+      const deg = ((h.trueHeading >= 0 ? h.trueHeading : h.magHeading) + 360) % 360;
+      // A phone held still wavers by a degree or so: not worth drawing again for.
+      if (over || (last && last.level === h.accuracy && Math.abs(((deg - last.deg + 540) % 360) - 180) < 2)) return;
+      last = { deg, level: h.accuracy };
+      setNone(false);
+      setHeading(last);
+    }).then((s) => { if (over) s.remove(); else sub = s; }, () => { if (!over) setNone(true); });
+    return () => { over = true; clearTimeout(missing); sub?.remove(); setHeading(null); };
+  }, [on]);
+  return { heading, none };
 }
 
 /** Hunts that share positions: while the hunt is open, tell the Games Master where the team is, about once a minute. Never asks: joining did. */

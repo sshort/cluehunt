@@ -1,0 +1,47 @@
+# As an app reviewer would: the small print, then the demo hunt with no code, a report, and deleting your details. Both kinds of phone.
+appId: com.shortcentral.cluehunt
+---
+- launchApp:
+    clearState: true
+    permissions: { all: allow }
+- extendedWaitUntil: { visible: Join a hunt, timeout: 60000 }
+- scrollUntilVisible: { element: Licences }
+- takeScreenshot: demo-0-home
+- tapOn: Licences
+- extendedWaitUntil: { visible: "Cluehunt is built with open source.*", timeout: 15000 }
+- scrollUntilVisible: { element: "MobileNet.*", timeout: 60000, speed: 80 }
+- tapOn: "MobileNet.*"
+- takeScreenshot: demo-1-licences
+- scrollUntilVisible: { element: Back, direction: UP, timeout: 60000, speed: 90 }
+- tapOn: Back
+- scrollUntilVisible: { element: Try the demo hunt }
+- tapOn: Try the demo hunt
+- extendedWaitUntil: { visible: The Demo Hunt, timeout: 60000 }
+- tapOn: { id: "Your name" }
+- inputText: Pat
+- runFlow: { when: { platform: iOS }, commands: [{ pressKey: Enter }] }
+- runFlow: { when: { platform: Android }, commands: [hideKeyboard] }
+- scrollUntilVisible: { element: "By joining you agree.*" }
+- takeScreenshot: demo-2-join
+- scrollUntilVisible: { element: Begin the hunt }
+- tapOn: Begin the hunt
+- extendedWaitUntil: { visible: "Checkpoint 1 of 4.*", timeout: 60000 }
+- takeScreenshot: demo-3-clue
+- tapOn: "About|About, tab.*"
+- scrollUntilVisible: { element: Report a problem, centerElement: true }
+- tapOn: Report a problem
+- scrollUntilVisible: { element: { id: "What’s wrong\\?" }, centerElement: true }
+- tapOn: { id: "What’s wrong\\?" }
+- inputText: Just testing
+- runFlow: { when: { platform: iOS }, commands: [{ tapOn: "Something wrong\\?" }] } # a tap elsewhere closes the keyboard
+- runFlow: { when: { platform: Android }, commands: [hideKeyboard] }
+- scrollUntilVisible: { element: Send report, centerElement: true }
+- takeScreenshot: demo-4-report
+- tapOn: Send report
+- extendedWaitUntil: { visible: "Thank you.*", timeout: 30000 }
+- scrollUntilVisible: { element: Delete my details, centerElement: true }
+- tapOn: Delete my details
+- scrollUntilVisible: { element: "Delete|Deleting…", centerElement: true }
+- takeScreenshot: demo-5-delete
+- tapOn: "Delete"
+- extendedWaitUntil: { visible: "Your name", timeout: 30000 }

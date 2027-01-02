@@ -62,6 +62,7 @@ import { gameMessages, standardMessagesFor } from '../shared/messages';
 import { useSiteMessages } from '../shared/siteMessages';
 import { PlayersDialog } from './PlayersDialog';
 import { DiagnosticLog } from './DiagnosticLog';
+import { Reports } from '../components/Reports';
 import { PastRuns, resultsCsv } from './PastRuns';
 import { doorKey, downloadText } from '../components/Qr';
 import * as E from '../shared/engine';
@@ -453,6 +454,7 @@ export function GamesMaster() {
               )}
             </section>
             {digitTotal > 0 && <DigitsPanel hunt={hunt} rows={rows} colorFor={colorFor} />}
+            {game.cloud && <Reports slug={game.slug} />}
             <section className="card" aria-label="From the phones">
               <h2 style={{ fontSize: 16, fontWeight: 600 }}>From the phones</h2>
               {fromPhones.length === 0 ? (
