@@ -28,20 +28,20 @@ appId: com.shortcentral.cluehunt
 - extendedWaitUntil: { visible: "Checkpoint 1 of 4.*", timeout: 60000 }
 - takeScreenshot: demo-3-clue
 - tapOn: "About|About, tab.*"
-- scrollUntilVisible: { element: Report a problem }
+- scrollUntilVisible: { element: Report a problem, centerElement: true }
 - tapOn: Report a problem
-- scrollUntilVisible: { element: { id: "What’s wrong\\?" } }
+- scrollUntilVisible: { element: { id: "What’s wrong\\?" }, centerElement: true }
 - tapOn: { id: "What’s wrong\\?" }
 - inputText: Just testing
 - runFlow: { when: { platform: iOS }, commands: [{ tapOn: "Something wrong\\?" }] } # a tap elsewhere closes the keyboard
 - runFlow: { when: { platform: Android }, commands: [hideKeyboard] }
-- scrollUntilVisible: { element: Send report }
+- scrollUntilVisible: { element: Send report, centerElement: true }
 - takeScreenshot: demo-4-report
 - tapOn: Send report
 - extendedWaitUntil: { visible: "Thank you.*", timeout: 30000 }
-- scrollUntilVisible: { element: Delete my details }
+- scrollUntilVisible: { element: Delete my details, centerElement: true }
 - tapOn: Delete my details
-- scrollUntilVisible: { element: "Delete|Deleting…" }
+- scrollUntilVisible: { element: "Delete|Deleting…", centerElement: true }
 - takeScreenshot: demo-5-delete
 - tapOn: "Delete"
 - extendedWaitUntil: { visible: "Your name", timeout: 30000 }
