@@ -93,10 +93,7 @@ function CurrentClue({ play, state: { hunt, session, st }, now }: PlayingProps &
   const blocked = E.blockReason(st, session) ?? phase?.message ?? null;
   const website = needsWebsite(hunt, stop);
   const open = (screen: Screen) => (screen === 'scan' ? goTo(play.slug, screen) : router.push(pathTo(play.slug, screen)));
-  const solved = () => {
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    open('done');
-  };
+  const solved = () => open('done');
 
   const next = () => {
     if (st.awaiting) {

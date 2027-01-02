@@ -2,7 +2,12 @@ import { goTo, playing, ToClue, type PlayingProps } from '../../../../src/playin
 import { E } from '../../../../src/shared';
 import { Button, Card, H1, Notice, P, Row, Small } from '../../../../src/ui';
 
-export default playing(Done);
+export default playing(Done, {
+  celebrate: ({ st, team }) => {
+    const last = st.solved.at(-1);
+    return last && !st.awaiting ? { id: `${team.id}:${team.session}:${last.stopId}`, big: st.finished } : null;
+  },
+});
 
 /** Between a solved checkpoint and the next clue: what it was worth, and what it gave. */
 function Done({ play, state: { hunt, st, team } }: PlayingProps) {

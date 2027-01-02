@@ -1,6 +1,7 @@
 // What every playing screen shares: a joined player, the Games Master's messages, and the hunt's state.
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState, type ComponentType } from 'react';
+import { Celebration } from './Celebration';
 import type { Play } from './core/play';
 import { store, useGame, useNow } from './game';
 import { E, type HuntEvent } from './shared';
@@ -27,8 +28,11 @@ export function ToClue({ slug }: { slug: string }) {
   return null;
 }
 
+/** What to celebrate on a screen, if anything: each `id` is only ever celebrated once. */
+type Celebrate = (state: PlayState) => { id: string; big?: boolean } | null;
+
 /** A screen for someone playing. Anyone else is sent to join. */
-export function playing(Body: ComponentType<PlayingProps>, { tabs = false } = {}) {
+export function playing(Body: ComponentType<PlayingProps>, { tabs = false, celebrate }: { tabs?: boolean; celebrate?: Celebrate } = {}) {
   return function PlayingScreen() {
     const play = useGame();
     const { view } = play;
@@ -38,11 +42,15 @@ export function playing(Body: ComponentType<PlayingProps>, { tabs = false } = {}
     if (!state.hunt.stops.length) {
       return <Page tabs={tabs}><H2>You’ve joined</H2><P>Fetching the hunt. This needs signal or Wi-Fi once; after that it works without.</P></Page>;
     }
+    const party = celebrate?.(state);
     return (
-      <Page tabs={tabs}>
-        <Banners play={play} state={state} />
-        <Body play={play} state={state} />
-      </Page>
+      <>
+        <Page tabs={tabs}>
+          <Banners play={play} state={state} />
+          <Body play={play} state={state} />
+        </Page>
+        {party && <Celebration key={party.id} {...party} />}
+      </>
     );
   };
 }
