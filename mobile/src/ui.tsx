@@ -13,6 +13,7 @@ export type Colours = typeof light;
 
 const Theme = createContext<Colours>(light);
 export const useColours = () => useContext(Theme);
+export const useIsDark = () => useContext(Theme) === dark;
 
 export function ThemeProvider({ hunt, children }: { hunt?: Hunt | null; children: ReactNode }) {
   const phone = useColorScheme();

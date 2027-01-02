@@ -22,12 +22,13 @@ appId: com.shortcentral.cluehunt
 - tapOn: Bigger
 - takeScreenshot: tab-plan
 - tapOn: Close
-- scrollUntilVisible: { element: Indoor }
+# Centred: on an iPhone the tab bar hides what's below it, which still counts as visible, and the tap would land on a tab.
+- scrollUntilVisible: { element: Indoor, centerElement: true }
 - tapOn: Indoor
 - takeScreenshot: tab-about-dark
 - tapOn: "The hunt’s.*"
-- scrollUntilVisible: { element: "Leave…" }
+- scrollUntilVisible: { element: "Leave…", centerElement: true }
 - tapOn: "Leave…"
-- scrollUntilVisible: { element: Stay }
+- scrollUntilVisible: { element: Stay, centerElement: true }
 - tapOn: Stay
 - assertVisible: "Leave…"
