@@ -22,6 +22,7 @@ const owner = await addOrganiser(db, 'owner@example.test', 'Owner', 'simulator-o
 const d = sampleHuntDB();
 for (const h of [d.draft, ...d.versions.map((v) => v.hunt)]) {
   delete h.phases;
+  h.hotColdView = 'meter';
   h.stops = ['pool', 'snooker', 'drawing', 'cryptex'].map((id) => h.stops.find((s) => s.id === id)!);
   h.stops[0].hotCold = { enabled: true, unlockMin: 0, radiusM: 30 };
   h.stops[0].gps = { ...h.stops[0].gps!, by: 'manual' };
@@ -60,8 +61,9 @@ for (const h of [l.draft, ...l.versions.map((v) => v.hunt)]) {
   h.planRooms = [{ name: 'Great Hall', x: 50, y: 35 }];
   const pool = h.stops.find((s) => s.id === 'pool')!;
   const plain = { ...h.stops.find((s) => s.id === 'snooker')!, challenge: undefined, answer: undefined, gps: undefined };
+  // An estimate will do for the radar, and doesn't keep the camera shut until the player is near, as a measured place would.
   h.stops = [
-    { ...plain, id: 'sight', name: 'The tower', code: 'TWR-10', type: 'Sight', hotCold: { enabled: true, unlockMin: 0, radiusM: 30 }, gps: { ...pool.gps!, lat: 52.9112, lng: 0.553637, acc: 5, by: 'manual' }, clue: 'Find the tower', sight: { refs: [{ emb: prints.tower[0], zoom: prints.tower.slice(1) }], showGhost: false, threshold: 0.6, radiusM: 25 } },
+    { ...plain, id: 'sight', name: 'The tower', code: 'TWR-10', type: 'Sight', hotCold: { enabled: true, unlockMin: 0, radiusM: 30 }, gps: { ...pool.gps!, lat: 52.9112, lng: 0.553637, acc: 5, by: 'estimate' }, clue: 'Find the tower', sight: { refs: [{ emb: prints.tower[0], zoom: prints.tower.slice(1) }], showGhost: false, threshold: 0.6, radiusM: 25 } },
     { ...plain, id: 'photo', name: 'The boat', code: 'BOT-11', type: 'Photo', clue: 'Find the boat', photo: { target: photo('boat'), decoys: [photo('maze')], strictness: 'normal' } },
     h.stops.find((s) => s.id === 'cryptex')!,
   ];
