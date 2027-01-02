@@ -2,7 +2,7 @@
 appId: com.shortcentral.cluehunt
 ---
 - extendedWaitUntil: { visible: "Checkpoint ${N} of .*", timeout: 60000 }
-- scrollUntilVisible: { element: "Play: .*" }
+- scrollUntilVisible: { element: "Play: .*", centerElement: true }
 - tapOn: "Play: .*"
 - extendedWaitUntil: { visible: "Back to my clue|Sound on|.*Sound on", timeout: 15000 }
 - waitForAnimationToEnd: { timeout: 2000 }

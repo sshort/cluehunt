@@ -28,7 +28,7 @@ Not yet: reading NFC tags inside the app (a tapped tag opens the website; its pr
 | `src/camera/` | The camera for Photo and Sight checkpoints. Matching is the website's. The recognition model is the website's own file, put inside the app, so an organiser's pictures have the same fingerprints in both |
 | `src/supported.ts` | What still needs the website |
 | `src/sound.ts`, `scripts/sounds.mjs` | Sounds, and the script that makes them into `assets/sounds/` |
-| `e2e/` | The app in an iPhone simulator, and opening it in an Android one |
+| `e2e/` | The phone checks: both apps played in simulators |
 
 `ios/` and `android/` are made from `app.json` by `npx expo prebuild` and aren't committed.
 
@@ -42,7 +42,12 @@ npx vitest run mobile
 npm run typecheck --prefix mobile
 ```
 
-`.github/workflows/mobile.yml` also compiles both apps for every pull request that touches the app or the shared rules, and plays the iPhone one in a simulator (`e2e/run.sh`). It allows the camera and location once, then closes the app, restarts the phone and installs the app again, and fails if it is asked a second time. It then checks the radar, the leaderboard and the About tab, finds a photo and a place, shown made-up scenes as a simulator has no camera (`e2e/scenes.ts`), and opens every mini-game. The Android app is opened in an emulator, where its camera is checked to reach the recognition model. Scanning a real code, the compass and movement need a real phone.
+`.github/workflows/mobile.yml` also checks every pull request that touches the app or the shared rules:
+
+- **Build check** (must pass before merging): both apps compile, open, join a hunt and answer a clue. The iPhone one also plays on without the server, and everything arrives later.
+- **Full tour**: the rest, in parts that run side by side. iPhone permissions (asked once only: not after closing the app, restarting the phone or an update), camera and demo, and mini-games; Android demo and camera. If one fails, look into it before merging.
+
+A part that fails is tried once more from a clean start, as GitHub's Macs can be too slow to notice a tap. The run's summary lists any that needed it: one that keeps needing it has a real fault. `e2e/labels.test.ts` runs with the ordinary tests and says at once if the checks look for words the app no longer has. Pictures from each part are kept with the run for 7 days.
 
 `EXPO_PUBLIC_SITE` points a test build at another server; without it the app uses https://hunt.shortcentral.com.
 
