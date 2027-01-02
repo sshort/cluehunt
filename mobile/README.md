@@ -49,6 +49,8 @@ npm run typecheck --prefix mobile
 
 A part that fails is tried once more from a clean start, as GitHub's Macs can be too slow to notice a tap. The run's summary lists any that needed it: one that keeps needing it has a real fault. `e2e/labels.test.ts` runs with the ordinary tests and says at once if the checks look for words the app no longer has. Pictures from each part are kept with the run for 7 days.
 
+A simulator has no camera, so the iPhone is shown made-up scenes (`e2e/scenes.ts`). Scanning a real code, the compass and movement need a real phone.
+
 `EXPO_PUBLIC_SITE` points a test build at another server; without it the app uses https://hunt.shortcentral.com.
 
 ## Try it on an Android phone
