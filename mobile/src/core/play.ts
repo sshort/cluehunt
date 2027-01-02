@@ -129,6 +129,16 @@ export class Play {
     return { ...me, hunt, session, st: E.deriveTeam(hunt, me.team, events, session) };
   }
 
+  /** How every team in this player's session stands, as far as this phone has heard. */
+  get teamStates(): E.TeamState[] {
+    const me = this.me;
+    const all = this.hunt;
+    if (!me || !all) return [];
+    const { events, teams } = this.v.live;
+    const session = E.sessionState(events, me.team.session);
+    return teams.filter((t) => t.session === me.team.session).map((t) => E.deriveTeam(huntForTeam(all, t, events), t, events, session));
+  }
+
   private get solvesWaiting(): boolean {
     const ids = new Set(this.v.live.outbox);
     return this.v.live.events.some((e) => e.kind === 'solved' && ids.has(e.id));
@@ -143,8 +153,7 @@ export class Play {
     const s = this.state;
     const all = this.hunt;
     if (!s || !all || !E.physicalLock(s.hunt)?.second) return null;
-    const { events, teams } = this.v.live;
-    const states = teams.filter((t) => t.session === s.team.session).map((t) => E.deriveTeam(huntForTeam(all, t, events), t, events, s.session));
+    const states = this.teamStates;
     const lock = E.finaleLock(s.hunt, s.st, states);
     if (!lock) return null;
     const first = states.find((o) => o.team.id !== s.team.id && E.finaleLock(s.hunt, o, states) === 'first')?.team.name ?? null;
@@ -435,9 +444,11 @@ export class Play {
     return code;
   }
 
-  ping(stopId: string, band: string, acc: number | null) {
+  /** `radar`: how far and which way, which only the radar shows. */
+  ping(stopId: string, band: string, acc: number | null, radar?: { dist: number; bearing: number | null }) {
     const s = this.playing();
-    this.record([{ kind: 'ping', teamId: s.team.id, playerId: s.player.id, stopId, data: { band, acc } }]);
+    const where = radar ? { dist: Math.round(radar.dist), ...(radar.bearing === null ? {} : { bearing: Math.round(radar.bearing) }) } : {};
+    this.record([{ kind: 'ping', teamId: s.team.id, playerId: s.player.id, stopId, data: { band, acc, ...where } }]);
   }
 
   help(text: string) {

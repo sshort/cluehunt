@@ -11,6 +11,7 @@ import type { Stop } from '../../../src/shared/types';
 import { sampleHuntDB } from '../../../test/fixtures/sedgeford';
 import { playApi } from './api';
 import { Play, type Store } from './play';
+import { standings, teamMark } from './standings';
 
 const SITE = 'https://hunt.example';
 let db: Db;
@@ -71,6 +72,46 @@ function solveCurrent(play: Play) {
   if (real.challenge && !play.state!.st.challengeDone && play.state!.st.stop?.id === real.id) expect(play.challenge(solve(real.challenge, real.code)).kind).not.toBe('wrong');
   if (real.answer && play.state!.st.stop?.id === real.id) expect(play.answer(real.answer.value.split(/[,|]/)[0]).kind).toBe('solved');
 }
+
+describe('the leaderboard', () => {
+  it('ranks teams and players, and masks the top three near the end, but never this player', async () => {
+    const pat = await joined('Pat');
+    const sam = await joined('Sam');
+    await gmEvent(slug, 'wave', { n: 1 });
+    await pat.play.sync();
+    solveCurrent(pat.play);
+    await pat.play.sync();
+    await sam.play.sync();
+    const noon = new Date(2027, 0, 2, 12).getTime();
+    const teams = standings(sam.play, 'teams', noon)!;
+    expect(teams.rows.map((r) => [r.rank, r.name, r.mine])).toEqual([[1, 'Pat', false], [2, 'Sam (you)', true]]);
+    expect(teams.rows[0].pts).toBeGreaterThan(teams.rows[1].pts!);
+    expect(standings(sam.play, 'players', noon)!.rows[0]).toMatchObject({ name: 'Pat', meta: 'Pat · 1 solved · 0 hints' });
+
+    await gmEvent(slug, 'day', { hideTopAfter: '11:00' });
+    await sam.play.sync();
+    const late = standings(sam.play, 'teams', noon)!;
+    expect(late).toMatchObject({ hidden: true, hideAt: '11:00', revealed: false });
+    expect(late.rows.map((r) => [r.name, r.meta === '—', r.pts])).toEqual([['Hidden until the toast', true, null], ['Sam (you)', false, teams.rows[1].pts]]);
+  });
+
+  it('shows a team’s own symbol, else its group’s', () => {
+    const marks = { teamMarks: { elves: { symbol: '🧝', logo: '/api/media/m_1' } } } as never;
+    expect(teamMark(marks, { icon: '🦊', clueSetId: 'elves' } as never)).toEqual({ symbol: '🦊' });
+    expect(teamMark(marks, { clueSetId: 'elves' } as never)).toEqual({ symbol: '🧝', logo: '/api/media/m_1' });
+    expect(teamMark({} as never, {} as never)).toEqual({});
+  });
+
+  it('logs how far and which way from the radar, for the team’s other phones', async () => {
+    const { play } = await joined();
+    await gmEvent(slug, 'wave', { n: 1 });
+    await play.sync();
+    play.ping(play.state!.st.stop!.id, 'Cold', 6, { dist: 149.6, bearing: 12.4 });
+    await play.sync();
+    const sent = (await db.query<{ data: unknown }>(`select data from events where game_id = $1 and kind = 'ping'`, [await game(slug)])).rows;
+    expect(sent.map((r) => r.data)).toEqual([{ band: 'Cold', acc: 6, dist: 150, bearing: 12 }]);
+  });
+});
 
 describe('the native player', () => {
   it('shows a hunt before joining, without its checkpoints, and turns down a wrong key', async () => {

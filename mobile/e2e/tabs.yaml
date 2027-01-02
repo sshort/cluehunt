@@ -1,0 +1,33 @@
+# The radar, the leaderboard and the About tab, on the way through look-join.yaml.
+appId: com.shortcentral.cluehunt
+---
+# Only on the iPhone: the Android emulator isn't told where it is.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: "Radar|Radar, tab.*"
+      - extendedWaitUntil: { visible: "150 m", timeout: 30000 }
+      - takeScreenshot: tab-radar
+- tapOn: "Ranks|Ranks, tab.*"
+- extendedWaitUntil: { visible: Leaderboard, timeout: 15000 }
+- extendedWaitUntil: { visible: "1\\. Pat \\(you\\), 0 points.*", timeout: 15000 }
+- tapOn: Players
+- takeScreenshot: tab-ranks
+- tapOn: "About|About, tab.*"
+- extendedWaitUntil: { visible: Venue plan, timeout: 15000 }
+- extendedWaitUntil: { visible: "You’re playing as Pat.*", timeout: 15000 }
+- takeScreenshot: tab-about
+- tapOn: Full screen
+- extendedWaitUntil: { visible: Great Hall, timeout: 15000 }
+- tapOn: Bigger
+- takeScreenshot: tab-plan
+- tapOn: Close
+- scrollUntilVisible: { element: Indoor }
+- tapOn: Indoor
+- takeScreenshot: tab-about-dark
+- tapOn: "The hunt’s.*"
+- scrollUntilVisible: { element: "Leave…" }
+- tapOn: "Leave…"
+- scrollUntilVisible: { element: Stay }
+- tapOn: Stay
+- assertVisible: "Leave…"

@@ -1,8 +1,10 @@
 // The app's look: the website player's colours, with native controls. Follows the hunt's
-// Outdoor, Indoor or Automatic choice.
+// Outdoor, Indoor or Automatic choice, or the player's own for this phone.
 import { createContext, useContext, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLook } from './look';
 import { E, type Hunt } from './shared';
 
 const light = { bg: '#F5F3EE', card: '#FFFFFF', ink: '#1F2A24', body: '#4A524D', border: '#DDD8CC', green: '#2F6B4F', onGreen: '#FFFFFF', tint: '#E6F0EA', brass: '#E3B861', brassText: '#7A5A10', warn: '#FBF1DA', error: '#A3402D', errorBg: '#FBEAE4' };
@@ -14,8 +16,10 @@ export const useColours = () => useContext(Theme);
 
 export function ThemeProvider({ hunt, children }: { hunt?: Hunt | null; children: ReactNode }) {
   const phone = useColorScheme();
-  const want = hunt ? E.playerThemeOf(hunt) : 'auto';
-  return <Theme.Provider value={(want === 'auto' ? phone === 'dark' : want === 'indoor') ? dark : light}>{children}</Theme.Provider>;
+  const look = useLook();
+  const want = !hunt ? 'auto' : look === 'hunt' ? E.playerThemeOf(hunt) : look;
+  const isDark = want === 'auto' ? phone === 'dark' : want === 'indoor';
+  return <Theme.Provider value={isDark ? dark : light}><StatusBar style={isDark ? 'light' : 'dark'} />{children}</Theme.Provider>;
 }
 
 const ToEnd = createContext<() => void>(() => undefined);
@@ -41,11 +45,11 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 
 export const Row = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.row, style]}>{children}</View>;
 
-type Words = { children: ReactNode; style?: StyleProp<TextStyle> };
+type Words = { children: ReactNode; style?: StyleProp<TextStyle>; selectable?: boolean };
 export const H1 = ({ children, style }: Words) => <Text accessibilityRole="header" style={[s.h1, { color: useColours().ink }, style]}>{children}</Text>;
 export const H2 = ({ children, style }: Words) => <Text accessibilityRole="header" style={[s.h2, { color: useColours().ink }, style]}>{children}</Text>;
 export const P = ({ children, style }: Words) => <Text style={[s.p, { color: useColours().ink }, style]}>{children}</Text>;
-export const Small = ({ children, style }: Words) => <Text style={[s.small, { color: useColours().body }, style]}>{children}</Text>;
+export const Small = ({ children, style, selectable }: Words) => <Text selectable={selectable} style={[s.small, { color: useColours().body }, style]}>{children}</Text>;
 
 export function Button({ title, onPress, disabled, kind = 'main', small }: { title: string; onPress: () => void; disabled?: boolean; kind?: 'main' | 'brass' | 'outline' | 'plain'; small?: boolean }) {
   const c = useColours();
