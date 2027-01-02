@@ -1,9 +1,10 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator } from 'react-native';
 import type { Play } from '../../../src/core/play';
 import { GameProvider, playFor, useGame, useOpenGame } from '../../../src/game';
 import { keepPictures } from '../../../src/pictures';
+import { Screens } from '../../../src/Screens';
 import { Button, H1, P, Page, ThemeProvider } from '../../../src/ui';
 
 /** Everything under /g/<slug>: one hunt, opened once and kept in step. */
@@ -22,7 +23,7 @@ function Opened({ play }: { play: Play }) {
   const ready = !!play.view.live.me || (!!play.hunt && result !== 'missing');
   return (
     <ThemeProvider hunt={play.hunt}>
-      {ready ? <Stack screenOptions={{ headerShown: false }} /> : (
+      {ready ? <Screens /> : (
         <Page>
           {result === 'loading' ? <ActivityIndicator size="large" /> : (
             <>

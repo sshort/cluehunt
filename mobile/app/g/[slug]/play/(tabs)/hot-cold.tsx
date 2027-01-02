@@ -7,10 +7,11 @@ import { useNow } from '../../../../../src/game';
 import { sampleGps } from '../../../../../src/gps';
 import { PermissionRow, useLocation } from '../../../../../src/permissions';
 import { playing, type PlayingProps } from '../../../../../src/playing';
+import { Radar } from '../../../../../src/Radar';
 import { BAND_INFO, bandFor, bandSub, compare, E, haversineM, type Band } from '../../../../../src/shared';
 import { Button, Card, H1, Notice, P, Small } from '../../../../../src/ui';
 
-export default playing(HotCold, { tabs: true });
+export default playing((props: PlayingProps) => (props.state.hunt.hotColdView === 'radar' ? <Radar {...props} /> : <HotCold {...props} />), { tabs: true });
 
 function HotCold({ play, state: { hunt, st, team } }: PlayingProps) {
   const now = useNow(500);

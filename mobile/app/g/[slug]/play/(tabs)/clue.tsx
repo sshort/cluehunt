@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { Play } from '../../../../../src/core/play';
 import { useNow } from '../../../../../src/game';
-import { AnswerBox, ClueText, describe, OnWebsite, PhaseClosed, screenAfter, Steps } from '../../../../../src/parts';
+import { AnswerBox, ClueText, describe, OnWebsite, PhaseClosed, RejoinCode, screenAfter, Steps } from '../../../../../src/parts';
 import { goTo, pathTo, playing, type PlayingProps, type Screen } from '../../../../../src/playing';
 import { clueSteps, E, featuresOf, findItText, missionLine, piecesTitle, playerHelpChoices } from '../../../../../src/shared';
 import { needsWebsite, websiteOnly } from '../../../../../src/supported';
@@ -55,6 +55,7 @@ function Clue({ play, state: { hunt, session, st, team } }: PlayingProps) {
           <H1>You did it!</H1>
           <P>{hunt.prize}</P>
           <Small>Finished in {E.fmtDuration(E.elapsedMs(st, now))} with {st.score} pts and {st.hintsUsed} hints.</Small>
+          {f.leaderboard && <Button kind="brass" title="See the leaderboard" onPress={() => goTo(play.slug, 'ranks')} />}
         </Card>
       ) : stop ? (
         <CurrentClue key={stop.id} play={play} state={{ hunt, session, st, team, player: play.me!.player }} now={now} />
@@ -77,7 +78,7 @@ function Clue({ play, state: { hunt, session, st, team } }: PlayingProps) {
         </Card>
       )}
       {!st.finished && <Help play={play} started={st.started} type={stop?.type} asked={!!st.helpAt} />}
-      <Button kind="plain" small title="Change player or leave the hunt" onPress={() => router.push(`/g/${play.slug}/join`)} />
+      <RejoinCode code={team.code} />
     </>
   );
 }

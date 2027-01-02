@@ -28,5 +28,6 @@ server=$!
 until grep -q ready $out/server.log; do kill -0 $server; sleep 1; done
 adb reverse tcp:3000 tcp:3000
 adb install -r "$2"
-maestro test --debug-output $out/maestro e2e/look-join.yaml
+flow=$PWD/e2e/look-join.yaml
+(cd $out && maestro test --debug-output $out/maestro "$flow") # its pictures are saved where it runs
 echo "The camera's frames reach the recognition model"

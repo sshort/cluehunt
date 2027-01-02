@@ -4,7 +4,8 @@
 //   1 QR checkpoint outdoors with hot or cold (POL-08) · 2 switches mini-game (SNK-02) · 3 question (DRW-03, answer 7) · 4 cryptex
 // Key GAME: every mini-game, one after another. /e2e/unlock?stop=<kind> moves past one as the Games Master would.
 // Key LOOK: 1 a Sight (the tower) · 2 a Photo (the boat, with the maze as a wrong one) · 3 cryptex. /e2e/frame is what the
-//   simulator's pretend camera sees, and /e2e/look?at=tower (or held:boat) points it at something.
+//   simulator's pretend camera sees. It also has the radar (the tower is 150 m north of where run.sh stands), a venue plan, and a
+//   time limit that ran out long ago, and /e2e/look?at=tower (or held:boat) points it at something.
 import { readFileSync } from 'node:fs';
 import { describe } from '../../src/shared/photomatch';
 import { draw, FRAME, held, type SceneName } from './scenes';
@@ -21,6 +22,7 @@ const owner = await addOrganiser(db, 'owner@example.test', 'Owner', 'simulator-o
 const d = sampleHuntDB();
 for (const h of [d.draft, ...d.versions.map((v) => v.hunt)]) {
   delete h.phases;
+  h.hotColdView = 'meter';
   h.stops = ['pool', 'snooker', 'drawing', 'cryptex'].map((id) => h.stops.find((s) => s.id === id)!);
   h.stops[0].hotCold = { enabled: true, unlockMin: 0, radiusM: 30 };
   h.stops[0].gps = { ...h.stops[0].gps!, by: 'manual' };
@@ -52,9 +54,16 @@ for (const h of [l.draft, ...l.versions.map((v) => v.hunt)]) {
   delete h.phases;
   h.title = 'Look around';
   h.starterKey = 'LOOK';
+  h.hotColdView = 'radar';
+  h.timeLimitMin = 1;
+  h.playerPlan = true;
+  h.sitePlan = `data:image/png;base64,${readFileSync(new URL('../assets/icon.png', import.meta.url)).toString('base64')}`;
+  h.planRooms = [{ name: 'Great Hall', x: 50, y: 35 }];
+  const pool = h.stops.find((s) => s.id === 'pool')!;
   const plain = { ...h.stops.find((s) => s.id === 'snooker')!, challenge: undefined, answer: undefined, gps: undefined };
+  // An estimate will do for the radar, and doesn't keep the camera shut until the player is near, as a measured place would.
   h.stops = [
-    { ...plain, id: 'sight', name: 'The tower', code: 'TWR-10', type: 'Sight', clue: 'Find the tower', sight: { refs: [{ emb: prints.tower[0], zoom: prints.tower.slice(1) }], showGhost: false, threshold: 0.6, radiusM: 25 } },
+    { ...plain, id: 'sight', name: 'The tower', code: 'TWR-10', type: 'Sight', hotCold: { enabled: true, unlockMin: 0, radiusM: 30 }, gps: { ...pool.gps!, lat: 52.9112, lng: 0.553637, acc: 5, by: 'estimate' }, clue: 'Find the tower', sight: { refs: [{ emb: prints.tower[0], zoom: prints.tower.slice(1) }], showGhost: false, threshold: 0.6, radiusM: 25 } },
     { ...plain, id: 'photo', name: 'The boat', code: 'BOT-11', type: 'Photo', clue: 'Find the boat', photo: { target: photo('boat'), decoys: [photo('maze')], strictness: 'normal' } },
     h.stops.find((s) => s.id === 'cryptex')!,
   ];
