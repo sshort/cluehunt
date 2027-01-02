@@ -5,6 +5,7 @@ const BUILD: Record<string, string> = {
 };
 const GM: Record<string, string> = { '': 'Console', teams: 'Teams', day: 'Event day', setup: 'Setup', test: 'Test run', print: 'Print', 'pack-up': 'Pack up' };
 const ACCOUNT: Record<string, string> = { security: 'Your account', organisation: 'Organisation', admin: 'Site settings', support: 'Support visit', invite: 'Invite', forgot: 'Forgot your password?', reset: 'New password', remote: 'Sign in' };
+const INFO: Record<string, string> = { help: 'Help', support: 'Support', privacy: 'Privacy', terms: 'Terms of use' };
 
 /** `gameTitle`: the name of the game with this link, if this device knows it. */
 export function pageTitle(pathname: string, gameTitle: (slug: string) => string | undefined): string {
@@ -14,7 +15,7 @@ export function pageTitle(pathname: string, gameTitle: (slug: string) => string 
   if (app === 'build') return !slug || slug === 'games' ? say('Builder', 'Cluehunt') : say(BUILD[sub], game, 'Builder');
   if (app === 'gm') return !slug ? say('Games Master', 'Cluehunt') : say(GM[sub], game, 'Games Master');
   if (app === 'games' || app === 'g') return say(game, 'Cluehunt');
-  if (app === 'help' || app === 'privacy') return say(app === 'help' ? 'Help' : 'Privacy', 'Cluehunt');
+  if (INFO[app]) return say(INFO[app], 'Cluehunt');
   if (app === 'about') return 'About Cluehunt';
   if (app === 'workshop') return say('Workshop', 'Cluehunt');
   if (app === 'account') return say(ACCOUNT[slug], 'Cluehunt');

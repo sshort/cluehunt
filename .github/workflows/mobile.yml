@@ -1,6 +1,9 @@
 name: Phone app
 
 # Checks the iPhone and Android app (mobile/). Nothing is signed or sent to a store.
+# "Build check": it compiles, opens, joins a hunt and answers a clue. This must pass before merging.
+# "Full tour": every screen and mini-game, in parts that run side by side. Look into one that fails before merging.
+# A part that fails is tried once more, and the run's summary says so: mobile/e2e/lib.sh.
 on:
   pull_request:
     paths: ['mobile/**', 'src/shared/**', '.github/workflows/mobile.yml']
@@ -15,6 +18,7 @@ concurrency:
 
 jobs:
   checks:
+    name: Build check, code and tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -36,6 +40,7 @@ jobs:
         working-directory: mobile
 
   android:
+    name: Build check, Android
     runs-on: ubuntu-latest
     timeout-minutes: 75
     defaults:
@@ -86,7 +91,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Open it on an Android phone (emulated)
+      - name: Open it on an Android phone (emulated), join a hunt and answer a clue
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -94,12 +99,13 @@ jobs:
           target: google_apis
           working-directory: mobile
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
-          script: bash e2e/android.sh /tmp/cluehunt-android.apk /tmp/test.apk
+          script: bash e2e/android.sh opens /tmp/cluehunt-android.apk && bash e2e/android.sh /tmp/test.apk start
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: android-screen
           path: /tmp/android
+          include-hidden-files: true # where Maestro keeps its pictures
           retention-days: 7
       # For trying on a phone: mobile/README.md says how. Not zipped, so the phone can open it as it is.
       - uses: actions/upload-artifact@v7
@@ -107,15 +113,65 @@ jobs:
           path: /tmp/cluehunt-android.apk
           archive: false
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-test-app
+          path: /tmp/test.apk
+          retention-days: 1
 
-  ios:
+  android-tour:
+    name: Full tour, Android
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Install Maestro
+        run: |
+          curl -fsSLo /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+          unzip -q /tmp/maestro.zip -d "$HOME"
+          echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+      - name: Let the emulator use this computer's processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/download-artifact@v5
+        with:
+          name: android-test-app
+          path: /tmp
+      - name: Play the demo, and point the camera at a Sight
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          working-directory: mobile
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          script: bash e2e/android.sh /tmp/test.apk demo look-join
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-tour
+          path: /tmp/android
+          include-hidden-files: true # where Maestro keeps its pictures
+          retention-days: 7
+
+  ios-app:
+    name: Build check, iPhone compile
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 60
     env:
       EXPO_PUBLIC_SITE: http://localhost:3000
       EXPO_PUBLIC_TEST_FRAMES: http://localhost:3000/e2e/frame # a simulator has no camera
-      MAESTRO_CLI_NO_ANALYTICS: 1
-      MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000 # milliseconds: GitHub's Macs are slow to start it
       APP: mobile/ios/build/Build/Products/Release-iphonesimulator/Cluehunt.app
     steps:
       - run: sudo mdutil -a -i off # no disk indexing on this throwaway Mac: it slows the simulator to a crawl
@@ -127,12 +183,8 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             mobile/package-lock.json
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 21
       - run: npm ci
-      # The same app code isn't compiled twice: a change to the test alone goes straight to the simulator.
+      # The same app code isn't compiled twice.
       - id: built
         uses: actions/cache/restore@v4
         with:
@@ -157,19 +209,61 @@ jobs:
         with:
           path: ${{ env.APP }}
           key: ${{ steps.built.outputs.cache-primary-key }}
+      # As one file, or it would lose the marks that let it run.
+      - run: tar -cf /tmp/app.tar -C "$(dirname "$APP")" Cluehunt.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-app
+          path: /tmp/app.tar
+          retention-days: 1
+
+  ios:
+    name: ${{ matrix.name }}
+    needs: ios-app
+    runs-on: macos-26
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'Build check, iPhone', id: basics, parts: basics }
+          - { name: 'Full tour, iPhone permissions', id: permissions, parts: permissions }
+          - { name: 'Full tour, iPhone camera and demo', id: camera-demo, parts: camera demo }
+          - { name: 'Full tour, iPhone mini-games', id: games, parts: games }
+    env:
+      MAESTRO_CLI_NO_ANALYTICS: 1
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000 # milliseconds: GitHub's Macs are slow to start it
+    steps:
+      - run: sudo mdutil -a -i off # no disk indexing on this throwaway Mac: it slows the simulator to a crawl
+      - uses: actions/checkout@v6
+      - run: bash mobile/e2e/run.sh boot # first, as it takes many minutes to calm down
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
       - name: Install Maestro
         run: |
           curl -fsSLo /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
           unzip -q /tmp/maestro.zip -d "$HOME"
           echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
-      - name: Play it in the simulator, camera checkpoints and mini-games included, and check it asks for the camera and location once only
+      - uses: actions/download-artifact@v5
+        with:
+          name: simulator-app
+          path: /tmp
+      - run: tar -xf /tmp/app.tar -C /tmp
+      - name: Play it in the simulator
         env:
           E2E_OUT: ${{ runner.temp }}/e2e
-        run: bash mobile/e2e/run.sh "$PWD/$APP"
+        run: bash mobile/e2e/run.sh /tmp/Cluehunt.app ${{ matrix.parts }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: simulator
+          name: simulator-${{ matrix.id }}
           path: ${{ runner.temp }}/e2e
-          include-hidden-files: true
+          include-hidden-files: true # where Maestro keeps its pictures
           retention-days: 7

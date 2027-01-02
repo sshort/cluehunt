@@ -5,6 +5,7 @@ import { Celebration } from './Celebration';
 import type { Play } from './core/play';
 import { store, useGame, useNow } from './game';
 import { E, type HuntEvent } from './shared';
+import { timeLeft } from './TimeCheck';
 import { Button, H2, Notice, P, Page, Small } from './ui';
 
 export type PlayState = NonNullable<Play['state']>;
@@ -13,12 +14,13 @@ export interface PlayingProps {
   state: PlayState;
 }
 
-export type Screen = 'clue' | 'scan' | 'hot-cold' | 'challenge' | 'finale' | 'done';
+const TABS = ['clue', 'scan', 'hot-cold', 'ranks', 'about'] as const;
+export type Screen = (typeof TABS)[number] | 'challenge' | 'finale' | 'done';
 export const pathTo = (slug: string, screen: Screen) => `/g/${slug}/play/${screen}`;
 
 /** Move on to another playing screen. The tabs are gone back to, so finished screens never pile up. */
 export function goTo(slug: string, screen: Screen) {
-  if (screen === 'clue' || screen === 'scan' || screen === 'hot-cold') router.dismissTo(pathTo(slug, screen));
+  if ((TABS as readonly Screen[]).includes(screen)) router.dismissTo(pathTo(slug, screen));
   else router.replace(pathTo(slug, screen));
 }
 
@@ -55,10 +57,11 @@ export function playing(Body: ComponentType<PlayingProps>, { tabs = false, celeb
   };
 }
 
-function Banners({ play, state: { hunt, session, st, team } }: PlayingProps) {
+function Banners({ play, state }: PlayingProps) {
+  const { hunt, session, st, team } = state;
   const now = useNow(1000);
   const { events, outbox } = play.view.live;
-  const left = session.ended ? null : E.timeLeftMs(hunt, st, now, E.eventDay(hunt, events).timeLimitMin);
+  const left = timeLeft(state, play, now);
   const stage = E.countdownStage(left);
   const sharing = !!hunt.trackTeams && st.started && !st.finished && !session.ended && !session.paused;
   // Everything waits for a moment while it's sent: only say so when it's taking a while.

@@ -7,10 +7,11 @@ import { useNow } from '../../../../../src/game';
 import { sampleGps } from '../../../../../src/gps';
 import { PermissionRow, useLocation } from '../../../../../src/permissions';
 import { playing, type PlayingProps } from '../../../../../src/playing';
+import { Radar } from '../../../../../src/Radar';
 import { BAND_INFO, bandFor, bandSub, compare, E, haversineM, type Band } from '../../../../../src/shared';
 import { Button, Card, H1, Notice, P, Small } from '../../../../../src/ui';
 
-export default playing(HotCold, { tabs: true });
+export default playing((props: PlayingProps) => (props.state.hunt.hotColdView === 'radar' ? <Radar {...props} /> : <HotCold {...props} />), { tabs: true });
 
 function HotCold({ play, state: { hunt, st, team } }: PlayingProps) {
   const now = useNow(500);
@@ -79,7 +80,7 @@ function HotCold({ play, state: { hunt, st, team } }: PlayingProps) {
       </View>
       {status.available && (location.state === 'ready'
         ? <Button title={measuring ? 'Measuring…' : wait > 0 ? `Ping again in ${E.fmtDuration(wait)}` : 'Ping'} disabled={measuring || wait > 0} onPress={() => void ping()} />
-        : <Card><PermissionRow kind="location" permission={location} /></Card>)}
+        : <Card><PermissionRow kind="location" permission={location} shared={hunt.trackTeams} /></Card>)}
       {!!error && <Notice kind="error">{error}</Notice>}
       {!!fuzzy && band && <Notice>{fuzzy}</Notice>}
       {pings.length > 0 && <Small style={{ textAlign: 'center' }}>Your pings: {pings.slice(-6).map((p) => String(p.data?.band)).join(' → ')}</Small>}

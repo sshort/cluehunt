@@ -1,0 +1,30 @@
+# The least an app must do: open, join a hunt and answer its first clue. Both kinds of phone.
+appId: com.shortcentral.cluehunt
+---
+- launchApp:
+    clearState: true
+    permissions: { all: allow }
+- extendedWaitUntil: { visible: Join a hunt, timeout: 60000 }
+- scrollUntilVisible: { element: Try the demo hunt, centerElement: true }
+- tapOn: Try the demo hunt
+- extendedWaitUntil: { visible: The Demo Hunt, timeout: 60000 }
+- repeat:
+    times: 3
+    while: { notVisible: { id: "Your name", text: "Pat" } }
+    commands:
+      - tapOn: { id: "Your name" }
+      - eraseText
+      - inputText: Pat
+- runFlow: { when: { platform: iOS }, commands: [{ pressKey: Enter }] }
+- runFlow: { when: { platform: Android }, commands: [hideKeyboard] }
+- scrollUntilVisible: { element: Begin the hunt }
+- tapOn: Begin the hunt
+- extendedWaitUntil: { visible: "Checkpoint 1 of 4.*", timeout: 60000 }
+- scrollUntilVisible: { element: { id: "What is it\\?" }, centerElement: true }
+- tapOn: { id: "What is it\\?" }
+- inputText: clock
+- pressKey: Enter
+- extendedWaitUntil: { visible: Next clue, timeout: 20000 }
+- takeScreenshot: start-answered
+- tapOn: Next clue
+- extendedWaitUntil: { visible: "Checkpoint 2 of 4.*", timeout: 20000 }

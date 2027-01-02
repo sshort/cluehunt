@@ -1,10 +1,11 @@
 // Site settings, for site administrators: what applies to every game on this server. Accounts and
 // their roles, the password rule, and the messages every game shares (the Games Master's standard
-// messages and players' help choices). One page with a tab each: /account/admin[/organisations|/games|/password|/messages|/privacy|/activity].
+// messages and players' help choices). One page with a tab each: /account/admin[/organisations|/games|/password|/messages|/privacy|/reports|/activity].
 import { SideTabs } from '../components/SideTabs';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import { useUnsaved } from '../components/Unsaved';
+import { Reports } from '../components/Reports';
 import { api, type Account, type Organiser, type PasswordPolicy } from '../shared/api';
 import { HELP_KINDS, SITE_MESSAGE_LIMITS, type HelpChoices, type SiteMessages } from '../shared/messages';
 import { setSiteMessages } from '../shared/siteMessages';
@@ -24,6 +25,7 @@ const TABS = [
   { path: 'password', label: 'Password rule' },
   { path: 'messages', label: 'Messages' },
   { path: 'privacy', label: 'Privacy' },
+  { path: 'reports', label: 'Reports' },
   { path: 'activity', label: 'Activity' },
 ] as const;
 
@@ -40,7 +42,7 @@ export function SiteSettings() {
         {TABS.map((t) => <NavLink key={t.path} end to={`/account/admin${t.path ? `/${t.path}` : ''}`}>{t.label}</NavLink>)}
       </SideTabs>
       {who.secondStep === 'none' && <PasskeyReminder />}
-      {tab === 'password' ? <PasswordRuleTab /> : tab === 'messages' ? <MessagesTab /> : tab === 'privacy' ? <PrivacyTab /> : tab === 'organisations' ? <SiteOrgs /> : tab === 'games' ? <SiteGames /> : tab === 'activity' ? <ActivityLog orgId={null} /> : <Accounts me={who} />}
+      {tab === 'password' ? <PasswordRuleTab /> : tab === 'messages' ? <MessagesTab /> : tab === 'privacy' ? <PrivacyTab /> : tab === 'reports' ? <Reports /> : tab === 'organisations' ? <SiteOrgs /> : tab === 'games' ? <SiteGames /> : tab === 'activity' ? <ActivityLog orgId={null} /> : <Accounts me={who} />}
     </>}
   </Frame>;
 }
@@ -67,7 +69,7 @@ function PrivacyTab() {
   };
   return <section className="card r16 col" aria-label="Privacy" style={{ gap: 12 }}>
     <h2 style={{ fontSize: 16, fontWeight: 600 }}>Who runs this site</h2>
-    <span className="small muted" style={{ lineHeight: 1.5 }}>Anyone can see these, signed in or not: they’re in the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a>, Help and About. The rest of the notice says what the app does, so it isn’t edited here.</span>
+    <span className="small muted" style={{ lineHeight: 1.5 }}>Anyone can see these, signed in or not: they’re in the <a href="/privacy" target="_blank" rel="noopener">privacy notice</a>, Terms, Support, Help and About. Problems players report are emailed here too. The rest of the notice says what the app does, so it isn’t edited here.</span>
     {p && saved && !saved.contactEmail && <div className="note small" style={{ display: 'block' }}>Not filled in yet, so the notice tells people to ask whoever invited them.</div>}
     {p && <form className="col" style={{ gap: 12 }} onSubmit={(e) => void save(e)}>
       <label className="lbl">Name of the person or group<input className="fld" required maxLength={PRIVACY_LIMITS.operatorName} value={p.operatorName} onChange={(e) => setP({ ...p, operatorName: e.target.value })} /></label>

@@ -1,32 +1,31 @@
 #!/usr/bin/env bash
-# Installs the Android app on the running emulator and checks that it opens. Then, with a copy of it that plays hunts on
-# this computer, joins one and opens a Sight: the emulator's camera, through the recognition model.
-#   mobile/e2e/android.sh <path to the .apk> <path to the copy, built with EXPO_PUBLIC_SITE=http://localhost:3000>
+# The Android app on the running emulator.
+#   mobile/e2e/android.sh opens <path to the .apk>             the real app installs and opens
+#   mobile/e2e/android.sh <path to the copy> <flow> [<flow>...]  a copy built with EXPO_PUBLIC_SITE=http://localhost:3000 plays
+#                                                              hunts on this computer, each flow again if it fails
 set -euo pipefail
+cd "$(dirname "$0")"
+. ./lib.sh
 id=com.shortcentral.cluehunt
-out=/tmp/android
-mkdir -p $out
-trap 'adb exec-out screencap -p > $out/last.png || true; adb logcat -d -t 800 > $out/log.txt || true; adb logcat -d | grep -E "ReactNativeJS|VisionCamera|CameraX|Camera2|CameraSession|CameraState|tflite|AndroidRuntime" | tail -300 > $out/camera.txt || true; grep -F "Camera: " $out/camera.txt | tail -5 || true' EXIT
+export out=${E2E_OUT:-/tmp/android}
+mkdir -p "$out"
 
-shows() {
+if [ "$1" = opens ]; then
+  trap 'adb exec-out screencap -p > $out/home.png || true; adb logcat -d -t 800 > $out/log.txt || true' EXIT
+  adb install "$2"
+  adb shell am start -W -n $id/.MainActivity
   for _ in $(seq 30); do
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml > $out/ui.xml || true
-    grep -q "$1" $out/ui.xml && return 0
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml > "$out/ui.xml" || true
+    grep -q "Join a hunt" "$out/ui.xml" && shown=1 && break
     sleep 2
   done
-  echo "Never showed: $1"; return 1
-}
-adb install "$1"
-adb shell am start -W -n $id/.MainActivity
-shows "Join a hunt"
-adb exec-out screencap -p > $out/home.png
-adb shell pidof $id > /dev/null || { echo "The app closed by itself"; exit 1; }
-echo "The Android app opens"
+  [ -n "${shown:-}" ] || { echo "Never showed: Join a hunt"; exit 1; }
+  adb shell pidof $id > /dev/null || { echo "The app closed by itself"; exit 1; }
+  echo "The Android app opens"
+  exit
+fi
 
-npx tsx e2e/server.mts > $out/server.log 2>&1 &
-server=$!
-until grep -q ready $out/server.log; do kill -0 $server; sleep 1; done
-adb reverse tcp:3000 tcp:3000
-adb install -r "$2"
-maestro test --debug-output $out/maestro e2e/look-join.yaml
-echo "The camera's frames reach the recognition model"
+adb install -r "$1"; shift
+failed=
+for flow in "$@"; do twice "Android, $flow" android-part.sh "$flow" || failed="$failed $flow"; done
+[ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }

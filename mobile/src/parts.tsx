@@ -58,6 +58,12 @@ export function AnswerBox({ play, stop, blocked, onSolved }: { play: Play; stop:
   );
 }
 
+/** How to carry on from another phone. */
+export function RejoinCode({ code }: { code?: string }) {
+  if (!code) return null;
+  return <Small selectable>{code.startsWith('SOLO') ? 'Changing phone? Join again with the same name and the starter key, and you carry on where you left off.' : `Changing phone? Carry on with your team code ${code}.`}</Small>;
+}
+
 /** Calm "not open" card for a phase outside its times. */
 export function PhaseClosed({ block, now }: { block: E.PhaseBlock; now: number }) {
   const left = block.opensAt === null ? null : block.opensAt - now;

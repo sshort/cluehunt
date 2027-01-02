@@ -11,7 +11,7 @@ appId: com.shortcentral.cluehunt
 - runScript: { file: point.js, env: { AT: "held:maze" } }
 - tapOn: Next clue
 - extendedWaitUntil: { visible: "Checkpoint 2 of 3.*", timeout: 15000 }
-- scrollUntilVisible: { element: "Found it\\? .*" }
+- scrollUntilVisible: { element: "Found it\\? .*", centerElement: true }
 - tapOn: "Found it\\? .*"
 - extendedWaitUntil: { visible: "Not that one", timeout: 60000 }
 - takeScreenshot: look-3-wrong-photo

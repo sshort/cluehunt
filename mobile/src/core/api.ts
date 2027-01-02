@@ -25,6 +25,9 @@ export interface PlayApi {
   join(slug: string, body: JoinBody): Promise<Joined>;
   send(slug: string, token: string, events: HuntEvent[]): Promise<{ stored: number; rejected?: string[] }>;
   leave(slug: string, token: string): Promise<unknown>;
+  report(slug: string, token: string, r: { text: string; playerId?: string }): Promise<unknown>;
+  /** Delete this player's own details. */
+  erase(slug: string, token: string): Promise<unknown>;
   /** Which hunt a starter key or team code belongs to. */
   lookup(code: string): Promise<{ slug: string; teamCode?: string; starterKey?: string }>;
 }
@@ -60,6 +63,8 @@ export function playApi(site: string, fetcher: typeof fetch = fetch, timeoutMs =
     join: (slug, body) => call('POST', `${at(slug)}/join`, body),
     send: (slug, token, events) => call('POST', `${at(slug)}/events`, { events }, token),
     lookup: (code) => call('POST', '/lookup', { code }),
+    report: (slug, token, r) => call('POST', `${at(slug)}/report`, r, token),
+    erase: (slug, token) => call('POST', `${at(slug)}/erase`, {}, token),
     leave: (slug, token) => call('POST', `${at(slug)}/leave`, {}, token),
   };
 }
