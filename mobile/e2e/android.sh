@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the Android app on the running emulator and checks that it opens. Then, with a copy of it that plays hunts on
-# this computer, joins one and opens a Sight: the emulator's camera, through the recognition model.
+# this computer, plays the demo and opens a Sight: the emulator's camera, through the recognition model.
 #   mobile/e2e/android.sh <path to the .apk> <path to the copy, built with EXPO_PUBLIC_SITE=http://localhost:3000>
 set -euo pipefail
 id=com.shortcentral.cluehunt
@@ -28,6 +28,8 @@ server=$!
 until grep -q ready $out/server.log; do kill -0 $server; sleep 1; done
 adb reverse tcp:3000 tcp:3000
 adb install -r "$2"
-flow=$PWD/e2e/look-join.yaml
-(cd $out && maestro test --debug-output $out/maestro "$flow") # its pictures are saved where it runs
+flows=$PWD/e2e
+# Pictures are saved where it runs.
+(cd $out && maestro test --debug-output $out/maestro-demo "$flows/demo.yaml")
+(cd $out && maestro test --debug-output $out/maestro "$flows/look-join.yaml")
 echo "The camera's frames reach the recognition model"

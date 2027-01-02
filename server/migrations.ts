@@ -768,6 +768,28 @@ alter table past_runs add column erased boolean not null default false;
     id: '034_privacy',
     sql: `alter table site_settings add column privacy jsonb;`,
   },
+  {
+    // Problems players report (reports.ts). Their names are copies: the player may be removed first.
+    id: '035_reports',
+    sql: `
+create table reports (
+  id bigint generated always as identity primary key,
+  game_id text not null references games(id) on delete cascade,
+  at timestamptz not null default now(),
+  player_id text not null,
+  player text not null,
+  team text not null,
+  about_id text,
+  about text not null default '',
+  text text not null default '',
+  done_at timestamptz,
+  done_by text
+);
+create index reports_game on reports (game_id, id);
+alter table reports enable row level security;
+create policy reports_open on reports for all using (game_id in (select cluehunt_open_games())) with check (game_id in (select cluehunt_open_games()));
+`,
+  },
 ];
 
 /**

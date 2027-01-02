@@ -12,6 +12,7 @@ import { draw, FRAME, held, type SceneName } from './scenes';
 import { serve } from '@hono/node-server';
 import { createApp } from '../../server/app';
 import { addOrganiser } from '../../server/auth';
+import { ensureDemo } from '../../server/demo';
 import { importDeviceGame } from '../../server/games';
 import { testDb } from '../../server/testdb';
 import { CHALLENGE_KINDS, defaultChallenge } from '../../src/shared/challenges';
@@ -76,6 +77,7 @@ const start = async (from: typeof d, slug: string) => {
 await start(d, 'simulator');
 const games = await start(g, 'every-game');
 await start(l, 'look-around');
+await ensureDemo(db);
 let frame = draw('maze', FRAME.width, FRAME.height);
 
 const app = createApp(db, { publicUrl: 'http://localhost:3000' });

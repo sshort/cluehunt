@@ -1,9 +1,9 @@
-import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { teamMark } from '../../../../../src/core/standings';
-import { SITE } from '../../../../../src/game';
+import { InfoLinks } from '../../../../../src/InfoLinks';
 import { setLook, useLook, type Look } from '../../../../../src/look';
+import { DeleteMe, ReportCard } from '../../../../../src/Report';
 import { RejoinCode } from '../../../../../src/parts';
 import { playing, type PlayingProps } from '../../../../../src/playing';
 import { E } from '../../../../../src/shared';
@@ -43,11 +43,10 @@ function About({ play, state: { hunt, team, player } }: PlayingProps) {
         <Choice<'on' | 'off'> value={sound ? 'on' : 'off'} onChange={(v) => setSoundOn(v === 'on')} options={[['on', 'On'], ['off', 'Off']]} />
         <Small>Your phone’s own silent switch and vibration setting work too.</Small>
       </Card>
+      <ReportCard play={play} />
       <Leave play={play} code={team.code} />
-      <Row style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
-        {([['Help', 'help'], ['About Cluehunt', 'about'], ['Privacy', 'privacy']] as const).map(([title, page]) => <Button key={page} kind="plain" small title={title} onPress={() => void Linking.openURL(`${SITE}/${page}`)} />)}
-      </Row>
-      <Small style={{ textAlign: 'center' }}>App version {Constants.expoConfig?.version}</Small>
+      <DeleteMe play={play} />
+      <InfoLinks />
     </>
   );
 }

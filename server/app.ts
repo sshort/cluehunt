@@ -43,6 +43,7 @@
 //   POST /api/orgs/:id/invites {email, role}   (admins) invite by email; …/:invite/resend, DELETE …/:invite
 //   POST /api/invites/look {token}           what an invite is for
 //   POST /api/invites/accept {token, name?, password?}   take it up, signed in or making the account
+//   GET  /api/site/reports              site administrators: problems players reported; POST …/:id/done
 //   GET  /api/site/messages             the messages every game shares (standard GM messages, players' help choices); anyone
 //   PUT  /api/site/messages {standard,help} | {reset:true}   site administrators: change them, or go back to the built-in ones
 //   GET  /api/organiser/games                my games, with my role
@@ -102,7 +103,8 @@ import * as Orgs from './orgs';
 import { setLimits } from './limits';
 import { askToDelete, closeOrg, keepOrg } from './orgClose';
 import { exportOrg } from './orgExport';
-import { allowWhere, erasePlayer, findPlayers, setYoung } from './young';
+import { listReports, makeReport, reportDone } from './reports';
+import { eraseMe, allowWhere, erasePlayer, findPlayers, setYoung } from './young';
 import * as Site from './oversight';
 import { pickSiteGames, siteQuery } from '../src/shared/siteGames';
 import * as S from './secondStep';
@@ -288,6 +290,21 @@ export function createApp(db: Db, opts: AppOptions = {}) {
     return c.json(await db.tx((q) => P.recordEvents(q, c.req.param('slug'), bearer(c), b.events)));
   });
 
+  // A problem: for the Games Master and whoever runs the site, who is emailed if they've said where.
+  const reportLimiter = new A.LoginLimiter(20);
+  app.post('/play/:slug/report', async (c) => {
+    const keys = [`report:${clientIp(c)}`];
+    if (reportLimiter.blocked(keys)) return c.json({ error: 'That’s a lot of reports. Wait a few minutes and try again.' }, 429);
+    const b = await body(c);
+    const { title } = await db.tx((q) => makeReport(q, c.req.param('slug'), bearer(c), b));
+    reportLimiter.fail(keys);
+    const { contactEmail } = await sitePrivacy(db);
+    if (contactEmail) void (opts.sendNotice ?? sendNotice)(contactEmail, 'A player reported a problem', `Someone playing “${title}” reported a problem.\n\nRead it in Site settings → Reports.`).catch((err) => console.error('cluehunt: could not email about a report', err));
+    return c.json({ ok: true }, 201);
+  });
+
+  app.post('/play/:slug/erase', async (c) => c.json(await db.tx((q) => eraseMe(q, c.req.param('slug'), bearer(c)))));
+
   app.post('/play/:slug/leave', async (c) => c.json(await db.tx((q) => P.leave(q, c.req.param('slug'), bearer(c)))));
 
   /* ---------------- organiser sign-in ---------------- */
@@ -393,6 +410,17 @@ export function createApp(db: Db, opts: AppOptions = {}) {
   app.put('/site/privacy', async (c) => {
     await admin(c);
     return c.json(await saveSitePrivacy(db, await body(c)));
+  });
+
+  app.get('/site/reports', async (c) => {
+    await admin(c);
+    return c.json({ reports: await listReports(db, null) });
+  });
+
+  app.post('/site/reports/:id/done', async (c) => {
+    const o = await admin(c);
+    await reportDone(db, null, Number(c.req.param('id')), o.name || o.email);
+    return c.json({ ok: true });
   });
 
   /* ---------------- site administrators: second sign-in step ---------------- */
@@ -1166,6 +1194,13 @@ export function createApp(db: Db, opts: AppOptions = {}) {
 
   app.post('/organiser/games/:slug/players/:playerId/remove', async (c) => {
     return c.json(await org(c, async (q) => P.removePlayer(q, (await G.gameFor(q, c.req.param('slug'), who(c), O.RUN)).id, c.req.param('playerId'))));
+  });
+
+  app.get('/organiser/games/:slug/reports', async (c) => c.json({ reports: await org(c, async (q) => listReports(q, (await G.gameFor(q, c.req.param('slug'), who(c), O.RUN)).id)) }));
+
+  app.post('/organiser/games/:slug/reports/:id/done', async (c) => {
+    await org(c, async (q) => reportDone(q, (await G.gameFor(q, c.req.param('slug'), who(c), O.RUN)).id, Number(c.req.param('id')), me(c).name || me(c).email));
+    return c.json({ ok: true });
   });
 
   app.post('/organiser/games/:slug/players/:playerId/move', async (c) => {

@@ -62,10 +62,11 @@ for _ in $(seq 30); do
 done
 [ -n "${arrived:-}" ] || { echo "The server never got what was done without it:"; cat "$out/events.json"; exit 1; }
 
-# One that fails doesn't stop the other from being tried.
+# One that fails doesn't stop the others from being tried.
 failed=
 flow look || failed="$failed look"
 flow games || failed="$failed games"
+flow demo || failed="$failed demo"
 [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
 kept=$(xcrun simctl get_app_container "$phone" $id data)/Documents/pictures
 [ -n "$(find "$kept" -type f ! -name '*.part' -size +1k)" ] || { echo "The jigsaw picture was not kept on the phone:"; ls -la "$kept"; exit 1; }

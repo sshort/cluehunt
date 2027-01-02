@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { ApiFailure, playApi } from '../src/core/api';
 import type { Play } from '../src/core/play';
 import { lastPlay, SITE } from '../src/game';
+import { InfoLinks } from '../src/InfoLinks';
 import { Scanner } from '../src/Scanner';
 import { parseGameLink, readJoinScan } from '../src/shared';
 import { Button, Card, Field, H1, H2, Notice, P, Page, Small } from '../src/ui';
@@ -57,6 +58,12 @@ export default function Home() {
         {!!error && <Notice kind="error">{error}</Notice>}
       </Card>
       <Small>No code? Ask whoever is running your hunt: they’re the Games Master.</Small>
+      <Card>
+        <H2>Just looking?</H2>
+        <P>The demo is a short hunt you can play from your chair.</P>
+        <Button kind="outline" title="Try the demo hunt" disabled={busy} onPress={() => void find('DEMO')} />
+      </Card>
+      <InfoLinks />
     </Page>
   );
 }

@@ -928,6 +928,22 @@ export async function leave(): Promise<string | null> {
   return null;
 }
 
+/** Delete this player's own details from the server, and stop playing here. */
+export async function eraseMe(): Promise<string | null> {
+  const token = getMe()?.token;
+  if (!openGame().server || !token) return 'There’s nothing on the server to delete.';
+  try { await api.eraseMe(openGame().slug, token); } catch (err) { return (err as Error).message; }
+  forgetPlayerHere();
+  return null;
+}
+
+/** Tell the Games Master and whoever runs the site about a problem. */
+export async function reportProblem(text: string, playerId?: string): Promise<string | null> {
+  const token = getMe()?.token;
+  if (!openGame().server || !token) return 'Only hunts on the server can take a report.';
+  try { await api.report(openGame().slug, token, { text, ...(playerId ? { playerId } : {}) }); return null; } catch (err) { return (err as Error).message; }
+}
+
 /**
  * The server signed this phone out of a game (its player carried on in another
  * browser or app, the Games Master removed them, or a new run started). Keep

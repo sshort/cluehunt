@@ -80,7 +80,7 @@ function HotCold({ play, state: { hunt, st, team } }: PlayingProps) {
       </View>
       {status.available && (location.state === 'ready'
         ? <Button title={measuring ? 'Measuring…' : wait > 0 ? `Ping again in ${E.fmtDuration(wait)}` : 'Ping'} disabled={measuring || wait > 0} onPress={() => void ping()} />
-        : <Card><PermissionRow kind="location" permission={location} /></Card>)}
+        : <Card><PermissionRow kind="location" permission={location} shared={hunt.trackTeams} /></Card>)}
       {!!error && <Notice kind="error">{error}</Notice>}
       {!!fuzzy && band && <Notice>{fuzzy}</Notice>}
       {pings.length > 0 && <Small style={{ textAlign: 'center' }}>Your pings: {pings.slice(-6).map((p) => String(p.data?.band)).join(' → ')}</Small>}

@@ -9,6 +9,8 @@ It exists because iPhones don't reliably keep a web app's camera and location pe
 - Find a hunt by starter key, team code or QR; join solo or with a team; carry on from another phone.
 - Clues, hints, questions, passwords, points, the Games Master's messages and checks, asking for help, sharing the team's position.
 - QR scanning and typed codes, finding a photo or recognising a place with the camera, hot or cold or the radar by GPS, the finale's code.
+- What the stores ask for: terms agreed on joining, reporting a problem (which hides that player's name), deleting your own details, contact and privacy links before and after joining, and a Licences screen. After adding or updating a library, run `node scripts/licences.mjs`.
+- **Try the demo hunt**: always open, no code needed, all playable from a desk. It's what to point Apple's and Google's reviewers at (starter key `DEMO`); the server makes it (`server/demo.ts`).
 - The leaderboard, warnings as a time limit runs out, and an About tab: the venue's plan, how the screen looks, sounds, and leaving.
 - All 19 mini-games, with sounds and vibration. Those played by moving the phone (marble run, compass lock, steady hand, shake to charge) also have buttons or sliders. Jigsaw pictures are kept on the phone when the hunt arrives.
 - Playing without signal: everything is kept on the phone and sent later.

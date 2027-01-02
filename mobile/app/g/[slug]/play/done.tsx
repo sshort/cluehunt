@@ -1,6 +1,7 @@
 import { goTo, playing, ToClue, type PlayingProps } from '../../../../src/playing';
 import { standings } from '../../../../src/core/standings';
 import { useNow } from '../../../../src/game';
+import { hiddenNames } from '../../../../src/hidden';
 import { E, featuresOf } from '../../../../src/shared';
 import { StandingsList } from '../../../../src/Standings';
 import { Button, Card, H1, H2, Notice, P, Row, Small } from '../../../../src/ui';
@@ -40,7 +41,7 @@ function Done({ play, state: { hunt, st, team } }: PlayingProps) {
 
 /** How the teams stand so far, once there's more than one. */
 function TopThree({ play }: Pick<PlayingProps, 'play'>) {
-  const rows = standings(play, 'teams', useNow(5000))?.rows ?? [];
+  const rows = standings(play, 'teams', useNow(5000), hiddenNames(play.slug))?.rows ?? [];
   if (rows.length < 2) return null;
   return (
     <>

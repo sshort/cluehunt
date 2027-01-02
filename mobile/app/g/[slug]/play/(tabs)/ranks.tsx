@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { standings } from '../../../../../src/core/standings';
 import { useNow } from '../../../../../src/game';
+import { hiddenNames } from '../../../../../src/hidden';
 import { playing, type PlayingProps } from '../../../../../src/playing';
 import { StandingsList } from '../../../../../src/Standings';
 import { Choice, H1, Notice, Small } from '../../../../../src/ui';
@@ -10,7 +11,7 @@ export default playing(Ranks, { tabs: true });
 function Ranks({ play, state }: PlayingProps) {
   const now = useNow(5000);
   const [view, setView] = useState<'teams' | 'players'>('teams');
-  const s = useMemo(() => standings(play, view, now), [play, state, view, now]);
+  const s = useMemo(() => standings(play, view, now, hiddenNames(play.slug)), [play, state, view, now]);
   if (!s) return null;
   return (
     <>

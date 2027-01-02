@@ -76,7 +76,7 @@ export function Radar({ play, state: { hunt, st, team } }: PlayingProps) {
         <P style={{ textAlign: 'center' }}>{sub}</P>
         {reading && <Small>{mine ? `Your GPS ±${mine.acc} m · updated ${Math.max(0, Math.round((now - mine.t) / 1000))}s ago` : `From your team’s radar, ${E.fmtDuration(now - reading.t)} ago`}</Small>}
       </View>
-      {status.available && location.state !== 'ready' && <Card><PermissionRow kind="location" permission={location} /></Card>}
+      {status.available && location.state !== 'ready' && <Card><PermissionRow kind="location" permission={location} shared={hunt.trackTeams} /></Card>}
       {failed && on && <Notice kind="error">Can’t get a GPS reading here. Check that location is switched on, and try in the open.</Notice>}
       {mine?.acc != null && mine.acc > Math.max(15, mine.dist / 2) && <Notice>{`GPS is fuzzy here (±${mine.acc} m), so the distance and direction may be off. Lean on the clue.`}</Notice>}
       {wave && <Notice>The compass needs calibrating: wave the phone in a figure of eight a few times, away from cars and metal.</Notice>}

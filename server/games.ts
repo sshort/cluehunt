@@ -1,5 +1,6 @@
 // Games on the server: slugs, drafts, published versions, members, and the
 // public lookups a guest's phone uses to find its game (BUILD_PLAN 2.0).
+import { DEMO_KEY, DEMO_ORG } from './demo';
 import { randomUUID } from 'node:crypto';
 import { cleanDay, normalizeCode, type EventDay } from '../src/shared/engine';
 import { featuresOf } from '../src/shared/features';
@@ -350,6 +351,11 @@ export async function publicGame(q: Queryable, slug: string) {
 export async function gameForJoinCode(q: Queryable, text: string): Promise<{ slug: string; teamCode?: string; starterKey?: string } | null> {
   const code = normalizeCode(text);
   if (!code) return null;
+  // Kept for the demo, whatever keys other hunts have: the app's own button uses it.
+  if (code === DEMO_KEY) {
+    const demo = (await q.query<{ slug: string }>(`select g.slug from games g join (${LATEST}) l on l.game_id = g.id where g.org_id = $1 limit 1`, [DEMO_ORG])).rows[0];
+    if (demo) return { slug: demo.slug, starterKey: DEMO_KEY };
+  }
   const teams = (await q.query<{ slug: string; code: string }>(
     `select g.slug, t.code from teams t join games g on g.id = t.game_id
      where ${NORM('t.code')} = $1 and not t.bot and g.deleted_at is null and exists (select 1 from hunt_versions v where v.game_id = g.id)`,

@@ -9,6 +9,7 @@ import type { Organiser } from './auth';
 import type { Db, Queryable } from './db';
 import { ApiError } from './games';
 import { manage } from './orgs';
+import { playerFor, playGame } from './play';
 
 export async function youngSettings(q: Queryable, orgId: string): Promise<YoungSettings> {
   return (await q.query<YoungSettings>('select young as "on", young_second as second, young_days as days from orgs where id = $1', [orgId])).rows[0];
@@ -134,22 +135,39 @@ export async function findPlayers(q: Queryable, orgId: string, by: Organiser, ra
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** What erasing one player who is in a game now does. */
+async function eraseNow(q: Queryable, gameId: string, playerId: string): Promise<void> {
+  const p = (await q.query<{ name: string; team_id: string; team: string; players: number }>(
+    `select p.name, p.team_id, t.name as team, (select count(*)::int from players x where x.game_id = p.game_id and x.team_id = p.team_id) as players
+     from players p join teams t on t.game_id = p.game_id and t.id = p.team_id where p.game_id = $1 and p.id = $2`, [gameId, playerId])).rows[0];
+  if (!p) throw new ApiError(404, 'That player has gone.');
+  await q.query("update players set name = 'Player', token_hash = null where game_id = $1 and id = $2", [gameId, playerId]);
+  // A team named after them, as someone playing alone is.
+  const teamNamed = !!p.name.trim() && p.team.toLowerCase().includes(p.name.trim().toLowerCase());
+  if (teamNamed) await q.query('update teams set name = $3 where game_id = $1 and id = $2', [gameId, p.team_id, await nextTeamName(q, gameId)]);
+  // What the Games Master wrote to their team may name them; the rest is what their own phone sent.
+  await q.query(`${WIPE} where game_id = $1 and team_id = $2 and kind in ${TEAM_KINDS} and (player_id = $3 or kind like 'gm\\_%' or $4)`, [gameId, p.team_id, playerId, p.players === 1]);
+  await q.query("update run_log set data = data || '{\"player\": \"A player\"}' || case when data->>'team' = data->>'player' then '{\"team\": \"a team\"}'::jsonb else '{}'::jsonb end where game_id = $1 and data->>'player' = $2", [gameId, p.name]);
+  // A report of theirs can hold anything, so it goes. One about them stays, without their name.
+  await q.query('delete from reports where game_id = $1 and player_id = $2', [gameId, playerId]);
+  await q.query("update reports set about = 'Player' where game_id = $1 and about_id = $2", [gameId, playerId]);
+}
+
+/** A player deletes their own details, from their phone. */
+export async function eraseMe(q: Queryable, slug: string, token: string | undefined): Promise<{ ok: true }> {
+  const g = await playGame(q, slug);
+  await q.query('select id from games where id = $1 for update', [g.id]); // as recordEvents does, so nothing arrives half way
+  await eraseNow(q, g.id, (await playerFor(q, g.id, token)).id);
+  return { ok: true };
+}
+
 /** One player: their name, what they and the Games Master wrote, and where they were. Their team's score stays, and their phone is signed out. */
 export async function erasePlayer(q: Queryable, orgId: string, by: Organiser, what: { gameId: string; playerId?: string; run?: number; name?: string; team?: string }): Promise<void> {
   await mustRun(q, orgId, by);
   const game = (await q.query<{ id: string; title: string }>('select id, title from games where id = $1 and org_id = $2 for update', [what.gameId, orgId])).rows[0];
   if (!game) throw new ApiError(404, 'No such game.');
   if (what.playerId) {
-    const p = (await q.query<{ name: string; team_id: string; team: string; players: number }>(
-      `select p.name, p.team_id, t.name as team, (select count(*)::int from players x where x.game_id = p.game_id and x.team_id = p.team_id) as players
-       from players p join teams t on t.game_id = p.game_id and t.id = p.team_id where p.game_id = $1 and p.id = $2`, [game.id, what.playerId])).rows[0];
-    if (!p) throw new ApiError(404, 'That player has gone.');
-    await q.query("update players set name = 'Player', token_hash = null where game_id = $1 and id = $2", [game.id, what.playerId]);
-    // A team named after them, as someone playing alone is.
-    if (p.name.trim() && p.team.toLowerCase().includes(p.name.trim().toLowerCase())) await q.query('update teams set name = $3 where game_id = $1 and id = $2', [game.id, p.team_id, await nextTeamName(q, game.id)]);
-    // What the Games Master wrote to their team may name them; the rest is what their own phone sent.
-    await q.query(`${WIPE} where game_id = $1 and team_id = $2 and kind in ${TEAM_KINDS} and (player_id = $3 or kind like 'gm\\_%' or $4)`, [game.id, p.team_id, what.playerId, p.players === 1]);
-    await q.query("update run_log set data = data || '{\"player\": \"A player\"}' || case when data->>'team' = data->>'player' then '{\"team\": \"a team\"}'::jsonb else '{}'::jsonb end where game_id = $1 and data->>'player' = $2", [game.id, p.name]);
+    await eraseNow(q, game.id, what.playerId);
   } else {
     const r = (await q.query<{ results: RunResults }>('select results from past_runs where game_id = $1 and run = $2 for update', [game.id, what.run ?? 0])).rows[0];
     const name = what.name ?? '';

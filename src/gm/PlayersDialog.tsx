@@ -34,7 +34,7 @@ export function PlayersDialog({ team, players, events, onClose }: { team: Team; 
       <div className="col" style={{ gap: 12 }}>
         <div className="col" style={{ gap: 2 }}>
           <h2 style={{ fontSize: 17, fontWeight: 600 }}>Players in {team.name}</h2>
-          <span className="small muted">{solo ? `Solo · ${team.code}. ` : ''}Remove a player who joined twice. Their phone goes back to the join screen.</span>
+          <span className="small muted">{solo ? `Solo · ${team.code}. ` : ''}Remove a player who joined twice, or who shouldn’t be playing. Their phone goes back to the join screen.</span>
         </div>
         {players.length === 0 && <span className="muted">No players yet.</span>}
         {players.map((p) => {

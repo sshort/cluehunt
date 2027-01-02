@@ -228,6 +228,31 @@ export class Play {
     return null;
   }
 
+  /** Tell the Games Master and whoever runs the site about a problem. Returns what went wrong, or null. */
+  report(text: string, playerId?: string): Promise<string | null> {
+    return this.ask((token) => this.api.report(this.slug, token, { text, ...(playerId ? { playerId } : {}) }));
+  }
+
+  /** Delete this player's own details from the server, and stop playing here. Progress still to send is sent first, as the team's. */
+  async erase(): Promise<string | null> {
+    const stuck = await this.sendFirst();
+    if (stuck) return stuck;
+    const wrong = await this.ask((token) => this.api.erase(this.slug, token));
+    if (!wrong) this.forgetPlayer(null);
+    return wrong;
+  }
+
+  private async ask(call: (token: string) => Promise<unknown>): Promise<string | null> {
+    const token = this.v.live.me?.token;
+    if (!token) return 'This phone isn’t playing now.';
+    try {
+      await call(token);
+      return null;
+    } catch (err) {
+      return err instanceof ApiFailure && err.status ? err.message : 'No signal right now. Find signal or Wi-Fi, then try again.';
+    }
+  }
+
   private async sendFirst(): Promise<string | null> {
     if (!this.v.live.me || !this.waiting) return null;
     await this.sync();

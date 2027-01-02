@@ -53,7 +53,7 @@ export function SightScanner({ hunt, stop, paused, onMatch, onHelp }: { hunt: Hu
         {location.state === 'ask' ? (
           <>
             <H2>The camera opens when you’re near</H2>
-            <PermissionRow kind="location" permission={location} />
+            <PermissionRow kind="location" permission={location} shared={hunt.trackTeams} />
             <Button small kind="plain" title="Open the camera without it" onPress={() => setFence({ open: true, reason: 'vague' })} />
           </>
         ) : (

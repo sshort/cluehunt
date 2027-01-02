@@ -95,6 +95,34 @@ describe('the leaderboard', () => {
     expect(late.rows.map((r) => [r.name, r.meta === '—', r.pts])).toEqual([['Hidden until the toast', true, null], ['Sam (you)', false, teams.rows[1].pts]]);
   });
 
+  it('hides the name of a player this phone has reported, and the Games Master is told', async () => {
+    const pat = await joined('Pat');
+    const sam = await joined('Sam');
+    await gmEvent(slug, 'wave', { n: 1 });
+    await sam.play.sync();
+    const them = sam.play.view.live.players.find((p) => p.name === 'Pat')!;
+    expect(await sam.play.report('Rude', them.id)).toBeNull();
+    expect((await db.query('select player, about, text from reports')).rows).toContainEqual({ player: 'Sam', about: 'Pat', text: 'Rude' });
+    for (const view of ['teams', 'players'] as const) {
+      const rows = standings(sam.play, view, Date.now(), new Set([them.id]))!.rows;
+      expect(JSON.stringify(rows)).not.toContain('Pat');
+      expect(rows.map((r) => r.name).sort()).toEqual(['Hidden name', 'Sam (you)']);
+    }
+    pat.net.up = false;
+    expect(await pat.play.report('Hello')).toMatch(/No signal/);
+  });
+
+  it('lets a player delete their own details', async () => {
+    const { play, net } = await joined('Wilhelmina');
+    net.up = false;
+    expect(await play.erase()).toMatch(/No signal/);
+    expect(play.me?.player.name).toBe('Wilhelmina');
+    net.up = true;
+    expect(await play.erase()).toBeNull();
+    expect(play.me).toBeNull();
+    expect(JSON.stringify((await db.query('select name from players union all select name from teams')).rows)).not.toContain('Wilhelmina');
+  });
+
   it('shows a team’s own symbol, else its group’s', () => {
     const marks = { teamMarks: { elves: { symbol: '🧝', logo: '/api/media/m_1' } } } as never;
     expect(teamMark(marks, { icon: '🦊', clueSetId: 'elves' } as never)).toEqual({ symbol: '🦊' });
